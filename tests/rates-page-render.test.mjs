@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-funds.mjs'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
@@ -30,10 +31,11 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking'), companiesAbove: answer('above') },
+  '@/lib/instruments/bond-funds-source': { bondFunds: answer('holders') },
   '@/lib/instruments/yield-gap-source': { bondsRelated: answer('near'), gapAnswer: answer('gap') },
   '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
   // The rate path has a test of its own (forecasts-render.test.mjs).
@@ -83,10 +85,12 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 const VALUES = '/v1/instruments/values'
 /** The companies the stub has beside the bonds of one address; a backend that does not know the question has none. */
 const above = (id, on, line) => { const { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(`over=${line}`)); return ready(status === 200 && !on ? load('lib/instruments/country-companies-reader.ts').readCompaniesAbove(structuredClone(body), id, line) : null) }
+/** The funds the stub has that hold the bonds of one address; a backend that does not know the question has none. */
+const holders = (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return came?.status === 500 ? FAILED : ready(came && load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) }
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
-    events, above, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
+    events, above, holders, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug === 'qa-older' ? [] : undefined)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -791,4 +795,52 @@ test('without an answer the companies wait where they did, and one that fails is
   const failed = textOf((await curve('qa-land', 'stocks', '', { above: FAILED })).html)
   assert.match(failed, /Companies above bonds didn.t load/)
   assert.match(failed, /Dividend yield didn.t load/)
+})
+
+/* ---------- Bond funds ---------- */
+
+const fundsIn = (html) => html.slice(html.indexOf('data-research-chapter="funds"'))
+/** The bars of the years, in percent of the scale, by fund. */
+const barsIn = (html) => [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].flatMap(([, row]) => { const bar = row.match(/--from:([\d.]+)%;width:([\d.]+)%/), mark = row.match(/data-average="" style="left:([\d.]+)%/); return bar ? [{ row: textOf(row), from: Number(bar[1]), width: Number(bar[2]), average: Number(mark[1]) }] : [] })
+
+test('the funds that hold the bonds have their years on one scale, the soonest repaid first, and a group for those linked to inflation', async () => {
+  const html = fundsIn((await curve('qa-held', 'stocks')).html), text = textOf(html), bars = barsIn(html)
+  assert.match(text, /^[^>]*> Bond funds .*Years until the bonds are repaid Middle 80% of the bonds Average Not linked to inflation Fund 0 years 10 20 30 Average years Yearly cost Size 1 year, with payouts Qa Treasury Bill ETF/)
+  assert.ok(text.indexOf('Qa Longest Government') < text.indexOf('Linked to inflation Fund') && text.indexOf('Linked to inflation Fund') < text.indexOf('Qa Short Inflation-Linked'))
+  const longest = bars.find(({ row }) => row.includes('Qa Longest'))
+  assert.deepEqual([longest.from, longest.width, longest.average].map((value) => Math.round(value * 10) / 10), [73.3, 24, 86.7])
+  assert.match(longest.row, /Average years 26\.0 Aug 31, 2026 Yearly cost 0\.15% Size \$5\.25B/)
+  assert.match(html, /aria-label="26\.0 years on average, the middle 80% from 22\.0 to 29\.2"/)
+  assert.match(html, /<a href="\/stocks\/QHXLG"/)
+  const plain = bars.slice(0, bars.findIndex(({ row }) => row.includes('Inflation-Linked'))).map(({ average }) => average)
+  assert.deepEqual(plain, [...plain].sort((a, b) => a - b))
+  assert.match(text, /At least 80% of each fund is in these bonds\. Size is the net assets of every share class, on each fund’s date: Aug 31, 2026 to Sep 30, 2026\. A fee waiver can end\./)
+  assert.doesNotMatch(text, /yield|coupon|quality|undefined|NaN|_/i)
+  assert.equal(waiting(html).length, 0)
+})
+
+test('what a fund lacks is marked with its reason, in its own place', async () => {
+  const html = fundsIn((await curve('qa-held', 'stocks')).html), row = (name) => html.match(new RegExp(`<li[^>]*>(?:(?!</li>).)*${name}.*?</li>`))[0]
+  for (const [name, missing] of [['Qa New', ['Yearly cost of Qa New Government Bond ETF: Not known', '1 year of Qa New Government Bond ETF: Not known']], ['Qa Unsorted', ['Years of Qa Unsorted Government Bond Fund: Few repayment dates', 'Size of Qa Unsorted Government Bond Fund: Not known']]]) {
+    assert.deepEqual([...row(name).matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map(([, label]) => label.split('. ')[0]), missing)
+  }
+  assert.doesNotMatch(row('Qa Unsorted'), /data-held|data-average/)
+  assert.match(textOf(row('Qa Short Government')), /0\.07% after waiver/)
+})
+
+test('too few funds wait as before, bonds that no list tells have no such chapter, and what failed says so', async () => {
+  const known = waiting((await curve('qa-held', 'stocks')).html).length, chapters = (html) => html.includes('data-research-chapter="funds"')
+  // The place of the funds alone, or of a backend from before them.
+  for (const slug of ['qa-held-few', 'qa-held-old']) { const { html } = await curve(slug.replace('-old', '-long-old'), 'stocks'); assert.equal(waiting(html).length, known + 1, slug); assert.match(textOf(fundsIn(html)), /Being built Funds that hold these bonds, by years to repayment, with their cost and size\./) }
+  const away = (await curve('qa-held-away', 'stocks')).html
+  assert.deepEqual([chapters(away), waiting(away).length], [false, known])
+  assert.match(textOf(fundsIn((await curve('qa-held-down', 'stocks')).html)), /Bond funds didn’t load/)
+})
+
+test('bonds that no list tells, known only once the page is laid out, say so in the place they had', async () => {
+  const late = { then: () => new Promise(() => {}), settled: null, late: true }
+  const came = holders('yields', 'yields:qa-held-away').settled
+  late.settled = came
+  const html = fundsIn((await curve('qa-held-away', 'stocks', '', { holders: () => late })).html)
+  assert.match(html, /aria-label="Bond funds: Not known for these bonds\. No public list tells which funds hold them\."/)
 })

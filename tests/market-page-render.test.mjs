@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-funds.mjs'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
@@ -33,6 +34,7 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/dependence-source': { companiesOf: async (id) => { const came = await answers.companies(id); return came.settled ?? came } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
+  '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -652,4 +654,15 @@ test('an index says where a year of its return came from, and one that cannot ha
   for (const slug of ['qa-small', 'qa-reward']) assert.ok(!headings((await draw('index', slug)).html).includes('Return breakdown'), slug)
   // A backend that does not say them leaves the place as it is.
   assert.match(textOf((await draw('index', 'qa-partial', { related: () => FAILED })).html), /Return breakdown .*How much of the return came from the price and how much from dividends\./)
+})
+
+test('the two funds of company credit say which companies they lend to, and wait where the backend has no years for them', async () => {
+  const { html } = await draw('credit', 'qa-loans', { tab: 'companies' }), text = textOf(html), { html: before } = await draw('credit', 'qa-bonds', { tab: 'companies' })
+  assert.match(text, /Bond funds .*Qa Safer Company Bond ETF Safer companies .*Average years 12\.8 .*Qa Riskier Company Bond ETF Riskier companies .*Average years 4\.3 /)
+  assert.match(html, /<a href="\/stocks\/QLSAF"/)
+  assert.doesNotMatch(html, /href="\/stocks\/QLRSK"/)
+  assert.doesNotMatch(text, /inflation|these bonds/)
+  assert.equal(waiting(before).length, waiting(html).length + 1)
+  const missing = textOf((await draw('credit', 'qa-loans-new', { tab: 'companies' })).html)
+  assert.match(missing, /Qa Riskier Company Bond ETF Riskier companies No public list Average years/)
 })
