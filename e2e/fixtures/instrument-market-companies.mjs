@@ -7,15 +7,15 @@
  * - `country:qa-century`  seven, that lost money together, as the first answer was: in dollars, without returns, days and versions
  * - `country:iceland`     none
  * - `country:qa-harbor`   no country of the kind that has companies
- * - `country:vietnam`, `country:qa-place-1`, `country:qa-place-2`   many, three and none, three seconds late
- * - `country:qa-place-3`, `country:qa-place-4`   no such answer, and a failure, two seconds late
- * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, two seconds late
+ * - `country:vietnam`, `country:qa-place-1`, `country:qa-place-2`   many, three and none, two seconds late
+ * - `country:qa-place-3`, `country:qa-place-4`   no such answer, and a failure, one second late
+ * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, one second late
  * - `country:qa-bent`     not what the contract says
  * - every other country   a backend without the answer
  * The second page of `sector=Energy` in `country:qa-north`, and `sort=priceToEarnings` there, fail.
  */
 
-const LATE_MS = 3000, SOON_MS = 2000, PAGE = 100
+const LATE_MS = 1800, SOON_MS = 1000, PAGE = 100
 const NONE = { status: 404, body: { detail: 'Instrument not found' } }
 const LIMIT = { status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }
 const UNREADY = { status: 503, body: { detail: { code: 'figures_unavailable', message: 'not ready' } }, headers: { 'Retry-After': '30' } }

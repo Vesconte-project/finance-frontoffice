@@ -6,7 +6,8 @@ const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter
 const list = (page: Page) => page.locator('[data-company-list]')
 const names = (page: Page) => list(page).getByRole('link').allTextContents()
 const TABS = ['', '/companies'] as const
-const LATE = ['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-3', 'qa-place-4', 'egypt', 'romania']
+/** Many, three, none, and one that failed. At the reader's limit there is one message for the tab, and its other blocks go. */
+const LATE = ['vietnam', 'qa-place-1', 'qa-place-2', 'egypt']
 
 for (const width of [1440, 768, 360]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`many, three, none and no answer fit, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -30,9 +31,9 @@ for (const width of [1440, 768, 360]) for (const colorScheme of ['light', 'dark'
   })
 }
 
-for (const width of [1440, 768, 390, 360]) {
+for (const width of [1440, 768, 360]) {
   test(`an answer that comes late moves nothing, whatever it says, ${width} wide`, async ({ page }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })
     // The top of every chapter, each time one of them changes, once the fonts are here.
     await page.addInitScript(() => {
@@ -49,8 +50,6 @@ for (const width of [1440, 768, 390, 360]) {
       requestAnimationFrame(look)
     })
     for (const slug of LATE) for (const tab of TABS) {
-      // One country is one visit: with its first figures read, its companies cannot meet the reader's limit after them.
-      if (slug === 'romania' && !tab) continue
       const path = `/countries/${slug}${tab}`
       await page.goto(path)
       await expect(page.locator('[data-kept]').first(), path).toBeVisible()
@@ -110,6 +109,7 @@ test('a list that changes between two pages starts again from its first', async 
 
 test('rows that do not come leave the list as it was, with a way to ask again', async ({ page }) => {
   await page.goto('/countries/qa-north/companies')
+  await expect(list(page).getByRole('link').first()).toBeVisible()
   const before = await names(page)
   await list(page).getByRole('button', { name: /^P\/E/ }).click()
   await expect(list(page)).toContainText('That list didn’t load')

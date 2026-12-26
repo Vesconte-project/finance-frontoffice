@@ -716,6 +716,20 @@ test('the companies of a country: tiles, how concentrated it is, and the list, e
   assert.match(text, /Source: company filings.*Source: Yahoo Finance/)
 })
 
+test('returns and days that were not read are said once for a block, or in the place of the one company', async () => {
+  const { settled } = firms('country:qa-north'), { list } = settled.data, blind = (row) => ({ ...row, change: null, nextResults: null, without: { ...row.without, change: 'not_read', nextResults: 'not_read' } })
+  const given = (rows) => ({ firms: ready({ ...settled.data, list: { ...list, rows } }) })
+  const all = (await country('qa-north', '', given(list.rows.map(blind)), 'companies')).html, text = textOf(all)
+  assert.match(text, /no market value\. Returns could not be read this time\./)
+  assert.match(text, /is not known\. Returns and next results could not be read this time\./)
+  assert.ok(!all.includes('Could not be read') && !all.includes('1-year return'))
+  assert.match(textOf(chapter((await country('qa-north', '', given(list.rows.map(blind)))).html, 'market-map')), /Returns could not be read this time\./)
+  const some = [blind(list.rows[0]), ...list.rows.slice(1)], one = chapter((await country('qa-north', '', given(some), 'companies')).html, 'list')
+  assert.equal(one.match(/data-reason="Could not be read"/g).length, 2)
+  assert.match(one, /data-reason="No day in the calendar"/)
+  assert.match(chapter((await country('qa-north', '', given(some))).html, 'market-map'), /12-month return[^]*Could not be read/)
+})
+
 test('a country with three companies has no figure, says why, and keeps its list', async () => {
   const { html } = await country('qa-south', '', {}, 'companies'), text = textOf(html)
   assert.equal(html.match(/data-reason="Fewer than 5 companies"/g).length, 2)

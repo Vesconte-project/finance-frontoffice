@@ -20,9 +20,9 @@ export const askWords = ({ set, sector, sort, page, currency }: CompanyAsk) => `
 /** Those a figure is worked out from, and the others of the country. */
 export type CompanyCount = { of: number; without: number }
 export type CompanyFigure = CompanyCount & { value: number | null; missing: 'few_companies' | 'loss' | null }
-/** Why a row has not a figure: as in the lists of companies, or there is no exchange rate of that day. */
-export type RowReason = MissingCode | 'no_rate'
-export const ROW_REASON: Record<RowReason, string> = { ...MISSING_WORD, no_rate: 'No exchange rate' }
+/** Why a row has not a figure: as in the lists of companies, there is no exchange rate of that day, or this part was not read, which says nothing of the company. */
+export type RowReason = MissingCode | 'no_rate' | 'not_read'
+export const ROW_REASON: Record<RowReason, string> = { ...MISSING_WORD, no_rate: 'No exchange rate', not_read: 'Could not be read' }
 export type CompanyRow = {
   /** The symbol of its principal listing. */
   key: string
@@ -37,10 +37,10 @@ export type CompanyRow = {
   priceToEarnings: number | null
   /** Of a share over a year, with its dividends, in percent and in the money of the list. */
   change: number | null
-  /** The day its next results are expected. No company confirmed it. */
+  /** The day its next results are expected, which no company confirmed. Null without a reason is a calendar that has none. */
   nextResults: InstrumentDate | null
   /** Why each of those that are null is. */
-  without: Readonly<Partial<Record<Exclude<ListSort, 'name'>, RowReason>>>
+  without: Readonly<Partial<Record<Exclude<ListSort, 'name'> | 'nextResults', RowReason>>>
   /** The country it is from, where that is known. */
   based: string | null
 }
@@ -100,6 +100,13 @@ const many = (count: number) => count.toLocaleString('en-US')
 const haveNoValue = (count: number) => `${count === 1 ? 'has' : 'have'} no market value`
 /** Of how many companies the figures of a block are, in one sentence. */
 export const countedWords = ({ of, without }: CompanyCount) => (without ? `${many(of)} companies are counted, and ${many(without)} ${haveNoValue(without)}.` : `All ${many(of)} companies are counted.`)
+/** What was read of no row at all: said once, and not in each of them. */
+export function unreadWords({ rows }: CompanyPage, only?: 'change'): string | null {
+  const none = (['change', 'nextResults'] as const).filter((key) => (!only || key === only) && rows.length > 0 && rows.every((row) => row.without[key] === 'not_read'))
+  if (!none.length) return null
+  const said = none.map((key) => (key === 'change' ? 'returns' : 'next results')).join(' and ')
+  return `${said[0].toUpperCase()}${said.slice(1)} could not be read this time.`
+}
 /** What the list cannot say, whatever the reader keeps of it. */
 export const listWords = ({ all, without, unknown }: Pick<CompanyPage, 'all' | 'without' | 'unknown'>) => [
   ...(without ? [`Of all ${many(all)}, ${many(without)} ${haveNoValue(without)}.`] : []),
@@ -120,12 +127,12 @@ export function countryMap({ value: { value: whole }, sectors, list }: CountryCo
   if (whole === null) return null
   const industries = sectors.flatMap(({ name, of, share }): MapIndustry[] => {
     if (share === null) return []
-    const companies = list.rows.flatMap((row) => (row.sector === name && row.value !== null ? [{ key: row.key, name: row.name, ...(row.href ? { href: row.href } : {}), weight: (row.value / whole) * 100, ...(row.change === null ? {} : { change: { value: row.change, unit: 'percent', period: 'in 12 months', tone: 'price' } as const }) }] : []))
+    const companies = list.rows.flatMap((row) => (row.sector === name && row.value !== null ? [{ key: row.key, name: row.name, ...(row.href ? { href: row.href } : {}), weight: (row.value / whole) * 100, ...(row.change === null ? { why: ROW_REASON[row.without.change ?? 'unavailable'] } : { change: { value: row.change, unit: 'percent', period: 'in 12 months', tone: 'price' } as const }) }] : []))
     const count = of - companies.length, weight = Math.max(LEAST, share - companies.reduce((sum, company) => sum + company.weight, 0))
     return [{ key: name ?? NO_SECTOR, name: name ?? NO_SECTOR, ...(name ? {} : { none: true as const }), weight: share, companies, ...(count > 0 ? { others: { count, weight } } : {}) }]
   })
   const groups = industries.map(({ key, name, weight, companies, others }): TreemapGroup => ({
-    key, name, weight, members: [...companies.map((company) => ({ key: company.key, name: company.name, href: company.href, code: company.key, weight: company.weight, change: company.change?.value })), ...(others ? [{ key: `others-${key}`, name: 'Others', kind: 'rest' as const, count: others.count, weight: others.weight }] : [])],
+    key, name, weight, members: [...companies.map((company) => ({ key: company.key, name: company.name, href: company.href, code: company.key, weight: company.weight, change: company.change?.value, why: company.why })), ...(others ? [{ key: `others-${key}`, name: 'Others', kind: 'rest' as const, count: others.count, weight: others.weight }] : [])],
   }))
   const smaller = GATHERED.filter((count) => count < groups.length).map((count): TreemapGroup => {
     const few = groups.slice(-count)

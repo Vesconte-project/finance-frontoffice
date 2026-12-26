@@ -26,7 +26,7 @@ function figureOf(value: unknown, where: string, all: number, read: Read<number>
 /** A reason that is sent before it has words here is one of ours to add: the reader is told that the figure is not available. */
 const reasonOf: Read<RowReason> = (value, where) => {
   const code = words(value, where)
-  if (code === 'no_rate') return code
+  if (code === 'no_rate' || code === 'not_read') return code
   if (MISSING_CODES.includes(code as MissingCode)) return code as MissingCode
   console.error('[country]', `No words for the reason «${code}»`)
   return 'unavailable'
@@ -38,7 +38,8 @@ const rowOf: Read<CompanyRow> = (value, where) => {
   const without = Object.fromEntries(VALUES.flatMap((one) => ((figures[one] === null) !== Object.hasOwn(said, one) ? refuse(`${where}.without.${one}`) : figures[one] === null ? [[one, reasonOf(said[one], `${where}.without.${one}`)]] : [])))
   // A backend can be without the returns and the days: a row then has none, and no reason of its own.
   const change = maybe(returned)(raw.change, `${where}.change`), none = change === null ? { change: said.change === undefined ? 'unavailable' as const : reasonOf(said.change, `${where}.without.change`) } : {}
-  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: orNull(words)(raw.sector, `${where}.sector`), ...figures, change, nextResults: maybe(day)(raw.nextResults, `${where}.nextResults`), without: { ...without, ...none }, based: home && countryNamed(words(home.country, `${where}.home.country`)) }
+  const nextResults = maybe(day)(raw.nextResults, `${where}.nextResults`), undated = nextResults === null && said.nextResults !== undefined ? { nextResults: reasonOf(said.nextResults, `${where}.without.nextResults`) } : {}
+  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: orNull(words)(raw.sector, `${where}.sector`), ...figures, change, nextResults, without: { ...without, ...none, ...undated }, based: home && countryNamed(words(home.country, `${where}.home.country`)) }
 }
 
 /** The head of an answer, and all that is said of the whole set. Null for what has no companies of its own. */

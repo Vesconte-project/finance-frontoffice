@@ -12,6 +12,7 @@ import { formatInstrumentValue } from '@/lib/instruments/format'
 import { hueOf } from '@/lib/instruments/hues'
 import { marketMap, pathOf, type MapIndustry, type MapOthers, type MapPlot, type MarketMapGeometry } from '@/lib/instruments/market-map'
 import type { Connection } from '@/lib/instruments/view'
+import MissingValue from '@/components/ui/MissingValue'
 import LastYear from './LastYear'
 import styles from './MarketMap.module.css'
 
@@ -228,6 +229,7 @@ function Reading({ industry, plot, rest, name, line, worth: written }: { industr
       <p className={atlas.readingName}>{company ? company.name : counted(count, 'company', 'companies')}</p>
       {company || others ? <p className={atlas.readingRegion} style={hue(industry)}>{industry.name}</p> : null}
       <p className={styles.worth}><strong>{share(read.weight)}</strong> of the market, {written(read.weight)}</p>
+      {company?.why && isRead(industry) ? <p className={styles.worth}>12-month return <MissingValue variant="label" subject="12-month return" reason={company.why} /></p> : null}
       <LastYear name={company?.name ?? industry.name} change={read.change} mini={company?.mini} behind={line ? { name, mini: line } : undefined} />
       {company?.href ? <Link prefetch={false} className={atlas.readingLink} href={company.href}>Open {company.key} →</Link> : null}
     </div>

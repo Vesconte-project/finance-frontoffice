@@ -10,6 +10,8 @@ export type MapCompany = {
   /** Share of the market, in percent. */
   weight: number
   change?: InstrumentChange
+  /** Why it has none, in the few words of an empty place. */
+  why?: string
   /** Its last 12 months, oldest first. */
   mini?: readonly (number | null)[]
 }

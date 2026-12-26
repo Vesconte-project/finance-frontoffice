@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/market-companies/route'
 import { AnswerError } from '../lib/instruments/contract'
-import { countedWords, countryMap, FEW, listWords, NO_SECTOR, whyNone, withPage, type CompanyAsk } from '../lib/instruments/country-companies'
+import { countedWords, countryMap, FEW, listWords, NO_SECTOR, unreadWords, whyNone, withPage, type CompanyAsk } from '../lib/instruments/country-companies'
 import { readCompanyPage, readCountryCompanies } from '../lib/instruments/country-companies-reader'
 import { countryCompanies } from '../lib/instruments/country-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -172,6 +172,21 @@ test('a return, the day of the next results and the money are read, and none of 
   assert.throws(() => readCompanyPage(bad, 'country:qa-north', ask), AnswerError)
   for (const wrong of [{ value: 3, unit: 'points', basis: 'payouts' }, { value: 3, unit: 'percent', basis: null }]) assert.throws(() => usa((body) => { body.list.rows[0].change = wrong }), AnswerError)
   assert.equal(usa((body) => { Object.assign(body.list.rows[0], { value: null, without: { value: 'no_rate' } }); body.list.rows.push(body.list.rows.shift()) })!.list.rows.at(-1)!.without.value, 'no_rate')
+})
+
+test('what was not read is never said to be missing of the company, and of all of them it is said once', () => {
+  const unread = (body: Json, ...keys: string[]) => { for (const row of body.list.rows) for (const key of keys) { row[key] = null; row.without[key] = 'not_read' } return body }
+  const readAs = (body: Json) => readCountryCompanies(body, 'country:qa-north')!, one = sent('qa-north')
+  Object.assign(one.list.rows[0], { change: null, nextResults: null, without: { change: 'not_read', nextResults: 'not_read' } })
+  const came = readAs(one), none = came.list.rows.find((row) => row.nextResults === null && row.key !== 'QN001')!
+  assert.deepEqual(came.list.rows[0].without, { change: 'not_read', nextResults: 'not_read' })
+  assert.equal(none.without.nextResults, undefined, 'a calendar without a day of it has no reason')
+  assert.equal(countryMap(came)!.groups[0].members[0].why, 'Could not be read')
+  assert.equal(unreadWords(came.list), null)
+  assert.equal(unreadWords(readAs(unread(sent('qa-north'), 'change', 'nextResults')).list), 'Returns and next results could not be read this time.')
+  assert.equal(unreadWords(readAs(unread(sent('qa-north'), 'nextResults')).list), 'Next results could not be read this time.')
+  assert.equal(unreadWords(readAs(unread(sent('qa-north'), 'nextResults')).list, 'change'), null)
+  assert.equal(unreadWords(readCountryCompanies(sent('qa-century'), 'country:qa-century')!.list), null, 'an answer that never had them')
 })
 
 test('the country of a company has its name, and the end of the scale of its multiple comes with the answer', () => {

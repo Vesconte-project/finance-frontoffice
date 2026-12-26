@@ -19,7 +19,7 @@ import { writeFigure } from '@/lib/companies/format'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CountryLatest, FigureKey } from '@/lib/instruments/countries'
-import { askWords, countedWords, countryMap, FEW, FIRST_PAGE, listWords, NO_SECTOR, ROW_REASON, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort } from '@/lib/instruments/country-companies'
+import { askWords, countedWords, countryMap, FEW, FIRST_PAGE, listWords, NO_SECTOR, ROW_REASON, unreadWords, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort } from '@/lib/instruments/country-companies'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
@@ -43,7 +43,7 @@ type At = {
 }
 type Place = At & { /** The place that waits. */ waiting: ReactNode }
 
-const moneyIn = (currency: string) => ({ kind: 'money-compact', currency }) as const, PERCENT = { kind: 'percent' } as const, PART = { kind: 'percent', part: true } as const 
+const moneyIn = (currency: string) => ({ kind: 'money-compact', currency }) as const, PERCENT = { kind: 'percent' } as const, PART = { kind: 'percent', part: true } as const
 /** A multiple as the lists of companies write it, also one that is very large because the profits nearly cancel the losses. */
 const times = (value: number) => writeFigure('priceToEarnings', value)
 const many = (count: number) => count.toLocaleString('en-US')
@@ -69,9 +69,9 @@ export function MarketMapChapter(at: Place) {
   return (
     <Block {...at} title={label} room="map" around={chapter}>
       {(came) => {
-        const map = countryMap(came), { value, on } = came
+        const map = countryMap(came), { value, on } = came, unread = unreadWords(came.list, 'change')
         return map
-          ? <MarketMap label={label} name={at.name} value={map.value} currency={came.list.currency} industries={map.industries} about={`In ${moneyWords(came.list.currency)}${on ? `, ${formatInstrumentDate(on)}` : ''}.${value.without ? ` ${many(value.without)} more ${value.without === 1 ? 'has' : 'have'} no market value.` : ''}`} />
+          ? <MarketMap label={label} name={at.name} value={map.value} currency={came.list.currency} industries={map.industries} about={`In ${moneyWords(came.list.currency)}${on ? `, ${formatInstrumentDate(on)}` : ''}.${value.without ? ` ${many(value.without)} more ${value.without === 1 ? 'has' : 'have'} no market value.` : ''}${unread ? ` ${unread}` : ''}`} />
           : chapter(<InstrumentPanel><TooFew of={label} /></InstrumentPanel>)
       }}
     </Block>
@@ -120,7 +120,7 @@ export function MarketTilesBlock(at: Place) {
       {(came) => {
         const map = countryMap(came), period = isIn(came.list, 'change') ? 'in 1 year, with dividends' : undefined
         return map
-          ? <InstrumentPanel title={title} meta={metaOf(came)} note={`Area: share of market value. ${countedWords(came.value)}`}><div className={styles.plain}><Treemap ariaLabel="Market by sector and company" groups={map.groups} smaller={map.smaller} date={came.on ?? ''} period={period} /></div></InstrumentPanel>
+          ? <InstrumentPanel title={title} meta={metaOf(came)} note={['Area: share of market value.', countedWords(came.value), unreadWords(came.list, 'change')].filter(Boolean).join(' ')}><div className={styles.plain}><Treemap ariaLabel="Market by sector and company" groups={map.groups} smaller={map.smaller} date={came.on ?? ''} period={period} /></div></InstrumentPanel>
           : <InstrumentPanel title={title}><TooFew of={title} /></InstrumentPanel>
       }}
     </Block>
@@ -160,7 +160,7 @@ const columnsOf = (set: ListSet, most: number, currency: string, has: { change: 
   ...(has.change ? [{ key: 'change', label: '1-year return', numeric: true, value: (row: CompanyRow) => row.change, cell: (row: CompanyRow) => { const written = row.change === null ? null : formatSignedInstrumentValue(row.change, PERCENT); return written === null ? <MissingValue subject={`${row.name}, 1-year return`} reason={ROW_REASON[row.without.change ?? 'unavailable']} /> : <span className={styles.change} data-tone={changeTone(written, 'price')}>{written}</span> } }] : []),
   { key: 'dividendYield', label: FIGURE_WORDS.dividendYield.name, numeric: true, value: (row) => row.dividendYield, cell: (row) => figure(row, 'dividendYield', FIGURE_WORDS.dividendYield.name, (value) => (value === 0 ? 'None paid' : formatInstrumentValue(value, PART))) },
   { key: 'priceToEarnings', label: FIGURE_WORDS.priceToEarnings.name, numeric: true, value: (row) => row.priceToEarnings, cell: (row) => figure(row, 'priceToEarnings', FIGURE_WORDS.priceToEarnings.name, times) },
-  ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason="Not known" />) }] : []),
+  ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),
 ]
 const EVERY = 'every', WITHOUT = 'none'
 const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector || WITHOUT), sectorOf = (key: string) => (key === EVERY ? null : key === WITHOUT ? '' : key)
@@ -200,7 +200,7 @@ function CompanyList({ id, name, page, first }: { id: string; name: string; page
   const left = list.count - (ask.page + 1) * PAGE, turning = busy && asked.page > 0
   const failed = state === 'failed' ? <StatePrompt compact id="company.failed" params={{ ticker: asked.page ? 'The next rows' : 'That list' }} actions={(copy) => <Button size="sm" onClick={() => read(asked)} data-analytics-id="country_companies_retry">{copy.primary}</Button>} /> : null
   return (
-    <InstrumentPanel meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={listWords(list) || undefined} actions={(
+    <InstrumentPanel meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={[listWords(list), unreadWords(list)].filter(Boolean).join(' ') || undefined} actions={(
       <ChoiceRow>
         <ChoiceControl listed label="Sector" value={sectorKey(shown.sector)} options={[{ key: EVERY, label: 'All' }, ...list.sectors.map((sector) => ({ key: sectorKey(sector ?? ''), label: sector ?? NO_SECTOR }))]} onChange={(key) => choose({ sector: sectorOf(key) })} analyticsId="country_companies_sector" />
         <ChoiceControl label="Companies" value={shown.set} options={[{ key: 'based', label: 'Based' }, { key: 'listed', label: 'Listed' }]} onChange={(set) => choose({ set, sector: null })} analyticsId="country_companies_set" />
