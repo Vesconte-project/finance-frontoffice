@@ -67,3 +67,48 @@
   color: var(--text-body);
   font-size: 0.875rem;
 }
+
+/* The room of a list that is on its way, kept whatever it turns out to be, so that nothing under it moves. It is that of the rows a list opens with. */
+.room {
+  --notice: 12rem;
+  --room: 72rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* From here the table has its columns. */
+@container instrument-page (width >= 48rem) {
+  .room {
+    --room: 52rem;
+  }
+}
+
+@container instrument-page (width >= 72rem) {
+  .room {
+    --room: 48rem;
+  }
+}
+
+/* What is said in it fills it, less the room of its own card. */
+.room[data-kept] {
+  --notice: calc(var(--room) - 4rem);
+  min-height: var(--room);
+}
+
+/* Rows that need more than that, as with large letters, are read on inside it until the reader asks for all of them. */
+.room[data-kept]:has(.list):not(:has([data-all])) {
+  grid-template-rows: minmax(0, 1fr);
+  height: var(--room);
+}
+
+.room[data-kept] > :has(> .list) {
+  grid-template-rows: auto minmax(0, auto) auto;
+}
+
+/* The mark of a link in focus is not cut at the edge. */
+.room[data-kept] .list {
+  margin-inline: -0.25rem;
+  padding-inline: 0.25rem;
+  overflow-y: auto;
+}

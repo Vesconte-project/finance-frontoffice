@@ -12,6 +12,20 @@
  * - `country:qa-place-2`, `country:qa-place-3`   no such answer, and no answer, two seconds late
  * - every other country   a backend without the answer
  *
+ * Companies that sell a commodity, or owe in a currency, the same address without `home`:
+ * - `commodity:qa-oil`    60 of them: long names, notes, a part that is a refiner's, other currencies, and some without a share
+ * - `commodity:qa-gold`   six, one without a share
+ * - `commodity:qa-corn`   four, too few for the block
+ * - `commodity:qa-gas`, `commodity:qa-cacao`, `commodity:qa-coal`   many, few and none, five seconds late
+ * - `commodity:qa-partial`   does not answer, five seconds late
+ * - `commodity:qa-limit`, `commodity:qa-down`   the reader's limit; does not answer
+ * - `currency:qa-mark`    fourteen: debts carried and at face value, in two units, and reports in the currency itself
+ * - `currency:qa-sen`     four, too few for the block
+ * - `currency:qa-late`    reports were read and none names it
+ * - `currency:qa-dollar`, `currency:qa-peg`   many, and no such answer, five seconds late
+ * - `currency:qa-limit`, `currency:qa-down`   the reader's limit; does not answer
+ * - every other one       a backend without the answer
+ *
  * What a company depends on, `/v1/instruments/{id}/dependencies`:
  * - `QAQ`      sales in several countries, with others that have no name here, profit split its own way, and debt in no other currency
  * - `QAL`      debts in three currencies, one of them by its amount alone, and sales that cannot be used
@@ -76,6 +90,46 @@ const COUNTRIES = {
   'qa-north': ['Qa North', NORTH, { here: 12, notKnown: 3 }], 'qa-south': ['Qa South', SOUTH, {}], 'qa-isle': ['Qa Isle', [], {}], iceland: ['Iceland', SOUTH.slice(0, 3), {}],
   hungary: ['Hungary', null, {}], vietnam: ['Vietnam', NORTH.slice(0, 60), {}],
 }
+/* ---------- A commodity's side, and a currency's ---------- */
+
+/** Of no country, so nobody is at home there. */
+const abroad = (id, name, share, more = {}) => row(id, name, share, { home: null, ...more })
+const sold = (value, share, more = {}) => amount(value, share, { axis: 'product', ...more })
+const OIL = [
+  abroad('QAS001', 'Qa Shale Partners', 0.874, { sector: 'Energy', amounts: [sold(11_621_000_000, 0.874, { note: 'Includes natural gas liquids' })] }),
+  abroad('QAS002', 'Quality Assurance Northern Atlantic Deepwater Exploration and Production Company Limited', 0.713, { sector: 'Energy', homeCountry: 'GB', amounts: [sold(35_711_000_000, 0.713, { statedAmounts: 2, note: 'Includes natural gas liquids and what it sells for its partners' })] }),
+  abroad('QAS003', 'Qa Delta Offshore ASA', 0.655, { sector: 'Energy', homeCountry: 'NO', amounts: [sold(402_800_000_000, 0.655, { unit: 'NOK' })], report: report('QAS003', '2025-12-31', '2026-03-18', '20-F') }),
+  abroad('QAS004', 'Qa Sands Petroleum', 0.612, { sector: 'Energy', homeCountry: 'CA', amounts: [sold(40_740_000_000, 0.612, { unit: 'CAD', note: 'Includes natural gas liquids' })], refusedReport: refused('QAS004', '2026-11-02') }),
+  abroad('QAS005', 'Qa Gulf Refining', 0.418, { sector: 'Energy', amounts: [sold(17_174_000_000, 0.418)], report: report('QAS005', '2025-09-30', '2025-11-20') }),
+  ...MANY.slice(20, 71).map((one, index) => { const share = Math.round(0.36 * 0.93 ** index * 10_000) / 10_000; return { ...one, home: null, amounts: [sold(Math.round(share * (2 + (index * 29) % 60) * 1e9), share)] } }),
+  ...WITHOUT.slice(0, 4).map((one) => ({ ...one, home: null })),
+]
+const GOLD = [
+  abroad('QAS011', 'Qa Deep Reef Mining', 0.931, { sector: 'Basic Materials', homeCountry: 'ZA' }), abroad('QAS012', 'Qa Two Rivers Gold', 0.88, { sector: 'Basic Materials', homeCountry: 'CA', amounts: [sold(2_310_000_000, 0.88)] }),
+  abroad('QAS013', 'Qa Copper Lake', 0.121, { sector: 'Basic Materials' }), abroad('QAS014', 'Qa Iron Ore plc', 0.036, { sector: 'Basic Materials', homeCountry: 'GB' }), abroad('QAS015', 'Qa Jewellery', 0.0004, { sector: 'Consumer Cyclical' }), abroad('QAS016', 'Qa Pawn Shops', null, { sector: 'Financial Services' }),
+]
+const owed = (value, share, more = {}) => amount(value, share, { axis: 'debt', amountIs: 'carried', ...more })
+const MARK = [
+  abroad('QAD001', 'Qa Drinks Company', 0.3521, { sector: 'Consumer Defensive', amounts: [owed(15_470_000_000, 0.3521), owed(500_000_000, null, { unit: 'EUR', amountIs: 'face', statedAmounts: 3, knownBy: 'unit' })] }),
+  abroad('QAD002', 'Qa Card Network', 0.298, { sector: 'Financial Services', amounts: [owed(5_210_000_000, 0.298, { amountIs: 'face' })] }),
+  abroad('QAD003', 'Qa Aluminium Holdings', 0.247, { sector: 'Basic Materials', amounts: [owed(1_120_000_000, 0.247, { note: 'After swaps' })] }),
+  ...MANY.slice(30, 37).map((one, index) => { const share = Math.round(0.2 * 0.78 ** index * 10_000) / 10_000; return { ...one, home: null, amounts: [owed(Math.round(share * 9e9), share)] } }),
+  abroad('QAD011', 'Qa Insurance Group', null, { sector: 'Financial Services', amounts: [owed(14_914_000_000, null, { note: 'Of its insurers alone' })] }), abroad('QAD012', 'Qa Soap Makers', null, { sector: 'Consumer Defensive', amounts: [owed(500_000_000, null, { unit: 'EUR', amountIs: 'face', statedAmounts: 5, knownBy: 'unit' })] }),
+  abroad('QAD013', 'Qa Toys', null, { sector: 'Consumer Cyclical', amounts: [owed(600_000_000, null, { unit: 'EUR', amountIs: 'face', knownBy: 'unit' })] }), abroad('QAD014', 'Qa Trucks', null, { sector: 'Industrials', amounts: [owed(94_000_000, null)] }),
+]
+const NAMED = {
+  'commodity:qa-oil': ['Qa oil', OIL], 'commodity:qa-gold': ['Qa gold', GOLD], 'commodity:qa-corn': ['Qa corn', GOLD.slice(0, 4)], 'commodity:qa-gas': ['Qa gas', OIL, LATE_MS], 'commodity:qa-cacao': ['Qa cacao', GOLD, LATE_MS], 'commodity:qa-coal': ['Qa coal', [], LATE_MS],
+  'currency:qa-mark': ['Qa mark', MARK], 'currency:qa-sen': ['Qa sen', MARK.slice(0, 4)], 'currency:qa-late': ['Qa late', []], 'currency:qa-dollar': ['Qa dollar', MARK, LATE_MS],
+}
+const NAMED_NOT = { 'commodity:qa-partial': { ...DOWN, delayMs: LATE_MS }, 'commodity:qa-limit': LIMIT, 'commodity:qa-down': DOWN, 'currency:qa-peg': { ...NONE, delayMs: LATE_MS }, 'currency:qa-limit': LIMIT, 'currency:qa-down': DOWN }
+function named(id, query) {
+  if (query.has('home')) return { status: 422, body: { detail: 'Only a country can be the home of a company' } }
+  if (!NAMED[id]) return NAMED_NOT[id] ?? NONE
+  const [name, rows, delayMs = 0] = NAMED[id], kind = id.split(':')[0], of = kind === 'currency' ? 'debt' : 'sales'
+  const reports = { ...REPORTS, inOwnCurrency: kind === 'currency' ? 112 : null, refusedFigures: [...REPORTS.refusedFigures, { measure: 'sales', axis: 'product', companies: 7 }] }
+  return ok({ instrument: { id, kind, name }, knownFrom: FIRST_DAY, knownOn: null, missing: rows.length ? null : 'not_named', reports, measures: rows.length ? [{ measure: of, count: rows.length, homes: null, more: false, companies: rows }] : [] }, delayMs)
+}
+
 const FIRST_DAY = '2009-07-29', TODAY = '2026-12-25'
 function companies(slug, query) {
   if (slug === 'egypt') return DOWN
@@ -129,5 +183,5 @@ export function instrumentCompaniesFixture(path, query = new URLSearchParams()) 
   const [, sent = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(companies|dependencies)$/) ?? []
   if (!end) return null
   const id = decodeURIComponent(sent)
-  return end === 'companies' ? companies(id.replace(/^country:/, ''), query) : DEPENDENCIES[id] ?? NONE
+  return end === 'companies' ? (id.startsWith('country:') ? companies(id.slice(8), query) : named(id, query)) : DEPENDENCIES[id] ?? NONE
 }

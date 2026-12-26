@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { amountParts, amountWords, foreignNotes, isShown, measureNotes, rowNote, sectorsOf, type ForeignCompanies, type ForeignCompany } from '../lib/instruments/dependence'
+import { BEING_BUILT } from '../lib/instruments/being-built'
+import { amountParts, amountWords, isShown, listNotes, LISTS, measureNotes, WHOLE, rowNote, sectorsOf, type NamingCompanies, type NamingCompany } from '../lib/instruments/dependence'
 import { formatInstrumentValue } from '../lib/instruments/format'
-import { readDependencies, readForeignCompanies } from '../lib/instruments/dependence-reader'
-import { companyDependencies, foreignCompanies } from '../lib/instruments/dependence-source'
+import { readDependencies, readCompanies } from '../lib/instruments/dependence-reader'
+import { companyDependencies, companiesOf } from '../lib/instruments/dependence-source'
 // The answers of the stub backend.
 const { instrumentCompaniesFixture } = require('../../e2e/fixtures/instrument-companies.mjs') as { instrumentCompaniesFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -12,7 +13,10 @@ const { instrumentCompaniesFixture } = require('../../e2e/fixtures/instrument-co
 
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 const NORTH = 'country:qa-north'
-const companies = (id: string, change: (body: Json) => void = () => {}, on = '') => { const body: Json = structuredClone(instrumentCompaniesFixture(`/v1/instruments/${id}/companies`, new URLSearchParams(`home=elsewhere${on && `&known_on=${on}`}`))!.body); change(body); return readForeignCompanies(body, id) as ForeignCompanies }
+const companies = (id: string, change: (body: Json) => void = () => {}, on = '') => { const body: Json = structuredClone(instrumentCompaniesFixture(`/v1/instruments/${id}/companies`, new URLSearchParams(`home=elsewhere${on && `&known_on=${on}`}`))!.body); change(body); return readCompanies(body, id) as NamingCompanies }
+/** Those that sell a commodity, or owe in a currency. */
+const naming = (id: string, change: (body: Json) => void = () => {}) => { const body: Json = structuredClone(instrumentCompaniesFixture(`/v1/instruments/${id}/companies`)!.body); change(body); return readCompanies(body, id) as NamingCompanies }
+const OIL = 'commodity:qa-oil', MARK = 'currency:qa-mark'
 const depends = (id: string, change: (body: Json) => void = () => {}) => { const body: Json = structuredClone(instrumentCompaniesFixture(`/v1/instruments/${id}/dependencies`)!.body); change(body); return readDependencies(body, id) }
 const first = (body: Json) => body.measures[0].companies[0]
 /** What is not known to the page is told to the log, and never thrown. */
@@ -23,8 +27,8 @@ function logged<T>(run: () => T): { got: T; said: string[] } {
 }
 
 test('a foreign company has its share, its own amount in its own unit, and its document', () => {
-  const { rows, elsewhere, more, reports, unusable, on } = companies(NORTH)
-  assert.deepEqual([rows.length, elsewhere, more, reports, unusable, on], [184, 184, false, 548, 4, null])
+  const { rows, all, more, reports, unusable, on } = companies(NORTH)
+  assert.deepEqual([rows.length, all, more, reports, unusable, on], [184, 184, false, 548, 4, null])
   assert.deepEqual({ ...rows[7] }, {
     key: 'QAC008', name: 'Qa Phones Inc.', href: '/stocks/QAC008', sector: 'Technology', based: 'US', share: 15.47,
     amounts: [{ value: 64_377_000_000, unit: 'USD', is: null, of: 1 }], note: 'Includes Qa Harbour and Qa Strait',
@@ -49,21 +53,21 @@ test('an amount alone has nothing after it, and what is read with one is apart f
 })
 
 test('the notes say whose reports they are, once, and only what is so', () => {
-  const all = companies(NORTH), notes = foreignNotes(all)
+  const all = companies(NORTH), notes = listNotes(all)
   assert.deepEqual(notes, [
     'From 548 annual reports of companies on this site that file accounts in the US.', 'In 4 of them, sales by country could not be read.',
     'The last readable report of 12 more companies is too old to use.', 'Each company decides where a sale counts, for example where the customer is or where it produces.', '3 more companies that count sales there have no known home country.',
   ])
   const few = companies('country:qa-south', (body) => { body.reports = { ...body.reports, read: 1, tooOld: 0, refusedFigures: [] } })
-  assert.deepEqual(foreignNotes(few).slice(0, 2), ['From 1 annual report of companies on this site that file accounts in the US.', 'Each company decides where a sale counts, for example where the customer is or where it produces.'])
+  assert.deepEqual(listNotes(few).slice(0, 2), ['From 1 annual report of companies on this site that file accounts in the US.', 'Each company decides where a sale counts, for example where the customer is or where it produces.'])
   const cut = companies(NORTH, (body) => { body.measures[0].more = true; body.measures[0].homes.elsewhere = 230 })
-  assert.ok(foreignNotes(cut).includes('184 of 230 companies are listed.'))
+  assert.ok(listNotes(cut).includes('184 of 230 companies are listed.'))
   for (const note of notes) assert.ok(note.split(' ').length <= 20, note)
-  assert.ok(foreignNotes(companies(NORTH, (body) => { body.measures[0].homes.notKnown = 1 })!).includes('1 more company that counts sales there has no known home country.'))
+  assert.ok(listNotes(companies(NORTH, (body) => { body.measures[0].homes.notKnown = 1 })!).includes('1 more company that counts sales there has no known home country.'))
 })
 
 test('a report too old, and a newer one that could not be read, are said where they matter', () => {
-  const old = (tooOld: number) => foreignNotes(companies(NORTH, (body) => { body.reports.tooOld = tooOld })).filter((note) => /too old/.test(note))
+  const old = (tooOld: number) => listNotes(companies(NORTH, (body) => { body.reports.tooOld = tooOld })).filter((note) => /too old/.test(note))
   assert.deepEqual([0, 1, 1200].map(old), [[], ['The last readable report of 1 more company is too old to use.'], ['The last readable report of 1,200 more companies is too old to use.']])
   const { rows } = companies(NORTH)
   assert.deepEqual([rows[0], rows[4], rows[6], rows[1]].map(rowNote), ['Includes Qa Harbour, a special region', 'A newer report could not be read', 'Includes Qa Harbour and Qa Strait. A newer report could not be read', null])
@@ -115,7 +119,7 @@ test('the block needs five foreign companies, and an answer about them', () => {
 test('a company is once in a sector, and the sectors are those there are', () => {
   const rows = companies('country:qa-south').rows
   assert.deepEqual(sectorsOf(rows), ['Basic Materials', 'Consumer Cyclical', 'Financial Services', 'Utilities'])
-  assert.deepEqual(sectorsOf([{ sector: null } as ForeignCompany]), [])
+  assert.deepEqual(sectorsOf([{ sector: null } as NamingCompany]), [])
 })
 
 test('what the page has no word for is left out and logged', () => {
@@ -167,7 +171,7 @@ test('each way of having nothing is its own', () => {
   assert.deepEqual([depends('QAQ')!.currency, never.currency], ['USD', null])
   // It comes with the kind that it is.
   for (const kind of ['fund', 'country']) assert.equal(depends('QAHIST', (body) => { body.missing = 'not_of_this_kind'; body.instrument.kind = kind }), null)
-  assert.equal(readForeignCompanies({ instrument: { id: NORTH, kind: 'index', name: 'Qa' }, missing: 'not_of_this_kind', reports: null, measures: [] }, NORTH), null)
+  assert.equal(readCompanies({ instrument: { id: NORTH, kind: 'index', name: 'Qa' }, missing: 'not_of_this_kind', reports: null, measures: [] }, NORTH), null)
   assert.throws(() => depends('QAQ', (body) => { body.instrument.kind = 'fund' }), AnswerError)
   assert.equal(depends('QAQ')!.measures[0].unusable, true)
   assert.equal(depends('QAL')!.measures[2].unusable, false)
@@ -196,20 +200,62 @@ async function asking<T>(run: () => Promise<T>): Promise<{ got: T; asked: string
 }
 
 test('a country asks for the companies based elsewhere, and nothing where there are too few or no answer', async () => {
-  const many = await asking(() => foreignCompanies(NORTH, null))
+  const many = await asking(() => companiesOf(NORTH, null))
   assert.deepEqual(many.asked, ['/v1/instruments/country:qa-north/companies?home=elsewhere'])
   assert.ok(many.got.state === 'ready' && many.got.data?.rows.length === 184)
-  for (const id of ['country:iceland', 'country:hungary', 'country:qa-isle', 'country:qa-far']) assert.deepEqual((await asking(() => foreignCompanies(id, null))).got, { state: 'ready', data: null }, id)
-  assert.equal((await asking(() => foreignCompanies('country:egypt', null))).got.state, 'failed')
+  for (const id of ['country:iceland', 'country:hungary', 'country:qa-isle', 'country:qa-far']) assert.deepEqual((await asking(() => companiesOf(id, null))).got, { state: 'ready', data: null }, id)
+  assert.equal((await asking(() => companiesOf('country:egypt', null))).got.state, 'failed')
 })
 
 test('a past day has what was known then, and only where the block is open today', async () => {
-  const past = await asking(() => foreignCompanies(NORTH, '2015-06-30'))
+  const past = await asking(() => companiesOf(NORTH, '2015-06-30'))
   assert.ok(past.got.state === 'ready' && past.got.data?.rows.length === 4 && past.got.data.on === '2015-06-30', 'four then are said, though four today would not open it')
-  const none = await asking(() => foreignCompanies(NORTH, '2010-06-30'))
+  const none = await asking(() => companiesOf(NORTH, '2010-06-30'))
   assert.ok(none.got.state === 'ready' && none.got.data?.rows.length === 0)
-  assert.deepEqual((await asking(() => foreignCompanies(NORTH, '2005-01-03'))).got, { state: 'unkept', day: '2005-01-03' })
-  for (const id of ['country:iceland', 'country:qa-far']) assert.deepEqual((await asking(() => foreignCompanies(id, '2005-01-03'))).got, { state: 'ready', data: null }, id)
+  assert.deepEqual((await asking(() => companiesOf(NORTH, '2005-01-03'))).got, { state: 'unkept', day: '2005-01-03' })
+  for (const id of ['country:iceland', 'country:qa-far']) assert.deepEqual((await asking(() => companiesOf(id, '2005-01-03'))).got, { state: 'ready', data: null }, id)
+})
+
+test('a company sells a commodity, and is never said to earn from its price or to make it', () => {
+  const all = naming(OIL), notes = listNotes(all)
+  assert.deepEqual([all.by, all.rows.length, all.all, all.homeless, all.inOwnCurrency, all.unusable], ['commodity', 60, 60, 0, 0, 7])
+  assert.deepEqual(notes, [
+    'From 548 annual reports of companies on this site that file accounts in the US.', 'In 7 of them, sales by product could not be read.', 'The last readable report of 12 more companies is too old to use.', 'A company can sell what it bought from others.',
+  ])
+  const words = JSON.stringify([LISTS.commodity, notes, BEING_BUILT.commodity.companies.lead])
+  assert.doesNotMatch(words, /\b(earn|produc(e|er|ed|es)|price|countr)/i)
+  for (const note of [...notes, ...listNotes(naming(MARK), 'euros')]) assert.ok(note.split(' ').length <= 20, note)
+  assert.ok(listNotes(naming(OIL, (body) => { body.measures[0].more = true; body.measures[0].count = 1230 })).includes('60 of 1,230 companies are listed.'))
+})
+
+test('a debt in a currency is in the unit it is stated in, and how many report in the currency is said once', () => {
+  const all = naming(MARK), [drinks] = all.rows
+  assert.deepEqual([all.by, all.rows.length, all.inOwnCurrency, all.unusable], ['currency', 14, 112, 9])
+  assert.deepEqual(amountParts(drinks.amounts), ['Carried at $15.47B', 'Also given as €500M at face value, one of 3 amounts'])
+  assert.equal(listNotes(all, 'euros').filter((note) => note === '112 companies report in euros, and debt in euros is not listed for them.').length, 1)
+  assert.doesNotMatch(listNotes(all, 'euros').join(' '), /sale|sell|country/)
+  const own = (count: number) => listNotes(naming(MARK, (body) => { body.reports.inOwnCurrency = count }), 'euros').filter((note) => /report(s)? in/.test(note))
+  assert.deepEqual([own(1), own(0)], [['1 company reports in euros, and debt in euros is not listed for it.'], []])
+  // The total can be that of a part of the company, so it is never all of its debt.
+  assert.doesNotMatch(JSON.stringify([LISTS.currency, WHOLE.debt]), /\ball\b|total|whole/i)
+})
+
+test('each kind is ranked by its own measure, and an answer of another shape is refused', () => {
+  assert.equal(naming(MARK, (body) => { body.measures.unshift({ ...body.measures[0], measure: 'sales' }) }).rows.length, 14)
+  assert.equal(naming(OIL, (body) => { body.measures[0].measure = 'debt' }).rows.length, 0)
+  for (const change of [(body: Json) => { delete body.reports.inOwnCurrency }, (body: Json) => { body.reports.inOwnCurrency = null }, (body: Json) => { delete body.measures[0].count }, (body: Json) => { body.instrument.kind = 'commodity' }]) assert.throws(() => naming(MARK, change), AnswerError, String(change))
+  assert.equal(readCompanies({}, 'index:qa-prices'), null)
+})
+
+test('a commodity and a currency ask once, without a home, and have nothing under five companies', async () => {
+  for (const [id, rows] of [[OIL, 60], [MARK, 14], ['commodity:qa-gold', 6]] as const) {
+    const { got, asked } = await asking(() => companiesOf(id))
+    assert.deepEqual(asked, [`/v1/instruments/${id}/companies`])
+    assert.ok(got.state === 'ready' && got.data?.rows.length === rows, id)
+  }
+  for (const id of ['commodity:qa-corn', 'commodity:qa-coal', 'commodity:qa-ore', 'currency:qa-sen', 'currency:qa-late', 'currency:qa-plain', 'currency:qa-peg']) assert.deepEqual((await asking(() => companiesOf(id))).got, { state: 'ready', data: null }, id)
+  assert.equal((await asking(() => companiesOf('commodity:qa-down'))).got.state, 'failed')
+  assert.deepEqual((await asking(() => companiesOf('index:qa-prices'))).asked, [])
 })
 
 test('a company asks for its own, under any of its listings', async () => {

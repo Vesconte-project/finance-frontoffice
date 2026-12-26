@@ -1,11 +1,14 @@
-import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import { findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
-import { marketPage } from '@/components/instruments/pages/market'
+import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
 import { CurrenciesBlock, DeliveriesChapter, PeriodsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
+import { SellersBlock } from '@/components/instruments/pages/companies'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { companiesOf } from '@/lib/instruments/dependence-source'
+import { inHand } from '@/lib/instruments/events-source'
 import { coinMoney, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
 import { pricesChoice, type MarketLine } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
@@ -34,6 +37,19 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const under = <T,>(grade: string | undefined, ask: (grade?: string) => Promise<Answer<T>>): Promise<Answer<T>> => (unread && grade
     ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
     : ask(grade))
+  const companies: OtherTab = async ({ name, page }) => {
+    const answer = companiesOf(id), here = await inHand(answer)
+    // Known to be too few: the tab is the one that waits.
+    const lead: RealBlocks = here?.state === 'ready' && !here.data ? {} : { lead: { blocks: { '{name} sellers': (waiting) => <SellersBlock name={name} page={page} answer={answer} here={here} waiting={waiting} /> } } }
+    return { real: lead, foot: null }
+  }
+  const economy: OtherTab = ({ name, page }) => {
+    const currencies = linkedCurrencies(id)
+    return {
+      real: { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } },
+      foot: <SourceLines answers={[currencies]} />,
+    }
+  }
   const page = marketPage('commodity', slug, found, {
     choices: study ? choicesOf(study.lines, currency) : [currency], open: unread ? ['grade'] : [],
     read: ({ currency = OWN_MONEY, grade }) => under(grade, (line) => marketStudy({ id, kind: 'commodity', money: currency, line })),
@@ -51,13 +67,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), held, ...(quarters ? [quarters] : [])]} />,
       }
     },
-    others: byMonth ? { economy: ({ name, page }) => {
-      const currencies = linkedCurrencies(id)
-      return {
-        real: { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } },
-        foot: <SourceLines answers={[currencies]} />,
-      }
-    } } : {},
+    others: byMonth ? { companies, economy } : { companies },
   })
   return unread ? { ...page, awaited: { overview: [{ param: 'grade', label: 'Price', options: [{ value: '', label: 'Front contract' }] }] }, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
 }

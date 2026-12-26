@@ -19,6 +19,8 @@ export type MarketTab = {
   study: Promise<Answer<MarketStudy>>
 }
 
+/** What draws a tab that is not the overview. */
+export type OtherTab = (tab: Omit<MarketTab, 'study'>) => DrawnTab | Promise<DrawnTab>
 export type DrawnTab = { /** The tab without a chapter it will never have. */ tab?: BuiltTab; real: RealBlocks; foot: React.ReactNode }
 
 /**
@@ -35,7 +37,7 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
   tabs: Readonly<Record<string, BuiltTab>>
   overview: (tab: MarketTab) => DrawnTab | Promise<DrawnTab>
   /** The same for the other tabs that have figures. */
-  others?: Readonly<Record<string, (tab: Omit<MarketTab, 'study'>) => DrawnTab>>
+  others?: Readonly<Record<string, OtherTab>>
 }): InstrumentContent {
   const any = choices.length > 0
   const asked = (view: TabView): Asked => Object.fromEntries([
@@ -48,7 +50,7 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
     ...(any ? { choices: { overview: choices } } : {}),
     tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, async (view: TabView) => {
       const chosen = asked(view), at = { name, id, asked: chosen, page: (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug, key)) }
-      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview({ ...at, study: read(chosen) }) : others[key]?.(at))} />
+      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview({ ...at, study: read(chosen) }) : await others[key]?.(at))} />
     }])),
   }
 }

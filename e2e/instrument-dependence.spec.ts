@@ -79,7 +79,7 @@ test('a sector is chosen by the keyboard, and a bar is as long in each', async (
   await sector.selectOption('All')
   await chapter.getByRole('button', { name: 'Show all 184' }).focus()
   await page.keyboard.press('Enter')
-  await expect(chapter.getByRole('row', { name: /Qa Seeds/ }).getByRole('button', { name: /Qa Seeds.*No share.*no total in the same currency/ })).toBeVisible()
+  await expect(chapter.getByRole('row', { name: /Qa Seeds/ }).getByRole('button', { name: /Qa Seeds.*No share.*total of the whole company in the same currency/ })).toBeVisible()
   // Turned round, those without a share are still last.
   await chapter.getByRole('columnheader', { name: 'Share of sales' }).getByRole('button').click()
   await expect(chapter.getByRole('row').last()).toContainText('Qa Seeds')
