@@ -49,8 +49,8 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
   /** The smallest groups as one, two of them and up: "Smaller sectors". */
   smaller?: readonly TreemapGroup[]
   ariaLabel: string
-  /** The day the weights describe. */
-  date: InstrumentDate
+  /** The day the weights describe, where they are all of one. */
+  date?: InstrumentDate
   /** What the returns cover, "in 1 year". Without it tiles carry no return; the others of a group are plain where nobody has theirs together. */
   period?: string
   /** The panel's heading says the period, so the key leaves it out and keeps to one line on a phone. */
@@ -165,7 +165,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     rows={[
                       { key: 'weight', label: homes.get(read.member.key)?.name ?? read.group.name, value: weightText(read.member.weight) },
                       ...(period && read.member.kind !== 'unknown' ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : read.member.why ?? NOT_KNOWN }] : []),
-                      { key: 'date', label: 'Weights', value: formatInstrumentDate(date) },
+                      ...(date ? [{ key: 'date', label: 'Weights', value: formatInstrumentDate(date) }] : []),
                     ]}
                   />
                 ) : null}
@@ -221,7 +221,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
 
       <div className={styles.table}>
         <ChartTable
-          caption={`${ariaLabel}, ${formatInstrumentDate(date)}`}
+          caption={date ? `${ariaLabel}, ${formatInstrumentDate(date)}` : ariaLabel}
           head={[memberName, 'Group', 'Weight', ...(period ? [`Return ${period}`] : [])]}
           rows={() => members.map(({ member, group }) => ({
             key: member.key,

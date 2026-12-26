@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/market-companies/route'
 import { AnswerError } from '../lib/instruments/contract'
-import { countedWords, countryMap, FEW, listWords, NO_SECTOR, unreadWords, whyNone, withPage, type CompanyAsk } from '../lib/instruments/country-companies'
+import { countedWords, countryMap, daysWords, leftWords, listWords, NO_SECTOR, whyFew, whyNone, withPage, type CompanyAsk, type CompanyPage } from '../lib/instruments/country-companies'
 import { readCompanyPage, readCountryCompanies } from '../lib/instruments/country-companies-reader'
 import { countryCompanies } from '../lib/instruments/country-source'
+import { hueOf } from '../lib/instruments/hues'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 // The answers of the stub backend.
 const { instrumentMarketCompaniesFixture } = require('../../e2e/fixtures/instrument-market-companies.mjs') as { instrumentMarketCompaniesFixture: (path: string, search: URLSearchParams) => { status: number; body: unknown; headers?: Record<string, string> } | null } // eslint-disable-line @typescript-eslint/no-require-imports
@@ -13,6 +14,7 @@ const { instrumentMarketCompaniesFixture } = require('../../e2e/fixtures/instrum
 
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 const sent = (slug: string, query = ''): Json => structuredClone(instrumentMarketCompaniesFixture(`/v1/instruments/country:${slug}/market-companies`, new URLSearchParams(query))!.body)
+const SECTORS = ['Technology', 'Financial Services', 'Industrials', 'Healthcare', 'Consumer Cyclical', 'Energy', 'Consumer Defensive', 'Basic Materials', 'Communication Services', 'Utilities', 'Real Estate']
 const FIRST: CompanyAsk = { set: 'based', sector: null, sort: 'value', page: 0, currency: null }
 const close = (one: number, other: number, by: number, says?: string) => assert.ok(Math.abs(one - other) <= by, `${says ?? ''} ${one} ${other}`)
 
@@ -57,12 +59,12 @@ const usa = (change: (body: Json) => void = () => {}) => { const body: Json = st
 
 test('many companies: what they are worth, how concentrated, and of how many each figure is', () => {
   const { on, companies, value, largest, priceToProfit, dividendYield, sectors, list, sources } = usa()!
-  assert.deepEqual([on, companies, value], ['2026-12-23', 5697, { value: 11087100000000, of: 4898, without: 799, missing: null }])
+  assert.deepEqual([on, companies, value], ['2026-12-23', 5697, { value: 11087100000000, of: 4898, without: { 'out-of-date': 400, unavailable: 399 }, missing: null }])
   assert.deepEqual(largest, [{ companies: 1, share: 5.02901 }, { companies: 5, share: 22.1103 }, { companies: 10, share: 35.6528 }])
-  assert.deepEqual([priceToProfit.value, priceToProfit.of, priceToProfit.without], [21.822, 3798, 1899])
-  assert.deepEqual([dividendYield.value, dividendYield.of, dividendYield.without], [1.84985, 3948, 1749])
+  assert.deepEqual([priceToProfit.value, priceToProfit.of, priceToProfit.without], [21.822, 3798, { currency: 550, checking: 550, 'out-of-date': 400, unavailable: 399 }])
+  assert.deepEqual([dividendYield.value, dividendYield.of, dividendYield.without], [1.84985, 3948, { checking: 550, 'out-of-date': 400, unavailable: 799 }])
   assert.deepEqual(sectors.at(-1), { name: null, companies: 399, of: 0, share: null })
-  assert.deepEqual([list.count, list.all, list.without, list.unknown, list.sectors.length], [5697, 5697, 799, 1500, 12])
+  assert.deepEqual([list.count, list.all, list.without.unavailable, list.unknown, list.sectors.length], [5697, 5697, 399, 1500, 12])
   assert.deepEqual(list.rows[2], { key: 'INV11437', name: 'Invented company 11437', href: '/stocks/INV11437', sector: 'Healthcare', value: 492680000000, dividendYield: 0, priceToEarnings: 33.3333, change: null, nextResults: null, without: { change: 'unavailable' }, based: 'US' })
   assert.deepEqual(sources, [{ words: 'Source: Yahoo Finance.', figures: ['Companies'], ours: ['Companies'] }])
 })
@@ -70,7 +72,7 @@ test('many companies: what they are worth, how concentrated, and of how many eac
 test('three companies have no figure of the country, and their list stays', () => {
   const came = readCountryCompanies(structuredClone(PORTUGAL), 'country:portugal')!
   assert.deepEqual([came.value.missing, came.value.value, came.largest.map(({ share }) => share)], ['few_companies', null, [null, null, null]])
-  assert.equal(whyNone(came.priceToProfit), FEW)
+  assert.equal(whyNone(came.priceToProfit, came.companies), 'Fewer than 5 companies')
   assert.equal(countryMap(came), null)
   assert.deepEqual(came.list.rows.map(({ key }) => key), ['INV00012', 'INV00013', 'INV00011'])
   assert.deepEqual(came.list.rows[2].without, { ...GONE, change: 'unavailable' })
@@ -83,7 +85,7 @@ test('a country without companies, and one that is several countries, have nothi
 
 test('companies that lost money together have no price against profit, and it says that', () => {
   const came = readCountryCompanies(sent('qa-century'), 'country:qa-century')!
-  assert.deepEqual([came.priceToProfit.value, whyNone(came.priceToProfit)], [null, 'Loss'])
+  assert.deepEqual([came.priceToProfit.value, whyNone(came.priceToProfit, came.companies)], [null, 'Loss'])
   assert.equal(came.dividendYield.value, 0)
   assert.deepEqual(came.largest.map(({ share }) => share === null), [false, false, true])
 })
@@ -105,6 +107,8 @@ test('a reason that has no words here is said as not available, and logged', () 
   try {
     const came = usa((body) => { body.list.rows[0].priceToEarnings = null; body.list.rows[0].without = { priceToEarnings: 'moon' } })!
     assert.equal(came.list.rows[0].without.priceToEarnings, 'unavailable')
+    // Counted, it is one with those it is said as.
+    assert.deepEqual(usa((body) => { body.value.without = { 'out-of-date': 400, unavailable: 390, moon: 9 } })!.value.without, { 'out-of-date': 400, unavailable: 399 })
   } finally { console.error = held }
   assert.match(lines.join(), /moon/)
 })
@@ -174,6 +178,9 @@ test('a return, the day of the next results and the money are read, and none of 
   assert.equal(usa((body) => { Object.assign(body.list.rows[0], { value: null, without: { value: 'no_rate' } }); body.list.rows.push(body.list.rows.shift()) })!.list.rows.at(-1)!.without.value, 'no_rate')
 })
 
+/** What is said of the columns that no row has. */
+const unreadWords = (list: CompanyPage, only?: 'change') => leftWords(list, only ? [only] : ['change', 'nextResults'])
+
 test('what was not read is never said to be missing of the company, and of all of them it is said once', () => {
   const unread = (body: Json, ...keys: string[]) => { for (const row of body.list.rows) for (const key of keys) { row[key] = null; row.without[key] = 'not_read' } return body }
   const readAs = (body: Json) => readCountryCompanies(body, 'country:qa-north')!, one = sent('qa-north')
@@ -186,6 +193,10 @@ test('what was not read is never said to be missing of the company, and of all o
   assert.equal(unreadWords(readAs(unread(sent('qa-north'), 'change', 'nextResults')).list), 'Returns and next results could not be read this time.')
   assert.equal(unreadWords(readAs(unread(sent('qa-north'), 'nextResults')).list), 'Next results could not be read this time.')
   assert.equal(unreadWords(readAs(unread(sent('qa-north'), 'nextResults')).list, 'change'), null)
+  // A column can leave for want of a rate, or because nobody knows it of any of these rows.
+  const gone = (body: Json, reason: string) => { for (const row of body.list.rows) { row.change = null; row.nextResults = null; row.without.change = reason } return body }
+  assert.equal(unreadWords(readAs(gone(sent('qa-north'), 'no_rate')).list), 'Returns need an exchange rate that is missing. The calendar has no next results.')
+  assert.equal(unreadWords(readAs(gone(sent('qa-north'), 'unavailable')).list, 'change'), 'No returns are known.')
   assert.equal(unreadWords(readCountryCompanies(sent('qa-century'), 'country:qa-century')!.list), null, 'an answer that never had them')
 })
 
@@ -196,13 +207,36 @@ test('the country of a company has its name, and the end of the scale of its mul
   assert.equal(usa()!.priceToProfit.high, null)
 })
 
+test('why there are too few is the true reason: few companies, no rate, or few with a value', () => {
+  assert.equal(whyFew({ of: 2, without: { no_rate: 1 } }, 3), 'Fewer than 5 companies')
+  assert.equal(whyFew({ of: 0, without: { no_rate: 5300, unavailable: 400 } }, 5700), 'No exchange rate')
+  assert.equal(whyFew({ of: 3, without: { unavailable: 5697 } }, 5700), 'Too few with a value')
+  assert.equal(whyFew({ of: 1, without: { no_rate: 1, unavailable: 98 } }, 100), 'Too few with a value')
+  assert.equal(whyFew({ of: 7, without: {} }, 7, 10), 'Fewer than 10 companies')
+  assert.equal(whyFew({ of: 7, without: { no_rate: 20 } }, 27, 10), 'No exchange rate')
+  assert.equal(whyFew({ of: 7, without: { checking: 20 } }, 27, 10), 'Too few with a value')
+  const came = readCountryCompanies(sent('qa-north', 'currency=CHF'), 'country:qa-north', 'CHF')!
+  assert.deepEqual([came.value.of, came.value.without.no_rate, countryMap(came)], [0, 240, null])
+  // Profits and dividends need no rate.
+  assert.equal(came.dividendYield.missing, null)
+})
+
+test('the eleven sectors of the companies stand apart in hue, and each has that of its other name', () => {
+  const hues = SECTORS.map(hueOf).sort((a, b) => a - b), apart = hues.map((hue, at) => (hues[(at + 1) % hues.length] - hue + 360) % 360)
+  assert.ok(Math.min(...apart) >= 23, `${Math.min(...apart)}`)
+  for (const [one, other] of [['Healthcare', 'Health care'], ['Real Estate', 'Property'], ['Financial Services', 'Banks and insurance'], ['Basic Materials', 'Materials'], ['Industrials', 'Industry'], ['Communication Services', 'Media and telecom'], ['Consumer Defensive', 'Food and household'], ['Consumer Cyclical', 'Cars and leisure']]) assert.equal(hueOf(one), hueOf(other), one)
+})
+
 test('how many a figure is of is one short sentence', () => {
   assert.equal(countedWords(usa()!.value), '4,898 companies are counted, and 799 have no market value.')
-  assert.equal(countedWords({ of: 57, without: 0 }), 'All 57 companies are counted.')
-  assert.equal(countedWords({ of: 57, without: 1 }), '57 companies are counted, and 1 has no market value.')
-  assert.equal(listWords(usa()!.list), 'Of all 5,697, 799 have no market value. The country of 1,500 others is not known.')
-  assert.equal(listWords({ all: 5697, without: 0, unknown: 0 }), '')
-  assert.equal(listWords({ all: 5697, without: 1, unknown: 1 }), 'Of all 5,697, 1 has no market value. The country of 1 other is not known.')
+  assert.equal(countedWords({ of: 57, without: {} }), 'All 57 companies are counted.')
+  assert.equal(countedWords({ of: 57, without: { checking: 1 } }), '57 companies are counted, and 1 has no market value.')
+  assert.equal(listWords(usa()!.list, 'based'), 'Of all 5,697, 799 have no market value. We do not know where 1,500 other companies on this site are from.')
+  assert.equal(listWords({ all: 5697, without: {}, unknown: 0 }, 'based'), '')
+  assert.equal(listWords({ all: 5697, without: { loss: 1 }, unknown: 1 }, 'listed'), 'Of all 5,697, 1 has no market value. We do not know in which country 1 other company on this site is listed.')
+  assert.equal(countedWords({ of: 57, without: { checking: 1, no_rate: 3 } }), '57 companies are counted, and 1 has no market value and 3 no exchange rate.')
+  assert.equal(countedWords({ of: 57, without: { no_rate: 1 } }), '57 companies are counted, and 1 has no exchange rate.')
+  assert.equal(daysWords('2026-12-23'), '9 in 10 values from Dec 23, 2026 or later')
 })
 
 test('a page of the list is the one that was asked for', () => {

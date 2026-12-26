@@ -20,9 +20,9 @@ import styles from './MarketMap.module.css'
 const STEP = 16
 /** From here up the industries' names stand around the land; under it, on their largest plot. */
 const NAMED = 520
-/** An industry has its hue where the map says how it or its companies did. Without a return there is nothing for a colour to say, and all of them are in ink. */
+/** An industry has its hue where the map says how it or its companies did. Without a return there is nothing for a colour to say, and all of them are in ink, as those of no industry always are. */
 const isRead = ({ change, companies }: MapIndustry) => Boolean(change) || companies.some((company) => company.change)
-const hue = (industry: MapIndustry) => (isRead(industry) ? { '--h': hueOf(industry.name) } as CSSProperties : { '--zone': 'var(--text-small)' } as CSSProperties)
+const hue = (industry: MapIndustry) => (isRead(industry) && !industry.none ? { '--h': hueOf(industry.name) } as CSSProperties : { '--zone': 'var(--text-small)' } as CSSProperties)
 const share = (weight: number) => formatInstrumentValue(weight, { kind: 'percent', decimals: 1 })
 const worth = (value: number, currency: string) => formatInstrumentValue(value, { kind: 'money-compact', currency })
 const counted = (count: number, one: string, many: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`

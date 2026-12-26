@@ -19,10 +19,11 @@ import { writeFigure } from '@/lib/companies/format'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CountryLatest, FigureKey } from '@/lib/instruments/countries'
-import { askWords, countedWords, countryMap, FEW, FIRST_PAGE, listWords, NO_SECTOR, ROW_REASON, unreadWords, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort } from '@/lib/instruments/country-companies'
+import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, whyFew, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
+import { SHARES_IN_A_YEAR } from '@/lib/instruments/parts'
 import { cn } from '@/lib/utils'
 import styles from './CountryCompanies.module.css'
 
@@ -30,31 +31,30 @@ import styles from './CountryCompanies.module.css'
  * The companies of a country, one block for each place of `being-built.ts`, all from one answer. A country without
  * a known company keeps the place that waits; one with too few for a figure says so, and its list stays.
  */
-type Companies = Answer<CountryCompanies | null>
-type At = {
+type Companies<Row> = Answer<CountryCompanies<Row> | null>
+type At<Row = CompanyRow> = {
   name: string
   /** The address the reader is at. */
   page: string
   /** The tab's first answer, which says for all of them that a limit is reached. */
   first?: Promise<Answer<unknown>>
-  companies: Promise<Companies>
+  companies: Promise<Companies<Row>>
   /** The same, when it was here as the page was laid out: the block then takes the height it has. */
-  here: Companies | null
+  here: Companies<Row> | null
 }
-type Place = At & { /** The place that waits. */ waiting: ReactNode }
+type Place<Row = CompanyRow> = At<Row> & { /** The place that waits. */ waiting: ReactNode }
 
 const moneyIn = (currency: string) => ({ kind: 'money-compact', currency }) as const, PERCENT = { kind: 'percent' } as const, PART = { kind: 'percent', part: true } as const
 /** A multiple as the lists of companies write it, also one that is very large because the profits nearly cancel the losses. */
 const times = (value: number) => writeFigure('priceToEarnings', value)
 const many = (count: number) => count.toLocaleString('en-US')
-const metaOf = ({ on }: CountryCompanies) => (on ? formatInstrumentDate(on) : undefined)
-const TooFew = ({ of }: { of: string }) => <MissingValue variant="label" subject={of} reason={FEW} />
+const TooFew = ({ of, came }: { of: string; came: CountryCompanies<MapRow> }) => <MissingValue variant="label" subject={of} reason={whyFew(came.value, came.companies)} />
 
 /**
  * One block of them. `room` names the height it is given while its answer is on its way (the stylesheet has them), and
  * keeps whatever that turns out to be: an answer that comes late then moves nothing.
  */
-function Block({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list'; around?: (inside: ReactNode) => ReactNode; children: (came: CountryCompanies) => ReactNode }) {
+function Block<Row>({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place<Row> & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list'; around?: (inside: ReactNode) => ReactNode; children: (came: CountryCompanies<Row>) => ReactNode }) {
   const inRoom = (inside: ReactNode) => <div className={cn(styles.room, styles[`${room}Room`])} data-kept={!here || undefined}>{inside}</div>
   return (
     <Answered answer={here ?? companies} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={(inside) => inRoom(around(inside))}>
@@ -64,15 +64,15 @@ function Block({ title, room, companies, here, waiting, around = (inside) => ins
 }
 
 /** The market as a land, with each industry's part beside it. */
-export function MarketMapChapter(at: Place) {
+export function MarketMapChapter(at: Place<MapRow>) {
   const label = 'Market map', chapter = (inside: ReactNode) => <ResearchChapter id="market-map" label={label}>{inside}</ResearchChapter>
   return (
     <Block {...at} title={label} room="map" around={chapter}>
       {(came) => {
-        const map = countryMap(came), { value, on } = came, unread = unreadWords(came.list, 'change')
+        const map = countryMap(came), { value, on } = came, lacking = lackingWords(value.without, ' more')
         return map
-          ? <MarketMap label={label} name={at.name} value={map.value} currency={came.list.currency} industries={map.industries} about={`In ${moneyWords(came.list.currency)}${on ? `, ${formatInstrumentDate(on)}` : ''}.${value.without ? ` ${many(value.without)} more ${value.without === 1 ? 'has' : 'have'} no market value.` : ''}${unread ? ` ${unread}` : ''}`} />
-          : chapter(<InstrumentPanel><TooFew of={label} /></InstrumentPanel>)
+          ? <MarketMap label={label} name={at.name} value={map.value} currency={came.list.currency} industries={map.industries} about={[`In ${moneyWords(came.list.currency)}${on ? `, ${daysWords(on)}` : ''}.`, lacking && `${lacking}.`, leftWords(came.list, ['change'])].filter(Boolean).join(' ')} />
+          : chapter(<InstrumentPanel><TooFew of={label} came={came} /></InstrumentPanel>)
       }}
     </Block>
   )
@@ -85,7 +85,7 @@ const OF_ECONOMY: readonly FigureKey[] = ['inflation', 'policy_rate']
  * The readings of the market that are not its chart's. With `card`, the place of their card, they are the whole card; without
  * it they stand under those of the chart.
  */
-export function CompanyReadings({ latest, says, card, ...at }: At & { latest: Promise<Answer<CountryLatest>>; /** What the place says until there are some. */ says: string; card?: ReactNode }) {
+export function CompanyReadings({ latest, says, card, ...at }: At<MapRow> & { latest: Promise<Answer<CountryLatest>>; /** What the place says until there are some. */ says: string; card?: ReactNode }) {
   const title = 'Key readings', whole = card !== undefined
   return (
     <Block {...at} title={title} room={whole ? 'card' : 'readings'} waiting={whole ? card : <BeingBuilt>{says}</BeingBuilt>} around={(inside) => (whole ? <ChapterCard title={title}>{inside}</ChapterCard> : inside)}>
@@ -93,16 +93,16 @@ export function CompanyReadings({ latest, says, card, ...at }: At & { latest: Pr
     </Block>
   )
 }
-function ReadingRows({ came, latest }: { came: CountryCompanies; latest: Promise<Answer<CountryLatest>> }) {
-  const economy = use(latest), of = ({ of: counted, without }: CompanyFigure) => `${many(counted)} companies${without ? `, ${many(without)} without the figure` : ''}`
+function ReadingRows({ came, latest }: { came: CountryCompanies<MapRow>; latest: Promise<Answer<CountryLatest>> }) {
+  const economy = use(latest), of = (figure: CompanyFigure) => `${many(figure.of)} companies${lackingOf(figure) ? `, ${many(lackingOf(figure))} without the figure` : ''}`
   const figures = [{ key: 'priceToEarnings', figure: came.priceToProfit, write: times }, { key: 'dividendYield', figure: came.dividendYield, write: (value: number) => formatInstrumentValue(value, PERCENT) }] as const
   return (
     <ul className={styles.readings} aria-label="Market readings">
       {figures.map(({ key, figure, write }) => (
         <li key={key}>
           <strong>{FIGURE_WORDS[key].name}</strong>
-          <span>{figure.value === null ? <MissingValue variant="label" subject={FIGURE_WORDS[key].name} reason={whyNone(figure)} /> : write(figure.value)}</span>
-          {figure.missing === 'few_companies' ? null : <small>{of(figure)}{'high' in figure && figure.high !== null && figure.value !== null && figure.value > figure.high ? `. ${many(figure.losses)} lost money, which makes it this high.` : ''}</small>}
+          <span>{figure.value === null ? <MissingValue variant="label" subject={FIGURE_WORDS[key].name} reason={whyNone(figure, came.companies)} /> : write(figure.value)}</span>
+          {figure.missing === 'few_companies' ? null : <small>{of(figure)}{'high' in figure && figure.high !== null && figure.value !== null && figure.value > figure.high && figure.losses ? `. ${many(figure.losses)} lost money, which makes it this high.` : ''}</small>}
         </li>
       ))}
       {economy.state === 'ready' ? economy.data.rows.filter(({ key }) => OF_ECONOMY.includes(key)).map(({ key, label, value, unit, of: period }) => (
@@ -120,8 +120,8 @@ export function MarketTilesBlock(at: Place) {
       {(came) => {
         const map = countryMap(came), period = isIn(came.list, 'change') ? 'in 1 year, with dividends' : undefined
         return map
-          ? <InstrumentPanel title={title} meta={metaOf(came)} note={['Area: share of market value.', countedWords(came.value), unreadWords(came.list, 'change')].filter(Boolean).join(' ')}><div className={styles.plain}><Treemap ariaLabel="Market by sector and company" groups={map.groups} smaller={map.smaller} date={came.on ?? ''} period={period} /></div></InstrumentPanel>
-          : <InstrumentPanel title={title}><TooFew of={title} /></InstrumentPanel>
+          ? <InstrumentPanel title={title} meta={came.on ? daysWords(came.on) : undefined} note={['Area: share of market value.', countedWords(came.value), leftWords(came.list, ['change'])].filter(Boolean).join(' ')}><div className={styles.plain}><Treemap ariaLabel="Market by sector and company" groups={map.groups} smaller={map.smaller} period={period} strong={SHARES_IN_A_YEAR} /></div></InstrumentPanel>
+          : <InstrumentPanel title={title}><TooFew of={title} came={came} /></InstrumentPanel>
       }}
     </Block>
   )
@@ -132,9 +132,9 @@ export function ConcentrationBlock(at: Place) {
   const title = 'Concentration'
   return (
     <Block {...at} title={title} room="largest">
-      {(came) => (came.value.value === null ? <InstrumentPanel><TooFew of={title} /></InstrumentPanel> : (
-        <InstrumentPanel meta={`Share of market value${came.on ? `, ${formatInstrumentDate(came.on)}` : ''}`} note={countedWords(came.value)}>
-          <RankedBars ariaLabel="Share of the largest companies" unit={PART} max={100} even rows={came.largest.map(({ companies, share }) => ({ key: String(companies), name: companies === 1 ? 'Largest company' : `Largest ${companies}`, value: share, ...(share === null ? { missing: `Fewer than ${companies} companies` } : {}) }))} />
+      {(came) => (came.value.value === null ? <InstrumentPanel><TooFew of={title} came={came} /></InstrumentPanel> : (
+        <InstrumentPanel meta={`Share of market value${came.on ? `, ${daysWords(came.on)}` : ''}`}>
+          <RankedBars ariaLabel="Share of the largest companies" unit={PART} max={100} even rows={came.largest.map(({ companies, share }) => ({ key: String(companies), name: companies === 1 ? 'Largest company' : `Largest ${companies}`, value: share, ...(share === null ? { missing: whyFew(came.value, came.companies, companies) } : {}) }))} />
         </InstrumentPanel>
       ))}
     </Block>
@@ -146,8 +146,10 @@ export function AllCompaniesBlock({ id, ...at }: Place & { id: string }) {
 }
 
 const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, write: (value: number) => string) => { const value = row[key]; return value === null ? <MissingValue subject={`${row.name}, ${label}`} reason={ROW_REASON[row.without[key] ?? 'unavailable']} /> : write(value) }
-/** Whether any row has it: a column that says nothing is not drawn. */
-const isIn = ({ rows }: CompanyPage, key: 'change' | 'nextResults') => rows.some((row) => row[key] !== null)
+/** The columns that a list can be without: one that says nothing is not drawn. */
+const LEAVING = ['change', 'nextResults'] as const
+/** Whether any row has it. */
+const isIn = ({ rows }: CompanyPage, key: (typeof LEAVING)[number]) => rows.some((row) => row[key] !== null)
 /** `most` is the largest value of the rows in that order. Those listed in a country can be based in another, and say in which. */
 const columnsOf = (set: ListSet, most: number, currency: string, has: { change: boolean; nextResults: boolean }): readonly SortColumn<CompanyRow>[] => [
   { key: 'name', label: 'Company', value: (row) => row.name, cell: (row) => (row.href ? <Link prefetch={false} href={row.href} data-analytics-id="country_company">{row.name}</Link> : row.name) },
@@ -175,8 +177,8 @@ function CompanyList({ id, name, page, first }: { id: string; name: string; page
   const [asked, setAsked] = useState<CompanyAsk>(start), [state, setState] = useState<RowsState>('idle')
   /** The first page of each choice, and the last one asked for: an answer to an earlier one is not drawn. */
   const held = useRef(new Map([[askWords(start), first]])), turn = useRef(0)
-  const has = { change: isIn(first, 'change'), nextResults: isIn(first, 'nextResults') }
-  const { ask, list, again } = drawn, busy = state === 'busy', shown = busy ? asked : ask
+  const { ask, list, again } = drawn, has = { change: isIn(first, 'change') || isIn(list, 'change'), nextResults: isIn(first, 'nextResults') || isIn(list, 'nextResults') }
+  const busy = state === 'busy', shown = busy ? asked : ask
 
   async function read(next: CompanyAsk) {
     const words = askWords(next), own = ++turn.current, known = held.current.get(words)
@@ -200,10 +202,10 @@ function CompanyList({ id, name, page, first }: { id: string; name: string; page
   const left = list.count - (ask.page + 1) * PAGE, turning = busy && asked.page > 0
   const failed = state === 'failed' ? <StatePrompt compact id="company.failed" params={{ ticker: asked.page ? 'The next rows' : 'That list' }} actions={(copy) => <Button size="sm" onClick={() => read(asked)} data-analytics-id="country_companies_retry">{copy.primary}</Button>} /> : null
   return (
-    <InstrumentPanel meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={[listWords(list), unreadWords(list)].filter(Boolean).join(' ') || undefined} actions={(
+    <InstrumentPanel meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={[listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key]))].filter(Boolean).join(' ') || undefined} actions={(
       <ChoiceRow>
         <ChoiceControl listed label="Sector" value={sectorKey(shown.sector)} options={[{ key: EVERY, label: 'All' }, ...list.sectors.map((sector) => ({ key: sectorKey(sector ?? ''), label: sector ?? NO_SECTOR }))]} onChange={(key) => choose({ sector: sectorOf(key) })} analyticsId="country_companies_sector" />
-        <ChoiceControl label="Companies" value={shown.set} options={[{ key: 'based', label: 'Based' }, { key: 'listed', label: 'Listed' }]} onChange={(set) => choose({ set, sector: null })} analyticsId="country_companies_set" />
+        <ChoiceControl label="Companies" value={shown.set} options={[{ key: 'based', label: 'Based in the country' }, { key: 'listed', label: 'Listed in the country' }]} onChange={(set) => choose({ set, sector: null })} analyticsId="country_companies_set" />
       </ChoiceRow>
     )}>
       <div className={styles.list} aria-busy={busy || undefined} data-company-list="">

@@ -11,7 +11,7 @@ import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
-import { countryCompanies, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
+import { companiesInBrief, countryCompanies, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
@@ -65,7 +65,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
   const overview = async (view: TabView) => {
     const { figure, other, answer } = from(view), money = moneyIn(view)
-    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = countryCompanies(id, view.known ?? null, money), at = { name, page, first: answer }
+    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = companiesInBrief(id, view.known ?? null, money), at = { name, page, first: answer }
     // Nothing of it is dated, and nothing will be: there is no place for it.
     const [{ events, here }, firmsHere] = await Promise.all([asked, inHand(firms)]), undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
     const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />

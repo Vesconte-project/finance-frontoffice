@@ -1,6 +1,7 @@
 import type { MissingCode } from '../companies/contract'
 import { MISSING_WORD } from '../companies/figures'
 import type { TreemapGroup } from './charts'
+import { formatInstrumentDate } from './format'
 import type { IndicatorSources } from './indicator'
 import type { MapIndustry } from './market-map'
 import type { InstrumentDate } from './view'
@@ -17,12 +18,14 @@ export type CompanyAsk = { set: ListSet; sector: string | null; sort: ListSort; 
 export const FIRST_PAGE: CompanyAsk = { set: 'based', sector: null, sort: 'value', page: 0, currency: null }
 export const askWords = ({ set, sector, sort, page, currency }: CompanyAsk) => `set=${set}&sort=${sort}&page=${page}${sector === null ? '' : `&sector=${encodeURIComponent(sector)}`}${currency === null ? '' : `&currency=${currency}`}`
 
-/** Those a figure is worked out from, and the others of the country. */
-export type CompanyCount = { of: number; without: number }
-export type CompanyFigure = CompanyCount & { value: number | null; missing: 'few_companies' | 'loss' | null }
 /** Why a row has not a figure: as in the lists of companies, there is no exchange rate of that day, or this part was not read, which says nothing of the company. */
 export type RowReason = MissingCode | 'no_rate' | 'not_read'
 export const ROW_REASON: Record<RowReason, string> = { ...MISSING_WORD, no_rate: 'No exchange rate', not_read: 'Could not be read' }
+/** How many companies have not a figure, by the reason, as the backend counts them. */
+export type Lacking = Readonly<Partial<Record<RowReason, number>>>
+/** Those a figure is worked out from, and the others of the country. */
+export type CompanyCount = { of: number; without: Lacking }
+export type CompanyFigure = CompanyCount & { value: number | null; missing: 'few_companies' | 'loss' | null }
 export type CompanyRow = {
   /** The symbol of its principal listing. */
   key: string
@@ -44,24 +47,27 @@ export type CompanyRow = {
   /** The country it is from, where that is known. */
   based: string | null
 }
-export type CompanyPage = {
+/** What the map draws of a company. */
+export type MapRow = Pick<CompanyRow, 'key' | 'name' | 'href' | 'sector' | 'value' | 'change'> & { without: Pick<CompanyRow['without'], 'change'> }
+export type CompanyPage<Row = CompanyRow> = {
   /** Of the copy that it comes from: pages of two copies are of two lists. Null where nobody says. */
   version: string | null
   /** Of every amount and every change: the one asked for, or dollars. */
   currency: string
-  rows: readonly CompanyRow[]
+  rows: readonly Row[]
   /** In all the pages of what was asked. */
   count: number
   /** In the whole set, and of those the ones without a market value. */
   all: number
-  without: number
-  /** Of every company there is, those that nobody can place in a country. */
+  without: Lacking
+  /** Of every company there is, those nobody knows the country of: where it is from or, of the listed, where its exchange is. */
   unknown: number
   /** Of the whole set, the largest first; null for the companies without one. */
   sectors: readonly (string | null)[]
 }
 /** Shares and yields are in percent. */
-export type CountryCompanies = {
+export type CountryCompanies<Row = CompanyRow> = {
+  /** Nine in ten of the market values are of this day or a later one. */
   on: InstrumentDate | null
   companies: number
   value: CompanyFigure
@@ -71,7 +77,7 @@ export type CountryCompanies = {
   dividendYield: CompanyFigure
   sectors: readonly { name: string | null; companies: number; of: number; share: number | null }[]
   /** The largest hundred. */
-  list: CompanyPage
+  list: CompanyPage<Row>
   sources: IndicatorSources
 }
 
@@ -92,26 +98,55 @@ export async function withPage(drawn: DrawnList, ask: CompanyAsk, came: CompanyP
 }
 
 export const NO_SECTOR = 'No sector'
-export const FEW = 'Fewer than 5 companies'
+/** The least companies that a figure of a country is worked out from. */
+const LEAST_OF = 5
+const all = (without: Lacking) => Object.values(without).reduce((sum, some) => sum + some, 0)
+/** How many are without a figure, whatever the reason. */
+export const lackingOf = ({ without }: CompanyCount) => all(without)
+/** Why `least` companies are not there to work it out from: the country has fewer, their money has no rate, or too few have the figure. */
+export function whyFew({ of, without }: CompanyCount, companies: number, least = LEAST_OF): string {
+  if (companies < least) return `Fewer than ${least} companies`
+  return without.no_rate && of + without.no_rate >= least ? ROW_REASON.no_rate : 'Too few with a value'
+}
 /** Why the companies together have not a figure. */
-export const whyNone = ({ missing }: CompanyFigure) => (missing === 'loss' ? MISSING_WORD.loss : FEW)
+export const whyNone = (figure: CompanyFigure, companies: number) => (figure.missing === 'loss' ? MISSING_WORD.loss : whyFew(figure, companies))
 
 const many = (count: number) => count.toLocaleString('en-US')
-const haveNoValue = (count: number) => `${count === 1 ? 'has' : 'have'} no market value`
+/** The companies without a market value, and those that have one and no exchange rate for it: "20 have no market value and 3 no exchange rate". */
+export function lackingWords(without: Lacking, more = ''): string | null {
+  const rate = without.no_rate ?? 0, none = all(without) - rate, have = (count: number) => `${many(count)}${more} ${count === 1 ? 'has' : 'have'} no`
+  if (none && rate) return `${have(none)} market value and ${many(rate)} no exchange rate`
+  return none ? `${have(none)} market value` : rate ? `${have(rate)} exchange rate` : null
+}
 /** Of how many companies the figures of a block are, in one sentence. */
-export const countedWords = ({ of, without }: CompanyCount) => (without ? `${many(of)} companies are counted, and ${many(without)} ${haveNoValue(without)}.` : `All ${many(of)} companies are counted.`)
-/** What was read of no row at all: said once, and not in each of them. */
-export function unreadWords({ rows }: CompanyPage, only?: 'change'): string | null {
-  const none = (['change', 'nextResults'] as const).filter((key) => (!only || key === only) && rows.length > 0 && rows.every((row) => row.without[key] === 'not_read'))
-  if (!none.length) return null
-  const said = none.map((key) => (key === 'change' ? 'returns' : 'next results')).join(' and ')
-  return `${said[0].toUpperCase()}${said.slice(1)} could not be read this time.`
+export function countedWords({ of, without }: CompanyCount): string {
+  const lacking = lackingWords(without)
+  return lacking ? `${many(of)} companies are counted, and ${lacking}.` : `All ${many(of)} companies are counted.`
+}
+/** The day of the market values, which is not the day of every one of them. */
+export const daysWords = (on: InstrumentDate) => `9 in 10 values from ${formatInstrumentDate(on)} or later`
+
+type LeftKey = 'change' | 'nextResults'
+const LEFT: Record<LeftKey, { name: string; none: string }> = { change: { name: 'returns', none: 'No returns are known.' }, nextResults: { name: 'next results', none: 'The calendar has no next results.' } }
+/** Why the columns `keys` are not drawn, said once and not in each row. An answer without a version is of a backend that never had them. */
+export function leftWords({ rows, version }: { version: string | null; rows: readonly (Partial<Record<LeftKey, unknown>> & { without: Partial<Record<LeftKey, RowReason>> })[] }, keys: readonly LeftKey[]): string | null {
+  const gone = version === null || !rows.length ? [] : keys.filter((key) => rows.every((row) => row[key] === null))
+  const because = (reason: RowReason) => gone.filter((key) => rows.some((row) => row.without[key] === reason))
+  const unread = because('not_read'), unrated = because('no_rate').filter((key) => !unread.includes(key)), said = unread.map((key) => LEFT[key].name).join(' and ')
+  return [
+    ...(said ? [`${said[0].toUpperCase()}${said.slice(1)} could not be read this time.`] : []),
+    ...(unrated.length ? ['Returns need an exchange rate that is missing.'] : []),
+    ...gone.filter((key) => !unread.includes(key) && !unrated.includes(key)).map((key) => LEFT[key].none),
+  ].join(' ') || null
 }
 /** What the list cannot say, whatever the reader keeps of it. */
-export const listWords = ({ all, without, unknown }: Pick<CompanyPage, 'all' | 'without' | 'unknown'>) => [
-  ...(without ? [`Of all ${many(all)}, ${many(without)} ${haveNoValue(without)}.`] : []),
-  ...(unknown ? [`The country of ${many(unknown)} ${unknown === 1 ? 'other' : 'others'} is not known.`] : []),
-].join(' ')
+export function listWords({ all: whole, without, unknown }: Pick<CompanyPage, 'all' | 'without' | 'unknown'>, set: ListSet): string {
+  const lacking = lackingWords(without), others = `${many(unknown)} other ${unknown === 1 ? 'company' : 'companies'} on this site ${unknown === 1 ? 'is' : 'are'}`
+  return [...(lacking ? [`Of all ${many(whole)}, ${lacking}.`] : []), ...(unknown ? [set === 'based' ? `We do not know where ${others} from.` : `We do not know in which country ${others} listed.`] : [])].join(' ')
+}
+
+/** The companies with what the overview draws of them: the rest of a row is the list's. */
+export const overviewOf = (came: CountryCompanies): CountryCompanies<MapRow> => ({ ...came, list: { ...came.list, rows: came.list.rows.map(({ key, name, href, sector, value, change, without }) => ({ key, name, href, sector, value, change, without: without.change ? { change: without.change } : {} })) } })
 
 /** How many of the smallest sectors a drawing may gather, where their names have no room. */
 const GATHERED = [2, 3, 4, 5]
@@ -123,7 +158,7 @@ const LEAST = 1e-4
  * has its whole part. The same for the land of the overview (`industries`) and the tiles of the companies (`groups`).
  * Null where there are too few companies for a figure.
  */
-export function countryMap({ value: { value: whole }, sectors, list }: CountryCompanies): { value: number; industries: readonly MapIndustry[]; groups: readonly TreemapGroup[]; smaller: readonly TreemapGroup[] } | null {
+export function countryMap({ value: { value: whole }, sectors, list }: CountryCompanies<MapRow>): { value: number; industries: readonly MapIndustry[]; groups: readonly TreemapGroup[]; smaller: readonly TreemapGroup[] } | null {
   if (whole === null) return null
   const industries = sectors.flatMap(({ name, of, share }): MapIndustry[] => {
     if (share === null) return []

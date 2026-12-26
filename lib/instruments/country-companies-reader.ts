@@ -1,7 +1,7 @@
 import 'server-only'
 import { MISSING_CODES, type MissingCode } from '../companies/contract'
 import { count, day, each, headOf, maybe, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
-import { FIRST_PAGE, LIST_SETS, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
+import { FIRST_PAGE, lackingOf, LIST_SETS, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
 import { countryNamed } from './dependence-reader'
 import type { IndicatorSources } from './indicator'
 
@@ -16,13 +16,6 @@ const part: Read<number> = (value, where) => { const share = number(value, where
 const positive: Read<number> = (value, where) => { const amount = number(value, where); return amount > 0 ? amount : refuse(where) }
 const yielded: Read<number> = (value, where) => { const share = number(value, where); return share >= 0 ? percent(share) : refuse(where) }
 
-/** Those with the figure and those without, by the reason, are all the companies there are. */
-function figureOf(value: unknown, where: string, all: number, read: Read<number>, lost = false): CompanyFigure {
-  const raw = object(value, where), of = count(raw.of, `${where}.of`), without = Object.entries(object(raw.without, `${where}.without`)).reduce((sum, [reason, some]) => sum + count(some, `${where}.without.${reason}`), 0)
-  const missing = orNull(lost ? oneOf('few_companies', 'loss') : oneOf('few_companies'))(raw.missing, `${where}.missing`), figure = orNull(read)(raw.value, `${where}.value`)
-  return of + without === all && (figure === null) === (missing !== null) ? { value: figure, of, without, missing } : refuse(where)
-}
-
 /** A reason that is sent before it has words here is one of ours to add: the reader is told that the figure is not available. */
 const reasonOf: Read<RowReason> = (value, where) => {
   const code = words(value, where)
@@ -31,6 +24,15 @@ const reasonOf: Read<RowReason> = (value, where) => {
   console.error('[country]', `No words for the reason «${code}»`)
   return 'unavailable'
 }
+
+/** Those with the figure and those without, by the reason, are all the companies there are. */
+function figureOf(value: unknown, where: string, all: number, read: Read<number>, lost = false): CompanyFigure {
+  const raw = object(value, where), of = count(raw.of, `${where}.of`), without: Partial<Record<RowReason, number>> = {}
+  for (const [reason, some] of Object.entries(object(raw.without, `${where}.without`))) { const known = reasonOf(reason, `${where}.without`); without[known] = (without[known] ?? 0) + count(some, `${where}.without.${reason}`) }
+  const missing = orNull(lost ? oneOf('few_companies', 'loss') : oneOf('few_companies'))(raw.missing, `${where}.missing`), figure = orNull(read)(raw.value, `${where}.value`)
+  return of + lackingOf({ of, without }) === all && (figure === null) === (missing !== null) ? { value: figure, of, without, missing } : refuse(where)
+}
+
 const returned: Read<number> = (value, where) => { const raw = object(value, where); oneOf('percent')(raw.unit, `${where}.unit`); oneOf('payouts')(raw.basis, `${where}.basis`); return number(raw.value, `${where}.value`) }
 const rowOf: Read<CompanyRow> = (value, where) => {
   const raw = object(value, where), key = words(raw.symbol, `${where}.symbol`), said = object(raw.without, `${where}.without`), home = orNull(object)(raw.home, `${where}.home`)

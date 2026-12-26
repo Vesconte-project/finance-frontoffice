@@ -16,8 +16,8 @@ for (const width of [1440, 768, 360]) for (const colorScheme of ['light', 'dark'
     page.on('pageerror', (error) => seen.push(error.message))
     await page.emulateMedia({ colorScheme })
     await page.setViewportSize({ width, height: 900 })
-    for (const slug of ['qa-north', 'qa-south', 'iceland', 'egypt', 'qa-century']) for (const tab of TABS) {
-      const path = `/countries/${slug}${tab}`
+    for (const slug of ['qa-north', 'qa-south', 'iceland', 'egypt', 'qa-century', 'qa-north?currency=CHF']) for (const tab of TABS) {
+      const [country, money = ''] = slug.split(/(?=\?)/), path = `/countries/${country}${tab}${money}`
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
@@ -31,7 +31,7 @@ for (const width of [1440, 768, 360]) for (const colorScheme of ['light', 'dark'
   })
 }
 
-for (const width of [1440, 768, 360]) {
+for (const width of [1440, 768, 320]) {
   test(`an answer that comes late moves nothing, whatever it says, ${width} wide`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })
@@ -90,7 +90,7 @@ test('the list is read a hundred at a time, by sector, order and place, and the 
   await expect(chapter(page, 'list')).toContainText(/\d+ companies, in US dollars/)
   await expect(rows.getByRole('row').nth(1)).toContainText('Technology')
 
-  await chapter(page, 'list').getByRole('radio', { name: 'Listed' }).click()
+  await chapter(page, 'list').getByRole('radio', { name: 'Listed in the country' }).click()
   await expect(chapter(page, 'list')).toContainText('330 companies, in US dollars')
   await expect(rows.getByRole('columnheader', { name: 'Country' })).toBeVisible()
 })
@@ -107,6 +107,43 @@ test('a list that changes between two pages starts again from its first', async 
   await expect(rows.getByRole('status')).toHaveCount(0)
 })
 
+test('an answer to an earlier choice is not drawn over a later one, and one of a list that is gone is asked for again', async ({ page }) => {
+  const asked: string[] = []
+  let slow = false
+  await page.route('**/market-companies?**', async (route) => {
+    const sort = new URL(route.request().url()).searchParams.get('sort')!
+    asked.push(sort)
+    if (slow && sort === 'dividendYield') await new Promise((done) => { setTimeout(done, 1500) })
+    await route.continue()
+  })
+  await page.goto('/countries/nigeria/companies')
+  const rows = list(page), by = (name: RegExp) => rows.getByRole('button', { name }), sorted = (name: RegExp) => expect(rows.getByRole('columnheader', { name })).toHaveAttribute('aria-sort', /ending$/)
+  await by(/^Dividend yield/).click()
+  await sorted(/^Dividend yield/)
+  await expect(rows).not.toHaveAttribute('aria-busy')
+  await by(/^Market value/).click()
+  await by(/^Dividend yield/).click()
+  await sorted(/^Dividend yield/)
+  expect(asked, 'a choice that was read is not asked for twice').toEqual(['dividendYield'])
+  await by(/^Market value/).click()
+  await rows.getByRole('button', { name: 'Show 100', exact: true }).click()
+  await rows.getByRole('button', { name: 'Show 100 more' }).click()
+  await expect(rows.getByRole('status')).toHaveText('The list changed while you read it. It starts again here.')
+  asked.length = 0
+  slow = true
+  const late = page.waitForResponse((answer) => answer.url().includes('sort=dividendYield'))
+  await by(/^Dividend yield/).click()
+  await by(/^Company/).click()
+  await sorted(/^Company/)
+  await expect(rows).not.toHaveAttribute('aria-busy')
+  const first = (await names(page))[0]
+  await late
+  await page.waitForTimeout(300)
+  expect(asked).toEqual(['dividendYield', 'name'])
+  await sorted(/^Company/)
+  expect((await names(page))[0]).toBe(first)
+})
+
 test('rows that do not come leave the list as it was, with a way to ask again', async ({ page }) => {
   await page.goto('/countries/qa-north/companies')
   await expect(list(page).getByRole('link').first()).toBeVisible()
@@ -120,11 +157,11 @@ test('rows that do not come leave the list as it was, with a way to ask again', 
 
 test('the list is used with the keys', async ({ page }) => {
   await page.goto('/countries/qa-north/companies')
-  const place = chapter(page, 'list').getByRole('radio', { name: 'Based' })
+  const place = chapter(page, 'list').getByRole('radio', { name: 'Based in the country' })
   await place.focus()
   await page.keyboard.press('ArrowRight')
   await expect(chapter(page, 'list')).toContainText('330 companies, in US dollars')
-  await expect(chapter(page, 'list').getByRole('radio', { name: 'Listed' })).toBeFocused()
+  await expect(chapter(page, 'list').getByRole('radio', { name: 'Listed in the country' })).toBeFocused()
   await list(page).getByRole('button', { name: /^Company/ }).focus()
   await page.keyboard.press('Enter')
   await expect(list(page).getByRole('columnheader', { name: /^Company/ })).toHaveAttribute('aria-sort', 'ascending')

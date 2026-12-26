@@ -7,11 +7,12 @@
  * - `country:qa-century`  seven, that lost money together, as the first answer was: in dollars, without returns, days and versions
  * - `country:iceland`     none
  * - `country:qa-harbor`   no country of the kind that has companies
- * - `country:vietnam`, `country:qa-place-1`, `country:qa-place-2`   many, three and none, two seconds late
+ * - `country:vietnam`, `country:qa-place-1`, `country:qa-place-2`   5,700, three and none, two seconds late
  * - `country:qa-place-3`, `country:qa-place-4`   no such answer, and a failure, one second late
  * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, one second late
  * - `country:qa-bent`     not what the contract says
  * - every other country   a backend without the answer
+ * In CHF there is no rate: every company stays, without its value and return.
  * The second page of `sector=Energy` in `country:qa-north`, and `sort=priceToEarnings` there, fail.
  */
 
@@ -41,11 +42,12 @@ function company(index, country, more = {}) {
 /** The answer before it had a copy, a money, returns and days: a page stands without them. */
 const without = (one, ...keys) => Object.fromEntries(Object.entries(one).filter(([key]) => !keys.includes(key)))
 const first = (answer) => ({ ...without(answer, 'version'), priceToProfit: without(answer.priceToProfit, 'low', 'high'), list: { ...answer.list, rows: answer.list.rows.map((row) => ({ ...without(row, 'change', 'nextResults'), without: without(row.without, 'change') })) } })
-const RATES = { USD: 1, EUR: 0.9, GBP: 0.8 }
-/** Every amount in another money. */
+const RATES = { USD: 1, EUR: 0.9, GBP: 0.8, CHF: null }
+/** Every amount in another money, or none of them where the day has no rate of it: the companies stay, and each says why. */
+const unrated = (row) => ({ ...row, value: null, change: null, without: { ...row.without, value: row.without.value ?? 'no_rate', change: row.without.change ?? 'no_rate' } })
 const inMoney = (answer, code) => { const of = (one) => (one.value === null ? one : { ...one, value: six(one.value * RATES[code]) }); return { ...answer, currency: code, value: of(answer.value), largest: answer.largest.map(of), sectors: answer.sectors.map(of), list: { ...answer.list, rows: answer.list.rows.map(of) } } }
 const many = (count, country) => Array.from({ length: count }, (_, index) => company(index, country))
-const NORTH = many(260, 'QN'), ELSEWHERE = Array.from({ length: 70 }, (_, index) => ({ ...company(index + 4, 'US'), symbol: `QE${pad(index)}`, name: `Qa Elsewhere ${WORDS[index % 12]} ${pad(index)}`, listedIn: ['US', 'QN'] }))
+const NORTH = many(260, 'QN'), MOST = many(5700, 'VN'), ELSEWHERE = Array.from({ length: 70 }, (_, index) => ({ ...company(index + 4, 'US'), symbol: `QE${pad(index)}`, name: `Qa Elsewhere ${WORDS[index % 12]} ${pad(index)}`, listedIn: ['US', 'QN'] }))
 const THREE = [
   { ...company(40, 'QS'), symbol: 'QS001', name: 'Qa Southern Ports', value: 191_669_000, dividendYield: 0.01875, priceToEarnings: 21.3333, without: {} },
   { ...company(42, 'QS'), symbol: 'QS002', name: 'Qa Southern Clinics', value: 29_071_400, dividendYield: 0, priceToEarnings: 33.3333, without: {} },
@@ -82,7 +84,7 @@ function answerOf(id, name, rows, query) {
 }
 
 const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2' }
-const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: NORTH, 'qa-place-1': THREE, 'qa-place-2': [] }
+const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [] }
 const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2'])
 
 /** `{ status, body, headers?, delayMs? }`, or null for another address. */
@@ -98,10 +100,12 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (slug === 'qa-harbor') return { status: 200, body: { instrument: { id, kind: 'country', name: 'Qa Harbor' }, set: query.get('set') ?? 'based', missing: 'not_of_this_kind', asOf: null, currency: 'USD', companies: null, countryUnknown: null, value: null, largest: [], priceToProfit: null, dividendYield: null, sectors: [], sources: [], list: null } }
   if (!ROWS[slug]) return NONE
   if (slug === 'qa-north' && ((query.get('sector') === 'Energy' && query.get('page') === '1') || query.get('sort') === 'priceToEarnings')) return UNREADY
-  const rows = query.get('set') === 'listed' && ROWS[slug].length > 100 ? [...ROWS[slug], ...ELSEWHERE] : ROWS[slug]
+  const every = query.get('set') === 'listed' && ROWS[slug].length > 100 ? [...ROWS[slug], ...ELSEWHERE] : ROWS[slug]
   // Only the first answer is late: what a reader asks for after it is not.
   const code = query.get('currency') ?? 'USD'
-  if (!RATES[code]) return { status: 422, body: { detail: 'No such currency.' } }
-  const answer = answerOf(id, NAMES[slug], rows, query)
+  if (RATES[code] === undefined) return { status: 422, body: { detail: 'No such currency.' } }
+  const answer = answerOf(id, NAMES[slug], every, query)
+  // Parts of an amount and the days are the same in any money.
+  if (RATES[code] === null) return { status: 200, body: { ...answerOf(id, NAMES[slug], every.map(unrated), query), currency: code, asOf: answer.asOf, priceToProfit: answer.priceToProfit, dividendYield: answer.dividendYield } }
   return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && !query.has('sort') ? LATE_MS : 0 }
 }

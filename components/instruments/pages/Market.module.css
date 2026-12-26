@@ -29,7 +29,7 @@
 /* The market of a country says more over its chart, and has the figures of its companies under the readings: `--under`, where the card is under the chart. */
 .told {
   --under: 0rem;
-  --study-height: 36.6rem;
+  --study-height: 36.66rem;
 }
 
 @container research-chapter (width < 56rem) {
