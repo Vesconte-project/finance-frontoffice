@@ -83,13 +83,22 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
   )
 }
 
+/** Five falls that are nobody's, one of them not over, for the room they take: what stands under them must not move. */
+const FIVE: Falls = {
+  since: '1960-01', points: [{ date: '1960-01', value: 0 }, { date: '2026-11', value: -20 }],
+  falls: [1965, 1975, 1985, 1995, 2005].map((year, place) => ({
+    key: `${year}`, label: `Low in ${formatInstrumentDate(`${year + 2}-01`)}`, depth: -50, from: `${year}-01`, low: `${year + 2}-01`, monthsDown: 24, path: [{ step: 0, value: 0 }, { step: 24, value: -50 }],
+    ...(place ? { recovered: `${year + 5}-01`, monthsBack: 36, now: null } : { recovered: null, monthsBack: null, now: -26.2 }),
+  })),
+}
+const FallsPlace = ({ name }: { name: string }) => <SwitchPanel meta={`${name}, average of the month, ${spanOf(FIVE, '2026-11')}`} choices={[PRICES]} views={{ [TRADED]: <FallsChart ariaLabel="Below the last high" data={FIVE} /> }} />
+
 const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
-/** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own.
- * The last block of its tab: one that comes late pushes nothing that is being read. */
+/** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own. */
 export function FallsBlock({ name, page, first, byMonth, waiting }: BlockAt & { byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
   const title = 'Deepest falls'
   return (
-    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
+    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<FallsPlace name={name} />}>{inside}</InPlaceOf>}>
       {(data) => {
         if (!data) return waiting
         const { title: of, falls, real, to } = data
