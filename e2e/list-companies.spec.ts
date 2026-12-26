@@ -297,6 +297,8 @@ test('a long name is read whole once the company is open', async ({ page }) => {
 })
 
 test('no width scrolls sideways, blank, ordered or with a company open', async ({ page }) => {
+  // Eight widths, twice: 30 seconds on a slow runner.
+  test.slow()
   await open(page)
   const widths = [320, 390, 700, 820, 1199, 1200, 1440, 1920]
   const check = async (state: string) => {
