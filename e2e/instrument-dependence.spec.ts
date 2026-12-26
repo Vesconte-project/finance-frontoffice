@@ -16,7 +16,7 @@ for (const width of [1440, 768, 360, 320]) for (const colorScheme of width === 1
     page.on('pageerror', (error) => seen.push(error.message))
     await page.emulateMedia({ colorScheme })
     await page.setViewportSize({ width, height: 900 })
-    for (const [path, id] of [[COUNTRY('qa-north'), 'outside'], [COUNTRY('qa-south'), 'outside'], [COMPANY('QAQ'), 'depends-on'], [COMPANY('QAL'), 'depends-on'], [COMPANY('QAF'), 'depends-on']] as const) {
+    for (const [path, id] of [[COUNTRY('qa-north'), 'outside'], [COUNTRY('qa-south'), 'outside'], [COMPANY('QAQ'), 'depends-on'], [COMPANY('QAL'), 'depends-on'], [COMPANY('QAF'), 'depends-on'], [COMPANY('QARECOVER'), 'depends-on']] as const) {
       await open(page, path)
       await expect(block(page, id)).toBeVisible()
       expect(await block(page, id).evaluate((chapter) => { const frame = chapter.getBoundingClientRect(); return [...chapter.querySelectorAll('a, td, th, small, dd, p, i')].filter((node) => { const box = node.getBoundingClientRect(); return box.width > 1 && (box.left < frame.left - 1 || box.right > frame.right + 1) }).map((node) => node.textContent) }), path).toEqual([])
@@ -25,6 +25,33 @@ for (const width of [1440, 768, 360, 320]) for (const colorScheme of width === 1
     expect(seen).toEqual([])
   })
 }
+
+// Measured on the letters themselves: a panel cuts what runs past it, and the page never grows.
+for (const width of [360, 320]) test(`with letters twice as large every figure is whole, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  for (const [path, id] of [[COUNTRY('qa-north'), 'outside'], [COMPANY('QAQ'), 'depends-on']] as const) {
+    await open(page, path)
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    const { cut, tracks, figures } = await block(page, id).evaluate((chapter) => {
+      const cut: string[] = [], texts = document.createTreeWalker(chapter, NodeFilter.SHOW_TEXT), range = document.createRange()
+      let figures = 0
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        const inside = text.parentElement!, panel = inside.closest('[data-instrument-panel]')
+        if (!panel || !/[\d%]/.test(text.textContent!) || inside.closest('option') || inside.getBoundingClientRect().width <= 1) continue
+        range.selectNodeContents(text)
+        const edge = panel.getBoundingClientRect()
+        const boxes = [...range.getClientRects()].filter((box) => box.width > 1)
+        if (boxes.length) figures += 1
+        if (boxes.some((box) => box.left < edge.left || box.right > edge.right)) cut.push(text.textContent!)
+      }
+      return { cut, figures, tracks: [...new Set([...chapter.querySelectorAll('td [data-bar]')].filter((bar) => bar.getClientRects().length).map((bar) => { const box = bar.getBoundingClientRect(); return `${Math.round(box.left)} ${Math.round(box.width)}` }))] }
+    })
+    expect(figures, path).toBeGreaterThan(3)
+    expect(cut, path).toEqual([])
+    // One zero and one scale.
+    if (id === 'outside') { expect(tracks).toHaveLength(1); expect(Number(tracks[0].split(' ')[1])).toBeGreaterThan(40) }
+  }
+})
 
 for (const width of [1440, 360]) test(`a note is read with its row, and a row opens its document, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
@@ -89,7 +116,7 @@ for (const width of [1440, 768, 360]) test(`a late answer without figures leaves
   }
 })
 
-// Late figures take more room than the place that waited: under what is above, and the browser holds what is below.
+// Late figures take more room than the place that waited, and nothing of the tab is under them. Not every browser holds the page still, so none does it here.
 for (const width of [1440, 768, 360]) test(`late figures move nothing of what is being read, ${width} wide`, async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width, height: 900 })
@@ -98,6 +125,8 @@ for (const width of [1440, 768, 360]) test(`late figures move nothing of what is
   ] as const) {
     await page.goto(path, { waitUntil: 'commit' })
     await expect(block(page, id).locator('[aria-busy="true"]')).toBeVisible()
+    expect(await page.evaluate(() => { document.documentElement.style.overflowAnchor = document.body.style.overflowAnchor = 'none'; return getComputedStyle(document.documentElement).overflowAnchor })).toBe('none')
+    expect(await page.locator('[data-research-chapter]').filter({ visible: true }).last().getAttribute('data-research-chapter'), 'nothing is under it').toBe(id)
     await page.evaluate((selector) => { const node = [...document.querySelectorAll(selector)].find((one) => one.getClientRects().length)!; window.scrollBy(0, node.getBoundingClientRect().top - 200) }, reads)
     await still(page, reads)
     const before = await topOf(page, reads), foot = await footOf(page, id)
@@ -112,7 +141,7 @@ for (const width of [1440, 768, 360]) test(`late figures move nothing of what is
 test('without an answer, or with too few companies, each page is as it was', async ({ page }) => {
   for (const slug of ['iceland', 'hungary', 'qa-isle', 'qa-place-1']) {
     await open(page, COUNTRY(slug))
-    await expect(block(page, 'outside').getByText('Companies based elsewhere that sell the most in this country.'), slug).toBeVisible()
+    await expect(block(page, 'outside').getByText('Companies based elsewhere, by the share of their sales that each counts in this country.'), slug).toBeVisible()
   }
   await open(page, COMPANY('QAM'))
   await expect(block(page, 'depends-on').getByText(/^Its main suppliers, its exposure to energy and other inputs/)).toBeVisible()

@@ -116,10 +116,13 @@ test('a failure and a limit are said in the block, and a backend without the que
 })
 
 test('a page that nothing is tied to has no place for events, and a calendar says so', async ({ page }) => {
-  await open(page, '/countries/qa-isle')
-  await expect(chapter(page, 'changed')).toHaveCount(0)
+  // The page keeps the place when the answer is not here as it is laid out, and the first page of a server can be that slow: it is opened again.
+  const without = (path: string, id: string) => expect(async () => {
+    await open(page, path)
+    await expect(chapter(page, id)).toHaveCount(0, { timeout: 500 })
+  }).toPass({ timeout: 20_000 })
+  await without('/countries/qa-isle', 'changed')
   await open(page, '/countries/qa-isle/calendar')
   await expect(page.getByText('No scheduled reports or rate changes for Qa Isle.')).toBeVisible()
-  await open(page, '/indices/qa-paid')
-  await expect(chapter(page, 'due')).toHaveCount(0)
+  await without('/indices/qa-paid', 'due')
 })
