@@ -85,7 +85,7 @@ function Closest({ ties, counted }: { ties: readonly (OrbitCompany & { item: Con
           <>
             <i style={hueStyle(zones, tie.zoneId)} data-opposite={tie.opposite || undefined} aria-hidden="true" />
             <span>{tie.item.name}{other ? <small>{other}</small> : null}</span>
-            {change ? <strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong> : null}
+            {change ? <strong data-tone={changeTone(formatInstrumentChange(change), change.tone)}>{formatInstrumentChange(change)}</strong> : null}
           </>
         )
         return (

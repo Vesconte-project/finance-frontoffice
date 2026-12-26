@@ -21,7 +21,7 @@ export default function BiggestDaysChart({ days, unit }: { days: BigDays; unit: 
             <li key={mark.key} data-late={late[index]} data-on={active === mark.key ? '' : undefined} data-quiet={mark.title === 'Nothing scheduled' ? '' : undefined} onPointerEnter={() => setActive(mark.key)} onPointerLeave={() => setActive(null)}>
               <time dateTime={mark.date}>{formatInstrumentDate(mark.date)}</time>
               <span>{mark.title}</span>
-              <strong data-tone={changeTone(mark.change!, 'price')}>{formatInstrumentChange({ value: mark.change!, unit: 'percent' })}</strong>
+              <strong data-tone={changeTone(formatInstrumentChange({ value: mark.change!, unit: 'percent' }), 'price')}>{formatInstrumentChange({ value: mark.change!, unit: 'percent' })}</strong>
             </li>
           ))}
         </ol>

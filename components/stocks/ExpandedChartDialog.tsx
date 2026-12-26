@@ -42,6 +42,7 @@ import ExpandedPriceCanvas, {
 } from './ExpandedPriceCanvas'
 import styles from './ExpandedChart.module.css'
 import { formatFullDay } from '@/lib/format-date'
+import { changeTone, formatSignedInstrumentValue } from '@/lib/instruments/format'
 
 type Indicator = 'moving-averages' | 'bollinger' | 'rsi'
 
@@ -435,10 +436,10 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
                   <p className={styles.eventMeta}>
                     <span className={styles.eventCategory} data-category={selected.category}>{EVENT_CATEGORY_LABEL[selected.category]}</span>
                     <time dateTime={selected.date}>{formatDate(selected.date)}</time>
-                    <span data-event-next-day="" data-tone={selectedNextDay === null || selectedNextDay === 0 ? undefined : selectedNextDay > 0 ? 'up' : 'down'}>
+                    <span data-event-next-day="" data-tone={selectedNextDay === null ? undefined : changeTone(formatSignedInstrumentValue(selectedNextDay, { kind: 'percent' }), 'price')}>
                       {selectedNextDay === null
                         ? 'Next day: not traded yet'
-                        : `Next day ${selectedNextDay > 0 ? '+' : selectedNextDay < 0 ? '−' : ''}${Math.abs(selectedNextDay).toFixed(1)}%`}
+                        : `Next day ${formatSignedInstrumentValue(selectedNextDay, { kind: 'percent' })}`}
                     </span>
                   </p>
                   <p className={styles.eventTitle}>{selected.title}</p>

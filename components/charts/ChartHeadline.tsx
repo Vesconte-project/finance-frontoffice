@@ -22,10 +22,10 @@ export default function ChartHeadline({ view, named = false, gap }: { view: Head
       {rows.map(({ key, label, line, draw, level, otherDate, change, basis: ownBasis }) => (
         <span key={key} className={styles.change}>
           {named ? <span className={styles.changeName}><i className={styles.swatch} data-line={LINE_LOOKS[line]} data-draw={draw} aria-hidden="true" />{label}{' '}</span> : null}
-          {level ? <strong>{level}</strong> : change ? <strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong> : null}
+          {level ? <strong>{level}</strong> : change ? <strong data-tone={changeTone(formatInstrumentChange(change), change.tone)}>{formatInstrumentChange(change)}</strong> : null}
           {otherDate ? <span className={styles.period}> {formatInstrumentDate(otherDate)}</span> : null}
           {date && alone ? <span className={styles.period}> {formatInstrumentDate(date)}</span> : null}
-          {levels && change ? <span className={styles.second}> {alone ? 'change ' : ''}<b data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</b></span> : null}
+          {levels && change ? <span className={styles.second}> {alone ? 'change ' : ''}<b data-tone={changeTone(formatInstrumentChange(change), change.tone)}>{formatInstrumentChange(change)}</b></span> : null}
           {change && (alone || !period) ? <span className={styles.period}> {change.period}</span> : null}
           {ownBasis || (alone && basis) ? <span className={styles.period}>, {ownBasis ?? basis}</span> : null}
         </span>

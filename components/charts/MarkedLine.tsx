@@ -61,7 +61,7 @@ export default function MarkedLine({ points, unit, marks, active, onActive, numb
                   ? <text key={tick.time} x={x(tick.time)} y={tall - 5} textAnchor="middle" className={styles.tick}>{tick.label}</text> : null))}
                 <path d={pathOf(line)} className={styles.line} />
                 {marks.map((item, index) => (
-                  <g key={item.key} className={styles.mark} data-tone={item.change === undefined ? undefined : changeTone(item.change, 'price')} data-on={index === lit ? '' : undefined}>
+                  <g key={item.key} className={styles.mark} data-tone={item.change === undefined ? undefined : changeTone(formatInstrumentChange({ value: item.change, unit: 'percent' }), 'price')} data-on={index === lit ? '' : undefined}>
                     {numbered ? <line x1={places[index].x} x2={places[index].x} y1={places[index].y} y2={tall - 24} className={styles.stem} /> : null}
                     <circle cx={places[index].x} cy={places[index].y} r={numbered ? 10 : index === lit ? 7 : 4.5} />
                     {numbered ? <text x={places[index].x} y={places[index].y + 4} textAnchor="middle">{index + 1}</text> : null}

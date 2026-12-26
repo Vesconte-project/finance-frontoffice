@@ -11,6 +11,7 @@ import {
 } from '@/lib/earnings-chart'
 import styles from './EarningsAgainstEstimate.module.css'
 import { formatFullDay } from '@/lib/format-date'
+import { changeTone } from '@/lib/instruments/format'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 
@@ -168,14 +169,14 @@ export default function EarningsAgainstEstimate({ rows, currency }: { rows: Earn
                   {columns.epsActual ? <td><Cell value={row.epsActual === null ? null : formatNumber(row.epsActual)} /></td> : null}
                   {columns.epsEstimate ? <td><Cell value={row.epsEstimate === null ? null : formatNumber(row.epsEstimate)} /></td> : null}
                   {columns.epsSurprise ? (
-                    <td data-direction={row.epsSurprisePct === null ? undefined : row.epsSurprisePct >= 0 ? 'up' : 'down'}>
+                    <td data-direction={row.epsSurprisePct === null ? undefined : changeTone(formatSurprise(row.epsSurprisePct), 'price')}>
                       <Cell value={row.epsSurprisePct === null ? null : formatSurprise(row.epsSurprisePct)} />
                     </td>
                   ) : null}
                   {columns.revenueActual ? <td><Cell value={row.revenueActual === null ? null : money(row.revenueActual)} /></td> : null}
                   {columns.revenueEstimate ? <td><Cell value={row.revenueEstimate === null ? null : money(row.revenueEstimate)} /></td> : null}
                   {columns.revenueSurprise ? (
-                    <td data-direction={row.revenueSurprisePct === null ? undefined : row.revenueSurprisePct >= 0 ? 'up' : 'down'}>
+                    <td data-direction={row.revenueSurprisePct === null ? undefined : changeTone(formatSurprise(row.revenueSurprisePct), 'price')}>
                       <Cell value={row.revenueSurprisePct === null ? null : formatSurprise(row.revenueSurprisePct)} />
                     </td>
                   ) : null}

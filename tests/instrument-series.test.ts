@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '../lib/instruments/format'
+import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
 import { gapAt, gapsOf, runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
 
 test('a gap breaks the line and stays a place to stop on', () => {
@@ -76,7 +76,10 @@ test('a change sent with four decimals is written with the digits a reader needs
   assert.deepEqual([0.0049, -0.0049].map(written), ['0.00%', '0.00%'])
 })
 
-test('a change that is written as none has no direction', () => {
-  assert.deepEqual([0.0049, -0.0049, 0, 0.0051, -0.0051].map((value) => changeTone(value, 'price')), [undefined, undefined, undefined, 'up', 'down'])
-  assert.equal(changeTone(3, 'neutral'), undefined)
+test('a change is coloured by what is written: one written as zero has no direction', () => {
+  const tone = (value: number) => changeTone(formatInstrumentChange({ value, unit: 'percent' }), 'price')
+  assert.deepEqual([0.0039, -0.0049, 0, 0.0051, -0.0051, 12, -12].map(tone), [undefined, undefined, undefined, 'up', 'down', 'up', 'down'])
+  // A place that writes one decimal colours by that one.
+  assert.equal(changeTone(formatSignedInstrumentValue(-0.04, { kind: 'percent' }), 'price'), undefined)
+  assert.equal(changeTone('+3.0%', 'neutral'), undefined)
 })

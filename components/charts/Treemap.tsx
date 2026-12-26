@@ -114,7 +114,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                 {map.heads.map(({ group, box, head }) => (head ? (
                   <p key={group.key} className={styles.head} data-tall={head.high > HEAD ? 'true' : undefined} style={{ left: box.x, top: box.y, width: box.width, height: head.high }}>
                     <span>{group.name}</span>
-                    <span>{head.figures.map((text) => (text === head.change ? <em key="change" data-tone={changeTone(group.change!, 'price')}>{text}</em> : <strong key="weight">{text}</strong>))}</span>
+                    <span>{head.figures.map((text) => (text === head.change ? <em key="change" data-tone={changeTone(text, 'price')}>{text}</em> : <strong key="weight">{text}</strong>))}</span>
                   </p>
                 ) : null))}
                 {map.tiles.map(({ member, group, box }, index) => {
@@ -182,7 +182,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
             <>
               <span className={styles.rowHead}>
                 <span className={single ? undefined : styles.opens}>{group.name}</span>
-                {period && typeof group.change === 'number' ? <em data-tone={changeTone(group.change, 'price')}>{changeText(group.change)}</em> : null}
+                {period && typeof group.change === 'number' ? <em data-tone={changeTone(changeText(group.change), 'price')}>{changeText(group.change)}</em> : null}
                 <strong>{weightText(group.weight)}</strong>
               </span>
               <span className={styles.stack} style={{ width: `${(group.weight / largest) * 100}%` }} aria-hidden="true">
@@ -204,7 +204,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                       <>
                         <span>{nameOf(member)}</span>
                         {period && member.kind !== 'unknown' ? (typeof member.change === 'number'
-                          ? <em data-tone={changeTone(member.change, 'price')}>{changeText(member.change)}</em>
+                          ? <em data-tone={changeTone(changeText(member.change), 'price')}>{changeText(member.change)}</em>
                           : <MissingValue variant="label" reason="Not known" />) : null}
                         <strong>{weightText(member.weight)}</strong>
                       </>

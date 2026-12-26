@@ -117,7 +117,7 @@ export function formatInstrumentDate(date: InstrumentDate): string {
 /** "Slope, Inflation and Policy rate". */
 export const listed = (names: readonly string[]): string => names.join(', ').replace(/, ([^,]+)$/, ' and $1')
 
-/** The direction a signed value is coloured by; nothing for a neutral one, or for one that two decimals write as zero. */
-export function changeTone(value: number, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {
-  return tone === 'price' && Math.abs(value) >= 0.005 ? (value > 0 ? 'up' : 'down') : undefined
+/** The direction a change is coloured by, from the text the reader sees: nothing for a neutral one, or for one written as zero. */
+export function changeTone(written: string, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {
+  return tone === 'price' && /[1-9]/.test(written) ? (written.startsWith(MINUS) ? 'down' : 'up') : undefined
 }

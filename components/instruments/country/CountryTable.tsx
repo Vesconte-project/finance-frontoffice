@@ -94,7 +94,7 @@ export function SetChoice({ sets = COUNTRY_SETS, set, onSet }: { sets?: readonly
 function Figure({ row, measure }: { row: CountryRow; measure: CountryMeasure }) {
   const value = row.values[measure.key], date = row.dates?.[measure.key]
   if (value === null) return <MissingValue reason={row.missing ?? 'Not known'} />
-  return <span data-tone={measure.signed === 'price' ? changeTone(value, 'price') : undefined}>{written(value, measure)}{date ? <small className={styles.of}>{formatInstrumentDate(date)}</small> : null}</span>
+  return <span data-tone={measure.signed === 'price' ? changeTone(written(value, measure), 'price') : undefined}>{written(value, measure)}{date ? <small className={styles.of}>{formatInstrumentDate(date)}</small> : null}</span>
 }
 
 /** The chosen countries, one small chart a measure and country, each measure on one scale. */

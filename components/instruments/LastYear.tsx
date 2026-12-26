@@ -14,7 +14,7 @@ export default function LastYear({ name, mini, change, behind }: Pick<Connection
           <p className={styles.keys}><span><i />{name}</span>{behind ? <span data-behind=""><i />{behind.name}</span> : null}</p>
         </>
       ) : null}
-      <p className={styles.change}><strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong> in 12 months</p>
+      <p className={styles.change}><strong data-tone={changeTone(formatInstrumentChange(change), change.tone)}>{formatInstrumentChange(change)}</strong> in 12 months</p>
     </div>
   )
 }
