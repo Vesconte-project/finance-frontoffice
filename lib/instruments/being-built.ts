@@ -192,8 +192,9 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     companies: {
-      lead: [panel('Revenue and costs', 280, 220, 'Which companies earn from the price, and which ones pay it.')],
+      lead: [panel('{name} sellers', 280, 220, 'Companies that sell the commodity, by the share of their sales that comes from it.')],
       chapters: [
+        chapter('buyers', '{name} buyers', 200, 160, 'Companies that buy the commodity, by the share of their costs that goes to it.'),
         chapter('cost', 'Production cost', 260, 210, 'What each producer spends to bring out one more unit, from cheapest to dearest.'),
         [
           chapter('stated-effect', '{name} sensitivity', 260, 200, 'What companies say a move of the price does to their profit.'),

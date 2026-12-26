@@ -4,14 +4,14 @@ import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
 import { SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
-import ForeignCompaniesBlock from '@/components/instruments/pages/foreign-companies'
+import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { FIGURES, figureChoice, isFigure, WITHOUT_MARKET } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
-import { foreignCompanies } from '@/lib/instruments/dependence-source'
+import { companiesOf } from '@/lib/instruments/dependence-source'
 import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
@@ -80,8 +80,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={instrumentHref('country', slug, 'calendar')} events={events} here={here} waiting={waiting} /> } } },
     foot: <SourceLines answers={[events]} />,
   } }
-  const companies = async (view: TabView) => { const foreign = foreignCompanies(id, view.known ?? null), here = await inHand(foreign); return {
-    real: { outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={instrumentHref('country', slug, 'companies')} foreign={foreign} here={here} waiting={waiting} /> } } },
+  const companies = async (view: TabView) => { const answer = companiesOf(id, view.known ?? null), here = await inHand(answer); return {
+    real: { outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={instrumentHref('country', slug, 'companies')} answer={answer} here={here} waiting={waiting} /> } } },
   } }
   const shown = (tab: BuiltTab, undated: boolean) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), undated ? ['changed'] : []) }
   return {

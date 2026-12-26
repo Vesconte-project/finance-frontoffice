@@ -2,8 +2,8 @@ import { formatInstrumentDate, formatInstrumentValue } from './format'
 import type { InstrumentDate } from './view'
 
 /**
- * What companies say in their annual reports that they depend on, from both sides: the foreign companies of a country, and what one
- * company names. Every word about them is here. An amount is in its own unit, which is not the money of the instrument, and is never
+ * What companies say in their annual reports that they depend on, from both sides: the companies that name a country, a commodity or a
+ * currency, and what one company names. Every word about them is here. An amount is in its own unit, which is not the money of the instrument, and is never
  * added to another or turned into one. Only shares are compared.
  */
 
@@ -28,16 +28,21 @@ type Said = {
 }
 export type AnnualReport = { form: string; /** The month its year ends in. */ period: InstrumentDate; filed: InstrumentDate; /** The document itself. */ href: string | null }
 
-export type ForeignCompany = Said & { sector: string | null; based: string | null; report: AnnualReport; /** A newer one of it could not be read. */ newer: boolean }
-export type ForeignCompanies = {
+/** The kinds of page that list companies. */
+export type NamedKind = 'country' | 'commodity' | 'currency'
+export type NamingCompany = Said & { sector: string | null; based: string | null; report: AnnualReport; /** A newer one of it could not be read. */ newer: boolean }
+export type NamingCompanies = {
+  by: NamedKind
   /** The largest share first, then those without one, by name. */
-  rows: readonly ForeignCompany[]
+  rows: readonly NamingCompany[]
   /** All of them, listed or not. */
-  elsewhere: number
+  all: number
   more: boolean
-  /** Those that sell there and whose own country nobody knows. */
+  /** Those that sell in a country and whose own nobody knows. */
   homeless: number
-  /** The reports that were read, and those of them whose sales by country could not be used. */
+  /** The reports that count in the currency itself: a debt in it is then no dependence, and is not listed. */
+  inOwnCurrency: number
+  /** The reports that were read, and those of them whose split could not be used. */
   reports: number
   unusable: number
   /** Companies left out, whose last report is of a year too long ago. */
@@ -61,17 +66,17 @@ export type CompanyDependencies = {
   measures: readonly DependenceMeasure[]
 }
 
-/** Fewer foreign companies than this say nothing of a country. */
+/** Fewer companies than this say nothing of a country, a commodity or a currency. */
 const ENOUGH = 5
-export const isShown = (came: ForeignCompanies | null): came is ForeignCompanies => came !== null && came.rows.length >= ENOUGH
+export const isShown = (came: NamingCompanies | null): came is NamingCompanies => came !== null && came.rows.length >= ENOUGH
 
 export const MEASURES: Readonly<Record<MeasureKey, string>> = { sales: 'Sales', operating_profit: 'Profit', debt: 'Debt' }
-/** Under the title: what a bar is a share of. A sale is where the company counts it, and a profit is what the company calls one. */
-export const WHOLE: Readonly<Record<MeasureKey, string>> = { sales: 'Share of all sales', operating_profit: 'Share of profit, as the company measures it', debt: 'Share of all debt' }
+/** Under the title: what a bar is a share of. A sale is where the company counts it, a profit is what the company calls one, and a debt split by currency can be a part of all of it. */
+export const WHOLE: Readonly<Record<MeasureKey, string>> = { sales: 'Share of all sales', operating_profit: 'Share of profit, as the company measures it', debt: 'Share of the debt split by currency' }
 /** What a measure without figures says in their place. The backend looks under the usual names of a measure, so none found is not none disclosed, and no other currency found is not all of a debt in one; and the parts of a split without a page can be anything: segments, regions, products, loans. */
 export const WITHOUT: Readonly<Record<Exclude<MeasureState, 'stated'>, string>> = { stated_otherwise: 'By its own categories', not_usable: 'Could not be read', no_other_currency: 'No other currency found', not_disclosed: 'None found' }
 export const TOO_OLD = 'Too old to use'
-export const NO_SHARE = { reason: 'No share', detail: 'The report gives no total in the same currency.' } as const
+export const NO_SHARE = { reason: 'No share', detail: 'No total of the whole company in the same currency was found.' } as const
 
 const moneyOf = ({ value, unit }: DependenceAmount) => formatInstrumentValue(value, { kind: 'money-compact', currency: unit })
 const countedOf = (amount: DependenceAmount) => `${amount.is === 'carried' ? 'carried at ' : ''}${moneyOf(amount)}${amount.is === 'face' ? ' at face value' : ''}`
@@ -89,21 +94,33 @@ export function amountWords(amounts: readonly DependenceAmount[]): string {
 }
 
 export const reportWords = ({ period }: AnnualReport) => `Year to ${formatInstrumentDate(period)}`
-export const sectorsOf = (rows: readonly ForeignCompany[]) => [...new Set(rows.flatMap(({ sector }) => sector ?? []))].sort()
+export const sectorsOf = (rows: readonly NamingCompany[]) => [...new Set(rows.flatMap(({ sector }) => sector ?? []))].sort()
 
 const COUNTED_WHERE = 'where a sale counts, for example where the customer is or where it produces.'
 const many = (count: number, one: string, more: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : more}`
 /** What a company's figures count, and that a newer report has others. */
-export const rowNote = ({ note, newer }: ForeignCompany) => [note, newer && 'A newer report could not be read'].filter(Boolean).join('. ') || null
+export const rowNote = ({ note, newer }: NamingCompany) => [note, newer && 'A newer report could not be read'].filter(Boolean).join('. ') || null
 
-/** What has to be known to read them, once for all. */
-export function foreignNotes({ rows, elsewhere, more, homeless, reports, unusable, old }: ForeignCompanies): string[] {
+/**
+ * What a list ranks by on each kind of page, and the words that differ. `split` is the table of a report that the shares come from. A company
+ * sells a commodity: whether it earns from the price or makes the thing itself is not said. An amount of debt is in its own unit, so no
+ * heading names a currency for it.
+ */
+export const LISTS: Readonly<Record<NamedKind, { measure: MeasureKey; split: string; table: string; says: string; share: string; amount: string; /** On a past day before any said so. */ none?: string }>> = {
+  country: { measure: 'sales', split: 'sales/country', table: 'sales by country', says: 'Share of sales each company counts in the country', share: 'Share of sales', amount: 'Sales counted there', none: 'No foreign company had named the country in its sales by then.' },
+  commodity: { measure: 'sales', split: 'sales/product', table: 'sales by product', says: 'Share of each company’s sales', share: 'Share of sales', amount: 'Amount sold' },
+  currency: { measure: 'debt', split: 'debt/debt', table: 'debt by currency', says: 'Share of the debt each company splits by currency', share: 'Share of debt', amount: 'Amount owed' },
+}
+
+/** What has to be known to read them, once for all. `money` is what a currency is called: "euros". */
+export function listNotes({ by, rows, all, more, homeless, inOwnCurrency, reports, unusable, old }: NamingCompanies, money = 'this currency'): string[] {
   return [
     `From ${many(reports, 'annual report', 'annual reports')} of companies on this site that file accounts in the US.`,
-    ...(unusable ? [`In ${unusable} of them, sales by country could not be read.`] : []),
+    ...(unusable ? [`In ${unusable} of them, ${LISTS[by].table} could not be read.`] : []),
     ...(old ? [`The last readable report of ${many(old, 'more company', 'more companies')} is too old to use.`] : []),
-    `Each company decides ${COUNTED_WHERE}`,
-    ...(more ? [`${rows.length} of ${elsewhere.toLocaleString('en-US')} companies are listed.`] : []),
+    ...(by === 'country' ? [`Each company decides ${COUNTED_WHERE}`] : by === 'commodity' ? ['A company can sell what it bought from others.'] : []),
+    ...(inOwnCurrency ? [`${many(inOwnCurrency, 'company reports', 'companies report')} in ${money}, and debt in ${money} is not listed for ${inOwnCurrency === 1 ? 'it' : 'them'}.`] : []),
+    ...(more ? [`${rows.length} of ${all.toLocaleString('en-US')} companies are listed.`] : []),
     ...(homeless ? [`${many(homeless, 'more company that counts sales there has', 'more companies that count sales there have')} no known home country.`] : []),
   ]
 }
