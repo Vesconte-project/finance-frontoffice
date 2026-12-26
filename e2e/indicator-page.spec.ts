@@ -119,8 +119,13 @@ test.describe('a tab that turns out not to be there', () => {
 
   test('does not undo a choice of today', async ({ page }) => {
     await page.goto(`${PAGE}/releases${DAY}`, { waitUntil: 'commit' })
-    await band(page).getByRole('button', { name: 'As of: Dec 8, 2026' }).click()
-    await page.getByRole('link', { name: 'Today', exact: true }).click()
+    // The button is drawn before the page listens to it: pressed until it opens.
+    const today = page.getByRole('link', { name: 'Today', exact: true })
+    await expect(async () => {
+      if (!(await today.isVisible())) await band(page).getByRole('button', { name: 'As of: Dec 8, 2026' }).click({ timeout: 1_000 })
+      await expect(today).toBeVisible({ timeout: 500 })
+    }).toPass()
+    await today.click()
     const seen: string[] = []
     page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) seen.push(frame.url()) })
     await expect(page).toHaveURL(new RegExp(`${PAGE}$`), { timeout: 15_000 })
