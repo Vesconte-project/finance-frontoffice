@@ -101,8 +101,8 @@
 .currenciesRoom {
   --mixes-room: 76.5rem;
   --quarters-room: 33rem;
-  --falls-room: 57.5rem;
-  --periods-room: 31.4rem;
+  --falls-room: 55.2rem;
+  --periods-room: 29.1rem;
   --currencies-room: 31rem;
   display: grid;
   min-width: 0;
@@ -110,7 +110,7 @@
 
 @media (min-width: 375px) {
   .periodsRoom {
-    --periods-room: 30.35rem;
+    --periods-room: 28.05rem;
   }
 }
 
@@ -141,11 +141,11 @@
   }
 
   .fallsRoom {
-    --falls-room: min(38.47rem + 12vw, 48.5625rem);
+    --falls-room: min(36.9rem + 9.1vw, 44.95rem);
   }
 
   .periodsRoom {
-    --periods-room: min(24.35rem + 3vw, 26.4375rem);
+    --periods-room: 22.8125rem;
   }
 
   .quartersRoom {

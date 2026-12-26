@@ -16,7 +16,7 @@ import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixt
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
 /** One that is already here, and that a page can go on from. */
-const settled = (value) => Object.assign(Promise.resolve(value), { settled: value, then: (next, failed) => { const came = next(value); return came && 'settled' in Object(came) ? settled(came.settled) : settled(came) } })
+const settled = (value) => Object.assign(Promise.resolve(value), { settled: value, then: (next) => { const came = next(value); return came && 'settled' in Object(came) ? settled(came.settled) : settled(came) } })
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has. */
 let address = '', found = null
