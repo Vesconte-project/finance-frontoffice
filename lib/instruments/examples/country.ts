@@ -6,6 +6,7 @@ import type {
 } from '../country'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '../format'
 import type { MapIndustry } from '../market-map'
+import { SHARES_IN_A_YEAR } from '../parts'
 import type { StudyMeasure, StudyView } from '../study'
 import { asKnownOn, released } from '../known'
 import { timeOf } from '../series'
@@ -251,8 +252,8 @@ const sizes = remember((slug: CountrySlug): Valued[] => {
 })
 
 
-/** `strong` is where the full shade begins: about the upper third of the companies' returns over that long. */
-export const RETURN_PERIODS = [{ key: '1Y', years: 1, period: 'in 1 year', strong: 20 }, { key: '5Y', years: 5, period: 'in 5 years', strong: 150 }, { key: '10Y', years: 10, period: 'in 10 years', strong: 300 }] as const
+/** `strong` is where the full shade begins. Over more than a year, about the upper third of the companies' returns. */
+export const RETURN_PERIODS = [{ key: '1Y', years: 1, period: 'in 1 year', strong: SHARES_IN_A_YEAR }, { key: '5Y', years: 5, period: 'in 5 years', strong: 150 }, { key: '10Y', years: 10, period: 'in 10 years', strong: 300 }] as const
 
 /** The market by sector and company at a year's end, shaded by the return that led there. */
 export const marketFrame = remember((slug: CountrySlug, currency: string, date: string, periodKey: string): MarketFrame => {

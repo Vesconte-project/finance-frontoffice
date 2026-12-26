@@ -76,6 +76,9 @@ export function wrappedLines(text: string, room: number): number {
  */
 export const fallOf = (strong: number): number => (strong < 50 ? strong : Math.round(100 - 100 / (1 + strong / 100)))
 
+/** The return over one year from which a share takes the full shade, on every map of shares. */
+export const SHARES_IN_A_YEAR = 30
+
 /**
  * The step of shade a signed value takes, −4 to 4. A full step is `strong` or more up,
  * `fallOf(strong)` or more down; three equal ones lead to it, so 4% and 10% of a full 10 are
