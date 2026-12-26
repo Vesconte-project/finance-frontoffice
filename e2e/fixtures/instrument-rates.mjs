@@ -35,6 +35,8 @@ const CURVES = {
   'yields:qa-coast': { name: 'Qa Coast government bond yields', lines: COAST, first: '2004-09-06', base: 1.4, linked: null, provider: 'qa_coast', attribution: 'Source: Qa Coast Statistics, curves (QC).', title: 'Par yield of coast governments rated QQ', counts: 'compounded continuously' },
 }
 CURVES['yields:qa-partial'] = { ...CURVES['yields:qa-land'], name: 'Qa Partial government bond yields' }
+/** The one address whose bonds stand beside shares (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
+CURVES['yields:united-states'] = { ...CURVES['yields:qa-land'], name: 'Qa States government bond yields' }
 CURVES['yields:qa-slow'] = { ...CURVES['yields:qa-coast'], name: 'Qa Slow government bond yields' }
 /** The title of one line: what it is or whose bonds, the maturity, how it counts a year. */
 const titleOf = (id, line) => `${CURVES[id].title}, ${line}, ${CURVES[id].counts}`
@@ -127,18 +129,18 @@ function bankStudy(id) {
   const bank = BANKS[id], points = levels(bank), end = points.at(-1), last = bank.moves.at(-1), before = bank.moves.at(-2)
   const days = daysOf('2004-09-06'), months = Array.from({ length: 300 }, (_, index) => monthsBack('2026-11-01', 299 - index)).filter((date) => date !== '2025-10-01')
   const prices = months.map((date, index) => ({ date, value: round(2.4 + 2 * Math.sin(index / 17), 1) })), gaps = [{ date: '2025-10-01', without: ['2025-10-01'] }]
-  const rich = ['central-bank:qa-reserve', 'central-bank:qa-union'].includes(id)
+  const rich = ['central-bank:qa-reserve', 'central-bank:qa-union'].includes(id), bonds = id === 'central-bank:qa-reserve' ? 'yields:qa-land' : 'yields:qa-coast'
   return {
     instrument: { id, kind: 'central-bank', name: bank.name }, value: { ...end, unit: PERCENT, says: 'policy_rate' }, missing: null, unit: PERCENT,
     change: before ? { value: round(last[1] - before[1]), unit: 'points', from: plus(last[0], -1), to: last[0], basis: null } : null,
     series: [{ key: id, name: bank.name, points, draw: 'steps', holes: bank.holes ?? [] }], ranges: rangesOf(id, points, true),
     measures: rich ? [
-      measure('ten_year_yield', PERCENT, pointsOf(days, (date) => yieldOn('yields:qa-coast', '10y', date)), { title: titleOf('yields:qa-coast', '10y') }),
+      measure('ten_year_yield', PERCENT, pointsOf(days, (date) => yieldOn(bonds, '10y', date)), { title: titleOf(bonds, '10y') }),
       measure('inflation_12m', PERCENT, prices, { every: 'month', gaps }),
       measure('less_inflation', PERCENT, prices.map((point) => ({ date: point.date, value: round((rateOn(bank, point.date) ?? 0) - point.value, 3) })), { every: 'month', gaps }),
     ] : [],
     pending: [], rate: RATE_OF(bank.rate, bank.mainFrom), cycles: { least: 1, turns: turnsOf(bank) }, knownFrom: bank.moves[0][0], seenFrom: '2026-12-24', knownOn: null,
-    sources: [{ provider: 'qa_banks', attribution: 'Source: Qa Bank of Records, policy rates.', figures: rich ? ['policy_rate', 'less_inflation'] : ['policy_rate'], ...(rich ? { ours: ['less_inflation'] } : {}) }, ...(rich ? [{ provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1.', figures: ['inflation_12m', 'less_inflation'], ours: ['inflation_12m', 'less_inflation'] }, { provider: 'qa_coast', attribution: CURVES['yields:qa-coast'].attribution, figures: ['ten_year_yield'] }] : [])],
+    sources: [{ provider: 'qa_banks', attribution: 'Source: Qa Bank of Records, policy rates.', figures: rich ? ['policy_rate', 'less_inflation'] : ['policy_rate'], ...(rich ? { ours: ['less_inflation'] } : {}) }, ...(rich ? [{ provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1.', figures: ['inflation_12m', 'less_inflation'], ours: ['inflation_12m', 'less_inflation'] }, { provider: CURVES[bonds].provider, attribution: CURVES[bonds].attribution, figures: ['ten_year_yield'] }] : [])],
   }
 }
 

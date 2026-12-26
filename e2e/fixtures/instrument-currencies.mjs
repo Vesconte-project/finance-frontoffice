@@ -133,10 +133,14 @@ function related(id, money) {
   return { ...head, own: { ...counted, ...year(id) }, peers: peers.sort((a, b) => Number(a.tie === null) - Number(b.tie === null) || Math.abs(b.tie) - Math.abs(a.tie)), pending: [], sources: credit({ [ECB]: { figures: ['change_1y'], ours: ['change_1y'] }, ...(own ? { [BIS]: { figures: ['change_1y'], ours: ['change_1y'] } } : {}) }) }
 }
 
-const PLACES = [['qa-coast', 'Qa Coast'], ['qa-harbour', 'Qa Harbour'], ['qa-hills', 'Qa Hills']]
+/** The countries that use each, whose ties lead to a bank (`instrument-countries.mjs`). No country is tied to the sen. */
+const PLACES = {
+  'currency:qa-mark': [['qa-coast', 'Qa Coast'], ['qa-harbour', 'Qa Harbour'], ['qa-hills', 'Qa Hills']], 'currency:qa-dollar': [['qa-isle', 'Qa Isle'], ['qa-north', 'Qa North']],
+  'currency:qa-plain': [['qa-plains', 'Qa Plains']], 'currency:qa-partial': [['qa-cape', 'Qa Cape']], 'currency:qa-peg': [['qa-port', 'Qa Port']],
+}
 const links = (id) => ({
-  instrument: { id, kind: 'currency', name: CURRENCIES[id].name }, counts: id === 'currency:qa-mark' ? { country: PLACES.length } : {},
-  links: id === 'currency:qa-mark' ? PLACES.map(([slug, name]) => ({ instrument: { id: `country:${slug}`, kind: 'country', name }, relation: 'currency', basis: 'same_currency', date: null, source: null, currency: 'EUR' })) : [],
+  instrument: { id, kind: 'currency', name: CURRENCIES[id].name }, counts: PLACES[id] ? { country: PLACES[id].length } : {},
+  links: (PLACES[id] ?? []).map(([slug, name]) => ({ instrument: { id: `country:${slug}`, kind: 'country', name }, relation: 'currency', basis: 'same_currency', date: null, source: null, currency: CURRENCIES[id].code })),
 })
 
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })

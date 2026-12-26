@@ -225,7 +225,7 @@ test('whose bonds they are comes from the title of the series, on every curve', 
   assert.equal(readYieldStudy(narrow, LAND)!.line, 'Island governments rated A')
   delete narrow.title
   assert.throws(() => readYieldStudy(narrow, LAND), AnswerError)
-  assert.equal(bank('qa-reserve').view.measures[0].name, '10-year government bonds: coast governments rated QQ')
+  assert.equal(bank('qa-union').view.measures[0].name, '10-year government bonds: coast governments rated QQ')
   assert.equal(curve(LAND).gap!.note, 'Against coast governments rated QQ. Both yields are counted the same way, so this is not the difference of the two as published.')
 })
 
