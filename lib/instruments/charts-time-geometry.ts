@@ -144,6 +144,13 @@ export function curveStretches(points: readonly (Place & { open?: boolean } | nu
   return stretches
 }
 
+/** The stretches of a line that stops wherever there is no value. */
+export function runsOf(points: readonly (Place | null)[]): Place[][] {
+  const runs: Place[][] = []
+  points.forEach((point, at) => { if (point) { if (at > 0 && points[at - 1]) runs[runs.length - 1].push(point); else runs.push([point]) } })
+  return runs
+}
+
 /** Steps that touch are one line; one without a value leaves its stretch empty. For `pathOf` with `stepped`. */
 export function stepRuns(steps: readonly { from: number; to: number; y: number | null }[]): Place[][] {
   const runs: Place[][] = []

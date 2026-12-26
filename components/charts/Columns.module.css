@@ -156,3 +156,10 @@
     stroke: Highlight;
   }
 }
+
+/* One value of the line with none beside it. */
+.alone {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}

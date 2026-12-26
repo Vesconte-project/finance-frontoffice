@@ -121,6 +121,15 @@ test('the charts are read by keyboard, and say which years are not over', async 
   await expect(chapter(page, 'balance').locator('path[data-dashed]')).toHaveCount(4)
 })
 
+test('a year with stocks under zero has no column, stops the line and says why', async ({ page }) => {
+  await page.goto(supplyTab('qa-canes'))
+  await expect(stocks(page).locator('svg path[class*="over"]')).toHaveCount(2)
+  await stocks(page).getByText('Table', { exact: true }).click()
+  await expect(stocks(page).getByRole('row', { name: /^2022\/23/ })).toContainText('Under zero')
+  await expect(page.getByRole('slider', { name: 'Qa canes, change in stocks' })).toBeVisible()
+  await expect(page.getByText('Last change in these figures read on Dec 27, 2026.')).toBeVisible()
+})
+
 test('without supply, whatever the reason, both tabs are as they were', async ({ page }) => {
   for (const slug of WITHOUT) {
     await page.goto(supplyTab(slug))

@@ -8,7 +8,7 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChartLegend, Reading, stepKey, useDismiss, type LegendItem, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ColumnItem, ColumnSeries } from '@/lib/instruments/charts-rows'
-import { domainOf, everyNth, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { domainOf, everyNth, niceTicks, pathOf, runsOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { orderedShades, partShades, splitSpans } from '@/lib/instruments/parts'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -185,7 +185,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
               return from + Math.max(0, Math.min(items.length - 1, Math.floor(((event.clientX - frame.left) / frame.width) * items.length)))
             }
             const lit = index === null || index < from ? null : index - from
-            const over = items.flatMap((item, order) => (typeof item.line === 'number' ? [{ x: middle(order), y: y(item.line) }] : []))
+            // The line stops at a period without its value.
+            const over = runsOf(items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line) } : null)))
             const each = bar / series.length
             const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
             const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each - 2))
@@ -218,7 +219,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   })}
                   <line x1={box.left} x2={box.right} y1={y(0)} y2={y(0)} className={styles.zero} />
                   {totalled ? items.map((item, order) => (item.total === undefined ? null : <circle key={item.key} cx={middle(order)} cy={y(item.total)} r={bar > 16 ? 4.5 : 3} className={styles.total} />)) : null}
-                  {over.length > 1 ? <><path d={pathOf(over)} className={styles.halo} /><path d={pathOf(over)} className={styles.over} /></> : null}
+                  {over.map((run) => (run.length > 1 ? <g key={run[0].x}><path d={pathOf(run)} className={styles.halo} /><path d={pathOf(run)} className={styles.over} /></g> : <circle key={run[0].x} cx={run[0].x} cy={run[0].y} r="2.5" className={styles.alone} />))}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {writes ? items.map((item, order) => (item.values.every((value) => value === null) ? null : <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>)) : null}
                   {writesEach ? items.flatMap((item, order) => item.values.map((value, part) => (value === null ? null : (
