@@ -159,6 +159,7 @@ export const API_SURFACES = {
   '/api/atlas/zones/[zoneId]': 'public',
   '/api/companies/figures': 'companies.figures',
   '/api/currencies': 'public',
+  '/api/instruments/[id]/market-companies': 'public',
   '/api/instruments/[id]/members': 'public',
   '/api/instruments/[id]/yield-gap': 'public',
   '/api/model-lab/[...parts]': 'research.ai',

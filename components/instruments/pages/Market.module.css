@@ -26,10 +26,22 @@
   }
 }
 
-/* The market of a country says more over its chart: whose line it is, and what its change holds. */
+/* The market of a country without a line in the money asked for: its place is as high as the chart of another. The figures of its companies are beside it or, where the card is under the chart, `--under` of it. */
+.told {
+  --under: 0rem;
+  --study-height: 36.66rem;
+}
+
+@container research-chapter (width < 56rem) {
+  .told {
+    --under: 22rem;
+    --study-height: 62rem;
+  }
+}
+
 @container research-chapter (width < 32.5rem) {
   .told {
-    --study-height: 51rem;
+    --study-height: 61.5rem;
   }
 }
 

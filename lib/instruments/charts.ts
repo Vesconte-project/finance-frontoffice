@@ -23,6 +23,8 @@ export type TreemapMember = Part & {
   weight: number
   /** Return over the chart's period, in percent; null when there is none. The rest has its own: all of it together. */
   change?: number | null
+  /** Why there is none, in the few words of an empty place. "Not known" without it. */
+  why?: string
   /** How many the rest gathers. */
   count?: number
   /** What they are, where the tiles beside them are something else: "other bonds". "others" without it. */

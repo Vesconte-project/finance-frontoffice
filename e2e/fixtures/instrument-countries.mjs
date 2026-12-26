@@ -191,7 +191,7 @@ const TIES = [0.91, 0.62, -0.18, 0.44]
 function related(slug, land, currency) {
   const head = { instrument: { id: `country:${slug}`, kind: 'country', name: land.name } }
   const year = (one) => {
-    const of = COUNTRIES[one], all = marketPoints(one, currency), { currency: counted, follows } = facts(of, currency)
+    const of = LANDS[one], all = marketPoints(one, currency), { currency: counted, follows } = facts(of, currency)
     if (!all) return { currency: counted, follows, missing: 'no_rate', change: null, line: null }
     const end = all.at(-1), from = on(all, monthsBack(end.date, 12)) ?? all[0], kept = all.filter(({ date }) => date >= from.date)
     return { currency: counted, follows, missing: null, change: moveOf(of, from, end), line: { from: from.date, to: end.date, values: Array.from({ length: 40 }, (_, index) => round(kept[Math.round(index * (kept.length - 1) / 39)].value / from.value * 100, 2)) } }

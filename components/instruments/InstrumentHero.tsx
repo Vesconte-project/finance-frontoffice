@@ -25,7 +25,7 @@ import styles from './InstrumentHero.module.css'
  *
  * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
  */
-export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, readings, defaultRange, onRange }: {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, readings, more, defaultRange, onRange }: {
   /** The chapter's place in the page, where it is not its first. */
   id?: string
   /** The chapter's name: "Price", "Stock market". */
@@ -43,6 +43,8 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
   about?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
   readings?: ReactNode
+  /** Stands under the chart's own readings, in the same card: figures without a history to draw. */
+  more?: ReactNode
   defaultRange?: string
   onRange?: (key: string) => void
 }) {
@@ -94,6 +96,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
           </ul>
           {view.measures.map(({ key, label: of, doubt }) => (doubt ? <p key={key} className={styles.doubt}>{of}: {doubt}</p> : null))}
           {view.usualLabel ? <p className={styles.key}><i aria-hidden="true" />{view.usualLabel}</p> : null}
+          {more}
         </ChapterCard>
       ) : readings}
     >

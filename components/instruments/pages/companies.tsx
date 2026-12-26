@@ -27,14 +27,16 @@ type At = Asked & {
   name: string
   /** The address the reader is at. */
   page: string
+  /** The tab's first answer, which says for all of them that a limit is reached. */
+  first?: Promise<Answer<unknown>>
   /** The place that waits, drawn where too few companies say so. */
   waiting: React.ReactNode
 }
 
 /** What a country is to the companies based elsewhere: the share of its sales that each counts there, the largest first, each with its bar. */
-export function ForeignCompaniesBlock({ name, page, answer, here, waiting }: At) {
+export function ForeignCompaniesBlock({ name, page, first, answer, here, waiting }: At) {
   return (
-    <Answered answer={here ?? answer} name="Foreign companies" ticker={name} page={page} limit="instrument" compact around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
+    <Answered answer={here ?? answer} name="Foreign companies" ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
       {(came) => (came ? <CompanyList came={came} label="Foreign companies" /> : waiting)}
     </Answered>
   )

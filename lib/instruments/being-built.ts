@@ -112,8 +112,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           chapter('sectors', 'Output by sector', 200, 160, 'How much of the country’s output manufacturing and services make, year by year.'),
           chapter('connected', 'Connected to', 200, 160, 'The central bank, the currency and the government bonds of the country, each with the reason.'),
         ],
-        { ...chapter('stock-market', 'Stock market', 280, 200, 'What money in the country’s stock market became, dividends included, over the years you choose.'), aside: aside('Key readings', 'Price against profit, dividends, rates and inflation, each beside its usual range.') },
-        { ...chapter('market-map', 'Market map', 280, 180, 'The companies of the market, grouped by industry and sized by market value.'), aside: aside('Industries', 'Each industry’s part of the market, with its return over a year.') },
+        { ...chapter('stock-market', 'Stock market', 280, 200, 'What money in the country’s stock market became, dividends included, over the years you choose.'), aside: aside('Key readings', 'Price against profit, dividends, inflation and the policy rate, each at its latest.') },
+        { ...chapter('market-map', 'Market map', 280, 180, 'The companies of the market, grouped by industry and sized by market value.'), aside: aside('Industries', 'Each industry’s part of the market, the largest first.') },
         chapter('sources', 'Return by source', 140, 160, 'How much of the return came from profit, dividends, price and currency.'),
         chapter('rankings', 'Company rankings', 230, 220, 'The country’s highest ranked companies, with the reasons for each place.'),
         chapter('lead', 'Main market driver', 150, 130, 'The industry or the currency that moves this market most, over the years.'),
@@ -123,14 +123,14 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     companies: {
-      lead: [panel('Market by company', 280, 220, 'Every listed company as a tile, by sector, on the date you choose.')],
+      lead: [panel('Market by company', 280, 220, 'The largest companies as tiles inside their sector, and the others of each sector as one.')],
       chapters: [
         chapter('earned', 'Sales by region', 220, 180, 'Where in the world the largest companies of the country make their sales.'),
         [
-          chapter('concentration', 'Concentration', 210, 160, 'How much of the market its largest companies make up, year by year.'),
+          chapter('concentration', 'Concentration', 210, 160, 'How much of the market its largest companies make up.'),
           chapter('owners', 'Ownership', 210, 220, 'Who owns the companies: families, the state, funds and investors from abroad.'),
         ],
-        chapter('list', 'All companies', 280, 220, 'Every company with its sector, market value, sales at home and return.'),
+        chapter('list', 'All companies', 280, 220, 'Every company with its sector, market value, dividend yield and price against profit.'),
         // Its answer can come late and take more room than its place, so nothing stands under it.
         chapter('outside', 'Foreign companies', 260, 150, 'Companies based elsewhere, by the share of their sales that each counts in this country.'),
       ],
