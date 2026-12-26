@@ -1,5 +1,4 @@
 import type { RateView } from './currency'
-import { formatInstrumentDate } from './format'
 import type { IndicatorSources } from './indicator'
 import { oneOfMoney } from './money-words'
 import { decimalsOf } from './rates-reader'
