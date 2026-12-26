@@ -45,15 +45,20 @@ const DELTA = 5
 
 /** `placed` puts the band where the page already is, without playing the fold. */
 function setScrolled(root: HTMLElement, scrolled: boolean, placed = false) {
-  const band = scrolled && !root.classList.contains('chrome-scrolled') ? document.querySelector('[data-ticker-hero]') : null
-  if (band) {
-    root.classList.add('chrome-measuring')
-    root.style.setProperty('--band-open', `${band.getBoundingClientRect().height}px`)
-    if (placed) {
-      root.classList.add('chrome-scrolled')
-      band.getBoundingClientRect()
+  if (scrolled && !root.classList.contains('chrome-scrolled')) {
+    const band = document.querySelector('[data-ticker-hero]')
+    if (band) {
+      root.classList.add('chrome-measuring')
+      root.style.setProperty('--band-open', `${band.getBoundingClientRect().height}px`)
+      if (placed) {
+        root.classList.add('chrome-scrolled')
+        band.getBoundingClientRect()
+      }
+      root.classList.remove('chrome-measuring')
+    } else {
+      // The next page with a band must not open at the height of an earlier one.
+      root.style.removeProperty('--band-open')
     }
-    root.classList.remove('chrome-measuring')
   }
   root.classList.toggle('chrome-scrolled', scrolled)
 }

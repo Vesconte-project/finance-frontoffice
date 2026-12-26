@@ -189,6 +189,45 @@ test.describe('phone', () => {
     })
   }
 
+  for (const path of ['/stocks/QAQ', '/countries/qa-north']) {
+    test(`a band opens at its own height after a page without one, ${path}`, async ({ page }) => {
+      const go = (to: string) => page.evaluate((href) => { Reflect.get(window, 'next').router.push(href) }, to)
+      await page.setViewportSize({ width: 360, height: 740 })
+      await page.goto(path)
+      await streamed(page)
+      const own = (await placesOf(page)).band
+      await page.goto('/commodities/qa-oil')
+      await streamed(page)
+      expect((await placesOf(page)).band).toBeGreaterThan(own)
+      await scrollTo(page, 400)
+      await folded(page)
+      await go('/pricing')
+      await expect(page).toHaveURL(/\/pricing$/)
+      await expect(page.locator('[data-ticker-hero]')).toHaveCount(0)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await scrollTo(page, 400)
+      await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
+      await page.evaluate(() => {
+        const seen: number[] = []
+        Object.assign(window, { seen })
+        const frame = () => {
+          const band = [...document.querySelectorAll('[data-ticker-hero]')].find((one) => one.getClientRects().length)
+          if (band) seen.push(Math.round(band.getBoundingClientRect().height))
+          requestAnimationFrame(frame)
+        }
+        frame()
+      })
+      await go(path)
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect(page.locator('[data-research-chapter]').filter({ visible: true }).first()).toBeVisible()
+      await streamed(page)
+      await still(page)
+      expect((await placesOf(page)).band).toBe(own)
+      // What stands in for the band while it loads may be lower, never higher.
+      expect(await page.evaluate(() => Math.max(...Reflect.get(window, 'seen') as number[]))).toBe(own)
+    })
+  }
+
   test('the band keeps its margins and one centre line at every phone width', async ({ page }) => {
     await page.goto('/stocks/QAS')
     await expect(page.locator(`${band} [data-ticker-price]`)).toBeVisible()
