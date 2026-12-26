@@ -115,6 +115,9 @@ jobs:
         # sorted first take the slowest from 6.9 to 8.6 minutes. When a shard
         # passes 8 minutes, measure and write the weights again, as in
         # docs/qa/browser-qa.md, "CI time budget".
+        # On main c5ce2dc and PR #331 (26 December) the sixth reached the timeout,
+        # with 1 and 14 tests left. The weights below come from the durations of four
+        # runs: the slowest shard needs about 7 minutes, and 9 on the slowest runner.
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
@@ -218,7 +221,7 @@ jobs:
           # One weight per shard, in order. Without it the shards are equal in
           # number of tests, and every test still runs once. It is a variable internal
           # to Playwright: check that it still works when Playwright is upgraded.
-          PWTEST_SHARD_WEIGHTS: '10:7:20:12:10:14:13:13:9:18:17:11'
+          PWTEST_SHARD_WEIGHTS: '110:73:195:114:62:150:157:99:165:165:139:181'
         run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/12"
 
       - name: Keep browser report and failure evidence for review
