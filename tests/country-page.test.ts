@@ -67,6 +67,19 @@ test('each figure says its own period and how it is counted, when the answer doe
   assert.equal(readCountryStudy(silent, NORTH)!.line, 'Share of output')
 })
 
+test('the lines of a chapter that the page does not have are passed over in silence, and a name that nobody knows is logged', () => {
+  const HOMES = ['house_price_index', 'house_price_index_real', 'new_home_loan_rate', 'home_loan_rate', 'new_home_loans', 'price_to_income'], keep = console.error, said: string[] = []
+  const readWith = (...more: string[]) => { const body = sent(`${NORTH}/study`); body.lines.push(...more.map((key) => ({ ...body.lines[0], key }))); return readCountryStudy(body, NORTH) }
+  console.error = (...words: unknown[]) => { said.push(words.join(' ')) }
+  try {
+    const plain = readWith()
+    assert.deepEqual(readWith(...HOMES), plain)
+    assert.deepEqual(said, [])
+    assert.deepEqual(readWith('qa_made_up'), plain)
+    assert.deepEqual(said, ['[country] A figure without words here is left out: qa_made_up'])
+  } finally { console.error = keep }
+})
+
 test('a way of counting that the page has no words for is never left unsaid: alone it is refused, in a list it is left out', () => {
   const body = sent(`${NORTH}/study`); body.basis = 'constant_prices'
   assert.throws(() => readCountryStudy(body, NORTH), AnswerError)
