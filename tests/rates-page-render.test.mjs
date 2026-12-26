@@ -529,6 +529,25 @@ test('over the limit, which the first block says, the events draw nothing and ke
   assert.match((await curve('qa-land', 'overview', '', { events: LIMIT })).html, /EventList\.room"[^]*?in about 4 minutes/)
 })
 
+test('a figure that holds until the next list is read as far as its line is drawn, also long after the last list', () => {
+  const { LowerPane, MainPane } = load('components/instruments/StudyPanes.tsx'), { timed, timeOf } = load('lib/instruments/series.ts'), point = (date, value) => ({ date, value }), nothing = () => undefined
+  const size = (draw, gaps) => ({ key: 'size', label: 'Fund size', name: 'Fund size', unit: { kind: 'percent', decimals: 1 }, draw, gaps, points: [point('2025-12-31', 30), point('2026-03-31', 31), point('2026-06-30', 32)] })
+  const price = ['2026-01-02', '2026-04-01', '2026-06-30', '2026-08-31', '2026-10-20', '2026-12-24'].map((date, index) => point(date, 1 + index)), panes = { width: 900, height: 200, from: timeOf('2026-01-02'), to: timeOf('2026-12-24'), onRead: nothing, onLeave: nothing }
+  const read = (date, measure) => {
+    const at = { ...panes, measure, reading: { date, time: timeOf(date), gap: null } }, under = renderToStaticMarkup(React.createElement(LowerPane, at))
+    const over = renderToStaticMarkup(React.createElement(MainPane, { ...at, view: { unit: measure.unit, series: [{ key: 'price', label: 'Price', points: price }] }, lines: [timed(price, -Infinity)], marks: [], mark: null, log: false }))
+    return [/<circle[^>]*data-line="under"/.test(under), /Fund size<\/span><strong>([^<]*)/.exec(over)?.[1] ?? null]
+  }
+  for (const date of ['2026-06-30', '2026-10-01', '2026-10-20', '2026-12-24']) assert.deepEqual(read(date, size('steps')), [true, '32.0%'], date)
+  // A figure of a day is drawn to its last day, and grows old after it.
+  assert.deepEqual([read('2026-10-01', size('line')), read('2026-10-20', size('line'))], [[true, '32.0%'], [false, null]])
+  // Where the line stops for what nobody published, so does the reading.
+  const holed = size('steps', [{ from: '2026-09-01', to: '2026-09-30', reason: 'Not published' }])
+  assert.deepEqual([read('2026-08-31', holed), read('2026-09-10', holed), read('2026-10-05', holed)], [[true, '32.0%'], [false, null], [false, null]])
+  const [, line] = /<path d="([^"]*)" class="InstrumentHero\.line" data-line="under"/.exec(renderToStaticMarkup(React.createElement(LowerPane, { ...panes, measure: holed, reading: null })))
+  assert.equal(line.split('M').length, 2, 'one piece, up to the hole')
+})
+
 test('a stretch nobody published that is open as the range starts leaves the line of the first chapter off until it ends', () => {
   const Hero = load('components/instruments/InstrumentHero.tsx').default, point = (date, value) => ({ date, value })
   const view = { unit: { kind: 'percent', decimals: 2 }, measures: [], ranges: [{ key: '10Y', from: '2016-12-24', changes: [] }], series: [{ key: 'rate', label: 'Rate', draw: 'steps', points: [point('2008-01-01', 1), point('2015-12-23', 1), point('2018-12-24', 2), point('2026-12-24', 2)] }] }

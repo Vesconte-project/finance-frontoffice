@@ -122,10 +122,11 @@ for (const width of [1440, 768, 360]) test(`the price by month that comes late h
   const periods = chapter(page, 'returns'), falls = chapter(page, 'falls')
   await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
   await expect(falls.locator('[aria-busy="true"]')).toHaveCount(1)
-  const before = await heightOf(page, 'returns', false), top = await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY)
+  const panel = periods.locator('[data-instrument-panel]').first(), height = async () => (await panel.boundingBox())!.height
+  const before = await height(), top = await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY)
   await expect(falls.getByRole('list', { name: 'Deepest falls' })).toBeVisible({ timeout: 10_000 })
   await streamed(page)
-  expect(Math.abs(await heightOf(page, 'returns', false) - before)).toBeLessThan(2)
+  expect(Math.abs(await height() - before)).toBeLessThan(2)
   expect(Math.abs(await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY) - top)).toBeLessThan(2)
   // Nothing is read under the one block that grew.
   await expect(page.locator('[data-research-chapter]').last()).toHaveAttribute('data-research-chapter', 'falls')

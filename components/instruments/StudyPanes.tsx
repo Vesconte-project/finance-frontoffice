@@ -7,7 +7,7 @@ import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import { placeReading } from '@/lib/chart-measure'
 import { niceTicks, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { evened, gapAt, gapsOf, logTicks, nearestStop, readAt, runsOf, thin, timed, timeOf, timeTicks, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { evened, gapAt, gapsOf, heldTo, logTicks, nearestStop, readAt, runsOf, thin, timed, timeOf, timeTicks, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentUnit, SeriesGap, SeriesMark } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -37,9 +37,11 @@ function timeScale(width: number, from: number, to: number, room = 0): TimeScale
 
 const NO_GAPS: readonly SeriesGap[] = []
 
-/** The value in force at a time: a step holds until the next one, a line speaks for a quarter, and nothing for a date known to have none. */
-function inForce(points: readonly TimedPoint[], time: number, steps: boolean, gaps = NO_GAPS): TimedPoint | null {
-  return gapAt(gaps, time) ? null : readAt(points, time, steps)
+/** The points of a reading as its pane draws them, and so as both panes read them: a step holds to the last day. */
+const heldIn = (measure: StudyMeasure, to: number) => { const points = timed(measure.points, -Infinity); return measure.draw === 'steps' ? heldTo(points, to, measure.gaps) : points }
+/** The value in force at a time: a step holds as far as its line, a line speaks for a quarter, and nothing for a date known to have none. */
+export function inForce(points: readonly TimedPoint[], time: number, steps: boolean, gaps = NO_GAPS): TimedPoint | null {
+  return gapAt(gaps, time) ? null : readAt(points, time, steps, gaps)
 }
 
 function domain(values: readonly number[], room: number, log = false): [number, number] {
@@ -120,8 +122,8 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
   /** A line whole, in as many pieces as its gaps leave. One value alone is a dot. */
   const drawn = (line: readonly TimedPoint[], index: number) => runsOf(line, gapsOf(view.gaps ?? NO_GAPS, view.series[index].key)).map((run) => (run.length > 1 ? placed(run, index) : `${placed(run, index)}h0`)).join('')
   const last = lines[0][lines[0].length - 1], inked = counted ? lines[0].filter((point) => point.time >= counted) : lines[0]
-  const rows = reading && !reading.gap ? view.series.flatMap((item, line) => { const point = readAt(lines[line], reading.time, stepped(line)); return point ? [{ key: item.key, label: item.label, line, value: point.value }] : [] }) : []
-  const beside = useMemo(() => (measure ? timed(measure.points, -Infinity) : []), [measure])
+  const rows = reading && !reading.gap ? view.series.flatMap((item, line) => { const point = inForce(lines[line], reading.time, stepped(line), gapsOf(view.gaps ?? NO_GAPS, item.key)); return point ? [{ key: item.key, label: item.label, line, value: point.value }] : [] }) : []
+  const beside = useMemo(() => (measure ? heldIn(measure, to) : []), [measure, to])
   const explains = reading && measure ? inForce(beside, reading.time, measure.draw === 'steps', measure.gaps) : null
   const at = reading && rows[0] ? { x: x(reading.time), y: y(rows[0].value) } : reading?.gap ? { x: x(reading.time), y: height / 2 } : null
   return (
@@ -160,10 +162,10 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
 export function LowerPane(props: Pane & { measure: StudyMeasure; /** The ends of a fixed scale, drawn whole. */ scale?: readonly [low: number, high: number] }) {
   const { width, height, from, to, reading, measure } = props
   const clip = useId(), scale = timeScale(width, from, to, props.room), { x, end } = scale, floor = height - AXIS, steps = measure.draw === 'steps'
-  const all = useMemo(() => timed(measure.points, -Infinity), [measure]), last = all[all.length - 1]
+  const all = useMemo(() => heldIn(measure, to), [measure, to]), last = all[all.length - 1]
   // The value in force when the range opens is drawn too, from outside the plot.
   const first = all.findIndex((point) => point.time > from), known = all.slice(first < 0 ? all.length - 1 : Math.max(0, first - 1))
-  const points = !steps ? evened(known) : last.time < to ? [...known, { ...last, time: to }] : known
+  const points = steps ? known : evened(known)
   const usual = !measure.usual ? null : 'low' in measure.usual
     ? [from, to].map((time) => ({ time, ...(measure.usual as { low: number; high: number }) }))
     : measure.usual.points.map((point) => ({ time: timeOf(point.date), low: point.low, high: point.high })).filter((point) => point.time >= from - 8 * 86_400_000)
