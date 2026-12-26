@@ -60,7 +60,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from) : evened(timed(item.points, from))))
+    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key)) : evened(timed(item.points, from))))
     const gaps = gapsOf(view.gaps ?? [], series[0].key), stops = series[0].draw === 'steps' ? heldStops(lines[0], gaps) : stopsOf([lines[0]], gaps, from)
     return { from, to: stops[stops.length - 1].time, lines, stops }
   }, [view, range])

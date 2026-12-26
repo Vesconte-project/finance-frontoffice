@@ -286,3 +286,52 @@ test('the money offered is the money of the list, and all of it while the list i
   found = { ...found, codes: null }
   assert.equal('codes' in (await page.find('qa-mark')).choices.overview[0], false)
 })
+
+/* ---------- A rate in force, on the chart of two banks ---------- */
+
+const { createElement } = packages('react'), YEARS = [{ key: '10Y', from: '2016-12-24', changes: [] }, { key: 'All', from: '2008-01-01', changes: [] }]
+/** Each point opens on its figure and holds; the last one is the last day that is known. The first bank's answer has a point on the day the range starts, the second's has not. */
+const EURO = [['2008-01-01', 4], ['2016-03-16', 0], ['2016-12-24', 0], ['2022-07-27', 0.5], ['2025-06-11', 2], ['2026-12-24', 2]], YEN = [['2008-01-01', 0.5], ['2010-10-05', 0.1], ['2025-01-24', 0.5], ['2026-12-18', 0.5]]
+const line = (key, points, draw = 'steps') => ({ key, label: `Bank ${key}`, points: points.map(([date, value]) => ({ date, value })), draw })
+function drawnOf(second, { cursor = null, gaps = [], range = '10Y', first = EURO } = {}) {
+  const html = renderToStaticMarkup(createElement(load('components/charts/SeriesChart.tsx').default, { series: [line('one', first), second], unit: { kind: 'percent', decimals: 2 }, ariaLabel: 'Two rates', headline: 'none', ranges: YEARS, defaultRange: range, gaps, cursor }))
+  /** Where each unbroken stretch of a line starts and ends across the plot, from 0 to 1. */
+  const plot = Number(html.match(/<line x1="4" x2="([\d.]+)"/)[1]) - 4
+  const spans = (look) => [...html.matchAll(new RegExp(`<path d="([^"]+)" class="SeriesChart\\.line" data-line="${look}"`, 'g'))].map(([, d]) => { const xs = [...d.matchAll(/[MLH]([\d.]+)/g)].map(([, x]) => (Number(x) - 4) / plot); return [Math.min(...xs), Math.max(...xs)].map((x) => Number(x.toFixed(2))) })
+  return { one: spans('measure'), two: spans('ink'), said: html.match(/aria-valuetext="([^"]*)"/)[1] }
+}
+
+test('a rate set years ago is on the chart from the day the range starts, whichever bank’s last day the range counts from', () => {
+  const { one, two } = drawnOf(line('two', YEN))
+  assert.deepEqual([one, two], [[[0, 1]], [[0, 1]]])
+})
+
+test('a rate is read on every day it is in force, and its last known day is named only after it', () => {
+  assert.equal(drawnOf(line('two', YEN), { cursor: '2025-06-11' }).said, 'Jun 11, 2025: Bank one 2.00%, Bank two 0.50%')
+  assert.equal(drawnOf(line('two', YEN), { cursor: '2022-07-27' }).said, 'Jul 27, 2022: Bank one 0.50%, Bank two 0.10%')
+  assert.equal(drawnOf(line('two', YEN), { cursor: '2026-12-24' }).said, 'Dec 24, 2026: Bank one 2.00%, Bank two 0.50% (Dec 18, 2026)')
+  // A figure of a day still speaks for a hundred days and no more.
+  assert.equal(drawnOf(line('two', YEN, 'line'), { cursor: '2022-07-27' }).said, 'Jul 27, 2022: Bank one 0.50%')
+  // One that stopped long ago is not today's.
+  assert.equal(drawnOf(line('two', [['2008-01-01', 0.5], ['2020-01-24', 0.1], ['2024-01-18', 0.1]]), { cursor: '2026-12-24' }).said, 'Dec 24, 2026: Bank one 2.00%')
+})
+
+test('a hole still stops a rate, also one that is open as the range starts', () => {
+  const holed = [['2008-01-01', 0.5], ['2018-12-23', 0.5], ['2020-12-23', 0.3], ['2026-12-18', 0.3]], gap = { from: '2018-12-24', to: '2020-12-22', reason: 'Not published', series: 'two' }
+  const { two } = drawnOf(line('two', holed), { gaps: [gap] })
+  assert.deepEqual(two, [[0, 0.2], [0.4, 1]])
+  assert.match(drawnOf(line('two', holed), { gaps: [gap], cursor: '2018-12-24' }).said, /Bank two Not published/)
+  const across = [['2008-01-01', 0.5], ['2015-12-23', 0.5], ['2018-12-24', 0.3], ['2026-12-18', 0.3]]
+  const open = drawnOf(line('two', across), { gaps: [{ ...gap, from: '2015-12-24', to: '2018-12-23' }] })
+  assert.deepEqual(open.two, [[0.2, 1]])
+  // One that was over before the range is not one of its missing dates, and stops nothing in it.
+  assert.deepEqual(drawnOf(line('two', [['2008-01-01', 0.5], ['2012-12-23', 0.5], ['2013-12-24', 0.3], ['2026-12-18', 0.3]]), { gaps: [{ ...gap, from: '2012-12-24', to: '2013-12-23' }] }).two, [[0, 1]])
+})
+
+test('a rate that begins inside the range begins there, and one that ended before it is not drawn', () => {
+  const late = line('two', [['2021-12-24', 1], ['2026-12-18', 1]])
+  assert.deepEqual(drawnOf(late).two, [[0.5, 1]])
+  assert.equal(drawnOf(late, { cursor: '2017-01-01', first: [...EURO.slice(0, 3), ['2017-01-01', 0], ...EURO.slice(3)] }).said, 'Jan 1, 2017: Bank one 0.00%')
+  assert.deepEqual(drawnOf(line('two', [['2008-01-01', 0.5], ['2016-11-30', 0.5]])).two, [])
+  assert.deepEqual(drawnOf(late, { range: 'All' }).one, [[0, 1]])
+})
