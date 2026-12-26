@@ -31,9 +31,9 @@ function reads(page: Page): () => number {
   return () => asked
 }
 
-async function open(page: Page, symbol: string, { viewport = DESK } = {}) {
+async function open(page: Page, symbol: string, { viewport = DESK, motion = 'reduce' as 'reduce' | 'no-preference' } = {}) {
   await page.setViewportSize(viewport)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.emulateMedia({ reducedMotion: motion })
   await page.goto(`/stocks/${symbol}`)
 }
 
@@ -144,12 +144,18 @@ test('a company with no figures says so once, and draws no cloud and no key', as
 })
 
 test('an answer shorter than its places moves nothing under it for a reader who has gone past', async ({ page }) => {
-  // Some browsers hold the page themselves and some do not: it stays in both, and never moves twice.
-  for (const [anchor, symbol, answer] of [['auto', 'QAS', { json: ANSWER }], ['none', 'QAS', { json: ANSWER }], ['none', FULL.symbol, { status: 502, json: {} }]] as const) {
+  // Some browsers hold the page themselves and some do not: it stays in both, and never moves twice. Where motion is
+  // wanted Lenis moves the page, and an open menu has it stopped.
+  for (const [motion, anchor, symbol, answer, menu] of [
+    ['reduce', 'auto', 'QAS', { json: ANSWER }], ['reduce', 'none', 'QAS', { json: ANSWER }], ['reduce', 'none', FULL.symbol, { status: 502, json: {} }],
+    ['no-preference', 'auto', 'QAS', { json: ANSWER }], ['no-preference', 'none', 'QAS', { json: ANSWER }], ['no-preference', 'none', 'QAS', { json: ANSWER }, 'menu'],
+  ] as const) {
+    const said = [motion, anchor, symbol, menu].join(' ')
     let letThrough = () => {}
     const held = new Promise<void>((resolve) => { letThrough = resolve })
     await page.route('**/api/companies/figures', async (route) => { await held; await route.fulfill(answer) })
-    await open(page, symbol, { viewport: PHONE })
+    await open(page, symbol, { viewport: PHONE, motion })
+    await expect(page.locator('html')).toHaveAttribute('data-scroll-runtime', motion === 'reduce' ? 'native-reduced' : 'smooth')
     await expect(block(page)).toHaveAttribute('data-company-figures', 'loading')
     await page.evaluate(() => document.fonts.ready)
     const [before, full] = await page.evaluate(async (overflowAnchor) => {
@@ -159,7 +165,14 @@ test('an answer shorter than its places moves nothing under it for a reader who 
       await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))
       return [figures.getBoundingClientRect().bottom, figures.getBoundingClientRect().height]
     }, anchor)
-    expect(before).toBeCloseTo(400, 0)
+    expect(before, said).toBeCloseTo(400, 0)
+    const opened = page.getByRole('dialog', { name: 'Menu' })
+    if (menu) {
+      // Pressed where it is: Playwright's own click moves the page to reach a button in a band that is folding.
+      await page.locator('[data-ticker-mobile-menu-trigger]').filter({ visible: true }).evaluate((element) => (element as HTMLElement).click())
+      await expect(opened).toBeVisible()
+      expect(await block(page).evaluate((element) => element.getBoundingClientRect().bottom), said).toBeCloseTo(400, 0)
+    }
     // Every frame is looked at.
     const seen = page.evaluate(async () => {
       const figures = [...document.querySelectorAll('[data-company-figures]')].find((one) => one.getClientRects().length)!
@@ -170,8 +183,9 @@ test('an answer shorter than its places moves nothing under it for a reader who 
     })
     letThrough()
     const { most, height } = await seen
-    expect(height, `${anchor} ${symbol}`).toBeLessThan(full - 400)
-    expect(most, `${anchor} ${symbol}`).toBeLessThanOrEqual(1)
+    expect(height, said).toBeLessThan(full - 400)
+    expect(most, said).toBeLessThanOrEqual(1)
+    if (menu) await expect(opened).toBeVisible()
     await page.unroute('**/api/companies/figures')
   }
 })
