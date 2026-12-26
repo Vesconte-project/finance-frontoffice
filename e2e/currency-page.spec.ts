@@ -173,7 +173,10 @@ test('a rate set years before the range is drawn over all of it, and read on any
   await open(page, '/currencies/qa-late/rates')
   const policy = page.getByRole('region', { name: 'Policy rates', exact: true }), chart = policy.getByRole('slider', { name: 'Policy rates', exact: true })
   await expect(policy).toContainText('Qa Calm Bank policy rate')
-  const wide = (await chart.boundingBox())!.width, lines = await policy.locator('path[class*="line"][data-line]').evaluateAll((all) => all.map((line) => { const { x, width } = (line as SVGPathElement).getBBox(); return [x, width] }))
+  const wide = (await chart.boundingBox())!.width, drawn = policy.locator('path[class*="line"][data-line]')
+  // The chart is measured first and its lines come after.
+  await expect(drawn).toHaveCount(2, { timeout: 20_000 })
+  const lines = await drawn.evaluateAll((all) => all.map((line) => { const { x, width } = (line as SVGPathElement).getBBox(); return [x, width] }))
   expect(lines).toHaveLength(2)
   for (const [x, width] of lines) { expect(x).toBeLessThan(6); expect(width).toBeGreaterThan(wide * 0.8) }
   await chart.focus()
