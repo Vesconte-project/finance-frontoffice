@@ -1,8 +1,10 @@
 import type { RateView } from './currency'
+import { asWritten } from './format'
 import type { IndicatorSources } from './indicator'
 import { oneOfMoney } from './money-words'
 import { decimalsOf } from './rates-reader'
 import type { BankStudy, YieldStudy } from './rates'
+import { readAt, timed, timeOf } from './series'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
@@ -20,7 +22,6 @@ export type TwoPlaces = { policy: PairView | null; yields: PairView | null; afte
 type Line = Pick<InstrumentSeries, 'label' | 'points' | 'draw'> & { gaps?: readonly SeriesGap[] }
 const KEYS = ['own', 'other'] as const
 const last = (points: readonly SeriesPoint[]) => points[points.length - 1]
-const round = (value: number) => { const read = Number(value.toFixed(4)); return read === 0 ? 0 : read }
 
 /** A rate moves a few times a year, and a figure of a month once: a shorter window would hold no line. */
 const WINDOWS = ['1Y', '5Y', '10Y', 'All']
@@ -32,18 +33,17 @@ function rangesOf(places: readonly Place[], lines: readonly Line[]): SeriesRange
 
 /** What a line has on a date: a rate in force until the next one, or the figure of that very date. */
 function on({ points, draw, gaps = [] }: Line, date: InstrumentDate) {
-  if (draw !== 'steps') return points.find((point) => point.date === date)?.value
-  return gaps.some(({ from, to }) => from < date && date < to) ? undefined : points.filter((point) => point.date <= date).at(-1)?.value
+  return draw === 'steps' ? readAt(timed(points, -Infinity), timeOf(date), true, gaps)?.value : points.find((point) => point.date === date)?.value
 }
 /** The difference and the figures of both lines on its date, which are what the reader sees beside it. No decimal of a rate is lost. */
 function less(codes: readonly string[], sent: number, lines: readonly Line[], date: InstrumentDate, { decimals, counted = '' }: { decimals?: number; counted?: string } = {}): RateView['gap'] {
-  const value = round(sent)
+  const value = asWritten(sent, 4)
   return { label: `${codes.map(oneOfMoney).join(' less ')}${counted}`, value, unit: { kind: 'points', decimals: decimals ?? decimalsOf(value) }, on: Object.fromEntries(lines.map((line, at) => [KEYS[at], { date, value: on(line, date)! }])) }
 }
 /** The difference on the last date that both lines have. One written with fewer decimals than were sent is of the figures as written. */
 function gapOf(lines: readonly Line[], codes: readonly string[], decimals?: number): RateView['gap'] {
   const [own, other] = lines, date = own.draw === 'steps' ? lines.map(({ points }) => last(points).date).sort()[0] : own.points.filter((point) => on(other, point.date) !== undefined).at(-1)?.date
-  const [one, two] = date ? [on(own, date), on(other, date)] : [], written = (value: number) => (decimals === undefined ? value : Number(value.toFixed(decimals)))
+  const [one, two] = date ? [on(own, date), on(other, date)] : [], written = (value: number) => (decimals === undefined ? value : asWritten(value, decimals))
   return date === undefined || one === undefined || two === undefined ? undefined : less(codes, written(one) - written(two), lines, date, { decimals })
 }
 
@@ -57,7 +57,7 @@ function yieldsOf(places: readonly Place[], curve: YieldStudy | null): PairView 
   const held = places.map((place) => ({ bonds: place.bank.bonds, ten: readingOf(place, 'ten_year_yield') }))
   if (!held.every(({ bonds, ten }) => bonds && ten)) return null
   const lines = held.map(({ bonds, ten }): Line => ({ label: bonds!.of, points: ten!.points, gaps: ten!.gaps })), codes = places.map(({ code }) => code), [own, other] = held.map(({ bonds }) => bonds!), unit = held[0].ten!.unit
-  if (own.counted !== null && own.counted === other.counted) return pairOf(places, lines, unit, gapOf(lines, codes), null)
+  if (own.counted !== null && own.counted === other.counted) return pairOf(places, lines, unit, gapOf(lines, codes, 2), null)
   // It comes less the yield of the place it is against, and is read from the page's own currency.
   const sent = curve?.gap && own.of !== other.of && [own.of, other.of].includes(curve.gap.against) ? curve.gap.series.points.filter(({ date }) => lines.every((line) => on(line, date) !== undefined)).at(-1) : undefined
   return pairOf(places, lines, unit, sent ? less(codes, curve!.gap!.against === own.of ? -sent.value : sent.value, lines, sent.date, { decimals: 2, counted: ', counted the same way' }) : undefined, 'The yields are as published, and the two do not count a year the same way.')

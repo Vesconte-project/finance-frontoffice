@@ -1,4 +1,5 @@
 import type { ColumnItem, ColumnSeries } from './charts-rows'
+import { asWritten } from './format'
 import type { FundMoves } from './fund'
 import { moneyWords } from './money-words'
 import type { InstrumentDate } from './view'
@@ -24,7 +25,6 @@ function yearsIn(moves: NonNullable<FundMoves['currency']>, traded: string, code
   const own = code === traded, view = own ? moves.views[0] : moves.views.find(({ key }) => key === code)
   return view?.columns.flatMap((item) => { const total = own ? item.values[0] : item.total; return typeof total === 'number' ? [{ item, total }] : [] }) ?? null
 }
-const round = (value: number) => { const read = Number(value.toFixed(1)); return read === 0 ? 0 : read }
 
 /** Read from the currency the fund trades in when it is one of the two, else from the second. Null when an answer lacks one of them. */
 export function fundInMoneys(answers: readonly FundMoves[], traded: string, [own, other]: readonly [string, string]): FundInMoneys | null {
@@ -34,7 +34,7 @@ export function fundInMoneys(answers: readonly FundMoves[], traded: string, [own
   if (!first || !second) return null
   const columns = second.flatMap(({ item, total }): ColumnItem[] => {
     const before = first.find((year) => year.item.key === item.key && year.item.open === item.open)?.total
-    return before === undefined ? [] : [{ ...item, values: [before, round(total - before)], total }]
+    return before === undefined ? [] : [{ ...item, values: [before, asWritten(total - before, 1)], total }]
   })
   if (!columns.length) return null
   return {
