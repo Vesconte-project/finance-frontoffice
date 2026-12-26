@@ -57,7 +57,7 @@ function Report({ name, came: { report, old, later, measures } }: { name: string
   return (
     <ChapterCard title="Annual report">
       <dl className={styles.facts}>
-        {report ? <div><dt>Report</dt><dd><DocumentLink href={report.href} of={`${report.form} of ${name}`}>{reportWords(report)}</DocumentLink></dd></div> : old ? <div><dt>Last report</dt><dd>{TOO_OLD}<br /><DocumentLink href={old.href} of={`${old.form} of ${name}`}>{reportWords(old)}</DocumentLink></dd></div> : later ? null : <div><dt>Report</dt><dd><MissingValue variant="label" reason="Not read" /></dd></div>}
+        {report ? <div><dt>Report</dt><dd><DocumentLink href={report.href} of={`${report.form} of ${name}`}>{reportWords(report)}</DocumentLink></dd></div> : old ? <div><dt>{later ? 'Last readable report' : 'Last report'}</dt><dd>{TOO_OLD}<br /><DocumentLink href={old.href} of={`${old.form} of ${name}`}>{reportWords(old)}</DocumentLink></dd></div> : later ? null : <div><dt>Report</dt><dd><MissingValue variant="label" reason="Not read" /></dd></div>}
         {without.map(({ key, state }) => <div key={key}><dt>Split of {MEASURES[key].toLowerCase()}</dt><dd>{state === 'stated_otherwise' ? WITHOUT[state] : <MissingValue variant="label" reason={WITHOUT[state]} />}</dd></div>)}
         {later ? <div><dt>{report || old ? 'Newer report' : 'Last report'}</dt><dd>Could not be read<br /><DocumentLink href={later.href} of={`${later.form} of ${name}`}>Filed {formatInstrumentDate(later.filed)}</DocumentLink></dd></div> : null}
       </dl>

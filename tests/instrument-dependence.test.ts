@@ -52,10 +52,10 @@ test('the notes say whose reports they are, once, and only what is so', () => {
   const all = companies(NORTH), notes = foreignNotes(all)
   assert.deepEqual(notes, [
     'From 548 annual reports of companies on this site that file accounts in the US.', 'In 4 of them, sales by country could not be read.',
-    'The last report of 12 more companies is too old to use.', 'Each company decides where a sale counts: where the customer is, where it sells from, or where it produces.', '3 more companies that count sales there have no known home country.',
+    'The last readable report of 12 more companies is too old to use.', 'Each company decides where a sale counts, for example where the customer is or where it produces.', '3 more companies that count sales there have no known home country.',
   ])
   const few = companies('country:qa-south', (body) => { body.reports = { ...body.reports, read: 1, tooOld: 0, refusedFigures: [] } })
-  assert.deepEqual(foreignNotes(few).slice(0, 2), ['From 1 annual report of companies on this site that file accounts in the US.', 'Each company decides where a sale counts: where the customer is, where it sells from, or where it produces.'])
+  assert.deepEqual(foreignNotes(few).slice(0, 2), ['From 1 annual report of companies on this site that file accounts in the US.', 'Each company decides where a sale counts, for example where the customer is or where it produces.'])
   const cut = companies(NORTH, (body) => { body.measures[0].more = true; body.measures[0].homes.elsewhere = 230 })
   assert.ok(foreignNotes(cut).includes('184 of 230 companies are listed.'))
   for (const note of notes) assert.ok(note.split(' ').length <= 20, note)
@@ -64,7 +64,7 @@ test('the notes say whose reports they are, once, and only what is so', () => {
 
 test('a report too old, and a newer one that could not be read, are said where they matter', () => {
   const old = (tooOld: number) => foreignNotes(companies(NORTH, (body) => { body.reports.tooOld = tooOld })).filter((note) => /too old/.test(note))
-  assert.deepEqual([0, 1, 1200].map(old), [[], ['The last report of 1 more company is too old to use.'], ['The last report of 1,200 more companies is too old to use.']])
+  assert.deepEqual([0, 1, 1200].map(old), [[], ['The last readable report of 1 more company is too old to use.'], ['The last readable report of 1,200 more companies is too old to use.']])
   const { rows } = companies(NORTH)
   assert.deepEqual([rows[0], rows[4], rows[6], rows[1]].map(rowNote), ['Includes Qa Harbour, a special region', 'A newer report could not be read', 'Includes Qa Harbour and Qa Strait. A newer report could not be read', null])
   const past = depends('QARECOVER')!

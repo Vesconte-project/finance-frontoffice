@@ -91,7 +91,7 @@ export function amountWords(amounts: readonly DependenceAmount[]): string {
 export const reportWords = ({ period }: AnnualReport) => `Year to ${formatInstrumentDate(period)}`
 export const sectorsOf = (rows: readonly ForeignCompany[]) => [...new Set(rows.flatMap(({ sector }) => sector ?? []))].sort()
 
-const COUNTED_WHERE = 'where a sale counts: where the customer is, where it sells from, or where it produces.'
+const COUNTED_WHERE = 'where a sale counts, for example where the customer is or where it produces.'
 const many = (count: number, one: string, more: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : more}`
 /** What a company's figures count, and that a newer report has others. */
 export const rowNote = ({ note, newer }: ForeignCompany) => [note, newer && 'A newer report could not be read'].filter(Boolean).join('. ') || null
@@ -101,7 +101,7 @@ export function foreignNotes({ rows, elsewhere, more, homeless, reports, unusabl
   return [
     `From ${many(reports, 'annual report', 'annual reports')} of companies on this site that file accounts in the US.`,
     ...(unusable ? [`In ${unusable} of them, sales by country could not be read.`] : []),
-    ...(old ? [`The last report of ${many(old, 'more company', 'more companies')} is too old to use.`] : []),
+    ...(old ? [`The last readable report of ${many(old, 'more company', 'more companies')} is too old to use.`] : []),
     `Each company decides ${COUNTED_WHERE}`,
     ...(more ? [`${rows.length} of ${elsewhere.toLocaleString('en-US')} companies are listed.`] : []),
     ...(homeless ? [`${many(homeless, 'more company that counts sales there has', 'more companies that count sales there have')} no known home country.`] : []),
