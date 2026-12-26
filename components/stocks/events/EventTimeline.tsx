@@ -19,6 +19,7 @@ import {
 } from '@/lib/event-timeline'
 import styles from './EventTimeline.module.css'
 import { formatFullDay, formatWeekday } from '@/lib/format-date'
+import { changeTone } from '@/lib/instruments/format'
 
 const WIDE = { width: 1000, height: 330 }
 const COMPACT = { width: 600, height: 460 }
@@ -233,7 +234,7 @@ function Reading({ event, detail }: { event: PlacedEvent; detail?: EventDetail }
         ) : (
           <p className={styles.readingMove}>
             <span>Next session</span>
-            <strong data-tone={event.nextSession >= 0 ? 'up' : 'down'}>{formatMove(event.nextSession)}</strong>
+            <strong data-tone={changeTone(formatMove(event.nextSession), 'price')}>{formatMove(event.nextSession)}</strong>
             <small>its close against the event day&rsquo;s close</small>
           </p>
         )

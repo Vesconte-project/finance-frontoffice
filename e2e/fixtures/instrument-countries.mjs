@@ -1,4 +1,4 @@
-import { measure, monthsBack, on, plus, RANGES } from './instrument-currencies.mjs'
+import { drawnAs, measure, monthsBack, on, plus, RANGES, weekday } from './instrument-currencies.mjs'
 import { belowHigh, CHANGES, euro, lineOf, PUBLISHED, thinned, UNSUPPORTED } from './instrument-markets.mjs'
 
 /**
@@ -14,12 +14,15 @@ import { belowHigh, CHANGES, euro, lineOf, PUBLISHED, thinned, UNSUPPORTED } fro
  * Stock markets. A country on the map needs an address that the map knows, so six have a real one; the name and every figure are invented.
  * - `country:qa-north`    an index without dividends, in euros
  * - `country:iceland`     the same, in dollars, three days behind the others
- * - `country:hungary`     an index with dividends, in dollars
+ * - `country:hungary`     an index with dividends, in dollars, on a backend that does not know its largest daily moves
  * - `country:vietnam`     in won, which no other money has a rate for
  * - `country:egypt`       no index of its own: a fund follows its shares
  * - `country:romania`     its market is one year old
  * - `country:nigeria`     a market and no figure of its economy: its page opens on the market
- * - every other one has no index
+ * - `country:qa-century`  since 1928, drawn with 600 days and those the answer names
+ * - `country:qa-harbor`   two stretches of 2015 without prices
+ * - `country:qa-bent`     its largest daily moves are not what the contract says
+ * - every other one has no index; these three are in no list of countries
  * - `country:qa-limit`, `-down`, `-refused`, `-broken`, `-slow`, `-stuck`: each way a page can fail or wait
  */
 const PERCENT = { kind: 'percent', currency: null }, DOLLARS = { kind: 'money-compact', currency: 'USD' }, PEOPLE = { kind: 'count', currency: null }
@@ -57,6 +60,26 @@ const COUNTRIES = {
   romania: { name: 'Qa Romania', seed: 8, size: 0.4, market: { id: 'index:qa-partial', name: 'Qa Partial', money: 'EUR', since: '2025-06-02' } },
   nigeria: { name: 'Qa Nigeria', seed: 9, size: 0, lines: [], market: { id: 'index:qa-prices', name: 'Qa Prices', money: 'EUR' } },
 }
+/** A market with days of its own: the jumps, in percent, that stay in its level. */
+const JUMPS = { '1929-10-28': -12.9, '1929-10-29': -11.7, '1931-10-06': 14.9, '1932-08-03': 9.5, '1932-09-21': 11.8, '1933-03-15': 16.6, '1933-07-21': -8.7, '1934-07-26': -7.8, '1937-10-18': -9.1, '1939-09-05': 9.6, '1987-10-19': -20.5, '1987-10-21': 9.1, '1987-10-26': -8.3, '2000-04-14': -5.8, '2008-10-13': 11.6, '2008-10-15': -9, '2008-10-28': 10.8, '2020-03-16': -12, '2020-03-24': 9.4, '2025-04-09': 9.5 }
+const ownDays = (first, shut = []) => {
+  const found = []
+  let left = 1
+  for (let date = first; date <= '2026-12-24'; date = plus(date, 1)) {
+    if (!weekday(date) || shut.some(([from, to]) => date > from && date < to)) continue
+    const days = (Date.parse(date) - Date.parse(first)) / 86_400_000
+    left *= 1 + (JUMPS[date] ?? 0) / 100
+    found.push({ date, value: round(17 * left * Math.exp(days / 365.25 * 0.055 + 0.12 * Math.sin(days / 700) + 0.004 * Math.sin(days * 1.3)), 6) })
+  }
+  return found
+}
+const SHUT = [['2014-12-18', '2015-05-13'], ['2015-06-26', '2015-08-03']], CRISIS = ['1933-03-03', '1933-03-15'], PRICES = { id: 'index:qa-prices', name: 'Qa Prices', money: 'USD' }
+const ASIDE = {
+  'qa-century': { name: 'Qa Century', seed: 10, size: 5, market: { ...PRICES, days: ownDays('1928-01-03', [CRISIS]), holes: [] } },
+  'qa-harbor': { name: 'Qa Harbor', seed: 11, size: 0.3, market: { ...PRICES, days: ownDays('1987-01-02', SHUT), holes: SHUT.map(([from, to]) => ({ from, to })) } },
+  'qa-bent': { name: 'Qa Bent', seed: 12, size: 0.3, market: { ...PRICES, bent: true } },
+}
+const LANDS = { ...COUNTRIES, ...ASIDE }
 const WITH = new Set(['index:qa-paid', 'index:qa-reward'])
 const NOTHING = { 'qa-isle': { name: 'Qa Isle', currency: 'QQI' } }
 const FAILING = { 'qa-limit': 'Qa Limit', 'qa-down': 'Qa Down', 'qa-refused': 'Qa Refused', 'qa-broken': 'Qa Broken', 'qa-slow': 'Qa Slow', 'qa-stuck': 'Qa Stuck' }
@@ -117,35 +140,47 @@ const back = (date, years) => `${Number(date.slice(0, 4)) - years}${date.slice(4
 const NOTHING_READ = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], pending: [] }
 /** Dollars for one of a money that has a rate. */
 const DOLLARS_FOR = { USD: () => 1, EUR: euro }
+/** One bad day over a weekend, on which its central bank changed its rate, made good the day after. */
+const SHOCK = { 'qa-north': ['2020-03-16', 0.9] }
 /** Every day of a market in one money, or null without a rate for it. It ends on the published level. */
 export function marketPoints(slug, currency) {
-  const { id, money, since = '' } = COUNTRIES[slug].market, own = lineOf(id, 'level').filter(({ date }) => date >= since)
+  const { id, money, since = '', days } = LANDS[slug].market, [bad, left] = SHOCK[slug] ?? []
+  const own = (days ?? lineOf(id, 'level')).filter(({ date }) => date >= since).map((point) => (point.date === bad ? { ...point, value: round(point.value * left, 6) } : point))
   if (!currency || currency === money) return own
   const [from, to] = [DOLLARS_FOR[money], DOLLARS_FOR[currency]]
   if (!from || !to) return null
   const counted = own.map(({ date, value }) => ({ date, value: value * from(date) / to(date) })), last = own.at(-1).value / counted.at(-1).value
   return counted.map(({ date, value }) => ({ date, value: round(value * last, 6) }))
 }
-const moveOf = (land, from, to) => ({ value: round((to.value / from.value - 1) * 100, 2), unit: 'percent', from: from.date, to: to.date, basis: WITH.has(land.market.id) ? 'payouts' : null })
+const moveOf = (land, from, to) => ({ value: round((to.value / from.value - 1) * 100, 4), unit: 'percent', from: from.date, to: to.date, basis: WITH.has(land.market.id) ? 'payouts' : null })
 const facts = ({ market: { id, name, money, fund } }, currency) => ({ basis: WITH.has(id) ? 'with_dividends' : 'without_dividends', currency: currency ?? money, follows: { id: fund ?? id, kind: fund ? 'fund' : 'index', name, ...(fund ? { hasPage: true } : {}), currency: money } })
 const quoted = (figures) => [{ provider: 'yfinance', attribution: PUBLISHED.yfinance, figures, ours: figures }]
 
+/** The best and the worst steps from one trading day to the next. */
+function largestDays(all, holes = []) {
+  const steps = all.slice(1).map((point, index) => ({ from: all[index].date, to: point.date, value: round((point.value / all[index].value - 1) * 100) })).filter(({ from }) => !holes.some((hole) => hole.from === from))
+  return { holes, since: all[0].date, best: steps.filter(({ value }) => value > 0).sort((a, b) => b.value - a.value).slice(0, 10), worst: steps.filter(({ value }) => value < 0).sort((a, b) => a.value - b.value).slice(0, 10) }
+}
+/** The market of a backend that does not know them. */
+const WITHOUT_DAYS = ['hungary']
 function marketStudy(slug, land, currency) {
   if (!land.market) return { ...NOTHING_READ, missing: 'no_index' }
   const all = marketPoints(slug, currency), said = facts(land, currency), key = `country:${slug}`
   if (!all) return { ...NOTHING_READ, missing: 'no_rate', ...said }
   // The page of a listing is in its money, where an index has none.
-  const end = all.at(-1), drawn = thinned(all), unit = land.market.fund ? { kind: 'money', currency: said.currency } : { kind: 'index', currency: null }
+  const { days, holes = [], bent } = land.market, largest = bent ? 3 : largestDays(all, holes)
+  const end = all.at(-1), unit = land.market.fund ? { kind: 'money', currency: said.currency } : { kind: 'index', currency: null }
   const ranges = [...RANGES.flatMap(([name, months]) => { const from = on(all, months ? monthsBack(end.date, months) : plus(end.date, -7)); return from ? [[name, from]] : [] }), ['All', all[0]]]
+  const named = days && [...ranges.map(([, from]) => from.date), ...[...largest.best, ...largest.worst, ...holes].flatMap(({ from, to }) => [from, to])], drawn = days ? drawnAs(all, named) : thinned(all), kept = new Set(drawn.map(({ date }) => date))
   return {
     value: { value: end.value, unit, date: end.date, says: 'market' }, missing: null, change: moveOf(land, all.at(-2), end), unit,
-    series: [{ key, name: land.name, points: drawn, holes: [] }], ranges: ranges.map(([name, from]) => ({ key: name, from: from.date, changes: [{ ...moveOf(land, from, end), series: key }] })),
-    measures: [measure('below_high', PERCENT, belowHigh(drawn)), measure('usual_day', PERCENT, drawn.slice(12).map(({ date }, index) => ({ date, value: round(0.7 + 0.2 * Math.sin(index / 23), 3) })))], pending: [],
-    ...said, title: `${land.market.name}, daily close`, sources: quoted(['market', 'below_high', 'usual_day']),
+    series: [{ key, name: land.name, points: drawn, holes }], ranges: ranges.map(([name, from]) => ({ key: name, from: from.date, changes: [{ ...moveOf(land, from, end), series: key }] })),
+    measures: [measure('below_high', PERCENT, days ? belowHigh(all).filter(({ date }) => kept.has(date)) : belowHigh(drawn), days ? { holes } : {}), measure('usual_day', PERCENT, drawn.slice(12).map(({ date }, index) => ({ date, value: round(0.7 + 0.2 * Math.sin(index / 23), 3) })))], pending: [],
+    ...(WITHOUT_DAYS.includes(slug) ? {} : { largestDays: largest }), ...said, title: `${land.market.name}, daily close`, sources: quoted(['market', 'below_high', 'usual_day', ...(WITHOUT_DAYS.includes(slug) ? [] : ['largest_days'])]),
   }
 }
 function marketRow(slug, figure, dates, currency) {
-  const land = COUNTRIES[slug], all = marketPoints(slug, currency), row = { instrument: `country:${slug}`, line: 'market', figure, every: 'day', unit: PERCENT, ...facts(land, currency) }
+  const land = LANDS[slug], all = marketPoints(slug, currency), row = { instrument: `country:${slug}`, line: 'market', figure, every: 'day', unit: PERCENT, ...facts(land, currency) }
   if (!all) return { ...row, values: dates.map(() => null), days: null, newest: null, missing: 'no_rate' }
   const end = all.at(-1), back = CHANGES[figure], from = back === null ? all.at(-2) : on(all, back ? monthsBack(end.date, back) : plus(end.date, -7))
   return from ? [{ ...row, values: dates.map(() => moveOf(land, from, end).value), days: dates.map(() => end.date), newest: { date: end.date, value: moveOf(land, from, end).value } }] : []
@@ -191,9 +226,9 @@ const monthsFrom = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 
 function values(query) {
   const one = query.get('instrument')?.split(':')[1], lands = one ? [one] : Object.keys(COUNTRIES), figures = query.get('figures').split(','), every = query.get('every')
   const from = Number((query.get('from') ?? '1960').slice(0, 4)), dates = every ? Array.from({ length: 2026 - from + 1 }, (_, index) => `${from + index}-01-01`) : query.get('dates').split(',')
-  const moves = figures.filter((figure) => Object.hasOwn(CHANGES, figure)).flatMap((figure) => lands.filter((slug) => COUNTRIES[slug].market).flatMap((slug) => marketRow(slug, figure, dates, query.get('currency'))))
-  const rows = lands.flatMap((slug) => figures.filter((figure) => linesOf(COUNTRIES[slug]).includes(figure)).map((figure) => {
-    const land = COUNTRIES[slug], held = points(land, figure), rate = figure === 'policy_rate', often = everyOf(land, figure)
+  const moves = figures.filter((figure) => Object.hasOwn(CHANGES, figure)).flatMap((figure) => lands.filter((slug) => LANDS[slug].market).flatMap((slug) => marketRow(slug, figure, dates, query.get('currency'))))
+  const rows = lands.flatMap((slug) => figures.filter((figure) => linesOf(LANDS[slug]).includes(figure)).map((figure) => {
+    const land = LANDS[slug], held = points(land, figure), rate = figure === 'policy_rate', often = everyOf(land, figure)
     const found = dates.map((date) => {
       if (every) return (rate ? (held.findLast((point) => point.date.slice(0, 4) <= date.slice(0, 4)) ?? null) : held.findLast((point) => point.date.startsWith(date.slice(0, 4)))) ?? null
       const point = held.findLast((item) => item.date <= date) ?? null
@@ -201,7 +236,7 @@ function values(query) {
     })
     return { instrument: `country:${slug}`, line: null, figure, unit: unitOf(figure), values: found.map((point) => point?.value ?? null), days: every && often === 'year' ? null : found.map((point) => point?.date ?? null), newest: { date: held.at(-1).date, value: held.at(-1).value }, ...meaning(land, figure), ...(rate ? { every: 'day' } : {}) }
   }))
-  return { instruments: lands.map((slug) => ({ id: `country:${slug}`, kind: 'country', name: COUNTRIES[slug].name })), every, dates, knownOn: null, missing: null, rows: [...rows, ...moves], sources: [...sourcesOf(figures.filter((figure) => rows.some((row) => row.figure === figure))), ...(moves.length ? quoted(figures.filter((figure) => Object.hasOwn(CHANGES, figure))) : [])] }
+  return { instruments: lands.map((slug) => ({ id: `country:${slug}`, kind: 'country', name: LANDS[slug].name })), every, dates, knownOn: null, missing: null, rows: [...rows, ...moves], sources: [...sourcesOf(figures.filter((figure) => rows.some((row) => row.figure === figure))), ...(moves.length ? quoted(figures.filter((figure) => Object.hasOwn(CHANGES, figure))) : [])] }
 }
 
 const LINKED = {
@@ -235,13 +270,13 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
     if (slug === 'qa-limit') return LIMIT()
     if (FAILING[slug] || slug === 'qa-partial') return DOWN()
     if (NOTHING[slug]) return ok({ instruments: [{ id: `country:${slug}`, kind: 'country', name: NOTHING[slug].name }], every: query.get('every'), dates: query.get('dates')?.split(',') ?? ['2026-01-01'], knownOn: null, rows: [], sources: [] })
-    return COUNTRIES[slug] ? ok(values(query)) : null
+    return LANDS[slug] ? ok(values(query)) : null
   }
   const [, id = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|links|related)$/) ?? [], slug = decodeURIComponent(id).match(/^country:(.+)$/)?.[1]
   if (!slug) return null
   if (FAILS[slug]) return end !== 'links' || slug === 'qa-limit' ? FAILS[slug]() : ok(links(slug, { name: FAILING[slug] }))
   if (slug === 'qa-partial' && (end !== 'study' || query.get('line') === 'market')) return DOWN()
-  const land = COUNTRIES[slug] ?? NOTHING[slug]
+  const land = LANDS[slug] ?? NOTHING[slug]
   if (!land) return null
   if (end === 'links') return ok(links(slug, land))
   if (end === 'related') return ok(related(slug, land, query.get('currency')))
@@ -252,5 +287,5 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
 }
 
 /** Their rows in the search list. */
-export const instrumentCountriesRows = () => [...Object.entries({ ...COUNTRIES, ...NOTHING }).map(([slug, { name }]) => [slug, name]), ...Object.entries(FAILING)]
+export const instrumentCountriesRows = () => [...Object.entries({ ...LANDS, ...NOTHING }).map(([slug, { name }]) => [slug, name]), ...Object.entries(FAILING)]
   .map(([slug, name]) => ({ id: `country:${slug}`, kind: 'country', slug, name, code: null, aliases: [] }))

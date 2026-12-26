@@ -6,7 +6,7 @@ import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
-import { BankMoves, CycleChoice, RateCycles, type Cycles } from '@/components/instruments/economy/BankBlocks'
+import { BankMoves, CycleChoice, CycleShares, None, RateCycles, type Cycles } from '@/components/instruments/economy/BankBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
@@ -42,8 +42,17 @@ export function CyclesBlock({ study, ...at }: At & { study: Promise<Answer<BankS
       {(data) => {
         const cycles = cyclesOf(data)
         if (cycles) return <RateCycles cycles={cycles} />
-        return <InstrumentPanel title="Policy rate"><p className={styles.none}>The rate has not gone a point one way and then a point the other{data.from ? ` since ${formatInstrumentDate(data.from.slice(0, 7))}` : ''}, so there are no rounds to compare.</p></InstrumentPanel>
+        return <InstrumentPanel title="Policy rate"><None>The rate has not gone a point one way and then a point the other{data.from ? ` since ${formatInstrumentDate(data.from.slice(0, 7))}` : ''}, so there are no rounds to compare.</None></InstrumentPanel>
       }}
+    </Answered>
+  )
+}
+
+export function SharesBlock({ study, waiting, ...at }: At & { study: Promise<Answer<BankStudy>>; waiting: ReactNode }) {
+  const said = { ...at, ticker: at.name, name: 'World shares', limit: 'instrument', minHeight: '24rem' } as const
+  return (
+    <Answered answer={study} {...said}>
+      {(data) => { const cycles = cyclesOf(data); return cycles ? <Answered answer={data.shares} {...said}>{(shares) => (shares ? <CycleShares cycles={cycles} shares={shares} /> : waiting)}</Answered> : waiting }}
     </Answered>
   )
 }

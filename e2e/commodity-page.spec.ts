@@ -87,6 +87,109 @@ test('a change that can run from one contract to the next is not said in the ban
   await expect(band(page).getByText('ZZZ not offered')).toBeVisible()
 })
 
+test('the falls and the change by period are read before and after inflation, by keyboard too', async ({ page }) => {
+  await open(page, '/commodities/qa-oil')
+  const falls = chapter(page, 'falls'), periods = chapter(page, 'returns')
+  await expect(falls.getByText('Qa light oil, average of the month, Jan 1982 to Nov 2026')).toBeVisible()
+  await expect(falls.getByRole('slider', { name: 'Below the last high' })).toBeVisible()
+  await falls.getByRole('radio', { name: 'From the peak' }).click()
+  await expect(falls.getByRole('slider', { name: /counted from each peak/ })).toBeVisible()
+  const deepest = falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()
+  await deepest.focus()
+  await page.keyboard.press('Enter')
+  await expect(deepest).toHaveAttribute('aria-pressed', 'true')
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  // Only the ends of these falls are known: they are listed, and nothing is drawn for them.
+  await expect(falls.getByText(/after Qa inflation, Jan 1990 to Oct 2026/)).toBeVisible()
+  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
+  await expect(periods.getByText(/nobody earns that step/)).toBeVisible()
+  await periods.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(periods.getByText(/after Qa inflation, to Oct 2026/)).toBeVisible()
+  await expect(periods.getByText(/nobody earns that step/)).toHaveCount(0)
+  await expect(periods.getByText('1 week', { exact: true })).toHaveCount(0)
+  await open(page, '/commodities/qa-cacao')
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByText('There is no current index of consumer prices to compare this price with.')).toBeVisible()
+  await open(page, '/commodities/qa-gold')
+  await expect(falls.locator('[data-being-built]')).toHaveCount(1)
+})
+
+for (const width of [1440, 768, 360]) test(`the price by month that comes late holds back its own blocks only, and moves nothing, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/commodities/qa-many', { waitUntil: 'commit' })
+  const periods = chapter(page, 'returns'), falls = chapter(page, 'falls')
+  await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+  await expect(falls.locator('[aria-busy="true"]')).toHaveCount(1)
+  const panel = periods.locator('[data-instrument-panel]').first(), height = async () => (await panel.boundingBox())!.height
+  const before = await height(), top = await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY)
+  await expect(falls.getByRole('list', { name: 'Deepest falls' })).toBeVisible({ timeout: 10_000 })
+  await streamed(page)
+  expect(Math.abs(await height() - before)).toBeLessThan(2)
+  expect(Math.abs(await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY) - top)).toBeLessThan(2)
+  // Nothing is read under the one block that grew.
+  await expect(page.locator('[data-research-chapter]').last()).toHaveAttribute('data-research-chapter', 'falls')
+})
+
+for (const width of [1440, 390, 360]) test(`a price that comes late holds back no other block, and moves nothing, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.addInitScript(() => {
+    const kept = window as unknown as { moved: number }
+    kept.moved = 0
+    new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  const periods = chapter(page, 'returns'), positions = chapter(page, 'positions')
+  // Read from the top, and from the block whose place the price fills.
+  for (const id of [null, 'returns']) {
+    await page.goto('/commodities/qa-tardy', { waitUntil: 'commit' })
+    await expect(positions.getByText(/Long gains when the price rises/).first()).toBeVisible()
+    await expect(chapter(page, 'deliveries').getByText(/Paid on one day/)).toBeVisible()
+    // They are read while the price is still on its way.
+    await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toHaveCount(0)
+    await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
+    if (id) await periods.evaluate((block) => block.scrollIntoView())
+    await expect(page.locator('main').getByText('1 week', { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 15_000 })
+    await streamed(page)
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), id ?? 'from the top').toBeLessThan(0.05)
+  }
+})
+
+test('a price that did not load is not said to be built, below it either', async ({ page }) => {
+  test.setTimeout(60_000)
+  for (const slug of ['qa-down', 'qa-stuck']) {
+    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
+    for (const [id, name] of [['returns', 'Change by period'], ['falls', 'Deepest falls']]) {
+      await expect(chapter(page, id).getByText(`${name} didn’t load`), slug).toBeVisible({ timeout: 20_000 })
+      await expect(chapter(page, id).getByRole('button', { name: 'Try again' }), slug).toBeVisible()
+      await expect(chapter(page, id).locator('[data-being-built]').filter({ visible: true }), slug).toHaveCount(0)
+    }
+  }
+})
+
+test('a price by month that fails is said where it is asked for, and costs nothing else', async ({ page }) => {
+  await open(page, '/commodities/qa-halved')
+  const periods = chapter(page, 'returns')
+  await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+  await expect(chapter(page, 'falls').getByText(/didn.t load/)).toBeVisible()
+  await periods.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(periods.getByText(/Change after inflation didn.t load/)).toBeVisible()
+  await periods.getByRole('radio', { name: 'As traded' }).click()
+  await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+})
+
+test('the switches of the falls stand together at the left on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 })
+  await open(page, '/commodities/qa-oil')
+  const falls = chapter(page, 'falls'), left = await falls.evaluate((block) => block.getBoundingClientRect().left)
+  for (const name of ['As traded', 'From the peak']) {
+    const group = falls.getByRole('radiogroup').filter({ has: page.getByRole('radio', { name }) })
+    expect((await group.boundingBox())!.x - left, name).toBeLessThan(24)
+  }
+})
+
 test('the months of delivery say their holes, and every figure is in the table', async ({ page }) => {
   await open(page, '/commodities/qa-oil')
   const months = chapter(page, 'deliveries')

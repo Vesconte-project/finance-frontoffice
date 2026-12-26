@@ -4,6 +4,7 @@ import ResearchChapter, { ChapterCard } from '@/components/stocks/research/Resea
 import { currencyName, indexedInBothCurrencies, type ConvertedClose, type CurrencyDecomposition } from '@/lib/display-currency'
 import styles from './CurrencyStory.module.css'
 import { formatFullDay } from '@/lib/format-date'
+import { changeTone } from '@/lib/instruments/format'
 
 const WIDE = { width: 1000, height: 300 }
 const COMPACT = { width: 600, height: 380 }
@@ -29,7 +30,7 @@ function day(date: string): string {
   return formatFullDay(date) ?? date
 }
 
-const tone = (value: number) => (value > 0 ? 'up' : value < 0 ? 'down' : undefined)
+const tone = (value: number) => changeTone(percent(value), 'price')
 
 function Lines({ points, listing, display, variant }: {
   points: ConvertedClose[]

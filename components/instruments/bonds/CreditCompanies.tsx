@@ -11,7 +11,7 @@ import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditCompanies as Data, IssuerPoint } from '@/lib/instruments/bonds'
-import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { viewOptions, type ViewChoice } from '@/lib/view-params'
@@ -69,7 +69,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
                   return (
                     <li key={issuer.key} data-late={late[index]}>
                       {issuer.href ? <Link prefetch={false} href={issuer.href} className={styles.link}>{issuer.name}</Link> : <span>{issuer.name}</span>}
-                      <span><small>shares</small> <b data-tone={price > 0 ? 'up' : 'down'}>{formatSignedInstrumentValue(price, PERCENT)}</b></span>
+                      <span><small>shares</small> <b data-tone={changeTone(formatSignedInstrumentValue(price, PERCENT), 'price')}>{formatSignedInstrumentValue(price, PERCENT)}</b></span>
                       <span><small>extra yield change</small> <b>{formatSignedInstrumentValue(own, POINTS)}</b></span>
                     </li>
                   )

@@ -1,6 +1,7 @@
 import 'server-only'
-import { each, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
-import { changeShade, WITHOUT_MARKET, type CountriesMarket, type CountryMarket, type MarketMissing } from './countries'
+import { ready } from './answer'
+import { apart, day, each, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
+import { changeShade, WITHOUT_MARKET, type CountriesMarket, type CountryMarket, type DayStep, type LargestDays, type MarketMissing } from './countries'
 import type { CountryBubble } from './country'
 import { placeOf, REGIONS } from './country-places'
 import { instrumentHref } from './href'
@@ -42,10 +43,21 @@ const called = ({ name, fund }: { name: string; fund: boolean }) => (fund ? `Fun
 
 const FIGURES = { market: 'Stock market', below_high: 'Below high', usual_day: 'Daily move' }
 
-const NOTHING = { follows: null, basis: null, money: null, own: null, context: null, counted: null, apart: null, value: null, change: null, view: null, sources: [] }
+const NOTHING = { follows: null, basis: null, money: null, own: null, context: null, counted: null, apart: null, value: null, change: null, view: null, days: ready(null), sources: [] }
 /** One whose fund has a price that is not right: the backend works nothing out from it. */
 export const UNPRICED: CountryMarket = { ...NOTHING, missing: 'price_wrong' }
 export const NOBODY_AROUND: MarketRelated = { connections: [], held: 0, line: null, counted: '', sources: [] }
+
+/** The days as sent, the largest first. */
+function daysIn(raw: Raw): LargestDays {
+  const days = object(raw.largestDays, 'largestDays'), since = day(days.since, 'largestDays.since')
+  const side = (key: 'best' | 'worst') => each((item, where): DayStep => {
+    const one = object(item, where), from = day(one.from, `${where}.from`), to = day(one.to, `${where}.to`), value = number(one.value, `${where}.value`)
+    return from >= since && from < to && (key === 'best' ? value > 0 : value < 0) ? { from, to, value } : refuse(where)
+  })(days[key], `largestDays.${key}`)
+  const holes = maybe(each((item, where) => { const hole = object(item, where), from = day(hole.from, `${where}.from`), to = day(hole.to, `${where}.to`); return from < to ? { from, to } : refuse(where) }))(days.holes, 'largestDays.holes') ?? []
+  return { since, holes, best: side('best'), worst: side('worst'), sources: sourcesIn(raw.sources ?? [], { largest_days: 'Largest daily moves' }) }
+}
 
 /** `asked` is the money the reader chose, or null for the market's own. */
 export function readCountryMarket(payload: unknown, id: string, asked: string | null): CountryMarket | null {
@@ -59,7 +71,7 @@ export function readCountryMarket(payload: unknown, id: string, asked: string | 
   if (asked && money !== asked) refuse('currency')
   const converted = asked !== null && own !== asked, inMoney = money ? `in ${moneyWords(money)}` : '', context: ChangeBasis = converted ? `${basis}, in ${moneyWords(asked)}` : basis
   const head = { missing, follows: follow, basis, money, own, context, counted: converted ? `In ${moneyWords(asked)}` : null }
-  if (missing) return { ...head, apart: null, value: null, change: null, view: null, sources: [] }
+  if (missing) return { ...head, apart: null, value: null, change: null, view: null, days: ready(null), sources: [] }
   if (object(raw.value, 'value').says !== LINE) refuse('value.says')
   const sent = object(raw.unit, 'unit'), level = oneOf('index', 'money')(sent.kind, 'unit.kind') === 'index', unit: InstrumentUnit = level ? { kind: 'index', decimals: 2 } : unitOf(sent, 'unit') ?? refuse('unit')
   const named = wordsOf(context), read = chapterOf(raw, {
@@ -68,6 +80,7 @@ export function readCountryMarket(payload: unknown, id: string, asked: string | 
   })
   return {
     ...head, view: read.view, change: read.change, value: { value: read.value, unit, dateLabel: 'Close', date: read.now }, sources: sourcesIn(raw.sources ?? [], FIGURES),
+    days: raw.largestDays === undefined ? ready(null) : apart('country', () => daysIn(raw)),
     apart: [
       ...(of?.fund ? [own ? `The price of a fund in ${moneyWords(own)}, not the country’s own index.` : 'The price of a fund, not the country’s own index. Its currency is not known.'] : []),
       ...(converted ? [`The change includes that of ${own ? `the ${oneOfMoney(own)}` : 'its own currency'} against the ${oneOfMoney(asked)}.`, ...(level ? ['The latest level is the published one, the ones before it are converted.'] : [])] : []),

@@ -73,7 +73,7 @@ export default function PastReleases({ history, market }: { history: ReleaseHist
                         {item.expected === null ? null : <line x1={x(index)} x2={x(index)} y1={y(item.expected)} y2={y(item.published)} className={styles.stem} />}
                         {item.expected === null ? null : <circle cx={x(index)} cy={y(item.expected)} r={6.5} className={styles.expected} />}
                         <circle cx={x(index)} cy={y(item.published)} r={4.5} className={styles.published} />
-                        <rect x={x(index) - wide / 2} y={item.move >= 0 ? zero - size : zero} width={wide} height={Math.max(1, size)} rx={2} className={styles.moved} data-tone={changeTone(item.move, 'price')} />
+                        <rect x={x(index) - wide / 2} y={item.move >= 0 ? zero - size : zero} width={wide} height={Math.max(1, size)} rx={2} className={styles.moved} data-tone={changeTone(formatInstrumentChange({ value: item.move, unit: 'percent' }), 'price')} />
                         {(items.length - 1 - index) % every === 0 ? <text x={x(index)} y={height - 4} textAnchor="middle" className={styles.tick}>{formatMonthYearTick(item.period)}</text> : null}
                       </g>
                     )

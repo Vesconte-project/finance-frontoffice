@@ -55,6 +55,8 @@ const rangesOf = (counting: Counting) => each((item, where): SeriesRange => {
 })
 
 /** The readings beside the chart, by the words the page has for each. */
+/** A hole of a line is only days without a figure: a holiday, a closed exchange or figures taken back. */
+const NOTHING_THEN: Readonly<Partial<Record<InstrumentKind, string>>> = { currency: 'No rates', credit: 'Not published' }
 function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: (key: string, one: Raw, where: string) => Reading | null) {
   const ranged: { label: string; years: number }[] = []
   const measures = each((item, where): StudyMeasure[] => {
@@ -86,7 +88,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes', NOTHING_THEN[kind] ?? 'No prices') },
   }
 }
 

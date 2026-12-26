@@ -801,9 +801,9 @@ export const biggestDays = remember((slug: CountrySlug, choice: CountryChoice, y
   const moves = [...dailyMoves(slug, choice.currency)].filter(([date]) => date > from && date <= day).sort((a, b) => b[1] - a[1])
   const mark = ([date, change]: [string, number]): LineMark => {
     const rule = RULES[slug].find((candidate) => datesOf(candidate, addDays(date, -4), date).some((out) => reactsOn(candidate, out) === date))
-    return { key: date, date, change, title: MARKETS[slug].shocks[date]?.[1] ?? rule?.name ?? 'Nothing scheduled' }
+    return { key: date, date, change, title: MARKETS[slug].shocks[date]?.[1] ?? rule?.name ?? 'Nothing scheduled', ...(MARKETS[slug].shocks[date] || rule ? {} : { quiet: true as const }) }
   }
-  return { from: points[0].date, points, up: moves.slice(0, 10).map(mark), down: moves.slice(-10).reverse().map(mark) }
+  return { points, up: moves.slice(0, 10).map(mark), down: moves.slice(-10).reverse().map(mark) }
 })
 
 export const countryCalendar = remember((slug: CountrySlug, choice: CountryChoice): CountryCalendar => {

@@ -34,7 +34,7 @@ export default function ChangesTables({ title, item, periods, groups, own }: {
     },
     ...periods.map((period): SortColumn<WorldRow> => ({
       key: period, label: period, numeric: true, value: (row) => row.changes[period],
-      cell: (row) => { const value = row.changes[period]; return value === null ? <MissingValue reason={row.why ?? 'Not that old'} /> : <span data-tone={changeTone(value, 'price')}>{formatInstrumentChange({ value, unit: 'percent' })}</span> },
+      cell: (row) => { const value = row.changes[period]; return value === null ? <MissingValue reason={row.why ?? 'Not that old'} /> : <span data-tone={changeTone(formatInstrumentChange({ value, unit: 'percent' }), 'price')}>{formatInstrumentChange({ value, unit: 'percent' })}</span> },
     })),
   ]
   return groups.map(({ basis, rows }) => (

@@ -19,6 +19,13 @@
   }
 }
 
+/* A commodity says over its chart what its price is of, on two lines more. */
+@container research-chapter (width < 32.5rem) {
+  .study[data-priced] {
+    --study-height: 45.75rem;
+  }
+}
+
 /* The market of a country says more over its chart: whose line it is, and what its change holds. */
 @container research-chapter (width < 32.5rem) {
   .told {

@@ -70,7 +70,7 @@ function cycle(kind: 'cuts' | 'rises'): RateCycle {
   }))
   return {
     rate: lines((from, month) => round(MIDDLE.get(month)! - MIDDLE.get(monthsAfter(from, -1))!)),
-    shares: lines((from, month) => round((SHARES.get(month)! / SHARES.get(from)! - 1) * 100, 1)),
+    shares: lines((from, month) => round((SHARES.get(month)! / SHARES.get(monthsAfter(from, -1))! - 1) * 100, 1)),
   }
 }
 

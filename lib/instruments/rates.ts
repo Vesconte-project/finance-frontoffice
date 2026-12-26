@@ -1,7 +1,9 @@
 import type { ViewChoice } from '../view-params'
+import type { Answer } from './answer'
 import type { BondRisk, ByChoice, CurveFieldMeasure, TermPay, TermRow, YieldMonth } from './bonds'
 import type { CurveLine, CurveSnapshot, CurveTerm, HeatColumn, HeatRow, OverlayLine } from './charts-time'
 import type { IndicatorSources } from './indicator'
+import type { Dividends } from './markets'
 import type { StudyView } from './study'
 import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, SeriesGap, SeriesRange } from './view'
 
@@ -39,11 +41,14 @@ export type YieldStudy = Study & {
   months: readonly YieldMonth[]
 }
 
+export type TermInterest = { key: string; label: string; name: string; value: number | null }
 /** The curve today and on the days it is compared with. */
+export type InterestByTerm = { currency: string; items: readonly TermInterest[] }
 export type CurveNow = {
   kinds: readonly { key: 'nominal' | 'real'; label: string; terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[] }[]
-  /** `earns` is there only where the yield is the interest of a bond sold at its face value. */
-  pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { earns: number | null; week: number | null; month: number | null })[]
+  pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { week: number | null; month: number | null })[]
+  /** What 1,000 of a money is paid in a year. Null where the backend has none of it. */
+  interest: Answer<InterestByTerm | null>
   rows: readonly TermRow[]
   /** The rise in yields that takes the interest of so many years, and the price after a rise. Null where the source's yields do not allow the arithmetic. */
   cushion: ByChoice<readonly BondRisk[]> | null
@@ -62,6 +67,7 @@ export type CurveHistory = {
 }
 
 export type Turn = 'cuts' | 'rises'
+export type WorldShares = { name: string; currency: string; basis: Dividends | null; lines: Readonly<Record<Turn, readonly OverlayLine[]>> }
 export type BankStudy = Study & {
   /** The rate's own name: "Policy rate". */
   label: string
@@ -79,6 +85,8 @@ export type BankStudy = Study & {
   cycles: Readonly<Record<Turn, readonly OverlayLine[]>>
   /** How many there were on each side. `cycles` has the newest. */
   rounds: Readonly<Record<Turn, number>>
+  /** What an index of world shares did over the months of each round, counted from the last close before its first move. A round older than the index has no line. */
+  shares: Answer<WorldShares | null>
   newest: Turn | null
   /** The first day of its figures. */
   from: InstrumentDate | null

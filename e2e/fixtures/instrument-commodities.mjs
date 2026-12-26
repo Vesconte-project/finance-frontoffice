@@ -1,4 +1,4 @@
-import { instrumentCurrenciesRows, measure, monthsBack, on, PERCENT, plus, RANGES, round, six, weekday } from './instrument-currencies.mjs'
+import { drawnAs, instrumentCurrenciesRows, measure, monthsBack, on, PERCENT, plus, RANGES, round, six, weekday } from './instrument-currencies.mjs'
 import { instrumentMarketsRows } from './instrument-markets.mjs'
 import { instrumentRatesRows } from './instrument-rates.mjs'
 
@@ -14,9 +14,13 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `commodity:qa-gas`   its second grade is quoted in euros: without a money asked for, it comes in its own
  * - `commodity:qa-cacao` only the average of each month too, and yet it has futures somebody reports on
  * - `commodity:qa-coal`  only the average of each month: no futures and no positions
+ * By month, the falls and what is left after inflation: the oil and the corn have both. The gold is on a backend that does not know them, the cacao
+ * and the coarse grade of the gas have no price index, and the coal cost nothing in one month.
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
- * - `qa-many`            the oil, with what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once
+ * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
  */
 const LAST = '2026-12-24', DAY = 86_400_000, NEGATIVE = '2020-04-20'
@@ -37,7 +41,7 @@ const COMMODITIES = {
   'commodity:qa-coal': { name: 'Qa coal', lines: { monthly: line('Qa coal, average of the month', per('metric ton'), 40, '1970-01-01', 5) } },
   'commodity:qa-partial': { name: 'Qa partial ore', lines: { front: line('Qa ore (QAX), front futures contract, daily close', per('pound'), 1.2, '2001-01-02', 6) } },
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -49,7 +53,7 @@ export function priceOn(id, key, date, money = COMMODITIES[id].lines[key].unit.c
   const { level, first, seed, unit } = COMMODITIES[id].lines[key], monthly = monthlyLine(key)
   if (date < first || date > (monthly ? '2026-11-01' : LAST) || (monthly ? !date.endsWith('-01') : !weekday(date))) return null
   const days = (Date.parse(date) - Date.parse('2000-01-03')) / DAY, wave = 0.4 * Math.sin(days / (520 + 30 * seed) + seed) + 0.09 * Math.sin(days / 53 + seed) + 0.013 * Math.sin(days * 1.3 + seed)
-  const own = id === 'commodity:qa-oil' && key === 'front' && date === NEGATIVE ? -20.5 : level * Math.exp(wave + days / 365.25 * 0.035)
+  const own = id === 'commodity:qa-oil' && key === 'front' && date === NEGATIVE ? -20.5 : id === 'commodity:qa-coal' && date === '1998-12-01' ? 0 : level * Math.exp(wave + days / 365.25 * 0.035)
   return monthly || money === unit.currency ? six(own) : six(own / (unit.cents ? 100 : 1) * RATES[unit.currency](date) / RATES[money](date))
 }
 const held = new Map()
@@ -62,11 +66,40 @@ function pointsOf(id, key, money) {
   }
   return held.get(at)
 }
+/* ---------- Falls, and what is left after inflation ---------- */
+
+/** The first month of the price index, after that of any price; the one it was not published; and its last: one before the last price. */
+const INDEX_FIRST = '1990-01-01', INDEX_WITHOUT = '2025-10-01', INDEX_LAST = '2026-10-01', NO_INDEX = ['commodity:qa-cacao monthly', 'commodity:qa-gas monthly_europe']
+const indexOn = (date) => 20 * Math.exp((Date.parse(date) - Date.parse('1960-01-01')) / DAY / 365.25 * 0.036)
+const deepest = (points) => {
+  if (points.some(({ value }) => value <= 0)) return null
+  const falls = []
+  let high = points[0], low = null
+  const end = (recovered) => { if (low) falls.push({ from: high.date, low: low.date, change: round((low.value / high.value - 1) * 100, 4), recovered, ...(recovered ? {} : { until: points.at(-1).date }) }); low = null }
+  for (const point of points) {
+    if (point.value >= high.value) { end(point.date); high = point } else if (!low || point.value < low.value) low = point
+  }
+  end(null)
+  return falls.sort((a, b) => a.change - b.change).slice(0, 5)
+}
+function inflated(id, key, points) {
+  const falls = deepest(points), none = NO_INDEX.includes(`${id} ${key}`)
+  const real = none ? [] : points.filter(({ date }) => date >= INDEX_FIRST && date <= INDEX_LAST && date !== INDEX_WITHOUT).map(({ date, value }) => ({ date, value: value / indexOn(date) })), end = real.at(-1)
+  const ranges = none ? [] : [...RANGES.flatMap(([range, back]) => { const from = back > 1 ? on(real, monthsBack(end.date, back)) : null; return from ? [[range, from]] : [] }), ['All', real[0]]]
+  return {
+    ...(falls ? { falls, fallsSince: points[0].date } : {}),
+    afterInflation: {
+      missing: none ? 'no_price_index' : null, index: none ? null : { id: 'macro:qa-inflation', kind: 'macro', name: 'Qa inflation' }, without: none ? [] : [INDEX_WITHOUT],
+      ranges: ranges.map(([range, from]) => ({ key: range, from: from.date, changes: from.value > 0 && end.value > 0 ? [{ value: round((end.value / from.value - 1) * 100, 4), unit: 'percent', from: from.date, to: end.date, basis: MONTHLY, series: id }] : [] })),
+      since: falls && real.length ? real[0].date : null, falls: falls && deepest(real),
+    },
+  }
+}
 const thinned = (points) => points.filter(({ date }, index) => date >= '2026-11-15' || date === NEGATIVE || index === 0 || index === points.length - 1 || new Date(date).getUTCDay() === 3)
 const YAHOO = 'Source: Yahoo Finance.', PINK = 'Source: The World Bank: Commodity Price Data (The Pink Sheet).'
 const credit = (key, figures, ours) => ({ provider: monthlyLine(key) ? 'world_bank_prices' : 'yfinance', attribution: monthlyLine(key) ? PINK : YAHOO, figures, ...(ours.length ? { ours } : {}) })
 /** No percent from or to a price of zero or less. */
-const change = (key, from, to) => (from.value > 0 && to.value > 0 ? { value: round((to.value / from.value - 1) * 100), unit: 'percent', from: from.date, to: to.date, basis: basisOf(key) } : null)
+const change = (key, from, to) => (from.value > 0 && to.value > 0 ? { value: round((to.value / from.value - 1) * 100, 4), unit: 'percent', from: from.date, to: to.date, basis: basisOf(key) } : null)
 function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
 const unitIn = (key, unit, money) => (monthlyLine(key) || money === unit.currency ? unit : { kind: 'money', currency: money, per: unit.per })
 
@@ -83,16 +116,20 @@ const IN_FRONT = {
 }
 
 function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
-  const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), weekly = monthly ? all : thinned(all), unit = unitIn(key, own, money)
+  const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), unit = unitIn(key, own, money)
   const { delivery, noChange, across, unknown } = (monthly ? null : IN_FRONT[id][key]) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
+  const more = monthly && id !== 'commodity:qa-gold' ? inflated(id, key, all) : {}, weekly = monthly ? drawnAs(all, [...ranges.map(([, from]) => from.date), ...(more.falls ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]) : thinned(all), kept = new Set(weekly.map(({ date }) => date))
   const every = monthly ? { every: 'month' } : {}, usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(1.4 + 0.5 * Math.sin(index / 23 + seed), 3) }))
-  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual, { moves: { counted: 64, unknown } })])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
+  const measures = [measure('below_high', PERCENT, monthly ? belowHigh(all).filter(({ date }) => kept.has(date)) : belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual, { moves: { counted: 64, unknown } })])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
+  const inMore = [...(more.falls ? ['falls'] : []), ...(more.afterInflation?.index ? ['after_inflation'] : [])]
   return {
     instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, ...(noChange ? { noChange } : {}), unit, series: [{ key: id, name, points: weekly, holes: [] }],
     ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id, ...(range === '1W' && across !== undefined ? { acrossContracts: across } : {}) }] : [] } }),
-    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one), title: lines[one].title })), basis: basisOf(key), sources: [credit(key, [roleOf(key), ...measures.map((one) => one.key)], ours)],
+    measures, pending: [], ...every, ...more, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one), title: lines[one].title })), basis: basisOf(key), sources: [
+      credit(key, [roleOf(key), ...measures.map((one) => one.key), ...inMore], [...ours, ...inMore]), ...(more.afterInflation?.index ? [{ provider: 'bls', attribution: 'Source: Qa Statistics, consumer prices.', figures: ['after_inflation'], ours: ['after_inflation'] }] : []),
+    ],
   }
 }
 
@@ -193,17 +230,20 @@ const FAILS = {
   'commodity:qa-slow': (end) => ok(as('commodity:qa-slow', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 4000),
   // Longer than the site waits for any answer.
   'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
-  'commodity:qa-many': (end) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil')))),
+  'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', key === 'monthly' ? { key } : {})), key === 'monthly' ? 3000 : 0)),
+  'commodity:qa-tardy': (end, key) => ok(as('commodity:qa-tardy', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})), end === 'study' && !key ? 4000 : 0),
+  'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
 /** One of another kind that fails: its own invented answers say how. */
-const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many)$/
+const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many|halved|tardy)$/
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
-  if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end)
+  if (values && id === 'commodity:qa-tardy') { const own = curve('commodity:qa-oil', query.get('dates').split(','), money); return ok({ ...own, instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: own.rows.map((row) => ({ ...row, instrument: id })) }) }
+  if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null
   if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))

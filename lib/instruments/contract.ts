@@ -1,13 +1,14 @@
 import 'server-only'
 import type { StudyMeasure } from './study'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
+import { ready, type Answer } from './answer'
 import { formatInstrumentDate, listed } from './format'
 import type { InstrumentKind } from './kinds'
 
 /**
  * How the backend's answers on an instrument are read, field by field, and the parts that several of them
  * share. A reader of one kind (`fund-reader.ts`, `indicator-reader.ts`) says what its page draws with them.
- * An answer that is not what the contract says is refused whole.
+ * An answer that is not what the contract says is refused whole, but for the parts that a reader takes `apart`.
  */
 
 export class AnswerError extends Error {
@@ -21,6 +22,14 @@ export type Raw = Readonly<Record<string, unknown>>
 export type Read<T> = (value: unknown, where: string) => T
 
 export const refuse = (where: string): never => { throw new AnswerError(where) }
+/** A part that an answer can do without: when it is not what the contract says its own block did not load, and the rest is read. */
+export function apart<T>(kind: string, read: () => T): Answer<T> {
+  try { return ready(read()) } catch (error) {
+    if (!(error instanceof AnswerError)) throw error
+    console.error(`[${kind}]`, error.message)
+    return { state: 'failed' }
+  }
+}
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export const object: Read<Raw> = (value, where) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Raw : refuse(where))
@@ -67,16 +76,16 @@ export const monthGaps = (value: unknown, where: string, series?: string): Serie
 })(value, where)
 const nextDay = (date: string, by: number) => new Date(Date.parse(date) + by * 86_400_000).toISOString().slice(0, 10)
 /** The days a daily line has no figure of. The backend names the last day before them and the first one after. */
-export const dayGaps = (value: unknown, where: string): SeriesGap[] => each((item, at): SeriesGap => {
+export const dayGaps = (value: unknown, where: string, reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
   const hole = object(item, at), from = nextDay(day(hole.from, `${at}.from`), 1), to = nextDay(day(hole.to, `${at}.to`), -1)
-  return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
+  return from <= to ? { from, to, reason } : refuse(at)
 })(value, where)
 
 const nextMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
 /** The same of a monthly line: the last month before them and the first one after. */
-export const monthHoles = (value: unknown, where: string): SeriesGap[] => each((item, at): SeriesGap => {
+export const monthHoles = (value: unknown, where: string, reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
   const hole = object(item, at), from = nextMonth(month(hole.from, `${at}.from`), 1), to = nextMonth(month(hole.to, `${at}.to`), -1)
-  return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
+  return from <= to ? { from, to, reason } : refuse(at)
 })(value, where)
 
 /** A range's length, after the change over it. */

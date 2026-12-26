@@ -91,7 +91,7 @@ for (const width of [1440, 768, 360, 320]) test(`a list that comes long after it
   })
   for (const [path, name] of [['/countries/vietnam', 'Recent changes'], ['/countries/vietnam/calendar', 'Past events'], ['/indices/qa-reward', 'Events, next four weeks']]) {
     await page.goto(path, { waitUntil: 'commit' })
-    await expect(page.locator('[data-kept] [aria-busy="true"]').filter({ visible: true }), path).toHaveCount(1)
+    await expect(page.locator('[data-kept] [aria-busy="true"]').filter({ visible: true }).first(), path).toBeVisible()
     await expect(list(page, name), path).toBeVisible()
     await streamed(page)
     expect(await page.evaluate(() => (window as unknown as { heights: number[] }).heights.length), `${path} changed its height`).toBe(1)

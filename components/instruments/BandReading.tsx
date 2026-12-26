@@ -46,7 +46,7 @@ function reading(identity: InstrumentIdentity, draw: (said: Said) => ReactNode) 
 
 function Change({ change, basis = true }: { change: InstrumentChange; basis?: boolean }) {
   return (
-    <span className={cn(identityStyles.delta, styles.change)} data-tone={changeTone(change.value, change.tone)}>
+    <span className={cn(identityStyles.delta, styles.change)} data-tone={changeTone(formatInstrumentChange(change), change.tone)}>
       {formatInstrumentChange(change)} <span className={styles.period}>{change.period}{basis && change.basis ? `, ${change.basis}` : ''}</span>
     </span>
   )

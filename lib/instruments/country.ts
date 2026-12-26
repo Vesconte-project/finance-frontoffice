@@ -1,6 +1,8 @@
+import { formatDayRange } from '../format-date'
 import type { SplitPart, SplitTotal, TreemapGroup } from './charts'
 import type { EventLane, LaneEvent } from './charts-time'
-import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange } from './view'
+import { formatInstrumentDate } from './format'
+import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
  * What a country's page and the Countries page are drawn from. As in `view.ts`, every figure
@@ -44,13 +46,20 @@ export type SectorPair = {
 export type LineMark = {
   key: string
   date: InstrumentDate
+  /** The day before it with a price, where that is not the day before: the change is from one to the other. */
+  from?: InstrumentDate
   title: string
+  /** The title says that there was nothing. */
+  quiet?: true
   /** The figure it carries, already written: "2.00% to 1.75%". */
   figure?: string
   href?: string
   /** For a daily change: percent, coloured up and down. */
   change?: number
 }
+
+/** "Dec 4, 2026", or both days of a change that is of more than one: "Dec 4 – 7, 2026". */
+export const markDate = ({ from, date }: Pick<LineMark, 'date' | 'from'>): string => (from && formatDayRange(from, date)) || formatInstrumentDate(date)
 
 /** The one block that differs by country: what drives this market, named by whoever answers. */
 export type CountryLead = {
@@ -154,7 +163,7 @@ export type PastRelease = {
 }
 export type ReleaseHistory = { key: string; label: string; href?: string; unit: InstrumentUnit; items: readonly PastRelease[] }
 
-export type BigDays = { from: InstrumentDate; points: readonly SeriesPoint[]; up: readonly LineMark[]; down: readonly LineMark[] }
+export type BigDays = { points: readonly SeriesPoint[]; /** Where the line has no value. */ gaps?: readonly SeriesGap[]; up: readonly LineMark[]; down: readonly LineMark[] }
 
 export type CountryCalendar = {
   today: InstrumentDate

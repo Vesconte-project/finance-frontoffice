@@ -13,12 +13,12 @@ import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '
  * Usage: `<LeadBlock lead={view.lead} />`
  */
 export default function LeadBlock({ lead }: { lead: CountryLead }) {
-  const { stat } = lead
+  const { stat } = lead, written = stat && (stat.signed ? formatSignedInstrumentValue : formatInstrumentValue)(stat.value, stat.unit)
   return (
     <ResearchChapter
       id="lead"
       label={lead.title}
-      lead={stat ? <LeadStat label={stat.label} value={stat.signed ? formatSignedInstrumentValue(stat.value, stat.unit) : formatInstrumentValue(stat.value, stat.unit)} tone={changeTone(stat.value, stat.signed)} context={stat.context} /> : undefined}
+      lead={stat ? <LeadStat label={stat.label} value={written!} tone={changeTone(written!, stat.signed)} context={stat.context} /> : undefined}
     >
       <InstrumentPanel meta={lead.meta}>
         <SeriesChart ariaLabel={lead.title} headline={lead.headline} unit={lead.unit} series={lead.series} ranges={lead.ranges} fill="none" height="clamp(11rem, 9rem + 6vw, 14rem)" />

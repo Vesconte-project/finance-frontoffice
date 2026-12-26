@@ -1,6 +1,6 @@
 import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
-import { CycleActions, CyclesBlock, MovesBlock, RatesBlock, StudyChapter } from '@/components/instruments/pages/bank-tabs'
+import { CycleActions, CyclesBlock, MovesBlock, RatesBlock, SharesBlock, StudyChapter } from '@/components/instruments/pages/bank-tabs'
 import { BankDecisions, NextMeeting } from '@/components/instruments/pages/decisions'
 import { RateHistory, RatePath, RatePaths } from '@/components/instruments/pages/forecasts'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -35,7 +35,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             real={{
               study: { whole: (waiting) => <StudyChapter {...here} study={answer} label={study?.label ?? 'Policy rate'} waiting={waiting} /> },
               decisions: { blocks: { 'Next meeting': (waiting) => <NextMeeting {...at} {...coming} waiting={waiting} />, 'Rate moves by bank': () => <MovesBlock {...at} moves={moves} /> } },
-              turns: { measure: FUNDAMENTALS_MEASURES.revenue, actions: <CycleActions {...at} study={answer} />, blocks: { 'Policy rate': () => <CyclesBlock {...at} study={answer} /> } },
+              turns: { measure: FUNDAMENTALS_MEASURES.revenue, actions: <CycleActions {...at} study={answer} />, blocks: { 'Policy rate': () => <CyclesBlock {...at} study={answer} />, 'World shares': (waiting) => <SharesBlock {...at} study={answer} waiting={waiting} /> } },
               related: { blocks: { 'Related central banks': () => <RatesBlock {...at} rates={rates} own={id} /> } },
             }}
             foot={<SourceLines answers={[answer, moves, rates, coming.events]}>Changes are worked out from the published rates.</SourceLines>}
