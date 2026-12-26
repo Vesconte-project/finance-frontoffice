@@ -8,11 +8,7 @@ import { othersOf, type MemberRow } from '@/lib/instruments/charts-funds'
 import type { FundRows, FundTable } from '@/lib/instruments/fund'
 import { instrumentHref } from '@/lib/instruments/href'
 import { LIST_FIRST } from '@/lib/instruments/rows'
-import { marketLimitNotice, marketLimitWait } from '@/lib/market-limit'
-
-class RowsError extends Error {
-  constructor(readonly status: number, readonly retryAfter: string | null, readonly signedIn: boolean) { super('Rows not read') }
-}
+import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
 
 /**
  * Every holding of a fund that can have many thousands: the page comes with the largest, and the others are
@@ -24,7 +20,7 @@ export default function AllHoldings({ table, itemName }: { table: FundTable; ite
   const [rows, setRows] = useState(table.rows)
   /** Pages read so far. */
   const [read, setRead] = useState(0)
-  const [state, setState] = useState<'idle' | 'busy' | 'failed' | { wait: string; signedIn: boolean }>('idle')
+  const [state, setState] = useState<RowsState>('idle')
   const others = useMemo(() => othersOf(groups, rows, columns.flatMap((column) => (column.filter ? [column.key] : []))), [groups, rows, columns])
 
   /** Reads on until `enough` rows are here, or all of them. */
@@ -34,12 +30,7 @@ export default function AllHoldings({ table, itemName }: { table: FundTable; ite
     setState('busy')
     try {
       while (held.length < count && next < pages && !enough(held)) {
-        const response = await fetch(`/api/instruments/${encodeURIComponent(symbol)}/members?date=${date}&page=${next}`, { cache: 'no-store', credentials: 'same-origin' })
-        if (!response.ok) {
-          const said = await response.json().catch(() => null) as { signedIn?: unknown } | null
-          throw new RowsError(response.status, response.headers.get('retry-after'), said?.signedIn === true)
-        }
-        const page = await response.json() as FundRows
+        const page = await readMoreRows<FundRows>(`/api/instruments/${encodeURIComponent(symbol)}/members?date=${date}&page=${next}`)
         // The list was replaced since the page was drawn: rows of two lists never stand together.
         if (page.reference !== reference) { router.refresh(); setState('idle'); return }
         // The first page begins with the rows that came with the table.
@@ -48,8 +39,7 @@ export default function AllHoldings({ table, itemName }: { table: FundTable; ite
       }
       setState('idle')
     } catch (error) {
-      const limit = marketLimitNotice(error)
-      setState(limit ? { wait: marketLimitWait(limit), signedIn: error instanceof RowsError && error.signedIn } : 'failed')
+      setState(stateAfter(error))
     }
     setRows(held)
     setRead(next)

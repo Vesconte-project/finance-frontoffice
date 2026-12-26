@@ -11,7 +11,8 @@ const isIn = <T extends string>(known: readonly T[], word: string): word is T =>
 const unknown = (what: string, word: string): null => { console.error('[dependence]', `No words for the ${what} «${word}»`); return null }
 
 const REGION = new Intl.DisplayNames(['en'], { type: 'region', style: 'short', fallback: 'none' })
-function countryNamed(code: string | null): string | null {
+/** The name of a country from its code of two letters. Null for one that nobody knows. */
+export function countryNamed(code: string | null): string | null {
   try { return code && (REGION.of(code) ?? null) } catch { return null }
 }
 /** An address a reader can open. */

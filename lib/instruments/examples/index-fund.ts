@@ -3,6 +3,7 @@ import type { CompareSeries, MemberChange, MemberColumn, MemberRow, SpanGrouping
 import type { LaneEvent } from '../charts-time'
 import type { IndexMembers, IndexOverview } from '../fund'
 import { formatInstrumentValue } from '../format'
+import { SHARES_IN_A_YEAR } from '../parts'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint } from '../view'
 import { pageHref } from './open'
@@ -77,7 +78,7 @@ const movesIn = (currency: string): SpanGrouping[] => [
   },
 ]
 
-const MAP_PERIODS = [{ key: '1D', label: '1 day', strong: 1.5, from: '2026-12-17' }, { key: '1M', label: '1 month', strong: 8, from: '2026-11-18' }, { key: '1Y', label: '1 year', strong: 30, from: '2025-12-18' }] as const
+const MAP_PERIODS = [{ key: '1D', label: '1 day', strong: 1.5, from: '2026-12-17' }, { key: '1M', label: '1 month', strong: 8, from: '2026-11-18' }, { key: '1Y', label: '1 year', strong: SHARES_IN_A_YEAR, from: '2025-12-18' }] as const
 const ZONES = [...new Set(MEMBERS.map((member) => member.zone))]
 /** The members not listed, by sector and zone: each sector's, shared out as its listed ones are. */
 const UNLISTED = (() => {

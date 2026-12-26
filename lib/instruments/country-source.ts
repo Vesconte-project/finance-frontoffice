@@ -5,6 +5,8 @@ import { listedOfKind } from './listed-funds'
 import { countryOf, tiesOf } from './ties-source'
 import { answered, ask, askAt, foundBy, inTime, notFound, reading, refused, unsupportedMoney, type Found } from './ask'
 import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
+import { askWords, type CompanyAsk, type CompanyPage, type CountryCompanies, overviewOf, type MapRow } from './country-companies'
+import { readCompanyPage, readCountryCompanies } from './country-companies-reader'
 import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
 import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy, readYieldsByCountry } from './country-reader'
 import { INSTRUMENT_KINDS } from './kinds'
@@ -88,6 +90,22 @@ export const countriesMarket = cache((money: string): Promise<Answer<CountriesMa
   const [sent, listed] = await Promise.all([values(`kind=country&figures=${Object.keys(PERIODS).join(',')},output,population&dates=${today()}&currency=${counted}`), listedOfKind(KIND)])
   return readCountriesMarket(sent, counted, listed ?? [])
 })))
+
+/* ---------- Companies ---------- */
+
+/**
+ * The companies based in a country: one request for every block that is drawn from them, on both tabs. There is no past of them, so a page of another day says so.
+ * `money` is null for dollars, which is also what they are in where the backend does not count in it. Null where there are none, and from a backend that does not know the question.
+ */
+export const countryCompanies = cache(async (id: string, on: string | null, money: string | null): Promise<Answer<CountryCompanies | null>> => (on ? { state: 'unkept', day: on } : answered(KIND, () => ofMarkets(money, null, async (counted) =>
+  readCountryCompanies(await ask(id, `market-companies${counted ? `?currency=${counted}` : ''}`, 'backend.country.companies'), id, counted)))))
+/** The same with only what the overview draws of each company, so that no more is sent to the browser. */
+export async function companiesInBrief(...asked: Parameters<typeof countryCompanies>): Promise<Answer<CountryCompanies<MapRow> | null>> {
+  const came = await countryCompanies(...asked)
+  return came.state === 'ready' && came.data ? { ...came, data: overviewOf(came.data) } : came
+}
+/** One page of their list, for the site's own route. Errors go out as they came. */
+export const companyPage = async (id: string, asked: CompanyAsk): Promise<CompanyPage> => readCompanyPage(await ask(id, `market-companies?${askWords(asked)}`, 'backend.country.companies'), id, asked)
 
 /**
  * Whether the backend has countries at all: until it lists them, the page of all of them waits whole, and nothing is
