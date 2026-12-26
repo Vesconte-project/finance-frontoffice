@@ -307,8 +307,33 @@
   transform: translate(-100%, -50%);
 }
 
+/* From the ball to a name that had to stand further away. */
+.joins {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--far) - 0.5rem);
+  height: 1px;
+  background: color-mix(in srgb, var(--text) 50%, transparent);
+  transform: rotate(var(--turn)) translateX(0.5rem);
+  transform-origin: 0 50%;
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.joins[data-side='middle'] {
+  width: calc(var(--far) - 1rem);
+}
+
 .node[data-state='on'] .ticker {
   color: var(--accent);
+}
+
+.node[data-state='on'] .joins {
+  background: var(--accent);
+}
+
+.node[data-state='off'] .joins {
+  opacity: 0.45;
 }
 
 .node[data-state='off'] .ticker {
@@ -343,6 +368,25 @@
   padding: 0 0.3rem;
   border-radius: 0.3rem;
   background: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
+/* With a ball under it on a smaller drawing, it stands from the size at which it is clear (`CENTRE_FROM`): 1 is 62.5rem. */
+@container research-chart (width < 45rem) {
+  .centreLabel[data-from] {
+    display: none;
+  }
+}
+
+@container research-chart (width < 50rem) {
+  .centreLabel:is([data-from='0.8'], [data-from='0.9']) {
+    display: none;
+  }
+}
+
+@container research-chart (width < 56.25rem) {
+  .centreLabel[data-from='0.9'] {
+    display: none;
+  }
 }
 
 .lockButton {
@@ -592,6 +636,7 @@
   .line,
   .ball,
   .tie,
+  .joins,
   .ticker {
     transition: none;
   }

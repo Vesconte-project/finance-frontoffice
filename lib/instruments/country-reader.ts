@@ -54,11 +54,12 @@ const asRate = (change: InstrumentChange): InstrumentChange => ({ ...change, dec
 const MANY_TIMES = 10
 
 const MARKET = 'market'
+/** Lines that are no figure of the economy here: the stock market has a chapter of its own, and homes have none on the site. */
+const NOT_FIGURES: ReadonlySet<string> = new Set([MARKET, 'house_price_index', 'house_price_index_real', 'new_home_loan_rate', 'home_loan_rate', 'new_home_loans', 'price_to_income'])
 export function readCountryStudy(payload: unknown, id: string): CountryStudy | null {
   const { raw, name } = headOf(payload, id, 'country')
   const lines = each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines')
-  // The stock market has a chapter of its own, and is no figure of the economy.
-  for (const line of lines) if (!isFigure(line) && line !== MARKET) console.error('[country]', `A figure without words here is left out: ${line}`)
+  for (const line of lines) if (!isFigure(line) && !NOT_FIGURES.has(line)) console.error('[country]', `A figure without words here is left out: ${line}`)
   const known = lines.filter(isFigure), opens = raw.line === MARKET ? readCountryMarket(payload, id, null) : null
   if (opens) return { name, lines: known, figure: null, title: 'Economy', line: [opens.follows?.name, opens.basis].filter(Boolean).join(', ') || INSTRUMENT_KINDS.country.label, counts: '', note: null, value: opens.value, change: opens.change, view: null, sources: [], opens }
   const asked = maybe(oneOf(...FIGURE_KEYS))(raw.line, 'line'), drawn = each(object)(raw.series, 'series')

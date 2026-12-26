@@ -161,6 +161,7 @@ export const API_SURFACES = {
   '/api/currencies': 'public',
   '/api/instruments/[id]/market-companies': 'public',
   '/api/instruments/[id]/members': 'public',
+  '/api/instruments/[id]/yield-gap': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
   // The menu entries that follow a feature, as they are for this account or for a visitor.
   '/api/navigation': 'public',
