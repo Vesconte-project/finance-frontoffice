@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { instrumentRatesFixture } from '../e2e/fixtures/instrument-rates.mjs'
@@ -26,9 +27,10 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/dependence-source': { companiesOf: answer('companies') },
+  '@/lib/instruments/events-source': { inHand: async (came) => (came && 'settled' in came && !came.late ? came.settled : null) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
-  '@/lib/instruments/events-source': { inHand: async (came) => (came && 'settled' in came ? came.settled : null) },
   '@/lib/instruments/two-places-source': { ratesOfTwo: answer('rates') },
   '@/lib/instruments/fund-in-moneys-source': { fundInTwo: answer('returns') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
@@ -73,10 +75,13 @@ const BANK = { USD: 'qa-reserve', EUR: 'qa-union', ISK: 'qa-still' }
 const rate = (id) => structuredClone(instrumentRatesFixture(`/v1/instruments/${id}/study`).body)
 const pairOf = (own, other) => { const places = [own, other].map((code) => BANK[code] && { code, bank: readBankStudy(rate(`central-bank:${BANK[code]}`), `central-bank:${BANK[code]}`) }); return places.every(Boolean) ? twoPlaces(...places, readYieldStudy(rate('yields:qa-land'), 'yields:qa-land')) : null }
 const returnsOf = (own, other) => { const code = own === 'USD' ? other : own, { body } = instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: code })), found = body.effects && fundInMoneys([readMoves(structuredClone(body), 'SPY')], 'USD', [own, other]); return found ? { ...found, fund: 'Qa Tracker of 500' } : null }
+const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
+/** The companies the stub has: too few, or a backend that does not know the question, are none. */
+const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
 async function currency(slug, at = '', more = {}, tab = 'overview') {
   const id = `currency:${slug}`, code = codes.get(id), study = (money) => read.readCurrencyStudy(sent(`/v1/instruments/${id}/study?currency=${money}`), id, { code, money })
   Object.assign(answers, {
-    positions: held, rates: (own, other) => ready(pairOf(own, other)), returns: (own, other) => ready(returnsOf(own, other)),
+    companies, positions: held, rates: (own, other) => ready(pairOf(own, other)), returns: (own, other) => ready(returnsOf(own, other)),
     study: ({ money }) => ready(study(money)),
     changes: (own) => ready(read.readCurrencyChanges(sent(`/v1/instruments/values?kind=currency&currency=${own}&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25`))),
     related: ({ money }) => ready(read.readCurrencyRelated(sent(`/v1/instruments/${id}/related?currency=${money}`), id, { money, codes })),
@@ -205,7 +210,7 @@ test('each block fails, or reaches a limit, by itself', async () => {
 const RATES = ['Policy rates', 'Yields in both currencies', 'Policy rate after inflation']
 test('the Rates tab has the rates of both places, each line named, and the gap of the page’s currency to the other', async () => {
   const { html, content } = await currency('qa-mark', '', {}, 'rates'), text = textOf(html), parts = RATES.map((title) => text.slice(text.indexOf(title)))
-  assert.deepEqual([waiting(html), headings(html)], [[], RATES])
+  assert.deepEqual([waiting(html), headings(html)], [[], [...RATES, 'Company debt in euros']])
   assert.match(parts[0], /^Policy rates −2\.125 pts euro less US dollar Qa Union deposit rate 2\.00% Qa Reserve policy rate 4\.125% Dec 21, 2026/)
   assert.match(parts[0], /Qa Union deposit rate, its main rate since Sep 18, 2024\./)
   assert.match(parts[1], /10-year government bonds [+−]\d\.\d+ pts euro less US dollar, counted the same way Coast governments rated QQ \d\.\d+% Qa Land Treasury \d\.\d+%/)
@@ -260,6 +265,19 @@ test('the fund’s return is told in both currencies, with the exchange rate’s
   assert.match(text, /Qa Tracker of 500/)
   for (const words of ['In US dollars', 'Exchange rate', 'Return in euros, with payouts', '2026 goes to Dec 18, 2026', 'Exchange rate is the total less the return in US dollars.']) assert.ok(text.includes(words), words)
   assert.match(textOf((await currency('qa-mark', 'currency=JPY')).html), /In Japanese yen/)
+})
+
+test('what companies owe in a currency stands after its rates, over the sources, and is asked for on its own tab alone', async () => {
+  const asked = [], { html } = await currency('qa-mark', '', { companies: (id) => { asked.push(id); return companies(id) } }, 'rates'), text = textOf(html)
+  assert.deepEqual(asked, ['currency:qa-mark'])
+  assert.deepEqual([headings(html), waiting(html)], [[...RATES, 'Company debt in euros'], []])
+  assert.match(text, /112 companies report in euros, and debt in euros is not listed for them\./)
+  assert.ok(text.indexOf('Company debt in euros') < text.indexOf('Policy rates and'))
+  // Four of them, no such answer and no answer at all are one page: the rates alone.
+  const none = await Promise.all([FAILED, LIMIT, () => ready(null)].map(async (came) => (await currency('qa-mark', '', { companies: came }, 'rates')).html))
+  assert.equal(new Set(none).size, 1)
+  assert.deepEqual(headings(none[0]), RATES)
+  await currency('qa-mark', '', { companies: () => assert.fail('only its own tab asks') })
 })
 
 test('the money offered is the money of the list, and all of it while the list is not here', async () => {

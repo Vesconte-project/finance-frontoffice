@@ -1,16 +1,18 @@
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
+import { DebtChapter } from '@/components/instruments/pages/companies'
 import { AfterInflationBlock, FundReturnBlock, PolicyRatesBlock, YieldsBlock } from '@/components/instruments/pages/currency-pair'
 import { ChangesBlock, LevelsBlock, RateChapter, RelatedChapter, UsersChapter } from '@/components/instruments/pages/currency-tabs'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { currencyChanges, currencyRelated, currencyStudy, currencyUsers, findCurrency, OWN_MONEY } from '@/lib/instruments/currency-source'
+import { companiesOf } from '@/lib/instruments/dependence-source'
 import { inHand } from '@/lib/instruments/events-source'
 import { fundInTwo } from '@/lib/instruments/fund-in-moneys-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
-import { oneOfMoney } from '@/lib/instruments/money-words'
+import { moneyWords, oneOfMoney } from '@/lib/instruments/money-words'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
 import { ratesOfTwo } from '@/lib/instruments/two-places-source'
@@ -48,7 +50,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       }
     },
     rates: async (view) => {
-      const { money } = from(view), answer = ratesOfTwo(code, besideOf(code, money)), here = await inHand(answer)
+      const { money } = from(view), answer = ratesOfTwo(code, besideOf(code, money)), companies = companiesOf(id), here = await inHand(answer), owed = await inHand(companies)
       const at = { name, page: withViewParam(instrumentHref('currency', slug, 'rates'), 'currency', money === OWN_MONEY ? null : money), answer, here }
       return {
         real: {
@@ -56,7 +58,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           pays: { measure: MEASURES.revenue, blocks: { 'Yields in both currencies': (waiting) => <YieldsBlock {...at} first={answer} waiting={waiting} /> } },
           'after-inflation': { measure: MEASURES.revenue, blocks: { 'Policy rate after inflation': (waiting) => <AfterInflationBlock {...at} first={answer} waiting={waiting} /> } },
         },
-        foot: <SourceLines answers={[answer]}>The gaps are our calculation.</SourceLines>,
+        foot: <><DebtChapter answer={companies} here={owed} money={code ? moneyWords(code) : undefined} /><SourceLines answers={[answer]}>The gaps are our calculation.</SourceLines></>,
       }
     },
   }

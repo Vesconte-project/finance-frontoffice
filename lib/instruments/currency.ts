@@ -66,23 +66,6 @@ export type CurrencyRates = {
   afterInflation: Readonly<Record<'past' | 'expected', RateView>>
 }
 
-/**
- * A company's share of revenue, cost and debt in one currency or commodity, as filed.
- * A share the company does not disclose is null, never guessed.
- */
-export type Exposure = {
-  key: string
-  name: string
-  href?: string
-  home: string
-  sector: string
-  revenue: number | null
-  cost: number | null
-  debt?: number | null
-  /** "10-K, Dec 2025". */
-  filing: string
-}
-
 /** Average change of each company's shares, less the world's, in the months in which something moved up and down. */
 export type SharesWhenMoved = { up: number; down: number; from: InstrumentDate; rows: readonly DotRow[] }
 

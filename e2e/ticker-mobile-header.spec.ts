@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /**
  * PRD-84 (founder decision 2026-11-23): on a phone the ticker page has one band
@@ -41,6 +42,36 @@ test.describe('phone', () => {
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
+
+  for (const [path, section] of [['/stocks/QAS', '[data-research-chapter]'], ['/countries/qa-north/companies', '[data-research-chapter="earned"]']] as const) {
+    test(`the page stays where it is as the band folds and opens, ${path}`, async ({ page }) => {
+      await page.goto(path)
+      await streamed(page)
+      await page.evaluate(() => document.fonts.ready)
+      const html = page.locator('html'), nav = page.locator('[data-ticker-navigation]').filter({ visible: true })
+      // Not every browser holds the page still, so none does it here. Every frame is looked at.
+      const watch = (to: number) => page.evaluate(async ([selector, y]) => {
+        document.documentElement.style.overflowAnchor = document.body.style.overflowAnchor = 'none'
+        const node = [...document.querySelectorAll(selector as string)].find((one) => one.getClientRects().length)!
+        const at = () => Math.round(node.getBoundingClientRect().top + window.scrollY), seen = new Set([at()])
+        window.scrollTo({ top: y as number, behavior: 'instant' })
+        const until = performance.now() + 900
+        while (performance.now() < until) { await new Promise((next) => requestAnimationFrame(next)); seen.add(at()) }
+        return Math.max(...seen) - Math.min(...seen)
+      }, [section, to] as const)
+      const open = await nav.evaluate((node) => node.getBoundingClientRect().bottom)
+      expect(await watch(200), 'folding').toBeLessThanOrEqual(1)
+      await expect(html).toHaveClass(/chrome-scrolled/)
+      const folded = await nav.evaluate((node) => node.getBoundingClientRect().bottom)
+      expect(folded).toBeLessThan(open - 10)
+      // What the band no longer covers belongs to the page.
+      expect(await page.evaluate((y) => Boolean(document.elementFromPoint(100, y)?.closest('[data-ticker-hero]')), folded + 6)).toBe(false)
+      expect(await page.evaluate((y) => Boolean(document.elementFromPoint(100, y)?.closest('[data-ticker-hero]')), folded - 6)).toBe(true)
+      expect(await watch(0), 'opening').toBeLessThanOrEqual(1)
+      await expect(html).not.toHaveClass(/chrome-scrolled/)
+      expect(await nav.evaluate((node) => node.getBoundingClientRect().bottom)).toBeCloseTo(open, 0)
+    })
+  }
 
   test('the band keeps its margins and one centre line at every phone width', async ({ page }) => {
     await page.goto('/stocks/QAS')
