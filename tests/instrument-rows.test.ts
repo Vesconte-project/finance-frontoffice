@@ -23,6 +23,10 @@ test('a missing value goes last whichever way the table is ordered', () => {
 })
 
 test('a list with two sides opens on both of its ends', () => {
+  // One whose room is kept before it comes opens on as many rows wherever the kept one is.
+  const open = (...keep: number[]) => lateRows(18, { bothEnds: true, opens: 7, keep: (index) => keep.includes(index) }).flatMap((late, index) => (late ? [] : [index]))
+  assert.deepEqual([open(), open(0), open(9), open(17), open(9, 17)], [[0, 1, 2, 3, 15, 16, 17], [0, 1, 2, 3, 15, 16, 17], [0, 1, 2, 9, 15, 16, 17], [0, 1, 2, 14, 15, 16, 17], [0, 1, 2, 9, 15, 16, 17]])
+  assert.ok(lateRows(9, { bothEnds: true, opens: 7 }).every((item) => item === undefined))
   const late = lateRows(14, { bothEnds: true })
   assert.deepEqual(late.flatMap((item, index) => (item ? [] : [index])), [0, 1, 2, 11, 12, 13])
   assert.deepEqual(late.flatMap((_, index) => (afterGap(late, index) ? [index] : [])), [14 - EACH_END])

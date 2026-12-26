@@ -88,7 +88,7 @@ jobs:
           retention-days: 14
 
   browser:
-    name: Browser QA (${{ matrix.shard }}/12)
+    name: Browser QA (${{ matrix.shard }}/13)
     needs: prepare
     if: needs.prepare.outputs.browser == 'true'
     runs-on: ubuntu-24.04
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Twelve shards keep each under Playwright's 10-minute global timeout.
+        # Thirteen shards keep each under Playwright's 10-minute global timeout.
         # On main 4cd7c16 (1 December 2026) one worker needed 18 minutes in all
         # and the slowest shard 6.6, half of it a benchmark since moved out of CI
         # (docs/qa/browser-qa.md, "CI time budget"). By 2db7259 (5 December) the
@@ -116,9 +116,10 @@ jobs:
         # passes 8 minutes, measure and write the weights again, as in
         # docs/qa/browser-qa.md, "CI time budget".
         # On main c5ce2dc and PR #331 (26 December) the sixth reached the timeout,
-        # with 1 and 14 tests left. The weights below come from the durations of four
-        # runs: the slowest shard needs about 7 minutes, and 9 on the slowest runner.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        # with 1 and 14 tests left. On PR #334 (26 December) two of twelve passed 8
+        # minutes, so twelve became thirteen. The weights below come from the durations
+        # of five runs: a shard needs about 6 minutes, and 8 on the slowest runner.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -221,8 +222,8 @@ jobs:
           # One weight per shard, in order. Without it the shards are equal in
           # number of tests, and every test still runs once. It is a variable internal
           # to Playwright: check that it still works when Playwright is upgraded.
-          PWTEST_SHARD_WEIGHTS: '104:56:181:154:117:132:148:105:135:186:158:134'
-        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/12"
+          PWTEST_SHARD_WEIGHTS: '105:61:153:172:57:111:112:150:132:99:188:156:137'
+        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/13"
 
       - name: Keep browser report and failure evidence for review
         if: always()

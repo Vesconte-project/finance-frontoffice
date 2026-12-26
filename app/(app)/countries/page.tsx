@@ -11,7 +11,7 @@ import { COUNTRIES_BEING_BUILT } from '@/lib/instruments/being-built'
 import { inTime } from '@/lib/instruments/ask'
 import { countriesAsked, countriesHref, COUNTRIES_MONEY, type CountriesAsked } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
-import { countriesMarket, countriesPair, countriesTable, hasCountries } from '@/lib/instruments/country-source'
+import { comparedFigures, countriesMarket, countriesPair, countriesTable, hasCountries } from '@/lib/instruments/country-source'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -56,7 +56,7 @@ function WithFigures({ asked, without }: { asked: CountriesAsked; without: boole
       real={{
         // The one card over the chapters.
         ...(without ? {} : { lead: { blocks: { 'Countries by market': (waiting: React.ReactNode) => <MapBlock market={market} asked={asked} page={page} waiting={waiting} /> } } }),
-        'two-measures': { actions: <PairChoices asked={asked} />, blocks: { 'Measure comparison': (waiting) => <PairBlock pair={pair} page={page} first={market} waiting={waiting} /> } },
+        'two-measures': { actions: <PairChoices asked={asked} figures={comparedFigures()} />, blocks: { 'Measure comparison': (waiting) => <PairBlock pair={pair} page={page} first={market} waiting={waiting} /> } },
         table: { blocks: { 'All countries': (waiting) => <TableBlock table={table} asked={asked} page={page} first={market} waiting={waiting} /> } },
       }}
       foot={<SourceLines answers={[market, pair, ...(set === 'Market' ? [] : [table])]} />}

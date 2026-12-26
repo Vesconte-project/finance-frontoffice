@@ -7,12 +7,12 @@ import { formatInstrumentDate, listed } from './format'
 import type { IndicatorSources } from './indicator'
 import type { Dividends, WorldRow } from './markets'
 import { moneyWords } from './money-words'
-import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, SeriesGap } from './view'
+import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesGap } from './view'
 import type { StudyView } from './study'
 
 /** What the pages of countries are drawn from, once their answers are read (`country-reader.ts`), and what each figure is called. */
 
-export const FIGURE_KEYS = ['output', 'growth', 'inflation', 'unemployment', 'policy_rate', 'house_prices', 'government_debt', 'household_debt', 'debt_service', 'current_account', 'population', 'manufacturing', 'services'] as const
+export const FIGURE_KEYS = ['output', 'growth', 'inflation', 'unemployment', 'policy_rate', 'ten_year_yield', 'house_prices', 'government_debt', 'household_debt', 'debt_service', 'current_account', 'population', 'manufacturing', 'services'] as const
 export type FigureKey = (typeof FIGURE_KEYS)[number]
 /** The columns of the table that are figures of an economy, in their order. The other one is the change of the stock market. */
 export const REAL_SETS = ['Economy', 'Rates', 'Debt', 'Sectors'] as const satisfies readonly CountrySet[]
@@ -34,6 +34,7 @@ export const FIGURES: Readonly<Record<FigureKey, Figure>> = {
   inflation: { label: 'Inflation', counts: 'Change of consumer prices in 12 months', set: 'Economy' },
   unemployment: { label: 'Unemployment', counts: 'Share of the labour force', set: 'Economy' },
   policy_rate: { label: 'Policy rate', counts: '', brief: 'Set by the central bank', set: 'Rates' },
+  ten_year_yield: { label: '10-year yield', counts: 'Counted once a year', brief: 'What the government pays to borrow for ten years', set: 'Rates' },
   house_prices: { label: 'House prices', counts: 'Change in 12 months', set: 'Rates' },
   government_debt: { label: 'Government debt', counts: 'Share of output', set: 'Debt' },
   household_debt: { label: 'Household debt', counts: 'Share of output', set: 'Debt' },
@@ -61,6 +62,8 @@ export type CountryStudy = {
   /** What is counted and how, for the band and under the figure. */
   line: string
   counts: string
+  /** Why another page writes the same figure otherwise. */
+  note: string | null
   /** Null, with `view`, where this country has none of it. */
   value: InstrumentValue | null
   change: InstrumentChange | null
@@ -150,6 +153,8 @@ export type CountryLink = { key: string; kind: string; name: string; href: strin
 export type CountryLinks = { links: readonly CountryLink[] }
 
 export type CountriesTable = { set: RealSet; years: readonly InstrumentDate[]; measures: readonly CountryMeasure[]; rows: readonly CountryRow[]; /** How each measure is counted. */ counts: readonly string[]; sources: IndicatorSources }
+/** `rows` has the highest first, and after them those that have not that month. */
+export type YieldsByCountry = { date: InstrumentDate; rows: readonly RankedRow[]; /** The country whose bonds the page is of. */ own: string | null; unit: InstrumentUnit; sources: IndicatorSources }
 type CountryName = { key: string; name: string; href: string }
 /** The change of every market in one money, those that count dividends apart from those that do not, and the countries without one. */
 export type CountriesMarket = { set: 'Market'; missing: 'no_rate' | null; money: string; date: InstrumentDate | null; periods: readonly string[]; groups: readonly { basis: Dividends; rows: readonly WorldRow[] }[]; none: readonly CountryName[]; map: CountryMapView & { /** Those the map does not know where to put. */ unplaced: readonly CountryName[] }; sources: IndicatorSources }
