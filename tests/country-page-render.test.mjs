@@ -11,6 +11,7 @@ import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
 import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
+import { instrumentStudyLinesFixture } from '../e2e/fixtures/instrument-study-lines.mjs'
 
 /* The pages of countries, drawn as the site draws them: which blocks are real, which wait, and what the address changes. */
 
@@ -31,6 +32,7 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
   '@/lib/instruments/dependence-source': { companiesOf: answer('foreign') },
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), comparedFigures: answer('figures'), countryMarket: answer('market'), countryCompanies: answer('firms'), companiesInBrief: (...asked) => { const came = answer('firms')(...asked), { settled: said, late } = came; return said?.data ? Object.assign(settled({ ...said, data: wordsOf.overviewOf(said.data) }), { late }) : came }, countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
+  '@/lib/instruments/study-lines-source': { ownersOf: answer('owners') },
   '@/lib/instruments/ask': { inTime: (promise) => promise },
   '@/lib/instruments/market-source': { coinMoney: () => settled(['USD', 'EUR', 'KRW']) },
   '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
@@ -74,6 +76,8 @@ const foreign = (id, on) => { const { status, body } = instrumentCompaniesFixtur
 const wordsOf = load('lib/instruments/country-companies.ts')
 const firmsOf = load('lib/instruments/country-companies-reader.ts')
 const firms = (id, on, money = null) => { const { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(money ? { currency: money } : {})); return ready(status === 200 && ['USD', money].includes(body.currency) ? firmsOf.readCountryCompanies(body, id, money) : null) }
+/** Who holds the shares, of one the stub has it of. */
+const ownersOf = (slug) => ready(load('lib/instruments/owners-reader.ts').readOwners(instrumentStudyLinesFixture(`/v1/instruments/country:${slug}/study`, new URLSearchParams('line=listed_shares')).body, `country:${slug}`))
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
@@ -82,7 +86,7 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 async function country(slug, at = '', more = {}, tab = 'overview') {
   const id = `country:${slug}`, study = (figure) => read.readCountryStudy(sent(`${id}/study${figure ? `?line=${figure}` : ''}`), id)
   Object.assign(answers, {
-    events, foreign, firms, study: (_, figure) => ready(study(figure)), market: (_, money) => ready(markets.readCountryMarket(sent(`${id}/study?line=market${money ? `&currency=${money}` : ''}`), id, money)), related: (_, money) => ready(markets.readCountryRelated(sent(`${id}/related${money ? `?currency=${money}` : ''}`), id, money)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
+    events, foreign, firms, owners: ready(null), study: (_, figure) => ready(study(figure)), market: (_, money) => ready(markets.readCountryMarket(sent(`${id}/study?line=market${money ? `&currency=${money}` : ''}`), id, money)), related: (_, money) => ready(markets.readCountryRelated(sent(`${id}/related${money ? `?currency=${money}` : ''}`), id, money)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
     latest: ready(read.readCountryLatest(sent(`values?instrument=${id}&figures=${FIGURE_KEYS.join(',')}&dates=2026-12-25`))),
     sectors: ready(read.readCountrySectors(sent(`values?instrument=${id}&figures=services,manufacturing&every=year`))), ...more,
   })
@@ -657,6 +661,57 @@ test('a past day has the foreign companies of then, and says the day', async () 
   assert.match(text, /as of Jun 30, 2015/)
   assert.match(text, /Year to Dec 2014/)
   assert.match(textOf((await country('qa-north', 'known=2010-06-30', {}, 'companies')).html), /No foreign company had named the country in its sales by then\./)
+})
+
+/* ---------- Who holds the shares ---------- */
+
+const chapterOf = (html, id) => { const at = html.indexOf(`data-research-chapter="${id}"`), next = html.indexOf('data-research-chapter="', at + 30); return html.slice(at, next < 0 ? undefined : next).replace(/<p class="SourceLines[^]*/, '') }
+const ofOwners = async (slug, more = {}) => { const { html } = await country('qa-north', '', { owners: ownersOf(slug), ...more }, 'companies'); return { html, block: chapterOf(html, 'owners') } }
+
+test('ownership has the newest year as a list and every year as one column, and the year counted in another way stands apart', async () => {
+  const { block, html } = await ofOwners('qa-holders'), text = textOf(block)
+  assert.match(text, /€2\.88T of listed shares at the end of 2025, provisional/)
+  assert.match(text, /Holders abroad €1\.53T · \+\d+\.\d\d pts 53\.2%/)
+  assert.match(text, /Changes are from the end of 1995 to the end of 2024\./)
+  assert.match(text, /2025 is provisional and counted in another way\. Only listed companies count, and each share is with its direct holder\./)
+  assert.doesNotMatch(text, /recounted|in millions|Not disclosed|\?/)
+  assert.equal([...block.matchAll(/data-apart=""/g)].length, 1)
+  assert.equal([...block.matchAll(/<li /g)].length, 5)
+  assert.match(block, /aria-valuetext="2025, provisional, counted in another way: Holders abroad 53\.2%, Other companies 22\.4%, Banks, insurers and funds 13\.2%, Families and non-profits 6\.5%, The state 4\.8%"/)
+  // The list names the parts, so the chart has no second key of them.
+  assert.doesNotMatch(block, /ChartLegend|aria-label="Lines"/)
+  assert.match(textOf(html), /Source: Qa Statistics, balance sheets · our calculation: Shares of each holder/)
+})
+
+test('a year without figures has no column, and nothing is said of one that is not there', async () => {
+  const { block } = await ofOwners('qa-shares'), text = textOf(block)
+  assert.equal([...block.matchAll(/<rect[^>]*data-shade|<path[^>]*data-shade/g)].length, 40)
+  assert.match(text, /Pension funds/)
+  assert.match(text, /The figures of 2026 are not complete yet\./)
+  assert.doesNotMatch(text, /, provisional/)
+  assert.doesNotMatch(block, /data-apart/)
+})
+
+test('without owners the block says what it will show, in time or late, and the other blocks are as they were', async () => {
+  const says = /Who holds the shares of the listed companies/, waits = async (owners) => { const { html } = await country('qa-north', '', { owners }, 'companies'); return { html, block: chapterOf(html, 'owners') } }
+  const none = await waits(ready(null)), late = await waits(Object.assign(Promise.resolve(), { settled: { state: 'ready', data: null }, late: true })), has = await ofOwners('qa-holders')
+  assert.match(textOf(none.block), says)
+  assert.match(textOf(late.block), says)
+  assert.equal(waiting(none.html).length, waiting(has.html).length + 1)
+  assert.doesNotMatch(textOf(none.html), /Qa Statistics/)
+  for (const id of ['concentration', 'list', 'outside']) assert.equal(chapterOf(none.html, id).replace(/_R_\w+/g, ''), chapterOf(has.html, id).replace(/_R_\w+/g, ''), id)
+})
+
+test('late, ownership keeps its room, unseen and unread, and has its figures', async () => {
+  const { block } = await ofOwners('qa-holders', { owners: Object.assign(Promise.resolve(), { settled: ownersOf('qa-holders').settled, late: true }) })
+  assert.match(block, /InPlaceOf\.place" aria-hidden="true"/)
+  assert.match(textOf(block), /Holders abroad €1\.53T/)
+})
+
+test('a past day asks for the owners of that day', async () => {
+  const asked = []
+  await country('qa-north', 'known=2015-06-30', { owners: (...one) => { asked.push(one); return ready(null) } }, 'companies')
+  assert.deepEqual(asked, [['country:qa-north', '2015-06-30']])
 })
 
 /* ---------- The companies ---------- */
