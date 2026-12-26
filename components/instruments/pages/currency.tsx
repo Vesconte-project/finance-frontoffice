@@ -43,7 +43,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           positions: { whole: () => <PositionsChapter {...here} first={answer} long={longWords('currency', id, code ? oneOfMoney(code) : name)} positions={held} /> },
           related: { whole: () => <><RelatedChapter {...at} code={code} related={related} /><UsersChapter {...at} users={users} /></> },
-          // Last, and drawn once it is known who uses the currency: what comes late pushes nothing that is being read.
+          // Last, and drawn once it is known who uses the currency: a fund drawn before that would be pushed down by their list while it is read.
           'your-return': { measure: MEASURES.cash, blocks: { 'Fund return by currency': (waiting) => <FundReturnBlock {...at} answer={returns} waiting={waiting} /> } },
         },
         foot: <SourceLines answers={[answer, changes, held, related]} />,
