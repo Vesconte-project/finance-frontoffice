@@ -21,8 +21,9 @@
  * - `commodity:qa-limit`, `commodity:qa-down`   the reader's limit; does not answer
  * - `currency:qa-mark`    fourteen: debts carried and at face value, in two units, and reports in the currency itself
  * - `currency:qa-sen`     four, too few for the block
- * - `currency:qa-late`    reports were read and none names it
- * - `currency:qa-dollar`, `currency:qa-peg`   many, and no such answer, five seconds late
+ * - `currency:qa-broken`  reports were read and none names it
+ * - `currency:qa-dollar`   many, five seconds late
+ * - `currency:qa-refused`, `currency:qa-partial`   no such answer, five seconds late, under a tab without figures and one with them
  * - `currency:qa-limit`, `currency:qa-down`   the reader's limit; does not answer
  * - every other one       a backend without the answer
  *
@@ -119,9 +120,9 @@ const MARK = [
 ]
 const NAMED = {
   'commodity:qa-oil': ['Qa oil', OIL], 'commodity:qa-gold': ['Qa gold', GOLD], 'commodity:qa-corn': ['Qa corn', GOLD.slice(0, 4)], 'commodity:qa-gas': ['Qa gas', OIL, LATE_MS], 'commodity:qa-cacao': ['Qa cacao', GOLD.slice(0, 4), LATE_MS],
-  'currency:qa-mark': ['Qa mark', MARK], 'currency:qa-sen': ['Qa sen', MARK.slice(0, 4)], 'currency:qa-late': ['Qa late', []], 'currency:qa-dollar': ['Qa dollar', MARK, LATE_MS],
+  'currency:qa-mark': ['Qa mark', MARK], 'currency:qa-sen': ['Qa sen', MARK.slice(0, 4)], 'currency:qa-broken': ['Qa broken', []], 'currency:qa-dollar': ['Qa dollar', MARK, LATE_MS],
 }
-const NAMED_NOT = { 'commodity:qa-coal': { ...NONE, delayMs: LATE_MS }, 'commodity:qa-partial': { ...DOWN, delayMs: LATE_MS }, 'commodity:qa-limit': LIMIT, 'commodity:qa-down': DOWN, 'currency:qa-peg': { ...NONE, delayMs: LATE_MS }, 'currency:qa-limit': LIMIT, 'currency:qa-down': DOWN }
+const NAMED_NOT = { 'commodity:qa-coal': { ...NONE, delayMs: LATE_MS }, 'commodity:qa-partial': { ...DOWN, delayMs: LATE_MS }, 'commodity:qa-limit': LIMIT, 'commodity:qa-down': DOWN, 'currency:qa-refused': { ...NONE, delayMs: LATE_MS }, 'currency:qa-partial': { ...NONE, delayMs: LATE_MS }, 'currency:qa-limit': LIMIT, 'currency:qa-down': DOWN }
 function named(id, query) {
   if (query.has('home')) return { status: 422, body: { detail: 'Only a country can be the home of a company' } }
   if (!NAMED[id]) return NAMED_NOT[id] ?? NONE

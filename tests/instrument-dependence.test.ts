@@ -253,7 +253,7 @@ test('a commodity and a currency ask once, without a home, and have nothing unde
     assert.deepEqual(asked, [`/v1/instruments/${id}/companies`])
     assert.ok(got.state === 'ready' && got.data?.rows.length === rows, id)
   }
-  for (const id of ['commodity:qa-corn', 'commodity:qa-coal', 'commodity:qa-ore', 'currency:qa-sen', 'currency:qa-late', 'currency:qa-plain', 'currency:qa-peg']) assert.deepEqual((await asking(() => companiesOf(id))).got, { state: 'ready', data: null }, id)
+  for (const id of ['commodity:qa-corn', 'commodity:qa-coal', 'commodity:qa-ore', 'currency:qa-sen', 'currency:qa-broken', 'currency:qa-plain', 'currency:qa-refused', 'currency:qa-partial']) assert.deepEqual((await asking(() => companiesOf(id))).got, { state: 'ready', data: null }, id)
   assert.equal((await asking(() => companiesOf('commodity:qa-down'))).got.state, 'failed')
   assert.deepEqual((await asking(() => companiesOf('index:qa-prices'))).asked, [])
 })
