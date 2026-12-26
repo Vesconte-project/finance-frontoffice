@@ -40,15 +40,12 @@ export function ForeignCompaniesBlock({ name, page, answer, here, waiting }: At)
   )
 }
 
-/**
- * The companies that sell a commodity, first on its tab. An answer that is on its way is given a room, and keeps it whatever it
- * brings, so that nothing under it moves until the reader asks for all the rows.
- */
-export function SellersBlock({ name, page, answer, here, waiting }: At) {
-  const title = `${name} sellers`, inRoom = (inside: React.ReactNode) => <div className={styles.room} data-kept={!here || undefined}>{inside}</div>
+/** The companies that sell a commodity, first on its tab, which is drawn once this answer is here. */
+export function SellersBlock({ name, page, came }: Pick<At, 'name' | 'page'> & { came: Answer<NamingCompanies> }) {
+  const title = `${name} sellers`
   return (
-    <Answered answer={here ?? answer} name={title} ticker={name} page={page} limit="instrument" minHeight="var(--notice)" around={inRoom}>
-      {(came) => inRoom(came ? <CompanyList came={came} label={title} title={title} wide={10} phone={5} /> : waiting)}
+    <Answered answer={came} name={title} ticker={name} page={page} limit="instrument" minHeight="12rem">
+      {(companies) => <CompanyList came={companies} label={title} title={title} wide={10} phone={5} />}
     </Answered>
   )
 }

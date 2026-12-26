@@ -5,10 +5,9 @@ import { marketPage, type OtherTab } from '@/components/instruments/pages/market
 import { CurrenciesBlock, DeliveriesChapter, PeriodsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
 import { SellersBlock } from '@/components/instruments/pages/companies'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
-import type { Answer } from '@/lib/instruments/answer'
+import { ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { companiesOf } from '@/lib/instruments/dependence-source'
-import { inHand } from '@/lib/instruments/events-source'
 import { coinMoney, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
 import { pricesChoice, type MarketLine } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
@@ -38,10 +37,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
     : ask(grade))
   const companies: OtherTab = async ({ name, page }) => {
-    const answer = companiesOf(id), here = await inHand(answer)
-    // Known to be too few: the tab is the one that waits.
-    const lead: RealBlocks = here?.state === 'ready' && !here.data ? {} : { lead: { blocks: { '{name} sellers': (waiting) => <SellersBlock name={name} page={page} answer={answer} here={here} waiting={waiting} /> } } }
-    return { real: lead, foot: null }
+    const came = await companiesOf(id)
+    // Too few say so: the place of the list says what it will be.
+    const shown = came.state !== 'ready' ? came : came.data && ready(came.data)
+    const real: RealBlocks = shown ? { lead: { blocks: { '{name} sellers': () => <SellersBlock name={name} page={page} came={shown} /> } } } : {}
+    return { real, foot: null }
   }
   const economy: OtherTab = ({ name, page }) => {
     const currencies = linkedCurrencies(id)

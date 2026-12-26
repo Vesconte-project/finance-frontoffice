@@ -16,8 +16,8 @@
  * - `commodity:qa-oil`    60 of them: long names, notes, a part that is a refiner's, other currencies, and some without a share
  * - `commodity:qa-gold`   six, one without a share
  * - `commodity:qa-corn`   four, too few for the block
- * - `commodity:qa-gas`, `commodity:qa-cacao`, `commodity:qa-coal`   many, few and none, five seconds late
- * - `commodity:qa-partial`   does not answer, five seconds late
+ * - `commodity:qa-gas`, `commodity:qa-cacao`   many, and too few, five seconds late
+ * - `commodity:qa-coal`, `commodity:qa-partial`   no such answer, and a failure, five seconds late
  * - `commodity:qa-limit`, `commodity:qa-down`   the reader's limit; does not answer
  * - `currency:qa-mark`    fourteen: debts carried and at face value, in two units, and reports in the currency itself
  * - `currency:qa-sen`     four, too few for the block
@@ -118,10 +118,10 @@ const MARK = [
   abroad('QAD013', 'Qa Toys', null, { sector: 'Consumer Cyclical', amounts: [owed(600_000_000, null, { unit: 'EUR', amountIs: 'face', knownBy: 'unit' })] }), abroad('QAD014', 'Qa Trucks', null, { sector: 'Industrials', amounts: [owed(94_000_000, null)] }),
 ]
 const NAMED = {
-  'commodity:qa-oil': ['Qa oil', OIL], 'commodity:qa-gold': ['Qa gold', GOLD], 'commodity:qa-corn': ['Qa corn', GOLD.slice(0, 4)], 'commodity:qa-gas': ['Qa gas', OIL, LATE_MS], 'commodity:qa-cacao': ['Qa cacao', GOLD, LATE_MS], 'commodity:qa-coal': ['Qa coal', [], LATE_MS],
+  'commodity:qa-oil': ['Qa oil', OIL], 'commodity:qa-gold': ['Qa gold', GOLD], 'commodity:qa-corn': ['Qa corn', GOLD.slice(0, 4)], 'commodity:qa-gas': ['Qa gas', OIL, LATE_MS], 'commodity:qa-cacao': ['Qa cacao', GOLD.slice(0, 4), LATE_MS],
   'currency:qa-mark': ['Qa mark', MARK], 'currency:qa-sen': ['Qa sen', MARK.slice(0, 4)], 'currency:qa-late': ['Qa late', []], 'currency:qa-dollar': ['Qa dollar', MARK, LATE_MS],
 }
-const NAMED_NOT = { 'commodity:qa-partial': { ...DOWN, delayMs: LATE_MS }, 'commodity:qa-limit': LIMIT, 'commodity:qa-down': DOWN, 'currency:qa-peg': { ...NONE, delayMs: LATE_MS }, 'currency:qa-limit': LIMIT, 'currency:qa-down': DOWN }
+const NAMED_NOT = { 'commodity:qa-coal': { ...NONE, delayMs: LATE_MS }, 'commodity:qa-partial': { ...DOWN, delayMs: LATE_MS }, 'commodity:qa-limit': LIMIT, 'commodity:qa-down': DOWN, 'currency:qa-peg': { ...NONE, delayMs: LATE_MS }, 'currency:qa-limit': LIMIT, 'currency:qa-down': DOWN }
 function named(id, query) {
   if (query.has('home')) return { status: 422, body: { detail: 'Only a country can be the home of a company' } }
   if (!NAMED[id]) return NAMED_NOT[id] ?? NONE

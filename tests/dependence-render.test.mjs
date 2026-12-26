@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToReadableStream } from 'react-dom/server.edge'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 
 /* What companies say they depend on, drawn: the list of a country's foreign companies, and one company's own block. */
@@ -46,7 +47,8 @@ const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").r
 const WAITING = React.createElement('p', null, 'The whole block waits.')
 const foreign = (id, change = () => {}) => { const body = sent(`${id}/companies?home=elsewhere`); change(body); return renderToStaticMarkup(React.createElement(Foreign, { name: body.instrument.name, page: '/x', answer: null, here: { state: 'ready', data: read.readCompanies(body, id) }, waiting: WAITING })) }
 const naming = (id, change = () => {}) => { const body = sent(`${id}/companies`); change(body); return { state: 'ready', data: read.readCompanies(body, id) } }
-const sellers = (here, answer = null) => renderToStaticMarkup(React.createElement(Sellers, { name: 'Qa oil', page: '/x', answer, here, waiting: WAITING }))
+const ready = (data) => ({ state: 'ready', data })
+const sellers = (came) => renderToStaticMarkup(React.createElement(Sellers, { name: 'Qa oil', page: '/x', came }))
 const debt = (here, answer = null) => renderToStaticMarkup(React.createElement(Debt, { answer, here, money: 'euros' }))
 const headsOf = (html) => [...between(html, '<thead', '</thead>').matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(([, head]) => textOf(head))
 const depends = (id, change = () => {}) => { const body = sent(`${id}/dependencies`); change(body); return company({ state: 'ready', data: read.readDependencies(body, id) }, body.instrument.name) }
@@ -106,17 +108,19 @@ test('one table lists companies on every kind of page, each in its own words', (
   assert.match(textOf(rowsOf(euro)[0]), /Carried at \$15\.47B Also given as €500M at face value, one of 3 amounts/)
 })
 
-test('the companies that sell a commodity open on a few rows, and a debt chapter is there only with its companies', () => {
+test('the companies that sell a commodity open on a few rows, and a failure is said', () => {
   const late = (html) => rowsOf(html).length - (html.match(/data-late="always"/g) ?? []).length
   assert.equal(late(sellers(naming('commodity:qa-oil'))), 10)
-  assert.equal(textOf(sellers({ state: 'ready', data: null })), 'The whole block waits.')
-  for (const here of [{ state: 'ready', data: null }, { state: 'failed' }, { state: 'limit', wait: 'in about 4 minutes', signedIn: false }]) assert.equal(debt(here), '')
   assert.match(textOf(sellers({ state: 'failed' })), /Qa oil sellers didn’t load/)
 })
 
-test('only a list that comes late has a room, and it keeps it for what comes', () => {
-  assert.doesNotMatch(sellers(naming('commodity:qa-oil')), /data-kept/)
-  for (const settled of [naming('commodity:qa-oil'), naming('commodity:qa-gold'), { state: 'ready', data: null }, { state: 'failed' }]) assert.match(sellers(null, Object.assign(Promise.resolve(), { settled })), /^<div class="room" data-kept="true">/)
+test('an answer without companies draws no debt chapter, and breaks nothing', async () => {
+  // A boundary hides what throws inside it from a static drawing, so the errors are asked for.
+  for (const here of [ready(null), { state: 'failed' }, { state: 'limit', wait: 'in about 4 minutes', signedIn: false }]) {
+    const errors = [], stream = await renderToReadableStream(React.createElement(Debt, { answer: null, here, money: 'euros' }), { onError: (error) => { errors.push(error.message) } })
+    await stream.allReady
+    assert.deepEqual([errors, textOf(await new Response(stream).text()).trim()], [[], ''], here.state)
+  }
 })
 
 test('a company has a bar for each share, on all of its sales', () => {

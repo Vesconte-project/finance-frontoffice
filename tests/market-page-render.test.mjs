@@ -26,8 +26,8 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
-  '@/lib/instruments/dependence-source': { companiesOf: answer('companies') },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
+  '@/lib/instruments/dependence-source': { companiesOf: async (id) => { const came = await answers.companies(id); return came.settled ?? came } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
@@ -397,7 +397,12 @@ test('the companies that sell a commodity lead their tab, those that buy it wait
   assert.match(html, /<table[^>]*aria-label="Qa oil sellers"/)
   const few = (await draw('commodity', 'qa-corn', { tab: 'companies' })).html
   assert.deepEqual([headings(few).slice(0, 2), waiting(few).length, /\d/.test(textOf(few)), few.includes('data-mixed')], [['Qa corn sellers', 'Qa corn buyers'], 7, false, false])
-  assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'companies', companies: FAILED })).html), /Qa oil sellers didn’t load/)
+  assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'companies', companies: async () => ({ state: 'failed' }) })).html), /Qa oil sellers didn’t load/)
+  // One on its way holds the whole body, and nothing else.
+  const late = (await draw('commodity', 'qa-oil', { tab: 'companies', companies: () => new Promise(() => {}) })).html
+  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /role="status" aria-label="Loading /)
+  assert.deepEqual([headings(late), waiting(late)], [[], []])
   await draw('commodity', 'qa-oil', { companies: () => assert.fail('only its own tab asks') })
 })
 

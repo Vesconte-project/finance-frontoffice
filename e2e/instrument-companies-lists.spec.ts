@@ -40,31 +40,61 @@ for (const width of [1440, 768, 360, 320]) for (const colorScheme of width === 1
   })
 }
 
-// Not every browser holds the page still, so none does it here.
-for (const [width, size] of [[1440, '100%'], [768, '100%'], [360, '100%'], [1440, '200%'], [360, '200%']] as const) test(`whatever comes late, nothing under the sellers moves, ${width} wide, letters at ${size}`, async ({ page }) => {
+const band = (page: Page) => page.locator('[data-instrument-band] [data-instrument-value]').filter({ visible: true })
+const loading = (page: Page) => page.getByRole('status', { name: 'Loading Companies' }).filter({ visible: true })
+const place = 'Companies that sell the commodity, by the share of their sales that comes from it.'
+/** From the first line of the tab to its last block. */
+const body = (page: Page) => page.locator('[data-research-chapter]').filter({ visible: true }).last().evaluate((last) => Math.round(last.getBoundingClientRect().bottom - last.closest('[data-arrival-part="content"]')!.getBoundingClientRect().top))
+
+// The list decides what the tab is, so nothing of it is drawn before: what is being read cannot move, in any browser.
+for (const [width, size] of [[1440, '100%'], [768, '100%'], [360, '100%'], [360, '200%']] as const) test(`a tab whose sellers come late is drawn once, as it is when they are quick, ${width} wide, letters at ${size}`, async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width, height: 900 })
-  for (const [slug, says] of [['qa-gas', 'Show all 60'], ['qa-cacao', 'Qa Deep Reef Mining'], ['qa-coal', 'Companies that sell the commodity'], ['qa-partial', 'didn’t load']] as const) {
+  const large = () => page.evaluate((letters) => { document.documentElement.style.fontSize = letters; document.documentElement.style.overflowAnchor = 'none' }, size)
+  await open(page, SELLERS('qa-corn'))
+  await large()
+  const today = await still(page, () => body(page))
+  await open(page, SELLERS('qa-oil'))
+  await large()
+  const list = await still(page, () => body(page))
+  for (const [slug, says, tall] of [['qa-coal', place, today], ['qa-cacao', place, today], ['qa-gas', 'Show all 60', list], ['qa-partial', 'didn’t load', null]] as const) {
     await page.goto(SELLERS(slug), { waitUntil: 'commit' })
-    await expect(buyers(page)).toBeVisible()
-    await page.evaluate((letters) => { document.documentElement.style.fontSize = letters; document.documentElement.style.overflowAnchor = 'none' }, size)
-    await expect(page.getByText(says).filter({ visible: true })).toHaveCount(0)
-    const before = await still(page, () => buyersTop(page))
-    await expect(page.getByText(says).filter({ visible: true })).toHaveCount(0)
+    await expect(loading(page)).toBeVisible()
+    await large()
+    // The band has its figure and its tabs, and nothing of the body is there to read.
+    await expect(band(page)).toContainText(/\d/)
+    await expect(page.getByRole('link', { name: 'Economy' }).filter({ visible: true })).toBeVisible()
+    await expect(page.locator('[data-research-chapter]').filter({ visible: true })).toHaveCount(0)
+    await expect(page.locator('footer').filter({ visible: true }).first()).not.toBeInViewport()
+    await expect(loading(page)).toBeVisible()
     await expect(page.getByText(says).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 })
+    await expect(loading(page)).toHaveCount(0)
+    await expect(buyers(page)).toBeVisible()
     await streamed(page)
-    expect(Math.abs(await still(page, () => buyersTop(page)) - before), slug).toBeLessThanOrEqual(1)
+    // Titles of other names break over other lines in large letters.
+    if (tall !== null && size === '100%') expect(Math.abs(await still(page, () => body(page)) - tall), slug).toBeLessThanOrEqual(1)
   }
 })
 
-test('all the rows open by the keyboard, out of the room they waited in, and close again', async ({ page }) => {
-  await open(page, SELLERS('qa-gas'))
-  const before = await still(page, () => buyersTop(page)), list = sellers(page).locator('xpath=ancestor::*[contains(@class, "list")][1]')
+test('a tab is opened by its link and by the keyboard, and only its own list is waited for', async ({ page }) => {
+  await open(page, SELLERS('qa-oil').replace('/companies', '/economy'))
+  const link = page.getByRole('link', { name: 'Companies', exact: true }).filter({ visible: true })
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(sellers(page)).toBeVisible()
+  await expect(page).toHaveURL(/\/commodities\/qa-oil\/companies$/)
+  await expect(link).toBeFocused()
+  await page.goto('/commodities/qa-gas/economy')
+  await expect(page.getByRole('heading', { name: 'Linked currencies' })).toBeVisible({ timeout: 4_000 })
+})
+
+test('all the rows open by the keyboard, and close again', async ({ page }) => {
+  await open(page, SELLERS('qa-oil'))
+  const before = await still(page, () => buyersTop(page))
   await page.getByRole('button', { name: 'Show all 60' }).focus()
   await page.keyboard.press('Enter')
   await expect(sellers(page).getByRole('row')).toHaveCount(61)
   expect(await buyersTop(page)).toBeGreaterThan(before + 500)
-  expect(await list.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1)
   await page.getByRole('button', { name: /^Show fewer|^Show less/ }).press('Enter')
   expect(await still(page, () => buyersTop(page))).toBe(before)
 })
@@ -85,26 +115,24 @@ test('a note and the document are read with their row, and a sector is chosen by
   await expect(debt(page).getByText(/112 companies report in euros/)).toBeVisible()
 })
 
-test('a currency that too few owe in is today’s page, from the first moment', async ({ page }) => {
-  for (const width of [1440, 360]) {
-    await page.setViewportSize({ width, height: 900 })
-    await open(page, RATES('qa-plain'))
-    const today = await still(page, () => tall(page))
-    for (const slug of ['qa-sen', 'qa-late', 'qa-down', 'qa-limit']) {
-      await open(page, RATES(slug))
-      expect(await still(page, () => tall(page)), slug).toBe(today)
-      await expect(debt(page)).toHaveCount(0)
-    }
-    await page.goto(RATES('qa-peg'), { waitUntil: 'commit' })
-    await expect(page.getByRole('heading', { name: 'Policy rate after inflation' })).toBeVisible()
-    const waits = await still(page, () => tall(page))
-    expect(await page.evaluate(() => document.readyState), 'still on its way').toBe('loading')
-    expect(waits, 'on its way').toBe(today)
-    // As the page is sent, before it is alive: only what holds the place of a late part.
-    expect(await page.locator('[class*="foot"]').filter({ hasNot: page.locator('*') }).first().evaluate((foot) => { foot.append(document.createElement('template')); const drawn = getComputedStyle(foot).display; foot.replaceChildren(); return drawn })).toBe('none')
-    await streamed(page)
-    expect(await still(page, () => tall(page)), 'come').toBe(today)
+for (const width of [1440, 360]) test(`a currency that too few owe in is today’s page, from the first moment, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await open(page, RATES('qa-plain'))
+  const today = await still(page, () => tall(page))
+  for (const slug of ['qa-sen', 'qa-late', 'qa-down', 'qa-limit']) {
+    await open(page, RATES(slug))
+    expect(await still(page, () => tall(page)), slug).toBe(today)
+    await expect(debt(page)).toHaveCount(0)
   }
+  await page.goto(RATES('qa-peg'), { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { name: 'Policy rate after inflation' })).toBeVisible()
+  const waits = await still(page, () => tall(page))
+  expect(await page.evaluate(() => document.readyState), 'still on its way').toBe('loading')
+  expect(waits, 'on its way').toBe(today)
+  // As the page is sent, before it is alive: only what holds the place of a late part.
+  expect(await page.locator('[class*="foot"]').filter({ hasNot: page.locator('*') }).first().evaluate((foot) => { foot.append(document.createElement('template')); const drawn = getComputedStyle(foot).display; foot.replaceChildren(); return drawn })).toBe('none')
+  await streamed(page)
+  expect(await still(page, () => tall(page)), 'come').toBe(today)
 })
 
 test('late debt comes under all of the tab', async ({ page }) => {
@@ -121,7 +149,7 @@ test('late debt comes under all of the tab', async ({ page }) => {
 test('too few sellers leave the place that waits, and a failure and a limit are said in it', async ({ page }) => {
   for (const slug of ['qa-corn', 'qa-ore']) {
     await open(page, SELLERS(slug))
-    await expect(page.getByText('Companies that sell the commodity, by the share of their sales that comes from it.').filter({ visible: true }), slug).toBeVisible()
+    await expect(page.getByText(place).filter({ visible: true }), slug).toBeVisible()
     await expect(sellers(page)).toHaveCount(0)
   }
   await open(page, SELLERS('qa-down'))
