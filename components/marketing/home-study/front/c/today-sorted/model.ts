@@ -1,6 +1,6 @@
 import { dice, SIDE, WAYS, yes, type Past } from './past'
 
-export const TREES = 300
+const TREES = 300
 /** How much of what is still wrong each tree puts right. */
 const RATE = 0.016
 const CALM = 8
@@ -10,7 +10,7 @@ const GAIN = 0.5
 
 /** Seven questions as [reading, ask], each way's place after them, and the vote of every place. */
 export type Tree = { asks: (readonly [reading: number, ask: number] | null)[]; votes: number[]; /** the mean vote under each question */ means: number[] }
-export type Model = { trees: Tree[]; /** by way and tree: the place it came to in that tree */ places: Uint8Array; /** by way and tree: how sure, in percent, when so many trees have voted */ sure: Float32Array; /** how many examples go each way */ many: Uint16Array }
+export type Model = readonly Tree[]
 
 const percent = (sum: number) => 100 / (1 + Math.exp(-sum))
 
@@ -20,12 +20,10 @@ export function* learn(past: Past): Generator<undefined, Model> {
   const won = new Uint16Array(WAYS)
   for (let one = 0; one < past.count; one++) { many[past.way[one]]++; won[past.way[one]] += past.beat[one] }
   const sums = new Float64Array(WAYS)
-  const sure = new Float32Array(WAYS * (TREES + 1)).fill(50)
   const steps = Uint8Array.from({ length: WAYS * 3 }, (_, at) => Math.floor(Math.floor(at / 3) / SIDE ** (2 - (at % 3))) % SIDE)
   const tally = new Float64Array(4 * 3 * SIDE * 3)
   const { flat } = dice(11)
   const trees: Tree[] = []
-  const places = new Uint8Array(WAYS * TREES)
   const miss = new Float64Array(WAYS)
   const weight = new Float64Array(WAYS)
 
@@ -79,25 +77,15 @@ export function* learn(past: Past): Generator<undefined, Model> {
     const up = new Float64Array(8), up2 = new Float64Array(8)
     for (let one = 0; one < WAYS; one++) { up[at[one]] += miss[one]; up2[at[one]] += weight[one] }
     const votes = Array.from(up, (all, place) => (RATE * all) / (up2[place] + CALM))
-    for (let one = 0; one < WAYS; one++) sure[one * (TREES + 1) + tree + 1] = percent(sums[one] += votes[at[one]])
-    for (let one = 0; one < WAYS; one++) places[one * TREES + tree] = at[one]
+    for (let one = 0; one < WAYS; one++) sums[one] += votes[at[one]]
     trees.push({ asks, votes, means })
     if (tree % 10 === 9) yield
   }
-  return { trees, places, sure, many }
-}
-
-/** The ways that came to the same place as this one in most of the trees: to the model, its examples are the ones like it. */
-export function alike({ places }: Model, of: number) {
-  return Uint8Array.from({ length: WAYS }, (_, one) => {
-    let same = 0
-    for (let tree = 0; tree < TREES; tree++) if (places[one * TREES + tree] === places[of * TREES + tree]) same++
-    return same > TREES * 0.6 ? 1 : 0
-  })
+  return trees
 }
 
 /** What each question added to this way's answer, all trees together, the strongest first; `for` is 1 for what spoke for it, -1 against. */
-export function reasons({ trees }: Model, of: number, side: 1 | -1) {
+export function reasons(trees: Model, of: number, side: 1 | -1) {
   const said = new Map<string, { reading: number; ask: number; yes: boolean; vote: number }>()
   for (const { asks, votes, means } of trees) {
     let place = 0

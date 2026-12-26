@@ -53,15 +53,3 @@ export function past(): Past {
   }
   return { count: EXAMPLES, way: ways, beat }
 }
-
-/**
- * Where an answer stands across the picture: 0 on the border at 55%, 1 at the window's one edge and -1 at its other. The way
- * is widest near the border, where most answers are, and the border itself is left free. `level`: as wide everywhere, for a
- * narrow drawing, where the sand is as dense in all places until it is parted.
- */
-export function spread(sure: number, level = false) {
-  const over = Math.abs(sure - 55)
-  const part = Math.min(1, over / (level ? (sure > 55 ? 19.5 : 24.5) : sure > 55 ? 23.2 : 27.3))
-  // Rounded, so that the server and every browser write the same.
-  return (Math.sign(sure - 55) * Math.round((0.036 * (1 - Math.exp(-over / 0.12)) + 0.954 * (level ? (sure > 55 ? part : part ** 1.2) : 1 - (1 - part) ** 1.5)) * 1e4)) / 1e4
-}
