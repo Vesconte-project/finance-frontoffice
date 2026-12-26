@@ -218,3 +218,41 @@ test('the tab bar selects the chosen tab at once, before its route arrives', asy
   await expect(page).toHaveURL(/\/stocks\/QAS\/relationships$/)
   await expect(selected).toHaveText('Relationships')
 })
+
+test('back and forward give the tab bar to the page that is open', async ({ page }) => {
+  const selected = page.locator('[data-stock-research-nav]:visible [data-active="true"]')
+  const go = (name: string) => page.locator('[data-stock-research-nav]:visible').getByRole('link', { name, exact: true }).click()
+  // Well before the ten seconds a tab that never arrives stays chosen for.
+  const isOn = async (path: RegExp, name: string) => {
+    await expect(page).toHaveURL(path)
+    await expect(selected).toHaveText(name, { timeout: 2000 })
+    await expect(selected.locator('[aria-current="page"]')).toHaveCount(1)
+  }
+  for (const [address, first, last] of [['/stocks/QAS', 'Overview', 'Events'], ['/commodities/qa-oil', 'Overview', 'Economy']]) {
+    const on = (name: string) => new RegExp(`${address}${name === first ? '' : `/${name.toLowerCase()}`}$`)
+    await page.goto(address)
+    await swipeReady(page)
+    await go(last)
+    await isOn(on(last), last)
+    await page.goBack()
+    await isOn(on(first), first)
+    await page.goForward()
+    await isOn(on(last), last)
+    await page.goBack()
+    await isOn(on(first), first)
+  }
+
+  // Back before the chosen tab is there, to one between the two.
+  let letThrough = () => {}
+  const held = new Promise<void>((resolve) => { letThrough = resolve })
+  await page.goto('/stocks/QAS/rankings')
+  await swipeReady(page)
+  await go('Overview')
+  await isOn(/\/stocks\/QAS$/, 'Overview')
+  await page.route(/\/stocks\/QAS\/events\?_rsc/, async (route) => { await held; await route.continue().catch(() => {}) })
+  await go('Events')
+  await expect(selected).toHaveText('Events')
+  await page.goBack()
+  await isOn(/\/stocks\/QAS\/rankings$/, 'Rankings')
+  letThrough()
+})

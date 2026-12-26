@@ -77,6 +77,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   // rather than when its route arrives. The page itself (aria-current) is still
   // the one on screen until then.
   const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
+  // Arrived: the choice is over, and going back to the tab it was made on is not on the way to it.
+  if (chosen?.key === activeKey) setChosen(null)
   const shownKey = chosenStillOnItsWay(items, chosen, activeKey) ? chosen!.key : activeKey
   // A tab that joins the row moves those after it.
   const row = items.map(({ key }) => key).join()
@@ -90,8 +92,14 @@ export function ResearchTabBar<T extends ResearchTab>({
   useEffect(() => {
     if (!chosen) return
     // A route that never arrives gives the bar back to the address.
-    const timer = window.setTimeout(() => setChosen(null), CHOSEN_TIMEOUT_MS)
-    return () => window.clearTimeout(timer)
+    const giveBack = () => setChosen(null)
+    const timer = window.setTimeout(giveBack, CHOSEN_TIMEOUT_MS)
+    // Back or forward before it arrives: the reader has gone elsewhere.
+    window.addEventListener('popstate', giveBack)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('popstate', giveBack)
+    }
   }, [chosen])
 
   useEffect(() => {
