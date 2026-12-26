@@ -1,6 +1,7 @@
 import { formatAxisValue, formatInstrumentDate } from '../format'
 import type { DensityRow } from '../charts-market'
-import type { ExpectedLine, ScatterItem } from '../charts-time'
+import type { ExpectedLine } from '../charts-time'
+import type { ShareMarket } from '../currencies'
 import type { CurrencyOverview, CurrencyRates, ForeignFund, RateView, YourReturn } from '../currency'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../view'
@@ -13,10 +14,9 @@ import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, standing, STA
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { MONEY_NAMES } from './reader-money'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries, withPayouts } from './seed'
-import { FUND_PRICE } from './markets'
 import { BASKET, CURRENCIES, euroIn, rateBetween } from './prices'
 import { FUND } from './shell'
-import { byDate, monthEnds, round } from './sums'
+import { byDate, round } from './sums'
 import { dollarChoice } from '../view-choices'
 import type { CurrencyView, TabChoices } from '../../view-params'
 
@@ -182,15 +182,10 @@ function densityOf(points: readonly SeriesPoint[], key: string, label: string): 
 
 /* ---------- With shares ---------- */
 
-function monthDots(rate: readonly SeriesPoint[], years: number): ScatterItem[] {
-  const shares = monthEnds(FUND_PRICE), rates = new Map(monthEnds(rate).map((point) => [point.date, point.value]))
-  const dots = shares.slice(1).map((point, index) => {
-    const before = shares[index]
-    return { key: point.date, name: formatInstrumentDate(point.date), x: round((point.value / before.value - 1) * 100, 1), y: round((rates.get(point.date)! / rates.get(before.date)! - 1) * 100, 1) }
-  }).slice(-years * 12)
-  const worst = new Set([...dots].sort((a, b) => a.x - b.x).slice(0, 10).map((dot) => dot.key))
-  return dots.map((dot) => ({ ...dot, filled: worst.has(dot.key) }))
-}
+const MARKETS: readonly ShareMarket[] = [
+  { key: 'home', name: 'Qa Europe 50', money: 'euros', basis: 'without dividends', missing: null, months: { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 171, middle: 0.8 }, fell: { months: 163, middle: 1.1 }, better: null } },
+  { key: 'abroad', name: 'Qa America 500', money: 'US dollars', basis: 'without dividends', missing: null, months: { since: '1996-05', until: '2026-11', leftOut: 0, rose: { months: 188, middle: 1.6 }, fell: { months: 179, middle: 0.4 }, better: 'rose' } },
+]
 
 /* ---------- Overview ---------- */
 
@@ -282,7 +277,7 @@ export function euroOverview(reader: Reader): CurrencyOverview {
       value: latest(read).value, date: LAST_DAY,
       rows: ([['1 year', 261], ['5 years', 1305], ['10 years', 2609], ['Since 1999', read.length]] as const).map(([label, days]) => densityOf(read.slice(-days), label, label)),
     },
-    withShares: { '5': monthDots(read, 5), '10': monthDots(read, 10), all: monthDots(read, 40) },
+    shares: MARKETS,
     lastYear: trendOver(read, '1Y', PRICE_CHANGE).mini,
     connections: connectionsOf(reader),
   }

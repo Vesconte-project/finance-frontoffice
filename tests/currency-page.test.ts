@@ -3,8 +3,8 @@ import test from 'node:test'
 import { foundBy } from '../lib/instruments/ask'
 import { AnswerError } from '../lib/instruments/contract'
 import { currencyCode } from '../lib/instruments/currency-code'
-import { readCurrencyChanges, readCurrencyRelated, readCurrencyStudy, readCurrencyUsers } from '../lib/instruments/currency-reader'
-import { currencyChanges, currencyRelated, currencyStudy, currencyUsers, findCurrency } from '../lib/instruments/currency-source'
+import { readCurrencyChanges, readCurrencyRelated, readCurrencyShares, readCurrencyStudy, readCurrencyUsers } from '../lib/instruments/currency-reader'
+import { currencyChanges, currencyRelated, currencyShares, currencyStudy, currencyUsers, findCurrency } from '../lib/instruments/currency-source'
 import { fundInMoneys } from '../lib/instruments/fund-in-moneys'
 import { fundInTwo } from '../lib/instruments/fund-in-moneys-source'
 import { readMoves } from '../lib/instruments/fund-reader'
@@ -25,7 +25,7 @@ const { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } = requir
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 type Sent = { status: number; body: unknown; headers?: Record<string, string> }
 const MARK = 'currency:qa-mark', DOLLAR = 'currency:qa-dollar', SEN = 'currency:qa-sen', PEG = 'currency:qa-peg', LATE = 'currency:qa-late', PLAIN = 'currency:qa-plain'
-const sent = (id: string, end: 'study' | 'related' | 'links' = 'study', money?: string): Json => structuredClone(instrumentCurrenciesFixture(`/v1/instruments/${id}/${end}`, new URLSearchParams(money ? { currency: money } : {}))!.body)
+const sent = (id: string, end: 'study' | 'related' | 'links' | 'exposure' = 'study', money?: string): Json => structuredClone(instrumentCurrenciesFixture(`/v1/instruments/${id}/${end}`, new URLSearchParams(money ? { currency: money } : {}))!.body)
 const valuesSent = (money: string): Json => structuredClone(instrumentCurrenciesFixture('/v1/instruments/values', new URLSearchParams({ kind: 'currency', currency: money, figures: 'change_1d,change_1w,change_1m,change_1y,change_5y', dates: '2026-12-25' }))!.body)
 const study = (id: string, code: string, money = 'USD') => readCurrencyStudy(sent(id, 'study', money), id, { code, money })!
 const related = (id: string, money = 'USD') => readCurrencyRelated(sent(id, 'related', money), id, { money, codes: new Map(instrumentCurrenciesRows().map((row) => [row.id, currencyCode(row)!])) })
@@ -215,6 +215,52 @@ test('the countries that use a currency are the ones the backend ties to it, and
   assert.throws(() => users(MARK, guessed), AnswerError)
 })
 
+const shares = (id: string, change: (answer: Json) => void = () => undefined) => { const answer = sent(id, 'exposure'); change(answer); return readCurrencyShares(answer, id) }
+
+test('each market is told by its months, in its own money, and only what stands is said of a side', () => {
+  const { markets, none } = shares(MARK)!, [harbour, five] = markets
+  assert.equal(none, null)
+  assert.deepEqual([harbour.name, harbour.href, harbour.money, harbour.basis], ['Qa Harbour 50', '/indices/qa-harbour-50', 'euros', 'without dividends'])
+  assert.deepEqual(harbour.months, { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 161, middle: 0.4127 }, fell: { months: 173, middle: 1.4902 }, better: 'fell' })
+  assert.deepEqual([five.money, five.months!.leftOut, five.months!.better], ['US dollars', 3, null])
+  assert.deepEqual(shares(DOLLAR)!.markets.map(({ name, months }) => [name, months!.better]), [['Qa 500', 'fell'], ['Qa Harbour 50', null], ['Qa Sen 225', 'rose']])
+})
+
+test('a market of few months has no figures and says so, and what has no words here costs its own line alone', () => {
+  assert.deepEqual(shares(SEN)!.markets.map(({ missing, months }) => [missing, months !== null]), [['Too few months', false], [null, true]])
+  const keep = console.error, said: string[] = []
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try {
+    const { markets } = shares(MARK, (answer) => { answer.shares.markets[0].missing = 'moon_phase'; answer.shares.markets[1].basis = 'after_tax'; answer.shares.soon = 1 })!
+    assert.deepEqual([markets[0].missing, markets[0].months, markets[1].basis, markets[1].months!.rose.months], ['Not known', null, null, 178])
+    assert.equal(shares(PLAIN, (answer) => { answer.noShares = 'moon_phase' })!.none!.reason, 'Not known')
+  } finally { console.error = keep }
+  assert.deepEqual([said.length, said.every((text) => /^\[currency\].*(moon_phase|after_tax)/.test(text))], [3, true])
+  // A way of counting that is not sent is not known, and no fault.
+  assert.equal(shares(MARK, (answer) => { delete answer.shares.markets[0].basis })!.markets[0].basis, null)
+})
+
+test('a currency without such figures says why, and one that was held says to what and since when', () => {
+  assert.deepEqual([PEG, PLAIN, LATE].map((id) => shares(id)!.none), [
+    { reason: 'Held currency', note: 'It was held to the US dollar for most of the time since 1996. How it moved was then mostly how the US dollar moved.' },
+    { reason: 'No trade basket', note: null }, { reason: 'No stock market', note: null },
+  ])
+  assert.equal(shares(PLAIN, (answer) => { answer.noShares = 'no_rate' })!.none!.reason, 'No rate')
+  // The year is that of the first day looked at: there was no euro before 1999.
+  assert.match(shares(PEG, (answer) => { answer.heldTo = 'EUR'; answer.heldSince = '1999-01-04' })!.none!.note!, /^It was held to the euro for most of the time since 1999\./)
+  // A backend that has neither the figures nor a reason does not know the question.
+  assert.equal(shares(PLAIN, (answer) => { delete answer.noShares }), null)
+})
+
+test('shares that are not what the contract says are refused whole', () => {
+  const breaks: [string, string, (answer: Json) => void][] = [
+    ['both', MARK, (answer) => { answer.noShares = 'no_rate' }], ['no market', MARK, (answer) => { answer.shares.markets = [] }], ['months', MARK, (answer) => { answer.shares.markets[0].rose.months = 1.5 }], ['side', MARK, (answer) => { answer.shares.markets[0].fell = null }],
+    ['stands', MARK, (answer) => { delete answer.shares.markets[0].stands }], ['equal', MARK, (answer) => { answer.shares.markets[0].rose.middle = answer.shares.markets[0].fell.middle }], ['until', MARK, (answer) => { answer.shares.markets[0].until = '1998-01-01' }],
+    ['held to', PEG, (answer) => { delete answer.heldTo }], ['held to another', PEG, (answer) => { answer.heldTo = 'JPY' }], ['held since', PEG, (answer) => { delete answer.heldSince }], ['instrument', MARK, (answer) => { answer.instrument.id = SEN }],
+  ]
+  for (const [name, id, change] of breaks) assert.throws(() => shares(id, change), AnswerError, name)
+})
+
 test('an orbit in another money than the one asked for is refused', () => {
   assert.throws(() => readCurrencyRelated(sent(MARK, 'related', 'JPY'), MARK, { money: 'USD', codes: new Map() }), AnswerError)
 })
@@ -288,6 +334,14 @@ test('each block asks once, in the reader’s money, and the table in the curren
   assert.deepEqual(asked.filter((path) => path !== INDEX).map((path) => path.replace(/\d{4}-\d{2}-\d{2}/, 'TODAY')), [
     `/v1/instruments/${MARK}/study?currency=JPY`, '/v1/instruments/values?kind=currency&currency=EUR&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=TODAY', `/v1/instruments/${MARK}/related?currency=JPY`,
   ])
+}))
+
+test('the shares are asked for once, in no money, and a backend that does not know them has none', () => withBackend(whole, async (asked, said) => {
+  assert.equal((await currencyShares(MARK)).state, 'ready')
+  assert.deepEqual(asked, [`/v1/instruments/${MARK}/exposure`])
+  assert.deepEqual(await currencyShares('currency:qa-new'), { state: 'ready', data: null })
+  assert.deepEqual(said, [])
+  assert.deepEqual([(await currencyShares('currency:qa-down')).state, (await currencyShares('currency:qa-limit')).state, (await currencyShares('currency:qa-broken')).state], ['failed', 'limit', 'failed'])
 }))
 
 test('figures are late while they are on their way, and not once they failed', async () => {

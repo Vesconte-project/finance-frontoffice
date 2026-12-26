@@ -35,8 +35,8 @@ for (const { path, name, blocks } of BUILT) {
       await expect(places.locator('[data-being-built-badge]')).toHaveCount(blocks)
       // The page's own says so too, beside the name.
       await expect(page.locator('[data-being-built-badge]')).toHaveCount(blocks + 1)
-      // The name of the index and the maturity of a bond have a number in them, and nothing else has.
-      const words = (await page.locator('main').innerText()).replaceAll('S&P 500', '').replace(/\b10-year\b/gi, '')
+      // The name of the index and the maturity of a bond or a rate have a number in them, and nothing else has.
+      const words = (await page.locator('main').innerText()).replaceAll('S&P 500', '').replace(/\b(1|10)-year\b/gi, '')
       expect(words).not.toMatch(/\d/)
       await expect(page.locator('main svg[role="img"], main canvas[role="img"], main table, [data-example]')).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)

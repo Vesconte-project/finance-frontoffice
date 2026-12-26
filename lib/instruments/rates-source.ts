@@ -3,7 +3,7 @@ import { cache } from 'react'
 import type { Answer } from './answer'
 import { answered, askAt, foundBy, inTime, reading, unsupportedMoney, type Found } from './ask'
 import type { BankMoves, BankRates, BankStudy, CurveHistory, CurveNow, YieldStudy } from './rates'
-import { curveQuery, readBankMoves, readBankRates, readBankStudy, readCurveHistory, readCurveNow, readYieldStudy } from './rates-reader'
+import { CURVE_NEWER, curveQuery, readBankMoves, readBankRates, readBankStudy, readCurveHistory, readCurveNow, readYieldStudy } from './rates-reader'
 
 /** Reads what the pages of government bonds and central banks draw: one request for each answer, however many blocks use it. */
 
@@ -29,7 +29,9 @@ export const curveNow = cache(async (id: string): Promise<Answer<CurveNow>> => {
   const study = await yieldStudy(id, null)
   if (study.state !== 'ready') return study
   const { days } = study.data
-  return answered(KIND, async () => readCurveNow(await ofCurve(id, curveQuery(days)).catch((error) => { if (unsupportedMoney(error)) return ofCurve(id, curveQuery(days, false)); throw error }), days))
+  /** Without the newest figures, one after the other, until the backend knows all that are asked for. */
+  const ask = (known: readonly string[]): Promise<unknown> => ofCurve(id, curveQuery(days, known)).catch((error) => { if (known.length && unsupportedMoney(error)) return ask(known.slice(0, -1)); throw error })
+  return answered(KIND, async () => readCurveNow(await ask(CURVE_NEWER), days))
 })
 /** Every month since the first, for one figure of the curve. Null for a curve that has none of it. */
 export const curveHistory = cache((id: string, figure: 'yield' | 'real_yield'): Promise<Answer<CurveHistory | null>> => answered(KIND, async () => {

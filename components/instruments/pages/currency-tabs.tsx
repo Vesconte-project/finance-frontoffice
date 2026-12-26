@@ -4,8 +4,10 @@ import { Suspense, use, type ReactNode } from 'react'
 import Link from 'next/link'
 import DensityStrips from '@/components/charts/DensityStrips'
 import Answered from '@/components/instruments/Answered'
+import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import CurrencyShares from '@/components/instruments/market/CurrencyShares'
 import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
@@ -14,7 +16,7 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import type { CurrencyChanges, CurrencyRelated, CurrencyStudy, CurrencyUsers, NoFigure } from '@/lib/instruments/currencies'
+import type { CurrencyChanges, CurrencyRelated, CurrencyShares as Shares, CurrencyStudy, CurrencyUsers, NoFigure, ShareMarket } from '@/lib/instruments/currencies'
 import { formatInstrumentDate, listed } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { withViewParam } from '@/lib/view-params'
@@ -87,13 +89,33 @@ export function LevelsBlock({ name, page, first, study }: At & { study: Promise<
   )
 }
 
+/** Within a sentence: "the euro", "the Swiss franc". */
+const inSentence = (name: string) => `the ${name.includes(' ') ? name : name.toLowerCase()}`
+/** A market as tall as any: laid out unseen, it is the room of one that is still being read. */
+const ROOM: ShareMarket = { key: 'room', name: 'Stock market', money: moneyWords('USD'), basis: 'without dividends', missing: null, months: { since: '1996-09', until: '2026-09', leftOut: 10, rose: { months: 100, middle: -1 }, fell: { months: 100, middle: 1 }, better: null } }
+
+/**
+ * The answer is its own and can be the last to come, with chapters under it: the block is as tall from the start as with all the
+ * markets the backend can send, the dollar's three or the two of any other, and keeps that height whatever comes.
+ */
+export function SharesBlock({ name, page, first, shares, code, waiting }: At & { shares: Promise<Answer<Shares | null>>; code: string | null; waiting: ReactNode }) {
+  const title = `${name} and shares`, said = inSentence(name)
+  const room = <CurrencyShares name={name} said={said} none={null} markets={(code === 'USD' ? [1, 2, 3] : [1, 2]).map((key) => ({ ...ROOM, key: `${key}` }))} />
+  const around = (inside: ReactNode) => <InPlaceOf place={room}>{inside}</InPlaceOf>
+  return (
+    <Answered answer={shares} name={title} ticker={name} page={page} first={first} limit="instrument" around={around}>
+      {(came) => around(came ? <CurrencyShares name={name} said={said} {...came} /> : waiting)}
+    </Answered>
+  )
+}
+
 export function RelatedChapter({ name, money, page, first, related, code }: At & { code: string | null; related: Promise<Answer<CurrencyRelated>> }) {
   const label = 'Related currencies', around = (inside: ReactNode) => <ResearchChapter id="related" label={label}>{inside}</ResearchChapter>, inMoney = moneyWords(money)
   return (
     <Answered answer={related} name={label} ticker={name} page={page} first={first} limit="instrument" minHeight="40rem" around={around}>
       {({ connections, line, own, still }) => {
         if (!own) return around(<InstrumentPanel><StatePrompt id="currency.related.tied" params={{ name: inMoney }} actions={(copy) => (code ? <Link prefetch={false} href={withViewParam(page, 'currency', code)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="currency_in_basket">{copy.primary}</Link> : null)} /></InstrumentPanel>)
-        return <Related label={label} name={name} said={`the ${name.includes(' ') ? name : name.toLowerCase()}`} line={line ?? undefined} connections={connections} note={still.length ? `In ${inMoney}, ${listed(still)} ${still.length > 1 ? 'move' : 'moves'} less than 0.1% in a typical week, so ${still.length > 1 ? 'they are' : 'it is'} not drawn.` : undefined} />
+        return <Related label={label} name={name} said={inSentence(name)} line={line ?? undefined} connections={connections} note={still.length ? `In ${inMoney}, ${listed(still)} ${still.length > 1 ? 'move' : 'moves'} less than 0.1% in a typical week, so ${still.length > 1 ? 'they are' : 'it is'} not drawn.` : undefined} />
       }}
     </Answered>
   )

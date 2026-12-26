@@ -8,7 +8,7 @@ import DateSlider from '@/components/charts/DateSlider'
 import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CurveLine, CurveSnapshot, CurveTerm } from '@/lib/instruments/charts-time'
-import { curveStretches, domainOf, keepClear, nearestOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { curveStretches, domainOf, keepClear, nearestOf, niceTicks, pathOf, scaleOf, stepRuns } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './CurveChart.module.css'
@@ -41,7 +41,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
   /** Past dates of the first line, oldest first, its own date last. */
   history?: readonly CurveSnapshot[]
   historyLabel?: string
-  /** Holds each value until the next term: a rate for each coming year. */
+  /** Each value holds from its term's `at` to its `to`: a rate for each stretch of coming years. */
   stepped?: boolean
   reference?: { value: number; label: string }
   /** Terms named last when room is short. */
@@ -121,25 +121,24 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
             const box = { left: 10, right: width - right - 6, top: 10, bottom: height - 26 }
             const far = terms[terms.length - 1]?.at ?? 1
             const near = stepped ? terms[0]?.at ?? 0 : Math.min(0, terms[0]?.at ?? 0)
-            // A line of steps needs the last one's own length.
-            const last = stepped && terms.length > 1 ? far + (far - terms[terms.length - 2].at) : far
+            const endOf = (term: CurveTerm) => (stepped ? term.to ?? term.at : term.at), last = terms.length ? endOf(terms[terms.length - 1]) : far
             const x = scaleOf(near, last, box.left, box.right), y = scaleOf(floor, ceiling, box.bottom, box.top)
-            const middle = (term: CurveTerm, place: number) => (stepped ? (x(term.at) + x(terms[place + 1]?.at ?? last)) / 2 : x(term.at))
-            const nameOf = (term: CurveTerm, place: number) => {
+            const middle = (term: CurveTerm) => (x(term.at) + x(endOf(term))) / 2
+            const nameOf = (term: CurveTerm) => {
               const half = (term.label.length * (compact ? 7.8 : 6.6)) / 2 + 4
-              const centre = Math.max(half, Math.min(width - half, middle(term, place)))
+              const centre = Math.max(half, Math.min(width - half, middle(term)))
               return { key: term.key, label: term.label, x: centre, left: centre - half, right: centre + half, top: 0, bottom: 1 }
             }
             // The far end first, then the terms in order of how much room is around them.
             const order = terms.map((term, place) => ({ term, place, room: place === terms.length - 1 ? Infinity : minorKeys?.includes(term.key) ? 0 : term.at - (terms[place - 1]?.at ?? 0) }))
               .sort((a, b) => b.room - a.room || a.place - b.place)
-            const names = keepClear(order.map(({ term, place }) => nameOf(term, place)))
+            const names = keepClear(order.map(({ term }) => nameOf(term)))
             const term = index === null ? null : terms[index]
-            const placeX = term ? middle(term, index!) : 0
+            const placeX = term ? middle(term) : 0
             const values = term ? drawn.map((line) => line.values[term.key] ?? null) : []
             const read = (event: PointerEvent<SVGRectElement>) => {
               const pointer = event.clientX - event.currentTarget.getBoundingClientRect().left
-              setIndex(nearestOf(terms.map((item, place) => middle(item, place) - box.left), pointer))
+              setIndex(nearestOf(terms.map((item) => middle(item) - box.left), pointer))
             }
             return (
               <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
@@ -157,17 +156,19 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                       const value = line.values[item.key] ?? null
                       return value === null ? null : { x: x(item.at), y: y(value) }
                     })
-                    if (stepped && points[points.length - 1]) points.push({ x: x(last), y: points[points.length - 1]!.y })
+                    const stretches = stepped
+                      ? stepRuns(terms.map((item, place) => ({ from: x(item.at), to: x(endOf(item)), y: points[place]?.y ?? null }))).map((run) => ({ points: run, dashed: false }))
+                      : curveStretches(points).filter(({ dashed }) => !(broken && dashed))
                     return (
                       <g key={line.key} data-line={LOOKS[order]} className={styles.series}>
-                        {curveStretches(points).filter(({ dashed }) => !(broken && dashed)).map((stretch, place) => (
+                        {stretches.map((stretch, place) => (
                           <path key={place} d={pathOf(stretch.points, stepped)} className={styles.line} data-dashed={stretch.dashed ? 'true' : undefined} />
                         ))}
                         {stepped || (compact && order > 0) ? null : terms.map((item, place) => (points[place] ? <circle key={item.key} cx={points[place]!.x} cy={points[place]!.y} r={order === 0 ? 3.5 : 2.25} className={styles.point} /> : null))}
                       </g>
                     )
                   })}
-                  {terms.map((item, place) => <line key={item.key} x1={middle(item, place)} x2={middle(item, place)} y1={box.bottom} y2={box.bottom + 4} className={styles.tick} />)}
+                  {terms.map((item) => <line key={item.key} x1={middle(item)} x2={middle(item)} y1={box.bottom} y2={box.bottom + 4} className={styles.tick} />)}
                   {names.map((name) => <text key={name.key} x={name.x} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{name.label}</text>)}
                   {term ? values.map((value, order) => (value === null ? null : <circle key={order} cx={placeX} cy={y(value)} r="5" className={styles.dot} data-line={LOOKS[order]} />)) : null}
                   <rect

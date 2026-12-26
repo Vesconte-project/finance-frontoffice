@@ -309,7 +309,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Break-even yield rise', 180, 130, 'How far yields can rise before a year’s interest is lost.'),
           panel('Bond price change', 180, 130, 'What a rise or a fall in yields does to the price of each bond.'),
         ]),
-        chapter('ahead', 'Expected future rates', 230, 150, 'The one-year rate that today’s yields imply for each year ahead.'),
+        chapter('ahead', 'Implied 1-year rates', 230, 150, 'The one-year rate that today’s yields imply for each year ahead, which is not a forecast.'),
         chapter('maturities', 'All maturities', 240, 220, 'Every maturity with its yield, its change and its place in the usual range.'),
       ],
     },

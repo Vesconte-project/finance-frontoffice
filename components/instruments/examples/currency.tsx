@@ -1,11 +1,11 @@
 import DensityStrips from '@/components/charts/DensityStrips'
 import Columns from '@/components/charts/Columns'
-import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import BankPaths from '@/components/instruments/market/BankPaths'
+import CurrencyShares from '@/components/instruments/market/CurrencyShares'
 import ReturnInMoney from '@/components/instruments/market/ReturnInMoney'
 import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
@@ -14,7 +14,6 @@ import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundament
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import { FUND_NAMES } from '@/lib/instruments/examples/companies'
 import type { InstrumentContents, TabView } from '@/lib/instruments/page'
 import { exampleSource } from '@/components/instruments/examples/source'
 import { EURO_CHOICES, EURO_IDENTITY, PLURALS, euroOverview, euroRates, otherOf, readerOf } from '@/lib/instruments/examples/currency'
@@ -47,23 +46,7 @@ function Overview({ view }: { view: TabView }) {
             <InstrumentPanel title="Days at each rate" meta={own ? 'Trade basket' : `${reader} for 1 euro`}>
               <DensityStrips ariaLabel="Days at each rate" unit={{ kind: own ? 'index' : 'rate' }} value={page.levels.value} valueLabel={formatInstrumentDate(page.levels.date)} rows={page.levels.rows} />
             </InstrumentPanel>
-            <SwitchPanel
-              title="Euro and shares"
-              meta="One dot a month"
-              measure={MEASURES.dividends}
-              choices={[{ key: 'years', label: 'Years', defaultValue: '5', options: options(['5', '5Y'], ['10', '10Y'], ['all', 'All']) }]}
-              views={views(Object.keys(page.withShares), (years) => (
-                <ScatterPath
-                  ariaLabel="World shares and the euro by month"
-                  itemName="Month"
-                  items={page.withShares[years]}
-                  x={{ label: FUND_NAMES.QAWLD, unit: PERCENT, signed: true }}
-                  y={{ label: own ? 'Euro, trade basket' : `Euro in ${reader}`, unit: PERCENT, signed: true }}
-                  filledLabel="Ten worst share months"
-                  plainLabel="Other months"
-                />
-              ))}
-            />
+            <CurrencyShares name="Euro" said="the euro" markets={page.shares} none={null} />
           </div>
         </div>
       </ResearchChapter>

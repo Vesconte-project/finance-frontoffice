@@ -5,7 +5,7 @@ import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MovedWith from '@/components/instruments/MovedWith'
-import { BreakEven, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
+import { BreakEven, Implied, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
 import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from '@/components/instruments/bonds/YieldBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
@@ -95,6 +95,11 @@ export function BreakEvenBlock({ now, waiting, ...at }: Now & Waiting) {
 
 export function PriceBlock({ now, waiting, ...at }: Now & Waiting) {
   return <Answered answer={now} ticker={at.name} {...at} name="Bond price change" limit="instrument" minHeight="20rem">{({ fall }) => (fall ? <PriceChange fall={fall} /> : waiting)}</Answered>
+}
+
+export function ImpliedBlock({ now, waiting, ...at }: Now & Waiting) {
+  const said = { ...at, ticker: at.name, name: 'Implied 1-year rates', limit: 'instrument', minHeight: '24rem' } as const
+  return <Answered answer={now} {...said}>{({ implied }) => <Answered answer={implied} {...said}>{(came) => (came ? <Implied {...came} /> : waiting)}</Answered>}</Answered>
 }
 
 export function MaturitiesBlock({ now, ...at }: Now) {

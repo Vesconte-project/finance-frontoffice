@@ -184,11 +184,10 @@ function cushion(term: TermKey, years: number, held: number): number {
 }
 const risks = (from: number, value: (term: TermKey, years: number) => number): BondRisk[] => LONG.filter(([, , , years]) => years > from).map(([key, label, name, years]) => ({ term: label, name, value: value(key, years) }))
 
-const forward = (date: string): CurveLine['values'] => Object.fromEntries(Array.from({ length: 9 }, (_, index) => {
-  const years = index + 1, near = 1 + yieldOn(date, years) / 100, far = 1 + yieldOn(date, years + 1) / 100
-  return [String(years), round((far ** (years + 1) / near ** years - 1) * 100)]
-}))
-const FORWARD_NOW: CurveLine = { key: 'now', label: 'Last close', date: LAST_DAY, values: forward(LAST_DAY) }
+/** The first and the last of the years that one rate is for. */
+const STRETCHES = [[1, 1], [2, 2], [3, 3], [4, 5], [6, 7], [8, 10]] as const
+const impliedOn = (key: string, label: string, date: string, rates: readonly number[]): CurveLine => ({ key, label, date, values: Object.fromEntries(rates.map((rate, index) => [String(STRETCHES[index][1]), rate])) })
+const PAST_RATES: ByChoice<readonly number[]> = { '1M': [3.62, 3.41, 3.55, 3.86, 4.31, 4.78], '1Y': [4.18, 3.92, 3.97, 4.12, 4.4, 4.71], '5Y': [0.32, 0.94, 1.38, 1.66, 1.89, 2.04], '2007': [4.96, 4.88, 4.97, 5.06, 5.17, 5.29] }
 
 export const CURVE: YieldsCurve = {
   kinds: [nominal, kind('real', 'After inflation', REAL, '1999-02')],
@@ -204,11 +203,10 @@ export const CURVE: YieldsCurve = {
   },
   cushion: { '1': risks(1, (term, years) => cushion(term, years, 1)), '3': risks(3, (term, years) => cushion(term, years, 3)) },
   fall: byKey(['0.5', '1', '2'] as const, (size) => risks(0, (term, years) => { const paid = latest(US[term]).value; return round(priceOf(paid, years, paid + Number(size)) - 100, 1) })),
-  forwards: {
-    terms: Array.from({ length: 9 }, (_, index) => ({ key: String(index + 1), label: `${index + 1}`, name: `For the year that starts in ${index + 1} year${index ? 's' : ''}`, at: index + 1 })),
-    now: FORWARD_NOW,
-    past: PAST.map(([key, label, date]) => ({ key, label, date, values: forward(date) })),
-    today: latest(US['1y']).value,
+  implied: {
+    terms: STRETCHES.map(([from, to]) => ({ key: String(to), label: from === to ? `${to}` : `${from}–${to}`, name: from === to ? `Year ${to}` : `Years ${from} to ${to}`, at: from - 1, to })),
+    now: impliedOn('now', 'Last close', LAST_DAY, [3.58, 3.36, 3.52, 3.83, 4.35, 4.86]),
+    past: PAST.map(([key, label, date]) => impliedOn(key, label, date, PAST_RATES[key])),
   },
   terms: TERMS.map(([key, , name]): TermRow => {
     const { low, high, position } = rangeOver(US[key], '10Y', YIELD)

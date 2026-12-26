@@ -19,7 +19,7 @@ import styles from './RankedBars.module.css'
  * A phone opens on five rows; the rest and the chosen one are always drawn. `wide` opens a wide
  * screen on that many too, for a list that can run to dozens.
  *
- * Bars share one scale from zero. `max` fixes it, for two lists read together.
+ * Bars share one scale from zero. `max` fixes it, for two lists read together, and `min` its other side.
  *
  * With `onSelect` a row is chosen instead of opened, for a list that leads another chart; the
  * chosen one is marked. Rows then carry no link.
@@ -44,6 +44,7 @@ export default function RankedBars({
   ariaLabel,
   signed,
   max,
+  min,
   selected,
   onSelect,
   reference,
@@ -60,6 +61,7 @@ export default function RankedBars({
   ariaLabel: string
   signed?: 'price' | 'neutral'
   max?: number
+  min?: number
   selected?: string
   onSelect?: (key: string) => void
   /** One value to hold every row against, named and written above them: "Trade basket". */
@@ -76,7 +78,7 @@ export default function RankedBars({
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
-  const low = Math.min(0, reference?.value ?? 0, ...values)
+  const low = Math.min(0, min ?? 0, reference?.value ?? 0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
   const named = rows.filter((row) => !row.rest)

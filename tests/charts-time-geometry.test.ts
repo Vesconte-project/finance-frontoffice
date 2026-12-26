@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stepRuns, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
 
@@ -142,4 +142,11 @@ test('the first name and the last are always there, and so is the last before on
   assert.deepEqual(namesUnder(names.map((one) => ({ ...one, wide: 12 })), [9, 8], 0, 200).length, 10)
   const placed = namesUnder(names, [9], 0, 200)
   assert.deepEqual([placed[0].x, placed.at(-1)!.x], [20, 180])
+})
+
+test('a step runs to its own end, and one without a value leaves its years empty', () => {
+  const step = (from: number, to: number, y: number | null) => ({ from, to, y })
+  assert.deepEqual(stepRuns([step(0, 1, 5), step(1, 3, 6), step(3, 7, 7)]), [[{ x: 0, y: 5 }, { x: 1, y: 6 }, { x: 3, y: 7 }, { x: 7, y: 7 }]])
+  assert.deepEqual(stepRuns([step(0, 1, 5), step(1, 3, null), step(3, 7, 7), step(7, 9, null)]), [[{ x: 0, y: 5 }, { x: 1, y: 5 }], [{ x: 3, y: 7 }, { x: 7, y: 7 }]])
+  assert.deepEqual(stepRuns([step(0, 1, null)]), [])
 })

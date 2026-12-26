@@ -3,11 +3,11 @@ import SourceLines from '@/components/instruments/SourceLines'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { DebtChapter } from '@/components/instruments/pages/companies'
 import { AfterInflationBlock, FundReturnBlock, PolicyRatesBlock, YieldsBlock } from '@/components/instruments/pages/currency-pair'
-import { ChangesBlock, LevelsBlock, RateChapter, RelatedChapter, UsersChapter } from '@/components/instruments/pages/currency-tabs'
+import { ChangesBlock, LevelsBlock, RateChapter, RelatedChapter, SharesBlock, UsersChapter } from '@/components/instruments/pages/currency-tabs'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
-import { currencyChanges, currencyRelated, currencyStudy, currencyUsers, findCurrency, OWN_MONEY } from '@/lib/instruments/currency-source'
+import { currencyChanges, currencyRelated, currencyShares, currencyStudy, currencyUsers, findCurrency, OWN_MONEY } from '@/lib/instruments/currency-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { fundInTwo } from '@/lib/instruments/fund-in-moneys-source'
 import { instrumentHref } from '@/lib/instruments/href'
@@ -32,7 +32,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const tabs: Record<string, (view: TabView) => DrawnTab | Promise<DrawnTab>> = {
     overview: (view) => {
       const { money, answer } = from(view), home = instrumentHref('currency', slug), own = money === OWN_MONEY
-      const here = { name, money, home: own ? null : home, page: withViewParam(home, 'currency', own ? null : money) }, at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money }), held = positionsOf(id)
+      const here = { name, money, home: own ? null : home, page: withViewParam(home, 'currency', own ? null : money) }, at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money }), held = positionsOf(id), shares = currencyShares(id)
       const users = currencyUsers(id), returned = fundInTwo(code, besideOf(code, money)), returns = users.then(() => returned)
       return {
         real: {
@@ -40,13 +40,14 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           'against-others': { measure: MEASURES.revenue, blocks: {
             'Change by currency': () => <ChangesBlock {...at} changes={changes} code={code} />,
             'Days at each rate': () => <LevelsBlock {...at} study={answer} />,
+            '{name} and shares': (waiting) => <SharesBlock {...at} shares={shares} code={code} waiting={waiting} />,
           } },
           positions: { whole: () => <PositionsChapter {...here} first={answer} long={longWords('currency', id, code ? oneOfMoney(code) : name)} positions={held} /> },
           related: { whole: () => <><RelatedChapter {...at} code={code} related={related} /><UsersChapter {...at} users={users} /></> },
           // Last, and drawn once it is known who uses the currency: a fund drawn before that would be pushed down by their list while it is read.
           'your-return': { measure: MEASURES.cash, blocks: { 'Fund return by currency': (waiting) => <FundReturnBlock {...at} answer={returns} waiting={waiting} /> } },
         },
-        foot: <SourceLines answers={[answer, changes, held, related]} />,
+        foot: <SourceLines answers={[answer, changes, shares, held, related]} />,
       }
     },
     rates: async (view) => {
