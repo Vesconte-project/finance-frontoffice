@@ -277,6 +277,15 @@ test('the drawn line of 803 months reaches the depth that the list says, in its 
 test('a hole in the line by month goes with it', () => {
   const holes = [{ from: '1990-02-01', to: '1990-06-01' }]
   assert.deepEqual(byMonth(OIL, (answer) => { answer.measures[0].holes = holes })!.falls!.gaps!.map(({ from, to }) => [from, to]), [['1990-03', '1990-05']])
+  // Over their peaks too: a fall is drawn again only from the first month known after the hole.
+  const [whole] = byMonth(OIL)!.falls!.falls, [, , before, , , after] = byMonth(OIL)!.falls!.points.filter(({ date }) => date >= whole.from).map(({ date }) => date)
+  const torn = byMonth(OIL, (answer) => {
+    answer.measures[0].holes = [{ from: `${before}-01`, to: `${after}-01` }]
+    answer.measures[0].points = answer.measures[0].points.filter(({ date }: Json) => date <= `${before}-01` || date >= `${after}-01`)
+  })!.falls!.falls[0]
+  assert.equal(whole.path!.some(({ opens }) => opens), false)
+  assert.deepEqual(torn.path!.flatMap(({ opens }, place) => (opens ? [place] : [])), [3])
+  assert.equal(torn.path!.length, whole.path!.length - 2)
 })
 
 test('the grade by month is the one on the page', () => {
