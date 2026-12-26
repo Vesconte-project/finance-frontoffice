@@ -163,7 +163,7 @@ for (const width of [1440, 360]) test(`the gap to the euro area is drawn before 
   await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa Place 9 minus Qa Iceland')
 })
 
-for (const width of [320, 390]) test(`each of 18 countries has its name on the wheel, and no name covers a ball or another, ${width} wide`, async ({ page }) => {
+for (const width of [320, 390, 560, 1024, 1440]) test(`each of 18 countries has its name on the wheel, and no name covers a ball or another, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/yields/qa-land')
   const wheel = chapter(page, 'related').locator('[data-relationship-orbit]')
@@ -175,17 +175,23 @@ for (const width of [320, 390]) test(`each of 18 countries has its name on the w
     const balls = [...all.querySelectorAll('[data-orbit-ball]')].filter(seen).map((ball) => ({ of: ball.getAttribute('data-orbit-ball'), box: box(ball) }))
     const names = [...all.querySelectorAll('a[aria-label]')].filter(seen).map((ball) => { const name = ball.querySelector('span')!; return { of: name.textContent, box: box(name), shown: getComputedStyle(name).opacity === '1' } })
     const centre = [...all.querySelectorAll('[data-orbit-centre]')].filter(seen).map((name) => ({ of: 'the centre', box: box(name), shown: true }))
+    // Every ball has taken its place.
+    if (all.getAnimations({ subtree: true }).some((one) => one.playState !== 'finished' && one.effect?.getComputedTiming().iterations === 1)) return ['still coming in']
+    // The ground of a name may reach its own ball, which is round, but its letters may not.
+    const touches = (name: DOMRect, ball: DOMRect) => Math.hypot(...([[name.left + 4, name.right - 4, ball.left + ball.width / 2], [name.top + 3, name.bottom - 3, ball.top + ball.height / 2]] as const).map(([low, high, middle]) => middle - Math.min(Math.max(middle, low), high))) < ball.width / 2
     const covers = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
     return [
       ...(balls.length === 18 ? [] : [`${balls.length} balls`]),
       ...names.filter(({ shown }) => !shown).map(({ of }) => `${of} has no name`),
       ...names.filter((name) => name.box.left < 0 || name.box.right > innerWidth).map(({ of }) => `${of} runs over the edge`),
       ...[...names, ...centre].flatMap((name, index, every) => [
-        ...balls.filter((ball) => covers(name.box, ball.box)).map((ball) => `${name.of} covers the ball of ${ball.of}`),
+        ...balls.filter((ball) => (ball.of === name.of ? touches : covers)(name.box, ball.box)).map((ball) => `${name.of} covers the ball of ${ball.of}`),
         ...every.slice(index + 1).filter((other) => covers(name.box, other.box)).map((other) => `${name.of} covers ${other.of}`),
       ]),
     ]
   })).toEqual([])
+  // The name of the centre stands where the drawing is large enough to keep it off the balls.
+  await expect(wheel.locator('[data-orbit-centre]').filter({ visible: true })).toHaveCount(width === 1440 ? 1 : 0)
 })
 
 test('the related bonds open the pages of countries, by pointer and by key', async ({ page }) => {

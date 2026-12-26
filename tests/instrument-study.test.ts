@@ -88,7 +88,7 @@ function covered(name: string, ties: Tied[], box: typeof WIDE_BOX, zoneOrder?: s
   const { nodes, named, centre, core } = orbitGeometry({ zoneId: '', ties, hidden: 0, zoneOrder, scale: 'even', name }, box), said: string[] = []
   assert.equal(nodes.length, ties.length)
   for (const node of nodes) assert.equal(node.correlation, ties.find((tie) => tie.symbol === node.symbol)!.correlation, 'a trade of places changes no strength')
-  for (const size of box === COMPACT_BOX ? [0.4867, 0.55, 0.5833, 0.65] : [0.72, 0.9]) {
+  for (const size of box === COMPACT_BOX ? [0.4867, 0.55, 0.5833, 0.65] : [0.52, 0.56, 0.6, 0.636, 0.66, 0.7, 0.76, 0.9, 1]) {
     type Rect = { of: string; left: number; right: number; top: number; bottom: number }
     const rect = (of: string, left: number, top: number, wide: number, tall: number): Rect => ({ of, left, right: left + wide, top, bottom: top + tall }), meet = (one: Rect, two: Rect) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 0.5 && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 0.5
     // Its own ball may touch the ground that a name stands on, never its letters.
@@ -96,7 +96,7 @@ function covered(name: string, ties: Tied[], box: typeof WIDE_BOX, zoneOrder?: s
     const touches = (one: Rect, ball: Rect) => { const x = (ball.left + ball.right) / 2, y = (ball.top + ball.bottom) / 2; return Math.hypot(x - Math.min(Math.max(x, one.left), one.right), y - Math.min(Math.max(y, one.top), one.bottom)) < (ball.right - ball.left) / 2 - 0.5 }
     const names = nodes.filter((node) => !node.unnamed).map((node) => { const { side, dx, dy } = nameFrom(node, true), wide = node.symbol.length * 6.92 + 8, x = node.x * size + dx; return rect(node.symbol, side === 'start' ? x : side === 'end' ? x - wide : x - wide / 2, node.y * size + dy - 7.7, wide, 15.4) })
     const balls = nodes.map((node) => rect(`the ball of ${node.symbol}`, (node.x - node.radius) * size, (node.y - node.radius) * size, node.radius * 2 * size, node.radius * 2 * size)), wide = name.length * 7.88 + 9.6
-    const middle = named ? [rect('the centre', centre.x * size - wide / 2, (centre.y + core + 14) * size, wide, 20)] : []
+    const middle = named !== null && size >= named ? [rect('the centre', centre.x * size - wide / 2, (centre.y + core + 14) * size, wide, 20)] : []
     for (const one of names) if (one.left < -0.5 || one.right > box.width * size + 0.5) said.push(`${one.of} runs over the edge at ${size}`)
     for (const [index, one] of [...names, ...middle].entries()) for (const other of [...balls, ...[...names, ...middle].slice(index + 1)]) if (other.of === `the ball of ${one.of}` ? touches(lettersOf(one), other) : meet(one, other)) said.push(`${one.of} covers ${other.of} at ${size}`)
   }
@@ -118,8 +118,11 @@ test('18 countries have their names however alike they moved, and the centre lea
     assert.deepEqual([said, unnamed], [[], []], `from ${first}, ${box.width}`)
   }
   const two = (name: string) => covered(name, [{ symbol: 'A', zoneId: 'a', correlation: 0.8 }, { symbol: 'B', zoneId: 'a', correlation: 0.8 }], COMPACT_BOX).named
-  assert.equal(two('Qa Bit'), true, 'with room it stays')
-  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.8 })), COMPACT_BOX).named, false)
+  assert.equal(two('Qa Bit'), 0, 'with room it stays')
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.8 })), COMPACT_BOX).named, null)
+  // On a large drawing there is room again, the later the nearer the balls are.
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.8 })), WIDE_BOX).named, 0.72)
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.85 })), WIDE_BOX).named, 0.9)
 })
 
 test('where names have no room, as many as fit are written and none covers another', () => {

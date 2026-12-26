@@ -370,6 +370,25 @@
   background: color-mix(in srgb, var(--bg) 78%, transparent);
 }
 
+/* With a ball under it on a smaller drawing, it stands from the size at which it is clear (`CENTRE_FROM`): 1 is 62.5rem. */
+@container research-chart (width < 45rem) {
+  .centreLabel[data-from] {
+    display: none;
+  }
+}
+
+@container research-chart (width < 50rem) {
+  .centreLabel:is([data-from='0.8'], [data-from='0.9']) {
+    display: none;
+  }
+}
+
+@container research-chart (width < 56.25rem) {
+  .centreLabel[data-from='0.9'] {
+    display: none;
+  }
+}
+
 .lockButton {
   position: absolute;
   display: inline-flex;

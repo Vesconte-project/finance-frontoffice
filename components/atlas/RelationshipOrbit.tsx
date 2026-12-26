@@ -319,8 +319,8 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
           ? <Link key={node.symbol} prefetch={false} href={href} {...props}>{name}</Link>
           : <button key={node.symbol} type="button" {...props}>{name}</button>
       })}
-      {geometry.named ? (
-        <span className={styles.centreLabel} data-orbit-centre="" data-scale={shared.scale} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
+      {geometry.named !== null ? (
+        <span className={styles.centreLabel} data-orbit-centre="" data-from={geometry.named || undefined} data-scale={shared.scale} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
           {shared.symbol}
         </span>
       ) : null}

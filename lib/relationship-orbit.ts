@@ -34,8 +34,8 @@ export type OrbitGeometry = {
   centre: { x: number; y: number }
   /** Radius of the company's own ball. */
   core: number
-  /** Whether the centre's name has room under it. Without room, what stands under the drawing names it. */
-  named: boolean
+  /** The size from which the centre's name has room under it, 0 where it has at every one. Null without room, and what stands under the drawing names it. */
+  named: number | null
   /** Inner and outer radius of the sector band. */
   inner: number
   outer: number
@@ -236,7 +236,9 @@ const around = (x: number, y: number, width: number, height: number): Rect => ({
  * Pixels on screen for one of the drawing: as the balls take their places, and every size at which the names have to
  * be clear of each other, from the narrowest. The names keep their size, so each is another arrangement.
  */
-const SIZES = { compact: { usual: 0.56, all: [0.486, 0.52, 0.56, 0.6, 0.7] }, wide: { usual: 0.9, all: [0.72, 0.8, 0.9, 1] } } as const
+const SIZES = { compact: { usual: 0.56, all: [0.486, 0.52, 0.56, 0.6, 0.7] }, wide: { usual: 0.9, all: [0.52, 0.6, 0.66, 0.72, 0.8, 0.9, 1] } } as const
+/** The sizes from which the centre's name can stand though it has no room at a smaller one: each has its container query in the stylesheet. */
+const CENTRE_FROM = [0.72, 0.8, 0.9]
 /** The furthest a name goes from its ball, and by what steps, in pixels on screen. */
 const FURTHEST = 80, STEP = 8
 /** How far its line may turn from the one that joins the ball to the centre, in radians. */
@@ -265,24 +267,30 @@ const ballOf = (node: OrbitNode) => around(node.x, node.y, node.radius * 2, node
  */
 function settle(nodes: OrbitNode[], seats: readonly (readonly [number, number])[], seat: (tie: OrbitTie, angle: number) => OrbitNode, { width, height }: PlotBox, centre: Centre, size: number): void {
   const { middle, nameAt } = rooms(centre, size)
-  const cost = () => {
-    const names = nodes.map(nameAt), balls = nodes.map(ballOf)
-    return names.reduce((sum, name, index) => {
-      const outside = (Math.max(0, -name.left) + Math.max(0, name.right - width) + Math.max(0, -name.top) + Math.max(0, name.bottom - height)) * (17 / size)
-      return sum + outside * 4 + shared(name, middle) * 2 + shared(balls[index], middle) * 2 + balls.reduce((all, ball, at) => all + (at === index ? 0 : shared(name, ball) * 2 + (at > index ? shared(name, names[at]) * 2 + shared(balls[index], ball) : 0)), 0)
-    }, 0)
-  }
-  let now = cost()
-  for (let pass = 0; pass < 4 && now > 0; pass += 1) {
-    const before = now
-    for (const [first, end] of seats) for (let a = first; a < end; a += 1) for (let b = a + 1; b < end; b += 1) {
-      const was = [nodes[a], nodes[b]]
-      nodes[a] = seat(was[0], was[1].angle); nodes[b] = seat(was[1], was[0].angle)
-      const then = cost()
-      if (then < now - 1) now = then
-      else [nodes[a], nodes[b]] = was
+  const names = nodes.map(nameAt), balls = nodes.map(ballOf)
+  /** What is in the way of these, by the room it takes, each two once. */
+  const cost = (of: readonly number[]) => of.reduce((sum, index, turn) => {
+    const name = names[index], ball = balls[index]
+    const outside = (Math.max(0, -name.left) + Math.max(0, name.right - width) + Math.max(0, -name.top) + Math.max(0, name.bottom - height)) * (17 / size)
+    let all = sum + outside * 4 + shared(name, middle) * 2 + shared(ball, middle) * 2
+    for (let at = 0; at < nodes.length; at += 1) {
+      const said = of.indexOf(at)
+      if (said < 0 || said > turn) all += (shared(name, balls[at]) + shared(names[at], ball) + shared(name, names[at])) * 2 + shared(ball, balls[at])
     }
-    if (now === before) break
+    return all
+  }, 0)
+  const put = (at: number, node: OrbitNode) => { nodes[at] = node; names[at] = nameAt(node); balls[at] = ballOf(node) }
+  let trades = cost(nodes.map((_, index) => index)) > 0
+  for (let pass = 0; pass < 4 && trades; pass += 1) {
+    trades = false
+    for (const [first, end] of seats) for (let a = first; a < end; a += 1) for (let b = a + 1; b < end; b += 1) {
+      // A trade changes nothing among the others.
+      const one = nodes[a], other = nodes[b], now = cost([a, b])
+      if (now <= 1) continue
+      put(a, seat(one, other.angle)); put(b, seat(other, one.angle))
+      if (cost([a, b]) < now - 1) trades = true
+      else { put(a, one); put(b, other) }
+    }
   }
 }
 
@@ -310,18 +318,25 @@ type Place = NamePlace & { far: number; at: { name: Rect; from: { x: number; y: 
  * A place for each name, none in the way of another. One that has none left takes the place of those whom that has troubled
  * least, and they look again. Gives `best` back where it does not name more.
  */
-function seatNames(waiting: OrbitNode[], places: ReadonlyMap<OrbitNode, Place[]>, meet: (one: Place, two: Place) => boolean, best: Map<OrbitNode, Place>): Map<OrbitNode, Place> {
+function seatNames(waiting: OrbitNode[], placesOf: (node: OrbitNode) => Iterable<Place>, meet: (one: Place, two: Place) => boolean, astray: (place: Place) => boolean, best: Map<OrbitNode, Place>): Map<OrbitNode, Place> {
+  /** The nearest that is not astray, or else the nearest. */
+  const nearest = (among: Iterable<Place>, fits: (place: Place) => boolean) => {
+    let last: Place | undefined
+    for (const place of among) if ((!last || !astray(place)) && fits(place)) { if (!astray(place)) return place; last = place }
+    return last
+  }
   const taken = new Map<OrbitNode, Place>(), asked = new Map(waiting.map((node) => [node, 0]))
   for (let turn = 0; turn < TURNS && waiting.length; turn += 1) {
     const node = waiting.shift()!, against = (place: Place) => [...taken].filter(([, other]) => meet(place, other)).map(([other]) => other)
-    const free = places.get(node)!.find((place) => ![...taken.values()].some((other) => meet(place, other)))
+    const free = nearest(placesOf(node), (place) => ![...taken.values()].some((other) => meet(place, other)))
     if (free) taken.set(node, free)
     else {
       const price = (gone: OrbitNode[]) => gone.reduce((sum, other) => sum + 1 + asked.get(other)!, 0)
-      const [first] = places.get(node)!.map((place) => { const gone = against(place); return { place, gone, price: price(gone) } }).sort((a, b) => a.price - b.price)
+      const prices = new Map([...placesOf(node)].map((place) => [place, price(against(place))])), least = Math.min(...prices.values())
+      const first = nearest(placesOf(node), (place) => prices.get(place) === least)
       if (!first) continue
-      for (const other of first.gone) { taken.delete(other); waiting.push(other); asked.set(other, asked.get(other)! + 1) }
-      taken.set(node, first.place)
+      for (const other of against(first)) { taken.delete(other); waiting.push(other); asked.set(other, asked.get(other)! + 1) }
+      taken.set(node, first)
     }
     if (taken.size > best.size) best = new Map(taken)
   }
@@ -330,13 +345,14 @@ function seatNames(waiting: OrbitNode[], places: ReadonlyMap<OrbitNode, Place[]>
 
 /**
  * Gives as many names as can be a place that is clear at every size: beside the ball or, where something is in the way,
- * over it, under it or further out. The centre's name stands only where no ball is under it. Says whether it does.
+ * over it, under it or further out. The centre's name stands only where no ball is under it. Says from what size that is.
  */
-function writeNames(nodes: OrbitNode[], { width, height }: PlotBox, centre: Centre, sizes: readonly number[]): boolean {
-  const at = sizes.map((size) => rooms(centre, size)), balls = nodes.map(ballOf), named = !at.some(({ middle }) => balls.some((ball) => over(ball, middle)))
+function writeNames(nodes: OrbitNode[], { width, height }: PlotBox, centre: Centre, sizes: readonly number[]): number | null {
+  const at = sizes.map((size) => rooms(centre, size)), balls = nodes.map(ballOf), room = at.map(({ middle }) => !balls.some((ball) => over(ball, middle)))
+  const named = [0, ...CENTRE_FROM].find((from) => from <= sizes.at(-1)! && sizes.every((size, which) => size < from || room[which])) ?? null
   const inside = (name: Rect) => name.left >= 0 && name.right <= width && name.top >= 0 && name.bottom <= height
   /** What a name keeps clear of besides the other names: every ball but its own and, at each size, the centre's name. */
-  const kept = nodes.map((_, index) => { const others = balls.filter((_, other) => other !== index); return at.map(({ middle }) => (named ? [...others, middle] : others)) })
+  const kept = nodes.map((_, index) => { const others = balls.filter((_, other) => other !== index); return at.map(({ middle }, which) => (named !== null && sizes[which] >= named ? [...others, middle] : others)) })
   // Mostly each has room beside its ball, and there is nothing to look for.
   if (at.every(({ nameAt }, which) => { const names = nodes.map(nameAt); return names.every((name, index) => inside(name) && !kept[index][which].some((other) => over(name, other)) && !names.some((other, before) => before < index && over(name, other))) })) return named
   /** The place at each size, or null where something stands in the way at one of them. */
@@ -351,19 +367,30 @@ function writeNames(nodes: OrbitNode[], { width, height }: PlotBox, centre: Cent
     }
     return { ...place, at: found }
   }
-  /** Every place where a name is clear of the balls, the centre's name and the edge, the nearest first. */
-  const placesOf = (node: OrbitNode, index: number): Place[] => {
+  /** The places beside, over and under each ball that are clear of the balls, the centre's name and the edge. */
+  const near = new Map(nodes.map((node, index) => {
     const above = node.radius + 11
     const beside = [{ ...nameFrom(node, true), far: 0 }, ...([['middle', 0, above], ['middle', 0, -above], ['start', 17, 0], ['end', -17, 0]] as const).map(([side, dx, dy]) => ({ side, dx, dy, far: 1 }))]
-    const away = Array.from({ length: FURTHEST / STEP }, (_, step) => (step + 1) * STEP).flatMap((out) => TURNED.flatMap((turn) => {
+    return [node, beside.flatMap((place) => clear(node, index, place) ?? [])]
+  }))
+  const away = new Map<OrbitNode, Place[]>()
+  /** Those further out, the nearest first. They are many, so they are looked for only for a name with no room by its ball. */
+  const further = (node: OrbitNode): Place[] => {
+    let found = away.get(node)
+    if (!found) away.set(node, found = Array.from({ length: FURTHEST / STEP }, (_, step) => (step + 1) * STEP).flatMap((out) => TURNED.flatMap((turn) => {
       const place = { ...nameFrom({ ...node, angle: node.angle + turn }, true, out), far: out }
       // Two that go up side by side stand back to back.
       return place.side === 'middle' ? [place, { ...place, side: place.dx < 0 ? 'end' as const : 'start' as const }] : [place]
-    }))
-    const places = [...beside, ...away].flatMap((place) => clear(node, index, place) ?? [])
-    // Over another tie it would seem to be that one's, so such a place is the last to be taken.
-    const astray = new Set(places.filter((place) => place.far > 0 && place.at.some(({ name, to }) => nodes.some((other) => other !== node && (crosses(centre, other, name) || (to && cut(centre, other, node, to)))))))
-    return [...places.filter((place) => !astray.has(place)), ...astray]
+    })).flatMap((place) => clear(node, nodes.indexOf(node), place) ?? []))
+    return found
+  }
+  const placesOf = function* (node: OrbitNode) { yield* near.get(node)!; yield* further(node) }
+  const strays = new Map<Place, boolean>()
+  /** Over another tie it would seem to be that one's, so such a place is the last to be taken. Asked only of those that could be. */
+  const astray = (place: Place) => {
+    let answer = strays.get(place)
+    if (answer === undefined) strays.set(place, answer = place.far > 0 && place.at.some(({ name, from, to }) => nodes.some((other) => other !== from && (crosses(centre, other, name) || (to && cut(centre, other, from, to))))))
+    return answer
   }
   const known = new Map<Place, Map<Place, boolean>>()
   const inTheWay = (one: Place, two: Place) => one.at.some(({ name, from, to }, which) => {
@@ -378,11 +405,10 @@ function writeNames(nodes: OrbitNode[], { width, height }: PlotBox, centre: Cent
     if (answer === undefined) said.set(two, answer = inTheWay(one, two))
     return answer
   }
-  const places = new Map(nodes.map((node, index) => [node, placesOf(node, index)]))
-  const few = (a: OrbitNode, b: OrbitNode) => places.get(a)!.length - places.get(b)!.length, close = (a: OrbitNode, b: OrbitNode) => b.correlation - a.correlation
+  const few = (a: OrbitNode, b: OrbitNode) => near.get(a)!.length - near.get(b)!.length, close = (a: OrbitNode, b: OrbitNode) => b.correlation - a.correlation
   let best = new Map<OrbitNode, Place>()
   for (const order of [(a: OrbitNode, b: OrbitNode) => few(a, b) || close(a, b), close, (a: OrbitNode, b: OrbitNode) => close(b, a)]) {
-    if (best.size < nodes.length) best = seatNames([...nodes].sort(order), places, meet, best)
+    if (best.size < nodes.length) best = seatNames([...nodes].sort(order), placesOf, meet, astray, best)
   }
   for (const node of nodes) {
     const place = best.get(node)
@@ -450,7 +476,7 @@ export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
     seats.push([nodes.length, nodes.length + count])
     group.ties.forEach((tie, rank) => nodes.push(seat(tie, start + (end - start) * (((slots[rank] ?? rank) + 0.5) / count))))
   })
-  let named = true
+  let named: number | null = 0
   if (even) {
     const sizes = SIZES[compact ? 'compact' : 'wide'], middle = { ...centre, core, name: input.name ?? '' }
     settle(nodes, seats, seat, box, middle, sizes.usual)
