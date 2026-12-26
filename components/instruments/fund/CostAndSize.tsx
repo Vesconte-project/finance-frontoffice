@@ -9,7 +9,8 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import PanelPair from '@/components/instruments/PanelPair'
 import FilterChip from '@/components/ui/FilterChip'
 import Input from '@/components/ui/Input'
-import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { sizeWords } from '@/lib/instruments/bond-funds'
+import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { FundCost, SizedFund } from '@/lib/instruments/fund'
 
 /** Funds beside this one at a time. */
@@ -19,9 +20,9 @@ const FOUND = 6
 
 /** What the figures count, and what of them can end. */
 function noteOf(measures: FundCost['measures'], funds: readonly SizedFund[]) {
-  const days = funds.flatMap((fund) => fund.sized ?? []).sort(), waived = !measures.some((measure) => measure.key === 'cost') ? [] : funds.flatMap((fund) => (fund.waived ? fund.code : [])), [first, last] = [days[0], days.at(-1)!]
+  const size = sizeWords(funds.flatMap((fund) => fund.sized ?? [])), waived = !measures.some((measure) => measure.key === 'cost') ? [] : funds.flatMap((fund) => (fund.waived ? fund.code : []))
   return [
-    first ? `Size is the net assets of every share class, ${first === last ? 'as of' : 'on each fund’s date:'} ${formatInstrumentDate(first)}${first === last ? '' : ` to ${formatInstrumentDate(last)}`}. ` : null,
+    size ? `${size} ` : null,
     !waived.length ? null : waived.length > 1 ? `The costs of ${new Intl.ListFormat('en').format(waived)} are after fee waivers that can end.` : `The cost of ${waived[0]} is after a fee waiver that can end.`,
   ]
 }
