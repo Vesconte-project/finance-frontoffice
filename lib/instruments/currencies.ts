@@ -47,6 +47,8 @@ export type CurrencyRelated = {
 }
 
 export type MonthsOf = { months: number; /** The middle change of the market in those months, percent. */ middle: number }
+/** How the middle change of a month is written: the bars and the sentence under them read the same figure. */
+export const MIDDLE_CHANGE: InstrumentUnit = { kind: 'percent' }
 /** What a stock market did in the months the currency rose and in those it fell, in the market's own money. */
 export type ShareMarket = {
   key: string

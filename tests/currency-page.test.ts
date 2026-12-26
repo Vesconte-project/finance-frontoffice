@@ -233,8 +233,8 @@ test('each market is told by its months, in its own money, and only what stands 
   assert.deepEqual([five.money, five.months!.leftOut, five.months!.better], ['US dollars', 3, null])
   assert.deepEqual(shares(DOLLAR)!.markets.map(({ name, months }) => [name, months!.better]), [['Qa 500', 'fell'], ['Qa Harbour 50', null], ['Qa Sen 225', 'rose']])
   const better = (rose: number, fell: number) => shares(MARK, (answer) => { const [market] = answer.shares.markets; market.rose.middle = rose; market.fell.middle = fell })!.markets[0].months!.better
-  // Of two falls the smaller is the better, and two that are the same once rounded have no better one.
-  assert.deepEqual([better(-0.4, -1.2), better(-1.2, -0.4), better(0.4127, 0.4127)], ['rose', 'fell', null])
+  // Of two falls the smaller is the better, and two that the page writes the same have no better one.
+  assert.deepEqual([better(-0.4, -1.2), better(-1.2, -0.4), better(0.4127, 0.4127), better(0.4127, 0.4499), better(-0.04, 0.04), better(0.4499, 0.4501)], ['rose', 'fell', null, null, null, 'fell'])
 })
 
 test('a market of few months has no figures and says so, and what has no words here costs its own line alone', () => {

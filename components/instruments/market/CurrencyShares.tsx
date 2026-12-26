@@ -2,12 +2,10 @@ import Link from 'next/link'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import MissingValue from '@/components/ui/MissingValue'
-import type { CurrencyShares as Data, MonthsOf, ShareMarket } from '@/lib/instruments/currencies'
+import { MIDDLE_CHANGE, type CurrencyShares as Data, type MonthsOf, type ShareMarket } from '@/lib/instruments/currencies'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './CurrencyShares.module.css'
 
-const PERCENT: InstrumentUnit = { kind: 'percent' }
 const counted = (count: number) => `${count} month${count === 1 ? '' : 's'}`
 
 /**
@@ -40,7 +38,7 @@ function Market({ name, said, market, scale }: { name: string; said: string; mar
       </div>
       {months ? (
         <>
-          <RankedBars ariaLabel={`${market.name}, middle monthly change`} unit={PERCENT} signed="neutral" even {...scale} rows={[row('rose', months.rose), row('fell', months.fell)]} />
+          <RankedBars ariaLabel={`${market.name}, middle monthly change`} unit={MIDDLE_CHANGE} signed="neutral" even {...scale} rows={[row('rose', months.rose), row('fell', months.fell)]} />
           <p className={styles.says}>{months.better ? `Did better in the months ${said} ${months.better}.` : 'These months do not tell the two sides apart.'}</p>
         </>
       ) : <MissingValue variant="label" subject={market.name} reason={market.missing ?? ''} />}
