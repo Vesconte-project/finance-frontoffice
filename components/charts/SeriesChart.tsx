@@ -40,6 +40,8 @@ const gapName = (gap: SeriesGap) =>
  * the same day. `marks` names what happened on a date, on the line and in its reading.
  * `expectedFrom` draws the lines dashed from the date on which they become a forecast.
  *
+ * `sides` says what it means to stand above and under the `reference`, over and under the plot.
+ *
  * `headline` decides the large figure (`lib/instruments/headline.ts`). Two charts one above the
  * other go in a `SharedPlot`, and their dates line up.
  *
@@ -65,6 +67,7 @@ export default function SeriesChart({
   onCursor,
   gaps = [],
   reference,
+  sides,
   band,
   domain,
   fill,
@@ -100,6 +103,7 @@ export default function SeriesChart({
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
   reference?: { value: number; label: string }
+  sides?: readonly [above: string, below: string]
   /** A soft stretch behind the lines, named in the legend: "Middle half since 1960". */
   band?: { low: number; high: number; label: string }
   /** Lowest and highest value the scale must hold, so that two charts beside each other share one. */
@@ -289,6 +293,7 @@ export default function SeriesChart({
         </ul>
       ) : null}
 
+      {sides ? <p className={styles.side}><span aria-hidden="true">↑ </span>{sides[0]}</p> : null}
       <div
         ref={plotRef}
         className={styles.plot}
@@ -473,6 +478,7 @@ export default function SeriesChart({
           }}
         </ChartContainer>
       </div>
+      {sides ? <p className={styles.side}><span aria-hidden="true">↓ </span>{sides[1]}</p> : null}
 
       {shownMarks.length > 0 ? (
         <ol className={styles.marks} aria-label="Marked dates">

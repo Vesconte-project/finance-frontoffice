@@ -130,6 +130,13 @@
   font-size: 0.75rem;
 }
 
+.side {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 .swatch {
   display: inline-block;
   flex: none;

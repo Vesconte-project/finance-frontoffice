@@ -194,6 +194,8 @@ export type RankedRow = {
   rest?: boolean
   /** The value through time, oldest first, drawn beside the bar. */
   mini?: readonly (number | null)[]
+  /** What it was at an earlier time, a mark across the bar: `beforeLabel` names the time. */
+  before?: number
 }
 
 export type Connection = {

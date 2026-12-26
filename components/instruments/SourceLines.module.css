@@ -11,3 +11,13 @@
 .source span {
   display: block;
 }
+
+.source a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.source a:hover {
+  color: var(--text);
+}

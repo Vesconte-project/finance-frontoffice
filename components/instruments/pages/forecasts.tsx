@@ -36,5 +36,5 @@ function Path({ title, room, first = false, waiting, forecasts, here, name, page
 }
 type Place = At & { waiting: ReactNode }
 export const RatePath = (at: Place) => <Path {...at} first title="Expected rate path" room={{ phone: '42.5rem', wide: '38rem' }}>{(came) => <PathNow came={came} />}</Path>
-export const RateHistory = (at: Place) => <Path {...at} title="Expected rate history" room={{ phone: '36.5rem', wide: '35.5rem' }}>{(came) => <PathHistory came={came} />}</Path>
+export const RateHistory = (at: Place) => <Path {...at} title="Expected rate history" room={{ phone: '38.5rem', wide: '35.5rem' }}>{(came) => <PathHistory came={came} />}</Path>
 export const RatePaths = (at: Place) => <Path {...at} title="Past paths" room={{ phone: '41.5rem', wide: '42.5rem' }}>{(came) => <PathsPast came={came} />}</Path>

@@ -61,11 +61,22 @@ export function headOf(payload: unknown, id: string, kind: InstrumentKind): { ra
   return { raw, name: words(head.name, 'instrument.name') }
 }
 
+/** Where the terms of a source ask for the year, its line has this in place of it. */
+const YEAR = '[year]'
+/** The line a source asks for, whole. */
+export const credit: Read<string> = (value, where) => words(value, where).replace(YEAR, String(new Date().getUTCFullYear()))
 /** Who published the figures, in the words they ask for, and the site's names of the ones that came from each; of those, the ones the backend worked out. */
 export const sourcesIn = (value: unknown, names: Readonly<Record<string, string>>) => each((item, at) => {
   const source = object(item, at), named = (keys: readonly string[]) => [...new Set(keys.flatMap((key) => (Object.hasOwn(names, key) ? [names[key]] : [])))]
-  return { words: words(source.attribution, `${at}.attribution`), figures: named(each(words)(source.figures, `${at}.figures`)), ours: named(maybe(each(words))(source.ours, `${at}.ours`) ?? []) }
+  return { words: credit(source.attribution, `${at}.attribution`), figures: named(each(words)(source.figures, `${at}.figures`)), ours: named(maybe(each(words))(source.ours, `${at}.ours`) ?? []) }
 })(value, 'sources').filter(({ figures }) => figures.length)
+
+const LINKS: Readonly<Record<string, string>> = { source: 'Source of the figures', licence: 'Licence' }
+/** The pages of a source that stand beside its line. */
+export const linksIn = (value: unknown) => each((item, at) => {
+  const link = object(item, at), kind = words(link.kind, `${at}.kind`), href = words(link.url, `${at}.url`)
+  return Object.hasOwn(LINKS, kind) && href.startsWith('https://') ? [{ label: LINKS[kind], href }] : []
+})(value, 'links').flat()
 
 /* ---------- Periods ---------- */
 
