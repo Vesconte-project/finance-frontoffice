@@ -96,9 +96,11 @@
  */
 .mixesRoom,
 .quartersRoom,
+.fallsRoom,
 .currenciesRoom {
   --mixes-room: 76.5rem;
   --quarters-room: 33rem;
+  --falls-room: 45rem;
   --currencies-room: 31rem;
   display: grid;
   min-width: 0;

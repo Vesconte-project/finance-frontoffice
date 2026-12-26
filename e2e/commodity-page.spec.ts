@@ -87,6 +87,43 @@ test('a change that can run from one contract to the next is not said in the ban
   await expect(band(page).getByText('ZZZ not offered')).toBeVisible()
 })
 
+test('the falls and the change by period are read before and after inflation, by keyboard too', async ({ page }) => {
+  await open(page, '/commodities/qa-oil')
+  const falls = chapter(page, 'falls'), periods = chapter(page, 'returns')
+  await expect(falls.getByText('Qa light oil, average of the month, Jan 1982 to Nov 2026')).toBeVisible()
+  await expect(falls.getByRole('slider', { name: 'Below the last high' })).toBeVisible()
+  await falls.getByText('From the peak', { exact: true }).click()
+  await expect(falls.getByRole('slider', { name: /counted from each peak/ })).toBeVisible()
+  const deepest = falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()
+  await deepest.focus()
+  await page.keyboard.press('Enter')
+  await expect(deepest).toHaveAttribute('aria-pressed', 'true')
+  await falls.getByText('After inflation', { exact: true }).click()
+  // Only the ends of these falls are known: they are listed, and nothing is drawn for them.
+  await expect(falls.getByText(/after Qa inflation, Jan 1990 to Oct 2026/)).toBeVisible()
+  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
+  await expect(periods.getByText(/nobody earns that step/)).toBeVisible()
+  await periods.getByText('After inflation', { exact: true }).click()
+  await expect(periods.getByText(/after Qa inflation, to Oct 2026/)).toBeVisible()
+  await expect(periods.getByText(/nobody earns that step/)).toHaveCount(0)
+  await expect(periods.getByText('1 week', { exact: true })).toHaveCount(0)
+  await open(page, '/commodities/qa-cacao')
+  await falls.getByText('After inflation', { exact: true }).click()
+  await expect(falls.getByText('There is no current index of consumer prices to compare this price with.')).toBeVisible()
+  await open(page, '/commodities/qa-gold')
+  await expect(falls.locator('[data-being-built]')).toHaveCount(1)
+})
+
+for (const width of [1440, 768, 360]) test(`the price by month that comes late takes the room that was kept for it, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/commodities/qa-many', { waitUntil: 'commit' })
+  const kept = { falls: await heightOf(page, 'falls', true), returns: await heightOf(page, 'returns', true) }
+  await expect(chapter(page, 'falls').getByRole('list', { name: 'Deepest falls' })).toBeVisible({ timeout: 10_000 })
+  for (const id of ['falls', 'returns'] as const) await expect.poll(async () => Math.abs(await heightOf(page, id, false) - kept[id]), id).toBeLessThan(1)
+})
+
 test('the months of delivery say their holes, and every figure is in the table', async ({ page }) => {
   await open(page, '/commodities/qa-oil')
   const months = chapter(page, 'deliveries')

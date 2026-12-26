@@ -18,7 +18,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * and the coarse grade of the gas have no price index, and the coal cost nothing in one month.
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
- * - `qa-many`            the oil, with what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
  * - In won the backend has no rate, and in another money but euros it says no.
  */
 const LAST = '2026-12-24', DAY = 86_400_000, NEGATIVE = '2020-04-20'
@@ -227,7 +227,7 @@ const FAILS = {
   'commodity:qa-slow': (end) => ok(as('commodity:qa-slow', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 4000),
   // Longer than the site waits for any answer.
   'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
-  'commodity:qa-many': (end) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil')))),
+  'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', { key })), key ? 3000 : 0)),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
 /** One of another kind that fails: its own invented answers say how. */
@@ -237,7 +237,7 @@ const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limi
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
-  if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end)
+  if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null
   if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))

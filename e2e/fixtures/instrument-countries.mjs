@@ -117,9 +117,12 @@ const back = (date, years) => `${Number(date.slice(0, 4)) - years}${date.slice(4
 const NOTHING_READ = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], pending: [] }
 /** Dollars for one of a money that has a rate. */
 const DOLLARS_FOR = { USD: () => 1, EUR: euro }
+/** One bad day over a weekend, on which its central bank changed its rate, made good the day after. */
+const SHOCK = { 'qa-north': ['2020-03-16', 0.9] }
 /** Every day of a market in one money, or null without a rate for it. It ends on the published level. */
 export function marketPoints(slug, currency) {
-  const { id, money, since = '' } = COUNTRIES[slug].market, own = lineOf(id, 'level').filter(({ date }) => date >= since)
+  const { id, money, since = '' } = COUNTRIES[slug].market, [bad, left] = SHOCK[slug] ?? []
+  const own = lineOf(id, 'level').filter(({ date }) => date >= since).map((point) => (point.date === bad ? { ...point, value: round(point.value * left, 6) } : point))
   if (!currency || currency === money) return own
   const [from, to] = [DOLLARS_FOR[money], DOLLARS_FOR[currency]]
   if (!from || !to) return null

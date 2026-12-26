@@ -285,7 +285,7 @@ test('the largest days are drawn as sent, ten of each, with both dates of a step
   const { best, worst } = sent(`${NORTH}/study`, 'line=market').largestDays, days = daysOf(null)
   assert.deepEqual([days.up.map(({ change }: Json) => change), days.down.map(({ change }: Json) => change)], [best, worst].map((side: Json[]) => side.map(({ value }) => value)))
   assert.deepEqual([days.up.length, days.down.length, days.market, days.counts], [10, 10, 'Qa Prices', 'Closes since Jan 2, 1990, without dividends, in euros'])
-  assert.deepEqual([days.up[0].from, days.up[0].date, markDate(days.up[0])], [best[0].from, best[0].to, 'Mar 1 – 4, 1996'])
+  assert.deepEqual([days.up.slice(0, 2).map(markDate), days.down.slice(0, 2).map(markDate)], [['Mar 17, 2020', 'Mar 1 – 4, 1996'], ['Mar 13 – 16, 2020', 'Nov 11 – 14, 2022']])
   const one = daysOf(null, ({ largestDays }) => { largestDays.best = [{ from: '2008-10-09', to: '2008-10-10', value: 4.1 }, { from: '1933-03-03', to: '1933-03-15', value: 3 }, { from: '2007-12-31', to: '2008-01-02', value: 2 }]; largestDays.since = '1928-01-03' })
   assert.deepEqual(one.up.map(markDate), ['Oct 10, 2008', 'Mar 3 – 15, 1933', 'Dec 31, 2007 – Jan 2, 2008'])
 })
@@ -293,9 +293,9 @@ test('the largest days are drawn as sent, ten of each, with both dates of a step
 test('beside a day is what came out after the price before it, and a day nobody knows of says nothing', () => {
   const steps = ({ largestDays }: Json) => { largestDays.best = [{ from: '2020-03-13', to: '2020-03-16', value: 4 }, { from: '2019-06-03', to: '2019-06-04', value: 3 }, { from: '2021-06-03', to: '2021-06-04', value: 2 }] }
   const of = [{ kind: 'release', from: '2020-01-10', name: 'Qa', called: null, missing: null }, { kind: 'release', from: '2020-06-10', name: 'Qb', called: null, missing: null }, { kind: 'rate_change', from: '2015-01-02', name: 'Qc', called: null, missing: null }]
-  const rows = [event('2020-03-13', 'On the day before'), event('2020-03-14', 'Qa prices'), { ...event('2020-03-16', 'Qa Reserve', 'rate_change'), figure: { text: '1.25%', small: null } }, event('2020-03-16', 'Qa prices'), event('2020-03-16', 'Still due', 'release', true)]
+  const rows = [event('2020-03-13', 'On the day before'), event('2020-03-14', 'Qa prices'), { ...event('2020-03-16', 'Qa Reserve', 'rate_change'), figure: { text: '1.25%', small: null } }, { ...event('2020-03-16', 'Qa jobs'), figure: { text: '4.1%', small: null } }, { ...event('2020-03-16', 'Qa sales'), figure: { text: '9%', small: 'today', late: true } }, event('2020-03-16', 'Still due', 'release', true)]
   const days = daysOf({ ...NO_EVENTS, of, rows }, steps)
-  assert.deepEqual(days.up.map(({ title, quiet }: Json) => [title, quiet ?? false]), [['Qa prices and Qa Reserve 1.25%', false], ['', false], ['None recorded', true]])
+  assert.deepEqual(days.up.map(({ title, quiet }: Json) => [title, quiet ?? false]), [['Qa prices, Qa Reserve rate to 1.25%, Qa jobs 4.1% and Qa sales', false], ['', false], ['None recorded', true]])
   assert.equal(days.known, 'Beside each day, what came out: reports since Jan 10, 2020 and rate changes since Jan 2, 2015.')
   // Where the older ones were not sent, they are not said to be known.
   assert.match(daysOf({ ...NO_EVENTS, of, rows, more: true }, steps).known, /reports since Mar 13, 2020 and rate changes since Mar 13, 2020/)

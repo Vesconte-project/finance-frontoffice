@@ -287,3 +287,18 @@ for (const width of [1440, 1024, 900, 768, 360]) test(`the band is as high from 
   const seen = await page.evaluate(() => (window as unknown as { seen: { top: number; had: string }[] }).seen)
   expect(seen, JSON.stringify(seen)).toHaveLength(1)
 })
+
+test('the calendar has the best and worst days of the market, and each lights its place on the line', async ({ page }) => {
+  await page.goto('/countries/qa-north/calendar')
+  const days = chapter(page, 'days')
+  await expect(days.getByText('Closes since Jan 2, 1990, without dividends, in euros')).toBeVisible()
+  await expect(days.getByText('Largest falls', { exact: true })).toBeVisible()
+  await expect(days.getByRole('listitem').filter({ hasText: 'Mar 1 – 4, 1996' })).toContainText('+2.5%')
+  await expect(days.getByRole('listitem').first()).toContainText('Qa Reserve rate to 0.125%')
+  await days.getByRole('listitem').first().hover()
+  await expect(days.locator('g[data-on]')).toHaveCount(1)
+  await page.goto('/countries/hungary/calendar')
+  await expect(days.locator('[data-being-built]')).toHaveCount(1)
+  await page.goto('/countries/qa-isle/calendar')
+  await expect(days.getByText('No index').first()).toBeVisible()
+})

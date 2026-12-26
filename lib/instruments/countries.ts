@@ -105,7 +105,7 @@ export type MarketDays = BigDays & { market: string; counts: string; unit: Instr
 export type NoMarketDays = { missing: MarketMissing; sources: IndicatorSources }
 export type MarketDaysAnswer = Answer<MarketDays | NoMarketDays | null>
 const NONE_THEN = 'None recorded'
-/** Null where the backend says no such days. An event is of a day when it came after the price before it. */
+/** Null where the backend says no such days. An event is of a day when it came after the price before it, and a figure that is not the one of that day is not said. */
 export function marketDays(market: CountryMarket | null, events: InstrumentEvents | null): MarketDays | NoMarketDays | null {
   if (!market) return null
   const { missing, days, view, follows, context, money, value } = market
@@ -117,7 +117,7 @@ export function marketDays(market: CountryMarket | null, events: InstrumentEvent
     return from ? [{ words, from: from > cut ? from : cut }] : []
   })
   const mark = ({ from, to, value }: DayStep): LineMark => {
-    const out = [...new Set((events?.rows ?? []).filter((one) => !one.due && one.date > from && one.date <= to).map(({ name, figure }) => (figure && 'text' in figure ? `${name} ${figure.text}` : name)))]
+    const out = [...new Set((events?.rows ?? []).filter((one) => !one.due && one.date > from && one.date <= to).map(({ name, kind, figure }) => (figure && 'text' in figure && !figure.late ? `${name}${kind === 'rate_change' ? ' rate to' : ''} ${figure.text}` : name)))]
     const quiet = !out.length && starts.length > 0 && starts.every((one) => to >= one.from)
     return { key: to, date: to, change: value, title: quiet ? NONE_THEN : listed(out), ...(quiet ? { quiet } : {}), ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }
   }
