@@ -787,7 +787,7 @@ test('the list of those above has a bar for each dividend yield, and its foot sa
 
 test('without an answer the companies wait where they did, and one that fails is of their blocks alone', async () => {
   const known = waiting((await curve('qa-land', 'stocks')).html).length
-  for (const slug of ['qa-older', 'qa-area', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 2, slug)
+  for (const slug of ['qa-older', 'qa-unplaced', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 2, slug)
   const failed = textOf((await curve('qa-land', 'stocks', '', { above: FAILED })).html)
   assert.match(failed, /Companies above bonds didn.t load/)
   assert.match(failed, /Dividend yield didn.t load/)

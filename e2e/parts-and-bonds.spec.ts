@@ -151,7 +151,7 @@ for (const [path, before, after] of [['/yields/qa-land/stocks', 'Dividend yield'
 
 test('a list of another reading than the count above it says so, for as long as it is', async ({ page }) => {
   await page.goto('/yields/qa-turned/stocks')
-  const paying = chapter(page, 'paying'), rows = list(page), said = rows.getByRole('status'), WORDS = 'This list and “Companies above bonds” are from two readings, and the figures changed in between.'
+  const paying = chapter(page, 'paying'), rows = list(page), said = rows.getByRole('status'), WORDS = 'This list and “Companies above bonds” are from two readings and can differ.'
   const above = Number(await paying.locator('strong').first().textContent())
   await expect(paying).toContainText(`${above} companies, in US dollars`)
   await expect(said).toHaveCount(0)

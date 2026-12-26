@@ -64,7 +64,7 @@ export function HigherYieldsBlock({ id, ...at }: Place) {
       {({ list, over }) => (
         <CompanyList key={over.line} id={id} name={at.name} page={at.page} first={list} opens={firstAbove(over.line)} beside={{
           title: 'Dividend yield', label: `Companies ${over.value === null ? 'beside' : 'above'} ${at.name}`, none: 'No company with a known dividend yield is above it.',
-          changed: `This list and “${TITLE}” are from two readings, and the figures changed in between.`, note: (drawn) => listedWords(drawn, over.value !== null),
+          changed: `This list and “${TITLE}” are from two readings and can differ.`, note: (drawn) => listedWords(drawn, over.value !== null),
         }} />
       )}
     </Block>

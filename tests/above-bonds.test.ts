@@ -78,7 +78,7 @@ test('too few companies, and bonds without a yield, say why and keep the list', 
 })
 
 test('nobody there, countries that are not known and a backend that has only countries are no answer at all', () => {
-  for (const slug of ['qa-long-none', 'qa-area', 'qa-older']) assert.equal(read(slug), null, slug)
+  for (const slug of ['qa-long-none', 'qa-unplaced', 'qa-older']) assert.equal(read(slug), null, slug)
 })
 
 test('an answer that does not add up is refused', () => {

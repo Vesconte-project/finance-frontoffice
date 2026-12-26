@@ -10,7 +10,7 @@
  * - `yields:qa-partial`   its first chapter comes, and nothing of its curve
  * - `yields:qa-slow`      a curve that comes after the band
  * - `yields:qa-tardy`     the same land, whose related bonds come long after its first chapter (instrument-yield-gaps.mjs)
- * - `yields:euro-area`, `yields:qa-under`, `yields:qa-few`, `-old`, `-area`, `-long`, `-long-few`, `-long-none`, `-long-down`, `-long-over`   for the companies beside them (instrument-market-companies.mjs)
+ * - `yields:euro-area`, `yields:qa-under`, `yields:qa-few`, `-old`, `-unplaced`, `-long`, `-long-few`, `-long-none`, `-long-down`, `-long-over`   for the companies beside them (instrument-market-companies.mjs)
  * - `yields:qa-limit`     every read is over the reader's limit
  * - `central-bank:qa-reserve`  many moves, rounds of cuts and rises, readings beside the rate, and what world shares did in the rounds since their index starts
  * - `central-bank:qa-union`    the rate that became the main one on a day, on a backend that has no shares beside its rounds
@@ -47,7 +47,7 @@ CURVES['yields:united-states'] = { ...CURVES['yields:qa-land'], name: 'Qa States
 /** Beside the companies of its countries (instrument-market-companies.mjs): the euro area by its real address, a yield under zero, and each way there can be none. */
 CURVES['yields:euro-area'] = { ...CURVES['yields:qa-coast'], name: 'Qa Euro government bond yields' }
 CURVES['yields:qa-under'] = { ...CURVES['yields:qa-coast'], name: 'Qa Under government bond yields', base: -0.9 }
-for (const [key, name] of [['qa-few', 'Qa Few'], ['qa-old', 'Qa Old'], ['qa-turned', 'Qa Turned'], ['qa-area', 'Qa Area'], ['qa-long', 'Qa Long'], ['qa-long-few', 'Qa Long Few'], ['qa-long-none', 'Qa Long None'], ['qa-long-down', 'Qa Long Down'], ['qa-long-over', 'Qa Long Over']]) CURVES[`yields:${key}`] = { ...CURVES[key.endsWith('few') ? 'yields:qa-coast' : 'yields:qa-land'], name: `${name} government bond yields` }
+for (const [key, name] of [['qa-few', 'Qa Few'], ['qa-old', 'Qa Old'], ['qa-turned', 'Qa Turned'], ['qa-unplaced', 'Qa Unplaced'], ['qa-long', 'Qa Long'], ['qa-long-few', 'Qa Long Few'], ['qa-long-none', 'Qa Long None'], ['qa-long-down', 'Qa Long Down'], ['qa-long-over', 'Qa Long Over']]) CURVES[`yields:${key}`] = { ...CURVES[key.endsWith('few') ? 'yields:qa-coast' : 'yields:qa-land'], name: `${name} government bond yields` }
 CURVES['yields:qa-slow'] = { ...CURVES['yields:qa-coast'], name: 'Qa Slow government bond yields' }
 CURVES['yields:qa-tardy'] = { ...CURVES['yields:qa-land'], name: 'Qa Tardy government bond yields' }
 /** The title of one line: what it is or whose bonds, the maturity, how it counts a year. */

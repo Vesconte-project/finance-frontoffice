@@ -18,7 +18,7 @@ import { yieldOn } from './instrument-rates.mjs'
  * - `yields:qa-land`, `yields:euro-area`, `yields:qa-under`   260, the last beside a yield under zero
  * - `yields:united-states`   5,700
  * - `yields:qa-turned`   the same 260 at first, and another copy with fewer of them for every page of the list
- * - `yields:qa-few`, `yields:qa-old`, `yields:qa-area`   three companies; bonds without a yield of the last week; bonds of nobody knows which countries
+ * - `yields:qa-few`, `yields:qa-old`, `yields:qa-unplaced`   three companies; bonds without a yield of the last week; bonds of nobody knows which countries
  * - `yields:qa-long`, `-long-few`, `-long-none`, `-long-down`, `-long-over`   5,700, three, none, a failure and the reader's limit, two seconds late
  * - `yields:qa-partial`      a failure
  * - `yields:qa-older`        a backend that has companies of countries alone; every other one has no such answer
@@ -120,7 +120,7 @@ function besideBonds(slug, query) {
   if (slug === 'qa-partial' || slug === 'qa-long-down') return { status: 500, body: { detail: 'fixture failure' }, delayMs: late }
   if (slug === 'qa-long-over') return { ...LIMIT, delayMs: late }
   if (slug === 'qa-older') return nothing('not_of_this_kind')
-  if (slug === 'qa-area') return nothing('not_here')
+  if (slug === 'qa-unplaced') return nothing('not_here')
   if (!BESIDE[slug]) return NONE
   if (query.get('set') === 'listed' || (query.has('over') && !LINES.includes(query.get('over')))) return { status: 422, body: { detail: 'No such question here.' } }
   if (slug === 'qa-turned' && query.has('set')) return { status: 200, body: { ...besideOf(id, 'Qa Bonds', NORTH.filter((_, index) => index % 12 !== 7), query), version: 'copy-2' } }
