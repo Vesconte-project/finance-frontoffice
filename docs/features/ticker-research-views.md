@@ -18,7 +18,7 @@ Status: Phase 2 first vertical slice implemented for visual review.
   - **How the business works:** the reported description, with the company facts and identifiers beside it. The last fact is a link to the company's own investor page, for companies in `lib/investor-pages.json`. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
   - **What it depends on:** what the last annual report names as a country, a currency or a company, by share of all sales,
     of operating profit and of debt (`/v1/instruments/{id}/dependencies`). What has no figures says which of these it is:
-    not disclosed, could not be read, or split by the company's own segments, regions or loans. Suppliers, energy and
+    none found, could not be read, or split by the company's own categories. Suppliers, energy and
     customers stay Being built, and so does the whole chapter while the backend has no such answer.
 - **Funds** have three chapters: What the fund holds (description, holdings, fund facts), Sector exposure, and Distributions and risk.
 

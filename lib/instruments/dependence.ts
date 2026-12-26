@@ -62,9 +62,8 @@ const ENOUGH = 5
 export const isShown = (came: ForeignCompanies | null): came is ForeignCompanies => came !== null && came.rows.length >= ENOUGH
 
 export const MEASURES: Readonly<Record<MeasureKey, string>> = { sales: 'Sales', operating_profit: 'Operating profit', debt: 'Debt' }
-/** What a measure without figures says in their place. The last one is disclosed, by parts that have no page: the parts of a debt are its loans. */
-export const withoutWords = (key: MeasureKey, state: Exclude<MeasureState, 'stated'>) => (
-  state === 'stated_otherwise' ? (key === 'debt' ? 'By its own loans and notes' : 'By its own segments or regions') : state === 'not_usable' ? 'Could not be read' : 'Not disclosed')
+/** What a measure without figures says in their place. The backend looks under the usual names of a measure, so none found is not none disclosed; and the parts of a split without a page can be anything: segments, regions, products, loans. */
+export const WITHOUT: Readonly<Record<Exclude<MeasureState, 'stated'>, string>> = { stated_otherwise: 'By its own categories', not_usable: 'Could not be read', not_disclosed: 'None found' }
 export const NO_SHARE = { reason: 'No share', detail: 'The report gives no total in the same currency.' } as const
 
 const moneyOf = ({ value, unit }: DependenceAmount) => formatInstrumentValue(value, { kind: 'money-compact', currency: unit })
@@ -83,16 +82,6 @@ export function amountWords(amounts: readonly DependenceAmount[]): string {
 }
 
 export const reportWords = ({ period }: AnnualReport) => `Year to ${formatInstrumentDate(period)}`
-/** The year most of the reports are of, which is said once for all of them. */
-export function commonYear(rows: readonly ForeignCompany[]): string {
-  const years = new Map<string, number>()
-  for (const { report } of rows) { const year = report.period.slice(0, 4); years.set(year, (years.get(year) ?? 0) + 1) }
-  return [...years].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? ''
-}
-export const yearIfOther = (report: AnnualReport, common: string) => (report.period.startsWith(common) ? null : reportWords(report))
-
-/** "in China", "in the United States". */
-export const inCountry = (name: string) => `in ${/^(United |Netherlands|Philippines|Bahamas|Gambia|Maldives|Seychelles|Comoros)|(Republic|Islands|Emirates)$/.test(name) ? 'the ' : ''}${name}`
 export const sectorsOf = (rows: readonly ForeignCompany[]) => [...new Set(rows.flatMap(({ sector }) => sector ?? []))].sort()
 
 const many = (count: number, one: string, more: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : more}`
@@ -104,7 +93,6 @@ export function foreignNotes({ rows, elsewhere, more, homeless, reports, unusabl
     'Each company decides which country a sale counts in.',
     ...(more ? [`${rows.length} of ${elsewhere.toLocaleString('en-US')} companies are listed.`] : []),
     ...(homeless ? [`${many(homeless, 'more company with sales there has', 'more companies with sales there have')} no known home country.`] : []),
-    `Years ending in ${commonYear(rows)}, unless another is given.`,
   ]
 }
 

@@ -9,6 +9,7 @@
  * - `country:hungary`     no report was read yet
  * - `country:vietnam`     many, five seconds late
  * - `country:egypt`, `country:romania`   does not answer; the reader's limit
+ * - `country:qa-place-2`, `country:qa-place-3`   no such answer, and no answer, two seconds late
  * - every other country   a backend without the answer
  *
  * What a company depends on, `/v1/instruments/{id}/dependencies`:
@@ -19,6 +20,7 @@
  * - `QAHIST`   no report at all
  * - `QAGX`     sales, five seconds late, and a newer report that was refused
  * - `QAFAIL`, `QANEW`   does not answer; the reader's limit
+ * - `QAPART`, `QA30`   no such answer, and no answer, two seconds late
  * - every other company   a backend without the answer
  */
 
@@ -26,7 +28,8 @@ const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const NONE = { status: 404, body: { detail: 'Instrument not found' } }
 const LIMIT = { status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }
 const DOWN = { status: 500, body: { detail: 'fixture failure' } }
-const LATE_MS = 5000
+const LATE_MS = 5000, SOON_MS = 2000
+const LATE_NONE = { ...NONE, delayMs: SOON_MS }, LATE_DOWN = { ...DOWN, delayMs: SOON_MS }
 const filed = (at) => `https://www.sec.gov/Archives/edgar/data/qa/${at}.htm`
 const amount = (value, share, more = {}) => ({ value, unit: 'USD', amountIs: null, statedAmounts: 1, knownBy: 'label', axis: 'country', words: 'QA', total: share === null ? null : Math.round(value / share), share, note: null, ...more })
 const report = (id, periodEnd = '2025-12-31', filedOn = '2026-02-20', form = '10-K') => ({ form, periodEnd, filedOn, documentUrl: filed(id) })
@@ -75,6 +78,8 @@ const FIRST_DAY = '2009-07-29', TODAY = '2026-12-25'
 function companies(slug, query) {
   if (slug === 'egypt') return DOWN
   if (slug === 'romania') return LIMIT
+  if (slug === 'qa-place-2') return LATE_NONE
+  if (slug === 'qa-place-3') return LATE_DOWN
   if (!COUNTRIES[slug]) return NONE
   const [name, all, homes] = COUNTRIES[slug], on = query.get('known_on'), head = { instrument: { id: `country:${slug}`, kind: 'country', name }, knownFrom: all ? FIRST_DAY : null, knownOn: on }
   if (query.get('home') !== 'elsewhere') return { status: 422, body: { detail: 'The page asks for those based elsewhere.' } }
@@ -113,7 +118,7 @@ const DEPENDENCIES = {
   QAF: unread('QAF', 'Qa Foreign Filer plc', { ...REFUSED, form: '20-F' }),
   QAHIST: unread('QAHIST', 'Qa Full Price History Inc.', null),
   QAGX: said('QAGX', 'Qa Growth Edge Cases plc', [measure('sales', 'stated', [tie('country:qa-north', 'Qa North', [amount(1_200_000_000, 0.31)])]), measure('operating_profit', 'not_disclosed'), measure('debt', 'not_disclosed')], { refusedReport: REFUSED, delayMs: LATE_MS }),
-  QAFAIL: DOWN, QANEW: LIMIT,
+  QAFAIL: DOWN, QANEW: LIMIT, QAPART: LATE_NONE, QA30: LATE_DOWN,
 }
 
 /** What the backend answers on one of them, or null for an address that is not here. */

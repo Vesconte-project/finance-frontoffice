@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { amountParts, amountWords, foreignNotes, inCountry, isShown, reportWords, sectorsOf, yearIfOther, type ForeignCompanies, type ForeignCompany } from '../lib/instruments/dependence'
+import { amountParts, amountWords, foreignNotes, isShown, measureNotes, sectorsOf, type ForeignCompanies, type ForeignCompany } from '../lib/instruments/dependence'
+import { formatInstrumentValue } from '../lib/instruments/format'
 import { readDependencies, readForeignCompanies } from '../lib/instruments/dependence-reader'
 import { companyDependencies, foreignCompanies } from '../lib/instruments/dependence-source'
 // The answers of the stub backend.
@@ -51,7 +52,7 @@ test('the notes say whose reports they are, once, and only what is so', () => {
   const all = companies(NORTH), notes = foreignNotes(all)
   assert.deepEqual(notes, [
     'From 560 annual reports of companies on this site that file accounts in the US.', 'In 4 of them, sales by country could not be read.',
-    'Each company decides which country a sale counts in.', '3 more companies with sales there have no known home country.', 'Years ending in 2025, unless another is given.',
+    'Each company decides which country a sale counts in.', '3 more companies with sales there have no known home country.',
   ])
   const few = companies('country:qa-south', (body) => { body.reports = { ...body.reports, read: 1, refusedFigures: [] } })
   assert.deepEqual(foreignNotes(few).slice(0, 2), ['From 1 annual report of companies on this site that file accounts in the US.', 'Each company decides which country a sale counts in.'])
@@ -61,14 +62,17 @@ test('the notes say whose reports they are, once, and only what is so', () => {
   assert.ok(foreignNotes(companies(NORTH, (body) => { body.measures[0].homes.notKnown = 1 })!).includes('1 more company with sales there has no known home country.'))
 })
 
-test('a country is named as it is in a sentence', () => {
-  assert.deepEqual(['China', 'United States', 'Netherlands', 'Czech Republic', 'Cayman Islands', 'Ireland'].map(inCountry), ['in China', 'in the United States', 'in the Netherlands', 'in the Czech Republic', 'in the Cayman Islands', 'in Ireland'])
+test('a share too small to round is still some', () => {
+  const [row] = companies(NORTH, (body) => { body.measures[0].companies = [first(body)]; first(body).amounts[0].share = 0.0000003 }).rows
+  assert.ok(row.share! > 0)
+  assert.equal(formatInstrumentValue(row.share!, { kind: 'percent', part: true }), '<0.1%')
 })
 
-test('a year is said where it is not the common one', () => {
-  const { rows } = companies(NORTH), year = '2025'
-  assert.deepEqual([yearIfOther(rows[0].report, year), yearIfOther(rows[1].report, year), yearIfOther(rows[4].report, year)], [null, null, 'Year to Aug 2024'])
-  assert.equal(reportWords(rows[1].report), 'Year to Sep 2025')
+test('what is not listed is said, for a measure of one company too', () => {
+  const [sales] = depends('QAQ', (body) => { body.measures[0].more = true })!.measures
+  assert.equal(sales.more, true)
+  assert.ok(measureNotes(sales, 'USD').includes('Only the largest are listed.'))
+  assert.ok(!measureNotes(depends('QAQ')!.measures[0], 'USD').includes('Only the largest are listed.'))
 })
 
 test('the block needs five foreign companies, and an answer about them', () => {
@@ -132,7 +136,10 @@ test('each way of having nothing is its own', () => {
   assert.deepEqual([refused.report, refused.later, refused.measures], [null, { filed: '2026-03-03', form: '20-F', href: 'https://www.sec.gov/Archives/edgar/data/qa/refused.htm' }, []])
   assert.deepEqual([never.report, never.later], [null, null])
   assert.deepEqual([depends('QAQ')!.currency, never.currency], ['USD', null])
-  assert.equal(depends('QAHIST', (body) => { body.missing = 'not_of_this_kind' }), null)
+  // It comes with the kind that it is.
+  for (const kind of ['fund', 'country']) assert.equal(depends('QAHIST', (body) => { body.missing = 'not_of_this_kind'; body.instrument.kind = kind }), null)
+  assert.equal(readForeignCompanies({ instrument: { id: NORTH, kind: 'index', name: 'Qa' }, missing: 'not_of_this_kind', reports: null, measures: [] }, NORTH), null)
+  assert.throws(() => depends('QAQ', (body) => { body.instrument.kind = 'fund' }), AnswerError)
   assert.equal(depends('QAQ')!.measures[0].unusable, true)
   assert.equal(depends('QAL')!.measures[2].unusable, false)
 })

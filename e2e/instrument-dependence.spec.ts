@@ -5,19 +5,10 @@ import { streamed } from './fixtures/streaming'
 
 const COUNTRY = (slug: string) => `/countries/${slug}/companies`, COMPANY = (ticker: string) => `/stocks/${ticker}/business`
 const block = (page: Page, id: 'outside' | 'depends-on') => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
-const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved)
 async function open(page: Page, path: string) {
   await page.goto(path)
   await streamed(page)
 }
-async function watched(page: Page) {
-  await page.addInitScript(() => {
-    const kept = window as unknown as { moved: number }
-    kept.moved = 0
-    new PerformanceObserver((entries) => { for (const entry of entries.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
-  })
-}
-
 for (const width of [1440, 768, 360, 320]) for (const colorScheme of width === 1440 || width === 360 ? ['light', 'dark'] as const : ['light'] as const) {
   test(`both blocks fit their page, and nothing in them is cut, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -48,18 +39,16 @@ for (const width of [1440, 360]) test(`a note is read with its row, and a row op
   await expect(block(page, 'depends-on').getByRole('link', { name: /Qa North.*Includes Qa Harbour and Qa Strait.*15\.5%/ })).toHaveAttribute('href', '/countries/qa-north')
 })
 
-test('a sector is chosen by the keyboard, for the picture and the list together', async ({ page }) => {
+test('a sector is chosen by the keyboard, and a bar is as long in each', async ({ page }) => {
   await open(page, COUNTRY('qa-north'))
-  const chapter = block(page, 'outside'), bars = chapter.getByRole('list', { name: 'Share of sales made in Qa North' }).getByRole('listitem'), sector = chapter.getByRole('combobox', { name: /^Sector/ })
-  await expect(bars).toHaveCount(7)
-  const full = await bars.first().locator('i').evaluate((bar) => bar.getBoundingClientRect().width)
+  const chapter = block(page, 'outside'), rows = chapter.getByRole('table', { name: 'Foreign companies' }).getByRole('row'), bars = rows.locator('[data-bar] i'), sector = chapter.getByRole('combobox', { name: /^Sector/ })
+  const full = await bars.first().evaluate((bar) => bar.getBoundingClientRect().width)
   await sector.focus()
   await expect(sector).toBeFocused()
   await sector.selectOption('Basic Materials')
-  await expect(bars.first()).toContainText('Qa Iron Ore plc')
+  await expect(rows.nth(1)).toContainText('Qa Iron Ore plc')
   // The scale stays that of all of them.
-  expect(await bars.first().locator('i').evaluate((bar) => bar.getBoundingClientRect().width) / full).toBeCloseTo(0.302 / 0.623, 1)
-  await expect(chapter.getByRole('table', { name: 'Foreign companies' }).getByRole('row').nth(1)).toContainText('Qa Iron Ore plc')
+  expect(await bars.first().evaluate((bar) => bar.getBoundingClientRect().width) / full).toBeCloseTo(0.302 / 0.623, 1)
   await sector.selectOption('All')
   await chapter.getByRole('button', { name: 'Show all 184' }).focus()
   await page.keyboard.press('Enter')
@@ -69,27 +58,54 @@ test('a sector is chosen by the keyboard, for the picture and the list together'
   await expect(chapter.getByRole('row').last()).toContainText('Qa Seeds')
 })
 
-for (const width of [1440, 768, 360]) test(`answers that come five seconds late move nothing, ${width} wide`, async ({ page }) => {
+/** Where something of the page is on the screen. */
+const topOf = (page: Page, selector: string) => page.locator(selector).filter({ visible: true }).first().evaluate((node) => Math.round(node.getBoundingClientRect().top))
+const footOf = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true }).evaluate((node) => Math.round(node.getBoundingClientRect().bottom + window.scrollY))
+/** Until the page's own header has folded and nothing moves by itself. */
+async function still(page: Page, selector: string) {
+  await page.evaluate(() => document.fonts.ready)
+  let last = -1
+  await expect.poll(async () => { const was = last; last = await topOf(page, selector); return last === was }, { intervals: [300] }).toBe(true)
+}
+const placeOf = (id: string) => `[data-research-chapter="${id}"]`
+
+for (const width of [1440, 768, 360]) test(`a late answer without figures leaves the page as tall as today, ${width} wide`, async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width, height: 900 })
-  for (const [path, id, came] of [[COUNTRY('vietnam'), 'outside', 'Show all 60'], [COMPANY('QAGX'), 'depends-on', 'Newer report']] as const) {
-    await watched(page)
+  for (const [today, none, failed, id] of [[COUNTRY('qa-place-1'), COUNTRY('qa-place-2'), COUNTRY('qa-place-3'), 'outside'], [COMPANY('QAM'), COMPANY('QAPART'), COMPANY('QA30'), 'depends-on']] as const) {
+    await open(page, today)
+    await still(page, placeOf(id))
+    const tall = async () => (await footOf(page, id)) - (await topOf(page, placeOf(id))) - await page.evaluate(() => window.scrollY)
+    const before = await tall()
+    for (const [path, says] of [[none, 'Being built'], [failed, /didn’t load/]] as const) {
+      await page.goto(path, { waitUntil: 'commit' })
+      await expect(block(page, id).locator('[aria-busy="true"]')).toBeVisible()
+      await still(page, placeOf(id))
+      expect(Math.abs(await tall() - before), `${path} on its way`).toBeLessThanOrEqual(1)
+      await expect(block(page, id).locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 })
+      await expect(block(page, id).getByText(says).filter({ visible: true }).first()).toBeVisible()
+      expect(Math.abs(await tall() - before), `${path} come`).toBeLessThanOrEqual(1)
+    }
+  }
+})
+
+// Late figures take more room than the place that waited: under what is above, and the browser holds what is below.
+for (const width of [1440, 768, 360]) test(`late figures move nothing of what is being read, ${width} wide`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width, height: 900 })
+  for (const [path, id, came, reads] of [
+    [COUNTRY('vietnam'), 'outside', 'Show all 60', placeOf('earned')], [COUNTRY('vietnam'), 'outside', 'Show all 60', placeOf('list')], [COMPANY('QAGX'), 'depends-on', 'Newer report', placeOf('how-it-works')],
+  ] as const) {
     await page.goto(path, { waitUntil: 'commit' })
-    const waits = block(page, id).locator('[aria-busy="true"]')
-    await expect(waits).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    const foot = () => page.evaluate((chapter) => { const box = document.querySelector(`[data-research-chapter="${chapter}"]`)!.getBoundingClientRect(); return Math.round(box.bottom + window.scrollY) }, id)
-    // Read on under it, where a move would be seen. The page's own header folds on the way there.
-    await page.evaluate((y) => window.scrollTo(0, y - 450), await foot())
-    let last = -1
-    await expect.poll(async () => { const was = last; last = await foot(); return last === was }, { intervals: [300] }).toBe(true)
-    const before = await foot()
-    await page.evaluate(() => { (window as unknown as { moved: number }).moved = 0 })
-    await expect(waits).toBeVisible()
+    await expect(block(page, id).locator('[aria-busy="true"]')).toBeVisible()
+    await page.evaluate((selector) => { const node = [...document.querySelectorAll(selector)].find((one) => one.getClientRects().length)!; window.scrollBy(0, node.getBoundingClientRect().top - 200) }, reads)
+    await still(page, reads)
+    const before = await topOf(page, reads), foot = await footOf(page, id)
+    await expect(block(page, id).locator('[aria-busy="true"]')).toBeVisible()
     await expect(block(page, id).getByText(came)).toBeAttached({ timeout: 15_000 })
     await streamed(page)
-    expect(Math.abs(await foot() - before), `${path} grew`).toBeLessThanOrEqual(1)
-    expect(await moved(page), `${path} moved`).toBeLessThan(0.01)
+    expect(Math.abs(await topOf(page, reads) - before), `${path}, reading ${reads}`).toBeLessThanOrEqual(1)
+    expect(await footOf(page, id), `${path} has more to show`).toBeGreaterThan(foot)
   }
 })
 

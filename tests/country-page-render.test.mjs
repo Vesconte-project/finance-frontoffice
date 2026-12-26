@@ -523,19 +523,21 @@ test('a list with nothing but what is to come has no column for figures', async 
 test('foreign companies have their place on the tab, by their share, and wait where there are too few', async () => {
   const { html } = await country('qa-north', '', {}, 'companies'), text = textOf(html), waits = waiting(html)
   assert.deepEqual(headings(html).slice(0, 5), ['Market by company', 'Sales by region', 'Foreign companies', 'Concentration', 'Ownership'])
-  assert.match(text, /Share of sales made in Qa North/)
+  assert.match(text, /Share of sales made in the country/)
   assert.match(text, /Qa Phones Inc\. ?Includes Qa Harbour and Qa Strait.*15\.5%.*\$64\.38B/)
   const few = await country('qa-isle', '', { foreign: ready(null) }, 'companies')
   assert.equal(waiting(few.html).length, waits.length + 1)
   assert.match(textOf(few.html), /Companies based elsewhere that sell the most in this country\./)
-  const late = await country('qa-north', '', { foreign: (...one) => Object.assign(foreign(...one), { late: true }) }, 'companies')
-  assert.deepEqual([html.includes('data-kept'), late.html.includes('data-kept')], [false, true])
+  // Late or not, only figures take more than the place of today.
+  const late = (answer) => country('qa-north', '', { foreign: (...one) => Object.assign(typeof answer === 'function' ? answer(...one) : Promise.resolve(answer), { settled: (typeof answer === 'function' ? answer(...one) : answer).settled, late: true }) }, 'companies')
+  assert.equal(waiting((await late(foreign)).html).length, waits.length)
+  assert.equal(waiting((await late(ready(null))).html).length, waits.length + 1)
   assert.match(textOf((await country('qa-north', '', { foreign: FAILED }, 'companies')).html), /Foreign companies didn’t load/)
 })
 
 test('a past day has the foreign companies of then, and says the day', async () => {
   const { html } = await country('qa-north', 'known=2015-06-30', {}, 'companies'), text = textOf(html)
   assert.match(text, /as of Jun 30, 2015/)
-  assert.match(text, /Years ending in 2014/)
-  assert.match(textOf((await country('qa-north', 'known=2010-06-30', {}, 'companies')).html), /No foreign company had named Qa North in its sales by then\./)
+  assert.match(text, /Year to Dec 2014/)
+  assert.match(textOf((await country('qa-north', 'known=2010-06-30', {}, 'companies')).html), /No foreign company had named the country in its sales by then\./)
 })

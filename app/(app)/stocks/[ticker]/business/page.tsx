@@ -10,11 +10,12 @@ export const metadata = { title: 'Business' }
 export default async function BusinessPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[] }> }) {
   const { ticker: rawTicker } = await params
   const ticker = rawTicker.toUpperCase()
+  // Asked at once with the rest. A fund's is not drawn.
+  const depends = companyDependencies(ticker)
   // `?currency=`: amounts in that currency, converted by the backend at each value's date (founder, 2026-11-05).
   const displayCurrency = await resolveDisplayCurrency((await searchParams).currency).catch(() => null)
   const data = await getStockResearchData(ticker, displayCurrency).catch(() => null)
   if (!data) return <ResearchFailed ticker={ticker} />
   if (data.kind === 'fund') return <StockBusinessResearch data={data} />
-  const answer = companyDependencies(ticker)
-  return <StockBusinessResearch data={data} dependsOn={{ answer, here: await inHand(answer) }} />
+  return <StockBusinessResearch data={data} dependsOn={{ answer: depends, here: await inHand(depends) }} />
 }

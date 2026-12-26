@@ -12,7 +12,13 @@ import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies
 /* What companies say they depend on, drawn: the list of a country's foreign companies, and one company's own block. */
 
 const packages = createRequire(import.meta.url), loaded = new Map()
+/** What the page of a company asks, set by its test. */
+const ASKED = {}
 const STANDINS = {
+  '@/lib/instruments/dependence-source': { companyDependencies: (ticker) => ASKED.depends(ticker) },
+  '@/lib/instruments/events-source': { inHand: (answer) => answer },
+  '@/lib/stock-research': { getStockResearchData: (ticker) => ASKED.research(ticker) },
+  '@/lib/display-currency-server': { resolveDisplayCurrency: async () => null },
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
@@ -45,16 +51,15 @@ const between = (html, start, end) => { const from = html.indexOf(start); assert
 const rowsOf = (html) => [...between(html, '<tbody', '</tbody>').matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) => row)
 const bars = (html) => [...html.matchAll(/<li class="item"[^>]*>(.*?)<\/li>/g)].map(([, row]) => row)
 
-test('the picture is the seven largest shares, and only shares have a bar', () => {
-  const html = foreign('country:qa-north'), drawn = bars(html)
-  assert.equal(drawn.length, 7)
-  assert.ok(drawn.every((row) => row.includes('class="bar"')))
-  assert.match(textOf(drawn[0]), /^Qa Casino Resorts Corp\. US · Consumer Cyclical · Includes Qa Harbour, a special region 62\.3%$/)
-  assert.match(textOf(drawn[4]), /Year to Aug 2024/)
-  assert.doesNotMatch(textOf(drawn[1]), /Year to/, 'the common year is said once')
+test('one list: each share has its bar in its row, all on one scale, and a row without one has none', () => {
+  const html = foreign('country:qa-north'), rows = rowsOf(html), widths = rows.map((row) => row.match(/data-bar="" aria-hidden="true"><i style="width:([\d.]+)%"/)?.[1])
+  assert.equal(bars(html).length, 0, 'no second list')
+  assert.equal(Number(widths[0]), 100)
+  assert.ok(Math.abs(Number(widths[5]) - (30.2 / 62.3) * 100) < 0.01)
+  assert.deepEqual(widths.slice(-6), Array(6).fill(undefined))
+  assert.equal(html.split('Includes Qa Harbour, a special region').length, 2, 'a note is written once')
   const none = foreign('country:qa-south', (body) => { for (const { amounts: [one] } of body.measures[0].companies) one.share = null; body.measures[0].companies.sort((a, b) => a.company.name.localeCompare(b.company.name)) })
-  assert.equal(bars(none).length, 0)
-  assert.equal(rowsOf(none).length, 6)
+  assert.ok(rowsOf(none).length === 6 && !none.includes('data-bar'))
 })
 
 test('every row of the list has its own amount, its note, and its document', () => {
@@ -73,7 +78,7 @@ test('a company without a share is last, by name, and says so where the share wo
   const html = foreign('country:qa-north'), last = rowsOf(html).slice(-6)
   for (const row of last) assert.match(row, /data-reason="No share"/)
   assert.deepEqual(last.map((row) => /Qa [A-Z]\w+/.exec(textOf(row))[0]), ['Qa Agricultural', 'Qa Brewers', 'Qa Ferries', 'Qa Glass', 'Qa Rail', 'Qa Seeds'])
-  assert.doesNotMatch(between(html, '<thead', '</thead>').match(/<th[^>]*>(?:(?!<\/th>).)*Sales in Qa North/)[0], /<button/, 'amounts in several units have no order')
+  assert.doesNotMatch(between(html, '<thead', '</thead>').match(/<th[^>]*>(?:(?!<\/th>).)*Sales in the country/)[0], /<button/, 'amounts in several units have no order')
 })
 
 test('whose reports they are is said once', () => {
@@ -91,31 +96,32 @@ test('a company has a bar for each share, on all of its sales', () => {
   assert.match(textOf(rows[3]), /€910M No share$/)
   assert.ok(!rows[3].includes('class="bar"'))
   assert.match(textOf(html), /The company decides which country a sale counts in\. Some of its figures could not be read\./)
-  assert.match(textOf(html), /Year to Sep 2025 ↗ , 10-K of Qa Fifteen Years of Quarters Inc\. \(opens in a new tab\) Split of operating profit By its own segments or regions Split of debt Not disclosed/)
+  assert.match(textOf(html), /Year to Sep 2025 ↗ , 10-K of Qa Fifteen Years of Quarters Inc\. \(opens in a new tab\) Split of operating profit By its own categories Split of debt None found/)
 })
 
 test('a debt is said in the unit it is carried in, not in its currency', () => {
   const [euro, , peso] = bars(depends('QAL')).map(textOf)
   assert.equal(euro, 'Euro Carried at $15.47B, also given as €500M at face value, largest of 3 amounts 35.2%')
   assert.match(peso, /^Qa peso .*750M.* at face value No share$/)
-  assert.match(textOf(depends('QAL')), /Split of sales Could not be read Split of operating profit Not disclosed/)
+  assert.match(textOf(depends('QAL')), /Split of sales Could not be read Split of operating profit None found/)
 })
 
-test('a debt in the currency of the report itself is no dependence, and is never said to be undisclosed', () => {
+test('a debt in the currency of the report itself is no dependence, and a split of it is said to be one', () => {
   assert.match(textOf(depends('QAL')), /Debt owed in USD, the currency of its report, is not listed\./)
   assert.doesNotMatch(textOf(depends('QAL', (body) => { body.report.reportingCurrency = null })), /is not listed/)
   const own = textOf(depends('QAS', (body) => { body.measures[2].state = 'stated_otherwise' }))
-  assert.match(own, /Split of debt By its own loans and notes/)
-  assert.match(textOf(depends('QAS', (body) => { body.measures[0].state = 'stated_otherwise' })), /Split of sales By its own segments or regions/)
+  assert.match(own, /Split of debt By its own categories/)
+  assert.match(textOf(depends('QAS', (body) => { body.measures[0].state = 'stated_otherwise' })), /Split of sales By its own categories/)
 })
 
 test('a report that says nothing, one that was refused and one nobody read are three things', () => {
   const silent = textOf(depends('QAS')), refused = depends('QAF'), never = textOf(depends('QAHIST'))
-  assert.match(silent, /Report Year to Sep 2025.*Split of sales Not disclosed Split of operating profit Not disclosed Split of debt Not disclosed/)
+  assert.match(silent, /Report Year to Sep 2025.*Split of sales None found Split of operating profit None found Split of debt None found/)
   assert.match(textOf(refused), /Annual report Last report Could not be read Filed Mar 3, 2026/)
   assert.ok(refused.includes('https://www.sec.gov/Archives/edgar/data/qa/refused.htm'))
   assert.match(never, /Annual report Report Not read Being built/)
-  assert.doesNotMatch(never, /disclosed|Could not/)
+  assert.doesNotMatch(never, /None found|Could not/)
+  assert.doesNotMatch(silent, /disclosed/, 'what was looked for under the usual names and not found may be there')
   assert.match(textOf(depends('QAGX')), /Newer report Could not be read Filed Mar 3, 2026/)
 })
 
@@ -129,4 +135,30 @@ test('without an answer each block is what it is today, and a failure offers to 
   assert.match(textOf(company({ state: 'failed' })), /What it depends on didn’t load.*(Try again|Retry|Reload)/i)
   const none = renderToStaticMarkup(React.createElement(Foreign, { name: 'Qa', page: '/x', foreign: null, here: { state: 'ready', data: null }, waiting: WAITING }))
   assert.equal(textOf(none), 'The whole block waits.')
+})
+
+test('until figures come, and when they do not, a block is laid out over the place that waits', () => {
+  const late = Promise.resolve(), place = (html) => assert.match(html, /<div class="root"><div class="place" aria-hidden="true"><p>The whole block waits\.<\/p><\/div><section/)
+  late.settled = { state: 'failed' }
+  place(renderToStaticMarkup(React.createElement(Foreign, { name: 'Qa', page: '/x', foreign: late, here: null, waiting: WAITING })))
+  place(renderToStaticMarkup(React.createElement(DependsOn, { ticker: 'QAX', name: 'Qa', answer: late, here: null, waiting: WAITING })))
+  assert.ok(!depends('QAQ').includes('class="place"') && !foreign('country:qa-north').includes('class="place"'))
+})
+
+/* ---- The page of a company asks ---- */
+
+test('a company page asks at once for what the company depends on, and a fund draws none of it', async () => {
+  const steps = [], answer = Promise.resolve({ state: 'ready', data: null })
+  const { default: Page } = load('app/(app)/stocks/[ticker]/business/page.tsx')
+  for (const [kind, has] of [['company', true], ['fund', false]]) {
+    steps.length = 0
+    Object.assign(ASKED, {
+      depends: (ticker) => { steps.push(`depends ${ticker}`); return answer },
+      research: async () => { steps.push('research'); await 0; steps.push('research came'); return { kind } },
+    })
+    const element = await Page({ params: Promise.resolve({ ticker: 'qaq' }), searchParams: Promise.resolve({}) })
+    assert.deepEqual(steps, ['depends QAQ', 'research', 'research came'], kind)
+    assert.equal(element.props.data.kind, kind)
+    assert.equal(element.props.dependsOn?.answer, has ? answer : undefined, kind)
+  }
 })

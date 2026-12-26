@@ -24,6 +24,8 @@ const reportOf: Read<AnnualReport> = (value, where) => {
   return { form: words(raw.form, `${where}.form`), period: day(raw.periodEnd, `${where}.periodEnd`).slice(0, 7), filed: day(raw.filedOn, `${where}.filedOn`), href: document(raw.documentUrl, `${where}.documentUrl`) }
 }
 
+/** One too small to round is still not none. */
+const percent = (share: number) => Math.round(share * 1e6) / 1e4 || share * 100
 /** The same fact in each unit it is stated in. Null for one in no money at all. A share is of a part, so it is never more than the whole. */
 function saidIn(value: unknown, where: string): Pick<ForeignCompany, 'share' | 'amounts' | 'note'> | null {
   const sent = each((item, at) => {
@@ -34,7 +36,7 @@ function saidIn(value: unknown, where: string): Pick<ForeignCompany, 'share' | '
   })(value, where)
   if (!sent.length) refuse(where)
   const kept = sent.filter(({ amount }) => amount !== null), notes = [...new Set(kept.flatMap(({ note }) => note ?? []))]
-  return kept.length ? { share: kept[0].share === null ? null : Math.round(kept[0].share * 1e6) / 1e4, amounts: kept.map(({ amount }) => amount!), note: notes.join('. ') || null } : null
+  return kept.length ? { share: kept[0].share === null ? null : percent(kept[0].share), amounts: kept.map(({ amount }) => amount!), note: notes.join('. ') || null } : null
 }
 /** Each once, the largest share first and those without one after them. */
 function inOrder<Row extends { key: string; share: number | null }>(rows: Row[], where: string): Row[] {
@@ -44,10 +46,14 @@ function inOrder<Row extends { key: string; share: number | null }>(rows: Row[],
 const kept = <T,>(rows: readonly (T | null)[]): T[] => rows.filter((row): row is T => row !== null)
 const stocks = (id: string) => `/stocks/${encodeURIComponent(id)}`
 
+/** Said of another kind of instrument than was asked about, before anything else is read. */
+const isAnother = (payload: unknown) => object(payload, 'answer').missing === 'not_of_this_kind'
+
 /** Asked with `home=elsewhere`. Null for what has no such companies: none names it, or no report was read. */
 export function readForeignCompanies(payload: unknown, id: string): ForeignCompanies | null {
+  if (isAnother(payload)) return null
   const { raw } = headOf(payload, id, 'country'), missing = orNull(words)(raw.missing, 'missing'), on = orNull(day)(raw.knownOn, 'knownOn')
-  if (missing && !isIn(['not_of_this_kind', 'not_collected', 'not_named'], missing)) unknown('reason', missing)
+  if (missing && !isIn(['not_collected', 'not_named'], missing)) unknown('reason', missing)
   if (missing && missing !== 'not_named') return null
   const reports = object(raw.reports, 'reports'), unusable = each((item, at) => { const one = object(item, at); return { of: `${words(one.measure, `${at}.measure`)}/${words(one.axis, `${at}.axis`)}`, companies: count(one.companies, `${at}.companies`) } })(reports.refusedFigures, 'reports.refusedFigures')
   const measures = each((item, where) => {
@@ -72,8 +78,9 @@ export function readForeignCompanies(payload: unknown, id: string): ForeignCompa
 
 /** Null for what is no company. */
 export function readDependencies(payload: unknown, id: string): CompanyDependencies | null {
+  if (isAnother(payload)) return null
   const { raw } = headOf(payload, id, 'company'), missing = orNull(words)(raw.missing, 'missing')
-  if (missing && missing !== 'report_not_read') return missing === 'not_of_this_kind' ? null : unknown('reason', missing)
+  if (missing && missing !== 'report_not_read') return unknown('reason', missing)
   const refused = orNull(object)(raw.refusedReport, 'refusedReport')
   const later = refused && { form: words(refused.form, 'refusedReport.form'), filed: day(refused.filedOn, 'refusedReport.filedOn'), href: document(refused.documentUrl, 'refusedReport.documentUrl') }
   if (missing) return { report: null, later, currency: null, measures: [] }

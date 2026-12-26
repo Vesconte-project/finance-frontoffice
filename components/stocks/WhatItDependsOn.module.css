@@ -1,15 +1,3 @@
-.block {
-  --opened: 39rem;
-  min-width: 0;
-}
-
-/* The report stands under the figures, not beside them. */
-@media (max-width: 1099.98px) {
-  .block {
-    --opened: 49rem;
-  }
-}
-
 .main {
   display: grid;
   gap: 1.5rem;
