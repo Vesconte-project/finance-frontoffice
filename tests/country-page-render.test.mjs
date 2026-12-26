@@ -106,8 +106,8 @@ test('a country has its economy first, and what nobody answers waits in its plac
   const { html, content } = await country('qa-north'), text = textOf(html)
   assert.deepEqual(headings(html).slice(0, 4), ['Economic output', 'Output by sector', 'Connected to', 'Stock market'])
   const waits = waiting(html)
-  assert.equal(waits.length, 4, waits.join())
-  for (const real of ['Key readings', 'Stock market', 'Related countries', 'Output by sector', 'Connected to', 'Latest figures', 'Market map', 'Industries']) assert.ok(!waits.includes(real), real)
+  assert.equal(waits.length, 3, waits.join())
+  for (const real of ['Key readings', 'Return by source', 'Stock market', 'Related countries', 'Output by sector', 'Connected to', 'Latest figures', 'Market map', 'Industries']) assert.ok(!waits.includes(real), real)
   assert.equal(content.mark, undefined)
   assert.equal(content.identity.follows.param, 'figure', 'the band says the figure that is drawn')
   assert.match(text, /\$3\.37T? ?.*2025/)
@@ -792,4 +792,30 @@ test('only an answer that comes late is given a room, and keeps it', async () =>
 
 test('no title of the companies is long or a question', async () => {
   for (const tab of ['overview', 'companies']) assert.ok(headings((await country('qa-north', '', {}, tab)).html).every((title) => !title.includes('?') && title.split(' ').length <= 4))
+})
+
+/** The chapter of where a return came from, or null when the page has none. */
+const partsAt = (html) => { const text = textOf(html), at = text.indexOf('Return by source'); return at < 0 ? null : text.slice(at, at + 900) }
+test('a country says where a year of its return came from, in the money the reader chose', async () => {
+  const own = partsAt((await country('qa-north')).html), other = partsAt((await country('qa-north', 'currency=USD')).html)
+  // It opens on ten years, with the days it counts.
+  assert.match(own, /Return a year, with dividends .*\+[\d.]+% Dec 23, 2016 to Dec 24, 2026/)
+  assert.doesNotMatch(own, /Exchange rate/)
+  assert.match(other, /Return a year, with dividends, in US dollars/)
+  assert.match(other, /Exchange rate Euro against the US dollar/)
+  for (const text of [own, other]) assert.match(text, /The parts multiply, so they do not add up to the total\./)
+  assert.match(partsAt((await country('iceland', 'currency=EUR')).html), /Return a year, without dividends.*Dividends Not counted/)
+  const fund = (await country('egypt', 'currency=EUR')).html
+  assert.match(partsAt(fund), /Price and dividends .*These are the figures of the fund .*, after its cost\. Its price has in it what the local money did\./)
+})
+
+test('a country without parts has no such chapter, and a backend that does not say them leaves its place', async () => {
+  for (const [slug, at] of [['iceland', ''], ['egypt', ''], ['vietnam', 'currency=USD']]) { const { html } = await country(slug, at); assert.equal(partsAt(html), null, slug); assert.ok(!waiting(html).includes('Return by source')) }
+  for (const slug of ['hungary', 'qa-south']) assert.match(partsAt((await country(slug)).html), /How much of the return came from the price, from dividends and from the exchange rate\./, slug)
+})
+
+test('parts that come late keep their place, and say why there are none', async () => {
+  const late = (slug, at) => country(slug, at, { market: (id, money) => { const came = ready(markets.readCountryMarket(sent(`${id}/study?line=market${money ? `&currency=${money}` : ''}`), id, money)); return Object.assign(Promise.resolve(came.settled), { settled: came.settled, then: came.then, late: true }) } })
+  assert.match(partsAt((await late('iceland')).html), /Only one part is known/)
+  assert.match(partsAt((await late('qa-north')).html), /The parts multiply/)
 })

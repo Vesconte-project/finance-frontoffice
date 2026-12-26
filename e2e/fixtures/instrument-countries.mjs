@@ -1,5 +1,5 @@
 import { drawnAs, measure, monthsBack, on, plus, RANGES, weekday } from './instrument-currencies.mjs'
-import { belowHigh, CHANGES, euro, lineOf, PUBLISHED, thinned, UNSUPPORTED } from './instrument-markets.mjs'
+import { belowHigh, besideLine, CHANGES, euro, lineOf, PUBLISHED, returnParts, thinned, UNSUPPORTED } from './instrument-markets.mjs'
 
 /**
  * Invented countries, as the backend sends them (`/v1/instruments/<id>/study`, `/links` and `/v1/instruments/values`):
@@ -22,7 +22,9 @@ import { belowHigh, CHANGES, euro, lineOf, PUBLISHED, thinned, UNSUPPORTED } fro
  * - `country:qa-century`  since 1928, drawn with 600 days and those the answer names
  * - `country:qa-harbor`   two stretches of 2015 without prices
  * - `country:qa-bent`     its largest daily moves are not what the contract says
- * - every other one has no index; these three are in no list of countries
+ * - where a return came from: `qa-north` and `vietnam` price and dividends, and with the rate in another money than its own; `iceland` and `egypt` only in another; `hungary` is of a backend that does not know it
+ * - `country:qa-tardy`, `-tardy-fund`, `-tardy-one`, `-tardy-old`   a market that comes late: two parts, those of a fund, one alone, and a backend that does not know them
+ * - every other one has no index; these last are in no list of countries
  * - `country:qa-limit`, `-down`, `-refused`, `-broken`, `-slow`, `-stuck`: each way a page can fail or wait
  */
 const PERCENT = { kind: 'percent', currency: null }, DOLLARS = { kind: 'money-compact', currency: 'USD' }, PEOPLE = { kind: 'count', currency: null }
@@ -78,6 +80,11 @@ const SHUT = [['2014-12-18', '2015-05-13'], ['2015-06-26', '2015-08-03']], CRISI
 const ASIDE = {
   'qa-century': { name: 'Qa Century', seed: 10, size: 5, market: { ...PRICES, days: ownDays('1928-01-03', [CRISIS]), holes: [] } },
   'qa-harbor': { name: 'Qa Harbor', seed: 11, size: 0.3, market: { ...PRICES, days: ownDays('1987-01-02', SHUT), holes: SHUT.map(([from, to]) => ({ from, to })) } },
+  // Their market comes late: two parts, a fund with a long name, one part alone, and a backend that does not know where a return came from.
+  'qa-tardy': { name: 'Qa Tardy', seed: 13, size: 0.3, market: { ...PRICES } },
+  'qa-tardy-fund': { name: 'Qa Tardy Fund', seed: 14, size: 0.3, market: { ...PRICES, name: 'Qa Northern Atlantic Shares Index Fund', fund: 'QATF' } },
+  'qa-tardy-one': { name: 'Qa Tardy One', seed: 15, size: 0.3, market: { id: 'index:qa-small', name: 'Qa Small', money: 'USD' } },
+  'qa-tardy-old': { name: 'Qa Tardy Old', seed: 16, size: 0.3, market: { ...PRICES } },
   'qa-bent': { name: 'Qa Bent', seed: 12, size: 0.3, market: { ...PRICES, bent: true } },
 }
 const LANDS = { ...COUNTRIES, ...ASIDE }
@@ -165,20 +172,27 @@ function largestDays(all, holes = []) {
 }
 /** The market of a backend that does not know them. */
 const WITHOUT_DAYS = ['hungary']
+/** The market of a backend that does not know where its return came from. */
+const WITHOUT_PARTS = ['hungary', 'qa-south', 'qa-bent', 'qa-tardy-old']
+function partsOf(slug, { market: { id, money, days } }, currency) {
+  if (WITHOUT_PARTS.includes(slug)) return {}
+  const own = marketPoints(slug), basis = WITH.has(id) ? 'with_dividends' : 'without_dividends'
+  return returnParts(own, days ? null : besideLine(id, 'level'), currency && currency !== money ? { basis, turned: (date) => DOLLARS_FOR[money](date) / DOLLARS_FOR[currency](date) } : { basis, money: 'same_money' })
+}
 function marketStudy(slug, land, currency) {
-  if (!land.market) return { ...NOTHING_READ, missing: 'no_index' }
+  if (!land.market) return { ...NOTHING_READ, missing: 'no_index', ...(WITHOUT_PARTS.includes(slug) ? {} : { noParts: 'no_value' }) }
   const all = marketPoints(slug, currency), said = facts(land, currency), key = `country:${slug}`
-  if (!all) return { ...NOTHING_READ, missing: 'no_rate', ...said }
+  if (!all) return { ...NOTHING_READ, missing: 'no_rate', ...said, noParts: 'no_value' }
   // The page of a listing is in its money, where an index has none.
   const { days, holes = [], bent } = land.market, largest = bent ? 3 : largestDays(all, holes)
-  const end = all.at(-1), unit = land.market.fund ? { kind: 'money', currency: said.currency } : { kind: 'index', currency: null }
+  const parted = partsOf(slug, land, currency), end = all.at(-1), unit = land.market.fund ? { kind: 'money', currency: said.currency } : { kind: 'index', currency: null }
   const ranges = [...RANGES.flatMap(([name, months]) => { const from = on(all, months ? monthsBack(end.date, months) : plus(end.date, -7)); return from ? [[name, from]] : [] }), ['All', all[0]]]
   const named = days && [...ranges.map(([, from]) => from.date), ...[...largest.best, ...largest.worst, ...holes].flatMap(({ from, to }) => [from, to])], drawn = days ? drawnAs(all, named) : thinned(all), kept = new Set(drawn.map(({ date }) => date))
   return {
     value: { value: end.value, unit, date: end.date, says: 'market' }, missing: null, change: moveOf(land, all.at(-2), end), unit,
     series: [{ key, name: land.name, points: drawn, holes }], ranges: ranges.map(([name, from]) => ({ key: name, from: from.date, changes: [{ ...moveOf(land, from, end), series: key }] })),
     measures: [measure('below_high', PERCENT, days ? belowHigh(all).filter(({ date }) => kept.has(date)) : belowHigh(drawn), days ? { holes } : {}), measure('usual_day', PERCENT, drawn.slice(12).map(({ date }, index) => ({ date, value: round(0.7 + 0.2 * Math.sin(index / 23), 3) })))], pending: [],
-    ...(WITHOUT_DAYS.includes(slug) ? {} : { largestDays: largest }), ...said, title: `${land.market.name}, daily close`, sources: quoted(['market', 'below_high', 'usual_day', ...(WITHOUT_DAYS.includes(slug) ? [] : ['largest_days'])]),
+    ...(WITHOUT_DAYS.includes(slug) ? {} : { largestDays: largest }), ...said, ...parted, title: `${land.market.name}, daily close`, sources: quoted([...(parted.parts ? ['parts'] : []), 'market', 'below_high', 'usual_day', ...(WITHOUT_DAYS.includes(slug) ? [] : ['largest_days'])]),
   }
 }
 function marketRow(slug, figure, dates, currency) {
@@ -253,7 +267,7 @@ function links(slug, land) {
 }
 
 /** The market of this one comes long after its page. */
-const LATE_MARKET = { vietnam: 1500 }
+const LATE_MARKET = { vietnam: 1500, 'qa-tardy': 1500, 'qa-tardy-fund': 1500, 'qa-tardy-one': 1500, 'qa-tardy-old': 1500 }
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
 const DOWN = () => ({ status: 500, body: { detail: 'fixture failure' } })
@@ -286,7 +300,7 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
   if (end === 'related') return ok(related(slug, land, query.get('currency')))
   const line = query.get('line')
   if (line && line !== 'market' && !LINES.includes(line)) return { status: 422, body: { detail: 'No such line here.' } }
-  if (NOTHING[slug]) return ok({ instrument: { id: `country:${slug}`, kind: 'country', name: land.name }, value: null, missing: line === 'market' ? 'no_index' : 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], ...(line ? { line } : {}), lines: [] })
+  if (NOTHING[slug]) return ok({ instrument: { id: `country:${slug}`, kind: 'country', name: land.name }, value: null, missing: line === 'market' ? 'no_index' : 'no_source', ...(line === 'market' ? { noParts: 'no_value' } : {}), change: null, unit: null, series: [], ranges: [], measures: [], pending: [], ...(line ? { line } : {}), lines: [] })
   return ok(study(slug, land, line ?? (linesOf(land).length ? 'output' : 'market'), query.get('currency')), line === 'market' ? LATE_MARKET[slug] : 0)
 }
 

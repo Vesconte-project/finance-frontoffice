@@ -1,0 +1,26 @@
+/* One large figure over a drawing, with what it is. */
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.figure strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.figure strong[data-tone='up'] {
+  color: var(--up);
+}
+
+.figure strong[data-tone='down'] {
+  color: var(--down);
+}

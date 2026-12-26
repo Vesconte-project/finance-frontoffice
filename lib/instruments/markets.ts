@@ -5,6 +5,7 @@ import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-time'
 import type { IndicatorSources } from './indicator'
 import type { Links } from './links'
+import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
 
@@ -46,6 +47,8 @@ export type MarketStudy = {
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
   /** Only of a commodity by month: null where the backend does not have it, and failed where it is not what the contract says. */
   byMonth: Answer<ByMonth | null>
+  /** Only of an index: where its return came from. Null where the backend does not say it. */
+  parts: Answer<ReturnParts | null>
   sources: IndicatorSources
 }
 

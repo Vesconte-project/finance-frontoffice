@@ -8,6 +8,7 @@ import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
 import { BETWEEN, DIVIDENDS, gradeOf, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
+import { returnPartsIn } from './return-parts-reader'
 import type { StudyMeasure } from './study'
 import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
@@ -31,7 +32,7 @@ export function missingIn<T extends string = never>(raw: Raw, ...more: readonly 
   return missing as 'no_rate' | 'no_source' | T | null
 }
 
-const FIGURES = { level: 'Level', total_return: 'Level with dividends', price_only: 'Level without dividends', price: 'Price', spread: 'Extra yield', excess_premium: 'Not explained by defaults', below_high: 'Below high', usual_day: 'Daily move', year_return: 'Past year', front: 'Price', monthly: 'Price' }
+const FIGURES = { level: 'Level', parts: 'Return breakdown', total_return: 'Level with dividends', price_only: 'Level without dividends', price: 'Price', spread: 'Extra yield', excess_premium: 'Not explained by defaults', below_high: 'Below high', usual_day: 'Daily move', year_return: 'Past year', front: 'Price', monthly: 'Price' }
 /** A month of delivery. */
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const PERCENT: InstrumentUnit = { kind: 'percent' }, POINTS: InstrumentUnit = { kind: 'points' }, LEVEL: InstrumentUnit = { kind: 'index', decimals: 2 }
@@ -78,10 +79,11 @@ export const wordsOf = (counted: string) => (key: string, one: Raw, where: strin
 /** What a page asks for. Only the price of a coin and of the front contract of a commodity is counted in the reader's money. */
 export type MarketIn = { kind: MarketKind; money: string }
 
+const partsIn = (kind: MarketKind, raw: Raw) => (kind === 'index' ? returnPartsIn(kind, raw) : ready(null))
 export function readMarketStudy(payload: unknown, id: string, { kind, money }: MarketIn): MarketStudy | null {
   const { raw, name } = headOf(payload, id, kind), goods = kind === 'commodity', line = INSTRUMENT_KINDS[kind].label, missing = missingIn(raw)
   const lines = (maybe(each((item, where): MarketLine => { const one = object(item, where); return { key: words(one.key, `${where}.key`), basis: one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`), title: maybe(words)(one.title, `${where}.title`) } }))(raw.lines, 'lines') ?? [])
-  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], chapter: null, levels: null, byMonth: ready(null), sources: [] }
+  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], chapter: null, levels: null, byMonth: ready(null), parts: partsIn(kind, raw), sources: [] }
   if (goods) return readCommodity(raw, { name, lines, money })
   const basis = maybe(basisIn)(raw.basis, 'basis'), shares = basis !== null, coin = kind === 'crypto', months = maybe(oneOf('month'))(raw.every, 'every') === 'month', sent = object(raw.unit, 'unit')
   if (shares && kind !== 'index') refuse('basis')
@@ -99,7 +101,7 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
     chapter: { view, ...(coin ? { counted: `In ${moneyWords(money)}` } : {}), ...(shares || coin ? { context: counted } : kind === 'credit' ? { over: 'over US government bonds' } : { over: 'expected swings in share prices' }) },
     levels: bins && { value, date: now, unit, rows: outlinesOf(bins, value), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
-    byMonth: ready(null), sources: sourcesIn(raw.sources, FIGURES),
+    byMonth: ready(null), parts: partsIn(kind, raw), sources: sourcesIn(raw.sources, FIGURES),
   }
 }
 
@@ -126,7 +128,7 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const across = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), crosses: each((one, at) => maybe(flag)(object(one, at).acrossContracts, `${at}.acrossContracts`) === true)(range.changes, `${where}.changes`).some(Boolean) } })(raw.ranges, 'ranges').flatMap(({ key, crosses }) => (crosses ? [key] : []))
   const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')
   return {
-    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null,
+    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null, parts: ready(null),
     byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, below })) : ready(null),
     change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,

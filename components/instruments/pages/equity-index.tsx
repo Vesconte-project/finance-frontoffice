@@ -6,6 +6,7 @@ import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 import type { Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments/being-built'
 import { isUndated } from '@/lib/instruments/events'
@@ -15,6 +16,7 @@ import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
+import { isPartless, partsOfIndex } from '@/lib/instruments/return-parts'
 import { viewDefault, viewValue, type TabChoices } from '@/lib/view-params'
 
 /**
@@ -46,16 +48,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       // An index offers no past day to be read on.
       const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
       // No report is followed where it is from: none will ever be due.
-      const dated = await inHand(events), undated = isUndated(dated)
+      const parts = answer.then(partsOfIndex), [dated, partsHere] = await Promise.all([inHand(events), inHand(parts)]), undated = isUndated(dated), partless = isPartless(partsHere)
       return {
-        tab: withoutChapters(BEING_BUILT.index.overview, undated ? ['due'] : []),
+        tab: withoutChapters(BEING_BUILT.index.overview, [...(undated ? ['due'] : []), ...(partless ? ['moved'] : [])]),
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Growth" study={answer} range="5Y" waiting={waiting} /> },
+          ...(partless ? {} : { moved: { blocks: { 'Return breakdown': (waiting: React.ReactNode) => <OfShares study={first}><ReturnPartsBlock {...here} title="Return breakdown" answer={parts} here={partsHere} rate={false} waiting={waiting} /></OfShares> } } }),
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
           ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated} waiting={waiting} /></OfShares> } } }),
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
-          ...(unread ? { moved: { blocks: { 'Return breakdown': waits } }, map: { blocks: { 'Members by size': waits } } } : {}),
+          ...(unread ? { map: { blocks: { 'Members by size': waits } } } : {}),
         },
         foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), ...(undated ? [] : [events]), held, related]} /></>,
       }
