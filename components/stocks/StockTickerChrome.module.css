@@ -206,3 +206,9 @@
     transition: none;
   }
 }
+
+/* SiteChromeMotion reads the open band as it ends up, not on its way there. */
+:global(html.chrome-measuring) .chrome,
+:global(html.chrome-measuring) .chrome * {
+  transition: none !important;
+}

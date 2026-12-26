@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { streamed } from './fixtures/streaming'
 
 /**
@@ -72,6 +72,67 @@ test.describe('phone', () => {
       expect(await nav.evaluate((node) => node.getBoundingClientRect().bottom)).toBeCloseTo(open, 0)
     })
   }
+
+  /** The first line of the tab, from the top of the page, and what the page keeps for the band. */
+  const placesOf = (page: Page) => page.evaluate(() => {
+    const drawn = (selector: string) => [...document.querySelectorAll(selector)].find((one) => one.getClientRects().length)!.getBoundingClientRect()
+    return { first: Math.round(drawn('[data-research-chapter]').top + window.scrollY), band: Math.round(drawn('[data-ticker-hero]').height) }
+  })
+  /** Nothing in the band moves any more. */
+  const still = (page: Page) => expect.poll(() => page.evaluate(() => [...document.querySelectorAll('[data-ticker-hero]')].flatMap((one) => one.getAnimations({ subtree: true })).filter(({ playState }) => playState === 'running').length)).toBe(0)
+  const folded = async (page: Page) => {
+    await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
+    await still(page)
+  }
+  const scrollTo = (page: Page, y: number) => page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y)
+
+  for (const [path, tab, there] of [['/commodities/qa-oil', 'Economy', /\/economy$/], ['/countries/qa-north', 'Companies', /\/companies$/]] as const) {
+    test(`Back finds the page where it was left, ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 844 })
+      await page.goto(path)
+      await streamed(page)
+      await page.evaluate(() => { document.documentElement.style.overflowAnchor = document.body.style.overflowAnchor = 'none' })
+      const open = await placesOf(page)
+      await scrollTo(page, 400)
+      await folded(page)
+      expect(await placesOf(page)).toEqual(open)
+      await page.locator('[data-ticker-navigation]').getByRole('link', { name: tab }).filter({ visible: true }).click()
+      await expect(page).toHaveURL(there)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await streamed(page)
+      await still(page)
+      // The band of this tab is lower, and it is the one the page before must not get.
+      const other = await placesOf(page)
+      expect(other.band).toBeLessThan(open.band)
+      await scrollTo(page, 700)
+      await folded(page)
+      expect(await placesOf(page)).toEqual(other)
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(400)
+      await expect.poll(() => placesOf(page)).toEqual(open)
+      await scrollTo(page, 0)
+      await expect(page.locator('html')).not.toHaveClass(/chrome-scrolled/)
+      await expect.poll(() => placesOf(page)).toEqual(open)
+    })
+  }
+
+  test('a phone that is turned keeps the room of the band it then has', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.goto('/commodities/qa-oil')
+    await streamed(page)
+    const upright = await placesOf(page)
+    await page.setViewportSize({ width: 740, height: 360 })
+    const wide = await placesOf(page)
+    expect(wide.band).toBeLessThan(upright.band)
+    await scrollTo(page, 400)
+    await folded(page)
+    await page.setViewportSize({ width: 360, height: 740 })
+    await expect.poll(() => placesOf(page)).toEqual(upright)
+    await scrollTo(page, 0)
+    await expect(page.locator('html')).not.toHaveClass(/chrome-scrolled/)
+    await expect.poll(() => placesOf(page)).toEqual(upright)
+  })
 
   test('the band keeps its margins and one centre line at every phone width', async ({ page }) => {
     await page.goto('/stocks/QAS')
