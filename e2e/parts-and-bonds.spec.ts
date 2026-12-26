@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** Where a return came from (e2e/fixtures/instrument-markets.mjs, instrument-countries.mjs), and the companies above a bond (instrument-market-companies.mjs). */
+
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+const list = (page: Page) => page.locator('[data-company-list]')
+/** Each way the blocks can be: whole, a yield under zero, few companies, no yield, every note, and those of a fund. */
+const PAGES = ['/yields/qa-land/stocks', '/yields/united-states/stocks', '/yields/qa-under/stocks', '/yields/qa-few/stocks', '/yields/qa-old/stocks', '/yields/euro-area/stocks', '/countries/qa-north?currency=USD', '/countries/iceland?currency=EUR', '/countries/egypt?currency=EUR', '/countries/qa-tardy-fund?currency=EUR', '/indices/qa-paid']
+/** Many companies, three, none and one that failed: at the reader's limit there is one message for the tab, and its other blocks go. And of a return its two parts, three, those of a fund, one alone, and a backend that does not know them. */
+const LATE = [...['', '-few', '-none', '-down'].map((way) => `/yields/qa-long${way}/stocks`), '/countries/qa-tardy', '/countries/qa-tardy?currency=EUR', '/countries/qa-tardy-fund?currency=EUR', '/countries/qa-tardy-one', '/countries/qa-tardy-old']
+
+for (const width of [1440, 768, 320]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`no page is wider than the screen, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(90_000)
+    const seen: string[] = []
+    page.on('pageerror', (error) => seen.push(error.message))
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of PAGES) {
+      expect((await page.goto(path))!.status(), path).toBe(200)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+for (const width of [1440, 768, 390, 320]) {
+  test(`an answer that comes late moves nothing, whatever it says, ${width} wide`, async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width, height: 900 })
+    // The top of every chapter, and of the list under the count, each time one of them changes, once the fonts are here.
+    await page.addInitScript(() => {
+      const kept = window as unknown as { tops: Record<string, number[]> }
+      kept.tops = {}
+      const look = () => {
+        if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter], h3')) {
+          if (!node.offsetParent || (node.tagName === 'H3' && node.textContent !== 'Dividend yield') || getComputedStyle(node).visibility === 'hidden') continue
+          const name = node.dataset.researchChapter ?? node.textContent!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[name] ??= [])
+          if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
+        }
+        requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    })
+    const moved: Record<string, unknown> = {}
+    for (const path of LATE) {
+      await page.goto(path)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
+      await page.waitForTimeout(400)
+      const tops = await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops), away = Object.entries(tops).filter(([, seen]) => seen.length > 1)
+      expect(Object.keys(tops).length, path).toBeGreaterThan(0)
+      if (away.length) moved[path] = away
+    }
+    expect(moved).toEqual({})
+    // The whole page of an index comes with its figures: what is asked is that the parts take the room their place had.
+    await page.goto('/indices/qa-slow', { waitUntil: 'commit' })
+    const room = async () => { const [top, next] = await Promise.all(['moved', 'map'].map(async (id) => (await chapter(page, id).boundingBox())!.y)); return Math.round(next - top) }
+    await expect(chapter(page, 'map')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const kept = await room()
+    await expect(chapter(page, 'moved')).toContainText('The parts multiply', { timeout: 20_000 })
+    expect(Math.abs(await room() - kept)).toBeLessThanOrEqual(1)
+  })
+}
+
+test('the reader chooses the period of the parts, by hand and with the keys, and nothing under them moves', async ({ page }) => {
+  await page.goto('/countries/qa-north?currency=USD')
+  const parts = chapter(page, 'sources'), height = async () => (await parts.boundingBox())!.height
+  await expect(parts).toContainText('Dec 23, 2016 to Dec 24, 2026')
+  await expect(parts.getByRole('radio', { name: '10Y' })).toBeChecked()
+  const before = await height()
+  await parts.getByRole('radio', { name: '1Y', exact: true }).click()
+  await expect(parts).toContainText('Return over 1 year, with dividends, in US dollars')
+  await expect(parts).toContainText('Dec 24, 2025 to Dec 24, 2026')
+  await page.keyboard.press('ArrowRight')
+  await expect(parts).toContainText('Dec 24, 2021 to Dec 24, 2026')
+  expect(await height()).toBe(before)
+})
+
+test('a country or an index with nothing to tell apart has no such chapter', async ({ page }) => {
+  for (const [path, id] of [['/countries/iceland', 'sources'], ['/indices/qa-small', 'moved']]) {
+    await page.goto(path)
+    await expect(page.locator('[data-research-chapter]').first(), path).toBeVisible()
+    await expect(chapter(page, id), path).toHaveCount(0)
+  }
+})
+
+test('the list above a bond is read by sector and a hundred at a time, and stays above it', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => { const url = new URL(request.url()); if (url.pathname.endsWith('/market-companies')) asked.push(url.searchParams.get('over') ?? 'none') })
+  await page.goto('/yields/qa-land/stocks?maturity=2y')
+  const paying = chapter(page, 'paying')
+  await expect(paying).toContainText('above the 2-year, 2.45% on Dec 22, 2026')
+  await expect(paying.getByRole('radio', { name: 'Listed in the country' })).toHaveCount(0)
+  await list(page).getByRole('button', { name: 'Show 100', exact: true }).click()
+  await expect(list(page).getByRole('link')).toHaveCount(100)
+  await list(page).getByRole('button', { name: /^Show \d+ more$/ }).click()
+  await expect(list(page).getByRole('button', { name: /more$/ })).toHaveCount(0)
+  await paying.getByRole('combobox', { name: 'Sector' }).selectOption('Energy')
+  await expect(list(page).getByRole('cell', { name: 'Technology' })).toHaveCount(0)
+  expect(await list(page).getByRole('link').count()).toBeGreaterThan(0)
+  expect(asked.length).toBeGreaterThan(1)
+  expect(new Set(asked)).toEqual(new Set(['2y']))
+})
