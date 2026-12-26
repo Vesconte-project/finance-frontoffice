@@ -34,7 +34,7 @@ function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; acro
   return (
     <RankedBars
       ariaLabel="Change of the price by period" unit={PERCENT} signed="price"
-      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value }) => ({ key, name: SPAN[key], value, missing: 'Price below zero', ...(across.includes(key) ? { basis: BETWEEN } : {}) }))}
+      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value, late }) => ({ key, name: SPAN[key], value, missing: 'Price below zero', basis: [late, across.includes(key) && BETWEEN].filter(Boolean).join(', ') }))}
     />
   )
 }

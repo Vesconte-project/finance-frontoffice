@@ -454,6 +454,12 @@ test('the market is a set of columns, those with dividends apart, and those with
   assert.match(text, /Qa Iceland Qa Small to Dec 21, 2026/)
   assert.match(text, /Qa Egypt Fund Qa Egypt Shares Fund, with dividends/)
   assert.match(text, /Changes in euros, to Dec 24, 2026\./)
+  assert.doesNotMatch(html, /since \w{3} \d/)
+  const since = sent(`${WORLD}&currency=USD`)
+  since.rows.find((row) => row.instrument === 'country:egypt' && row.figure === 'change_1y').newest.from = '2025-12-11'
+  const said = await all('columns=market', { world: (money) => ready(markets.readCountriesMarket(since, money, instrumentCountriesRows())) })
+  assert.equal(textOf(chapter(said, 'table')).match(/since Dec 11, 2025/g).length, 1)
+  assert.match(said, /aria-label="Qa Egypt: [^"]*, Change since Dec 11, 2025 [^"]*"/)
   // The backend of today: the columns are still a press away from the others.
   const before = await all('columns=market', { world: ready(null) })
   assert.match(before, /role="radio"[^>]*>(?:<[^>]+>)*Economy/)

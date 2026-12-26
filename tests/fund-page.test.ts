@@ -8,6 +8,7 @@ import { AROUND, CLOSE_FROM, readIncome, readMembers, readMoves, readOverlap, re
 import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
 import { AnswerError } from '../lib/instruments/contract'
 import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
+import { runsOf, timed } from '../lib/instruments/series'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */
 
@@ -389,6 +390,19 @@ test('what a fund costs and its size, beside those of the others', () => {
   for (const spoil of [(answer: Json) => { answer.cost.value = '0.09%' }, (answer: Json) => { delete answer.compared.find((peer: Json) => peer.cost).cost.afterWaivers }, (answer: Json) => { answer.netAssets.date = null }]) assert.throws(() => cost('QAFLC', spoil), AnswerError)
 })
 
+test('days without prices break the line of a fund and each of its readings, as on the page of a market', () => {
+  const answer = sent('QAFLC', 'study'), dates = answer.series[0].points.map(({ date }: Json) => date), hole = { from: dates[500], to: dates[520] }
+  answer.series[0].points = answer.series[0].points.filter((_: Json, index: number) => index <= 500 || index >= 520)
+  answer.series[0].holes = [hole]
+  answer.measures[0].holes = [hole]
+  answer.measures[1].holes = []
+  const { series, gaps, measures } = readStudy(answer, 'QAFLC', false).study!, runs = runsOf(timed(series[0].points, -Infinity), gaps!)
+  assert.deepEqual([runs.length, runs[0].at(-1)!.date, runs[1][0].date, gaps![0].reason], [2, hole.from, hole.to, 'No prices'])
+  assert.deepEqual(measures.map((measure) => measure.gaps?.length), [1, 0, undefined, undefined, undefined])
+  assert.deepEqual(measures[0].gaps, gaps)
+  assert.throws(() => readStudy({ ...answer, series: [{ ...answer.series[0], holes: [{ from: hole.to, to: hole.from }] }] }, 'QAFLC', false), AnswerError)
+})
+
 test('the first chapter: the line, its changes and its readings as they came', () => {
   const answer = sent('QAFLC', 'study'), { study, band, context } = readStudy(answer, 'QAFLC', false)
   assert.equal(band.value!.value, answer.value.value)
@@ -405,6 +419,7 @@ test('the first chapter: the line, its changes and its readings as they came', (
   // A reading that could not be worked out is not in the answer, nor on the page.
   assert.deepEqual(readStudy({ ...answer, measures: answer.measures.slice(2, 3) }, 'QAFLC', false).study!.measures.map((measure) => measure.key), ['year_return'])
   assert.equal(readStudy({ ...answer, measures: [] }, 'QAFLC', false).study!.measures.length, 0)
+  assert.ok(!('gaps' in study!) && study!.measures.every((measure) => !('gaps' in measure)))
   assert.equal(readStudy({ ...answer, series: [], ranges: [], measures: [], unit: null }, 'QAFLC', false).study, null)
   assert.equal(readStudy({ ...answer, value: null, change: null }, 'QAFLC', false).band.value, null)
 })

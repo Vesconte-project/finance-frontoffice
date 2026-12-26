@@ -156,6 +156,8 @@ export type SeriesRange = {
   key: string
   /** First date shown. */
   from: InstrumentDate
+  /** "since Apr 12, 2001", where the change does not start when the range's name says. */
+  late?: string
   /** The change over the range, one per series that has one. */
   changes: readonly (InstrumentChange & { series: string })[]
   /**

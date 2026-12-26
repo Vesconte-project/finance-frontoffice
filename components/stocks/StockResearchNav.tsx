@@ -25,18 +25,11 @@ type ActiveRail = {
 // A tab chosen while its route is still on its way stays selected this long at most.
 const CHOSEN_TIMEOUT_MS = 10000
 
-const orderIn = (items: readonly ResearchTab[], key: string) => items.findIndex((item) => item.key === key)
+/** `over`: the tabs the address may stand on until the chosen one is there, the one it was chosen on and those swiped past. */
+type Chosen = { key: string; over: readonly string[] }
 
-/**
- * Whether a chosen tab is still on its way: the address is on the tab it was
- * chosen from, or on a tab between the two (swiped past in a chain). Arrived, or
- * moved anywhere else (browser back), the address decides again.
- */
-function chosenStillOnItsWay(items: readonly ResearchTab[], chosen: { key: string; from: string } | null, activeKey: string) {
-  if (!chosen || chosen.key === activeKey) return false
-  const at = orderIn(items, activeKey), from = orderIn(items, chosen.from), to = orderIn(items, chosen.key)
-  return at >= Math.min(from, to) && at <= Math.max(from, to)
-}
+/** Whether a chosen tab is still on its way. Arrived, or moved anywhere else (back, a link in the page), the address decides again. */
+const stillOnItsWay = (chosen: Chosen | null, activeKey: string) => !!chosen && chosen.key !== activeKey && chosen.over.includes(activeKey)
 
 /**
  * The tab bar of a research page: the row of tabs, the rail under the current one and
@@ -76,8 +69,11 @@ export function ResearchTabBar<T extends ResearchTab>({
   // The tab the reader has just chosen (a click or a swipe), selected at once
   // rather than when its route arrives. The page itself (aria-current) is still
   // the one on screen until then.
-  const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
-  const shownKey = chosenStillOnItsWay(items, chosen, activeKey) ? chosen!.key : activeKey
+  const [chosen, setChosen] = useState<Chosen | null>(null)
+  const waits = stillOnItsWay(chosen, activeKey)
+  // Arrived or gone elsewhere: the choice is over, and going back to the tab it was made on is not on the way to it.
+  if (chosen && !waits) setChosen(null)
+  const shownKey = waits ? chosen!.key : activeKey
   // A tab that joins the row moves those after it.
   const row = items.map(({ key }) => key).join()
   const placedOnce = useRef(false)
@@ -117,7 +113,7 @@ export function ResearchTabBar<T extends ResearchTab>({
   const choose = (event: MouseEvent<HTMLAnchorElement>, key: string) => {
     // A new tab or window, or another handler, leaves this page where it is.
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    setChosen(key === activeKey ? null : { key, from: activeKey })
+    setChosen(key === activeKey ? null : { key, over: [activeKey] })
   }
 
   const reveal = (event: FocusEvent<HTMLAnchorElement>) => {
@@ -141,8 +137,8 @@ export function ResearchTabBar<T extends ResearchTab>({
       const committedKey = committed === undefined ? undefined : tabs[committed]?.key
       if (committedKey) {
         const here = keyAt(window.location.pathname)
-        // A chain keeps the tab it started from, so tabs swiped past stay in between.
-        setChosen((previous) => committedKey === here ? null : { key: committedKey, from: chosenStillOnItsWay(tabs, previous, here) ? previous!.from : here })
+        // A chain keeps the tabs it has swiped past: the address may still stop on each.
+        setChosen((previous) => committedKey === here ? null : { key: committedKey, over: stillOnItsWay(previous, here) ? [...previous!.over, previous!.key] : [here] })
       }
       if (progress === null) {
         // Back to where React placed it, easing.

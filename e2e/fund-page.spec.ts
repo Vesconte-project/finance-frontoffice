@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /** A fund's page as a reader meets it, from the stub's invented funds (`e2e/fixtures/instrument-funds.mjs`). */
 
@@ -474,10 +475,13 @@ test('a fund is drawn and styled before any script file arrives', async ({ page 
   await page.goto('/stocks/QAFLB')
   const styled = () => heads(page).evaluateAll((all) => all.map((head) => `${head.textContent} ${getComputedStyle(head).fontSize}`))
   await expect(chapter(page, 'Holdings')).toBeVisible()
+  // The chapters come into the page a few at a time: one still on its way is in neither list.
+  await streamed(page)
   const whole = await styled()
   // What draws a fund is fetched on its own (components/instruments/pages/fund-lazy.tsx): its styles must come with the page.
   await page.route('**/*.js', (route) => route.abort())
   await page.goto('/stocks/QAFLB', { waitUntil: 'domcontentloaded' })
   await expect(chapter(page, 'Holdings')).toBeVisible()
+  await streamed(page)
   expect(await styled()).toEqual(whole)
 })

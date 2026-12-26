@@ -4,6 +4,7 @@ import { count, day, each, holesOf, inPeriods, maybe, monthly, number, object, o
 import { formatInstrumentDate, listed } from './format'
 import { instrumentHref, type PageKind } from './href'
 import type { InstrumentKind } from './kinds'
+import type { WorldRow } from './markets'
 import type { StudyMeasure, StudyView } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
@@ -37,6 +38,19 @@ export type Dated = { change: InstrumentChange; from: InstrumentDate; to: Instru
 export const dateIn = (months: boolean | undefined) => (value: unknown, where: string): InstrumentDate => { const read = day(value, where); return !months ? read : read.endsWith('-01') ? read.slice(0, 7) : refuse(where) }
 export const sinceDay = (from: InstrumentDate) => `since ${formatInstrumentDate(from)}`
 
+/** How long each period is, in days or in months. */
+const LENGTH: Readonly<Record<string, { days: number } | { months: number }>> = { '1D': { days: 1 }, '1W': { days: 7 }, '1M': { months: 1 }, '6M': { months: 6 }, '1Y': { months: 12 }, '5Y': { months: 60 }, '10Y': { months: 120 } }
+/** A change starts on the last day with a value by its calendar date. So many days before it are a weekend with its holidays, as from Maundy Thursday to the Tuesday after; more are days without a figure. */
+const WEEKEND = 4
+const DAY = 86_400_000
+/** "since Apr 12, 2001" for a change that starts days before its period does. Null where the period says it well enough: the page then writes "1 day" or "1 week". */
+export function lateStart(period: string, from: InstrumentDate, to: InstrumentDate): string | null {
+  if (!Object.hasOwn(LENGTH, period)) return null
+  const length = LENGTH[period], [year, month, day = 1] = to.split('-').map(Number)
+  const due = 'days' in length ? Date.UTC(year, month - 1, day - length.days) : Date.UTC(year, month - 1 - length.months, Math.min(day, new Date(Date.UTC(year, month - length.months, 0)).getUTCDate()))
+  return (due - Date.parse(from)) / DAY > WEEKEND ? sinceDay(from) : null
+}
+
 export function changeOf(value: unknown, where: string, period: (from: InstrumentDate) => string, { naming, unit = 'percent', basis, months }: Counting): Dated {
   const raw = object(value, where), from = dateIn(months)(raw.from, `${where}.from`), to = dateIn(months)(raw.to, `${where}.to`), by = both(raw.sources, `${where}.sources`), counts = basis?.(raw, where)
   oneOf(unit)(raw.unit, `${where}.unit`)
@@ -49,9 +63,10 @@ type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit' | 'doubt'>
 /** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
 export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
-const rangesOf = (counting: Counting) => each((item, where): SeriesRange => {
-  const range = object(item, where), key = words(range.key, `${where}.key`), period = (from: InstrumentDate) => (Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : sinceDay(from))
-  return { key, from: dateIn(counting.months)(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, period, counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
+const rangesOf = (counting: Counting, now: InstrumentDate) => each((item, where): SeriesRange => {
+  const range = object(item, where), key = words(range.key, `${where}.key`), first = dateIn(counting.months)(range.from, `${where}.from`), late = lateStart(key, first, now)
+  const period = (from: InstrumentDate) => late ?? (Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : sinceDay(from))
+  return { key, from: first, ...(late ? { late } : {}), changes: each((change, at) => ({ ...changeOf(change, at, period, counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
 })
 
 /** The readings beside the chart, by the words the page has for each. */
@@ -86,7 +101,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!one || others.length) refuse('series')
   const read = points(one.points, 'series[0].points'), line = counting.months ? monthly(read) : read
   if (line[line.length - 1].date !== now) refuse('value.date')
-  const ranges = rangesOf(counting)(raw.ranges, 'ranges')
+  const ranges = rangesOf(counting, now)(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
@@ -125,7 +140,7 @@ export const outlinesOf = (windows: readonly LevelBins[], now: number) => window
 
 /** The periods a change is measured over, by the backend's name of each. */
 export const PERIODS = { change_1d: '1D', change_1w: '1W', change_1m: '1M', change_1y: '1Y', change_5y: '5Y' } as const
-export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null }
+export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null; /** "since Apr 12, 2001", where it does not start when its period does. */ late: string | null }
 
 export const hrefOf = (kind: PageKind, id: string) => instrumentHref(kind, id.split(':')[1] ?? refuse('instrument'))
 
@@ -135,12 +150,15 @@ export function changesIn(raw: Raw, kind: InstrumentKind) {
   const rows = each((item, where) => {
     const one = object(item, where), figure = oneOf(...Object.keys(PERIODS) as (keyof typeof PERIODS)[])(one.figure, `${where}.figure`)
     oneOf('percent')(object(one.unit, `${where}.unit`).kind, `${where}.unit.kind`)
-    return { id: words(one.instrument, `${where}.instrument`), figure, raw: one, where, newest: orNull((sent, at): Newest => { const read = object(sent, at); return { date: day(read.date, `${at}.date`), value: number(read.value, `${at}.value`), by: both(read.sources, `${at}.sources`) } })(one.newest, `${where}.newest`) }
+    return { id: words(one.instrument, `${where}.instrument`), figure, raw: one, where, newest: orNull((sent, at): Newest => { const read = object(sent, at), date = day(read.date, `${at}.date`), from = maybe(day)(read.from, `${at}.from`); return { date, value: number(read.value, `${at}.value`), by: both(read.sources, `${at}.sources`), late: from && lateStart(PERIODS[figure], from, date) } })(one.newest, `${where}.newest`) }
   })(raw.rows, 'rows')
   if (!names.length || !rows.length) refuse('rows')
   const dates = rows.flatMap(({ newest }) => (newest ? [newest.date] : [])), often = (date: string) => dates.filter((other) => other === date).length
   return { names, rows, date: [...new Set(dates)].sort((a, b) => often(b) - often(a) || (a < b ? 1 : -1))[0] ?? refuse('rows.newest') }
 }
+
+/** The row of an instrument with one more of its changes. */
+export const withChange = (row: WorldRow, period: string, newest: Newest | null): WorldRow => ({ ...row, changes: { ...row.changes, [period]: newest?.value ?? null }, ...(newest?.late ? { late: { ...row.late, [period]: newest.late } } : {}) })
 
 /* ---------- /related ---------- */
 

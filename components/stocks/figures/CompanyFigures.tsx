@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo, useRef, type ReactNode } from 'react'
 import { useCompanyFigures } from '@/components/companies/useCompanyFigures'
 import { useWait } from '@/components/companies/useWait'
+import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { buttonClass } from '@/components/ui/Button'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
@@ -13,6 +14,7 @@ import { FIGURE_KEYS, valueOf, type Company } from '@/lib/companies/contract'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { stateCopy } from '@/lib/state-copy'
 import FigureCloud from './FigureCloud'
+import HoldPage from './HoldPage'
 import { useClouds } from './useClouds'
 import styles from './CompanyFigures.module.css'
 
@@ -28,6 +30,8 @@ export default function CompanyFigures({ ticker, name }: { ticker: string; name:
   const { read, retry } = useCompanyFigures()
   const catalogue = useMemo(() => (read.status === 'ready' ? catalogueOf(read.answer) : null), [read])
   const company = useMemo(() => catalogue?.find(ticker) ?? null, [catalogue, ticker])
+  const { runtime } = useScrollRuntime()
+  const blockRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   // The button that was pressed leaves with the message: the reader stays at the block.
   const askAgain = () => {
@@ -50,21 +54,25 @@ export default function CompanyFigures({ ticker, name }: { ticker: string; name:
     status = stateCopy('company.figures.none', { ticker }).title
     shown = <None ticker={ticker} />
   }
+  // An answer in words is shorter than the places it had: it takes its own height at once, and nothing under it moves.
   return (
-    <section
-      className={`${styles.block} ph-no-capture`}
-      aria-labelledby="figures-title"
-      aria-busy={read.status === 'loading'}
-      data-analytics-ignore=""
-      data-company-figures={read.status}
-    >
-      <header className={styles.head}>
-        <h2 id="figures-title" ref={titleRef} tabIndex={-1}>Figures</h2>
-        {read.status === 'loading' || company ? <Key name={isPlaced ? name : null} /> : null}
-      </header>
-      <p className="sr-only" role="status">{status}</p>
-      {shown}
-    </section>
+    <HoldPage part={blockRef} scrollTo={(top, options) => runtime.scrollTo(top, options)}>
+      <section
+        ref={blockRef}
+        className={`${styles.block} ph-no-capture`}
+        aria-labelledby="figures-title"
+        aria-busy={read.status === 'loading'}
+        data-analytics-ignore=""
+        data-company-figures={read.status}
+      >
+        <header className={styles.head}>
+          <h2 id="figures-title" ref={titleRef} tabIndex={-1}>Figures</h2>
+          {read.status === 'loading' || company ? <Key name={isPlaced ? name : null} /> : null}
+        </header>
+        <p className="sr-only" role="status">{status}</p>
+        {shown}
+      </section>
+    </HoldPage>
   )
 }
 
