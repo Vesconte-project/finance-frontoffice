@@ -155,9 +155,9 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Days at each rate', 130, 150, 'How many days the currency spent at each rate, and where it stands now.'),
           panel('{name} and shares', 150, 170, 'How stock markets did in months when the currency rose and when it fell.'),
         ], 'first-over'),
-        chapter('your-return', 'Fund return by currency', 270, 220, 'One fund’s return for a reader in this currency and in another, year by year.'),
         positions('the currency'),
         related('Related currencies', 'Other currencies, nearer when they move more like this one.', 'The currencies that move most like this one, with the change of each.'),
+        chapter('your-return', 'Fund return by currency', 270, 220, 'One fund’s return for a reader in this currency and in another, year by year.'),
       ],
     },
     rates: {

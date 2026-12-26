@@ -9,13 +9,15 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { BANKS, instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
-const settled = (value) => ({ settled: value })
+/** An answer that is here: read at once, and also what comes of it. */
+const settled = (value) => ({ settled: value, then: (next) => { const made = next(value); return made && typeof made === 'object' && 'then' in made ? made : settled(made) } })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
@@ -25,9 +27,10 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
   // The rate path has a test of its own (forecasts-render.test.mjs).
   '@/lib/instruments/forecasts-source': { instrumentForecasts: () => settled({ state: 'ready', data: null }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
@@ -347,6 +350,25 @@ test('one the list names without figures keeps the page that waits, and an unkno
   assert.equal(identity.value, null)
 })
 
+test('the bonds of a country whose shares have a fund stand beside them, and those of another wait', async () => {
+  const { readMoves } = load('lib/instruments/fund-reader.ts'), moves = (change = () => undefined) => { const answer = structuredClone(instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: 'USD' })).body); change(answer); return ready(readMoves(answer, 'SPY')) }
+  const asked = [], at = async (slug, fund) => (await curve(slug, 'stocks', '', { fund: (...of) => { asked.push(of.join()); return fund } })).html
+  const html = await at('united-states', moves()), text = textOf(html), part = text.slice(text.indexOf('Correlation'), text.indexOf('Large yield moves'))
+  assert.match(part, /SPY, a fund of large US companies/)
+  assert.match(part, /Long US government bonds TLT .*US bonds AGG/)
+  assert.ok(!part.includes('IWM'), 'only funds of its bonds')
+  assert.match(part, /Weekly moves, with payouts, in US dollars/)
+  const waits = waiting(html).length
+  assert.equal(waiting(await at('qa-land', moves())).length, waits + 1)
+  assert.equal(asked.length, 1, 'a page without funds asks for none')
+  for (const none of [moves((answer) => { answer.others = answer.others.slice(0, 1) }), ready({ link: null, currency: null })]) assert.equal(waiting(await at('united-states', none)).length, waits + 1)
+  assert.match(textOf(await at('united-states', FAILED)), /Correlation didn.t load/)
+  // One on its way holds the whole body: nothing is drawn that it would move.
+  const late = await at('united-states', new Promise(() => {}))
+  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.deepEqual([headings(late), waiting(late)], [[], []])
+})
+
 test('no code of an answer reaches a page', async () => {
   for (const slug of ['qa-land', 'qa-coast']) for (const tab of ['overview', 'curve', 'stocks']) assert.doesNotMatch(textOf((await curve(slug, tab)).html), /_|undefined|null|NaN|yields:/, `${slug} ${tab}`)
   for (const slug of ['qa-reserve', 'qa-union', 'qa-still', 'qa-once']) assert.doesNotMatch(textOf((await bank(slug)).html), /_|undefined|null|NaN|central-bank:/, slug)
@@ -470,4 +492,32 @@ test('rate changes that fail are said where they are, and a backend that does no
 test('over the limit, which the first block says, the events draw nothing and keep no room', async () => {
   assert.doesNotMatch((await curve('qa-land', 'overview', '', { study: LIMIT, events: LIMIT })).html, /EventList\.room/)
   assert.match((await curve('qa-land', 'overview', '', { events: LIMIT })).html, /EventList\.room"[^]*?in about 4 minutes/)
+})
+
+test('a figure that holds until the next list is read as far as its line is drawn, also long after the last list', () => {
+  const { LowerPane, MainPane } = load('components/instruments/StudyPanes.tsx'), { timed, timeOf } = load('lib/instruments/series.ts'), point = (date, value) => ({ date, value }), nothing = () => undefined
+  const size = (draw, gaps) => ({ key: 'size', label: 'Fund size', name: 'Fund size', unit: { kind: 'percent', decimals: 1 }, draw, gaps, points: [point('2025-12-31', 30), point('2026-03-31', 31), point('2026-06-30', 32)] })
+  const price = ['2026-01-02', '2026-04-01', '2026-06-30', '2026-08-31', '2026-10-20', '2026-12-24'].map((date, index) => point(date, 1 + index)), panes = { width: 900, height: 200, from: timeOf('2026-01-02'), to: timeOf('2026-12-24'), onRead: nothing, onLeave: nothing }
+  const read = (date, measure) => {
+    const at = { ...panes, measure, reading: { date, time: timeOf(date), gap: null } }, under = renderToStaticMarkup(React.createElement(LowerPane, at))
+    const over = renderToStaticMarkup(React.createElement(MainPane, { ...at, view: { unit: measure.unit, series: [{ key: 'price', label: 'Price', points: price }] }, lines: [timed(price, -Infinity)], marks: [], mark: null, log: false }))
+    return [/<circle[^>]*data-line="under"/.test(under), /Fund size<\/span><strong>([^<]*)/.exec(over)?.[1] ?? null]
+  }
+  for (const date of ['2026-06-30', '2026-10-01', '2026-10-20', '2026-12-24']) assert.deepEqual(read(date, size('steps')), [true, '32.0%'], date)
+  // A figure of a day is drawn to its last day, and grows old after it.
+  assert.deepEqual([read('2026-10-01', size('line')), read('2026-10-20', size('line'))], [[true, '32.0%'], [false, null]])
+  // Where the line stops for what nobody published, so does the reading.
+  const holed = size('steps', [{ from: '2026-09-01', to: '2026-09-30', reason: 'Not published' }])
+  assert.deepEqual([read('2026-08-31', holed), read('2026-09-10', holed), read('2026-10-05', holed)], [[true, '32.0%'], [false, null], [false, null]])
+  const [, line] = /<path d="([^"]*)" class="InstrumentHero\.line" data-line="under"/.exec(renderToStaticMarkup(React.createElement(LowerPane, { ...panes, measure: holed, reading: null })))
+  assert.equal(line.split('M').length, 2, 'one piece, up to the hole')
+})
+
+test('a stretch nobody published that is open as the range starts leaves the line of the first chapter off until it ends', () => {
+  const Hero = load('components/instruments/InstrumentHero.tsx').default, point = (date, value) => ({ date, value })
+  const view = { unit: { kind: 'percent', decimals: 2 }, measures: [], ranges: [{ key: '10Y', from: '2016-12-24', changes: [] }], series: [{ key: 'rate', label: 'Rate', draw: 'steps', points: [point('2008-01-01', 1), point('2015-12-23', 1), point('2018-12-24', 2), point('2026-12-24', 2)] }] }
+  const starts = (gaps) => { const html = renderToStaticMarkup(React.createElement(Hero, { id: 'study', label: 'Rate', view: { ...view, gaps }, level: true })); return Number(/<path d="M([\d.]+)[^"]*" class="InstrumentHero\.line"/.exec(html)[1]) }
+  // The line begins with the range, or where its next known figure does: a fifth of the way.
+  assert.ok(starts([]) < 10)
+  assert.ok(starts([{ from: '2015-12-24', to: '2018-12-23', reason: 'Not published' }]) > 100)
 })

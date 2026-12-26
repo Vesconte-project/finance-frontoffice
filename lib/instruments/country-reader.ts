@@ -5,7 +5,7 @@ import { FIGURES, FIGURE_KEYS, figuresOf, isFigure, SECTORS, type CountriesPair,
 import type { CountryRow } from './country'
 import { formatInstrumentDate } from './format'
 import { instrumentHref, type PageKind } from './href'
-import { INSTRUMENT_KINDS } from './kinds'
+import { INSTRUMENT_KINDS, type InstrumentKind } from './kinds'
 import { oneOfMoney } from './money-words'
 import { decimalsOf, mainSince, RATE, rateName } from './rates-reader'
 import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint, SeriesRange } from './view'
@@ -217,9 +217,9 @@ export function readCountriesPair(payload: unknown, x: FigureKey, y: FigureKey):
 const TIES = { same_series: 'Same published figures', same_place: 'Figures of the country', same_currency: 'Same money' } as const
 /** What a country is to an indicator of it. */
 const BACK = 'The country of these figures'
-/** Read from either side: of a country, or of an indicator whose figures are of one. */
+/** Read from any side: of a country, or of an instrument tied to one. */
 export function readCountryLinks(payload: unknown, id: string): CountryLinks {
-  const { raw } = headOf(payload, id, id.startsWith('macro:') ? 'macro' : 'country')
+  const { raw } = headOf(payload, id, oneOf(...Object.keys(INSTRUMENT_KINDS) as InstrumentKind[])(id.split(':')[0], 'id'))
   return { links: each((item, where): CountryLink => {
     const link = object(item, where), relation = words(link.relation, `${where}.relation`), basis = oneOf('same_series', 'same_place', 'same_currency')(link.basis, `${where}.basis`), since = orNull(day)(link.date, `${where}.date`), code = maybe(words)(link.currency, `${where}.currency`)
     const reason = relation === 'central_bank_policy_rate' ? 'Sets the policy rate' : relation === 'currency' ? 'Money of the country' : relation === 'government_bond_yield' ? 'Bonds of the country' : relation === 'unemployment_rate' ? 'Has its monthly unemployment rate' : relation === 'share_index' ? 'Its stock market' : TIES[basis]

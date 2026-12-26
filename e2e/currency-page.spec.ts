@@ -23,7 +23,7 @@ function troubles(page: Page) {
 const mark = (money: string) => rateOn('currency:qa-mark', money, '2026-12-24')!
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/currencies/qa-mark', 2], ['/currencies/qa-mark?currency=EUR', 2], ['/currencies/qa-mark?currency=JPY', 2], ['/currencies/qa-mark/rates', 3], ['/currencies/qa-dollar', 2], ['/currencies/qa-sen', 2], ['/currencies/qa-peg', 2], ['/currencies/qa-plain?currency=ISK', 2]] as const
+const PAGES = [['/currencies/qa-mark', 1], ['/currencies/qa-mark?currency=EUR', 1], ['/currencies/qa-mark?currency=JPY', 1], ['/currencies/qa-mark/rates', 0], ['/currencies/qa-plain/rates', 2], ['/currencies/qa-sen/rates', 3], ['/currencies/qa-dollar', 1], ['/currencies/qa-dollar/rates', 0], ['/currencies/qa-sen', 1], ['/currencies/qa-peg', 1], ['/currencies/qa-plain?currency=ISK', 1]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -120,6 +120,68 @@ test('figures that come after the band are said in it when they come', async ({ 
   await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Exchange rate', exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(band(page)).toContainText('1 CZK =', { timeout: 15_000 })
+})
+
+test('the Rates tab has both places by name, and the reader’s currency changes the other one', async ({ page }) => {
+  await open(page, '/currencies/qa-mark/rates')
+  const policy = page.getByRole('region', { name: 'Policy rates', exact: true })
+  await expect(policy).toContainText('Qa Union deposit rate')
+  await expect(policy).toContainText('Qa Reserve policy rate')
+  await expect(policy).toContainText('euro less US dollar')
+  await expect(page.getByRole('region', { name: 'Yields in both currencies', exact: true })).toContainText('counted the same way')
+  await expect(page.getByRole('region', { name: 'Policy rate after inflation', exact: true })).toContainText('Same as inflation')
+  await open(page, '/currencies/qa-mark/rates?currency=ISK')
+  await expect(policy).toContainText('Qa Still Bank policy rate')
+  await expect(policy).not.toContainText('Qa Reserve')
+})
+
+for (const width of [1440, 768, 360]) test(`nothing being read moves when a late answer comes, ${width} wide, without scroll anchoring`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = '* { overflow-anchor: none !important }'; document.head.append(style) }))
+  const tops = () => page.locator('[data-research-chapter]').evaluateAll((all) => all.map((one) => [one.getAttribute('data-research-chapter'), Math.round(one.getBoundingClientRect().top + window.scrollY)]))
+  // The fund's answer in the currency of this page takes three seconds. Its place is the last, and is there from the start.
+  await page.goto('/currencies/qa-partial', { waitUntil: 'commit' })
+  const fund = chapter(page, 'your-return'), busy = fund.locator('[aria-busy="true"]')
+  // The page comes in parts, and one is in it twice while it is put in its place.
+  await expect(fund).toHaveCount(1)
+  await expect(busy).toBeVisible()
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(1)
+  const before = await tops(), low = (await fund.boundingBox())!.height
+  expect(before.at(-1)![0]).toBe('your-return')
+  await expect(busy).toHaveCount(0, { timeout: 20_000 })
+  await expect(fund.getByRole('group', { name: 'Return by year in each currency' }).or(fund.locator('[data-instrument-panel]')).first()).toBeVisible()
+  expect(await tops()).toEqual(before)
+  expect((await fund.boundingBox())!.height).toBeGreaterThan(low)
+
+  // The bank of the peg's place takes seven: the tab waits as one, with the band as it stays, and is drawn once.
+  await page.goto('/currencies/qa-peg/rates', { waitUntil: 'commit' })
+  const main = page.locator('main'), loading = main.getByRole('status', { name: /^Loading/ })
+  await expect(loading.first()).toBeVisible()
+  await expect(page.locator('[data-research-chapter]')).toHaveCount(0)
+  await expect(band(page)).toContainText('1 HKD =')
+  const named = await band(page).boundingBox()
+  await expect(chapter(page, 'after-inflation')).toHaveCount(1, { timeout: 20_000 })
+  await expect(page.getByRole('region', { name: 'Policy rates', exact: true })).toBeVisible()
+  const first = await tops()
+  await page.waitForTimeout(700)
+  expect(await tops()).toEqual(first)
+  expect(await band(page).boundingBox()).toEqual(named)
+})
+
+test('a rate set years before the range is drawn over all of it, and read on any day of it', async ({ page }) => {
+  await open(page, '/currencies/qa-late/rates')
+  const policy = page.getByRole('region', { name: 'Policy rates', exact: true }), chart = policy.getByRole('slider', { name: 'Policy rates', exact: true })
+  await expect(policy).toContainText('Qa Calm Bank policy rate')
+  const wide = (await chart.boundingBox())!.width, drawn = policy.locator('path[class*="line"][data-line]')
+  // The chart is measured first and its lines come after.
+  await expect(drawn).toHaveCount(2, { timeout: 20_000 })
+  const lines = await drawn.evaluateAll((all) => all.map((line) => { const { x, width } = (line as SVGPathElement).getBBox(); return [x, width] }))
+  expect(lines).toHaveLength(2)
+  for (const [x, width] of lines) { expect(x).toBeLessThan(6); expect(width).toBeGreaterThan(wide * 0.8) }
+  await chart.focus()
+  await page.keyboard.press('Home')
+  await expect(chart).toHaveAttribute('aria-valuetext', /: Qa Calm Bank policy rate 0\.10%, Qa Reserve policy rate \d\.\d+%$/)
 })
 
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {

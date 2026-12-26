@@ -229,6 +229,18 @@ function exposure(id, currency) {
   } }
 }
 
+/** The fund that currencies and bonds are read with: its ties to two funds of bonds and one of shares, and its return in any money of the invented currencies. Late in francs. */
+const POLICY = ['EUR', 'GBP', 'JPY', 'CHF'], MONEYS = [...POLICY, 'USD', 'HKD', 'ISK', 'TWD', 'SEK']
+function tracker(currency) {
+  const { body } = exposure('QAFLC', currency), [, tie] = body.others, years = body.effects[0].years
+  const as = (id, name, turn) => ({ ...tie, instrument: { id, kind: 'fund', name }, windows: tie.windows.map((window) => ({ ...window, tie: round(window.tie * turn, 3) })) })
+  const codes = [...new Set([currency, ...POLICY])].filter((code) => code !== 'USD')
+  return { status: 200, delayMs: currency === 'CHF' ? 3000 : 0, body: {
+    ...body, instrument: { id: 'SPY', kind: 'fund', name: 'Qa Tracker of 500' }, others: [as('IWM', 'Qa Tracker of 2000', -2), as('TLT', 'Qa Tracker of Bonds', 1), as('AGG', 'Qa Tracker of All Bonds', -0.6)],
+    effects: codes.map((code) => ({ currency: code, years: years.map((year, index) => { const effect = round(Math.cos(index * 1.3 + code.charCodeAt(0) + code.charCodeAt(1)) * 7, 1); return { ...year, effect, total: round(year.own + effect, 1) } }) })),
+  } }
+}
+
 /** What one share was paid: each quarter, or each December for the bonds. */
 function income(id, currency) {
   const rate = RATE[currency], none = { instrument: instrument(id), currency, missing: null, until: null, years: [], ranges: [] }
@@ -255,6 +267,7 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   const [, asked, end] = /^\/v1\/instruments\/([^/]+)\/(members|members\/history|overlap|related|study|exposure|income)$/.exec(path) ?? []
   if (!asked) return null
   const id = decodeURIComponent(asked).toUpperCase(), currency = search.get('currency') ?? 'USD'
+  if (id === 'SPY' && end === 'exposure') return MONEYS.includes(currency) ? tracker(currency) : { status: 422, body: { detail: 'unsupported_currency' } }
   if (id === 'QAFNL' && end === 'members') return { status: 200, body: { instrument: instrument(id), dates: [], list: null } }
   if (id === 'QAFUN') return { status: 500, body: { detail: 'broken' } }
   if (!HELD[id]) return { status: 404, body: { detail: 'not_found' } }

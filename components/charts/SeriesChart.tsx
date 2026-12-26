@@ -11,7 +11,7 @@ import { placeReading } from '@/lib/chart-measure'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
-import { gapAt, gapsOf, lastTime, logTicks, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import { gapAt, gapsOf, heldFrom, lastTime, logTicks, nearestStop, readAt, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
 
@@ -121,9 +121,10 @@ export default function SeriesChart({
   const { lines, stops, from, to, shownGaps, shownSpans, areaBand } = useMemo(() => {
     const shown = series.map((item) => range?.series?.find((own) => own.key === item.key) ?? item)
     const end = lastTime(shown)
-    const first = Math.min(...shown.map((item) => timeOf(item.points[0]?.date ?? '')).filter(Number.isFinite))
-    const start = Math.max(first, range ? timeOf(range.from) : first)
-    const drawn = shown.map((item) => timed(item.points, start))
+    const first = shown.flatMap((item) => item.points[0]?.date ?? []).sort((one, two) => timeOf(one) - timeOf(two))[0] ?? ''
+    const opens = range && !(timeOf(range.from) < timeOf(first)) ? range.from : first, start = timeOf(opens)
+    // A figure in force was set before the range: its line opens on it.
+    const drawn = shown.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), opens, gapsOf(gaps, item.key)) : timed(item.points, start)))
     const visible = gaps.filter((gap) => timeOf(gap.to) >= start && timeOf(gap.from) <= end)
     return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible,
       shownSpans: spans.filter((span) => timeOf(span.to) >= start && timeOf(span.from) <= end),
@@ -192,12 +193,13 @@ export default function SeriesChart({
     if (!stop || sharedGap(index)) return []
     return series.flatMap((item, line) => {
       const gap = gapAt(gapsOf(shownGaps, item.key), stop.time)
-      const point = gap ? null : valueAt(lines[line], stop.time)
+      const steps = item.draw === 'steps', point = gap ? null : readAt(lines[line], stop.time, steps, gapsOf(shownGaps, item.key))
       if (!gap && !point) return []
       return [{
         key: item.key, label: item.label, line, point,
         value: point ? (point.to === undefined ? formatInstrumentValue(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap!.reason,
-        otherDate: !point || point.date === stop.date ? null : formatInstrumentDate(point.date),
+        // A figure in force is of that very day, until the last one it is known on.
+        otherDate: !point || point.date === stop.date || (steps && stop.time <= (lines[line].at(-1)?.time ?? 0)) ? null : formatInstrumentDate(point.date),
       }]
     })
   }
@@ -251,7 +253,7 @@ export default function SeriesChart({
   })()
   const letters = useSharedLabels(scale ? Math.max(...scale.labels.map((label) => label.length)) : 0)
 
-  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date })
+  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date, on: gapToday?.on })
   // A line is named once: on its row in the head, or in the legend when it has none.
   const unnamed = series.length === 1
     ? (reference || band || area || shownSpans.length > 0 || expectedFrom ? [0] : [])
@@ -338,7 +340,7 @@ export default function SeriesChart({
               return { all: `M${place(upper).join('L')}L${place([...lower].reverse()).join('L')}Z`, underUpper: under(upper), underLower: under(lower) }
             })()
             const spots = shownMarks.flatMap((mark, index) => {
-              const point = valueAt(lines[0], timeOf(mark.date))
+              const point = readAt(lines[0], timeOf(mark.date), series[0].draw === 'steps', gapsOf(shownGaps, series[0].key))
               return point ? [{ mark, number: index + 1, x: xOf(timeOf(mark.date)), y: yOf(point.value) }] : []
             })
             // Names stand on three lines at the top; one without room keeps its dot, and its reading names it.

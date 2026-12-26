@@ -34,6 +34,12 @@ export type DrawnTab = { /** The tab without a chapter it will never have. */ ta
 async function Body({ tab, name, drawn }: { tab: BuiltTab; name: string; drawn: Promise<DrawnTab> }) {
   return <BeingBuiltTab tab={tab} name={name} {...await drawn} />
 }
+/** A tab of any kind: at once, or whole when what decides it is here. */
+export async function tabOf(tab: BuiltTab, name: string, drawn?: DrawnTab | Promise<DrawnTab>) {
+  if (!drawn || !('then' in drawn)) return <BeingBuiltTab tab={tab} name={name} {...drawn} />
+  const here = await inHand(drawn)
+  return here ? <BeingBuiltTab tab={tab} name={name} {...here} /> : <Suspense fallback={<div className={styles.awaited}><InstrumentLoading /></div>}><Body tab={tab} name={name} drawn={drawn} /></Suspense>
+}
 
 /**
  * The page of an index, a coin, a commodity or company credit: its band and its tabs, in the order of `being-built.ts`. The file of a kind says
@@ -63,10 +69,7 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
     tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, async (view: TabView) => {
       const chosen = asked(view), at = { name, id, asked: chosen, page: (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug, key)) }
       if (key === 'overview') return <BeingBuiltTab tab={tab} name={name} {...await overview({ ...at, study: read(chosen) })} />
-      const drawn = others[key]?.(at)
-      if (!drawn || !('then' in drawn)) return <BeingBuiltTab tab={tab} name={name} {...drawn} />
-      const here = await inHand(drawn)
-      return here ? <BeingBuiltTab tab={tab} name={name} {...here} /> : <Suspense fallback={<div className={styles.awaited}><InstrumentLoading /></div>}><Body tab={tab} name={name} drawn={drawn} /></Suspense>
+      return tabOf(tab, name, others[key]?.(at))
     }])),
   }
 }

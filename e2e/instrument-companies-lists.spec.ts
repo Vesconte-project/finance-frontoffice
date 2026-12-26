@@ -117,14 +117,15 @@ test('a note and the document are read with their row, and a sector is chosen by
 
 for (const width of [1440, 360]) test(`a currency that too few owe in is todayâ€™s page, from the first moment, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
-  await open(page, RATES('qa-plain'))
+  // None of these has a bank or bonds, so their tabs differ in nothing but the answer about debt. The first has no such answer.
+  await open(page, RATES('qa-slow'))
   const today = await still(page, () => tall(page))
-  for (const slug of ['qa-sen', 'qa-late', 'qa-down', 'qa-limit']) {
+  for (const slug of ['qa-sen', 'qa-broken', 'qa-down', 'qa-limit']) {
     await open(page, RATES(slug))
     expect(await still(page, () => tall(page)), slug).toBe(today)
     await expect(debt(page)).toHaveCount(0)
   }
-  await page.goto(RATES('qa-peg'), { waitUntil: 'commit' })
+  await page.goto(RATES('qa-refused'), { waitUntil: 'commit' })
   await expect(page.getByRole('heading', { name: 'Policy rate after inflation' })).toBeVisible()
   const waits = await still(page, () => tall(page))
   expect(await page.evaluate(() => document.readyState), 'still on its way').toBe('loading')
@@ -133,6 +134,15 @@ for (const width of [1440, 360]) test(`a currency that too few owe in is todayâ€
   expect(await page.locator('[class*="foot"]').filter({ hasNot: page.locator('*') }).first().evaluate((foot) => { foot.append(document.createElement('template')); const drawn = getComputedStyle(foot).display; foot.replaceChildren(); return drawn })).toBe('none')
   await streamed(page)
   expect(await still(page, () => tall(page)), 'come').toBe(today)
+  await expect(debt(page)).toHaveCount(0)
+  // The same under figures: the page is as tall while the answer is on its way as when it has come.
+  await page.goto(RATES('qa-partial'), { waitUntil: 'commit' })
+  await expect(page.getByRole('slider', { name: 'Policy rates', exact: true })).toBeVisible()
+  const drawn = await still(page, () => tall(page))
+  expect(await page.evaluate(() => document.readyState), 'still on its way under figures').toBe('loading')
+  await streamed(page)
+  expect(await still(page, () => tall(page)), 'come under figures').toBe(drawn)
+  await expect(debt(page)).toHaveCount(0)
 })
 
 test('late debt comes under all of the tab', async ({ page }) => {

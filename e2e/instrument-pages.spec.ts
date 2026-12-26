@@ -15,8 +15,11 @@ function troubles(page: Page) {
   return seen
 }
 
+/** The invented backend answers for these with figures, and `rates-page.spec.ts` opens them. Here one of their kind that it has none of stands for each. */
+const WITH_FIGURES_HERE = ['yields:united-states']
+const PAGES = WITHOUT_FIGURES.map((one) => WITH_FIGURES_HERE.includes(one.id) ? instrumentListedRows().find(({ kind }) => kind === one.kind)! : one)
 /** Every address of a page that is being built: each tab of each instrument. */
-const BUILT = WITHOUT_FIGURES.flatMap(({ kind, slug, name }) => Object.entries(builtTabs(kind, slug)).map(([key, tab]) => ({ path: instrumentHref(kind, slug, key), name, blocks: blocksOf(tab).length })))
+const BUILT = PAGES.flatMap(({ kind, slug, name }) => Object.entries(builtTabs(kind, slug)).map(([key, tab]) => ({ path: instrumentHref(kind, slug, key), name, blocks: blocksOf(tab).length })))
 const SCREENS = [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
 
 for (const { path, name, blocks } of BUILT) {

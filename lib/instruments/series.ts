@@ -126,15 +126,22 @@ export function valueAt(points: readonly TimedPoint[], time: number): TimedPoint
   return point && time - point.time <= 100 * DAY_MS ? point : null
 }
 
-/** What a line says on a date. A figure in force (`steps`) holds until the next one, however long that is. */
-export function readAt(points: readonly TimedPoint[], time: number, steps: boolean): TimedPoint | null {
-  return steps ? points.reduce<TimedPoint | null>((found, point) => (point.time <= time ? point : found), null) : valueAt(points, time)
+/** What a line says on a date. A figure in force (`steps`) holds until the next one, however long that is, but never past a gap; after its last point it is as old as any other, so a chart that draws it further gives the points it draws (`heldTo`). */
+export function readAt(points: readonly TimedPoint[], time: number, steps: boolean, gaps: readonly SeriesGap[] = []): TimedPoint | null {
+  const held = !steps || points.length === 0 || time > points[points.length - 1].time ? valueAt(points, time) : points.reduce<TimedPoint | null>((found, point) => (point.time <= time ? point : found), null)
+  return steps && held && gaps.some((gap) => timeOf(gap.from) > held.time && timeOf(gap.from) <= time) ? null : held
 }
 
-/** A figure in force over a range: it opens on the one already in force that day, which can be years older. */
-export function heldFrom(points: readonly TimedPoint[], from: InstrumentDate): TimedPoint[] {
-  const start = timeOf(from), inside = points.filter((point) => point.time >= start), before = readAt(points, start, true)
-  return before && before.time < start ? [{ time: start, date: from, value: before.value }, ...inside] : inside
+/** A figure in force over a range: it opens on the one already in force that day, which can be years older. One whose last day is before the range has nothing in it. */
+export function heldFrom(points: readonly TimedPoint[], from: InstrumentDate, gaps: readonly SeriesGap[] = []): TimedPoint[] {
+  const start = timeOf(from), inside = points.filter((point) => point.time >= start), before = readAt(points, start, true, gaps)
+  return inside.length && before && before.time < start ? [{ time: start, date: from, value: before.value }, ...inside] : inside
+}
+
+/** A figure that holds until the next list or decision, as far as the last day of a chart, or up to what nobody published. Its line and its reading are both of these points. */
+export function heldTo(points: readonly TimedPoint[], to: number, gaps: readonly SeriesGap[] = []): readonly TimedPoint[] {
+  const last = points.at(-1), end = last ? Math.min(to, ...gaps.map((gap) => timeOf(gap.from) - DAY_MS).filter((time) => time >= last.time)) : to
+  return last && last.time < end ? [...points, { ...last, time: end }] : points
 }
 
 /** Past this many days a figure in force is read by the month. */

@@ -18,6 +18,8 @@ const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> =
 
 export const yieldStudy = (id: string, line: string | null): Promise<Answer<YieldStudy>> => held(curve(id, line))
 export const bankStudy = (id: string): Promise<Answer<BankStudy>> => held(bank(id))
+/** The same for a page of something else: null where the backend has none of it. */
+export const bankIfAny = bank
 
 const values = (query: string) => askAt(`/v1/instruments/values?${query}`, 'backend.rates.values')
 const ofCurve = (id: string, query: string) => values(`instrument=${encodeURIComponent(id)}&${query}`)

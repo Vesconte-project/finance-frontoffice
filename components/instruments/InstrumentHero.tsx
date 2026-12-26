@@ -6,11 +6,11 @@ import ChartContainer from '@/components/charts/ChartContainer'
 import ChartHeadline from '@/components/charts/ChartHeadline'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { ChoiceControl } from '@/components/instruments/Choice'
-import { LowerPane, MainPane, useStudyReading, written } from '@/components/instruments/StudyPanes'
+import { inForce, LowerPane, MainPane, useStudyReading, written } from '@/components/instruments/StudyPanes'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
-import { evened, gapsOf, heldFrom, heldStops, readAt, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
+import { evened, gapsOf, heldFrom, heldStops, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentChange } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -60,14 +60,14 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from) : evened(timed(item.points, from))))
+    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key)) : evened(timed(item.points, from))))
     const gaps = gapsOf(view.gaps ?? [], series[0].key), stops = series[0].draw === 'steps' ? heldStops(lines[0], gaps) : stopsOf([lines[0]], gaps, from)
     return { from, to: stops[stops.length - 1].time, lines, stops }
   }, [view, range])
   const { from, to, lines, stops } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
   const marks = useMemo(() => (view.marks ?? []).map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [view, from, to])
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
-  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = readAt(lines[line], at.time, item.draw === 'steps'); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
+  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = inForce(lines[line], at.time, item.draw === 'steps', gapsOf(view.gaps ?? [], item.key)); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
 
   const led = level || over, change = range.changes[0] ?? null, head = headlineOf({ headline: led ? 'level' : 'return', series: view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
