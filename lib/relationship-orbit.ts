@@ -227,7 +227,9 @@ export function nameFrom({ angle, radius, moved }: Pick<OrbitNode, 'angle' | 'ra
 }
 
 type Rect = { left: number; right: number; top: number; bottom: number }
-const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+const over = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+/** How much room they share. */
+const shared = (a: Rect, b: Rect) => (over(a, b) ? (Math.min(a.right, b.right) - Math.max(a.left, b.left)) * (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0)
 const around = (x: number, y: number, width: number, height: number): Rect => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 })
 
 /**
@@ -286,6 +288,7 @@ function settle(nodes: OrbitNode[], seats: readonly (readonly [number, number])[
 
 /** Whether a line passes through a rectangle. */
 function crosses(from: { x: number; y: number }, to: { x: number; y: number }, rect: Rect): boolean {
+  if (Math.max(from.x, to.x) <= rect.left || Math.min(from.x, to.x) >= rect.right || Math.max(from.y, to.y) <= rect.top || Math.min(from.y, to.y) >= rect.bottom) return false
   let first = 0, last = 1
   for (const [start, way, low, high] of [[from.x, to.x - from.x, rect.left, rect.right], [from.y, to.y - from.y, rect.top, rect.bottom]]) {
     if (Math.abs(way) < 1e-9) { if (start <= low || start >= high) return false; continue }
@@ -330,31 +333,42 @@ function seatNames(waiting: OrbitNode[], places: ReadonlyMap<OrbitNode, Place[]>
  * over it, under it or further out. The centre's name stands only where no ball is under it. Says whether it does.
  */
 function writeNames(nodes: OrbitNode[], { width, height }: PlotBox, centre: Centre, sizes: readonly number[]): boolean {
-  const at = sizes.map((size) => rooms(centre, size)), balls = nodes.map(ballOf), named = !at.some(({ middle }) => balls.some((ball) => shared(ball, middle) > 0))
+  const at = sizes.map((size) => rooms(centre, size)), balls = nodes.map(ballOf), named = !at.some(({ middle }) => balls.some((ball) => over(ball, middle)))
+  const inside = (name: Rect) => name.left >= 0 && name.right <= width && name.top >= 0 && name.bottom <= height
+  /** What a name keeps clear of besides the other names: every ball but its own and, at each size, the centre's name. */
+  const kept = nodes.map((_, index) => { const others = balls.filter((_, other) => other !== index); return at.map(({ middle }) => (named ? [...others, middle] : others)) })
+  // Mostly each has room beside its ball, and there is nothing to look for.
+  if (at.every(({ nameAt }, which) => { const names = nodes.map(nameAt); return names.every((name, index) => inside(name) && !kept[index][which].some((other) => over(name, other)) && !names.some((other, before) => before < index && over(name, other))) })) return named
+  /** The place at each size, or null where something stands in the way at one of them. */
+  const clear = (node: OrbitNode, index: number, place: NamePlace & { far: number }): Place | null => {
+    const found: Place['at'] = [], moved = { ...node, moved: place }
+    for (const [which, size] of sizes.entries()) {
+      const name = at[which].nameAt(moved), to = place.far > 1 ? { x: node.x + place.dx / size, y: node.y + place.dy / size } : null
+      if (!inside(name) || kept[index][which].some((other) => over(name, other) || (to && crosses(node, to, other)))) return null
+      // Away from its usual place a name never stands on its own tie, on the side of the centre: it would seem to be the centre's.
+      if (place.far > 0 && crosses(centre, node, name)) return null
+      found.push({ name, from: node, to })
+    }
+    return { ...place, at: found }
+  }
   /** Every place where a name is clear of the balls, the centre's name and the edge, the nearest first. */
   const placesOf = (node: OrbitNode, index: number): Place[] => {
-    const over = node.radius + 11
-    const beside = [{ ...nameFrom(node, true), far: 0 }, ...([['middle', 0, over], ['middle', 0, -over], ['start', 17, 0], ['end', -17, 0]] as const).map(([side, dx, dy]) => ({ side, dx, dy, far: 1 }))]
+    const above = node.radius + 11
+    const beside = [{ ...nameFrom(node, true), far: 0 }, ...([['middle', 0, above], ['middle', 0, -above], ['start', 17, 0], ['end', -17, 0]] as const).map(([side, dx, dy]) => ({ side, dx, dy, far: 1 }))]
     const away = Array.from({ length: FURTHEST / STEP }, (_, step) => (step + 1) * STEP).flatMap((out) => TURNED.flatMap((turn) => {
       const place = { ...nameFrom({ ...node, angle: node.angle + turn }, true, out), far: out }
       // Two that go up side by side stand back to back.
       return place.side === 'middle' ? [place, { ...place, side: place.dx < 0 ? 'end' as const : 'start' as const }] : [place]
     }))
-    return [...beside, ...away].map((place) => ({
-      ...place,
-      at: sizes.map((size, which) => ({ name: at[which].nameAt({ ...node, moved: place }), from: node, to: place.far > 1 ? { x: node.x + place.dx / size, y: node.y + place.dy / size } : null })),
-    })).filter((place) => place.at.every(({ name, to }, which) => name.left >= 0 && name.right <= width && name.top >= 0 && name.bottom <= height
-      && ![...balls.filter((_, other) => other !== index), ...(named ? [at[which].middle] : [])].some((other) => shared(name, other) > 0 || (to && crosses(node, to, other)))
-      // Away from its usual place a name never stands on its own tie, on the side of the centre: it would seem to be the centre's.
-      && !(place.far > 0 && crosses(centre, node, name))))
-      // Over another tie it would seem to be that one's, so such a place is the last to be taken.
-      .map((place) => ({ place, over: place.far > 0 && place.at.some(({ name, to }) => nodes.some((other) => other !== node && (crosses(centre, other, name) || (to && cut(centre, other, node, to))))) }))
-      .sort((a, b) => Number(a.over) - Number(b.over)).map(({ place }) => place)
+    const places = [...beside, ...away].flatMap((place) => clear(node, index, place) ?? [])
+    // Over another tie it would seem to be that one's, so such a place is the last to be taken.
+    const astray = new Set(places.filter((place) => place.far > 0 && place.at.some(({ name, to }) => nodes.some((other) => other !== node && (crosses(centre, other, name) || (to && cut(centre, other, node, to)))))))
+    return [...places.filter((place) => !astray.has(place)), ...astray]
   }
   const known = new Map<Place, Map<Place, boolean>>()
   const inTheWay = (one: Place, two: Place) => one.at.some(({ name, from, to }, which) => {
     const other = two.at[which]
-    return shared(name, other.name) > 0 || (to && crosses(from, to, other.name)) || (other.to && crosses(other.from, other.to, name)) || (to && other.to && cut(from, to, other.from, other.to))
+    return over(name, other.name) || (to && crosses(from, to, other.name)) || (other.to && crosses(other.from, other.to, name)) || (to && other.to && cut(from, to, other.from, other.to))
   })
   // Asked again and again of the same two.
   const meet = (one: Place, two: Place) => {
