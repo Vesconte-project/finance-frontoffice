@@ -522,12 +522,12 @@ test('a list with nothing but what is to come has no column for figures', async 
 
 test('foreign companies have their place on the tab, by their share, and wait where there are too few', async () => {
   const { html } = await country('qa-north', '', {}, 'companies'), text = textOf(html), waits = waiting(html)
-  assert.deepEqual(headings(html).slice(0, 5), ['Market by company', 'Sales by region', 'Foreign companies', 'Concentration', 'Ownership'])
-  assert.match(text, /Share of sales made in the country/)
+  assert.deepEqual(headings(html), ['Market by company', 'Sales by region', 'Concentration', 'Ownership', 'All companies', 'Foreign companies'])
+  assert.match(text, /Share of sales each company counts in the country/)
   assert.match(text, /Qa Phones Inc\. ?Includes Qa Harbour and Qa Strait.*15\.5%.*\$64\.38B/)
   const few = await country('qa-isle', '', { foreign: ready(null) }, 'companies')
   assert.equal(waiting(few.html).length, waits.length + 1)
-  assert.match(textOf(few.html), /Companies based elsewhere that sell the most in this country\./)
+  assert.match(textOf(few.html), /Companies based elsewhere, by the share of their sales that each counts in this country\./)
   // Late or not, only figures take more than the place of today.
   const late = (answer) => country('qa-north', '', { foreign: (...one) => Object.assign(typeof answer === 'function' ? answer(...one) : Promise.resolve(answer), { settled: (typeof answer === 'function' ? answer(...one) : answer).settled, late: true }) }, 'companies')
   assert.equal(waiting((await late(foreign)).html).length, waits.length)

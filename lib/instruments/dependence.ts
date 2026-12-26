@@ -12,7 +12,7 @@ export type DependenceAmount = {
   unit: string
   /** How a debt is counted. Null for what is no debt. */
   is: 'carried' | 'face' | null
-  /** How many amounts the report states. The one here is the largest. */
+  /** How many amounts the report states, of which this is one: not always the largest. */
   of: number
 }
 type Said = {
@@ -28,7 +28,7 @@ type Said = {
 }
 export type AnnualReport = { form: string; /** The month its year ends in. */ period: InstrumentDate; filed: InstrumentDate; /** The document itself. */ href: string | null }
 
-export type ForeignCompany = Said & { sector: string | null; based: string | null; report: AnnualReport }
+export type ForeignCompany = Said & { sector: string | null; based: string | null; report: AnnualReport; /** A newer one of it could not be read. */ newer: boolean }
 export type ForeignCompanies = {
   /** The largest share first, then those without one, by name. */
   rows: readonly ForeignCompany[]
@@ -40,16 +40,20 @@ export type ForeignCompanies = {
   /** The reports that were read, and those of them whose sales by country could not be used. */
   reports: number
   unusable: number
+  /** Companies left out, whose last report is of a year too long ago. */
+  old: number
   /** The past day it is read on. */
   on: InstrumentDate | null
 }
 
 export type MeasureKey = 'sales' | 'operating_profit' | 'debt'
-export type MeasureState = 'stated' | 'stated_otherwise' | 'not_usable' | 'not_disclosed'
-export type DependenceMeasure = { key: MeasureKey; state: MeasureState; rows: readonly Said[]; more: boolean; /** Some of its figures could not be read. */ unusable: boolean }
+export type MeasureState = 'stated' | 'stated_otherwise' | 'not_usable' | 'no_other_currency' | 'not_disclosed'
+export type DependenceMeasure = { key: MeasureKey; state: MeasureState; rows: readonly Said[]; more: boolean; /** Some of its figures could not be read. */ unusable: boolean; /** The report has others of the same kind beside those here, with no page to name. */ others: boolean }
 export type CompanyDependencies = {
-  /** Null for one whose report was not read. */
+  /** Null for one whose report was not read, or is too old. */
   report: AnnualReport | null
+  /** The last one that was read, where it is too old for its figures to be shown. */
+  old: AnnualReport | null
   /** A newer one that could not be read. */
   later: { form: string; filed: InstrumentDate; href: string | null } | null
   /** What the report counts in. A debt in it is no dependence, and is not listed. */
@@ -61,18 +65,21 @@ export type CompanyDependencies = {
 const ENOUGH = 5
 export const isShown = (came: ForeignCompanies | null): came is ForeignCompanies => came !== null && came.rows.length >= ENOUGH
 
-export const MEASURES: Readonly<Record<MeasureKey, string>> = { sales: 'Sales', operating_profit: 'Operating profit', debt: 'Debt' }
-/** What a measure without figures says in their place. The backend looks under the usual names of a measure, so none found is not none disclosed; and the parts of a split without a page can be anything: segments, regions, products, loans. */
-export const WITHOUT: Readonly<Record<Exclude<MeasureState, 'stated'>, string>> = { stated_otherwise: 'By its own categories', not_usable: 'Could not be read', not_disclosed: 'None found' }
+export const MEASURES: Readonly<Record<MeasureKey, string>> = { sales: 'Sales', operating_profit: 'Profit', debt: 'Debt' }
+/** Under the title: what a bar is a share of. A sale is where the company counts it, and a profit is what the company calls one. */
+export const WHOLE: Readonly<Record<MeasureKey, string>> = { sales: 'Share of all sales', operating_profit: 'Share of profit, as the company measures it', debt: 'Share of all debt' }
+/** What a measure without figures says in their place. The backend looks under the usual names of a measure, so none found is not none disclosed, and no other currency found is not all of a debt in one; and the parts of a split without a page can be anything: segments, regions, products, loans. */
+export const WITHOUT: Readonly<Record<Exclude<MeasureState, 'stated'>, string>> = { stated_otherwise: 'By its own categories', not_usable: 'Could not be read', no_other_currency: 'No other currency found', not_disclosed: 'None found' }
+export const TOO_OLD = 'Too old to use'
 export const NO_SHARE = { reason: 'No share', detail: 'The report gives no total in the same currency.' } as const
 
 const moneyOf = ({ value, unit }: DependenceAmount) => formatInstrumentValue(value, { kind: 'money-compact', currency: unit })
 const countedOf = (amount: DependenceAmount) => `${amount.is === 'carried' ? 'carried at ' : ''}${moneyOf(amount)}${amount.is === 'face' ? ' at face value' : ''}`
-const largestOf = ({ of }: DependenceAmount) => (of > 1 ? [`largest of ${of} amounts`] : [])
+const oneOf = ({ of }: DependenceAmount) => (of > 1 ? [`one of ${of} amounts`] : [])
 const capital = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`
-/** The amount that ranks, and what has to be read with it: "$1.84B", "Largest of 3 amounts, also given as €1.61B". */
+/** The amount that ranks, and what has to be read with it: "$1.84B", "One of 3 amounts, also given as €1.61B". */
 export function amountParts([first, ...others]: readonly DependenceAmount[]): [amount: string, more: string | null] {
-  const more = [...largestOf(first), ...others.flatMap((one) => [`also given as ${countedOf(one)}`, ...largestOf(one)])].join(', ')
+  const more = [...oneOf(first), ...others.flatMap((one) => [`also given as ${countedOf(one)}`, ...oneOf(one)])].join(', ')
   return [capital(countedOf(first)), more ? capital(more) : null]
 }
 /** The same in one line. */
@@ -84,24 +91,30 @@ export function amountWords(amounts: readonly DependenceAmount[]): string {
 export const reportWords = ({ period }: AnnualReport) => `Year to ${formatInstrumentDate(period)}`
 export const sectorsOf = (rows: readonly ForeignCompany[]) => [...new Set(rows.flatMap(({ sector }) => sector ?? []))].sort()
 
+const COUNTED_WHERE = 'where a sale counts: where the customer is, where it sells from, or where it produces.'
 const many = (count: number, one: string, more: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : more}`
+/** What a company's figures count, and that a newer report has others. */
+export const rowNote = ({ note, newer }: ForeignCompany) => [note, newer && 'A newer report could not be read'].filter(Boolean).join('. ') || null
+
 /** What has to be known to read them, once for all. */
-export function foreignNotes({ rows, elsewhere, more, homeless, reports, unusable }: ForeignCompanies): string[] {
+export function foreignNotes({ rows, elsewhere, more, homeless, reports, unusable, old }: ForeignCompanies): string[] {
   return [
     `From ${many(reports, 'annual report', 'annual reports')} of companies on this site that file accounts in the US.`,
     ...(unusable ? [`In ${unusable} of them, sales by country could not be read.`] : []),
-    'Each company decides which country a sale counts in.',
+    ...(old ? [`The last report of ${many(old, 'more company', 'more companies')} is too old to use.`] : []),
+    `Each company decides ${COUNTED_WHERE}`,
     ...(more ? [`${rows.length} of ${elsewhere.toLocaleString('en-US')} companies are listed.`] : []),
-    ...(homeless ? [`${many(homeless, 'more company with sales there has', 'more companies with sales there have')} no known home country.`] : []),
+    ...(homeless ? [`${many(homeless, 'more company that counts sales there has', 'more companies that count sales there have')} no known home country.`] : []),
   ]
 }
 
 /** The same for one measure of one company. */
-export function measureNotes({ key, rows, more, unusable }: DependenceMeasure, currency: string | null): string[] {
+export function measureNotes({ key, rows, more, unusable, others }: DependenceMeasure, currency: string | null): string[] {
   return [
-    ...(key === 'sales' && rows.some((row) => row.key.startsWith('country:')) ? ['The company decides which country a sale counts in.'] : []),
+    ...(key === 'sales' && rows.some((row) => row.key.startsWith('country:')) ? [`The company decides ${COUNTED_WHERE}`] : []),
     ...(key === 'debt' && currency ? [`Debt owed in ${currency}, the currency of its report, is not listed.`] : []),
     ...(more ? ['Only the largest are listed.'] : []),
+    ...(others ? [`Other ${key === 'debt' ? 'currencies' : rows.some((row) => row.key.startsWith('country:')) ? 'places' : 'parts'} in the report are not listed.`] : []),
     ...(unusable ? ['Some of its figures could not be read.'] : []),
   ]
 }

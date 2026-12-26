@@ -6,7 +6,7 @@ import { INSTRUMENT_KINDS } from './kinds'
 
 /** `/companies` and `/dependencies`. A word that is not known here is left out and told to the log; an answer of another shape is refused whole. */
 
-const MEASURES: readonly MeasureKey[] = ['sales', 'operating_profit', 'debt'], STATES: readonly MeasureState[] = ['stated', 'stated_otherwise', 'not_usable', 'not_disclosed'], COUNTED = ['carried', 'face'] as const
+const MEASURES: readonly MeasureKey[] = ['sales', 'operating_profit', 'debt'], STATES: readonly MeasureState[] = ['stated', 'stated_otherwise', 'not_usable', 'no_other_currency', 'not_disclosed'], COUNTED = ['carried', 'face'] as const
 const isIn = <T extends string>(known: readonly T[], word: string): word is T => known.includes(word as T)
 const unknown = (what: string, word: string): null => { console.error('[dependence]', `No words for the ${what} «${word}»`); return null }
 
@@ -49,11 +49,11 @@ const stocks = (id: string) => `/stocks/${encodeURIComponent(id)}`
 /** Said of another kind of instrument than was asked about, before anything else is read. */
 const isAnother = (payload: unknown) => object(payload, 'answer').missing === 'not_of_this_kind'
 
-/** Asked with `home=elsewhere`. Null for what has no such companies: none names it, or no report was read. */
+/** Asked with `home=elsewhere`. Null for what has no such companies: none names it, or no report was read or is recent. */
 export function readForeignCompanies(payload: unknown, id: string): ForeignCompanies | null {
   if (isAnother(payload)) return null
   const { raw } = headOf(payload, id, 'country'), missing = orNull(words)(raw.missing, 'missing'), on = orNull(day)(raw.knownOn, 'knownOn')
-  if (missing && !isIn(['not_collected', 'not_named'], missing)) unknown('reason', missing)
+  if (missing && !isIn(['not_collected', 'reports_too_old', 'not_named'], missing)) unknown('reason', missing)
   if (missing && missing !== 'not_named') return null
   const reports = object(raw.reports, 'reports'), unusable = each((item, at) => { const one = object(item, at); return { of: `${words(one.measure, `${at}.measure`)}/${words(one.axis, `${at}.axis`)}`, companies: count(one.companies, `${at}.companies`) } })(reports.refusedFigures, 'reports.refusedFigures')
   const measures = each((item, where) => {
@@ -66,24 +66,25 @@ export function readForeignCompanies(payload: unknown, id: string): ForeignCompa
       const row = object(sent, at), company = object(row.company, `${at}.company`), symbol = words(company.id, `${at}.company.id`), said = saidIn(row.amounts, `${at}.amounts`)
       oneOf('elsewhere')(row.home, `${at}.home`)
       const report = reportOf(row.report, `${at}.report`), sector = orNull(words)(row.sector, `${at}.sector`), based = countryNamed(orNull(words)(row.homeCountry, `${at}.homeCountry`))
-      return said && { key: symbol, name: words(company.name, `${at}.company.name`), href: stocks(symbol), sector, based, ...said, report }
+      const newer = orNull(object)(row.refusedReport, `${at}.refusedReport`) !== null
+      return said && { key: symbol, name: words(company.name, `${at}.company.name`), href: stocks(symbol), sector, based, ...said, report, newer }
     })(one.companies, `${where}.companies`))
     return { rows: inOrder(rows, `${where}.companies`), elsewhere: count(homes.elsewhere, `${where}.homes.elsewhere`), homeless: count(homes.notKnown, `${where}.homes.notKnown`), more: flag(one.more, `${where}.more`) }
   })(raw.measures, 'measures')
   return {
     ...(kept(measures)[0] ?? { rows: [], elsewhere: 0, homeless: 0, more: false }), on,
-    reports: count(reports.read, 'reports.read'), unusable: unusable.find(({ of }) => of === 'sales/country')?.companies ?? 0,
+    reports: count(reports.read, 'reports.read'), old: count(reports.tooOld, 'reports.tooOld'), unusable: unusable.find(({ of }) => of === 'sales/country')?.companies ?? 0,
   }
 }
 
-/** Null for what is no company. */
+/** Null for what is no company, and for an answer with no word that is known here: the page is then the one without an answer. */
 export function readDependencies(payload: unknown, id: string): CompanyDependencies | null {
   if (isAnother(payload)) return null
   const { raw } = headOf(payload, id, 'company'), missing = orNull(words)(raw.missing, 'missing')
-  if (missing && missing !== 'report_not_read') return unknown('reason', missing)
+  if (missing && !isIn(['report_not_read', 'report_too_old'], missing)) return unknown('reason', missing)
   const refused = orNull(object)(raw.refusedReport, 'refusedReport')
   const later = refused && { form: words(refused.form, 'refusedReport.form'), filed: day(refused.filedOn, 'refusedReport.filedOn'), href: document(refused.documentUrl, 'refusedReport.documentUrl') }
-  if (missing) return { report: null, later, currency: null, measures: [] }
+  if (missing) return { report: null, old: missing === 'report_too_old' ? reportOf(raw.lastReport, 'lastReport') : null, later, currency: null, measures: [] }
   const sent = new Set<string>()
   const measures = kept(each((item, where): DependenceMeasure | null => {
     const one = object(item, where), key = words(one.measure, `${where}.measure`), state = words(one.state, `${where}.state`)
@@ -98,8 +99,9 @@ export function readDependencies(payload: unknown, id: string): CompanyDependenc
     if ((state === 'stated') !== all.length > 0) refuse(`${where}.instruments`)
     const rows = inOrder(kept(all), `${where}.instruments`)
     // Said, and in no unit that can be written.
-    return { key, state: state === 'stated' && !rows.length ? 'not_usable' : state, rows, more: flag(one.more, `${where}.more`), unusable: each(object)(one.refused, `${where}.refused`).length > 0 }
+    return { key, state: state === 'stated' && !rows.length ? 'not_usable' : state, rows, more: flag(one.more, `${where}.more`), unusable: each(object)(one.refused, `${where}.refused`).length > 0, others: flag(one.otherParts, `${where}.otherParts`) }
   })(raw.measures, 'measures'))
   if (MEASURES.some((key) => !sent.has(key))) refuse('measures')
-  return { report: reportOf(raw.report, 'report'), later, currency: orNull(words)(object(raw.report, 'report').reportingCurrency, 'report.reportingCurrency'), measures }
+  if (!measures.length) return null
+  return { report: reportOf(raw.report, 'report'), old: null, later, currency: orNull(words)(object(raw.report, 'report').reportingCurrency, 'report.reportingCurrency'), measures }
 }

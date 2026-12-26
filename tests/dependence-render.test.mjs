@@ -68,9 +68,10 @@ test('every row of the list has its own amount, its note, and its document', () 
   for (const row of rows) assert.match(row, /<a href="https:\/\/www\.sec\.gov\/[^"]+" target="_blank" rel="noreferrer"/)
   const row = (name) => rows.find((one) => one.includes(name))
   assert.match(textOf(row('Qa Phones Inc.')), /Includes Qa Harbour and Qa Strait.*15\.5%.*\$64\.38B.*Sep 2025 ↗ , 10-K of Qa Phones Inc\. \(opens in a new tab\)$/)
-  assert.match(textOf(row('Quality Assurance')), /\$412M Largest of 3 amounts/)
+  assert.match(textOf(row('Quality Assurance')), /\$412M One of 3 amounts/)
   assert.match(textOf(row('Qa Lithography')), /€10\.2B/)
   assert.match(textOf(row('Qa Brewers')), /\$1\.84B Also given as €1\.61B/)
+  assert.match(textOf(row('Qa Memory')), /^Qa Memory Corp\. A newer report could not be read/)
   assert.match(textOf(row('Qa Ferries')), /Port calls only/)
 })
 
@@ -78,13 +79,13 @@ test('a company without a share is last, by name, and says so where the share wo
   const html = foreign('country:qa-north'), last = rowsOf(html).slice(-6)
   for (const row of last) assert.match(row, /data-reason="No share"/)
   assert.deepEqual(last.map((row) => /Qa [A-Z]\w+/.exec(textOf(row))[0]), ['Qa Agricultural', 'Qa Brewers', 'Qa Ferries', 'Qa Glass', 'Qa Rail', 'Qa Seeds'])
-  assert.doesNotMatch(between(html, '<thead', '</thead>').match(/<th[^>]*>(?:(?!<\/th>).)*Sales in the country/)[0], /<button/, 'amounts in several units have no order')
+  assert.doesNotMatch(between(html, '<thead', '</thead>').match(/<th[^>]*>(?:(?!<\/th>).)*Sales counted there/)[0], /<button/, 'amounts in several units have no order')
 })
 
 test('whose reports they are is said once', () => {
   const text = textOf(foreign('country:qa-north'))
   assert.equal(text.match(/companies on this site that file accounts in the US/g).length, 1)
-  assert.equal(foreign('country:qa-north').match(/Each company decides which country a sale counts in/g).length, 1)
+  assert.equal(foreign('country:qa-north').match(/Each company decides where a sale counts/g).length, 1)
 })
 
 test('a company has a bar for each share, on all of its sales', () => {
@@ -92,18 +93,19 @@ test('a company has a bar for each share, on all of its sales', () => {
   assert.match(textOf(rows[1]), /^Qa North \$64\.38B · Includes Qa Harbour and Qa Strait 15\.5%$/)
   assert.match(rows[0], /--size:42\.86%/)
   assert.ok(rows[1].includes('href="/countries/qa-north"') && !rows[2].includes('<a '))
-  assert.match(textOf(rows[2]), /\$28\.7B, largest of 2 amounts/)
+  assert.match(textOf(rows[2]), /\$28\.7B, one of 2 amounts/)
   assert.match(textOf(rows[3]), /€910M No share$/)
   assert.ok(!rows[3].includes('class="bar"'))
-  assert.match(textOf(html), /The company decides which country a sale counts in\. Some of its figures could not be read\./)
-  assert.match(textOf(html), /Year to Sep 2025 ↗ , 10-K of Qa Fifteen Years of Quarters Inc\. \(opens in a new tab\) Split of operating profit By its own categories Split of debt None found/)
+  assert.match(textOf(html), /The company decides where a sale counts: where the customer is, where it sells from, or where it produces\. Other places in the report are not listed\. Some of its figures could not be read\./)
+  assert.match(textOf(html), /Year to Sep 2025 ↗ , 10-K of Qa Fifteen Years of Quarters Inc\. \(opens in a new tab\) Split of profit By its own categories Split of debt No other currency found/)
+  assert.doesNotMatch(textOf(html), /in USD|dollars/i, 'nothing says that all of it is in one currency')
 })
 
 test('a debt is said in the unit it is carried in, not in its currency', () => {
   const [euro, , peso] = bars(depends('QAL')).map(textOf)
-  assert.equal(euro, 'Euro Carried at $15.47B, also given as €500M at face value, largest of 3 amounts 35.2%')
+  assert.equal(euro, 'Euro Carried at $15.47B, also given as €500M at face value, one of 3 amounts 35.2%')
   assert.match(peso, /^Qa peso .*750M.* at face value No share$/)
-  assert.match(textOf(depends('QAL')), /Split of sales Could not be read Split of operating profit None found/)
+  assert.match(textOf(depends('QAL')), /Split of sales Could not be read Split of profit None found/)
 })
 
 test('a debt in the currency of the report itself is no dependence, and a split of it is said to be one', () => {
@@ -114,19 +116,28 @@ test('a debt in the currency of the report itself is no dependence, and a split 
   assert.match(textOf(depends('QAS', (body) => { body.measures[0].state = 'stated_otherwise' })), /Split of sales By its own categories/)
 })
 
+test('a profit is called what the company measures, not a name of its own', () => {
+  const html = textOf(depends('QAQ', (body) => { body.measures[1] = { ...body.measures[0], measure: 'operating_profit' } }))
+  assert.match(html, /Profit Share of profit, as the company measures it/)
+  assert.doesNotMatch(html, /operating/i)
+})
+
 test('a report that says nothing, one that was refused and one nobody read are three things', () => {
   const silent = textOf(depends('QAS')), refused = depends('QAF'), never = textOf(depends('QAHIST'))
-  assert.match(silent, /Report Year to Sep 2025.*Split of sales None found Split of operating profit None found Split of debt None found/)
+  assert.match(silent, /Report Year to Sep 2025.*Split of sales None found Split of profit None found Split of debt None found/)
   assert.match(textOf(refused), /Annual report Last report Could not be read Filed Mar 3, 2026/)
   assert.ok(refused.includes('https://www.sec.gov/Archives/edgar/data/qa/refused.htm'))
   assert.match(never, /Annual report Report Not read Being built/)
   assert.doesNotMatch(never, /None found|Could not/)
   assert.doesNotMatch(silent, /disclosed/, 'what was looked for under the usual names and not found may be there')
+  const old = depends('QARECOVER')
+  assert.match(textOf(old), /Annual report Last report Too old to use Year to Jun 2014 ↗ , 10-K of Qa Recovering Co\. \(opens in a new tab\) Newer report Could not be read Filed Mar 3, 2026/)
+  assert.doesNotMatch(textOf(old), /Not read|Split of/)
   assert.match(textOf(depends('QAGX')), /Newer report Could not be read Filed Mar 3, 2026/)
 })
 
 test('suppliers, energy and customers still wait, in words of their own', () => {
-  for (const id of ['QAQ', 'QAS', 'QAF', 'QAHIST']) assert.match(textOf(depends(id)), /Being built Its main suppliers, its exposure to energy and the concentration of its customers are being added\.$/, id)
+  for (const id of ['QAQ', 'QAS', 'QAF', 'QAHIST', 'QARECOVER']) assert.match(textOf(depends(id)), /Being built Its main suppliers, its exposure to energy and the concentration of its customers are being added\.$/, id)
 })
 
 test('without an answer each block is what it is today, and a failure offers to try again', () => {

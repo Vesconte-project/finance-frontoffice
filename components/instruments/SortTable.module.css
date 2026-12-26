@@ -223,6 +223,27 @@
   }
 }
 
+/* Large letters on a phone: the drawing and its figure have a line of their own. The figure is never cut, and the drawing takes what is left, the same in every row. */
+@container sort-table (width < 13rem) {
+  .table tbody :is(th, td[data-lead='true']) {
+    flex: 0 0 100%;
+  }
+
+  .table tbody td[data-lead='true'] {
+    margin-left: 0;
+  }
+
+  .table tbody td[data-lead='true'] .value {
+    display: flex;
+  }
+
+  .table tbody td[data-lead='true'] .value > :is([data-mini-line], [data-bar]) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+
 @media (forced-colors: active) {
   .value > [data-bar] > i {
     background: CanvasText;

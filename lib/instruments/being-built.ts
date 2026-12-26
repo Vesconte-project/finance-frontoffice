@@ -126,12 +126,13 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: [panel('Market by company', 280, 220, 'Every listed company as a tile, by sector, on the date you choose.')],
       chapters: [
         chapter('earned', 'Sales by region', 220, 180, 'Where in the world the largest companies of the country make their sales.'),
-        chapter('outside', 'Foreign companies', 260, 150, 'Companies based elsewhere that sell the most in this country.'),
         [
           chapter('concentration', 'Concentration', 210, 160, 'How much of the market its largest companies make up, year by year.'),
           chapter('owners', 'Ownership', 210, 220, 'Who owns the companies: families, the state, funds and investors from abroad.'),
         ],
         chapter('list', 'All companies', 280, 220, 'Every company with its sector, market value, sales at home and return.'),
+        // Its answer can come late and take more room than its place, so nothing stands under it.
+        chapter('outside', 'Foreign companies', 260, 150, 'Companies based elsewhere, by the share of their sales that each counts in this country.'),
       ],
     },
     calendar: {
