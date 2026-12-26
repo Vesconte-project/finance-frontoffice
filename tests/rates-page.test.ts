@@ -172,6 +172,40 @@ test('rounds are told apart by where they went, and the newest says how the chap
   assert.deepEqual([bank('qa-still').newest, bank('qa-once').newest, bank('qa-once').change], [null, null, null])
 })
 
+test('world shares are counted from the first move of each round, by the names of the rounds', () => {
+  const { shares, cycles, sources } = bank('qa-reserve'), answer = sent('central-bank:qa-reserve')
+  assert.deepEqual([shares!.name, shares!.currency, shares!.basis], ['Qa World', 'USD', 'without dividends'])
+  assert.deepEqual([shares!.lines.cuts, shares!.lines.rises].map((lines) => lines.map(({ key, label, current }) => [key, label, current])), [cycles.cuts, cycles.rises].map((lines) => lines.map(({ key, label, current }) => [key, label, current])))
+  const first = answer.cycles.turns.find(({ from }: Json) => from === '2001-01-04'), line = shares!.lines.cuts[0].path
+  assert.deepEqual([line.length, line[0], line.at(-1)], [36, { step: 0, value: first.shares[0] }, { step: 36, value: first.shares[36] }])
+  // The index had no close in October 2001: no line is drawn over that month.
+  assert.deepEqual(line.slice(8, 10).map(({ step, opens }) => [step, opens]), [[8, undefined], [10, true]])
+  assert.ok(sources.some(({ figures, ours }) => figures.includes('World shares') && ours.includes('World shares')))
+})
+
+test('a round older than the index has no line, and a bank without the index none at all', () => {
+  const answer = sent('central-bank:qa-reserve')
+  delete answer.cycles.turns.find(({ from }: Json) => from === '2004-06-30').shares
+  const { shares, cycles } = readBankStudy(answer, 'central-bank:qa-reserve')!
+  assert.deepEqual([shares!.lines.rises.map(({ key }) => key).includes('2004-06-30'), shares!.lines.rises.length, cycles.rises.length], [false, bank('qa-reserve').shares!.lines.rises.length - 1, 4])
+  assert.equal(bank('qa-union').shares, null)
+})
+
+test('shares that cannot be read make their own block wait, and are logged', () => {
+  const keep = console.error, said: string[] = [], of = (change: (cycles: Json) => void) => { const answer = sent('central-bank:qa-reserve'); change(answer.cycles); return readBankStudy(answer, 'central-bank:qa-reserve')! }
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try {
+    for (const change of [(cycles: Json) => { cycles.turns[2].shares.pop() }, (cycles: Json) => { cycles.shares.instrument = null }, (cycles: Json) => { cycles.turns[1].shares[0] = 'x' }]) {
+      const { shares, cycles } = of(change)
+      assert.deepEqual([shares, cycles.cuts.length], [null, 4])
+    }
+    // A way of counting without words here is left unsaid, and the lines stay.
+    const later = of((cycles) => { cycles.shares.basis = 'next_word' }).shares!
+    assert.deepEqual([later.basis, later.lines.cuts.length], [null, 4])
+  } finally { console.error = keep }
+  assert.ok(said.length === 4 && said[3].includes('next_word'))
+})
+
 test('a month without a rate breaks the line of a round, and rounds that start in one month are named by their day', () => {
   const answer = sent('central-bank:qa-reserve'), cuts = answer.cycles.turns.filter(({ kind }: Json) => kind === 'cuts')
   cuts[0].path = [-0.75, null, null, -1.5, -2]

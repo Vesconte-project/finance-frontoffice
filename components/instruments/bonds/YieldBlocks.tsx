@@ -22,7 +22,7 @@ type Pay = CurveNow['pay']
 export function Interest({ currency, items, selected }: NonNullable<CurveNow['interest']> & { selected: string }) {
   const title = `Interest on ${formatInstrumentValue(1000, { kind: 'money', currency, decimals: 0 })}`
   return (
-    <InstrumentPanel title={title} meta="In a year, by years to repayment" note={items.some(({ key }) => key.endsWith('m')) ? 'A maturity under a year pays only its part of the year.' : undefined}>
+    <InstrumentPanel title={title} meta="In a year, by years to repayment" note={items.some(({ key }) => key.endsWith('m')) ? 'A yearly rate at every maturity, also under a year.' : undefined}>
       <Columns ariaLabel={`${title} in a year, by years to repayment`} unit={{ kind: 'money', currency }} series={['Interest']} itemName="Term" selected={selected} height="13rem" fills items={items.map(({ value, ...item }) => ({ ...item, values: [value] }))} />
     </InstrumentPanel>
   )

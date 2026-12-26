@@ -2,6 +2,7 @@ import type { ViewChoice } from '../view-params'
 import type { BondRisk, ByChoice, CurveFieldMeasure, TermPay, TermRow, YieldMonth } from './bonds'
 import type { CurveLine, CurveSnapshot, CurveTerm, HeatColumn, HeatRow, OverlayLine } from './charts-time'
 import type { IndicatorSources } from './indicator'
+import type { Dividends } from './markets'
 import type { StudyView } from './study'
 import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, SeriesGap, SeriesRange } from './view'
 
@@ -64,6 +65,7 @@ export type CurveHistory = {
 }
 
 export type Turn = 'cuts' | 'rises'
+export type WorldShares = { name: string; currency: string; basis: Dividends | null; lines: Readonly<Record<Turn, readonly OverlayLine[]>> }
 export type BankStudy = Study & {
   /** The rate's own name: "Policy rate". */
   label: string
@@ -75,6 +77,8 @@ export type BankStudy = Study & {
   cycles: Readonly<Record<Turn, readonly OverlayLine[]>>
   /** How many there were on each side. `cycles` has the newest. */
   rounds: Readonly<Record<Turn, number>>
+  /** What an index of world shares did over the months of each round, counted from the last close before its first move. A round older than the index has no line. */
+  shares: WorldShares | null
   newest: Turn | null
   /** The first day of its figures. */
   from: InstrumentDate | null

@@ -13,6 +13,8 @@ import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } f
 export type MarketKind = 'index' | 'crypto' | 'commodity' | 'credit'
 /** Whether an index of shares counts the dividends of its companies. Its level is points either way. */
 export type Dividends = 'with dividends' | 'without dividends'
+/** The same by the backend's words. */
+export const DIVIDENDS: Readonly<Record<string, Dividends>> = { with_dividends: 'with dividends', without_dividends: 'without dividends' }
 /** What the price of a commodity is of. Nobody who holds a contract earns its change, so neither is ever a return. */
 export type PriceOf = 'front contract' | 'average of the month'
 export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null }

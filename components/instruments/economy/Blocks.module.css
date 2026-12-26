@@ -97,3 +97,10 @@
   gap: 1rem;
   min-width: 0;
 }
+
+/* What is said where there is nothing to draw. */
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.9375rem;
+}

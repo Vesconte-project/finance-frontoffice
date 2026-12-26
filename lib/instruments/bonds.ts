@@ -46,7 +46,7 @@ export type TermPay = {
   key: string
   label: string
   name: string
-  /** What $1,000 is paid in a year at today's yield, US$: less than a year pays its part. */
+  /** What $1,000 earns in a year at today's yield, US$. */
   earns: number
   /** Changes of the yield, in points. */
   week: number

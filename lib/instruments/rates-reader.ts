@@ -1,9 +1,10 @@
 import 'server-only'
 import type { BondRisk, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
-import { AnswerError, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, usualWords, words, type Raw } from './contract'
+import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
+import { DIVIDENDS } from './markets'
 import type { BankMoves, BankRates, BankStudy, CurveHistory, CurveNow, Turn, YieldStudy } from './rates'
 import type { StudyMeasure } from './study'
 import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
@@ -60,7 +61,7 @@ function wordsOf(key: string, one: Raw, where: string, line: string | null): Wor
   }
 }
 const YIELD_FIGURES = { yield: 'Yields', real_yield: 'After inflation', priced_in: 'Inflation priced in', slope: 'Slope', policy_rate: 'Policy rate', less_inflation: 'Less inflation', over_euro_area: 'Gap to the euro area', price_if_up_0_5: 'Bond price change', price_if_up_1: 'Bond price change', price_if_up_2: 'Bond price change', rise_to_zero_1y: 'Break-even yield rise', rise_to_zero_3y: 'Break-even yield rise', interest_on_1000: 'Interest' }
-const BANK_FIGURES = { policy_rate: 'Policy rate', ten_year_yield: '10-year yield', inflation_12m: 'Inflation', less_inflation: 'Less inflation' }
+const BANK_FIGURES = { policy_rate: 'Policy rate', ten_year_yield: '10-year yield', inflation_12m: 'Inflation', less_inflation: 'Less inflation', world_shares: 'World shares' }
 const ALL_BANKS = { policy_rate: 'Rates by bank' }
 
 /* ---------- /study ---------- */
@@ -144,26 +145,42 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
 
 /** Lines a reader can still tell apart. A rate that once moved every day has hundreds of rounds, and the newest are drawn. */
 const ROUNDS = 12
+/** A figure for each month of a round. One without a figure is no point, and the line starts again after it. */
+const pathOf = (value: unknown, where: string): OverlayLine['path'] => each(orNull(number))(value, where).flatMap((sent, step, all) => (sent === null ? [] : [{ step, value: sent, ...(step && all[step - 1] === null ? { opens: true as const } : {}) }]))
+
+type Round = { raw: Raw; where: string; line: OverlayLine }
+/** World shares over the months of the rounds that are drawn. Null where the backend has no index to say it of. */
+function sharesOf(value: unknown, rounds: Readonly<Record<Turn, readonly Round[]>>): BankStudy['shares'] {
+  const about = maybe(object)(value, 'cycles.shares')
+  if (!about) return null
+  const basis = maybe(words)(about.basis, 'cycles.shares.basis'), known = basis !== null && Object.hasOwn(DIVIDENDS, basis)
+  if (basis !== null && !known) console.error('[rates]', `A way of counting without words here is left out: ${basis}`)
+  const lines = (kind: Turn) => rounds[kind].flatMap(({ raw, where, line }) => {
+    const path = maybe(pathOf)(raw.shares, `${where}.shares`) ?? []
+    if (raw.shares && (raw.shares as unknown[]).length !== (raw.path as unknown[]).length) refuse(`${where}.shares`)
+    return path.length ? [{ ...line, path }] : []
+  })
+  return {
+    name: words(object(about.instrument, 'cycles.shares.instrument').name, 'cycles.shares.instrument.name'), currency: words(about.currency, 'cycles.shares.currency'),
+    basis: known ? DIVIDENDS[basis] : null, lines: { cuts: lines('cuts'), rises: lines('rises') },
+  }
+}
 
 export function readBankStudy(payload: unknown, id: string): BankStudy | null {
   const { raw, name } = headOf(payload, id, 'central-bank'), study = studyOf(raw, null, RATE)
   if (!study) return null
   oneOf('policy_rate')(object(raw.value, 'value').says, 'value.says')
   const rate = rateName(raw.rate, 'rate'), { now, value, view } = study, middle = middleSince(rate.bank)
-  const cycles: Record<Turn, OverlayLine[]> = { cuts: [], rises: [] }
-  let newest: Turn | null = null
-  each((item, where) => {
-    const turn = object(item, where), kind = oneOf('cuts', 'rises')(turn.kind, `${where}.kind`), from = day(turn.from, `${where}.from`), current = turn.newest === true
-    // A month without a rate is no point, and the line starts again after it.
-    const path = each(orNull(number))(turn.path, `${where}.path`).flatMap((sent, step, all) => (sent === null ? [] : [{ step, value: sent, ...(step && all[step - 1] === null ? { opens: true as const } : {}) }]))
+  const cycles = object(raw.cycles, 'cycles'), turns = each((item, where) => { const turn = object(item, where); return { raw: turn, where, kind: oneOf('cuts', 'rises')(turn.kind, `${where}.kind`), from: day(turn.from, `${where}.from`) } })(cycles.turns, 'cycles.turns')
+  /** The rounds of one side that are drawn: no more of them is read. Two that start in one month are told apart by their day. */
+  const roundsOf = (side: Turn): Round[] => turns.filter(({ kind }) => kind === side).slice(-ROUNDS).map(({ raw: turn, where, from }, _, list): Round => {
+    const path = pathOf(turn.path, `${where}.path`), alone = list.filter((other) => other.from.slice(0, 7) === from.slice(0, 7)).length === 1
     if (!path.length) refuse(`${where}.path`)
-    cycles[kind].push({ key: from, label: formatInstrumentDate(from.slice(0, 7)), path, ...(current ? { current } : {}) })
-    if (current) newest = kind
-  })(object(raw.cycles, 'cycles').turns, 'cycles.turns')
-  // Two rounds of one side that start in one month are told apart by their day.
-  const told = (list: readonly OverlayLine[]) => list.map((line) => (list.filter(({ label }) => label === line.label).length > 1 ? { ...line, label: formatInstrumentDate(line.key) } : line))
+    return { raw: turn, where, line: { key: from, label: formatInstrumentDate(alone ? from.slice(0, 7) : from), path, ...(turn.newest === true ? { current: true } : {}) } }
+  })
+  const rounds = { cuts: roundsOf('cuts'), rises: roundsOf('rises') }, drawn = { cuts: rounds.cuts.map(({ line }) => line), rises: rounds.rises.map(({ line }) => line) }
   // Another number would make the words of the chapter untrue.
-  if (number(object(raw.cycles, 'cycles').least, 'cycles.least') !== 1) refuse('cycles.least')
+  if (number(cycles.least, 'cycles.least') !== 1) refuse('cycles.least')
   const note = rate.mainFrom ? `Its main rate since ${formatInstrumentDate(rate.mainFrom)}.${Object.hasOwn(BEFORE, rate.full) ? ` Until then that was the ${BEFORE[rate.full]}.` : ''}` : middle ? MIDDLE_OF : null
   /** What a round's rate is: of a bank that took to a range, only where the round has a month with one. */
   const noteOf = ({ key, path }: OverlayLine): string | null => {
@@ -173,9 +190,9 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
   }
   return {
     name, label: rate.label, line: middle ? `Policy rate, ${MIDDLE}` : rate.label,
-    note, roundNotes: Object.fromEntries([...cycles.cuts, ...cycles.rises].flatMap((line) => { const said = noteOf(line); return said ? [[line.key, said]] : [] })),
+    note, roundNotes: Object.fromEntries([...drawn.cuts, ...drawn.rises].flatMap((line) => { const said = noteOf(line); return said ? [[line.key, said]] : [] })),
     value: { ...value, dateLabel: 'As of', date: now }, change: orNull((sent, where) => changeOf(sent, where, (_, to) => `in force since ${formatInstrumentDate(to)}`))(raw.change, 'change'),
-    view, cycles: { cuts: told(cycles.cuts.slice(-ROUNDS)), rises: told(cycles.rises.slice(-ROUNDS)) }, rounds: { cuts: cycles.cuts.length, rises: cycles.rises.length }, newest, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, BANK_FIGURES),
+    view, cycles: drawn, shares: apart('rates', () => sharesOf(cycles.shares, rounds)), rounds: { cuts: turns.filter(({ kind }) => kind === 'cuts').length, rises: turns.filter(({ kind }) => kind === 'rises').length }, newest: turns.find(({ raw: turn }) => turn.newest === true)?.kind ?? null, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, BANK_FIGURES),
   }
 }
 
@@ -221,18 +238,11 @@ export function curveQuery(days: YieldStudy['days'], interest = true): string {
 }
 
 /** One money for all of them, or the block waits: the rest of the answer does not hang on it. */
-function interestOf(held: readonly Row[], place: number): CurveNow['interest'] {
-  if (held.every((row) => row.values[place] === null)) return null
-  try {
-    const [currency, ...others] = new Set(held.map(({ unit }, index) => { const at = `${INTEREST}[${index}].unit`, sent = object(unit, at); oneOf('money')(sent.kind, `${at}.kind`); return words(sent.currency, `${at}.currency`) }))
-    if (others.length) refuse(`${INTEREST}.unit.currency`)
-    return { currency, items: termsOf(held).map(({ key, label, name }) => ({ key, label, name, value: held.find(({ line }) => line === key)!.values[place] })) }
-  } catch (error) {
-    if (!(error instanceof AnswerError)) throw error
-    console.error('[rates]', error.message)
-    return null
-  }
-}
+const interestOf = (held: readonly Row[], place: number): CurveNow['interest'] => (held.every((row) => row.values[place] === null) ? null : apart('rates', () => {
+  const [currency, ...others] = new Set(held.map(({ unit }, index) => { const at = `${INTEREST}[${index}].unit`, sent = object(unit, at); oneOf('money')(sent.kind, `${at}.kind`); return words(sent.currency, `${at}.currency`) }))
+  if (others.length) refuse(`${INTEREST}.unit.currency`)
+  return { currency, items: termsOf(held).map(({ key, label, name }) => ({ key, label, name, value: held.find(({ line }) => line === key)!.values[place] })) }
+}))
 
 export function readCurveNow(payload: unknown, days: YieldStudy['days']): CurveNow {
   const { dates, rows, raw } = valuesOf(payload), of = (figure: string) => rows.filter((row) => row.figure === figure)

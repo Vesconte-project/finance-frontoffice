@@ -109,7 +109,7 @@ const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group,
 const WEEK_AGO = '2026-12-11'
 const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {
   const now = latest(US[key]).value
-  return { key, label, name, earns: round(now * 10 * (key.endsWith('m') ? Number.parseInt(key) / 12 : 1)), week: round(now - valueOn(US[key], WEEK_AGO)), month: changeOver(US[key], '1M', RATE_CHANGE)!.value }
+  return { key, label, name, earns: round(now * 10), week: round(now - valueOn(US[key], WEEK_AGO)), month: changeOver(US[key], '1M', RATE_CHANGE)!.value }
 })
 
 /** Another country's yields, opened on the length of time chosen here. */

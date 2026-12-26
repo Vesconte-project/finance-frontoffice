@@ -159,10 +159,10 @@ function bankStudy(id) {
 
 const PRICES = { price_if_up_0_5: 0.5, price_if_up_1: 1, price_if_up_2: 2 }, RISES = { rise_to_zero_1y: 1, rise_to_zero_3y: 3 }
 const INTEREST = 'interest_on_1000'
-/** What 1,000 is paid in a year, in two halves: a yield counted otherwise is brought to them. One shorter than a year pays its part of it. */
+/** What 1,000 is paid in a year, in two halves: a yield counted otherwise is brought to them. A yearly rate, whatever the maturity. */
 export function interestOn(id, line, date) {
   const paid = yieldOn(id, line, date)
-  return paid === null ? null : round((CURVES[id].counts.endsWith('continuously') ? 200 * (Math.exp(paid / 200) - 1) : paid) * 10 * Math.min(1, monthsOf(line) / 12), 4)
+  return paid === null ? null : round((CURVES[id].counts.endsWith('continuously') ? 200 * (Math.exp(paid / 200) - 1) : paid) * 10, 4)
 }
 function curveFigure(id, figure, line, date) {
   if (figure === 'yield') return yieldOn(id, line, date)

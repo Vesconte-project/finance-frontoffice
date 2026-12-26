@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
-import OverlayChart from '@/components/charts/OverlayChart'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
@@ -14,7 +13,7 @@ import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures
 import type { BankOverview as Overview } from '@/lib/instruments/economy'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { Connection, InstrumentUnit } from '@/lib/instruments/view'
-import { BankMoves, CycleChoice, RateCycles, useCycle, type Cycles } from './BankBlocks'
+import { BankMoves, CycleChoice, CycleShares, RateCycles, type Cycles } from './BankBlocks'
 
 const CHANCE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 
@@ -66,14 +65,12 @@ function Banks({ data }: { data: Overview }) {
 
 /** The rate and shares over the same months, counted from each first cut or rise. */
 function Turns({ data: { cycles: { cuts, rises } } }: { data: Overview }) {
-  const cycles: Cycles = { lines: { cuts: cuts.rate, rises: rises.rate }, opens: 'cuts' }, { turn, lit, setLit, what } = useCycle(cycles)
+  const cycles: Cycles = { lines: { cuts: cuts.rate, rises: rises.rate }, opens: 'cuts' }
   return (
     <ResearchChapter id="turns" label="Rate cycles" measure={FUNDAMENTALS_MEASURES.revenue} actions={<CycleChoice cycles={cycles} />}>
       <PanelPair inside>
         <RateCycles cycles={cycles} />
-        <InstrumentPanel title="World shares" meta={`Change since the month of the first ${what}`}>
-          <OverlayChart ariaLabel={`World shares after the first ${what}`} unit={{ kind: 'percent' }} stepName="month" startLabel={`first ${what}`} lines={{ cuts, rises }[turn].shares} chosen={lit} onChoose={(key) => { if (key) setLit(key) }} />
-        </InstrumentPanel>
+        <CycleShares cycles={cycles} shares={{ name: 'World shares', currency: 'USD', basis: 'without dividends', lines: { cuts: cuts.shares, rises: rises.shares } }} />
       </PanelPair>
     </ResearchChapter>
   )

@@ -168,7 +168,7 @@ test('the interest of a year is said in the money of the bonds, and waits on a b
     assert.ok(headings(html).includes(`Interest on ${money}1,000`), slug)
     assert.ok(text.includes(`${money}${interestOn(`yields:${slug}`, '10y', '2026-12-22').toFixed(2)}`), slug)
     assert.match(text, /In a year, by years to repayment/)
-    assert.match(text, /A maturity under a year pays only its part of the year\./)
+    assert.match(text, /A yearly rate at every maturity, also under a year\./)
     assert.doesNotMatch(text, /Worked out from the yield/)
     assert.match(text, /our calculation: [^·]*Interest /)
     assert.doesNotMatch(textOf((await curve(slug, 'curve')).html), /Interest /)
@@ -232,8 +232,8 @@ test('the changes and the table write what is missing as missing', async () => {
 
 test('a bank with many moves has its rate, every bank, its rounds and the other banks', async () => {
   const { html, content } = await bank('qa-reserve'), text = textOf(html)
-  assert.deepEqual(waiting(html), ['Next meeting', 'World shares', 'Closest'])
-  assert.deepEqual(headings(html), ['Policy rate', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'Related central banks', 'Rate and change'])
+  assert.deepEqual(waiting(html), ['Next meeting', 'Closest'])
+  assert.deepEqual(headings(html), ['Policy rate', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'World shares', 'Related central banks', 'Rate and change'])
   assert.match(text, /4\.125% Dec 21, 2026 The rate rose 3\.50 pts in 10 years/)
   assert.deepEqual([content.identity.value.date, content.identity.change.period], ['2026-12-21', 'in force since Dec 10, 2026'])
   assert.ok(!/decided/i.test(text))
@@ -243,6 +243,25 @@ test('a bank with many moves has its rate, every bank, its rounds and the other 
   // The page's own bank is not beside itself.
   const table = /<table role="table"[^]*?<\/table>/.exec(html)[0]
   assert.ok(!table.includes('Qa Reserve') && table.includes('href="/central-banks/qa-union"'))
+})
+
+test('world shares stand beside the rounds, lit by the same choice, and nothing says why they moved', async () => {
+  const { html } = await bank('qa-reserve', 'turn=rises&cycle=2004-06-30'), text = textOf(html)
+  assert.match(text, /World shares Change since before the first rise, in US dollars/)
+  assert.match(text, /Qa World, without dividends\. It shows when shares moved, not why\./)
+  assert.match(html, /aria-label="World shares after the first rise"/)
+  assert.equal([...html.matchAll(/class="FallsChart\.case" data-lit="true"/g)].length, 2)
+  assert.match(text, /World shares · Source: Qa Index House, world shares · our calculation/)
+  assert.doesNotMatch(text, /because|caus|led to|effect/i)
+  assert.deepEqual(waiting((await bank('qa-union')).html).filter((title) => title === 'World shares'), ['World shares'])
+})
+
+test('a round or a side without shares says so', async () => {
+  const id = 'central-bank:qa-reserve', without = (gone) => { const body = sent(`/v1/instruments/${id}/study`); for (const turn of body.cycles.turns) if (gone(turn)) delete turn.shares; return { study: ready(read.readBankStudy(body, id)) } }
+  assert.match(textOf((await bank('qa-reserve', '', without(({ newest }) => newest))).html), /not why\. None for the round of Sep 2024\./)
+  const none = textOf((await bank('qa-reserve', '', without(({ kind }) => kind === 'cuts'))).html)
+  assert.match(none, /World shares .*No figures of world shares for these rounds\./)
+  assert.deepEqual(waiting((await bank('qa-reserve', '', without(() => true))).html).filter((title) => title === 'World shares'), [])
 })
 
 test('a bank without a rate a year ago has its change marked as not published', async () => {
@@ -271,7 +290,8 @@ test('a rate that once moved every day has its newest rounds, and says how many 
   body.cycles.turns.unshift(...Array.from({ length: 200 }, (_, at) => ({ ...cut, newest: false, from: new Date(Date.UTC(1986, 0, 6 + at)).toISOString().slice(0, 10) })))
   const { html } = await bank('qa-reserve', '', { study: ready(read.readBankStudy(body, id)) })
   assert.match(textOf(html), /The newest 12 of 204 rounds of cuts\./)
-  assert.equal([...html.matchAll(/class="FallsChart\.case"/g)].length, 12)
+  // The rate and world shares, on the same rounds.
+  assert.equal([...html.matchAll(/class="FallsChart\.case"/g)].length, 24)
   assert.ok(!textOf((await bank('qa-reserve')).html).includes('The newest'))
 })
 

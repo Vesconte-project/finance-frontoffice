@@ -7,7 +7,7 @@ import type { InstrumentKind } from './kinds'
 /**
  * How the backend's answers on an instrument are read, field by field, and the parts that several of them
  * share. A reader of one kind (`fund-reader.ts`, `indicator-reader.ts`) says what its page draws with them.
- * An answer that is not what the contract says is refused whole.
+ * An answer that is not what the contract says is refused whole, but for the parts that a reader takes `apart`.
  */
 
 export class AnswerError extends Error {
@@ -21,6 +21,14 @@ export type Raw = Readonly<Record<string, unknown>>
 export type Read<T> = (value: unknown, where: string) => T
 
 export const refuse = (where: string): never => { throw new AnswerError(where) }
+/** A part that an answer can do without: when it is not what the contract says its own block waits, and the rest is read. */
+export function apart<T>(kind: string, read: () => T): T | null {
+  try { return read() } catch (error) {
+    if (!(error instanceof AnswerError)) throw error
+    console.error(`[${kind}]`, error.message)
+    return null
+  }
+}
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export const object: Read<Raw> = (value, where) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Raw : refuse(where))
