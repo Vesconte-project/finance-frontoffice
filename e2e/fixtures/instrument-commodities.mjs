@@ -19,6 +19,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
  */
@@ -40,7 +41,7 @@ const COMMODITIES = {
   'commodity:qa-coal': { name: 'Qa coal', lines: { monthly: line('Qa coal, average of the month', per('metric ton'), 40, '1970-01-01', 5) } },
   'commodity:qa-partial': { name: 'Qa partial ore', lines: { front: line('Qa ore (QAX), front futures contract, daily close', per('pound'), 1.2, '2001-01-02', 6) } },
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -230,16 +231,18 @@ const FAILS = {
   // Longer than the site waits for any answer.
   'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
   'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', key === 'monthly' ? { key } : {})), key === 'monthly' ? 3000 : 0)),
+  'commodity:qa-tardy': (end, key) => ok(as('commodity:qa-tardy', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})), end === 'study' && !key ? 4000 : 0),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
 /** One of another kind that fails: its own invented answers say how. */
-const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many|halved)$/
+const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many|halved|tardy)$/
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
+  if (values && id === 'commodity:qa-tardy') { const own = curve('commodity:qa-oil', query.get('dates').split(','), money); return ok({ ...own, instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: own.rows.map((row) => ({ ...row, instrument: id })) }) }
   if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null

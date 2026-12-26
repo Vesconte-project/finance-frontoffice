@@ -66,12 +66,14 @@ export type PeriodChange = { key: string; /** Null from or to a price of zero or
 /** The change of a commodity's price over each period, of the line on the page. */
 export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across'> & {
   front: boolean
+  /** It has a price by month too. */
+  monthly: boolean
   /** Null when the reader's money has no rate. */
   traded: { to: InstrumentDate; changes: readonly PeriodChange[] } | null
 }
-export function periodsOf({ title, noChange, across, basis, chapter, value }: MarketStudy): Periods {
+export function periodsOf({ title, noChange, across, basis, chapter, value, lines }: MarketStudy, grade?: string): Periods {
   return {
-    title, noChange, across, front: basis === 'front contract',
+    title, noChange, across, front: basis === 'front contract', monthly: monthlyOf(lines, grade) !== null,
     traded: chapter && value ? { to: value.date, changes: chapter.view.ranges.map(({ key, changes: [change] }) => ({ key, value: change?.value ?? null })) } : null,
   }
 }

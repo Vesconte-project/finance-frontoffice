@@ -497,3 +497,9 @@ test('one answer has a pair, a second is asked for only where the first lacks on
   // Its code is of the search list: without the list this did not load, and nobody is building it.
   assert.deepEqual(await fundInTwo(null, 'USD'), { state: 'failed' })
 }))
+
+test('a hole in the line of a currency is days without a rate, and not without a price', () => {
+  const answer = sent(MARK, 'study')
+  answer.series[0].holes = [{ from: '2020-01-01', to: '2020-03-05' }]
+  assert.deepEqual(readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' })!.chapter!.view.gaps, [{ from: '2020-01-02', to: '2020-03-04', reason: 'No rates' }])
+})

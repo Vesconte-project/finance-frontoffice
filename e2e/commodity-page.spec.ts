@@ -132,6 +132,43 @@ for (const width of [1440, 768, 360]) test(`the price by month that comes late h
   await expect(page.locator('[data-research-chapter]').last()).toHaveAttribute('data-research-chapter', 'falls')
 })
 
+for (const width of [1440, 390, 360]) test(`a price that comes late holds back no other block, and moves nothing, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.addInitScript(() => {
+    const kept = window as unknown as { moved: number }
+    kept.moved = 0
+    new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  const periods = chapter(page, 'returns'), positions = chapter(page, 'positions')
+  // Read from the top, and from the block whose place the price fills.
+  for (const id of [null, 'returns']) {
+    await page.goto('/commodities/qa-tardy', { waitUntil: 'commit' })
+    await expect(positions.getByText(/Long gains when the price rises/).first()).toBeVisible()
+    await expect(chapter(page, 'deliveries').getByText(/Paid on one day/)).toBeVisible()
+    // They are read while the price is still on its way.
+    await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toHaveCount(0)
+    await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
+    if (id) await periods.evaluate((block) => block.scrollIntoView())
+    await expect(page.locator('main').getByText('1 week', { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 15_000 })
+    await streamed(page)
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), id ?? 'from the top').toBeLessThan(0.05)
+  }
+})
+
+test('a price that did not load is not said to be built, below it either', async ({ page }) => {
+  test.setTimeout(60_000)
+  for (const slug of ['qa-down', 'qa-stuck']) {
+    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
+    for (const [id, name] of [['returns', 'Change by period'], ['falls', 'Deepest falls']]) {
+      await expect(chapter(page, id).getByText(`${name} didn’t load`), slug).toBeVisible({ timeout: 20_000 })
+      await expect(chapter(page, id).getByRole('button', { name: 'Try again' }), slug).toBeVisible()
+      await expect(chapter(page, id).locator('[data-being-built]').filter({ visible: true }), slug).toHaveCount(0)
+    }
+  }
+})
+
 test('a price by month that fails is said where it is asked for, and costs nothing else', async ({ page }) => {
   await open(page, '/commodities/qa-halved')
   const periods = chapter(page, 'returns')
@@ -242,7 +279,7 @@ test('figures that come after the band bring the choice with them, and those tha
   test.setTimeout(60_000)
   await page.goto('/commodities/qa-slow', { waitUntil: 'commit' })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa slow ore')
-  await expect(page.locator('main').getByRole('status', { name: /^Loading/ }).first()).toBeVisible()
+  await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(band(page).getByRole('button', { name: /Price/ })).toBeVisible()
   await page.goto('/commodities/qa-stuck', { waitUntil: 'commit' })

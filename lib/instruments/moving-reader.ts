@@ -55,8 +55,6 @@ const rangesOf = (counting: Counting) => each((item, where): SeriesRange => {
 })
 
 /** The readings beside the chart, by the words the page has for each. */
-/** The readings that are worked out from the line. In a hole of their own there can be prices, too few to measure by. */
-const WORKED_OUT: ReadonlySet<string> = new Set(['below_high', 'usual_day', 'year_return'])
 /** A hole of a line is only days without a figure: a holiday, a closed exchange or figures taken back. */
 const NOTHING_THEN: Readonly<Partial<Record<InstrumentKind, string>>> = { currency: 'No rates', credit: 'Not published' }
 function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: (key: string, one: Raw, where: string) => Reading | null) {
@@ -71,7 +69,7 @@ function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: 
     const steps = maybe(oneOf('month'))(measure.every, `${where}.every`) === 'month', { points: held, of, years, usual, ...reading } = readingOf(measure, where)
     if (usual) ranged.push({ label: named.label, years })
     const last = steps ? of.slice(0, 7) : of
-    return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: steps ? monthly(held) : held, ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: (steps ? monthHoles : dayGaps)(measure.holes, `${where}.holes`, WORKED_OUT.has(key) ? 'Not enough days to measure' : undefined) }) }]
+    return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: steps ? monthly(held) : held, ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: (steps ? monthHoles : dayGaps)(measure.holes, `${where}.holes`) }) }]
   })(value, 'measures').flat()
   return { measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) }
 }

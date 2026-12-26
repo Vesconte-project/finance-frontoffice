@@ -54,17 +54,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     choices: study ? choicesOf(study.lines, currency) : [currency], open: unread ? ['grade'] : [],
     read: ({ currency = OWN_MONEY, grade }) => under(grade, (line) => marketStudy({ id, kind: 'commodity', money: currency, line })),
     tabs: BEING_BUILT.commodity,
-    // The price decides when the tab is drawn: what stands under it has its own height by then.
-    overview: async ({ name, asked: { currency: money = OWN_MONEY, grade }, page, study: answer }) => {
+    overview: ({ name, asked: { currency: money = OWN_MONEY, grade }, page, study: answer }) => {
       const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = positionsOf(id), quarters = byMonth ? quartersBeside(id) : null
       // Falls and inflation are of the price by month, whatever line the page is on. The page's own answer has them when it is that line.
       const monthly = (lines: readonly MarketLine[]): StudyAnswer | null => { const line = monthlyOf(lines, grade); return !line ? null : line === (grade ?? lines[0].key) ? answer : marketStudy({ id, kind: 'commodity', money: OWN_MONEY, line }) }
       const fallen = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
-      const own = await answer, months = study ? fallen(study.lines) : own.state === 'ready' ? fallen(own.data.lines) : null
+      // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
+      const months = study ? fallen(study.lines) : answer.then((came) => (came.state === 'ready' ? fallen(came.data.lines) ?? ready(null) : came))
       return {
         real: {
-          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" study={answer} range="5Y" money={money} waiting={waiting} /> },
-          returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} periods={mapAnswer(own, periodsOf)} beside={months} /> } },
+          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" priced study={answer} range="5Y" money={money} waiting={waiting} /> },
+          returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
           ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
           ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} quarters={quarters} waiting={waiting} /> } } } : {}),

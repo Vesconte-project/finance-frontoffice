@@ -47,18 +47,26 @@ function OfReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; not
 /** The daily price and the average of a month are two prices of one thing. */
 const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
 
+const STEPS = 'These changes include the step in price when the front contract changes month, and nobody earns that step.'
+/** The block with nothing in it, as tall as it will be: a price by day has every period, and one by month none under six months. */
+function PeriodsPlace({ name, daily }: { name: string; daily: boolean }) {
+  const changes = Object.keys(SPAN).slice(daily ? 0 : 2).map((key) => ({ key, value: 0 }))
+  return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${name}, average of the month, to ${formatInstrumentDate('2026-12')}`} note={daily ? STEPS : undefined} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
+}
+
 /** How far the price of a commodity moved over each period, and by month after inflation (`beside`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
-export function PeriodsBlock({ name, page, first, periods, beside }: BlockAt & { periods: Answer<Periods>; /** Null for one without a price by month. */ beside: Promise<Answer<ByMonth | null>> | null }) {
+export function PeriodsBlock({ name, page, first, periods, beside: months, daily }: BlockAt & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ beside: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean }) {
   const title = 'Change by period'
   return (
-    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument">
-      {({ title: of, traded, front, noChange, across }) => {
+    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<PeriodsPlace name={name} daily={daily} />}>{inside}</InPlaceOf>}>
+      {({ title: of, traded, front, noChange, across, monthly }) => {
+        const beside = monthly ? months : null
         const own = traded ? <Bars changes={traded.changes} across={across} /> : <MissingValue variant="label" subject={title} reason="No rate" />
         return (
           <SwitchPanel
             metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
-            notes={{ [TRADED]: traded && front ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined, [REAL]: beside && front ? <Suspense><OfReal beside={beside} note={TWO_PRICES} /></Suspense> : undefined }}
+            notes={{ [TRADED]: traded && front ? `${STEPS}${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined, [REAL]: beside && front ? <Suspense><OfReal beside={beside} note={TWO_PRICES} /></Suspense> : undefined }}
             choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
             views={{
               [TRADED]: own,

@@ -132,12 +132,13 @@ export function marketDays(market: CountryMarket | null, events: InstrumentEvent
     const none = !events || !starts.length || !starts.every((one) => to >= one.from) ? '' : decisionsKnown(events, to) ? NONE_THEN : starts.some(({ words }) => words === 'reports') ? NO_REPORT : '', quiet = !out.length && none !== ''
     return { key: to, date: to, change: value, title: out.length ? listed(out) : none, ...(quiet ? { quiet } : {}), ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }
   }
+  const up = days.best.map(mark), down = days.worst.map(mark)
   return ready({
-    points: view.series[0].points, gaps: view.gaps, up: days.best.map(mark), down: days.worst.map(mark), unit: value.unit, sources: days.sources,
+    points: view.series[0].points, gaps: view.gaps, up, down, unit: value.unit, sources: days.sources,
     market: follows ? `${follows.fund ? 'Fund ' : ''}${follows.name}` : 'Stock market', counts: `Closes since ${formatInstrumentDate(days.since)}, ${context}${money ? `, in ${moneyWords(money)}` : ''}`,
     notes: [
       ...(starts.length ? [`Beside each day, what came out: ${starts.map(({ words, from }) => `${words} since ${formatInstrumentDate(from)}`).join(' and ')}.`] : []),
-      ...(events?.rows.some(({ since }) => since) ? [IN_FORCE] : []), ...leftOut(days.holes),
+      ...([...up, ...down].some(({ title }) => title.includes(' in force')) ? [IN_FORCE] : []), ...leftOut(days.holes),
     ],
   })
 }

@@ -374,6 +374,26 @@ test('a price by month that is late holds back its own blocks only', async () =>
   assert.equal(falls.match(/data-research-chapter/g).length, 1, 'nothing stands under what is late')
 })
 
+test('a price that did not load is no sign that there is none by month, and one that has none waits for it to be built', async () => {
+  const { html } = await draw('commodity', 'qa-oil', { late: true, study: () => onward({ state: 'failed' }) }), text = textOf(html)
+  for (const title of ['Change by period', 'Deepest falls']) assert.match(text, new RegExp(`${title} didn.t load`))
+  const none = await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED }), falls = between(textOf(none.html), 'Deepest falls')
+  assert.match(falls, /Being built The largest drops from a peak/)
+  assert.doesNotMatch(falls, /load/)
+  assert.doesNotMatch(between(textOf(none.html), 'Change by period', 'Price by delivery month'), /After inflation/)
+})
+
+test('a price that is late holds back only what is made of it, each in a place of its own height', async () => {
+  const never = Object.assign(new Promise(() => {}), { then: () => never }), { html } = await draw('commodity', 'qa-oil', { late: true, study: () => never }), text = textOf(html)
+  assert.match(between(text, 'Futures positions'), /Long gains when the price rises/)
+  assert.match(text, /Paid on one day, in US dollars a barrel/)
+  const place = html.slice(html.indexOf('data-research-chapter="returns"'), html.indexOf('data-research-chapter="deliveries"'))
+  assert.match(place, /class="InPlaceOf\.place" aria-hidden="true">.*1 week.*10 years.*nobody earns that step.*aria-busy="true"/)
+  assert.match(html.slice(html.indexOf('data-research-chapter="falls"')), /aria-hidden="true">.*The largest drops.*aria-busy="true"/)
+  const monthly = (await draw('commodity', 'qa-oil', { late: true, at: 'grade=monthly', study: () => never })).html
+  assert.doesNotMatch(between(textOf(monthly), 'Change by period', 'Price by delivery month'), /1 week|nobody earns/)
+})
+
 test('one without a price by month has nothing to choose', async () => {
   assert.doesNotMatch(textOf((await draw('commodity', 'qa-partial', { deliveries: FAILED, positions: FAILED, quarters: FAILED })).html), /After inflation/)
 })
