@@ -6,7 +6,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
 import { renderToReadableStream } from 'react-dom/server.edge'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 
@@ -112,6 +112,14 @@ test('the companies that sell a commodity open on a few rows, and a failure is s
   const late = (html) => rowsOf(html).length - (html.match(/data-late="always"/g) ?? []).length
   assert.equal(late(sellers(naming('commodity:qa-oil'))), 10)
   assert.match(textOf(sellers({ state: 'failed' })), /Qa oil sellers didn’t load/)
+})
+
+test('sellers in hand are drawn in one go, also when they failed', () => {
+  // `<!--$` opens a boundary, which the browser may fill later than what stands under it.
+  const drawn = (came) => renderToString(React.createElement(Sellers, { name: 'Qa oil', page: '/x', came }))
+  for (const came of [naming('commodity:qa-oil'), { state: 'failed' }, { state: 'limit', wait: 'in about 4 minutes', signedIn: false }]) assert.doesNotMatch(drawn(came), /<!--\$/, came.state)
+  const Answered = load('components/instruments/Answered.tsx').default, limit = { state: 'limit', wait: 'in about 4 minutes', signedIn: false }
+  assert.match(renderToString(React.createElement(Answered, { answer: limit, first: Object.assign(Promise.resolve(limit), { settled: limit }), name: 'x', ticker: 'x', page: '/x' }, () => null)), /<!--\$/)
 })
 
 test('an answer without companies draws no debt chapter, and breaks nothing', async () => {

@@ -24,6 +24,10 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
  * ticker or an instrument has just before it folds. The band keeps that room in
  * the page while it is folded (StockTickerChrome.module.css), so the page under
  * it stays where it is, also when it was scrolled before this script was awake.
+ * It is read under chrome-measuring, without transitions: for a moment the band
+ * still has the height of the page before. A page that is scrolled as it starts,
+ * or that is turned, stays under it until the band is folded again: the fold plays
+ * only for a reader who scrolls.
  *
  * The bar→pill morph is pure CSS (max-width / padding / a fading ::before glass
  * layer), so there's no geometry library and no text-scaling artifacts.
@@ -39,11 +43,22 @@ const FOLD_BY_PROFILE = {
 } as const
 const DELTA = 5
 
-function setScrolled(root: HTMLElement, scrolled: boolean) {
+/** `placed` puts the band where the page already is, without playing the fold. */
+function setScrolled(root: HTMLElement, scrolled: boolean, placed = false) {
   if (scrolled && !root.classList.contains('chrome-scrolled')) {
     const band = document.querySelector('[data-ticker-hero]')
-    if (band) root.style.setProperty('--band-open', `${band.getBoundingClientRect().height}px`)
-    else root.style.removeProperty('--band-open')
+    if (band) {
+      root.classList.add('chrome-measuring')
+      root.style.setProperty('--band-open', `${band.getBoundingClientRect().height}px`)
+      if (placed) {
+        root.classList.add('chrome-scrolled')
+        band.getBoundingClientRect()
+      }
+      root.classList.remove('chrome-measuring')
+    } else {
+      // The next page with a band must not open at the height of an earlier one.
+      root.style.removeProperty('--band-open')
+    }
   }
   root.classList.toggle('chrome-scrolled', scrolled)
 }
@@ -57,8 +72,9 @@ export default function SiteChromeMotion() {
     const root = document.documentElement
     const header = document.querySelector<HTMLElement>('.site-header')
 
-    setScrolled(root, window.scrollY > SCROLLED)
+    setScrolled(root, window.scrollY > SCROLLED, true)
 
+    let width = window.innerWidth
     let headerHeight = 0
     let shouldMeasureHeader = true
     let collisionElement: HTMLElement | null = null
@@ -103,6 +119,12 @@ export default function SiteChromeMotion() {
     }
     const onResize = () => {
       shouldMeasureHeader = true
+      // A turned phone has a band of another height. The bars of its browser, which come and go with the scroll, change only the height of the window.
+      if (window.innerWidth !== width) {
+        width = window.innerWidth
+        root.classList.remove('chrome-scrolled')
+        setScrolled(root, window.scrollY > SCROLLED, true)
+      }
       onScroll()
     }
 
