@@ -82,42 +82,51 @@ for (const [name, connections] of PAGES) {
   })
 }
 
-test('no name on a wheel covers another name or a ball, on a wide page or a phone', () => {
-  for (const [name, connections] of PAGES) for (const [box, size] of [[WIDE_BOX, 0.9], [COMPACT_BOX, 0.56]] as const) {
+type Tied = { symbol: string; zoneId: string; correlation: number }
+/** What covers what on a wheel at every size it is drawn at, by the room that each name takes on screen. */
+function covered(name: string, ties: Tied[], box: typeof WIDE_BOX, zoneOrder?: string[]) {
+  const { nodes, named, centre, core } = orbitGeometry({ zoneId: '', ties, hidden: 0, zoneOrder, scale: 'even', name }, box), said: string[] = []
+  assert.equal(nodes.length, ties.length)
+  for (const node of nodes) assert.equal(node.correlation, ties.find((tie) => tie.symbol === node.symbol)!.correlation, 'a trade of places changes no strength')
+  for (const size of box === COMPACT_BOX ? [0.4867, 0.55, 0.5833, 0.65] : [0.72, 0.9]) {
+    type Rect = { of: string; left: number; right: number; top: number; bottom: number }
+    const rect = (of: string, left: number, top: number, wide: number, tall: number): Rect => ({ of, left, right: left + wide, top, bottom: top + tall }), meet = (one: Rect, two: Rect) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 0.5 && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 0.5
+    // Its own ball may touch the ground that a name stands on, never its letters.
+    const lettersOf = (one: Rect): Rect => ({ ...one, left: one.left + 4, right: one.right - 4, top: one.top + 3, bottom: one.bottom - 3 })
+    const touches = (one: Rect, ball: Rect) => { const x = (ball.left + ball.right) / 2, y = (ball.top + ball.bottom) / 2; return Math.hypot(x - Math.min(Math.max(x, one.left), one.right), y - Math.min(Math.max(y, one.top), one.bottom)) < (ball.right - ball.left) / 2 - 0.5 }
+    const names = nodes.filter((node) => !node.unnamed).map((node) => { const { side, dx, dy } = nameFrom(node, true), wide = node.symbol.length * 6.92 + 8, x = node.x * size + dx; return rect(node.symbol, side === 'start' ? x : side === 'end' ? x - wide : x - wide / 2, node.y * size + dy - 7.7, wide, 15.4) })
+    const balls = nodes.map((node) => rect(`the ball of ${node.symbol}`, (node.x - node.radius) * size, (node.y - node.radius) * size, node.radius * 2 * size, node.radius * 2 * size)), wide = name.length * 7.88 + 9.6
+    const middle = named ? [rect('the centre', centre.x * size - wide / 2, (centre.y + core + 14) * size, wide, 20)] : []
+    for (const one of names) if (one.left < -0.5 || one.right > box.width * size + 0.5) said.push(`${one.of} runs over the edge at ${size}`)
+    for (const [index, one] of [...names, ...middle].entries()) for (const other of [...balls, ...[...names, ...middle].slice(index + 1)]) if (other.of === `the ball of ${one.of}` ? touches(lettersOf(one), other) : meet(one, other)) said.push(`${one.of} covers ${other.of} at ${size}`)
+  }
+  return { said, unnamed: nodes.filter((node) => node.unnamed).map(({ symbol }) => symbol), named }
+}
+
+test('every ball has its name, and none covers another, a ball or the edge, on a wide page or a phone', () => {
+  for (const [name, connections] of PAGES) for (const box of [WIDE_BOX, COMPACT_BOX]) {
     const groups = relatedGroups(connections), ties = groups.flatMap(({ key, items }) => items.map((item) => ({ symbol: item.short ?? item.name, zoneId: key, correlation: Math.abs(item.tie!) })))
-    const { nodes } = orbitGeometry({ zoneId: '', ties, hidden: 0, zoneOrder: groups.map(({ key }) => key), scale: 'even' }, box)
-    assert.equal(nodes.length, ties.length)
-    for (const node of nodes) assert.equal(node.correlation, ties.find((tie) => tie.symbol === node.symbol)!.correlation, 'a trade of places changes no strength')
-    // The letters alone, without the room around them.
-    const names = nodes.map((node) => {
-      const { side, dx, dy } = nameFrom(node, true), wide = (node.symbol.length * 6.9) / size, from = node.x + dx / size, left = side === 'start' ? from + 4 / size : side === 'end' ? from - wide - 4 / size : from - wide / 2
-      return { unnamed: node.unnamed, left, right: left + wide, top: node.y + (dy - 5) / size, bottom: node.y + (dy + 5) / size }
-    })
-    assert.ok(names.filter(({ unnamed }) => unnamed).length <= names.length / 4, `${name}, ${box.width}: too many without a name`)
-    names.forEach((one, index) => nodes.forEach((node, other) => {
-      if (other === index || one.unnamed) return
-      const second = names[other], away = Math.hypot(node.x - Math.max(one.left, Math.min(one.right, node.x)), node.y - Math.max(one.top, Math.min(one.bottom, node.y)))
-      assert.ok(away >= node.radius * 0.7, `${name}, ${box.width}: ${nodes[index].symbol} covers the ball of ${node.symbol}`)
-      assert.ok(second.unnamed || one.right <= second.left || second.right <= one.left || one.bottom <= second.top || second.bottom <= one.top, `${name}, ${box.width}: ${nodes[index].symbol} covers ${node.symbol}`)
-    }))
+    const { said, unnamed } = covered(name.slice(0, 12), ties, box, groups.map(({ key }) => key))
+    assert.deepEqual([said, unnamed], [[], []], `${name}, ${box.width}`)
   }
 })
 
-test('where names have no room, the closest keep theirs and none covers another', () => {
-  const long = ['Dow Jones Industrial Average', 'S&P/TSX Composite', 'STOXX Europe 600', 'OMX Stockholm 30', 'SMI', 'CAC 40', 'MSCI ACWI', 'Nasdaq Composite', 'EURO STOXX 50', 'FTSE All-Share']
-  const ties = long.flatMap((symbol, at) => [0.95, 0.7].map((from, half) => ({ symbol: half ? `${symbol} B` : symbol, zoneId: 'a', correlation: from - at * 0.02 })))
-  const { nodes } = orbitGeometry({ zoneId: '', ties, hidden: 0, scale: 'even', name: 'S&P 500' }, COMPACT_BOX), named = nodes.filter((node) => !node.unnamed)
-  assert.ok(named.length >= 8 && named.length < 20, `${named.length} have a name`)
-  const rectOf = (node: (typeof nodes)[number]) => { const { side, dx, dy } = nameFrom(node, true), wide = (node.symbol.length * 7 + 9) / 0.56, x = node.x + dx / 0.56, left = side === 'start' ? x : side === 'end' ? x - wide : x - wide / 2; return { left, right: left + wide, top: node.y + (dy - 8.5) / 0.56, bottom: node.y + (dy + 8.5) / 0.56 } }
-  type Rect = ReturnType<typeof rectOf>
-  const meet = (one: Rect, two: Rect) => one.right > two.left && two.right > one.left && one.bottom > two.top && two.bottom > one.top
-  const balls = nodes.map((node) => ({ node, rect: { left: node.x - node.radius, right: node.x + node.radius, top: node.y - node.radius, bottom: node.y + node.radius } }))
-  for (const node of nodes) {
-    const rect = rectOf(node), closer = named.filter((other) => other !== node && other.correlation >= node.correlation), outside = rect.left < 0 || rect.right > COMPACT_BOX.width
-    const inTheWay = outside || closer.some((other) => meet(rect, rectOf(other))) || balls.some((ball) => ball.node !== node && meet(rect, ball.rect))
-    if (node.unnamed) assert.ok(inTheWay || Math.hypot(node.x - COMPACT_BOX.width / 2, node.y - COMPACT_BOX.height / 2) < 120, `${node.symbol} had room`)
-    else assert.ok(!inTheWay, `${node.symbol} is in the way`)
+test('18 countries have their names however alike they moved, and the centre leaves its own where a ball is under it', () => {
+  const names = ['Austria', 'Finland', 'Netherlands', 'Ireland', 'Belgium', 'Spain', 'Denmark', 'Portugal', 'Luxembourg', 'France', 'Italy', 'Sweden', 'Greece', 'Cyprus', 'Czechia', 'Poland']
+  for (const [first, step] of [[0.985, 0.004], [0.79, 0.008], [0.9, 0.04]]) for (const box of [WIDE_BOX, COMPACT_BOX]) {
+    const { said, unnamed } = covered('Germany 10-year', [...names.map((symbol, at) => ({ symbol, zoneId: 'Europe', correlation: first - at * step })), { symbol: 'Japan', zoneId: 'Asia Pacific', correlation: 0.4 }, { symbol: 'United States', zoneId: 'North America', correlation: 0.76 }], box)
+    assert.deepEqual([said, unnamed], [[], []], `from ${first}, ${box.width}`)
   }
+  const two = (name: string) => covered(name, [{ symbol: 'A', zoneId: 'a', correlation: 0.8 }, { symbol: 'B', zoneId: 'a', correlation: 0.8 }], COMPACT_BOX).named
+  assert.equal(two('Qa Bit'), true, 'with room it stays')
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.8 })), COMPACT_BOX).named, false)
+})
+
+test('where names have no room, as many as fit are written and none covers another', () => {
+  const long = ['Dow Jones Industrial Average', 'S&P/TSX Composite', 'STOXX Europe 600', 'OMX Stockholm 30', 'SMI', 'CAC 40', 'MSCI ACWI', 'Nasdaq Composite', 'EURO STOXX 50', 'FTSE All-Share']
+  const { said, unnamed } = covered('S&P 500', long.flatMap((symbol, at) => [0.95, 0.7].map((from, half) => ({ symbol: half ? `${symbol} B` : symbol, zoneId: 'a', correlation: from - at * 0.02 }))), COMPACT_BOX)
+  assert.deepEqual(said, [])
+  assert.ok(unnamed.length > 0 && unnamed.length <= 10, `${unnamed.length} without a name`)
 })
 
 test('what moves against the centre has its own side, after what moves with it', () => {

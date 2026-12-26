@@ -227,7 +227,7 @@ function Tie({ node, index, origin, shared }: { node: OrbitNode; index: number; 
         style={{ strokeWidth: 0.8 + node.strength * 2.6, '--o': 0.28 + node.strength * 0.6 } as CSSProperties}
       />
       <circle cx={node.x} cy={node.y + node.radius * 0.35} r={node.radius} className={styles.shadow} />
-      <circle cx={node.x} cy={node.y} r={node.radius} className={styles.ball} />
+      <circle cx={node.x} cy={node.y} r={node.radius} className={styles.ball} data-orbit-ball={node.symbol} />
       {opposite ? null : <circle cx={node.x - node.radius * 0.32} cy={node.y - node.radius * 0.36} r={node.radius * 0.36} className={styles.shine} />}
     </g>
   )
@@ -287,7 +287,7 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
       {geometry.nodes.map((node) => {
         const tie = shared.ties.find((item) => item.symbol === node.symbol)
         const href = orbitHref(tie, node.symbol)
-        const { side, dx, dy } = nameFrom(node, shared.scale === 'even')
+        const { side, dx, dy, joined } = nameFrom(node, shared.scale === 'even')
         const props = {
           className: styles.node,
           style: labelPosition(box, node.x, node.y, 'middle', 'middle'),
@@ -303,22 +303,27 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
           'aria-label': `${node.symbol}${tie?.name ? `, ${tie.name}` : ''}: ${tie ? orbitValue(tie) : node.correlation.toFixed(2)}, ${zoneName(shared.zones, node.zoneId)}`,
         }
         const name = (
-          <span
-            className={styles.ticker}
-            data-side={side}
-            style={{ '--dx': `${dx.toFixed(1)}px`, '--dy': `${dy.toFixed(1)}px` } as CSSProperties}
-          >
-            {node.symbol}
-          </span>
+          <>
+            {joined ? <i className={styles.joins} data-side={side} style={{ '--far': `${Math.hypot(dx, dy).toFixed(1)}px`, '--turn': `${Math.atan2(dy, dx).toFixed(3)}rad` } as CSSProperties} aria-hidden="true" /> : null}
+            <span
+              className={styles.ticker}
+              data-side={side}
+              style={{ '--dx': `${dx.toFixed(1)}px`, '--dy': `${dy.toFixed(1)}px` } as CSSProperties}
+            >
+              {node.symbol}
+            </span>
+          </>
         )
         // Without a page of its own it is only read.
         return href
           ? <Link key={node.symbol} prefetch={false} href={href} {...props}>{name}</Link>
           : <button key={node.symbol} type="button" {...props}>{name}</button>
       })}
-      <span className={styles.centreLabel} data-scale={shared.scale} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
-        {shared.symbol}
-      </span>
+      {geometry.named ? (
+        <span className={styles.centreLabel} data-orbit-centre="" data-scale={shared.scale} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
+          {shared.symbol}
+        </span>
+      ) : null}
     </>
   )
 }
