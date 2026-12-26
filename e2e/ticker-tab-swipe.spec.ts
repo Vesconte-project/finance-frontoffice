@@ -256,3 +256,19 @@ test('back and forward give the tab bar to the page that is open', async ({ page
   await isOn(/\/stocks\/QAS\/rankings$/, 'Rankings')
   letThrough()
 })
+
+test('a link in the page takes the tab bar with it while a chosen tab is still on its way', async ({ page }) => {
+  await page.goto('/stocks/QAS')
+  await swipeReady(page)
+  let letThrough = () => {}
+  const held = new Promise<void>((resolve) => { letThrough = resolve })
+  await page.route(/\/stocks\/QAS\/events\?_rsc/, async (route) => { await held; await route.continue().catch(() => {}) })
+  const bar = page.locator('[data-stock-research-nav]:visible'), selected = bar.locator('[data-active="true"]')
+  await bar.getByRole('link', { name: 'Events', exact: true }).click()
+  await expect(selected).toHaveText('Events')
+  // Fundamentals stands between Overview and Events in the bar: it was not passed on the way.
+  await page.getByRole('link', { name: 'Open fundamentals' }).click()
+  await expect(page).toHaveURL(/\/stocks\/QAS\/fundamentals$/)
+  await expect(selected).toHaveText('Fundamentals', { timeout: 2000 })
+  letThrough()
+})
