@@ -35,10 +35,10 @@ function ReturnParts({ title, periods, fund, own, money }: Omit<PartsOf, 'parts'
   )
 }
 
-/** Periods as tall as any: laid out unseen, they are the room of an answer that is still being read. */
+/** Longer than any in every line that can wrap, so that no machine's letters need one more: laid out unseen, it is the room of an answer that is still being read. */
 const roomOf = (rate: boolean): Omit<PartsOf, 'parts'> & { periods: readonly ReturnPeriod[] } => ({
-  periods: ['1Y', '5Y', '10Y', 'All'].map((key) => ({ key, from: '2016-12-23', to: '2026-12-23', yearly: true, basis: 'without dividends', total: -10, price: -10, dividends: 10, inPrice: false, currency: rate ? 10 : null, unsaid: {} })),
-  fund: rate ? { name: 'The shares of the whole market of a country with a long name', href: null } : null, own: 'USD', money: 'EUR',
+  periods: ['1Y', '5Y', '10Y', 'All'].map((key) => ({ key, from: '2016-12-23', to: '2026-12-23', yearly: true, basis: 'without dividends', total: -1000, price: -10, dividends: 10, inPrice: false, currency: rate ? 10 : null, unsaid: {} })),
+  fund: rate ? { name: 'The shares of the whole market of a country with a long name', href: null } : null, own: 'TWD', money: 'GBP',
 })
 
 /** The same block for an index and for the market of a country. `rate`: whether an exchange rate can be a part. One that comes late keeps the room it was given. */

@@ -25,7 +25,7 @@ export type ReturnPeriod = {
   unsaid: { dividends?: string; currency?: string }
 }
 /** Why there are no parts. */
-export const NO_PARTS = { one_part: 'Only one part is known', short: 'Not enough history', no_return: 'Not an index of shares', no_value: 'No price to count from' } as const
+export const NO_PARTS = { one_part: 'Only one part is known', short: 'Too little history', no_return: 'Not an index of shares', no_value: 'No price to count from' } as const
 export type NoParts = keyof typeof NO_PARTS
 export type ReturnParts = { periods: readonly ReturnPeriod[]; none: null } | { periods: readonly []; none: NoParts }
 /** The parts with what their words need: the fund they are of, and the two moneys of the rate. */

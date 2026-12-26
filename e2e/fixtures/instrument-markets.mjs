@@ -9,7 +9,7 @@ import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round
  * - `index:qa-small`    of prices, one line, and its source is three days behind the others
  * - `index:qa-reward`   with dividends, one line
  * - `index:qa-swings`   in points: no index of shares, so no return, no dividends and nothing around it
- * - Where a return came from: price and dividends where there are two lines, and nothing to tell apart where there is one; `qa-partial` is of a backend that does not know it
+ * - Where a return came from: price and dividends where there are two lines, and nothing to tell apart where there is one; `qa-paid` has no five years, and both its lines only since 2012; `qa-partial` is of a backend that does not know it
  * - `crypto:qa-bit`     every reading; in won the backend has no rate, and in another money it says no
  * - `crypto:qa-ether`, `crypto:qa-young` (since 2024), `crypto:qa-fresh` (since this year: no year has ended)
  * - What each of them moved with, and a fund with a part of it: `qa-bit` has both, `qa-young` and `qa-fresh` are too young for the fund, prices of
@@ -74,11 +74,11 @@ function change(id, line, from, to) {
  * Where the return of a line came from, on days that both lines have; `turned` is what one of its own money is worth on a day in the money it is
  * read in, and `money` why there is no such part. `other` is the line of the other basis, or null when nobody publishes it.
  */
-export function returnParts(own, other, { basis, money, turned = () => 1 }) {
+export function returnParts(own, other, { basis, money, without, turned = () => 1 }) {
   const held = other && new Set(other.map(({ date }) => date)), all = held ? own.filter(({ date }) => held.has(date)) : own, last = all.at(-1)
   const parts = [['1Y', 12], ['5Y', 60], ['10Y', 120], ['All', null]].flatMap(([range, months]) => {
     const first = months ? on(all, monthsBack(last.date, months)) : all[0]
-    if (!first || (!months && first.date > monthsBack(last.date, 12))) return []
+    if (!first || range === without || (!months && first.date > monthsBack(last.date, 12))) return []
     const yearly = range !== '1Y', years = yearly ? (Date.parse(last.date) - Date.parse(first.date)) / DAY / 365.25 : 1, a = (times) => round((times ** (1 / years) - 1) * 100, 4) + 0
     const at = (points, { date }) => points.find((point) => point.date === date).value, grew = last.value / first.value, beside = other && at(other, last) / at(other, first), rate = turned(last.date) / turned(first.date)
     const [price, whole] = basis === PAID ? [beside ?? grew, grew] : [grew, beside ?? grew]
@@ -91,7 +91,7 @@ export function returnParts(own, other, { basis, money, turned = () => 1 }) {
 export const besideLine = (id, line) => { const [key] = Object.entries(MARKETS[id].lines).find(([key, basis]) => key !== line && basis !== MARKETS[id].lines[line]) ?? []; return key ? lineOf(id, key) : null }
 /** A backend that does not know where a return came from. */
 const WITHOUT_PARTS = ['index:qa-partial']
-const partsOf = (id, line) => (WITHOUT_PARTS.includes(id) || isCoin(id) || MARKETS[id].months ? {} : MARKETS[id].points ? { noParts: 'no_return' } : returnParts(lineOf(id, line), besideLine(id, line), { basis: basisOf(id, line), money: 'in_no_money' }))
+const partsOf = (id, line) => (WITHOUT_PARTS.includes(id) || isCoin(id) || MARKETS[id].months ? {} : MARKETS[id].points ? { noParts: 'no_return' } : returnParts(lineOf(id, line), id === 'index:qa-paid' ? besideLine(id, line).filter(({ date }) => date >= '2012-03-01') : besideLine(id, line), { basis: basisOf(id, line), money: 'in_no_money', without: id === 'index:qa-paid' ? '5Y' : undefined }))
 const yearOf = (points) => points.flatMap((point) => { const before = on(points, monthsBack(point.date, 12)); return before ? [{ date: point.date, value: round((point.value / before.value - 1) * 100, 3) }] : [] })
 export function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
 const lower = (levels, points) => levels.map((one, index) => { const months = [12, 60, 120, 0][index], kept = months ? points.filter(({ date }) => date >= monthsBack(points.at(-1).date, months)) : points; return { ...one, below: round(kept.filter(({ value }) => value < points.at(-1).value).length / kept.length * 100, 1) } })

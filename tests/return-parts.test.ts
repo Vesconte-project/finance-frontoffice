@@ -44,7 +44,7 @@ test('dividends that nobody counts are said, never a zero, and those inside the 
 })
 
 test('where there are no parts the block is not there, and a backend that does not say leaves the place', () => {
-  for (const [came, none] of [[index('qa-small'), 'one_part'], [index('qa-swings'), 'no_return'], [country('iceland'), 'one_part'], [country('vietnam', 'USD'), 'no_value'], [country('romania', null, (body) => { for (const key of Object.keys(body)) if (key !== 'instrument') delete body[key]; Object.assign(body, { missing: 'no_index', noParts: 'no_value' }) }), 'no_value']] as const) assert.deepEqual(partsOf(came), { periods: [], none })
+  for (const [came, none] of [[index('qa-small'), 'one_part'], [index('qa-swings'), 'no_return'], [country('qa-bent'), 'short'], [country('iceland'), 'one_part'], [country('vietnam', 'USD'), 'no_value'], [country('romania', null, (body) => { for (const key of Object.keys(body)) if (key !== 'instrument') delete body[key]; Object.assign(body, { missing: 'no_index', noParts: 'no_value' }) }), 'no_value']] as const) assert.deepEqual(partsOf(came), { periods: [], none })
   assert.ok(isPartless(partsOfIndex(ready(index('qa-small')))))
   for (const came of [partsOfIndex(ready(index('qa-partial'))), partsOfCountry(ready(country('hungary'))), partsOfCountry(ready(country('qa-south'))), partsOfCountry(ready(null))]) assert.deepEqual([came, isPartless(came)], [{ state: 'ready', data: null }, false])
   assert.equal(isPartless(null), false)
@@ -65,9 +65,17 @@ test('each period has its own days, and the longest can begin after the chart', 
   assert.deepEqual([periods[0].to, periods[1].to, periods.at(-1)!.from], ['2026-12-14', '2026-12-24', '2003-05-06'])
 })
 
-test('a period of one part alone is left out', () => {
-  const { periods } = partsOf(index('qa-prices', (body) => { const last = body.parts.at(-1); Object.assign(last, { dividends: null, total: last.price, basis: 'without_dividends', without: { ...last.without, dividends: 'short' } }) }))!
-  assert.deepEqual(periods.map(({ key }) => key), ['1Y', '5Y', '10Y'])
+test('only the periods that came are there, and the longest begins where both lines do', () => {
+  const { periods } = partsOf(index('qa-paid'))!, chart = instrumentMarketsFixture('/v1/instruments/index:qa-paid/study', new URLSearchParams()).body as Json
+  assert.deepEqual(periods.map(({ key }) => key), ['1Y', '10Y', 'All'])
+  assert.equal(periods.at(-1)!.from, '2012-03-01')
+  assert.ok(chart.series[0].points[0].date < '2012-03-01')
+})
+
+test('in the money of its fund, what the local money did is said to be inside the price', () => {
+  const { data } = partsOfCountry(ready(country('qa-tardy-fund'))) as { data: Json }
+  assert.ok(data.fund.name)
+  assert.deepEqual(partRows(data.parts.periods[0], data).map(({ name, missing }) => [name, missing]), [['Price', undefined], ['Dividends', undefined], ['Exchange rate', 'Inside the price']])
 })
 
 test('one scale holds every period and its zero', () => {
@@ -77,6 +85,7 @@ test('one scale holds every period and its zero', () => {
 
 test('parts that do not hold fail their block, and the figures of the market stay', () => {
   const bad: ((body: Json) => void)[] = [
+    (body) => { const last = body.parts.at(-1); Object.assign(last, { dividends: null, total: last.price, basis: 'without_dividends', without: { ...last.without, dividends: 'short' } }) },
     (body) => { body.parts[0].total += 1 }, (body) => { body.parts[0].to = body.parts[0].from }, (body) => { body.parts[0].yearly = true }, (body) => { body.parts[1].range = '1Y' }, (body) => { body.parts[0].without = {} },
     (body) => { body.parts[0].without.dividends = 'short' }, (body) => { body.parts[0].basis = 'without_dividends' }, (body) => { body.parts = [] }, (body) => { body.noParts = 'short' }, (body) => { delete body.parts; body.noParts = 'tired' }, (body) => { body.parts = null },
   ]

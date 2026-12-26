@@ -22,8 +22,8 @@ import { belowHigh, besideLine, CHANGES, euro, lineOf, PUBLISHED, returnParts, t
  * - `country:qa-century`  since 1928, drawn with 600 days and those the answer names
  * - `country:qa-harbor`   two stretches of 2015 without prices
  * - `country:qa-bent`     its largest daily moves are not what the contract says
- * - where a return came from: `qa-north` and `vietnam` price and dividends, and with the rate in another money than its own; `iceland` and `egypt` only in another; `hungary` is of a backend that does not know it
- * - `country:qa-tardy`, `-tardy-fund`, `-tardy-one`, `-tardy-old`   a market that comes late: two parts, those of a fund, one alone, and a backend that does not know them
+ * - where a return came from: `qa-north` and `vietnam` price and dividends, and with the rate in another money than its own; `iceland` and `egypt` only in another; `qa-bent` has too little history; `hungary` is of a backend that does not know it
+ * - `country:qa-tardy`, `-tardy-fund`, `-tardy-one`, `-tardy-old`   a market that comes late: two parts, those of a fund (in its own money too), one alone, and a backend that does not know them
  * - every other one has no index; these last are in no list of countries
  * - `country:qa-limit`, `-down`, `-refused`, `-broken`, `-slow`, `-stuck`: each way a page can fail or wait
  */
@@ -82,7 +82,7 @@ const ASIDE = {
   'qa-harbor': { name: 'Qa Harbor', seed: 11, size: 0.3, market: { ...PRICES, days: ownDays('1987-01-02', SHUT), holes: SHUT.map(([from, to]) => ({ from, to })) } },
   // Their market comes late: two parts, a fund with a long name, one part alone, and a backend that does not know where a return came from.
   'qa-tardy': { name: 'Qa Tardy', seed: 13, size: 0.3, market: { ...PRICES } },
-  'qa-tardy-fund': { name: 'Qa Tardy Fund', seed: 14, size: 0.3, market: { ...PRICES, name: 'Qa Northern Atlantic Shares Index Fund', fund: 'QATF' } },
+  'qa-tardy-fund': { name: 'Qa Tardy Fund', seed: 14, size: 0.3, market: { ...PRICES, name: 'Qa Tardy Shares Fund', fund: 'QATF' } },
   'qa-tardy-one': { name: 'Qa Tardy One', seed: 15, size: 0.3, market: { id: 'index:qa-small', name: 'Qa Small', money: 'USD' } },
   'qa-tardy-old': { name: 'Qa Tardy Old', seed: 16, size: 0.3, market: { ...PRICES } },
   'qa-bent': { name: 'Qa Bent', seed: 12, size: 0.3, market: { ...PRICES, bent: true } },
@@ -173,11 +173,12 @@ function largestDays(all, holes = []) {
 /** The market of a backend that does not know them. */
 const WITHOUT_DAYS = ['hungary']
 /** The market of a backend that does not know where its return came from. */
-const WITHOUT_PARTS = ['hungary', 'qa-south', 'qa-bent', 'qa-tardy-old']
-function partsOf(slug, { market: { id, money, days } }, currency) {
+const WITHOUT_PARTS = ['hungary', 'qa-south', 'qa-tardy-old']
+function partsOf(slug, { market: { id, money, days, fund } }, currency) {
   if (WITHOUT_PARTS.includes(slug)) return {}
+  if (slug === 'qa-bent') return { noParts: 'short' }
   const own = marketPoints(slug), basis = WITH.has(id) ? 'with_dividends' : 'without_dividends'
-  return returnParts(own, days ? null : besideLine(id, 'level'), currency && currency !== money ? { basis, turned: (date) => DOLLARS_FOR[money](date) / DOLLARS_FOR[currency](date) } : { basis, money: 'same_money' })
+  return returnParts(own, days ? null : besideLine(id, 'level'), currency && currency !== money ? { basis, turned: (date) => DOLLARS_FOR[money](date) / DOLLARS_FOR[currency](date) } : { basis, money: fund ? 'fund_money' : 'same_money' })
 }
 function marketStudy(slug, land, currency) {
   if (!land.market) return { ...NOTHING_READ, missing: 'no_index', ...(WITHOUT_PARTS.includes(slug) ? {} : { noParts: 'no_value' }) }

@@ -806,11 +806,12 @@ test('a country says where a year of its return came from, in the money the read
   for (const text of [own, other]) assert.match(text, /The parts multiply, so they do not add up to the total\./)
   assert.match(partsAt((await country('iceland', 'currency=EUR')).html), /Return a year, without dividends.*Dividends Not counted/)
   const fund = (await country('egypt', 'currency=EUR')).html
+  assert.match(partsAt((await country('qa-tardy-fund')).html), /Exchange rate Inside the price .*Its price has in it what the local money did\./)
   assert.match(partsAt(fund), /Price and dividends .*These are the figures of the fund .*, after its cost\. Its price has in it what the local money did\./)
 })
 
 test('a country without parts has no such chapter, and a backend that does not say them leaves its place', async () => {
-  for (const [slug, at] of [['iceland', ''], ['egypt', ''], ['vietnam', 'currency=USD']]) { const { html } = await country(slug, at); assert.equal(partsAt(html), null, slug); assert.ok(!waiting(html).includes('Return by source')) }
+  for (const [slug, at] of [['iceland', ''], ['egypt', ''], ['vietnam', 'currency=USD'], ['qa-bent', '']]) { const { html } = await country(slug, at); assert.equal(partsAt(html), null, slug); assert.ok(!waiting(html).includes('Return by source')) }
   for (const slug of ['hungary', 'qa-south']) assert.match(partsAt((await country(slug)).html), /How much of the return came from the price, from dividends and from the exchange rate\./, slug)
 })
 

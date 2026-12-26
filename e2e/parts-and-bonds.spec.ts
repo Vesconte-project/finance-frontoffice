@@ -7,7 +7,7 @@ const list = (page: Page) => page.locator('[data-company-list]')
 /** Each way the blocks can be: whole, a yield under zero, few companies, no yield, every note, and those of a fund. */
 const PAGES = ['/yields/qa-land/stocks', '/yields/united-states/stocks', '/yields/qa-under/stocks', '/yields/qa-few/stocks', '/yields/qa-old/stocks', '/yields/euro-area/stocks', '/countries/qa-north?currency=USD', '/countries/iceland?currency=EUR', '/countries/egypt?currency=EUR', '/countries/qa-tardy-fund?currency=EUR', '/indices/qa-paid']
 /** Many companies, three, none and one that failed: at the reader's limit there is one message for the tab, and its other blocks go. And of a return its two parts, three, those of a fund, one alone, and a backend that does not know them. */
-const LATE = [...['', '-few', '-none', '-down'].map((way) => `/yields/qa-long${way}/stocks`), '/countries/qa-tardy', '/countries/qa-tardy?currency=EUR', '/countries/qa-tardy-fund?currency=EUR', '/countries/qa-tardy-one', '/countries/qa-tardy-old']
+const LATE = [...['', '-few', '-none', '-down'].map((way) => `/yields/qa-long${way}/stocks`), '/countries/qa-tardy', '/countries/qa-tardy?currency=EUR', '/countries/qa-tardy-fund', '/countries/qa-tardy-fund?currency=EUR', '/countries/qa-tardy-one', '/countries/qa-tardy-old']
 
 for (const width of [1440, 768, 320]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`no page is wider than the screen, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -78,8 +78,16 @@ test('the reader chooses the period of the parts, by hand and with the keys, and
   expect(await height()).toBe(before)
 })
 
+test('an index offers only the periods it has, each with its own days', async ({ page }) => {
+  await page.goto('/indices/qa-paid')
+  const parts = chapter(page, 'moved')
+  await expect(parts.getByRole('radio')).toHaveCount(3)
+  await parts.getByRole('radio', { name: 'All' }).click()
+  await expect(parts).toContainText('Mar 1, 2012 to Dec 24, 2026')
+})
+
 test('a country or an index with nothing to tell apart has no such chapter', async ({ page }) => {
-  for (const [path, id] of [['/countries/iceland', 'sources'], ['/indices/qa-small', 'moved']]) {
+  for (const [path, id] of [['/countries/iceland', 'sources'], ['/countries/qa-bent', 'sources'], ['/indices/qa-small', 'moved']]) {
     await page.goto(path)
     await expect(page.locator('[data-research-chapter]').first(), path).toBeVisible()
     await expect(chapter(page, id), path).toHaveCount(0)

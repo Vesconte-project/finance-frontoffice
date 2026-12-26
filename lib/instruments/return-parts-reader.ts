@@ -28,14 +28,14 @@ function periodOf(value: unknown, where: string): ReturnPeriod {
   return { key, from, to, yearly, basis: DIVIDENDS[basis], total, price, dividends, inPrice, currency, unsaid: { ...(apartWhy ? { dividends: apartWhy } : {}), ...(rateWhy ? { currency: rateWhy } : {}) } }
 }
 
-/** A period of one part alone would repeat the change of the chart, and is left out. */
 export function returnPartsIn(kind: string, raw: Raw): Answer<ReturnParts | null> {
   if (raw.parts === undefined && raw.noParts === undefined) return ready(null)
   return apart(kind, (): ReturnParts => {
     if ((raw.parts === undefined) === (raw.noParts === undefined)) refuse('noParts')
     if (raw.noParts !== undefined) return { periods: [], none: oneOf(...Object.keys(NO_PARTS) as NoParts[])(raw.noParts, 'noParts') }
-    const all = each(periodOf)(raw.parts, 'parts'), periods = all.filter(({ dividends, currency }) => dividends !== null || currency !== null)
-    if (!periods.length || all.some(({ key }, index) => index > 0 && PERIODS.indexOf(key) <= PERIODS.indexOf(all[index - 1].key))) refuse('parts')
+    // Only the periods with two parts or more are sent: one of the chart can be missing.
+    const periods = each(periodOf)(raw.parts, 'parts')
+    if (!periods.length || periods.some(({ key, dividends, currency }, index) => (dividends === null && currency === null) || (index > 0 && PERIODS.indexOf(key) <= PERIODS.indexOf(periods[index - 1].key)))) refuse('parts')
     return { periods, none: null }
   })
 }
