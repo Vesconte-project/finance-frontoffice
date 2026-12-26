@@ -4,7 +4,7 @@ import { getViewerUserId } from '../auth'
 import { marketLimitNotice, marketLimitWait } from '../market-limit'
 import { retryAfterMs } from '../retry-policy'
 import { ready, type Answer } from './answer'
-import { AnswerError } from './contract'
+import { AnswerError, isPending } from './contract'
 import { listedInstrument } from './listed-funds'
 
 /** How a page asks the backend about an instrument of any kind, and what each way of failing is to its reader. */
@@ -12,6 +12,8 @@ import { listedInstrument } from './listed-funds'
 export const TIMEOUT_MS = 9_000
 /** An answer still being prepared is asked for once more, after the time it names and never later than this. */
 const PREPARED_MS = 5_000
+/** What an answer says is still being worked out is asked for once more after this. */
+export const PENDING_MS = 3_000
 /** The band waits this long for its figure, and is drawn without it after that. */
 export const BAND_MS = 2_500
 
@@ -37,6 +39,16 @@ export async function askAt(path: string, context: string): Promise<unknown> {
     return read()
   }
 }
+
+/** An answer with what was still being worked out, when a second one has it; the first one otherwise. */
+export async function withPending(sent: unknown, again: () => Promise<unknown>): Promise<unknown> {
+  if (!isPending(sent)) return sent
+  await later(PENDING_MS)
+  return again().catch(() => sent)
+}
+
+/** Null where the backend does not know the question, which is no failure: the site can be live before it. */
+export const unlessUnknown = (error: unknown): null => { if (notFound(error) || unsupportedMoney(error)) return null; throw error }
 
 /** An error as the page can say it. What is not the contract's is told to the server's log: it is ours to mend. */
 export async function failure(kind: string, error: unknown): Promise<Answer<never>> {

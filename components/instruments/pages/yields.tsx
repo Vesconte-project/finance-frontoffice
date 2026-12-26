@@ -5,10 +5,13 @@ import { MonthEvents } from '@/components/instruments/pages/events'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter, type Ranking } from '@/components/instruments/pages/yield-tabs'
+import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
 import { AboveBondsBlock, HigherYieldsBlock } from '@/components/instruments/pages/above-bonds'
 import { GapBlock, RelatedBonds } from '@/components/instruments/pages/yield-gap'
-import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
+import { BEING_BUILT, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
+import { isFundless } from '@/lib/instruments/bond-funds'
+import { bondFunds } from '@/lib/instruments/bond-funds-source'
 import { companiesAbove, yieldsByCountry } from '@/lib/instruments/country-source'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { fundMoves } from '@/lib/instruments/fund-source'
@@ -111,15 +114,19 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       }
     },
     stocks: async (view) => {
-      const { line, at, answer } = from(view, 'stocks'), funds = SHARES_AND_BONDS[id], companies = companiesAbove(id, view.known ?? null, line)
-      const [moves, here] = await Promise.all([funds ? fundMoves(funds.shares, null, funds.traded) : null, inHand(companies)]), beside = { ...at, id, companies, here }
+      const { line, at, answer } = from(view, 'stocks'), funds = SHARES_AND_BONDS[id], companies = companiesAbove(id, view.known ?? null, line), held = bondFunds('yields', id)
+      const [moves, here, holders] = await Promise.all([funds ? fundMoves(funds.shares, null, funds.traded) : null, inHand(companies), inHand(held)]), beside = { ...at, id, companies, here }
+      // Where no list tells whose bonds they are, there will be no such funds.
+      const fundless = holders?.state === 'ready' && isFundless(holders.data)
       return {
+        ...(fundless ? { tab: withoutChapters(BEING_BUILT.yields.stocks, ['funds']) } : {}),
         real: {
           ...(moves ? { link: { measure: RATE, blocks: { Correlation: (waiting: React.ReactNode) => <CorrelationBlock {...at} moves={moves} {...funds} waiting={waiting} /> } } } : {}),
           paying: { measure: GAP, blocks: {
             'Companies above bonds': (waiting) => <AboveBondsBlock {...beside} waiting={waiting} />,
             'Dividend yield': (waiting) => <HigherYieldsBlock {...beside} first={companies} waiting={waiting} />,
           } },
+          ...(fundless ? {} : { funds: { blocks: { 'Bond funds': (waiting: React.ReactNode) => <BondFundsBlock {...at} first={companies} funds={held} here={holders} beside="At least 80% of each fund is in these bonds." waiting={waiting} /> } } }),
         },
         foot: <SourceLines answers={[companies, companies.then<Answer<YieldStudy | null>>((came) => (came.state === 'ready' && came.data ? answer : ready(null)))]} elsewhere={BESIDE_YIELDS} />,
       }

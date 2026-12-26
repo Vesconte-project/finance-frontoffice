@@ -14,7 +14,7 @@ import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round
  * - `crypto:qa-ether`, `crypto:qa-young` (since 2024), `crypto:qa-fresh` (since this year: no year has ended)
  * - What each of them moved with, and a fund with a part of it: `qa-bit` has both, `qa-young` and `qa-fresh` are too young for the fund, prices of
  *   `qa-ether` are missing, and `qa-no-fund` and `qa-no-rates` are `qa-bit` without what the fund needs, and `qa-unheard` for a reason without words here. `qa-late-ties` sends them late, `qa-no-ties` never
- * - `credit:qa-bonds`   the one market of company bonds, by month
+ * - `credit:qa-bonds`   the one market of company bonds, by month, and `credit:qa-loans` with those that begin like it for the funds that hold them (instrument-bond-funds.mjs)
  * - `index:qa-crowd`    23 others around it, most of them close and with long names
  * - `qa-partial`        its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-slow-swings`, `qa-stuck`, `qa-new`: each way a page can fail or wait
@@ -34,6 +34,7 @@ const MARKETS = {
   'crypto:qa-fresh': { name: 'Qa Fresh', first: '2026-02-10', last: '2026-12-23', level: 12, seed: 10, grows: -0.5 },
   'credit:qa-bonds': { name: 'Qa company bonds', first: '1973-01-01', last: '2026-11-01', level: 1.6, seed: 11, grows: 0, points: true, months: true, lines: { spread: null, excess_premium: null } },
 }
+for (const way of ['', ' New', ' Soon', ' Stuck', ' Long']) MARKETS[`credit:qa-loans${way.toLowerCase().replace(' ', '-')}`] = { ...MARKETS['credit:qa-bonds'], name: `Qa${way} company loans` }
 const FAILING = { 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** One euro in dollars, on any day. */

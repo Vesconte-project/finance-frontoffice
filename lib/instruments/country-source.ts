@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { ready, type Answer } from './answer'
 import { listedOfKind } from './listed-funds'
 import { countryOf, tiesOf } from './ties-source'
-import { answered, ask, askAt, foundBy, inTime, notFound, reading, refused, unsupportedMoney, type Found } from './ask'
+import { answered, ask, askAt, foundBy, inTime, reading, refused, unlessUnknown, unsupportedMoney, type Found } from './ask'
 import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import type { CompaniesAbove } from './above-bonds'
 import { askWords, type CompanyAsk, type CompanyPage, type CountryCompanies, overviewOf, type MapRow } from './country-companies'
@@ -43,9 +43,6 @@ const ofOne = (id: string, query: string) => values(`instrument=${encodeURICompo
 export const countryLatest = cache((id: string): Promise<Answer<CountryLatest>> => answered(KIND, async () => readCountryLatest(await knownOf(FIGURE_KEYS, (figures) => ofOne(id, `figures=${figures.join(',')}&dates=${today()}`)))))
 /** Null for a country with neither sector. */
 export const countrySectors = cache((id: string): Promise<Answer<CountrySectors | null>> => answered(KIND, async () => readCountrySectors(await ofOne(id, `figures=${SECTORS.join(',')}&every=year`))))
-
-/** Null where the backend does not know the question, which is no failure: the site can be live before it. */
-const unlessUnknown = (error: unknown): null => { if (notFound(error) || unsupportedMoney(error)) return null; throw error }
 
 /** The first year behind each figure of the table, and how many years are read for two measures: a trail, and a figure some years late. */
 const SINCE = 2000, YEARS = 11

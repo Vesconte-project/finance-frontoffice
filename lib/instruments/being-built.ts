@@ -322,7 +322,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Companies above bonds', 240, 170, 'How many companies have a higher dividend yield than these bonds.'),
           panel('Dividend yield', 240, 180, 'The companies with a higher dividend yield than these bonds.'),
         ], 'column'),
-        chapter('funds', 'Bond funds', 210, 220, 'Funds that hold these bonds, by years to repayment, yield and cost.'),
+        chapter('funds', 'Bond funds', 240, 220, 'Funds that hold these bonds, by years to repayment, with their cost and size.'),
       ],
     },
   },
@@ -355,7 +355,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       chapters: [
         chapter('paying', 'Extra yield by company', 160, 160, 'The companies that pay the most and the least to borrow.'),
         chapter('carry', 'Debt and profit', 250, 190, 'Each company’s debt beside its profit, and how easily it covers the interest.'),
-        chapter('funds', 'Bond funds', 260, 220, 'Funds that hold company bonds, by quality, yield and cost.'),
+        chapter('funds', 'Bond funds', 260, 220, 'Funds that hold company bonds, by years to repayment, with their cost and size.'),
       ],
     },
   },

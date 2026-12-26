@@ -5,27 +5,19 @@ import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
 import { isoCurrency } from '../display-currency'
 import { ready, type Answer } from './answer'
-import { answered, ask, BAND_MS, failure, later, notFound, readPath, TIMEOUT_MS, unsupportedMoney } from './ask'
-import { isPending, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
+import { answered, ask, BAND_MS, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
+import { readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
 import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
 
 /** Reads what a fund's page draws, one request for each answer however many blocks use it. */
-
-/** What an answer says is still being worked out is asked for once more after this. */
-const PENDING_MS = 3_000
 
 const fetched = (symbol: string, end: string, context: string) => ask(symbol, end, `backend.fund.${context}`)
 
 /** The first answer of each read of a request: the band takes its price from it, whatever is still being worked out. */
 const first = cache((symbol: string, end: string, context: string) => fetched(symbol, end, context))
 /** With what was still being worked out, when a second answer has it; the first one otherwise. */
-async function whole(symbol: string, end: string, context: string): Promise<unknown> {
-  const answer = await first(symbol, end, context)
-  if (!isPending(answer)) return answer
-  await later(PENDING_MS)
-  return fetched(symbol, end, context).catch(() => answer)
-}
+const whole = async (symbol: string, end: string, context: string) => withPending(await first(symbol, end, context), () => fetched(symbol, end, context))
 
 const today = () => new Date().toISOString().slice(0, 10)
 

@@ -501,15 +501,15 @@ const SHARING = 'Shared holdings', OTHERS = 'Other funds'
 
 const COST = { key: 'cost', label: 'Yearly cost', unit: { kind: 'percent', decimals: 2 } } as const
 /** What one fund costs a year and its net assets, each left out of the answer when there is none. */
-const figuresOf = (raw: Raw, where: string) => ({
+export const costAndSizeOf = (raw: Raw, where: string) => ({
   cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
   size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`) } })(raw.netAssets, `${where}.netAssets`),
 })
-type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof figuresOf>
+type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof costAndSizeOf>
 
 /** The fund's cost and size beside those of the others. An amount in another currency than the fund's own is not put on one scale with it. */
 function costOf(raw: Raw, today: string): FundCost | null {
-  const figures = (one: Raw, where: string): Figures => ({ fund: head(one.instrument, `${where}.instrument`), ...figuresOf(one, where) })
+  const figures = (one: Raw, where: string): Figures => ({ fund: head(one.instrument, `${where}.instrument`), ...costAndSizeOf(one, where) })
   const mine = figures(raw, 'answer'), compared = maybe(each((item, where) => figures(object(item, where), where)))(raw.compared, 'compared')
   const money = mine.size?.value != null ? mine.size.currency : null
   const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: READING.net_assets.label, unit: { kind: 'money-compact', currency: money } } as const] : [])]
@@ -571,9 +571,6 @@ const READING: Readonly<Record<'below_high' | 'usual_day' | 'year_return' | 'net
 /** What the band says: the last price as traded, and its change from the day before. */
 export type FundValue = Pick<InstrumentIdentity, 'value' | 'change'>
 export type FundStudy = FundOverview & { band: FundValue }
-
-/** Whether part of `/study` or `/related` is still being worked out: a later answer has it. */
-export const isPending = (payload: unknown) => pendingOf(object(payload, 'answer')).length > 0
 
 /** `/study`: its return through time and its readings. `named` as in `readRelated`. */
 export function readStudy(payload: unknown, symbol: string, named: boolean): FundStudy {
