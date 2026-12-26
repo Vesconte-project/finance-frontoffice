@@ -40,13 +40,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
     : ask(grade))
   const companies: OtherTab = async ({ name, page }) => {
-    const moved = companiesMoved(id), [came, here] = await Promise.all([companiesOf(id), inHand(moved)])
+    const moved = companiesMoved(id), sellers = companiesOf(id), [came, here] = await Promise.all([sellers, inHand(moved)])
     // Too few say so: the place of the list says what it will be.
     const shown = came.state !== 'ready' ? came : came.data && ready(came.data)
     const real: RealBlocks = {
       ...(shown ? { lead: { blocks: { '{name} sellers': () => <SellersBlock name={name} page={page} came={shown} /> } } } : {}),
       // Known to have none, it is a place like the others that wait.
-      ...(here?.state === 'ready' && !here.data ? {} : { 'shares-moved': { blocks: { 'Share price reaction': (waiting) => <CompaniesMovedBlock name={name} page={page} moved={moved} here={here} waiting={waiting} /> } } }),
+      ...(here?.state === 'ready' && !here.data ? {} : { 'shares-moved': { blocks: { 'Share price reaction': (waiting) => <CompaniesMovedBlock name={name} page={page} first={sellers} moved={moved} here={here} waiting={waiting} /> } } }),
     }
     return { real, foot: <SourceLines answers={[moved]} /> }
   }

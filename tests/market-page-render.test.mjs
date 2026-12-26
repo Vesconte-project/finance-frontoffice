@@ -33,7 +33,7 @@ const STANDINS = {
   react: { ...React, useState: (first) => React.useState(first && typeof first === 'object' && Object.getPrototypeOf(first)?.constructor?.name === 'Object' && !Object.keys(first).length ? chosen : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
-  '@/lib/instruments/dependence-source': { companiesOf: async (id) => { const came = await answers.companies(id); return came.settled ?? came } },
+  '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies'), companiesAround: answer('around'), companiesMoved: answer('moved') },
@@ -555,6 +555,9 @@ test('the reaction of shares keeps rises and falls apart, names the months left 
   assert.doesNotMatch(text, /producer|miner|because|cause|average|\breturns?\b/i)
   // A phone opens on five and a wide screen on twelve.
   assert.deepEqual([html.match(/data-late="phone"/g).length, html.match(/data-late="always"/g).length], [7, 18])
+  // A limit is said once, by the first block of the tab, and by this one where it alone reached it.
+  const limits = async (more) => textOf((await draw('commodity', 'qa-metal', { tab: 'companies', moved: LIMIT, ...more })).html).split('in about 4 minutes').length - 1
+  assert.deepEqual([await limits({ companies: () => ({ settled: LIMIT.settled }) }), await limits({})], [1, 1])
   const few = (await draw('commodity', 'qa-metal-few', { tab: 'companies' })).html
   assert.match(textOf(few.slice(few.indexOf('data-research-chapter="shares-moved"'))), /Being built How share prices moved/)
   assert.doesNotMatch(textOf(few), /Source:/)

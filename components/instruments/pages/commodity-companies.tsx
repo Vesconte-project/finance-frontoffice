@@ -37,7 +37,7 @@ function Moved({ name, moved }: { name: string; moved: CompaniesMoved }) {
 }
 
 /** The last block of its tab: one that comes late grows down from the top of its place, and moves only the line that says who published it. */
-export function CompaniesMovedBlock({ moved, here, waiting, ...at }: Omit<BlockAt, 'first'> & {
+export function CompaniesMovedBlock({ moved, here, waiting, ...at }: BlockAt & {
   moved: Promise<Answer<CompaniesMoved | null>>
   /** The same, when it was here as the page was laid out. */
   here: Answer<CompaniesMoved | null> | null
