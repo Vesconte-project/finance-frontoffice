@@ -399,6 +399,7 @@ test('days without prices break the line of a fund and each of its readings, as 
   const { series, gaps, measures } = readStudy(answer, 'QAFLC', false).study!, runs = runsOf(timed(series[0].points, -Infinity), gaps!)
   assert.deepEqual([runs.length, runs[0].at(-1)!.date, runs[1][0].date, gaps![0].reason], [2, hole.from, hole.to, 'No prices'])
   assert.deepEqual(measures.map((measure) => measure.gaps?.length), [1, 0, undefined, undefined, undefined])
+  assert.deepEqual(measures[0].gaps, gaps)
   assert.throws(() => readStudy({ ...answer, series: [{ ...answer.series[0], holes: [{ from: hole.to, to: hole.from }] }] }, 'QAFLC', false), AnswerError)
 })
 
