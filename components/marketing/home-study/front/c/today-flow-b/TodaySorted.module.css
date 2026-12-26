@@ -1,0 +1,272 @@
+/* The window lies over the sand, and its rows are open: what runs into them is seen under their text, which keeps the left side for itself (`--words`). */
+.section {
+  position: relative;
+  container-type: inline-size;
+  overflow: clip;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+
+  /* What happened: the accent for what beat SPY, a neutral grey for what did not. */
+  --won: #4A74E3;
+  --lost: #83868B;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --won: #D2A14B; --lost: #8F98A3; }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --won: #D2A14B; --lost: #8F98A3; }
+}
+
+.board {
+  --wide: 540px;
+  --top: 132px;
+  --bar: 35px;
+  --title: 44px;
+  --head: 60px;
+  --group: 34px;
+  --row: 48px;
+  --words: 214px;
+  --foot: 43px;
+  --pad: 20px;
+  --high: calc(var(--top) + var(--tall) + 88px);
+  --from: 160px;
+  --mouth: 250px;
+  --grains: 58000;
+  --grain: 1.25;
+  --list: calc(var(--bar) + var(--title) + var(--head) + 1px);
+  --tall: calc(var(--list) + 2 * var(--group) + 8 * var(--row) + var(--foot) + 1px);
+  position: relative;
+  height: var(--high);
+  overflow: clip;
+}
+
+.board h2 {
+  position: absolute;
+  z-index: 2;
+  top: 56px;
+  left: var(--left);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(46px, 100cqw * 46 / 1920);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- The past, as sand ---- */
+
+/* From where the text of the rows ends to the screen's edge, under the window. */
+.stream {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--left) + var(--words));
+  height: var(--high);
+}
+
+.stream canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Read by the drawing: the first row as far as sand may lie in it, the height of a heading, and where the past comes in. */
+.box { position: absolute; visibility: hidden; pointer-events: none; }
+.box[data-box='row'] { top: calc(var(--top) + var(--list) + var(--group)); left: 0; width: calc(var(--wide) - var(--words) - 1px); height: var(--row); }
+.box[data-box='group'] { height: var(--group); }
+.box[data-box='from'] { top: var(--from); height: var(--mouth); }
+
+.key { position: absolute; z-index: 1; top: 60px; right: var(--left); margin: 0; color: var(--text-body); font-size: 15px; line-height: 26px; text-align: right; white-space: nowrap; pointer-events: none; }
+.key b { display: block; color: var(--text); font-size: 17px; font-weight: 500; }
+.key i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; background: var(--lost); }
+.key i[data-won] { background: var(--won); }
+.key span + span { margin-left: 14px; }
+
+/* ---- The window ---- */
+
+.window {
+  position: absolute;
+  z-index: 1;
+  top: var(--top);
+  left: var(--left);
+  box-sizing: border-box;
+  width: var(--wide);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+.bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; box-sizing: border-box; height: var(--bar); background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar > span { display: flex; gap: 6px; padding-left: 14px; }
+.bar i { width: 8px; height: 8px; border: 1px solid var(--line-strong); border-radius: 50%; }
+.bar p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.bar b { color: var(--text); font-weight: 400; }
+
+.window h3 { height: var(--title); margin: 0; padding: 17px var(--pad) 0; font-size: 16px; font-weight: 500; line-height: 24px; }
+
+.head { display: flex; align-items: center; height: var(--head); padding: 0 var(--pad); }
+.head p { margin: 0; color: var(--text-body); font-size: 17px; white-space: nowrap; }
+.head strong { display: inline-block; color: var(--text); font-family: var(--font-display); font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.02em; }
+.head em { margin-left: 12px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; font-style: normal; line-height: 22px; }
+.head > div { margin-left: auto; }
+
+.since { position: absolute; top: calc(var(--bar) + 17px); right: var(--pad); margin: 0; color: var(--text-muted); font-size: 13px; line-height: 24px; white-space: nowrap; }
+
+/* In above the line, Out under it. On another day the rows stand elsewhere at once, together with their sand: their texts must never cross. */
+.list { position: relative; height: calc(2 * var(--group) + 8 * var(--row)); }
+
+.group {
+  position: absolute;
+  top: 0;
+  right: var(--pad);
+  left: var(--pad);
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: var(--group);
+}
+
+.group[data-under] { transform: translateY(calc(var(--group) + var(--in) * var(--row) + 1px)); }
+
+.limit { position: absolute; z-index: 3; top: calc(var(--list) - 2px); right: -1px; left: -1px; height: 2px; background: var(--line-strong); transform: translateY(calc(var(--group) + var(--in) * var(--row))); }
+.limit::before { position: absolute; inset: 0; background: var(--accent); transform-origin: right; content: ''; }
+
+.list ul { margin: 0; padding: 0; list-style: none; }
+
+.list li {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--row);
+  font-size: 15px;
+  transform: translateY(calc(var(--group) + var(--at) * var(--row) + var(--below) * var(--group)));
+}
+
+.list button { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-content: center; align-items: center; width: 100%; height: 100%; padding: 0 var(--pad); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.list li[data-is] { z-index: 1; background: color-mix(in srgb, var(--text-muted) 19%, transparent); }
+
+.list li::before { position: absolute; top: 0; right: var(--pad); left: var(--pad); border-top: 1px solid var(--line); content: ''; }
+.list li[data-new] { z-index: 2; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.list li[data-new]::before { right: 0; left: 0; }
+.list li[data-new][data-is] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.list svg { flex: none; width: 11px; height: 11px; fill: none; stroke: var(--text-muted); stroke-width: 1.4; }
+.list li[data-in] svg { fill: var(--accent); stroke: none; }
+.list b { font-weight: 400; white-space: nowrap; }
+.list b span { font-weight: inherit; }
+.list li[data-in] b { font-weight: 500; }
+.list small { margin-left: 10px; padding: 0 7px; border: 1px solid var(--accent); border-radius: 4px; font-family: var(--font-sans); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.sure { grid-column: 2; color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; }
+.list li[data-in] .sure, .list li[data-is] .sure { color: var(--text); }
+
+/* The days, once more under the lists: for a phone alone. */
+.days { display: none; }
+
+.rule { display: flex; gap: 6px 20px; align-items: center; box-sizing: border-box; height: var(--foot); margin: 0; padding: 0 var(--pad); border-top: 1px solid var(--line); color: var(--text-muted); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.rule b { margin-left: 4px; color: var(--text); font-weight: 500; }
+
+a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px); left: var(--left); }
+
+/* ---- Under 1100, also on a phone that shows the page 980 wide: the same picture, with higher rows ---- */
+
+@media (max-width: 1099px) {
+  .board {
+    --wide: 56cqw;
+    --words: 246px;
+    --top: 142px;
+    --title: 50px;
+    --group: 44px;
+    --row: 76px;
+    --foot: 48px;
+    --pad: 24px;
+    --high: calc(var(--top) + var(--tall) + 108px);
+    --from: 194px;
+    --mouth: 300px;
+    --grains: 58000;
+    --grain: 1.3;
+  }
+
+  .board h2 { font-size: 40px; }
+  .key { font-size: 16px; line-height: 28px; }
+  .key b { font-size: 19px; }
+  .bar p { font-size: 14px; }
+  .window h3 { padding-top: 18px; font-size: 18px; }
+  .since { top: calc(var(--bar) + 18px); font-size: 15px; }
+  .head p { font-size: 19px; }
+  .head strong { font-size: 34px; }
+  .head em { font-size: 14px; }
+  .head > div { --segmented-option-font-size: 15px; --segmented-option-padding: 12px; --segmented-option-height: 38px; }
+  .group { font-size: 18px; }
+  .list li { font-size: 18px; }
+  .list button { gap: 2px 14px; }
+  .list svg { width: 13px; height: 13px; }
+  .list small { font-size: 14px; line-height: 20px; }
+  .sure { font-size: 15px; line-height: 22px; }
+  .rule { gap: 6px 28px; font-size: 15px; }
+  a.go { margin-top: 8px; }
+}
+
+@media (max-width: 899px) {
+  .board { --wide: 60cqw; --words: 226px; --pad: 18px; }
+  .head > div { --segmented-option-font-size: 14px; --segmented-option-padding: 7px; }
+}
+
+/* A phone: the window is as wide as the screen, so the sand runs from the screen's edge into the rows. The days stand under them, near the thumb. */
+@media (max-width: 767px) {
+  .board {
+    --wide: var(--column);
+    --words: 168px;
+    --top: 156px;
+    --title: 34px;
+    --head: 40px;
+    --group: 34px;
+    --row: 54px;
+    --foot: 52px;
+    --days: 62px;
+    --pad: 12px;
+    --tall: calc(var(--list) + 2 * var(--group) + 8 * var(--row) + var(--foot) + var(--days) + 1px);
+    --high: calc(var(--top) + var(--tall) + 84px);
+    --mouth: 0px;
+    --grains: 17000;
+    --grain: 1;
+  }
+
+  .board h2 { top: 40px; font-size: 36px; }
+  .key { top: 92px; right: auto; left: var(--left); font-size: 13px; line-height: 20px; text-align: left; }
+  .key b { font-size: 14px; line-height: 22px; }
+  .key i { width: 7px; height: 7px; }
+  .bar { grid-template-columns: auto 1fr; gap: 12px; }
+  .bar p { font-size: 13px; }
+  .bar p span { display: none; }
+  .window h3 { padding-top: 11px; font-size: 14px; }
+  .since { top: calc(var(--bar) + 11px); font-size: 12.5px; }
+  .since span { display: none; }
+  .head p { font-size: 15px; }
+  .head strong { font-size: 24px; }
+  .head em { margin-left: auto; font-size: 13px; }
+  .head > div { display: none; }
+  .days { display: grid; align-items: center; box-sizing: border-box; height: var(--days); padding: 0 var(--pad); border-top: 1px solid var(--line); }
+  .days > div { --segmented-option-font-size: 13px; --segmented-option-padding: 0; --segmented-option-height: 32px; display: flex; }
+  .days > div > button { flex: 1; }
+  .group { font-size: 15px; }
+  .list li { font-size: 14.5px; }
+  .list button { gap: 0 8px; }
+  .list svg { width: 10px; height: 10px; }
+  .list small { font-size: 12px; line-height: 16px; }
+  .sure { font-size: 13px; line-height: 20px; }
+  .rule { flex-wrap: wrap; gap: 0; align-content: center; font-size: 12.5px; }
+  .rule > span:has(b) { flex-basis: 100%; }
+}
+
+/* So narrow that the title takes two lines. */
+@media (max-width: 399px) {
+  .board { --top: 196px; }
+  .board h2 span { display: block; }
+  .key { top: 132px; }
+}
+
+@media print {
+  .section { break-inside: avoid; print-color-adjust: exact; }
+}
