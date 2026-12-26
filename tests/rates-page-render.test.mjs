@@ -180,11 +180,19 @@ const optionsIn = (html, label) => { const [, list] = new RegExp(`<span>${label}
 
 test('the gap of the page’s own curve opens first, and every other country can take its place', async () => {
   const { html } = await curve('qa-land', 'overview', '', { ranking: ranked(), near: near() }), options = optionsIn(html, 'Country')
-  assert.ok(headings(html).includes('Qa North minus euro area'))
+  assert.ok(headings(html).includes('Gap to the euro area'))
+  assert.match(textOf(html), /not the difference of the two as published\. Above zero, this page’s yield is the higher one\./)
   assert.equal(options.length, 19, 'the euro area and the 18 others')
   assert.deepEqual(options.slice(0, 3), [{ key: 'euro-area', name: 'Euro area', chosen: true }, { key: 'hungary', name: 'Qa Hungary', chosen: false }, { key: 'iceland', name: 'Qa Iceland', chosen: false }])
   assert.ok(!options.some(({ key }) => key === 'qa-north'), 'never less itself')
   assert.match(textOf(html), /10-year yield, points/)
+})
+
+test('the gap to the euro area waits for nothing but its own curve, with room for the countries', async () => {
+  const never = new Promise(() => {})
+  const { html } = await curve('qa-land', 'overview', '', { ranking: ranked(), near: never })
+  assert.ok(headings(html).includes('Gap to the euro area'))
+  assert.match(html, /<span>Country<\/span><select[^>]*disabled=""[^>]*><option value="euro-area" selected="">Euro area<\/option>/)
 })
 
 test('without a curve to compare with, the gap opens on a country and says what is taken from what', async () => {

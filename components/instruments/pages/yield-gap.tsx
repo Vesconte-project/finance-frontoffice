@@ -17,8 +17,7 @@ import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { maturityName } from '@/lib/instruments/rates'
 import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
-import type { BondsRelated, CountryGap, GapMissing, YieldGaps } from '@/lib/instruments/yield-gap'
-import styles from './Yields.module.css'
+import type { BondsRelated, CountryGap, GapCountries, GapMissing, YieldGaps } from '@/lib/instruments/yield-gap'
 
 /** A government's bonds beside those of other countries. */
 type At = { name: string; page: string; first: Promise<Answer<unknown>>; /** The place that waits. */ waiting: ReactNode }
@@ -26,6 +25,8 @@ type At = { name: string; page: string; first: Promise<Answer<unknown>>; /** The
 /** The one that is no country: the page's own curve, by the day, beside that of the euro area. */
 const AREA = 'euro-area'
 const MONTHLY = 'Average of each month, with interest counted once a year in both countries. Above zero, the first country pays more.'
+/** Which of the two is taken away. */
+const ABOVE = 'Above zero, this page’s yield is the higher one.'
 const WITHOUT: Readonly<Record<GapMissing, string>> = { no_source: 'No source', not_alike: 'Counted differently', few_in_common: 'Too few shared months' }
 
 /** A line laid out unseen: the room of one that is on its way, or that there is not. */
@@ -61,32 +62,47 @@ function useCountryGaps(own: string | undefined, opens: YieldGaps['opens'], aske
       .then((came) => { reading.current.delete(asked); setHeld((before) => ({ ...before, [asked]: came })) })
   }, [own, asked, wanted])
   const again = (key: string) => setHeld((before) => Object.fromEntries(Object.entries(before).filter(([one]) => one !== key)))
-  return { held, wanted, again }
+  /** One that did not come, for the limit or a failure, is asked for again when it is chosen again. */
+  const retry = (key: string) => { const came = held[key]; if (came && !(typeof came === 'object' && 'against' in came)) again(key) }
+  return { held, wanted, again, retry }
 }
 
+const NOBODY: GapCountries = { own: null, others: [] }
+
 /** One gap at a time. While another is read the one here stays, with its own name over it. */
-function Gaps({ own, area, others, opens, line, page }: YieldGaps & { line: string; page: string }) {
+function Gaps({ area, countries, opens, line, page }: YieldGaps & { line: string; page: string }) {
+  const here = 'then' in countries ? null : countries, [came, setCame] = useState(here), { own, others } = here ?? came ?? NOBODY
+  useEffect(() => { if ('then' in countries) countries.then(setCame, () => setCame(NOBODY)) }, [countries])
   const options = [...(area ? [{ key: AREA, label: 'Euro area' }] : []), ...others.map(({ key, name }) => ({ key, label: name }))], first = area ? AREA : opens!.key
   const [asked, choose] = useAddressChoice('gap', options.map(({ key }) => key), first)
-  const { held, wanted, again } = useCountryGaps(own?.key, opens, asked)
-  const [drawn, setDrawn] = useState(wanted ? first : asked)
-  if (!wanted && drawn !== asked) setDrawn(asked)
-  const choice = options.length > 1 ? <ChoiceRow><ChoiceControl listed analyticsId="yields_against" label="Country" options={options} value={asked} onChange={choose} /></ChoiceRow> : null
-  const inside = () => {
+  const { held, wanted, again, retry } = useCountryGaps(own?.key, opens, asked)
+  const [drawn, setDrawn] = useState(wanted ? first : asked), [turned, setTurned] = useState(false)
+  if (!wanted && drawn !== asked) { setDrawn(asked); setTurned(true) }
+  // The countries that come late find their list in its place; where none came, its room stays.
+  const room = <ChoiceRow><ChoiceControl listed waits label="Country" options={[...options, { key: 'none', label: 'Country' }]} value={AREA} onChange={() => {}} /></ChoiceRow>
+  const choice = options.length > 1 ? <ChoiceRow><ChoiceControl listed analyticsId="yields_against" label="Country" options={options} value={asked} onChange={(key) => { retry(key); choose(key) }} /></ChoiceRow>
+    : here ? null : came ? <InPlaceOf place={room}>{null}</InPlaceOf> : room
+  /** What is drawn, with its title and what is said of it aloud. */
+  const shown = () => {
     if (drawn === AREA && area) {
-      const title = own ? `${own.name} minus euro area` : 'Gap to the euro area', term = maturityName(line)
-      return <YieldGap key={line} title={title} term={term} ariaLabel={`${term} yield less the euro area’s`} line={area} gaps={area.gaps} note={area.note}>{choice}</YieldGap>
+      // Its name does not wait for that of the country: a longer one that came late could take a line more.
+      const title = 'Gap to the euro area', term = maturityName(line)
+      return { title, aloud: title, block: { of: line, term, ariaLabel: `${term} yield less the euro area’s`, line: area, gaps: area.gaps, note: `${area.note} ${ABOVE}` } }
     }
-    const came = held[drawn], gap = came && typeof came === 'object' && 'against' in came ? came : null
-    const title = `${own!.name} minus ${gap?.against ?? others.find(({ key }) => key === drawn)!.name}`
+    const read = held[drawn], gap = read && typeof read === 'object' && 'against' in read ? read : null
+    const title = `${own!.name} minus ${gap?.against ?? others.find(({ key }) => key === drawn)!.name}`, limit = read && typeof read === 'object' && 'wait' in read ? read : null
     const instead = gap ? (gap.missing ? <MissingValue variant="label" subject={title} reason={WITHOUT[gap.missing]} /> : null)
-      : came && typeof came === 'object' && 'wait' in came ? <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of="instrument" />
+      : limit ? <MarketLimit wait={limit.wait} signedIn={limit.signedIn} page={page} of="instrument" />
       : <StatePrompt id="company.failed" params={{ ticker: title }} actions={(copy) => <Button size="sm" onClick={() => again(drawn)} data-analytics-id="yields_gap_retry">{copy.primary}</Button>} />
-    return (
-      <YieldGap title={title} term="10-year" ariaLabel={`10-year yield, ${title}`} line={gap?.gap ?? UNSEEN} gaps={gap?.gap?.gaps} note={MONTHLY} instead={instead}>{choice}</YieldGap>
-    )
+    return { title, aloud: gap ? [title, gap.missing && WITHOUT[gap.missing]].filter(Boolean).join(': ') : `${title}: not loaded`, block: { term: '10-year', ariaLabel: `10-year yield, ${title}`, line: gap?.gap ?? UNSEEN, gaps: gap?.gap?.gaps, note: MONTHLY, instead } }
   }
-  return <div className={styles.gap} aria-busy={wanted || undefined}>{inside()}</div>
+  const { title, aloud, block } = shown()
+  return (
+    <>
+      <YieldGap title={title} {...block} busy={wanted}>{choice}</YieldGap>
+      <p className="sr-only" role="status">{turned && !wanted ? aloud : null}</p>
+    </>
+  )
 }
 
 const NONE: Readonly<Record<NonNullable<BondsRelated['missing']>, string>> = { no_source: 'No source', not_monthly: 'Not monthly', ended: 'No recent figure', few_countries: 'Too few countries' }

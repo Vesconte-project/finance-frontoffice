@@ -11,7 +11,7 @@ import { countryPoints, instrumentCountriesFixture } from './instrument-countrie
  * - `country:qa-place-7`  too few months in common
  * - `country:romania`     the reader's limit is reached
  *
- * One of the related, `country:qa-place-7`, has no last month. Those of `country:qa-place-2` come late, and those of `country:qa-place-8` are too few for a list.
+ * One of the related, `country:qa-place-7`, has no last month. Those of `country:qa-place-2` come late, those of `country:qa-place-9` later still, and those of `country:qa-place-8` are too few for a list.
  */
 const LINE = 'ten_year_yield', PATH = '/v1/instruments/'
 const HOLE = ['2015-01-01', '2015-03-01'], SOURCE = 'Source: Qa Bank of Records, from national sources.'
@@ -55,7 +55,7 @@ function related(id) {
     }
   }
   const peers = all.filter((one) => one.id !== id).map((instrument, index) => ({ instrument, tie: TIES[index % TIES.length], months: instrument.id === 'country:qa-place-7' ? 58 : 60, ...year(instrument.id) })).sort((a, b) => Math.abs(b.tie) - Math.abs(a.tie))
-  return ok({ ...head, missing: null, tiedFrom: '2021-10-01', tiedTo: TIED_TO, own: year(id), peers, sources: [{ provider: 'qa_record', attribution: SOURCE, figures: ['change_1y'], ours: ['change_1y'] }] }, id === 'country:qa-place-2' ? 2500 : 0)
+  return ok({ ...head, missing: null, tiedFrom: '2021-10-01', tiedTo: TIED_TO, own: year(id), peers, sources: [{ provider: 'qa_record', attribution: SOURCE, figures: ['change_1y'], ours: ['change_1y'] }] }, { 'country:qa-place-2': 2500, 'country:qa-place-9': 5000 }[id] ?? 0)
 }
 
 /** What the backend answers on two countries, or null for another question. */

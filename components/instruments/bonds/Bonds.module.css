@@ -62,6 +62,23 @@
   font-weight: 500;
 }
 
+/* The line that is drawn stays while another is read. */
+.line {
+  display: grid;
+  min-width: 0;
+  transition: opacity 160ms ease;
+}
+
+.line[aria-busy] {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line {
+    transition: none;
+  }
+}
+
 /* What is said where a line would be. */
 .instead {
   display: grid;

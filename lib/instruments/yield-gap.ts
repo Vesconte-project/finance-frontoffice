@@ -10,13 +10,14 @@ export type GapMissing = 'no_source' | 'not_alike' | 'few_in_common'
 export type CountryGap = { own: string; against: string; missing: GapMissing | null; /** Null with a reason. */ gap: { series: InstrumentSeries; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] } | null }
 
 type Country = { key: string; name: string }
-/** Whose yield can be taken away from the page's: `area` by the day, on the page's own curve, and `others` by the month. */
+/** The page's own country, null where nobody can say whose bonds they are, and those it can be read against. */
+export type GapCountries = { own: Country | null; others: readonly Country[] }
+/** Whose yield can be taken away from the page's: `area` by the day, on the page's own curve, and the `countries` by the month. */
 export type YieldGaps = {
-  /** Null where nobody can say whose bonds they are. */
-  own: Country | null
   area: YieldStudy['gap']
-  others: readonly Country[]
-  /** The first of the others, where the page has no `area`. */
+  /** Still on their way where the page has an `area`, which waits for none of them. */
+  countries: GapCountries | Promise<GapCountries>
+  /** The first of the countries, where the page has no `area`. */
   opens: { key: string; came: Answer<CountryGap> } | null
 }
 

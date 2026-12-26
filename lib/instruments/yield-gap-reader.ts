@@ -11,6 +11,8 @@ import type { BondsRelated, CountryGap } from './yield-gap'
  */
 export const LINE = 'ten_year_yield'
 const EVERY = 'month'
+const monthsTo = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1
+const monthBefore = (month: string, by: number) => { const at = monthsTo(month) - by; return `${Math.floor(at / 12)}-${String(at % 12 + 1).padStart(2, '0')}` }
 const shortOf = (id: string, name: string) => placeOf(id.split(':')[1] ?? '')?.short ?? name
 
 const nameIn: Read<{ id: string; name: string }> = (value, where) => {
@@ -33,8 +35,9 @@ export function readCountryGap(payload: unknown, id: string, against: string): C
   oneOf('points')(object(one.unit, 'gap.unit').kind, 'gap.unit.kind')
   if (one.against !== against) refuse('gap.against')
   const list = inPeriods(points(one.points, 'gap.points'), EVERY, 'gap.points'), first = list[0].date
-  // The ranges are those of this country's own line, which can start before the other's.
-  const ranges = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), from: periodOf(day(range.from, `${where}.from`), EVERY, `${where}.from`) } })(raw.ranges, 'ranges')
+  // The ranges are those of this country's own line. It can start before the other's, and end after it: each counts back from the gap's own last month.
+  const ends = points(each(object)(raw.series, 'series')[0]?.points, 'series.points').at(-1)!.date, late = monthsTo(ends) - monthsTo(list.at(-1)!.date)
+  const ranges = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), from: monthBefore(periodOf(day(range.from, `${where}.from`), EVERY, `${where}.from`), late) } })(raw.ranges, 'ranges')
   return { ...head, gap: {
     series: { key: 'gap', label: 'Gap', points: list }, gaps: holesOf(one.holes, 'gap.holes', EVERY),
     ranges: ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })),

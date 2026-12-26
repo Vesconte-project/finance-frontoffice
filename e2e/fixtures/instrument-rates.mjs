@@ -9,6 +9,7 @@
  * - `yields:qa-gaps`      the same land without one maturity five years ago, and with a curve of ten years ago that implies no rates
  * - `yields:qa-partial`   its first chapter comes, and nothing of its curve
  * - `yields:qa-slow`      a curve that comes after the band
+ * - `yields:qa-tardy`     the same land, whose related bonds come long after its first chapter (instrument-yield-gaps.mjs)
  * - `yields:qa-limit`     every read is over the reader's limit
  * - `central-bank:qa-reserve`  many moves, rounds of cuts and rises, readings beside the rate, and what world shares did in the rounds since their index starts
  * - `central-bank:qa-union`    the rate that became the main one on a day, on a backend that has no shares beside its rounds
@@ -43,6 +44,7 @@ CURVES['yields:qa-partial'] = { ...CURVES['yields:qa-land'], name: 'Qa Partial g
 /** The one address whose bonds stand beside shares (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
 CURVES['yields:united-states'] = { ...CURVES['yields:qa-land'], name: 'Qa States government bond yields' }
 CURVES['yields:qa-slow'] = { ...CURVES['yields:qa-coast'], name: 'Qa Slow government bond yields' }
+CURVES['yields:qa-tardy'] = { ...CURVES['yields:qa-land'], name: 'Qa Tardy government bond yields' }
 /** The title of one line: what it is or whose bonds, the maturity, how it counts a year. */
 const titleOf = (id, line) => `${CURVES[id].title}, ${line}, ${CURVES[id].counts}`
 /** An invented yield, a figure for every working day. */
@@ -237,7 +239,7 @@ const FAILS = {
 }
 
 /** The countries whose bonds they are: one, or those that share a curve. */
-const OF_BONDS = { 'yields:qa-land': [['qa-north', 'Qa North']], 'yields:qa-coast': [['qa-place-1', 'Qa Place 1'], ['qa-place-2', 'Qa Place 2']], 'yields:qa-slow': [['qa-place-2', 'Qa Place 2']] }
+const OF_BONDS = { 'yields:qa-land': [['qa-north', 'Qa North']], 'yields:qa-coast': [['qa-place-1', 'Qa Place 1'], ['qa-place-2', 'Qa Place 2']], 'yields:qa-slow': [['qa-place-2', 'Qa Place 2']], 'yields:qa-tardy': [['qa-place-9', 'Qa Place 9']] }
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentRatesFixture(path, query = new URLSearchParams()) {

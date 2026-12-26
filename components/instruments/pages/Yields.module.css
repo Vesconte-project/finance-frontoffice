@@ -16,20 +16,3 @@
     --implied-room: calc(clamp(17rem, 14rem + 8vw, 22rem) + 14.75rem);
   }
 }
-
-/* The gap that is drawn stays while another is read. */
-.gap {
-  display: grid;
-  min-width: 0;
-  transition: opacity 160ms ease;
-}
-
-.gap[aria-busy] {
-  opacity: 0.55;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gap {
-    transition: none;
-  }
-}

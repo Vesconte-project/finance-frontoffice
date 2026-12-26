@@ -18,7 +18,7 @@ import { maturityOf, type YieldStudy } from '@/lib/instruments/rates'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
 import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
-import type { BondsRelated, YieldGaps } from '@/lib/instruments/yield-gap'
+import type { BondsRelated, GapCountries, YieldGaps } from '@/lib/instruments/yield-gap'
 import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
 import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
@@ -32,21 +32,29 @@ const rankingOf = (id: string): Promise<Answer<Ranking | null>> => yieldsByCount
 
 /** The country a gap opens on, where the page's own curve has nothing beside it: the bonds that others are most read against. */
 const OPENS_ON = ['germany', 'united-states']
+/** The countries that the page's own can be read against, from the ranking. `related` says whether the backend compares countries at all. */
+async function countriesOf(ranking: Promise<Answer<Ranking | null>>, related: Promise<Answer<BondsRelated | null>>): Promise<GapCountries> {
+  const [ranked, near] = await Promise.all([ranking, related])
+  const { rows = [], own: slug = null } = (ranked.state === 'ready' && ranked.data) || {}, row = rows.find(({ key }) => key === slug)
+  const others = row && !(near.state === 'ready' && !near.data) ? rows.filter(({ key }) => key !== row.key).map(({ key, name }) => ({ key, name })).sort((one, other) => one.name.localeCompare(other.name)) : []
+  return { own: row && others.length ? { key: row.key, name: placeOf(row.key)?.short ?? row.name } : null, others }
+}
 /**
- * What the page's yield can be taken against: the euro area's on its own curve, and each country of the ranking. `related` says
- * whether the backend compares countries at all. Null for bonds that are of no one country and have no such curve.
+ * What the page's yield can be taken against: the euro area's on its own curve, which waits for nothing else, and each country of
+ * the ranking. Null for bonds that are of no one country and have no such curve.
  */
 async function gapsOf(study: Promise<Answer<YieldStudy>>, ranking: Promise<Answer<Ranking | null>>, related: Promise<Answer<BondsRelated | null>>): Promise<Answer<YieldGaps | null>> {
-  const [came, ranked, near] = await Promise.all([study, ranking, related])
+  // How long they may take is counted from the start, so the study is never held back for them.
+  const coming = countriesOf(ranking, related), soon = inHand(coming), came = await study
   if (came.state !== 'ready') return came
   const { gap: area } = came.data
-  if (!area && ranked.state !== 'ready') return ranked
-  const { rows = [], own: slug = null } = (ranked.state === 'ready' && ranked.data) || {}, row = rows.find(({ key }) => key === slug), own = row ? { key: row.key, name: placeOf(row.key)?.short ?? row.name } : null
-  const others = own && !(near.state === 'ready' && !near.data) ? rows.filter(({ key }) => key !== own.key).map(({ key, name }) => ({ key, name })).sort((one, other) => one.name.localeCompare(other.name)) : []
-  if (area) return ready({ own: others.length ? own : null, area, others, opens: null })
-  if (!own || !others.length) return ready(null)
+  if (area) return ready({ area, countries: await soon ?? coming, opens: null })
+  const ranked = await ranking
+  if (ranked.state !== 'ready') return ranked
+  const countries = await coming, { own, others } = countries
+  if (!own) return ready(null)
   const key = OPENS_ON.find((one) => others.some((other) => other.key === one)) ?? others[0].key
-  return ready({ own, area, others, opens: { key, came: await gapAnswer(`country:${own.key}`, `country:${key}`) } })
+  return ready({ area, countries, opens: { key, came: await gapAnswer(`country:${own.key}`, `country:${key}`) } })
 }
 
 /** Every figure is the backend's. A block it has nothing for says «Being built», in its place. */

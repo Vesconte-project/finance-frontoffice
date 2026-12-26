@@ -434,7 +434,7 @@ test('a range starts where the gap does, and one from before it is left out', ()
   const body = gapSent('country:iceland')
   body.measures[0].points = body.measures[0].points.filter(({ date }: { date: string }) => date >= '2018-03-01')
   const { gap } = readCountryGap(body, NORTH, 'country:iceland')!
-  assert.deepEqual(gap!.ranges.map(({ key, from }) => [key, from]), [['1Y', '2025-11'], ['5Y', '2021-11'], ['All', '2018-03']])
+  assert.deepEqual(gap!.ranges.map(({ key, from }) => [key, from]), [['1Y', '2025-10'], ['5Y', '2021-10'], ['All', '2018-03']], 'counted back from the last month both have, October, and not from this country’s November')
 })
 
 test('without a gap the answer says why, and one that is not of these two is refused', () => {
