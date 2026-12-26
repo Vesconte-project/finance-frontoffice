@@ -9,6 +9,7 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { BANKS, instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
@@ -28,6 +29,7 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
   // The rate path has a test of its own (forecasts-render.test.mjs).
   '@/lib/instruments/forecasts-source': { instrumentForecasts: () => settled({ state: 'ready', data: null }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
@@ -345,6 +347,21 @@ test('one the list names without figures keeps the page that waits, and an unkno
   listed = null
   assert.ok(mark)
   assert.equal(identity.value, null)
+})
+
+test('the bonds of a country whose shares have a fund stand beside them, and those of another wait', async () => {
+  const { readMoves } = load('lib/instruments/fund-reader.ts'), moves = (change = () => undefined) => { const answer = structuredClone(instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: 'USD' })).body); change(answer); return ready(readMoves(answer, 'SPY')) }
+  const asked = [], at = async (slug, fund) => (await curve(slug, 'stocks', '', { fund: (...of) => { asked.push(of.join()); return fund } })).html
+  const html = await at('united-states', moves()), text = textOf(html), part = text.slice(text.indexOf('Correlation'), text.indexOf('Large yield moves'))
+  assert.match(part, /SPY, a fund of large US companies/)
+  assert.match(part, /Long US government bonds TLT .*US bonds AGG/)
+  assert.ok(!part.includes('IWM'), 'only funds of its bonds')
+  assert.match(part, /Weekly moves, with payouts, in US dollars/)
+  const waits = waiting(html).length
+  assert.equal(waiting(await at('qa-land', moves())).length, waits + 1)
+  assert.equal(asked.length, 1, 'a page without funds asks for none')
+  for (const none of [moves((answer) => { answer.others = answer.others.slice(0, 1) }), ready({ link: null, currency: null })]) assert.equal(waiting(await at('united-states', none)).length, waits + 1)
+  assert.match(textOf(await at('united-states', FAILED)), /Correlation didn.t load/)
 })
 
 test('no code of an answer reaches a page', async () => {

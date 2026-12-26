@@ -3,11 +3,15 @@
 import { use, type ReactNode } from 'react'
 import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
+import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import MovedWith from '@/components/instruments/MovedWith'
+import Room from '@/components/instruments/Room'
 import { BreakEven, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
 import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from '@/components/instruments/bonds/YieldBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CurveKind } from '@/lib/instruments/bonds'
+import type { FundMoves } from '@/lib/instruments/fund'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
 import { stateCopy } from '@/lib/state-copy'
 
@@ -95,4 +99,19 @@ export function PriceBlock({ now, waiting, ...at }: Now & Waiting) {
 
 export function MaturitiesBlock({ now, ...at }: Now) {
   return <Answered answer={now} ticker={at.name} {...at} name="All maturities" limit="instrument" minHeight="24rem">{({ rows, kinds }) => <Maturities rows={rows} of={at.name} date={kinds[0].now.date} />}</Answered>
+}
+
+/** Whether shares and bonds moved together: the fund of a country's shares, beside those of its bonds alone. */
+export function CorrelationBlock({ name, page, moves, here, shares, of, bonds, waiting }: Omit<At, 'first'> & Waiting & { moves: Promise<Answer<FundMoves>>; /** The same, when it was here as the page was laid out. */ here: Answer<FundMoves> | null; shares: string; of: string; bonds: readonly string[] }) {
+  return (
+    <Room late={!here} phone="21rem" wide="21rem">
+      <Answered answer={here ?? moves} name="Correlation" ticker={name} page={page} limit="instrument" minHeight="0">
+        {({ link }) => {
+          const factors = link?.factors.filter(({ code }) => bonds.includes(code)) ?? []
+          const windows = link?.windows.filter(({ key }) => factors.some((factor) => factor.link[key])) ?? []
+          return link && windows.length ? <InstrumentPanel meta={`${shares}, a fund of ${of}`} note={`Weekly moves, ${link.basis}`}><MovedWith ownAxis={link.ownAxis} windows={windows} factors={factors} /></InstrumentPanel> : waiting
+        }}
+      </Answered>
+    </Room>
+  )
 }

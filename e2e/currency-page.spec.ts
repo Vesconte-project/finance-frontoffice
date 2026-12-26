@@ -23,7 +23,7 @@ function troubles(page: Page) {
 const mark = (money: string) => rateOn('currency:qa-mark', money, '2026-12-24')!
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/currencies/qa-mark', 2], ['/currencies/qa-mark?currency=EUR', 2], ['/currencies/qa-mark?currency=JPY', 2], ['/currencies/qa-mark/rates', 3], ['/currencies/qa-dollar', 2], ['/currencies/qa-sen', 2], ['/currencies/qa-peg', 2], ['/currencies/qa-plain?currency=ISK', 2]] as const
+const PAGES = [['/currencies/qa-mark', 1], ['/currencies/qa-mark?currency=EUR', 1], ['/currencies/qa-mark?currency=JPY', 1], ['/currencies/qa-mark/rates', 0], ['/currencies/qa-plain/rates', 2], ['/currencies/qa-sen/rates', 3], ['/currencies/qa-dollar', 1], ['/currencies/qa-dollar/rates', 0], ['/currencies/qa-sen', 1], ['/currencies/qa-peg', 1], ['/currencies/qa-plain?currency=ISK', 1]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -120,6 +120,36 @@ test('figures that come after the band are said in it when they come', async ({ 
   await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Exchange rate', exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(band(page)).toContainText('1 CZK =', { timeout: 15_000 })
+})
+
+test('the Rates tab has both places by name, and the reader’s currency changes the other one', async ({ page }) => {
+  await open(page, '/currencies/qa-mark/rates')
+  const policy = page.getByRole('region', { name: 'Policy rates', exact: true })
+  await expect(policy).toContainText('Qa Union deposit rate')
+  await expect(policy).toContainText('Qa Reserve policy rate')
+  await expect(policy).toContainText('euro less US dollar')
+  await expect(page.getByRole('region', { name: 'Yields in both currencies', exact: true })).toContainText('counted the same way')
+  await expect(page.getByRole('region', { name: 'Policy rate after inflation', exact: true })).toContainText('Same as inflation')
+  await open(page, '/currencies/qa-mark/rates?currency=ISK')
+  await expect(policy).toContainText('Qa Still Bank policy rate')
+  await expect(policy).not.toContainText('Qa Reserve')
+})
+
+for (const width of [1440, 768, 360]) test(`nothing being read moves when a late answer comes, ${width} wide, without scroll anchoring`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = '* { overflow-anchor: none !important }'; document.head.append(style) }))
+  // The fund's answer in the currency of this page takes three seconds, and the bank of the peg's country seven.
+  for (const [path, late, below] of [['/currencies/qa-partial', 'your-return', 'related'], ['/currencies/qa-peg/rates', 'pays', 'after-inflation']] as const) {
+    await page.goto(path, { waitUntil: 'commit' })
+    const busy = chapter(page, late).locator('[aria-busy="true"]')
+    await expect(busy.first()).toBeAttached()
+    await expect(chapter(page, below)).toBeAttached()
+    const top = () => chapter(page, below).evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY - document.querySelector('[data-research-chapter]')!.getBoundingClientRect().top - window.scrollY))
+    const before = await top()
+    await expect(busy).toHaveCount(0, { timeout: 20_000 })
+    expect(Math.abs(await top() - before), path).toBeLessThanOrEqual(1)
+  }
 })
 
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {
