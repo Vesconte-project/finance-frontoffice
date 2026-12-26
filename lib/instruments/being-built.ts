@@ -25,8 +25,8 @@ export type BuiltChapter = {
   title?: string
   /** One block takes the chapter's own title. More stand side by side, unless `place` says otherwise. */
   panels: readonly BuiltPanel[]
-  /** Which of two is the wider; or all in one column; or the first over the others, across their width. */
-  place?: 'first-wide' | 'last-wide' | 'column' | 'first-over'
+  /** Which of two is the wider; or all in one column. */
+  place?: 'first-wide' | 'last-wide' | 'column'
   /** The card beside the chart. */
   aside?: BuiltPanel
 }
@@ -154,7 +154,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Change by currency', 280, 160, 'What each other currency did against this one, over the period you choose.'),
           panel('Days at each rate', 130, 150, 'How many days the currency spent at each rate, and where it stands now.'),
           panel('{name} and shares', 150, 170, 'How stock markets did in months when the currency rose and when it fell.'),
-        ], 'first-over'),
+        ], 'column'),
         positions('the currency'),
         related('Related currencies', 'Other currencies, nearer when they move more like this one.', 'The currencies that move most like this one, with the change of each.'),
         chapter('your-return', 'Fund return by currency', 270, 220, 'One fund’s return for a reader in this currency and in another, year by year.'),
@@ -290,7 +290,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Change in yields', 170, 130, 'How far each maturity moved over the last week and month.'),
         ]),
         group('countries', 'Yields by country', [
-          panel('10-year, by country', 280, 220, 'What each government pays, before and after protection from the currency.'),
+          panel('10-year, by country', 280, 220, 'What each government pays to borrow for ten years, the highest first.'),
           panel('Gap between countries', 280, 150, 'The difference between this yield and another country’s, over the years.'),
         ]),
         group('month', 'Daily changes', [

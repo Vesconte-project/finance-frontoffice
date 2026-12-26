@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Answer } from '../lib/instruments/answer'
 import { AnswerError, usualWords } from '../lib/instruments/contract'
-import { formatInstrumentValue } from '../lib/instruments/format'
+import { formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { sourcesOf } from '../lib/instruments/indicator'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { fieldOpens, maturityOf, snapshotsOf } from '../lib/instruments/rates'
@@ -262,12 +262,26 @@ test('shares that cannot be read, or are not one for each month, did not load an
   assert.ok(said.length === 5 && said[4].includes('next_word'))
 })
 
-test('a reading by the quarter is left out and logged, and the rest of the bank stands with the monthly ones', () => {
+test('a reading by the quarter is dated by its quarter, and so is a quarter that nobody published', () => {
+  const { view } = bank('qa-calm'), [inflation, less] = ['inflation_12m', 'less_inflation'].map((key) => view.measures.find((one) => one.key === key)!), own = sent('central-bank:qa-calm').measures.find(({ key }: Json) => key === 'less_inflation')
+  assert.deepEqual([inflation.of, less.of, less.points.at(-1)], ['2026-Q3', '2026-Q3', { date: '2026-Q3', value: own.points.at(-1).value }])
+  assert.deepEqual([inflation.gaps, less.gaps], [[{ from: '2025-Q4', to: '2025-Q4', reason: 'Not published' }], [{ from: '2025-Q4', to: '2025-Q4', reason: 'Not published' }]])
+  assert.equal(formatInstrumentDate(inflation.of!), 'Q3 2026')
+  // One that needs the quarter a year before says that one.
+  const answer = sent('central-bank:qa-calm'), one = answer.measures.find(({ key }: Json) => key === 'inflation_12m')
+  one.gaps = [{ date: '2025-10-01', without: ['2024-10-01'] }]
+  assert.equal(readBankStudy(answer, 'central-bank:qa-calm')!.view.measures.find(({ key }) => key === 'inflation_12m')!.gaps![0].reason, 'Q4 2024 was not published')
+  // A quarter starts in January, April, July or October.
+  one.points.at(-1).date = '2026-08-01'
+  assert.throws(() => readBankStudy(answer, 'central-bank:qa-calm'), AnswerError)
+})
+
+test('a reading with a rhythm that has no words is left out and logged, and the rest of the bank stands', () => {
   const keep = console.error, id = 'central-bank:qa-reserve'
-  /** The bank with these readings by the quarter, and what was logged. */
+  /** The bank with these readings by the week, and what was logged. */
   const by = (keys: readonly string[], change: (one: Json) => void = () => undefined) => {
     const answer = sent(id), said: string[] = []
-    answer.measures = answer.measures.map((one: Json) => { if (keys.includes(one.key)) { one.every = 'quarter'; one.points = one.points.filter(({ date }: Json) => /-(01|04|07|10)-01$/.test(date)); change(one) } return one })
+    answer.measures = answer.measures.map((one: Json) => { if (keys.includes(one.key)) { one.every = 'week'; change(one) } return one })
     console.error = (...text) => { said.push(text.join(' ')) }
     try { return { study: readBankStudy(answer, id)!, said } } finally { console.error = keep }
   }
@@ -277,7 +291,7 @@ test('a reading by the quarter is left out and logged, and the rest of the bank 
   assert.deepEqual(one.study.view.measures.find(({ key }) => key === 'inflation_12m'), whole.view.measures.find(({ key }) => key === 'inflation_12m'))
   assert.deepEqual(keysOf(both.study), keysOf(whole).filter((key) => !['inflation_12m', 'less_inflation'].includes(key)))
   assert.deepEqual([both.study.value, both.study.cycles, both.study.view.series], [whole.value, whole.cycles, whole.view.series])
-  assert.deepEqual(both.said.map((text) => /^\[rates\] .*left out: (\w+ \w+)$/.exec(text)?.[1]), ['inflation_12m quarter', 'less_inflation quarter'])
+  assert.deepEqual(both.said.map((text) => /^\[rates\] .*left out: (\w+ \w+)$/.exec(text)?.[1]), ['inflation_12m week', 'less_inflation week'])
   // What is not on the page has no source on it.
   assert.deepEqual([named(whole), named(one.study), named(both.study)].map((names) => [names.includes('Inflation'), names.includes('Less inflation')]), [[true, true], [true, false], [false, false]])
   // A month that is none is still refused, and so is a rhythm that is no word.

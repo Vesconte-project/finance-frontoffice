@@ -64,27 +64,34 @@ export const sourcesIn = (value: unknown, names: Readonly<Record<string, string>
   return { words: words(source.attribution, `${at}.attribution`), figures: named(each(words)(source.figures, `${at}.figures`)), ours: named(maybe(each(words))(source.ours, `${at}.ours`) ?? []) }
 })(value, 'sources').filter(({ figures }) => figures.length)
 
-/* A figure of a whole month is sent by its first day. */
-export const month: Read<InstrumentDate> = (value, where) => { const read = day(value, where); return read.endsWith('-01') ? read.slice(0, 7) : refuse(where) }
+/* ---------- Periods ---------- */
+
+/** How often a figure comes. One of a whole month, quarter or year is sent by the first day of it. */
+export type Every = 'day' | 'month' | 'quarter' | 'year'
+const MONTHS = { month: 1, quarter: 3, year: 12 } as const
+export function periodOf(date: string, every: Every, where: string): InstrumentDate {
+  if (every === 'day') return date
+  const year = date.slice(0, 4), first = Number(date.slice(5, 7))
+  if (!date.endsWith('-01') || (first - 1) % MONTHS[every]) return refuse(where)
+  return every === 'year' ? year : every === 'quarter' ? `${year}-Q${(first + 2) / 3}` : date.slice(0, 7)
+}
+export const inPeriods = (list: readonly SeriesPoint[], every: Every, where: string): SeriesPoint[] => list.map(({ date, value }) => ({ date: periodOf(date, every, where), value }))
+/** The first day of the period so many after the one of a date. */
+const move = (date: string, every: Every, by: number) => (every === 'day' ? new Date(Date.parse(date) + by * 86_400_000) : new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + by * MONTHS[every], 1))).toISOString().slice(0, 10)
+
+export const month: Read<InstrumentDate> = (value, where) => periodOf(day(value, where), 'month', where)
 export const monthly = (list: readonly SeriesPoint[]): SeriesPoint[] => list.map(({ date, value }) => ({ date: date.slice(0, 7), value }))
 export const NOT_PUBLISHED = 'Not published'
-/** The months a line has no figure of. A figure can need another month than its own: the same one a year before. */
-export const monthGaps = (value: unknown, where: string, series?: string): SeriesGap[] => each((item, at): SeriesGap => {
-  const gap = object(item, at), date = month(gap.date, `${at}.date`), without = each(month)(gap.without, `${at}.without`)
+/** The months, or quarters, a line has no figure of. A figure can need another one than its own: the same a year before. */
+export const periodGaps = (value: unknown, where: string, every: Every = 'month', series?: string): SeriesGap[] => each((item, at): SeriesGap => {
+  const read: Read<InstrumentDate> = (sent, place) => periodOf(day(sent, place), every, place)
+  const gap = object(item, at), date = read(gap.date, `${at}.date`), without = each(read)(gap.without, `${at}.without`)
   const reason = without.includes(date) || !without.length ? NOT_PUBLISHED : `${without.map(formatInstrumentDate).join(' and ')} ${without.length > 1 ? 'were' : 'was'} not published`
   return { from: date, to: date, reason, ...(series ? { series } : {}) }
 })(value, where)
-const nextDay = (date: string, by: number) => new Date(Date.parse(date) + by * 86_400_000).toISOString().slice(0, 10)
-/** The days a daily line has no figure of. The backend names the last day before them and the first one after. */
-export const dayGaps = (value: unknown, where: string, reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
-  const hole = object(item, at), from = nextDay(day(hole.from, `${at}.from`), 1), to = nextDay(day(hole.to, `${at}.to`), -1)
-  return from <= to ? { from, to, reason } : refuse(at)
-})(value, where)
-
-const nextMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
-/** The same of a monthly line: the last month before them and the first one after. */
-export const monthHoles = (value: unknown, where: string, reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
-  const hole = object(item, at), from = nextMonth(month(hole.from, `${at}.from`), 1), to = nextMonth(month(hole.to, `${at}.to`), -1)
+/** The days, or periods, a line has no figure of. The backend names the last one before them and the first one after. */
+export const holesOf = (value: unknown, where: string, every: Every = 'day', reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
+  const hole = object(item, at), from = periodOf(move(day(hole.from, `${at}.from`), every, 1), every, at), to = periodOf(move(day(hole.to, `${at}.to`), every, -1), every, at)
   return from <= to ? { from, to, reason } : refuse(at)
 })(value, where)
 
@@ -103,12 +110,12 @@ export function usualWords(readings: readonly { label: string; years: number }[]
 }
 
 /**
- * How often a reading of `/study` comes: by the day, unless it says by the month. Null for a rhythm the backend has before the
+ * How often a reading of `/study` comes: by the day, unless it says by the month or the quarter. Null for a rhythm the backend has before the
  * page has words for it: the reading is then left out, and logged.
  */
-export function rhythmOf(one: Raw, key: string, where: string, kind: string): 'day' | 'month' | null {
+export function rhythmOf(one: Raw, key: string, where: string, kind: string): Exclude<Every, 'year'> | null {
   const every = maybe(words)(one.every, `${where}.every`) ?? 'day'
-  if (every === 'day' || every === 'month') return every
+  if (every === 'day' || every === 'month' || every === 'quarter') return every
   console.error(`[${kind}]`, `A reading with a rhythm without words here is left out: ${key} ${every}`)
   return null
 }

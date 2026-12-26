@@ -15,7 +15,7 @@
  * - `central-bank:qa-still`    two moves, no round, and a source that stopped sixty days ago
  * - `central-bank:qa-once`     one level since the first day: no move at all
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-late`, `qa-stuck`, `qa-empty` (central banks): each way a page can fail or wait
- * - `central-bank:qa-calm`     one move in fourteen years, and a last day some days before the others'; beside a currency, and in no list of banks
+ * - `central-bank:qa-calm`     one move in fourteen years, and a last day some days before the others', and inflation by the quarter; beside a currency, and in no list of banks
  * - `central-bank:qa-asked`    as `qa-once`, for the forecasts (instrument-forecasts.mjs)
  */
 const PERCENT = { kind: 'percent', currency: null }, POINTS = { kind: 'points', currency: null }
@@ -109,7 +109,7 @@ export const BANKS = {
   'central-bank:qa-still': { name: 'Qa Still Bank', rate: 'Policy rate of the central bank: Qa Still Bank', mainFrom: null, last: '2026-10-19', moves: [['2019-08-20', 4.25], ['2021-12-20', 3.8], ['2025-05-20', 3.65]], holes: [{ from: '2025-03-19', to: '2025-04-20' }] },
   'central-bank:qa-once': { name: 'Qa Once Bank', rate: 'Policy rate of the central bank: Qa Once Bank', mainFrom: null, last: '2026-12-21', moves: [['2024-02-01', 1.5]] },
 }
-const CALM = { name: 'Qa Calm Bank', rate: 'Policy rate of the central bank: Qa Calm Bank', mainFrom: null, last: '2026-12-18', moves: [['2006-07-14', 0.25], ['2010-10-05', 0.1], ['2025-01-24', 0.5]] }
+const CALM = { quarterly: true, name: 'Qa Calm Bank', rate: 'Policy rate of the central bank: Qa Calm Bank', mainFrom: null, last: '2026-12-18', moves: [['2006-07-14', 0.25], ['2010-10-05', 0.1], ['2025-01-24', 0.5]] }
 const FAILING = { 'yields:qa-limit': 'Qa Limit government bond yields', 'central-bank:qa-limit': 'Qa Limit Bank', 'central-bank:qa-down': 'Qa Down Bank', 'central-bank:qa-refused': 'Qa Refused Bank', 'central-bank:qa-broken': 'Qa Broken Bank', 'central-bank:qa-late': 'Qa Late Bank', 'central-bank:qa-stuck': 'Qa Stuck Bank' }
 const levels = ({ moves, last, holes = [] }) => {
   const points = moves.map(([date, value]) => ({ date, value })), on = (date) => points.filter((point) => point.date <= date).at(-1).value
@@ -146,6 +146,7 @@ const WORLD = { instrument: { id: 'index:qa-world', kind: 'index', name: 'Qa Wor
 function bankStudy(id, bank = BANKS[id]) {
   const points = levels(bank), end = points.at(-1), last = bank.moves.at(-1), before = bank.moves.at(-2)
   const days = daysOf('2004-09-06'), months = Array.from({ length: 300 }, (_, index) => monthsBack('2026-11-01', 299 - index)).filter((date) => date !== '2025-10-01')
+  const quarters = Array.from({ length: 80 }, (_, index) => monthsBack('2026-07-01', 3 * (79 - index))).filter((date) => date !== '2025-10-01').map((date, index) => ({ date, value: round(1.8 + 1.5 * Math.sin(index / 6), 1) }))
   const prices = months.map((date, index) => ({ date, value: round(2.4 + 2 * Math.sin(index / 17), 1) })), gaps = [{ date: '2025-10-01', without: ['2025-10-01'] }]
   const rich = ['central-bank:qa-reserve', 'central-bank:qa-union'].includes(id), shared = id === 'central-bank:qa-reserve', turns = turnsOf(bank), bonds = id === 'central-bank:qa-reserve' ? 'yields:qa-land' : 'yields:qa-coast'
   return {
@@ -156,9 +157,13 @@ function bankStudy(id, bank = BANKS[id]) {
       measure('ten_year_yield', PERCENT, pointsOf(days, (date) => yieldOn(bonds, '10y', date)), { title: titleOf(bonds, '10y') }),
       measure('inflation_12m', PERCENT, prices, { every: 'month', gaps }),
       measure('less_inflation', PERCENT, prices.map((point) => ({ date: point.date, value: round((rateOn(bank, point.date) ?? 0) - point.value, 3) })), { every: 'month', gaps }),
+    ] : bank.quarterly ? [
+      measure('inflation_12m', PERCENT, quarters, { every: 'quarter', gaps }),
+      // The rate at the end of each quarter, which is dated by its first day.
+      measure('less_inflation', PERCENT, quarters.map((point) => ({ date: point.date, value: round((rateOn(bank, plus(monthsBack(point.date, -3), -1)) ?? 0) - point.value, 3) })), { every: 'quarter', gaps }),
     ] : [],
     pending: [], rate: RATE_OF(bank.rate, bank.mainFrom), cycles: { least: 1, ...(shared ? { shares: WORLD } : {}), turns: shared ? withShares(turns, bank.last) : turns }, knownFrom: bank.moves[0][0], seenFrom: '2026-12-24', knownOn: null,
-    sources: [{ provider: 'qa_banks', attribution: 'Source: Qa Bank of Records, policy rates.', figures: rich ? ['policy_rate', 'less_inflation'] : ['policy_rate'], ...(rich ? { ours: ['less_inflation'] } : {}) }, ...(rich ? [{ provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1.', figures: ['inflation_12m', 'less_inflation'], ours: ['inflation_12m', 'less_inflation'] }, { provider: CURVES[bonds].provider, attribution: CURVES[bonds].attribution, figures: ['ten_year_yield'] }] : []), ...(shared ? [{ provider: 'qa_world', attribution: 'Source: Qa Index House, world shares.', figures: ['world_shares'], ours: ['world_shares'] }] : [])],
+    sources: [{ provider: 'qa_banks', attribution: 'Source: Qa Bank of Records, policy rates.', figures: rich || bank.quarterly ? ['policy_rate', 'less_inflation'] : ['policy_rate'], ...(rich || bank.quarterly ? { ours: ['less_inflation'] } : {}) }, ...(rich ? [{ provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1.', figures: ['inflation_12m', 'less_inflation'], ours: ['inflation_12m', 'less_inflation'] }, { provider: CURVES[bonds].provider, attribution: CURVES[bonds].attribution, figures: ['ten_year_yield'] }] : []), ...(bank.quarterly ? [{ provider: 'qa', attribution: 'Source: Qa Calm Statistics, table QC-1.', figures: ['inflation_12m', 'less_inflation'], ours: ['inflation_12m', 'less_inflation'] }] : []), ...(shared ? [{ provider: 'qa_world', attribution: 'Source: Qa Index House, world shares.', figures: ['world_shares'], ours: ['world_shares'] }] : [])],
   }
 }
 
@@ -231,6 +236,9 @@ const FAILS = {
   'central-bank:qa-stuck': () => ok({ ...bankStudy('central-bank:qa-still'), instrument: { id: 'central-bank:qa-stuck', kind: 'central-bank', name: 'Qa Stuck Bank' } }, 12_000),
 }
 
+/** The countries whose bonds they are: one, or those that share a curve. */
+const OF_BONDS = { 'yields:qa-land': [['qa-north', 'Qa North']], 'yields:qa-coast': [['qa-place-1', 'Qa Place 1'], ['qa-place-2', 'Qa Place 2']], 'yields:qa-slow': [['qa-place-3', 'Qa Place 3']] }
+
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentRatesFixture(path, query = new URLSearchParams()) {
   if (path === '/v1/instruments/values') {
@@ -242,6 +250,8 @@ export function instrumentRatesFixture(path, query = new URLSearchParams()) {
     if (id ? !CURVES[id] : query.get('kind') !== 'central-bank') return null
     return ok(valuesOf(query), id === 'yields:qa-slow' ? 1500 : 0)
   }
+  const tied = decodeURIComponent(path.match(/^\/v1\/instruments\/([^/]+)\/links$/)?.[1] ?? '')
+  if (OF_BONDS[tied]) return ok({ instrument: { id: tied, kind: 'yields', name: CURVES[tied].name }, counts: {}, links: OF_BONDS[tied].map(([slug, name]) => ({ instrument: { id: `country:${slug}`, kind: 'country', name }, relation: 'government_bond_yield', basis: 'same_place', date: null, source: null })) }, tied === 'yields:qa-slow' ? 1500 : 0)
   const id = decodeURIComponent(path.match(/^\/v1\/instruments\/([^/]+)\/study$/)?.[1] ?? '')
   if (FAILS[id]) return FAILS[id]()
   if (id === 'central-bank:qa-empty') return ok({ ...bankStudy('central-bank:qa-once'), instrument: { id, kind: 'central-bank', name: 'Qa Empty Bank' }, value: null, change: null, series: [], ranges: [], sources: [] })

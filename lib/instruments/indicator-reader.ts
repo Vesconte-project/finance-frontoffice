@@ -1,6 +1,6 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
-import { day, each, flag, headOf, maybe, month, monthGaps as gapsOf, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { day, each, flag, headOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, periodGaps as gapsOf, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { formatInstrumentDate } from './format'
 import { instrumentHref } from './href'
 import { EARLY, type IndicatorCountries, type IndicatorCountry, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
@@ -51,7 +51,7 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
   oneOf('month')(raw.every, 'every')
   const unit = percentOf(raw.unit, 'unit'), said = object(raw.value, 'value'), says = saysOf(said.says, 'value.says')
   const series = lines.map((line, index) => ({ key: words(line.key, `series[${index}].key`), label: words(line.name, `series[${index}].name`), points: monthly(points(line.points, `series[${index}].points`)) }))
-  const gaps = lines.flatMap((line, index) => gapsOf(line.gaps, `series[${index}].gaps`, series[index].key))
+  const gaps = lines.flatMap((line, index) => gapsOf(line.gaps, `series[${index}].gaps`, 'month', series[index].key))
   const ranges = each((item, where): SeriesRange => {
     const range = object(item, where), key = words(range.key, `${where}.key`)
     return { key, from: month(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, key), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }

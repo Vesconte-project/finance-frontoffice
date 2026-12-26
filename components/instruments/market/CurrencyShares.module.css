@@ -17,6 +17,23 @@
   border-top: 1px solid var(--line-soft);
 }
 
+/* Across the page the markets stand side by side, however many there are. */
+@container instrument-page (width >= 60rem) {
+  .markets {
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 2.5rem;
+  }
+
+  .market {
+    align-content: start;
+  }
+
+  .market + .market {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
 .name {
   margin: 0;
   font-size: 0.9375rem;

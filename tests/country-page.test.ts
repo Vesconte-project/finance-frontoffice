@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
 import { countriesAsked, countriesHref, FIGURES, figureChoice, REAL_SETS, type FigureKey } from '../lib/instruments/countries'
-import { readCountriesPair, readCountriesTable, readCountryLatest, readCountryLinks, readCountrySectors, readCountryStudy } from '../lib/instruments/country-reader'
-import { countriesPair, countriesTable, countryLatest, countryLinks, countrySectors, countryStudy, findCountry, hasCountries } from '../lib/instruments/country-source'
+import { readCountriesPair, readCountriesTable, readCountryLatest, readCountryLinks, readCountrySectors, readCountryStudy, readYieldsByCountry } from '../lib/instruments/country-reader'
+import { countriesPair, countriesTable, countryLatest, countryLinks, countrySectors, countryStudy, findCountry, hasCountries, yieldsByCountry } from '../lib/instruments/country-source'
 import { formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { gapAt, runsOf, timed } from '../lib/instruments/series'
 // The answers of the stub backend.
 const { countryPoints, instrumentCountriesFixture, instrumentCountriesRows } = require('../../e2e/fixtures/instrument-countries.mjs') as { countryPoints: (slug: string, line: string) => { date: string; value: number }[]; instrumentCountriesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentCountriesRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
+
+const { instrumentRatesFixture } = require('../../e2e/fixtures/instrument-rates.mjs') as { instrumentRatesFixture: (path: string, search?: URLSearchParams) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* Countries on a backend's answers: how they are read, which address has a page, what each failure becomes. */
 
@@ -40,7 +42,7 @@ test('a country opens on its output, in US dollars of its own year, with its per
   assert.deepEqual([name, figure, title, line, counts], ['Qa North', 'output', 'Economic output', 'US dollars of each year', 'US dollars of each year'])
   assert.deepEqual(value, { value: last(points).value, unit: { kind: 'money-compact', currency: 'USD' }, lead: 'Output', dateLabel: 'Latest', date: '2025' })
   assert.deepEqual([change!.unit, change!.tone, change!.period], ['percent', 'neutral', 'since 2024'])
-  assert.equal(lines.length, 13)
+  assert.equal(lines.length, 14)
   assert.deepEqual(view!.ranges.map(({ key, from, changes }) => [key, from, changes[0].period]), [['5Y', '2020', 'in 5 years'], ['10Y', '2015', 'in 10 years'], ['All', '1960', 'since 1960']])
   // A line that rose many times over keeps its first years in sight.
   assert.deepEqual(view!.ranges.map(({ log }) => log ?? false), [false, false, true])
@@ -113,16 +115,16 @@ test('a country without a figure is known, and has no value: never a zero', () =
 test('the figures to choose from are the ones this country has', () => {
   const values = (lines?: readonly FigureKey[]) => figureChoice(lines).options.map(({ value }) => value)
   assert.deepEqual(values(study(SOUTH)!.lines), ['output', 'growth', 'inflation', 'population', 'manufacturing', 'services'])
-  assert.equal(values().length, 13)
+  assert.equal(values().length, 14)
   assert.equal(figureChoice().options[0].value, 'output')
   const body = sent(`${NORTH}/study`); body.lines.push({ key: 'moon_landings' })
-  assert.equal(readCountryStudy(body, NORTH)!.lines.length, 13)
+  assert.equal(readCountryStudy(body, NORTH)!.lines.length, 14)
 })
 
 test('the latest figures each have their period, and a late one keeps its own', () => {
   const { rows, sources } = latest(NORTH), south = latest(SOUTH).rows
-  assert.equal(rows.length, 11, 'the two sectors have a chart')
-  assert.deepEqual(rows.map(({ key, of }) => `${key} ${formatInstrumentDate(of)}`), ['output 2025', 'growth 2025', 'inflation Nov 2026', 'unemployment 2025', 'policy_rate Dec 21, 2026', 'house_prices Q3 2026', 'government_debt Q2 2026', 'household_debt Q2 2026', 'debt_service Q2 2026', 'current_account 2025', 'population 2025'])
+  assert.equal(rows.length, 12, 'the two sectors have a chart')
+  assert.deepEqual(rows.map(({ key, of }) => `${key} ${formatInstrumentDate(of)}`), ['output 2025', 'growth 2025', 'inflation Nov 2026', 'unemployment 2025', 'policy_rate Dec 21, 2026', 'ten_year_yield Nov 2026', 'house_prices Q3 2026', 'government_debt Q2 2026', 'household_debt Q2 2026', 'debt_service Q2 2026', 'current_account 2025', 'population 2025'])
   assert.deepEqual(south.find(({ key }) => key === 'inflation'), { key: 'inflation', label: 'Inflation', value: last(countryPoints('qa-south', 'inflation')).value, unit: { kind: 'percent' }, of: '2025-Q3', counts: 'Change of consumer prices in 12 months' })
   assert.equal(south.length, 4)
   assert.ok(sources.length >= 2)
@@ -177,7 +179,7 @@ test('a rate is of its month in the table, and one that stopped before says its 
   const body = sent('values', `kind=country&figures=${FIGURES_OF('Rates')}&every=year&from=2000-01-01`)
   body.rows.find((row: Json) => row.figure === 'policy_rate' && row.instrument === NORTH).newest.date = '2026-10-19'
   const { measures, rows, counts } = readCountriesTable(body, 'Rates')!
-  assert.deepEqual(counts, ['Policy rate: as each central bank sets it', 'House prices: change in 12 months, after inflation', 'Debt payments: share of the income of households and companies'])
+  assert.deepEqual(counts, ['Policy rate: as each central bank sets it', '10-year yield: counted once a year, average of the month', 'House prices: change in 12 months, after inflation', 'Debt payments: share of the income of households and companies'])
   assert.equal(measures.find(({ key }) => key === 'policy_rate')!.head, 'Policy rate, Dec 2026')
   assert.equal(rows.find(({ key }) => key === 'qa-north')!.dates!.policy_rate, '2026-10-19')
   assert.equal(rows.find(({ key }) => key === 'qa-place-1')!.dates!.policy_rate, undefined)
@@ -254,13 +256,13 @@ test('the address says which columns and measures, and anything else opens as th
 const env = { ...process.env }, fetched = globalThis.fetch
 let asked: string[] = []
 /** The stub backend as the site asks it. */
-function backend(also: (path: string) => Response | null = () => null) {
+function backend(also: (path: string, query: URLSearchParams) => Response | null = () => null) {
   asked = []
   process.env.BACKEND_BASE_URL = 'http://backend.test'
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
     asked.push(`${url.pathname}${url.search}`)
-    const own = also(url.pathname)
+    const own = also(url.pathname, url.searchParams)
     if (own) return own
     if (url.pathname === '/v1/instruments/index') return Response.json({ items: instrumentCountriesRows() })
     const found = instrumentCountriesFixture(decodeURIComponent(url.pathname), url.searchParams)
@@ -291,6 +293,78 @@ test('each block has its answer, and each way of failing is its own', async () =
   assert.deepEqual(await countryLinks('country:qa-nowhere'), { state: 'ready', data: { links: [] } })
 })
 
+const ALL = 'kind=country&figures=ten_year_yield&every=month&from=2026-07-01'
+test('what a government pays for ten years is an average of a month, counted once a year, with two decimals', () => {
+  const { value, change, line, counts, note, title } = study(NORTH, 'ten_year_yield')!
+  assert.deepEqual([title, value!.lead, value!.date, value!.unit, line, counts], ['10-year yield', '10-year yield', '2026-11', { kind: 'percent', decimals: 2 }, 'What the government pays to borrow for ten years', 'Counted once a year, our average of the month'])
+  assert.deepEqual([change!.unit, change!.decimals, change!.period], ['points', 2, 'since Oct 2026'])
+  // Only bonds with a curve of their own, which counts twice a year, are read lower on their page.
+  assert.match(note!, /counts interest twice a year/)
+  const other = study('country:hungary', 'ten_year_yield')!
+  assert.deepEqual([other.counts, other.note, study(NORTH, 'inflation')!.note], ['Counted once a year, average of the month', null, null])
+  // The title of the daily line says how that one is counted: it is not said of this figure.
+  const daily = sent(`${NORTH}/study`, 'line=ten_year_yield'); daily.title = 'Qa Land par yield, 10y, compounded twice a year'
+  assert.ok(!JSON.stringify(readCountryStudy(daily, NORTH)).includes('compounded'))
+})
+
+test('the countries stand from the highest to the lowest in the month most of them have, and one without it after them, with its own', () => {
+  const { date, rows, own, sources } = readYieldsByCountry(sent('values', ALL), NORTH)!, named = rows.filter(({ rest }) => !rest)
+  assert.deepEqual([date, rows.length, named.length, own], ['2026-10', 19, 18, 'qa-north'])
+  assert.deepEqual(rows.at(-1), { key: 'qa-place-7', name: 'Qa Place 7', href: '/countries/qa-place-7', value: 3.7688, rest: true, basis: 'Aug 2026' })
+  assert.deepEqual(named.map(({ value }) => value), named.map(({ value }) => value!).sort((a, b) => b - a))
+  // One that is a month ahead stands with its figure of the month of the others, not its newest.
+  assert.equal(named.find(({ key }) => key === 'qa-north')!.value, countryPoints('qa-north', 'ten_year_yield').at(-2)!.value)
+  assert.deepEqual(sources.flatMap(({ figures }) => figures), ['Yields by country'])
+  // The page of a curve that several countries share marks none.
+  assert.equal(readYieldsByCountry(sent('values', ALL), null)!.own, null)
+  assert.deepEqual(readYieldsByCountry(sent('values', ALL), 'country:hungary')!.own, 'hungary')
+})
+
+test('two countries written with the same yield stand by their names', () => {
+  const body = sent('values', ALL), of = (id: string) => body.rows.find((row: Json) => row.instrument === id)
+  of('country:qa-place-2').newest.value = 4.1549; of('country:iceland').newest.value = 4.1501
+  const names = readYieldsByCountry(body, null)!.rows.map(({ name }) => name), at = names.indexOf('Qa Iceland')
+  assert.equal(names[at + 1], 'Qa Place 2')
+})
+
+test('one country is no ranking, and a row that is counted in an unknown way is left out alone', () => {
+  const body = sent('values', ALL), all = structuredClone(body), keep = console.error, said: string[] = []
+  body.rows = body.rows.slice(0, 1)
+  assert.equal(readYieldsByCountry(body, NORTH), null)
+  assert.equal(readYieldsByCountry({ ...body, rows: [] }, NORTH), null)
+  all.rows[1].basis = 'end_of_month'
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try { assert.equal(readYieldsByCountry(all, NORTH)!.rows.length, 18) } finally { console.error = keep }
+  assert.match(said.join(), /left out: country:qa-place-1 ten_year_yield end_of_month/)
+  // A month that is no first day of one is not what was agreed.
+  all.rows[2].newest.date = '2026-10-15'
+  assert.throws(() => readYieldsByCountry(all, NORTH), AnswerError)
+})
+
+test('a backend that does not know the yield has all the rest, and the ranking waits', async () => {
+  const older = (_: string, query: URLSearchParams) => (`${query}`.includes('ten_year_yield') ? new Response(JSON.stringify({ detail: "No figure 'ten_year_yield' here." }), { status: 422 }) : null)
+  backend(older)
+  const [latest, rates, ranking, asked] = [await countryLatest(NORTH), await countriesTable('Rates'), await yieldsByCountry('yields:qa-land'), await countryStudy(NORTH, 'ten_year_yield')]
+  assert.ok(latest.state === 'ready' && rates.state === 'ready')
+  assert.deepEqual([latest.data.rows.length, rates.data!.measures.map(({ key }) => key)], [11, ['policy_rate', 'house_prices', 'debt_service']])
+  assert.deepEqual(ranking, { state: 'ready', data: null })
+  // A choice made before the country has said which figures it has: it has none of this one.
+  assert.ok(asked.state === 'ready' && asked.data.figure === 'ten_year_yield' && asked.data.value === null && asked.data.lines.length > 0)
+  backend((path) => (path.includes('/values') ? new Response('{}', { status: 500 }) : null))
+  assert.equal((await yieldsByCountry('yields:qa-coast')).state, 'failed')
+})
+
+test('the ranking marks the one country whose bonds they are, and none where nobody can say', async () => {
+  const answered = (path: string, query: URLSearchParams) => { const found = instrumentRatesFixture(decodeURIComponent(path), query); return found ? Response.json(found.body, { status: found.status }) : null }
+  const own = async (id: string, more: (path: string) => Response | null = () => null) => { backend((path, query) => more(path) ?? answered(path, query)); const came = await yieldsByCountry(id); return came.state === 'ready' ? came.data!.own : came.state }
+  assert.equal(await own('yields:qa-land'), 'qa-north')
+  // Far enough back for a country whose figure comes months after the others', and no further: the answer has a limit.
+  const now = new Date(), from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)).toISOString().slice(0, 10)
+  assert.deepEqual(asked.filter((path) => path.includes('every=month')), [`/v1/instruments/values?kind=country&figures=ten_year_yield&every=month&from=${from}`])
+  assert.equal(await own('yields:qa-coast'), null, 'two share the curve')
+  assert.equal(await own('yields:qa-land', (path) => (path.endsWith('/links') ? new Response('{}', { status: 500 }) : null)), null)
+})
+
 test('the page of all countries asks for one set of columns at a time', async () => {
   backend()
   const [rates, pair] = [await countriesTable('Rates'), await countriesPair('growth', 'inflation')]
@@ -299,7 +373,7 @@ test('the page of all countries asks for one set of columns at a time', async ()
   assert.equal(rates.data!.rows.length, instrumentCountriesRows().length)
   const isle = rates.data!.rows.find(({ key }) => key === 'qa-isle')!
   assert.deepEqual([isle.name, isle.values.policy_rate, isle.missing, isle.history.policy_rate.some((value) => value !== null)], ['Qa Isle', null, 'No source', false])
-  assert.deepEqual(asked.filter((path) => path !== '/v1/instruments/index').map((path) => decodeURIComponent(path)), ['/v1/instruments/values?kind=country&figures=policy_rate,house_prices,debt_service&every=year&from=2000-01-01', `/v1/instruments/values?kind=country&figures=growth,inflation&every=year&from=${new Date().getUTCFullYear() - 11}-01-01`])
+  assert.deepEqual(asked.filter((path) => path !== '/v1/instruments/index').map((path) => decodeURIComponent(path)), ['/v1/instruments/values?kind=country&figures=policy_rate,ten_year_yield,house_prices,debt_service&every=year&from=2000-01-01', `/v1/instruments/values?kind=country&figures=growth,inflation&every=year&from=${new Date().getUTCFullYear() - 11}-01-01`])
 })
 
 test('until the backend lists countries, the page of all of them waits, and one that failed says so', async () => {

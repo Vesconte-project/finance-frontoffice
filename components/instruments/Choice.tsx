@@ -14,7 +14,7 @@ import styles from './Choice.module.css'
  *
  * Usage: `<ChoiceControl label="Measure" options={options} value={key} onChange={setKey} />`
  */
-export function ChoiceControl<T extends string>({ label, options, value, onChange, disabled, listed = options.length > 5 && options.reduce((sum, option) => sum + option.label.length, 0) > 24, analyticsId = 'instrument_choice' }: {
+export function ChoiceControl<T extends string>({ label, options, value, onChange, disabled, waits, listed = options.length > 5 && options.reduce((sum, option) => sum + option.label.length, 0) > 24, analyticsId = 'instrument_choice' }: {
   /** What is chosen, in one or two words. Written before a list, spoken for the open form. */
   label: string
   options: readonly ChoiceOption<T>[]
@@ -22,6 +22,8 @@ export function ChoiceControl<T extends string>({ label, options, value, onChang
   onChange: (key: T) => void
   /** Why an option cannot be chosen now, by its key. It keeps its place. */
   disabled?: Readonly<Partial<Record<T, string>>>
+  /** A list whose options are not known yet: it keeps its place, and does not open. */
+  waits?: boolean
   listed?: boolean
   analyticsId?: string
 }) {
@@ -31,7 +33,7 @@ export function ChoiceControl<T extends string>({ label, options, value, onChang
     return (
       <label className={styles.list} htmlFor={id}>
         <span>{label}</span>
-        <Select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={styles.select} data-analytics-id={analyticsId}>
+        <Select id={id} value={value} disabled={waits} onChange={(event) => onChange(event.target.value as T)} className={styles.select} data-analytics-id={analyticsId}>
           {options.map((option) => <option key={option.key} value={option.key} disabled={Boolean(disabled?.[option.key])}>{option.label}</option>)}
         </Select>
       </label>

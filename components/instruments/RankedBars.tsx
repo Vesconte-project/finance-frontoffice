@@ -14,7 +14,8 @@ import styles from './RankedBars.module.css'
  * the left; `price` colours them up and down, `neutral` keeps the measure's colour.
  *
  * A `rest` row ("Everything else") is written as a value with no bar: it is often larger than
- * every row above it, and would flatten them.
+ * every row above it, and would flatten them. With a link it is one of the list all the same, apart
+ * from its order: a country whose month is an older one. A short list never leaves it out.
  *
  * A phone opens on five rows; the rest and the chosen one are always drawn. `wide` opens a wide
  * screen on that many too, for a list that can run to dozens.
@@ -22,7 +23,7 @@ import styles from './RankedBars.module.css'
  * Bars share one scale from zero. `max` fixes it, for two lists read together, and `min` its other side.
  *
  * With `onSelect` a row is chosen instead of opened, for a list that leads another chart; the
- * chosen one is marked. Rows then carry no link.
+ * chosen one is marked. Rows then carry no link. Without it, `selected` marks the row the page is of.
  *
  * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
  * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
@@ -54,6 +55,7 @@ export default function RankedBars({
   even = false,
   ends,
   bothEnds = false,
+  opens,
   wide,
 }: {
   rows: readonly RankedRow[]
@@ -74,6 +76,8 @@ export default function RankedBars({
   ends?: readonly [left: string, right: string]
   /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
   bothEnds?: boolean
+  /** How many rows a phone opens on with `bothEnds`, those that always stay among them: a room can then be kept for them. */
+  opens?: number
   wide?: number
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
@@ -81,8 +85,8 @@ export default function RankedBars({
   const low = Math.min(0, min ?? 0, reference?.value ?? 0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
-  const named = rows.filter((row) => !row.rest)
-  const late = lateRows(named.length, { bothEnds, wide, keep: (index) => named[index].key === selected })
+  const named = rows.filter((row) => !row.rest || row.href)
+  const late = lateRows(named.length, { bothEnds, opens, wide, keep: (index) => named[index].rest === true || named[index].key === selected })
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
@@ -115,11 +119,11 @@ export default function RankedBars({
             </>
           )
           return (
-            <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined} data-late={row.rest ? undefined : late[named.indexOf(row)]} data-after-gap={bothEnds && afterGap(late, named.indexOf(row)) ? '' : undefined}>
+            <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined} data-late={late[named.indexOf(row)]} data-after-gap={bothEnds && afterGap(late, named.indexOf(row)) ? '' : undefined}>
               {onSelect && !row.rest && row.value !== null
                 ? <button type="button" className={styles.row} aria-pressed={row.key === selected} onClick={() => onSelect(row.key)}>{body}</button>
-                : row.href && !row.rest
-                ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link>
+                : row.href
+                ? <Link prefetch={false} href={row.href} className={styles.row} aria-current={row.key === selected || undefined}>{body}</Link>
                 : <div className={styles.row}>{body}</div>}
             </li>
           )

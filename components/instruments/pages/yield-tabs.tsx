@@ -2,16 +2,19 @@
 
 import { use, type ReactNode } from 'react'
 import Answered from '@/components/instruments/Answered'
+import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MovedWith from '@/components/instruments/MovedWith'
 import { BreakEven, Implied, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
-import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from '@/components/instruments/bonds/YieldBlocks'
+import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap, YieldRanking } from '@/components/instruments/bonds/YieldBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CurveKind } from '@/lib/instruments/bonds'
+import type { YieldsByCountry } from '@/lib/instruments/countries'
 import type { FundMoves } from '@/lib/instruments/fund'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
+import type { RankedRow } from '@/lib/instruments/view'
 import { stateCopy } from '@/lib/state-copy'
 import styles from './Yields.module.css'
 
@@ -43,6 +46,16 @@ export function InterestBlock({ now, line, waiting, ...at }: Now & Waiting & { l
 
 export function ChangesBlock({ now, line, ...at }: Now & { line: string }) {
   return <Answered answer={now} ticker={at.name} {...at} name="Change in yields" limit="instrument" minHeight="20rem">{({ pay }) => <YieldChanges pay={pay} selected={line} />}</Answered>
+}
+
+/** As many countries as have such a yield: laid out unseen, they are the room of a list that is still being read. */
+const ROOM: readonly RankedRow[] = Array.from({ length: 19 }, (_, index) => ({ key: `${index}`, name: 'Country', value: 1 }))
+export type Ranking = YieldsByCountry & { twice: boolean }
+/** Its answer is `null` where the backend has no such yields, or those of one country alone. */
+export function CountriesBlock({ ranking, twice, waiting, ...at }: At & Waiting & { ranking: Promise<Answer<Ranking | null>> | Answer<Ranking | null>; /** Of the page's own yields, as far as it is known before the list. */ twice: boolean }) {
+  const room = <YieldRanking date="2026-01" rows={ROOM} own={null} unit={{ kind: 'percent', decimals: 2 }} twice={twice} />
+  const around = (inside: ReactNode) => <InPlaceOf place={room}>{inside}</InPlaceOf>
+  return <Answered answer={ranking} ticker={at.name} {...at} name="10-year, by country" limit="instrument" around={around}>{(came) => (came ? <YieldRanking {...came} /> : around(waiting))}</Answered>
 }
 
 export function GapBlock({ study, line, waiting, ...at }: Study & Waiting) {

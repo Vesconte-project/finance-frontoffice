@@ -17,7 +17,7 @@ function troubles(page: Page) {
 const land = (line: string, date: string) => `${yieldOn('yields:qa-land', line, date)!.toFixed(2)}%`
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/yields/qa-land', 3], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 5], ['/yields/qa-older', 5], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4]] as const
+const PAGES = [['/yields/qa-land', 2], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 4], ['/yields/qa-older', 4], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4], ['/central-banks/qa-calm', 3]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -57,6 +57,19 @@ test('the maturity in the address changes the band and every block, on each tab'
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
 })
 
+test('the yields by country open short on a phone, with the page’s own marked, and each name opens its country', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/yields/qa-land')
+  const list = chapter(page, 'countries').getByRole('list', { name: '10-year yield by country' }), rows = list.getByRole('listitem')
+  await expect(rows).toHaveCount(7)
+  await expect(list.locator('[aria-current="true"]')).toHaveText(/^Qa North3\.81%$/)
+  await expect(rows.last()).toHaveText(/^Qa Place 7Aug 20263\.77%$/)
+  await chapter(page, 'countries').getByRole('button', { name: 'Show all 19' }).click()
+  await expect(rows).toHaveCount(19)
+  await rows.first().getByRole('link').click()
+  await expect(page).toHaveURL(/\/countries\/qa-place-4$/)
+})
+
 test('two dates of the curve live in the address, and a link opens on them', async ({ page }) => {
   await page.goto('/yields/qa-land/curve')
   const slider = page.getByRole('slider', { name: 'Date', exact: true })
@@ -92,12 +105,16 @@ test('the implied rates are read step by step, and a past day without them says 
   await expect(steps).toHaveAttribute('aria-valuetext', `Years 8 to 10: Last close, Dec 22, 2026, ${rate('10y', '2026-12-22')}`)
 })
 
-for (const width of [1440, 768, 360]) test(`the implied rates come in a place as tall as they are, ${width} wide`, async ({ page }) => {
+for (const width of [1440, 768, 360]) test(`the implied rates and the yields by country come in a place as tall as they are, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/yields/qa-slow/curve', { waitUntil: 'commit' })
   const kept = await heightOf(page, 'ahead', true)
   await expect(chapter(page, 'ahead').getByRole('slider', { name: 'Implied 1-year rates' })).toBeVisible({ timeout: 10_000 })
   expect(Math.abs(await heightOf(page, 'ahead', false) - kept)).toBeLessThanOrEqual(4)
+  await page.goto('/yields/qa-slow', { waitUntil: 'commit' })
+  const room = await heightOf(page, 'countries', true)
+  await expect(chapter(page, 'countries').getByRole('list', { name: '10-year yield by country' })).toBeVisible({ timeout: 10_000 })
+  expect(Math.abs(await heightOf(page, 'countries', false) - room)).toBeLessThanOrEqual(2)
 })
 
 test('a date pressed in the field draws its curve, by touch and by key', async ({ browser }) => {
@@ -145,6 +162,15 @@ test('a cycle of the bank is chosen by its side and its month', async ({ page })
   await expect(cycles.getByRole('combobox', { name: 'Cycle' })).toHaveValue('2024-09-19')
 })
 
+test('a reading by the quarter says its quarter beside the day that is read', async ({ page }) => {
+  await page.goto('/central-banks/qa-calm')
+  await page.getByRole('button', { name: /^Inflation Q3 2026/ }).click()
+  const chart = page.getByRole('slider', { name: 'Policy rate', exact: true })
+  await chart.focus()
+  await page.keyboard.press('Home')
+  await expect(page.locator('[data-instrument-hero]')).toContainText(/Inflation Q[1-4] \d{4}/)
+})
+
 test('a rate between two moves reads the one in force, by keyboard', async ({ page }) => {
   await page.goto('/central-banks/qa-reserve')
   const chart = page.getByRole('slider', { name: 'Policy rate', exact: true })
@@ -188,12 +214,15 @@ test('a limit, a failure, a refusal and a broken answer keep the page and say wh
 })
 
 test('over the limit no heading stands over nothing', async ({ page }) => {
-  for (const [path, goes] of [['/yields/qa-limit', ['pay', 'countries', 'month']], ['/yields/qa-limit/curve', ['field', 'risk', 'maturities']]] as const) {
+  for (const [path, goes] of [['/yields/qa-limit', ['pay', 'month']], ['/yields/qa-limit/curve', ['field', 'risk', 'maturities']]] as const) {
     await page.goto(path)
     await expect(page.getByText(/More pages like this open in about 4 minutes/), path).toHaveCount(1)
     await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
     for (const id of goes) { await expect(chapter(page, id), `${path} ${id}`).toHaveCount(1); await expect(chapter(page, id), `${path} ${id}`).toBeHidden() }
   }
+  // The yields by country are another answer, and this one came.
+  await page.goto('/yields/qa-limit')
+  await expect(chapter(page, 'countries').getByRole('list', { name: '10-year yield by country' })).toBeVisible()
   await page.goto('/yields/qa-land')
   for (const id of ['pay', 'countries', 'month']) await expect(chapter(page, id), id).toBeVisible()
 })
@@ -204,7 +233,7 @@ test('a place that waits is low, also beside the list of banks', async ({ page }
   const heights = await waiting(page).evaluateAll((places) => places.map((place) => [place.closest('[data-research-chapter]')?.id ?? place.closest('[data-research-chapter]')?.getAttribute('data-research-chapter'), Math.round(place.getBoundingClientRect().height)] as const))
   // A chapter where all waits has nothing to be as tall as.
   for (const [id, height] of heights) if (id === 'countries') expect(height).toBeLessThan(320)
-  expect(heights.length).toBe(5)
+  expect(heights.length).toBe(4)
   await page.goto('/central-banks/qa-reserve')
   expect(await page.evaluate(() => [...document.querySelectorAll('[data-being-built]')].find((place) => place.textContent!.includes('Next meeting'))!.getBoundingClientRect().height)).toBeLessThan(300)
 })

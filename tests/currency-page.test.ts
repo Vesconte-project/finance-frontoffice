@@ -9,6 +9,7 @@ import { fundInMoneys } from '../lib/instruments/fund-in-moneys'
 import { fundInTwo } from '../lib/instruments/fund-in-moneys-source'
 import { readMoves } from '../lib/instruments/fund-reader'
 import { formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '../lib/instruments/format'
+import { timed, timeOf } from '../lib/instruments/series'
 import { forgetListedFunds, listedOfKind } from '../lib/instruments/listed-funds'
 import { moneyWords, oneOfMoney } from '../lib/instruments/money-words'
 import { readBankStudy, readYieldStudy } from '../lib/instruments/rates-reader'
@@ -73,12 +74,16 @@ test('each reading says what it is, and a monthly one its month', () => {
   assert.deepEqual(study(PLAIN, 'ISK').chapter!.view.measures.map(({ label }) => label), ['Daily move'])
 })
 
-test('a reading of a currency by the quarter is left out and logged, and the others stand', () => {
-  const answer = sent(MARK, 'study', 'USD'), keep = console.error, said: string[] = []
-  answer.measures.find(({ key }: Json) => key === 'real_basket').every = 'quarter'
+test('a reading of a currency by the quarter is dated by it, and one with a rhythm without words is left out and logged', () => {
+  const answer = sent(MARK, 'study', 'USD'), keep = console.error, said: string[] = [], real = answer.measures.find(({ key }: Json) => key === 'real_basket')
+  const quarters = structuredClone(answer), one = quarters.measures.find(({ key }: Json) => key === 'real_basket')
+  Object.assign(one, { every: 'quarter', points: one.points.filter(({ date }: Json) => /-(01|04|07|10)-01$/.test(date)), holes: [{ from: '2020-01-01', to: '2020-10-01' }], place: { ...one.place, date: '2026-10-01' } })
+  const read = readCurrencyStudy(quarters, MARK, { code: 'EUR', money: 'USD' })!.chapter!.view.measures.find(({ key }) => key === 'real_basket')!
+  assert.deepEqual([read.of, read.points.every(({ date }) => /^\d{4}-Q[1-4]$/.test(date)), read.gaps], ['2026-Q4', true, [{ from: '2020-Q2', to: '2020-Q3', reason: 'Not published' }]])
+  real.every = 'week'
   console.error = (...text) => { said.push(text.join(' ')) }
   try { assert.deepEqual(readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' })!.chapter!.view.measures.map(({ label }) => label), ['Daily move', 'Policy rate gap']) } finally { console.error = keep }
-  assert.deepEqual(said, ['[currency] A reading with a rhythm without words here is left out: real_basket quarter'])
+  assert.deepEqual(said, ['[currency] A reading with a rhythm without words here is left out: real_basket week'])
 })
 
 test('a change measured between two publishers names both', () => {
@@ -471,6 +476,29 @@ test('a policy rate after inflation is the one worked out, month by month, and i
     const view = twoPlaces(odd('qa-union', 'EUR', one), odd('qa-reserve', 'USD', two), null).afterInflation!, seen = (value: number) => Number(formatInstrumentValue(value, { kind: 'percent', decimals: 1 }).replace('\u2212', '-').replace('%', ''))
     near(view.gap!.value, seen(one) - seen(two))
   }
+})
+
+test('a quarter stands beside its last month, whose rate it has, and is still named as a quarter', () => {
+  const CALM = placeOf('TWD', 'qa-calm'), { afterInflation } = twoPlaces(CALM, RESERVE, null), [own, other] = afterInflation!.series, month = other.points.find(({ date }) => date === '2026-09')!, third = lastOf(own.points)
+  assert.deepEqual([third.date, afterInflation!.gap!.on!.own.date, afterInflation!.gap!.on!.other], ['2026-Q3', '2026-Q3', month])
+  near(afterInflation!.gap!.value, Number((Number(third.value.toFixed(1)) - Number(month.value.toFixed(1))).toFixed(1)))
+  // On the chart it is read with September, never with July, the month of its first day.
+  assert.equal(timed(own.points, -Infinity).at(-1)!.time, Date.UTC(2026, 8, 1))
+  assert.ok(lastOf(other.points).date > '2026-09')
+  assert.match(afterInflation!.note!, /each month or quarter, .* A quarter is compared with its last month\.$/)
+  assert.deepEqual(afterInflation!.gaps.filter(({ series }) => series === 'own').map(({ from, to, until }) => [from, to, until]), [['2025-Q4', '2025-Q4', '2025-12']])
+  // The other way round, and with two quarters.
+  assert.equal(twoPlaces(RESERVE, CALM, null).afterInflation!.gap!.value, -afterInflation!.gap!.value)
+  const both = twoPlaces(CALM, placeOf('EUR', 'qa-calm'), null).afterInflation!
+  assert.deepEqual([both.gap!.value, both.gap!.on!.other.date], [0, '2026-Q3'])
+  const notes = [twoPlaces(UNION, RESERVE, null).afterInflation!, afterInflation!, both].map(({ note }) => note!)
+  assert.deepEqual(notes.map((note) => /end of each (month or quarter|month|quarter),/.exec(note)?.[1]), ['month', 'month or quarter', 'quarter'])
+  for (const sentence of notes.flatMap((note) => note.split(/(?<=\.) /))) assert.ok(sentence.split(' ').length <= 20, sentence)
+  // Without that month the quarter has nothing beside it, and the one before stands.
+  const holed = placeOf('USD', 'qa-reserve', (answer) => { const left = answer.measures.find(({ key }: Json) => key === 'less_inflation'); left.points = left.points.filter(({ date }: Json) => date !== '2026-09-01') })
+  assert.deepEqual(Object.values(twoPlaces(CALM, holed, null).afterInflation!.gap!.on!).map(({ date }) => date), ['2026-Q2', '2026-06'])
+  // The longest window opens on the older line, whatever its dates are written like.
+  assert.equal(afterInflation!.ranges.at(-1)!.from, [own.points[0], other.points[0]].sort((one, two) => timeOf(one.date) - timeOf(two.date))[0].date)
 })
 
 test('a place without bonds or prices leaves only the rates, and only their source', () => {

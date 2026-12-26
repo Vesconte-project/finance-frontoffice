@@ -391,7 +391,7 @@ export default function SeriesChart({
                   {band ? <rect x={box.left} y={yOf(band.high)} width={box.width} height={Math.max(1, yOf(band.low) - yOf(band.high))} className={styles.band} /> : null}
                   {shownGaps.map((gap) => {
                     // As wide as the stretch, and never too thin to see in a history of decades.
-                    const left = xOf(Math.max(from, timeOf(gap.from))), end = xOf(Math.min(to, timeOf(gap.to)))
+                    const left = xOf(Math.max(from, timeOf(gap.from))), end = xOf(Math.min(to, timeOf(gap.until ?? gap.to)))
                     const wide = Math.max(6, end - left)
                     return <rect key={`${gap.series}:${gap.from}`} x={(left + end - wide) / 2} y={box.top} width={wide} height={box.height} rx={2} className={styles.gap} data-series-gap={gap.from} />
                   })}

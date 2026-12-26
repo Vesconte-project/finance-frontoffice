@@ -77,7 +77,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       label={label}
       lead={view.series.length > 1
         ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
-        : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{context ? <span className={styles.moved}>{context}</span> : null}</>} />
+        : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{context ? <span className={styles.moved}>{context}</span> : null}{about ? <span className={styles.about}>{about}</span> : null}</>} />
         : change ? <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, context].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} /> : null}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings" meta={counted}>
