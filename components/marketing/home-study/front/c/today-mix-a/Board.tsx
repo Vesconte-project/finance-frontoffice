@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import Credit from '../../../one/Credit'
@@ -12,12 +12,11 @@ import Stream from './Stream'
 import styles from './TodaySorted.module.css'
 import { why as explain, type Why } from './why'
 
-const box = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [`--${key}`, value])) as CSSProperties
 const of = (day: Weekday) => ANSWERS[DAYS.indexOf(day)]
 
 /**
- * The model's answers, and what they rest on: the past runs in as sand, and each company's row gets as much of it as the
- * model is sure. The page's line is the border at 55%, between In and Out.
+ * The model's answers, and what they rest on: the past runs in as sand and writes into each company's row how sure the
+ * model is, with as much sand as that is worth.
  */
 export default function Board({ id }: { id: string }) {
   const [day, setDay] = useState<Weekday>('Today')
@@ -52,7 +51,7 @@ export default function Board({ id }: { id: string }) {
 
   return (
     <section className={styles.section} aria-labelledby={id}>
-      <div className={`${edge.edge} ${styles.board}`} style={box({ in: inside })}>
+      <div className={`${edge.edge} ${styles.board}`}>
         <Stream answers={answers} chosen={chosen} />
         <h2 id={id}>Your model, <span>every day</span></h2>
         <p className={styles.key}><b>16,000 past examples</b> <span><i data-won="" />Beat SPY</span> <span><i />Did not</span></p>
@@ -66,13 +65,11 @@ export default function Board({ id }: { id: string }) {
             {days}
           </div>
           <p className={styles.since}>{changed ? <>{changed} changed<span> since {day === 'Today' ? 'yesterday' : 'the day before'}</span></> : 'No change'}</p>
-          <i className={styles.limit} aria-hidden="true" />
+          <p className={styles.how} aria-hidden="true">How sure</p>
           <div className={styles.list}>
-            <p className={styles.group}>In</p>
-            <p className={styles.group} data-under="">Out</p>
             <ul onPointerLeave={() => setOver(null)}>
-              {[...answers].sort((a, b) => a.at - b.at).map(({ name, kind, sure, is, at, new: turned }) => (
-                <li key={name} data-in={is ? '' : undefined} data-new={turned ? '' : undefined} data-is={name === chosen ? '' : undefined} style={box({ at, below: is ? 0 : 1 })}>
+              {answers.map(({ name, kind, sure, is, new: turned }) => (
+                <li key={name} data-in={is ? '' : undefined} data-is={name === chosen ? '' : undefined}>
                   <button
                     type="button"
                     aria-pressed={name === kept}
@@ -83,8 +80,7 @@ export default function Board({ id }: { id: string }) {
                   >
                     <svg viewBox="0 0 10 10" aria-hidden="true">{is ? <path d="M5 1 9.5 9h-9z" /> : <circle cx="5" cy="5" r="3.6" />}</svg>
                     <b>{name} <span>{kind}</span></b>
-                    <span className="sr-only">{is ? 'In' : 'Out'}</span>
-                    <span className={styles.sure}>{sure}% sure{turned ? <small>was {is ? 'out' : 'in'}</small> : null}</span>
+                    <span className={styles.sure}><i>{is ? 'In' : 'Out'}</i><span className="sr-only"> {sure}% sure</span>{turned ? <small>was {is ? 'out' : 'in'}</small> : null}</span>
                   </button>
                 </li>
               ))}

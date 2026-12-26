@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Answer } from './answers'
 import { flow } from './flow'
 import styles from './TodaySorted.module.css'
@@ -31,14 +31,14 @@ export default function Stream({ answers, chosen }: { answers: readonly Answer[]
       const [width, height] = [Math.round(field.clientWidth * dots), Math.round(field.clientHeight * dots)]
       if (sheet.width !== width || sheet.height !== height) { sheet.width = width; sheet.height = height }
       if (!sand) {
-        const [row, group, from] = [box('row'), box('group'), box('from')]
+        const [row, from] = [box('row'), box('from')]
         sand = flow(answers, {
-          width: field.clientWidth, edge: row.offsetLeft + row.offsetWidth, row: row.offsetHeight,
-          floors: answers.map(({ at, is }) => row.offsetTop + (at + 1) * row.offsetHeight + (is ? 0 : group.offsetHeight)),
+          width: field.clientWidth, edge: row.offsetLeft + row.offsetWidth, row: row.offsetHeight, pad: parseFloat(colour('--pad')),
+          rows: answers.map((_, at) => row.offsetTop + (at + 0.5) * row.offsetHeight),
           from: from.offsetHeight ? [from.offsetTop, from.offsetTop + from.offsetHeight] : null, many: Number(colour('--grains')), grain: Number(colour('--grain')),
         })
       }
-      sand.draw(pen, { bg: colour('--bg'), won: colour('--won'), lost: colour('--lost') }, dots, lit.current)
+      sand.draw(pen, { bg: colour('--bg'), line: colour('--line'), chosen: colour('--text-muted'), won: colour('--won'), lost: colour('--lost') }, dots, lit.current)
     }
     again.current = paint
     const size = new ResizeObserver(() => { sand = null; paint() })
@@ -51,9 +51,9 @@ export default function Stream({ answers, chosen }: { answers: readonly Answer[]
   }, [answers])
 
   return (
-    <div className={styles.stream} style={{ '--in': answers.filter(({ is }) => is).length } as CSSProperties}>
+    <div className={styles.stream}>
       <canvas ref={canvas} role="img" aria-label="Past examples run like sand into the rows: much to the companies that are in, little to those that are out" />
-      {['row', 'group', 'from'].map((name) => <i key={name} data-box={name} className={styles.box} aria-hidden="true" />)}
+      {['row', 'from'].map((name) => <i key={name} data-box={name} className={styles.box} aria-hidden="true" />)}
     </div>
   )
 }
