@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import Columns from '@/components/charts/Columns'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { ChoiceControl } from '@/components/instruments/Choice'
+import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import { useAddressChoice } from '@/hooks/useAddressChoice'
@@ -48,11 +49,12 @@ export function YieldRanking({ date, rows, own, unit, twice }: Omit<YieldsByCoun
 }
 
 /** One yield less another, over the years. */
-export function YieldGap({ title, term, ariaLabel, line, gaps, note, children }: { title: string; /** "10-year". */ term: string; ariaLabel: string; line: { series: InstrumentSeries; ranges: readonly SeriesRange[] }; gaps?: readonly SeriesGap[]; /** Whose yield is taken away. */ note?: string; /** The choice of the other one. */ children?: ReactNode }) {
+export function YieldGap({ title, term, ariaLabel, line, gaps, note, instead, children }: { title: string; /** "10-year". */ term: string; ariaLabel: string; line: { series: InstrumentSeries; ranges: readonly SeriesRange[] }; gaps?: readonly SeriesGap[]; /** Whose yield is taken away. */ note?: string; /** Said in the room of the line, which is then laid out unseen. */ instead?: ReactNode; /** The choice of the other one. */ children?: ReactNode }) {
+  const chart = <SeriesChart ariaLabel={ariaLabel} headline="level" unit={POINTS} series={[line.series]} ranges={line.ranges} defaultRange="All" fill="zero" gaps={gaps} />
   return (
     <InstrumentPanel title={title} meta={`${term} yield, points`} measure={GAP} note={note}>
       {children}
-      <SeriesChart ariaLabel={ariaLabel} headline="level" unit={POINTS} series={[line.series]} ranges={line.ranges} defaultRange="All" fill="zero" gaps={gaps} />
+      {instead ? <InPlaceOf place={chart}><div className={styles.instead}>{instead}</div></InPlaceOf> : chart}
     </InstrumentPanel>
   )
 }

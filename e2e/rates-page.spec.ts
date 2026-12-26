@@ -17,7 +17,7 @@ function troubles(page: Page) {
 const land = (line: string, date: string) => `${yieldOn('yields:qa-land', line, date)!.toFixed(2)}%`
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/yields/qa-land', 2], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 4], ['/yields/qa-older', 4], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4], ['/central-banks/qa-calm', 3]] as const
+const PAGES = [['/yields/qa-land', 0], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 4], ['/yields/qa-older', 4], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4], ['/central-banks/qa-calm', 3]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -68,6 +68,75 @@ test('the yields by country open short on a phone, with the page’s own marked,
   await expect(rows).toHaveCount(19)
   await rows.first().getByRole('link').click()
   await expect(page).toHaveURL(/\/countries\/qa-place-4$/)
+})
+
+const gapPlace = (page: Page) => chapter(page, 'countries').locator('[data-instrument-panel]').filter({ hasText: 'yield, points' }).filter({ visible: true })
+const against = (page: Page) => page.getByRole('combobox', { name: 'Country' })
+
+test('another country takes the place of the gap, in the address too, and only the chosen one is asked for', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => { if (request.url().includes('/yield-gap')) asked.push(new URL(request.url()).searchParams.get('against')!) })
+  await page.goto('/yields/qa-land')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus euro area')
+  await against(page).selectOption('iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Iceland')
+  await expect(gapPlace(page)).toContainText('Above zero, the first country pays more.')
+  await expect(page).toHaveURL(/\?gap=iceland$/)
+  await against(page).selectOption('euro-area')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus euro area')
+  await expect(page).not.toHaveURL(/gap=/)
+  await against(page).selectOption('iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Iceland')
+  expect(asked).toEqual(['country:iceland'])
+  await page.goto('/yields/qa-land?gap=qa-place-1')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Place 1')
+  await expect(against(page)).toHaveValue('qa-place-1')
+})
+
+for (const width of [1440, 360]) test(`a gap that is late, cannot be drawn or fails moves nothing, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-land?gap=iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Iceland')
+  const height = await chapter(page, 'countries').evaluate((place) => place.getBoundingClientRect().height)
+  const stands = async (what: string) => expect(Math.abs(await chapter(page, 'countries').evaluate((place) => place.getBoundingClientRect().height) - height), what).toBeLessThanOrEqual(1)
+  await against(page).selectOption('qa-place-5')
+  await expect(chapter(page, 'countries').locator('[aria-busy="true"]')).toHaveCount(1)
+  await expect(gapPlace(page).getByRole('heading'), 'the one that is drawn keeps its name').toHaveText('Qa North minus Qa Iceland')
+  await stands('while it is read')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Place 5')
+  await stands('late')
+  for (const [key, said] of [['qa-place-7', 'Too few shared months'], ['romania', 'in about 4 minutes'], ['qa-place-4', 'Qa North minus Qa Place 4 didn’t load']]) {
+    await against(page).selectOption(key)
+    await expect(gapPlace(page), key).toContainText(said)
+    await stands(key)
+    expect(await overflow(page), key).toBeLessThanOrEqual(0)
+  }
+  const again = page.waitForRequest((request) => request.url().includes('qa-place-4'))
+  await gapPlace(page).getByRole('button', { name: 'Try again' }).click()
+  await again
+  await expect(gapPlace(page)).toContainText('didn’t load')
+})
+
+test('the related bonds open the pages of countries, by pointer and by key', async ({ page }) => {
+  await page.goto('/yields/qa-land')
+  const rows = chapter(page, 'related').getByRole('listitem').filter({ hasText: 'pts' })
+  await expect(rows).toHaveCount(8)
+  await expect(chapter(page, 'related')).toContainText('How alike the yields moved from month to month, Oct 2021 to Oct 2026.')
+  await rows.first().getByRole('link').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/countries\/[a-z0-9-]+$/)
+})
+
+for (const width of [1440, 768, 360]) test(`a gap and related bonds that come late move nothing over them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-slow', { waitUntil: 'commit' })
+  // The whole chapter, both of its blocks: how tall it is once its styles and fonts are here, and once all has come.
+  const tall = (waits: boolean) => page.evaluate((busy) => { const place = document.querySelector('[data-research-chapter="countries"]'); return document.fonts.status === 'loaded' && place && Boolean(place.querySelector('[data-instrument-panel][aria-busy="true"]')) === busy ? place.getBoundingClientRect().height : 0 }, waits).catch(() => 0)
+  let kept = 0
+  await expect.poll(async () => (kept = await tall(true)), { intervals: [50] }).toBeGreaterThan(300)
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa Place 2 minus Qa Hungary', { timeout: 15_000 })
+  expect(Math.abs(await tall(false) - kept)).toBeLessThanOrEqual(2)
+  await expect(chapter(page, 'related').getByRole('listitem').filter({ hasText: 'pts' })).toHaveCount(8, { timeout: 15_000 })
 })
 
 test('two dates of the curve live in the address, and a link opens on them', async ({ page }) => {

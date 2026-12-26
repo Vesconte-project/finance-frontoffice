@@ -4,7 +4,8 @@ import { GAP, RATE } from '@/components/instruments/bonds/looks'
 import { MonthEvents } from '@/components/instruments/pages/events'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
-import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter, type Ranking } from '@/components/instruments/pages/yield-tabs'
+import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter, type Ranking } from '@/components/instruments/pages/yield-tabs'
+import { GapBlock, RelatedBonds } from '@/components/instruments/pages/yield-gap'
 import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
 import { yieldsByCountry } from '@/lib/instruments/country-source'
@@ -12,10 +13,13 @@ import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { fundMoves } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
-import { maturityOf } from '@/lib/instruments/rates'
+import { placeOf } from '@/lib/instruments/country-places'
+import { maturityOf, type YieldStudy } from '@/lib/instruments/rates'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
 import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
+import type { BondsRelated, YieldGaps } from '@/lib/instruments/yield-gap'
+import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
 import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
@@ -25,6 +29,25 @@ const SHAPE = ['Bond price change', 'Break-even yield rise', 'Implied 1-year rat
 /** The yields of ten years by country stand across the page, over the gap to another one. Until the backend has them their place keeps its half. */
 const ACROSS: BuiltTab = { ...BEING_BUILT.yields.overview, chapters: BEING_BUILT.yields.overview.chapters.map((chapter) => ('id' in chapter && chapter.id === 'countries' ? { ...chapter, place: 'column' } : chapter)) }
 const rankingOf = (id: string): Promise<Answer<Ranking | null>> => yieldsByCountry(id).then((came) => (came.state === 'ready' && came.data ? yieldStudy(id, null).then((own) => ready({ ...came.data!, twice: own.state === 'ready' && own.data.twice })) : came as Answer<null>))
+
+/** The country a gap opens on, where the page's own curve has nothing beside it: the bonds that others are most read against. */
+const OPENS_ON = ['germany', 'united-states']
+/**
+ * What the page's yield can be taken against: the euro area's on its own curve, and each country of the ranking. `related` says
+ * whether the backend compares countries at all. Null for bonds that are of no one country and have no such curve.
+ */
+async function gapsOf(study: Promise<Answer<YieldStudy>>, ranking: Promise<Answer<Ranking | null>>, related: Promise<Answer<BondsRelated | null>>): Promise<Answer<YieldGaps | null>> {
+  const [came, ranked, near] = await Promise.all([study, ranking, related])
+  if (came.state !== 'ready') return came
+  const { gap: area } = came.data
+  if (!area && ranked.state !== 'ready') return ranked
+  const { rows = [], own: slug = null } = (ranked.state === 'ready' && ranked.data) || {}, row = rows.find(({ key }) => key === slug), own = row ? { key: row.key, name: placeOf(row.key)?.short ?? row.name } : null
+  const others = own && !(near.state === 'ready' && !near.data) ? rows.filter(({ key }) => key !== own.key).map(({ key, name }) => ({ key, name })).sort((one, other) => one.name.localeCompare(other.name)) : []
+  if (area) return ready({ own: others.length ? own : null, area, others, opens: null })
+  if (!own || !others.length) return ready(null)
+  const key = OPENS_ON.find((one) => others.some((other) => other.key === one)) ?? others[0].key
+  return ready({ own, area, others, opens: { key, came: await gapAnswer(`country:${own.key}`, `country:${key}`) } })
+}
 
 /** Every figure is the backend's. A block it has nothing for says «Being built», in its place. */
 async function find(slug: string): Promise<InstrumentContent | null> {
@@ -39,7 +62,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const tabs: Record<string, (view: TabView) => DrawnTab | Promise<DrawnTab>> = {
     overview: async (view) => {
       const { line, at: here, answer } = from(view), at = { ...here, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
-      const ranking = rankingOf(id), ranked = await inHand(ranking), known = !(ranked?.state === 'ready' && !ranked.data)
+      const ranking = rankingOf(id), related = bondsRelated(id), gaps = gapsOf(answer, ranking, related)
+      const [ranked, near, gap] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps)]), known = !(ranked?.state === 'ready' && !ranked.data)
       return {
         ...(known ? { tab: ACROSS } : {}),
         real: {
@@ -50,12 +74,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           countries: { measure: RATE, blocks: {
             ...(known ? { '10-year, by country': (waiting) => <CountriesBlock {...at} ranking={ranked ?? ranking} twice={study?.twice ?? false} waiting={waiting} /> } : {}),
-            'Gap between countries': (waiting) => <GapBlock {...at} study={answer} line={line} waiting={waiting} />,
+            'Gap between countries': (waiting) => <GapBlock {...at} gaps={gap ?? gaps} line={line} waiting={waiting} />,
           } },
           month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} waiting={waiting} /> } },
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
+          related: { whole: (_, waiting) => <RelatedBonds {...at} related={near ?? related} waiting={waiting} /> },
         },
-        foot: <SourceLines answers={[answer, now, events, held, ranking]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[answer, now, events, held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {

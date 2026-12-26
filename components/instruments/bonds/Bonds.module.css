@@ -62,6 +62,13 @@
   font-weight: 500;
 }
 
+/* What is said where a line would be. */
+.instead {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+}
+
 /* A part of a whole, as one bar. */
 .share {
   display: block;
