@@ -160,11 +160,11 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                   {drawn.map((line, order) => ({ line, order })).reverse().map(({ line, order }) => {
                     const points = terms.map((item) => {
                       const value = line.values[item.key] ?? null
-                      return value === null ? null : { x: x(item.at), y: y(value), open: item.open, apart: Boolean(item.apart) }
+                      return value === null ? null : { x: x(item.at), y: y(value), open: item.open }
                     })
                     const stretches = stepped
                       ? stepRuns(terms.map((item, place) => ({ from: x(item.at), to: x(endOf(item)), y: points[place]?.y ?? null }))).map((run) => ({ points: run, dashed: false }))
-                      : curveStretches(points).filter(({ across }) => !(broken && across))
+                      : curveStretches(terms.map((item, place) => ({ ...points[place], apart: Boolean(item.apart) }))).filter(({ across }) => !(broken && across))
                     return (
                       <g key={line.key} data-line={LOOKS[order]} className={styles.series}>
                         {stretches.map((stretch, place) => (

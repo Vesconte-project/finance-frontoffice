@@ -70,6 +70,14 @@ test('a line comes to an estimate dashed, and only a stretch without a value is 
   assert.deepEqual(across([c]), [[false, false, [2]]])
 })
 
+test('nothing joins a line to what was counted another way, also when the year of the change has no value', () => {
+  const [a, b, c] = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 3, y: 3 }], places = (points: Parameters<typeof curveStretches>[0]) => curveStretches(points).map((stretch) => [stretch.dashed, stretch.points.map(({ x }) => x)])
+  assert.deepEqual(places([a, b, { ...c, apart: true }]), [[false, [0, 1]], [false, [3]]])
+  assert.deepEqual(places([a, b, { apart: true }, c]), [[false, [0, 1]], [false, [3]]])
+  assert.deepEqual(places([a, b, { apart: true }, null, c]), [[false, [0, 1]], [false, [3]]])
+  assert.deepEqual(places([a, b, null, { ...c, apart: true }]), [[false, [0, 1]], [false, [3]]])
+})
+
 test('a stepped path holds its value until the next date', () => {
   assert.equal(pathOf([{ x: 0, y: 5 }, { x: 10, y: 8 }], true), 'M0.0 5.0H10.0V8.0')
   assert.equal(pathOf([{ x: 0, y: 5 }, { x: 10, y: 8 }]), 'M0.0 5.0L10.0 8.0')
