@@ -69,6 +69,13 @@ test('a long history opens on its last ten years, and all of it is a choice', as
   const short = await ticks()
   await page.getByRole('button', { name: 'All', exact: true }).or(page.getByRole('radio', { name: 'All', exact: true })).first().click()
   await expect.poll(ticks).toBeGreaterThan(short * 2)
+  // On the narrowest phone the ticks of 27 years stay apart, and every meeting is still read.
+  const apart = () => chart.locator('svg line[class*="tick"]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x1')))).then((places) => Math.min(...places.slice(1).map((place, at) => place - places[at])))
+  const whole = await ticks()
+  await page.setViewportSize({ width: 320, height: 900 })
+  await expect.poll(() => chart.boundingBox().then((box) => box!.width)).toBeLessThan(320)
+  await expect.poll(apart).toBeGreaterThanOrEqual(3)
+  expect(await ticks()).toBe(whole)
   await open(page, TAB('qa-vote'))
   await expect(page.getByText('10Y', { exact: true })).toHaveCount(0)
 })

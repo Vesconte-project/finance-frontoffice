@@ -6,7 +6,7 @@ import { Reading, stepKey, useDismiss, type ReadingRow } from '@/components/char
 import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChoiceControl } from '@/components/instruments/Choice'
-import { domainOf, nearestOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { domainOf, marksApart, nearestOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { LEVEL, lineSince, type Decision, type Decisions } from '@/lib/instruments/meetings'
 import { timed, timeOf, timeTicks } from '@/lib/instruments/series'
@@ -14,6 +14,8 @@ import styles from './DecisionChart.module.css'
 
 const YEARS = 10, RANGES = [{ key: '10Y', label: '10Y' }, { key: 'All', label: 'All' }] as const
 type Range = (typeof RANGES)[number]['key']
+/** From one tick to the next, in pixels: a tick and twice its width of ground. */
+const TICK_ROOM = 3
 
 const rowsOf = ({ said, rates, votes }: Decision): ReadingRow[] => [
   { key: 'did', label: 'Decision', value: said },
@@ -24,7 +26,7 @@ const rowsOf = ({ said, rates, votes }: Decision): ReadingRow[] => [
 /**
  * The decisions of a central bank: the rate that is followed, with a mark at each meeting that moved it, over the votes of each
  * meeting, those for above a line and those against below it. A bank that never tells its votes has a tick for each meeting in
- * their place. What a meeting did to another rate, or that nobody can say what it did, is in its reading.
+ * their place, and one tick where several would run into each other. What a meeting did to another rate, or that nobody can say what it did, is in its reading.
  *
  * Drawn to true time. More than ten years open on the last ten, with a control for all.
  * Reading: hover, tap, or the arrow keys, a meeting at a time. The list under it is its table.
@@ -49,7 +51,7 @@ export default function DecisionChart({ data: { points: all, line, rate, votes }
           {line.length ? <li><i data-mark="rate" aria-hidden="true" />{rate ?? 'Rate'}</li> : null}
           {went('raised') ? <li><i data-mark="raised" aria-hidden="true" />Raised</li> : null}
           {went('cut') ? <li><i data-mark="cut" aria-hidden="true" />Cut</li> : null}
-          {votes ? <><li><i data-mark="for" aria-hidden="true" />For, above</li><li><i data-mark="against" aria-hidden="true" />Against, below</li></> : <li><i data-mark="meeting" aria-hidden="true" />Meeting</li>}
+          {votes ? <><li><i data-mark="for" aria-hidden="true" />For, above</li><li><i data-mark="against" aria-hidden="true" />Against, below</li></> : <li><i data-mark="meeting" aria-hidden="true" />{long && range === 'All' ? 'Meeting, or several close together' : 'Meeting'}</li>}
         </ul>
         {long ? <ChoiceControl label="Years shown" options={RANGES} value={range} onChange={(next) => { setIndex(null); setRange(next) }} /> : null}
       </div>
@@ -111,7 +113,7 @@ export default function DecisionChart({ data: { points: all, line, rate, votes }
                       <text x={width - 2} y={zero - most * one + 9} textAnchor="end" className={temporal.axisValue}>{most}</text>
                       {least ? <text x={width - 2} y={zero + least * one + 2} textAnchor="end" className={temporal.axisValue}>{least}</text> : null}
                     </>
-                  ) : shown.map(({ key, time }) => <line key={key} x1={x(time)} x2={x(time)} y1={foot - 8} y2={foot} className={styles.tick} data-lit={read?.key === key || undefined} />)}
+                  ) : marksApart(times.map(x), TICK_ROOM).map((mark) => <line key={shown[mark[0]].key} x1={x(times[mark[0]])} x2={x(times[mark[0]])} y1={foot - 8} y2={foot} className={styles.tick} data-lit={mark.some((at) => shown[at] === read) || undefined} />)}
                   {xLabels.map(({ key, x: at, label }) => <text key={key} x={at} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{label}</text>)}
                   <rect x={box.left} y={0} width={Math.max(1, box.right - box.left)} height={height} fill="transparent" onPointerDown={point} onPointerMove={point} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }} />
                 </svg>
