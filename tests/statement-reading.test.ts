@@ -247,12 +247,13 @@ test('an empty value is a named gap with its reason, never a zero or an older re
   assert.equal(sourceName(null), null)
 })
 
-// feature-store CURRENT_EMPTY_REASONS (feature_store/features/financial_ratios.py), 2026-12-07.
+// feature-store CURRENT_EMPTY_REASONS (feature_store/features/financial_ratios.py), and the reasons of a figure its source does not give now.
 const CURRENT_EMPTY_REASONS = [
   'mixed_sources', 'definition_changed', 'definition_unknown', 'sector_excluded', 'insufficient_quarters',
   'non_contiguous_quarters', 'newer_quarter_incomplete', 'stale_quarters', 'missing_quarter', 'missing_input',
   'currency_unknown', 'currency_mismatch', 'non_positive_revenue', 'non_positive_input', 'snapshot_mismatch',
   'currency_unattested', 'fx_rate_unavailable', 'balance_end_mismatch', 'negative_input', 'stale_balance', 'unclassified',
+  'not_in_reply', 'replies_disagree', 'out_of_date',
 ]
 
 test('current empty reasons fold into a handful of short messages, with a fallback', () => {
@@ -260,10 +261,10 @@ test('current empty reasons fold into a handful of short messages, with a fallba
   const texts = new Map(CURRENT_EMPTY_REASONS.map((code) => [code, currentEmptyReasonText(code)]))
   for (const [code, text] of texts) {
     assert.ok(text, code)
-    assert.ok(text!.split(' ').length <= 7, `${code}: ${text}`)
+    assert.ok(text!.split(' ').length <= 8, `${code}: ${text}`)
     if (code !== 'unclassified' && code !== 'negative_input') assert.notEqual(text, fallback, `${code} has its own message`)
   }
-  assert.ok(new Set(texts.values()).size <= 9)
+  assert.ok(new Set(texts.values()).size <= 12)
   assert.equal(currentEmptyReasonText('stale_quarters'), 'Latest figures are out of date')
   assert.equal(currentEmptyReasonText('missing_quarter'), 'Needs four complete quarters')
   assert.equal(currentEmptyReasonText('newer_quarter_incomplete'), 'Needs four complete quarters')
@@ -273,6 +274,9 @@ test('current empty reasons fold into a handful of short messages, with a fallba
   assert.equal(currentEmptyReasonText('sector_excluded'), 'Not shown for this kind of company')
   assert.equal(currentEmptyReasonText('non_positive_revenue'), 'Not meaningful at zero or negative sales')
   assert.equal(currentEmptyReasonText('non_positive_input'), 'Not meaningful at zero or negative values')
+  assert.equal(currentEmptyReasonText('not_in_reply'), 'Our source gives no figure now')
+  assert.equal(currentEmptyReasonText('replies_disagree'), 'Our sources do not agree on this figure')
+  assert.equal(currentEmptyReasonText('out_of_date'), 'No figure from our source for a month')
   assert.equal(currentEmptyReasonText('negative_input'), fallback)
   assert.equal(currentEmptyReasonText('unclassified'), fallback)
   assert.equal(currentEmptyReasonText('a_code_added_later'), fallback)

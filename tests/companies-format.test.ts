@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { writeFigure, writeShare, writeTick } from '../lib/companies/format'
+import { writeFigure, writeOwn, writeShare, writeTick } from '../lib/companies/format'
+import { formatMoney } from '../lib/currency'
+import { dividendText, isYearsDividend } from '../lib/dividend'
 
 test('a figure is written with the decimals its size needs', () => {
   const margin = (value: number) => writeFigure('netMargin', value)
@@ -16,6 +18,35 @@ test('a half goes up as the number is written, not as the computer holds it', ()
   assert.deepEqual([0.0285, -0.0285, 0.0115, 0.9995].map((value) => writeFigure('netMargin', value)), ['2.9%', '−2.9%', '1.2%', '100%'])
   assert.deepEqual([2.55e9, 1.15e12, 812.5e6].map((value) => writeFigure('marketCap', value)), ['$2.6B', '$1.2T', '$813M'])
   assert.deepEqual([0.285, 0.005].map((value) => writeFigure('payoutRatio', value)), ['29%', '1%'])
+})
+
+test('a company’s own dividend yield of exactly zero is words, and no other zero is', () => {
+  assert.deepEqual([0, 0.00004, 0.004, 0.032].map((value) => writeOwn('dividendYield', value)), ['No dividend in the last year', '<0.01%', '0.4%', '3.2%'])
+  assert.deepEqual([writeOwn('payoutRatio', 0), writeOwn('netMargin', 0), writeOwn('revenueGrowth', 0.05)], ['0%', '0%', '+5.0%'])
+  // The middle of a crowd and a scale count companies that pay nothing: they stay numbers.
+  assert.deepEqual([writeFigure('dividendYield', 0), writeTick('dividendYield', 0)], ['0%', '0%'])
+})
+
+test('a dividend that would be printed as zero is less than the smallest step of its place', () => {
+  const places: [write: (value: number) => string | null, small: number, written: string][] = [
+    [(value) => `${value.toFixed(2)}%`, 0.004, '<0.01%'],
+    [(value) => `${(value * 100).toFixed(1)}%`, 0.0004, '<0.1%'],
+    [(value) => formatMoney(value, 'USD'), 0.004, '<$0.01'],
+    [(value) => formatMoney(value, 'GBp'), 0.004, '<£0.0001'],
+    [(value) => formatMoney(value, 'JPY'), 0.4, '<¥1'],
+  ]
+  for (const [write, small, written] of places) {
+    assert.equal(dividendText(small, write), written)
+    assert.equal(dividendText(0, write), 'No dividend in the last year')
+    assert.equal(dividendText(1.32, write), write(1.32))
+  }
+  // An amount that its place cannot write stays missing.
+  assert.equal(dividendText(0.004, () => null), null)
+})
+
+test('only the rows of the last year’s dividend are judged, by key or label', () => {
+  for (const name of ['dividend_rate', 'dividend_yield', 'Dividend Rate', 'Dividend yield']) assert.ok(isYearsDividend(name), name)
+  for (const name of ['trailing_annual_dividend_rate', 'Trailing Annual Dividend Yield', 'Payout Ratio', 'Yield']) assert.ok(!isYearsDividend(name), name)
 })
 
 test('growth carries its sign', () => {

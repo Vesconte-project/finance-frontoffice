@@ -39,3 +39,5 @@ export const numberCharacter = (shape: Shape, width: number) => (shape === 'phon
 /** How far down its cell a company's branch runs, and the radius of the dot at its end. */
 export const BRANCH_Y: Record<Shape, number> = { desk: 38.5, tablet: 37.5, phone: 31 }
 export const DOT: Record<Shape, number> = { desk: 4.5, tablet: 4.5, phone: 4 }
+/** The least height of a cell with a short scale. */
+export const FLAT_CELL = 46

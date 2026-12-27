@@ -20,9 +20,10 @@ const SCORE = { hasScorecard: true, hasRealScorecard: true, readiness: 'scorecar
  * label `listing`. `market` labels the market value and `accounts` the reported figures, each on its
  * own row, as the backend sends them. Asked in another currency, a price carries its value at `rate`
  * and a company amount at `companyRate`, but the closes only when `closesConvert`. An amount without
- * a label is never converted.
+ * a label is never converted. `more` changes the reported rows and the profile before they are sent.
+ * `multiples` holds, by metric, the observations of a valuation multiple.
  */
-function backend({ ticker, listing, market, accounts, price, dividend, rate, companyRate = rate, closesConvert, state, assetType = 'equity' }) {
+function backend({ ticker, listing, market, accounts, price, dividend, rate, companyRate = rate, closesConvert, state, assetType = 'equity', more = (summary) => summary, multiples = {} }) {
   const bars = Array.from({ length: 800 }, (_, index) => day(800 - index)).filter(isWeekday)
   const exDate = bars.at(-30)
   const money = (field, value, label, into, by, price_basis = null) => {
@@ -36,7 +37,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
     ...money('valueNumber', valueNumber, currency, into, companyRate),
   })
   const answers = {
-    summary: (into) => ({
+    summary: (into) => more({
       ticker, lifecycle_state: state ?? 'active', suspension_reason: state ? 'provider_unavailable' : null,
       suspended_at: state ? `${day(3)}T12:00:00Z` : null, review_by: null, lifecycle_revision: 'synthetic',
       asset: { assetType, currency: listing, exchange: 'LSE', exchangeMic: null, region: null },
@@ -68,6 +69,9 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
     events: () => rows([{ domain: 'corporateActions', eventId: 'dividend', symbol: ticker, eventType: 'cash_dividend', title: 'Dividend', classification: 'declared', occursAt: exDate, occursAtRole: 'ex_date', knownAt: `${exDate}T00:00:00Z` }]),
     'corporate-actions': () => rows([{ eventId: 'dividend', symbol: ticker, actionType: 'dividend', exDate, cashAmount: dividend[0], currency: dividend[1] }]),
     disclosures: () => rows([]),
+    'market-metrics': (_, metric) => rows((multiples[metric] ?? []).map(([daysAgo, value, emptyReason]) => ({
+      symbol: ticker, metric, value, currency: null, observationDate: day(daysAgo), knownAt: `${day(daysAgo)}T21:00:00Z`, dataQualityFlags: emptyReason ? { emptyReason } : {},
+    }))),
   }
   class BackendDataError extends Error {
     constructor(context, message, status) { super(message); this.status = status }
@@ -77,7 +81,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
     const { pathname, searchParams } = new URL(url, 'https://backend.invalid')
     const answer = answers[pathname.split('/')[4]]
     if (!answer) throw new BackendDataError('test', `not answered: ${pathname}`, 404)
-    return answer(searchParams.get('currency'))
+    return answer(searchParams.get('currency'), searchParams.get('metric'))
   }
   return {
     BackendDataError,
@@ -144,7 +148,7 @@ function site(answers) {
   return load
 }
 
-const text = (element) => renderToStaticMarkup(element).replace(/<[^>]*>/g, '|').replace(/\|+/g, '|').replaceAll('\u00a0', ' ')
+const text = (element) => renderToStaticMarkup(element).replace(/<[^>]*>/g, '|').replace(/\|+/g, '|').replaceAll('\u00a0', ' ').replaceAll('&lt;', '<')
 
 /** The one value this pattern reads, however often it is written. */
 function only(page, pattern) {
@@ -191,6 +195,12 @@ export async function figures(over = {}, currency) {
     currencyFact: business.match(/\|Currency\|([^|]+)/)?.[1] ?? null,
     pages: { header, overview, ownership, events, business, fundamentals },
   }
+}
+
+/** The whole text of some tabs of a listing. */
+export async function pages(names, over = {}) {
+  const listing = { ...LONDON, ...over }
+  return tabsOf(site(backend(listing)), listing.ticker, names)
 }
 
 /** What a share of a fund pays in a year, on its Business tab. */

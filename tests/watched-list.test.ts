@@ -313,6 +313,18 @@ test('every reason a figure can be missing has a short word and a sentence', () 
   }
 })
 
+test('what is heard of a dividend of zero is its words, and the middle of the crowd stays a number', () => {
+  const paying = catalogueOf(parseCompanyFigures({
+    version: '1',
+    asOf: '2026-12-18',
+    figures: [{ key: 'dividendYield', unit: 'fraction', period: 'last-12-months', low: 0, high: 0.05 }],
+    companies: [0, 0, 0, 0.02, 0.032].map((value, index) => ({ symbol: `Q${index}`, otherSymbols: [], name: `Company ${index}`, values: { dividendYield: { value } } })),
+  })!)
+  const heard = (...saved: string[]) => crowdAloud(paying, 'dividendYield', withFigures(saved.map((ticker) => ({ ticker, name: null })), paying))
+  assert.equal(heard('Q0'), 'Dividend yield, 5 companies, middle 0%. Yours No dividend in the last year, Company 0')
+  assert.equal(heard('Q4', 'Q0', 'Q1'), 'Dividend yield, 5 companies, middle 0%. Yours from No dividend in the last year, Company 0 and 1 more, to 3.2%, Company 4')
+})
+
 test('what is heard names the order and the reader’s companies, and never a better side', () => {
   assert.equal(orderAloud({ by: 'figure', key: 'priceToEarnings', direction: 'low' }), 'P/E, lower first')
   assert.equal(orderAloud({ by: 'added' }), 'Last added first')

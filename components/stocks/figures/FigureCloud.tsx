@@ -8,7 +8,8 @@ import { axisLabels, seatNear } from '@/lib/companies/cloud'
 import { placesByValue, type CompanyFigure } from '@/lib/companies/company'
 import type { Company, FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
-import { writeFigure } from '@/lib/companies/format'
+import { writeOwn } from '@/lib/companies/format'
+import { NO_DIVIDEND } from '@/lib/dividend'
 import { countCompanies } from '@/lib/companies/words'
 import type { DrawnClouds } from './useClouds'
 import styles from './CompanyFigures.module.css'
@@ -70,7 +71,7 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
   const own = value === null ? null : catalogue.placeOf(company.symbol)
   const ownSeat = own === null ? undefined : cloud?.seats.get(own)
   const otherSeat = pointed === null || pointed === own ? undefined : cloud?.seats.get(pointed)
-  const other = otherSeat ? { name: catalogue.companies[pointed!]!.name, written: writeFigure(figure, values[pointed!]!) } : null
+  const other = otherSeat ? { name: catalogue.companies[pointed!]!.name, written: writeOwn(figure, values[pointed!]!) } : null
   const at = order.indexOf(pointed ?? own ?? -1)
 
   // After a touch the cloud may not have the focus, so nothing would tell it that the reader went elsewhere.
@@ -140,6 +141,8 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
 function Value({ said, at }: { said: CompanyFigure; at: number | undefined }) {
   if (said.value === null) return <p className={styles.value}><span className={styles.none} aria-hidden="true" /></p>
   if (!said.written || at === undefined) return <p className={styles.value} />
+  // A dividend of zero is words, and stands where the scale starts.
+  if (said.written === NO_DIVIDEND) return <p className={styles.value} data-words="">{said.written}</p>
   const { length } = said.written
   return <p className={styles.value} style={{ left: `clamp(0px, calc(${at.toFixed(1)}px - ${length / 2}ch), calc(100% - ${length}ch))` }}>{said.written}</p>
 }
@@ -152,5 +155,5 @@ function Reading({ at, width, name, written }: { at: number; width: number; name
     const own = ref.current!.offsetWidth
     setLeft(Math.max(0, Math.min(width - own, at - own / 2)))
   }, [at, name, width, written])
-  return <span ref={ref} className={styles.reading} style={{ left }}><span>{name}</span> <b>{written}</b></span>
+  return <span ref={ref} className={styles.reading} style={{ left }}><span>{name}</span> <b data-words={written === NO_DIVIDEND ? '' : undefined}>{written}</b></span>
 }

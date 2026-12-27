@@ -7,6 +7,8 @@
  * ENG-91). The highest point is a reported observation, picked, not computed.
  */
 
+import { currentEmptyReasonText } from './statement-reading'
+
 export type MultipleKey = 'pe' | 'ps' | 'pfcf' | 'ev-ebitda'
 
 /** The four multiples of the Spec's "All four" card, in its order. */
@@ -21,30 +23,51 @@ export type MetricRowLike = {
   value: number | null
   observationDate: string
   knownAt: string | null
+  /** As the backend sends them; `emptyReason` says why a row has no value. */
+  dataQualityFlags?: unknown
 }
 
 export type MultiplePoint = { date: string; value: number }
 
+export type MultipleReading = {
+  /** Every day with a value, oldest first: the chart of the past. */
+  points: MultiplePoint[]
+  /**
+   * The value of now, or that there is none and why, in the reader's words (null when the backend
+   * sends no reason). `never`: no day was ever observed.
+   */
+  now: { state: 'value'; point: MultiplePoint } | { state: 'unavailable'; reason: string | null } | { state: 'never' }
+}
+
+/** A value more than this many days old does not speak for now. */
+const CURRENT_DAYS = 30
+
 /**
- * One value per observation day, oldest first. A day observed more than once
- * keeps its latest-known revision.
+ * A multiple as its rows tell it: one value per observation day, a day observed more than once
+ * keeping its latest-known revision. The newest day alone decides the value of now, for a reader on
+ * the day `on`: when it has none, no earlier day takes its place.
  */
-export function multipleSeries(rows: readonly MetricRowLike[]): MultiplePoint[] {
-  const byDate = new Map<string, { value: number | null; knownAt: string }>()
+export function multipleReading(rows: readonly MetricRowLike[], on: string): MultipleReading {
+  const byDate = new Map<string, MetricRowLike>()
   for (const row of rows) {
     if (!/^\d{4}-\d{2}-\d{2}/.test(row.observationDate)) continue
     const date = row.observationDate.slice(0, 10)
-    const knownAt = row.knownAt ?? ''
     const current = byDate.get(date)
-    if (!current || knownAt > current.knownAt) byDate.set(date, { value: row.value, knownAt })
+    if (!current || (row.knownAt ?? '') > (current.knownAt ?? '')) byDate.set(date, row)
   }
-  const ordered = [...byDate.entries()].sort(([left], [right]) => left.localeCompare(right))
-  const latest = ordered.at(-1)?.[1].value
-  // An explicitly unavailable latest snapshot must not revive yesterday's
-  // valid ratio and present it as today's value.
-  if (latest == null || !Number.isFinite(latest)) return []
-  return ordered.flatMap(([date, entry]) => entry.value !== null && Number.isFinite(entry.value)
-    ? [{ date, value: entry.value }] : [])
+  const days = [...byDate].sort(([left], [right]) => left.localeCompare(right))
+  const points = days.flatMap(([date, { value }]) => (value !== null && Number.isFinite(value) ? [{ date, value }] : []))
+  const newest = days.at(-1)
+  if (!newest) return { points, now: { state: 'never' } }
+  const [date, row] = newest
+  if (dayNumber(on) - dayNumber(date) > CURRENT_DAYS) return { points, now: { state: 'unavailable', reason: currentEmptyReasonText('out_of_date') } }
+  const point = points.at(-1)
+  return { points, now: point?.date === date ? { state: 'value', point } : { state: 'unavailable', reason: currentEmptyReasonText(emptyReason(row)) } }
+}
+
+function emptyReason({ dataQualityFlags }: MetricRowLike): string | null {
+  const reason = (dataQualityFlags as { emptyReason?: unknown } | null | undefined)?.emptyReason
+  return typeof reason === 'string' ? reason : null
 }
 
 /** The highest reported observation (the latest one on a tie). */

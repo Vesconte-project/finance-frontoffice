@@ -6,7 +6,7 @@ import PriceAssumesChapter from '@/components/stocks/valuation/PriceAssumesChapt
 import styles from '@/components/stocks/valuation/Valuation.module.css'
 import { lifecycleView, showsLastSession } from '@/lib/listing-lifecycle'
 import type { StockResearchData } from '@/lib/stock-research'
-import type { MultipleKey, MultiplePoint } from '@/lib/valuation-reading'
+import type { MultipleKey, MultipleReading } from '@/lib/valuation-reading'
 
 /**
  * Valuation, in the Spec's order: multiples, peers and what the price assumes.
@@ -15,17 +15,17 @@ import type { MultipleKey, MultiplePoint } from '@/lib/valuation-reading'
  */
 export default function StockValuationResearch({
   data,
-  series,
+  multiples,
 }: {
   data: StockResearchData
-  series: Record<MultipleKey, MultiplePoint[]>
+  multiples: Record<MultipleKey, MultipleReading>
 }) {
   const isFund = data.kind === 'fund'
   const lastSession = showsLastSession(lifecycleView(data.summary))
   return (
     <ResearchViewShell data={data} title="Valuation" showHeader={false}>
       <div className={styles.chapters} data-valuation="">
-        <MultiplesChapter series={series} ticker={data.ticker} lastSession={lastSession} />
+        <MultiplesChapter multiples={multiples} ticker={data.ticker} lastSession={lastSession} />
         {isFund ? null : (
           <>
             <ResearchChapter

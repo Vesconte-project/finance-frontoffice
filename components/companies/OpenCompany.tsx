@@ -4,7 +4,7 @@ import type { Choice, ChosenFigure, Slot } from '@/lib/companies/choice'
 import { rulesOf } from '@/lib/companies/choice'
 import { valueOf, type Company, type Figure, type FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS, MISSING_WORD, provenance, whyMissing } from '@/lib/companies/figures'
-import { writeFigure, writeShare } from '@/lib/companies/format'
+import { writeOwn, writeShare } from '@/lib/companies/format'
 import { neighbours, shareOf, standing, type Direction, type Order, type Rule } from '@/lib/companies/order'
 import { standingWords } from '@/lib/companies/words'
 import CloudPlot from './CloudPlot'
@@ -12,6 +12,7 @@ import CompanyFacts from './CompanyFacts'
 import type { Tone } from './draw-cloud'
 import FigureIcon from './FigureIcon'
 import { hue } from './FigureTile'
+import OwnFigure from './OwnFigure'
 import { aheadPaint, cardPaint, othersPaint } from './ink'
 import { useDrawing, useShared } from './shared'
 import styles from './OpenCompany.module.css'
@@ -78,7 +79,7 @@ function ValueWithSource({ company, figure }: { company: Company; figure: Figure
   const { when, who } = provenance(figure.period, value)
   return (
     <>
-      {writeFigure(figure.key, value.value)}
+      <OwnFigure written={writeOwn(figure.key, value.value)} />
       <small>{when}{when && who ? <br /> : null}{who}</small>
     </>
   )

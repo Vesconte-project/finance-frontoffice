@@ -7,7 +7,7 @@ import { formatFullDay } from '../format-date'
 import type { Catalogue } from './catalogue'
 import type { Company, FigureKey, FigurePeriod, FigureValue } from './contract'
 import { capital, FIGURE_WORDS, provenance, whyMissing } from './figures'
-import { writeFigure } from './format'
+import { writeOwn } from './format'
 import { standing } from './order'
 import { standingWords } from './words'
 
@@ -40,7 +40,7 @@ export function figureOf({ figures, spreads }: Pick<Catalogue, 'figures' | 'spre
   const { who } = provenance(period, figure)
   return {
     value: figure.value,
-    written: writeFigure(key, figure.value),
+    written: writeOwn(key, figure.value),
     says: equal ? [ahead, equal] : [ahead],
     from: who ? [when(key, period, figure), who] : [when(key, period, figure)],
   }

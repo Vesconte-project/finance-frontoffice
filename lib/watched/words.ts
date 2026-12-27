@@ -6,7 +6,7 @@
 import type { Catalogue } from '../companies/catalogue'
 import { valueOf, type FigureKey } from '../companies/contract'
 import { FIGURE_WORDS } from '../companies/figures'
-import { writeFigure, writeShare } from '../companies/format'
+import { writeFigure, writeOwn, writeShare } from '../companies/format'
 import { middleOf, shareOf, type Direction } from '../companies/order'
 import { countCompanies, directionFirst } from '../companies/words'
 import type { WatchedFigure } from './figures'
@@ -89,7 +89,7 @@ export function crowdAloud(catalogue: Catalogue, key: FigureKey, list: readonly 
     .sort((a, b) => a.value - b.value || a.name.localeCompare(b.name, 'en'))
   const who = (value: number) => {
     const [first, ...others] = own.filter((one) => one.value === value)
-    return `${writeFigure(key, value)}, ${first!.name}${others.length > 0 ? ` and ${others.length} more` : ''}`
+    return `${writeOwn(key, value)}, ${first!.name}${others.length > 0 ? ` and ${others.length} more` : ''}`
   }
   const { name } = FIGURE_WORDS[key]
   if (spread.length === 0) return `${name}, no company has it`
