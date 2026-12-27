@@ -102,6 +102,8 @@ test('in another currency an amount takes the new sign only when it was converte
   // 7,500 pence at $1.25 for a pound.
   const all = await read({ rate: 0.0125, companyRate: 1.25, closesConvert: true }, 'USD')
   assert.deepEqual([all.prices.history, all.prices.close, all.market.overview, all.market.shares, all.accounts.netCash], ['$93.75', '$93.75', '$6.25B', '$6.25B', '$2.5B'])
+  // The backend does not convert the earnings rows: they stay in the currency of the accounts.
+  assert.equal(all.accounts.revenueEstimate, '£4B')
   const half = await read({ rate: 0.0125, companyRate: 1.25, closesConvert: false }, 'USD')
   assert.deepEqual([half.prices.history, half.prices.close, half.market.shares], ['£75.00', '£75.00', '$6.25B'])
   // Pounds are the listing's own currency.

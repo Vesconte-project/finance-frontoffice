@@ -11,9 +11,10 @@ import ts from 'typescript'
  *
  * A label is what "currency" or "money" names, and every variable or parameter that is given one, also
  * in a function of another file. Not seen here: a label out of a field, a component's property, a list
- * or a function whose name says neither; a default that is not a code written in that place; the letters
- * of a label changed in another way than to capitals; an amount divided by 100; and one label in the
- * place of another, which tests/listing-currency.test.mjs reads on the pages.
+ * or a function whose name says neither; a default that is not a code written in that place, as one after
+ * an `if` that returned the label; a condition made of two; a minor unit spelled with a class of letters
+ * (GB[pX]); the letters of a label changed in another way than to capitals; an amount divided by 100; and
+ * one label in the place of another, which tests/listing-currency.test.mjs reads on the pages.
  */
 
 const READER = 'lib/currency.ts'
@@ -24,14 +25,14 @@ const NOT_LABELS = [
 ]
 const MINOR_UNITS = new Set(['GBp', 'GBX', 'GBx', 'ZAc', 'ZAC', 'ILA', 'ILa', 'KWF'])
 
-const isCode = (node) => ts.isStringLiteralLike(node) && /^[A-Za-z]{3}$/.test(node.text)
+const isCode = (node) => ts.isStringLiteralLike(node) && (/^[A-Z]{3}$/.test(node.text) || MINOR_UNITS.has(node.text))
 const namesCurrency = (node) => /currency|money/i.test(node.getText())
 const joins = (node, ...operators) => ts.isBinaryExpression(node) && operators.includes(node.operatorToken.kind)
 const isFill = (node) => joins(node, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionEqualsToken, ts.SyntaxKind.BarBarEqualsToken)
 const isNothing = (node) => node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(node) && node.text === 'undefined') || (ts.isStringLiteralLike(node) && !node.text)
 const isWrapper = (node) => ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node) || ts.isAwaitExpression(node)
 
-/** What a condition asks for, and whether it holds when that is there: `x`, `!x`, `x == null`, `x !== ''`. */
+/** What a condition asks for, and whether it holds when that is there: `x`, `!x`, `x == null`, `x !== ''`, `typeof x === 'string'`. */
 function asked(node) {
   if (ts.isParenthesizedExpression(node)) return asked(node.expression)
   if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
@@ -40,6 +41,7 @@ function asked(node) {
   }
   const equal = joins(node, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken)
   if ((equal || joins(node, ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken)) && isNothing(node.right)) return [node.left, !equal]
+  if (equal && ts.isTypeOfExpression(node.left)) return [node.left.expression, true]
   return [node, true]
 }
 
@@ -139,6 +141,7 @@ test('the rule sees each way of breaking it, also under another name', () => {
     ["const code = summary.currency ? summary.currency : 'USD'", 1],
     ["const code = row.currency == null ? 'USD' : row.currency", 1],
     ["const code = !row.currency ? 'USD' : row.currency", 1],
+    ["const code = typeof row.currency === 'string' ? row.currency : 'USD'", 1],
     ["const code = row.currency !== '' ? row.currency : 'USD'", 1],
     ["let currency = null\ncurrency ??= 'USD'", 1],
     ["if (!currency) currency = 'USD'", 1],
@@ -157,6 +160,7 @@ test('the rule sees each way of breaking it, also under another name', () => {
     ["const code = ((label) => label?.toUpperCase() ?? null)(text(item.currency))", 1],
     ["const code = currencyUnit(row.currency)?.currency ?? row.currency", 0],
     ["const ticker = symbol.toUpperCase()", 0],
+    ["const state = displayCurrency ? 'on' : 'off'", 0],
     ["const name = row.name ? row.name : 'ABC'\nif (!row.currency) return null", 0],
     ["const codes = /\\b(?:USD|GBP|ILS)\\b/g", 0],
     ["const other = listing.currency === 'USD' ? 'EUR' : 'USD'", 0],
