@@ -45,7 +45,8 @@ export function readBondFunds(payload: unknown, id: string, kind: BondKind): Bon
     if (pending) return { none: 'pending' }
     const none = maybe(words)(raw.noFunds, 'noFunds')
     if (none === 'not_here') return { none }
-    if (none !== null && none !== 'few_funds') noWords(kind, none)
+    // `not_told`: the auctions that say which bonds follow inflation are not read yet, and the place waits as it does for more funds.
+    if (none !== null && none !== 'few_funds' && none !== 'not_told') noWords(kind, none)
     return null
   }
   if (kind === 'credit' && !pending && rows.every((row) => row.years === undefined && row.noYears === undefined)) return null
