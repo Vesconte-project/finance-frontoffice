@@ -13,6 +13,8 @@ export type DotMark = {
   label: string
   value: number
   look: DotLook
+  /** What this value rests on, for the table, where it is not what the legend says: "24 months". */
+  basis?: string
 }
 
 export type DotRow = {

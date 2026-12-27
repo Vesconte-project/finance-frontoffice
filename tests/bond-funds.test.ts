@@ -45,6 +45,8 @@ test('what a fund lacks is missing, never a zero', () => {
   // A cost of zero is a cost.
   assert.deepEqual(fundOf('QHBIL', HELD, (body) => { body.peers[0].cost.value = 0 }).cost, { value: 0, waived: false })
   assert.equal(fundOf('QHBIL', HELD, (body) => { delete body.peers[0].netAssets }).size, null)
+  // An amount in no known money is no amount.
+  assert.equal(fundOf('QHBIL', HELD, (body) => { body.peers[0].netAssets.currency = null }).size, null)
 })
 
 test('each reason for no years has its words, and one without words here is said to be not known, and logged', () => {

@@ -3,15 +3,17 @@ import SourceLines from '@/components/instruments/SourceLines'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
 import { CurrenciesBlock, DeliveriesChapter, FallsBlock, PeriodsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
+import { CompaniesMovedBlock } from '@/components/instruments/pages/commodity-companies'
 import { SellersBlock } from '@/components/instruments/pages/companies'
 import { BalanceBlock, NetExportsBlock, ProducersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/pages/commodity-supply'
+import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import { mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { supplyOf } from '@/lib/instruments/commodity-supply-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { inHand } from '@/lib/instruments/events-source'
-import { coinMoney, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
+import { coinMoney, companiesAround, companiesMoved, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
 import { monthlyOf, periodsOf, pricesChoice, type ByMonth, type MarketLine, type StudyAnswer } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
@@ -40,11 +42,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
     : ask(grade))
   const companies: OtherTab = async ({ name, page }) => {
-    const came = await companiesOf(id)
+    const moved = companiesMoved(id), sellers = companiesOf(id), [came, here] = await Promise.all([sellers, inHand(moved)])
     // Too few say so: the place of the list says what it will be.
     const shown = came.state !== 'ready' ? came : came.data && ready(came.data)
-    const real: RealBlocks = shown ? { lead: { blocks: { '{name} sellers': () => <SellersBlock name={name} page={page} came={shown} /> } } } : {}
-    return { real, foot: null }
+    const real: RealBlocks = {
+      ...(shown ? { lead: { blocks: { '{name} sellers': () => <SellersBlock name={name} page={page} came={shown} /> } } } : {}),
+      // Known to have none, it is a place like the others that wait.
+      ...(here?.state === 'ready' && !here.data ? {} : { 'shares-moved': { blocks: { 'Share price reaction': (waiting) => <CompaniesMovedBlock name={name} page={page} first={sellers} moved={moved} here={here} waiting={waiting} /> } } }),
+    }
+    return { real, foot: <SourceLines answers={[moved]} /> }
   }
   /** One answer decides the tab: without it every block says what it will show. */
   const supplyDemand: OtherTab = async ({ name }) => {
@@ -73,22 +79,24 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     read: ({ currency = OWN_MONEY, grade }) => under(grade, (line) => marketStudy({ id, kind: 'commodity', money: currency, line })),
     tabs: BEING_BUILT.commodity,
     overview: ({ name, asked: { currency: money = OWN_MONEY, grade }, page, study: answer }) => {
-      const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = positionsOf(id), quarters = byMonth ? quartersBeside(id) : null
+      const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = positionsOf(id), quarters = byMonth ? quartersBeside(id) : null, around = companiesAround(id)
       // Falls and inflation are of the price by month, whatever line the page is on. The page's own answer has them when it is that line.
       const monthly = (lines: readonly MarketLine[]): StudyAnswer | null => { const line = monthlyOf(lines, grade); return !line ? null : line === (grade ?? lines[0].key) ? answer : marketStudy({ id, kind: 'commodity', money: OWN_MONEY, line }) }
       const fallen = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
       // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
       const months = study ? fallen(study.lines) : answer.then((came) => (came.state === 'ready' ? fallen(came.data.lines) ?? ready(null) : came))
+      const title = study?.lines.find(({ key }) => key === monthlyOf(study.lines, grade))?.title ?? null
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" priced study={answer} range="5Y" money={money} waiting={waiting} /> },
           returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
-          ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} waiting={waiting} /> } } } : {}),
+          ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={title} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
           ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} quarters={quarters} waiting={waiting} /> } } } : {}),
           positions: { whole: () => <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },
+          related: { whole: (card, waiting, place) => <RelatedChapter {...at} label="Related companies" related={around} waiting={waiting} room={{ card, place }} /> },
         },
-        foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), held, ...(months ? [months] : []), ...(quarters ? [quarters] : [])]} />,
+        foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), held, ...(months ? [months] : []), ...(quarters ? [quarters] : []), around]} />,
       }
     },
     others: { 'supply-demand': supplyDemand, companies, economy },

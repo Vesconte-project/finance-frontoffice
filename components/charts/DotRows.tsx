@@ -28,7 +28,7 @@ import styles from './DotRows.module.css'
  * Usage: `<DotRows ariaLabel="Expected and published" unit={{ kind: 'percent' }} rows={rows}
  *   legend={[{ look: 'ring', label: 'Expected' }, { look: 'measureDot', label: 'First published' }]} />`
  */
-export default function DotRows({ rows, unit, ariaLabel, legend, signed = false, zero = false, reference, joined = false, dense = false, rowName = 'Name', endName, domain, bothEnds = false }: {
+export default function DotRows({ rows, unit, ariaLabel, legend, signed = false, zero = false, reference, joined = false, dense = false, rowName = 'Name', endName, domain, bothEnds = false, wide, sides }: {
   rows: readonly DotRow[]
   unit: InstrumentUnit
   ariaLabel: string
@@ -49,6 +49,10 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   domain?: readonly [number, number]
   /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
   bothEnds?: boolean
+  /** Rows that a wide screen opens on, for a long list. */
+  wide?: number
+  /** What it is to stand to the left and to the right of zero. */
+  sides?: readonly [string, string]
 }) {
   const values = rows.flatMap((row) => [...row.marks.map((mark) => mark.value), ...(row.span ? [row.span.low, row.span.high] : [])])
   const [low, high] = domain ?? domainOf([...values, ...(zero ? [0] : []), ...(reference ? [reference.value] : [])], 0.06)
@@ -58,7 +62,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   const exists = (r: number, c: number) => c === 0 && Boolean(rows[r]?.marks.length)
   const first = Math.max(0, rows.findIndex((row) => row.marks.length > 0))
   const { ref, place, stop, handlers, home } = useCells({ rows: rows.length, columns: 1, exists, rest: { r: first, c: 0 } })
-  const late = dense ? [] : lateRows(rows.length, { bothEnds })
+  const late = dense ? [] : lateRows(rows.length, { bothEnds, wide })
   const read = place ? rows[place.r] : null
   const ends = rows.some((row) => row.end)
   // The stop can point past a list that has since become shorter.
@@ -72,6 +76,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
       ]} />
       <div ref={ref} className={styles.frame} data-spread-path="" role="group" aria-label={ariaLabel} data-swipe-ignore="" {...handlers}>
         <ShowAll late={late} onFewer={home}>
+          {sides ? <div className={styles.row}><span className={styles.name} /><p className={styles.sides}><span>← {sides[0]}</span><span>{sides[1]} →</span></p>{ends ? <span className={styles.end} /> : null}</div> : null}
           <ol className={styles.list} data-spreads="" style={{ '--rows': rows.length } as CSSProperties}>
             {rows.map((row, r) => (
               <li key={row.key} className={styles.item} data-late={late[r]} data-after-gap={bothEnds && afterGap(late, r) ? '' : undefined}>
@@ -135,11 +140,11 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
         rows={() => rows.map((row) => ({
           key: row.key,
           cells: [
-            row.label,
+            [row.label, row.basis].filter(Boolean).join(', '),
             ...legend.map((item) => {
               if (item.look === 'band' && row.span) return `${written(row.span.low)} to ${written(row.span.high)}`
               const mark = row.marks.find((candidate) => candidate.look === item.look)
-              return mark ? written(mark.value) : <MissingValue key={item.label} variant="label" reason={row.missing ?? 'Not known'} />
+              return mark ? [written(mark.value), mark.basis].filter(Boolean).join(', ') : <MissingValue key={item.label} variant="label" reason={row.missing ?? 'Not known'} />
             }),
             ...(ends ? [row.end ?? ''] : []),
           ],
