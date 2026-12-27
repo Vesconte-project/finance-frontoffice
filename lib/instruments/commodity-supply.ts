@@ -30,7 +30,7 @@ export type Supply = {
   recounted?: readonly string[]
   usual: Usual | null
   /** The world without the area that holds the most, where that is a large part of all. */
-  without: { area: Area; share: number; /** By label. */ years: Readonly<Record<string, StocksOfUse>>; usual: Usual | null } | null
+  without: { area: Area; share: number; /** By label. */ years: Readonly<Record<string, StocksOfUse>>; usual: Usual | null; /** The first years of a way of counting that is new in this line and not in the world's. */ recounted?: readonly string[] } | null
   /** In the newest year of the world. Null where it has no figure of a country. */
   countries: { producers: Ranked; netExports: Ranked } | null
   credit: { words: string; links: readonly { label: string; href: string }[]; changedOn: string | null }
@@ -85,12 +85,12 @@ export function stocksOf(supply: Supply): { stats: { key: string; label: string;
     stats: [{ key: 'world', label: 'World', value: now.stocksOfUse, missing: now.noStocks, usual }, ...(without ? [{ key: 'without', label: other!, value: otherIn(now).stocksOfUse, missing: otherIn(now).noStocks, usual: without.usual }] : [])],
     columns: world.map((year) => ({
       key: year.label, label: year.label, ...apartAt(supply, year), values: [year.stocksOfUse], ...(year.stocksOfUse === null ? { missing: year.noStocks } : {}),
-      ...(year.state === 'past' ? {} : { open: year.state }), ...(without ? { line: otherIn(year).stocksOfUse, ...(otherIn(year).stocksOfUse === null ? { lineMissing: otherIn(year).noStocks } : {}) } : {}),
+      ...(year.state === 'past' ? {} : { open: year.state }), ...(without ? { line: otherIn(year).stocksOfUse, ...(otherIn(year).stocksOfUse === null ? { lineMissing: otherIn(year).noStocks } : {}), ...(without.recounted?.includes(year.label) ? { lineApart: RECOUNTED } : {}) } : {}),
     })),
     note: [
       ...(without ? [`${upper(without.area.said)} ${HOLDS[now.state]} ${formatInstrumentValue(without.share, PERCENT)} of the world’s stocks at the end of ${now.label}.`] : []),
       ...(years ? [`Usual is the middle of the ${years} years before.`] : []),
-      ...anewNote(supply),
+      ...anewNote(supply), ...(without?.recounted ? [recountedNote(without.recounted, other!, (label) => label)] : []),
       ...notOver([open.some(({ stocksOfUse }) => stocksOfUse !== null) && 'hollow columns', without !== null && open.some((year) => otherIn(year).stocksOfUse !== null) && 'the dashed end of the line']),
     ].join(' '),
   }

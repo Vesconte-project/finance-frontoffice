@@ -239,6 +239,26 @@ test('the years of a crop stand apart in the bars and in the lines, by the label
   assert.throws(() => read((body) => { body.breaks = ['1901-01-01'] }), AnswerError)
 })
 
+test('the world without its largest holder stops at a new way of counting of its own, and says those of the world once', () => {
+  const read = (change: (body: Json) => void = () => {}) => { const body = sent('commodity:qa-anew/supply'); change(body); return readSupply(body, 'commodity:qa-anew')! }
+  const supply = read(), at = supply.world.length - 9, { columns, note } = stocksOf(supply), other = supply.world[at].label
+  assert.deepEqual(supply.without!.recounted, [other])
+  assert.deepEqual(columns.flatMap(({ lineApart, apart }, place) => (lineApart ? [[place, lineApart, apart]] : [])), [[at, 'counted in another way', undefined]])
+  assert.match(note, new RegExp(`Counted in another way since 2022/23\\. World without .+: counted in another way since ${other}\\.`))
+  // What is only of that line parts nothing else.
+  assert.equal(balanceOf(supply).terms.filter(({ apart }) => apart).length, 1)
+  const same = read((body) => { body.withoutLargest.breaks = body.breaks }), none = read((body) => { delete body.withoutLargest.breaks })
+  for (const one of [same, none]) assert.deepEqual([one.without!.recounted, stocksOf(one).columns.some(({ lineApart }) => lineApart)], [undefined, false])
+  // A year without a figure of that line, and one that the world has not.
+  const missing = stocksOf(read((body) => { body.withoutLargest.years = body.withoutLargest.years.filter(({ period }: Json) => period !== body.withoutLargest.breaks[0]) })).columns[at]
+  assert.deepEqual([missing.line, missing.lineMissing, missing.lineApart], [null, 'Not known', 'counted in another way'])
+  assert.deepEqual(read((body) => { const period = body.withoutLargest.breaks[0]; for (const list of [body, body.withoutLargest]) for (const key of ['world', 'years']) list[key] &&= list[key].filter((one: Json) => one.period !== period) }).without!.recounted, [supply.world[at + 1].label])
+  // A break can leave the usual figure where it was.
+  const kept = read((body) => { body.withoutLargest.usual = { stocksOfUse: 20, years: 10 } })
+  assert.deepEqual([kept.without!.usual!.stocksOfUse, kept.without!.recounted], [20, [other]])
+  assert.throws(() => read((body) => { body.withoutLargest.breaks = ['1901-01-01'] }), AnswerError)
+})
+
 test('lending standards without a place have no usual range, and keep their line', () => {
   const body = bodyOf(instrumentLendingFixture, 'credit:qa-lending/study', 'line=lending_standards')
   Object.assign(body.standards[1], { place: null, highest: null, lowest: null })

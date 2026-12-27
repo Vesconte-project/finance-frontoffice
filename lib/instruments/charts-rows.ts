@@ -57,6 +57,8 @@ export type ColumnItem = {
   line?: number | null
   /** Why the line has none here, 1–3 words. */
   lineMissing?: string
+  /** The line is not of the same thing as before it here, in words, where the columns are: it alone stops at a dashed line. */
+  lineApart?: string
   /** Still running, or an estimate: drawn hollow, with its word in the reading. */
   open?: string
   /** A second value on the same scale, drawn as a line across the column. */
