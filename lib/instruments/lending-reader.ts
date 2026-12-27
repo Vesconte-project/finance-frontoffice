@@ -1,5 +1,5 @@
 import 'server-only'
-import { count, day, each, flag, headOf, holesOf, inPeriods, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words } from './contract'
+import { breaksOf, count, day, each, flag, headOf, holesOf, inPeriods, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words } from './contract'
 import { FIRMS, type Balance, type Borrowers, type Lending } from './lending'
 import type { InstrumentDate } from './view'
 
@@ -27,15 +27,15 @@ export function readLending(payload: unknown, id: string): Lending | null {
     const line = inPeriods(points(series[index].points, `${at}.points`), QUARTER, `${at}.points`), newest = { date: quarter(one.date, `${where}.date`), value: number(one.value, `${where}.value`) }, last = line[line.length - 1]
     const balance = oneOf<Balance>('tightened', 'eased', 'as_many')(one.balance, `${where}.balance`)
     if (last.date !== newest.date || last.value !== newest.value || !SIDE[balance](newest.value)) refuse(where)
-    const place = object(one.place, `${where}.place`), stretches = each((item, spot) => {
+    const place = orNull(object)(one.place, `${where}.place`), stretches = each((item, spot) => {
       const stretch = object(item, spot), from = quarter(stretch.from, `${spot}.from`), to = quarter(stretch.to, `${spot}.to`)
       count(stretch.quarters, `${spot}.quarters`)
       return from <= to ? { from, to, ended: flag(stretch.ended, `${spot}.ended`) } : refuse(spot)
     })(one.tightened, `${where}.tightened`), going = stretches.find(({ ended }) => !ended)
     return [{
-      key, label: FIRMS[key], points: line, newest, balance, gaps: holesOf(series[index].holes, `${at}.holes`, QUARTER).map((gap) => ({ ...gap, series: key })),
-      usual: orNull((value, spot) => { const usual = object(value, spot); return { low: number(usual.low, `${spot}.low`), high: number(usual.high, `${spot}.high`) } })(place.usual, `${where}.place.usual`),
-      years: Math.max(1, Math.round(number(place.years, `${where}.place.years`))), stretches: stretches.map(({ from, to }) => ({ from, to })), since: going && going.from < newest.date ? going.from : null,
+      key, label: FIRMS[key], points: line, ...breaksOf(series[index], at, QUARTER), newest, balance, gaps: holesOf(series[index].holes, `${at}.holes`, QUARTER).map((gap) => ({ ...gap, series: key })),
+      usual: orNull((value, spot) => { const usual = object(value, spot); return { low: number(usual.low, `${spot}.low`), high: number(usual.high, `${spot}.high`) } })(place?.usual ?? null, `${where}.place.usual`),
+      years: place ? Math.max(1, Math.round(number(place.years, `${where}.place.years`))) : 0, stretches: stretches.map(({ from, to }) => ({ from, to })), since: going && going.from < newest.date ? going.from : null,
     }]
   })
   const ranges = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), from: quarter(range.from, `${where}.from`), changes: [] } })(raw.ranges, 'ranges')

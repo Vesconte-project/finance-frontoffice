@@ -4,6 +4,7 @@ import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './v
 import { ready, type Answer } from './answer'
 import { formatInstrumentDate, listed } from './format'
 import type { InstrumentKind } from './kinds'
+import type { OnlyRecounted } from './recounted'
 
 /**
  * How the backend's answers on an instrument are read, field by field, and the parts that several of them
@@ -109,6 +110,19 @@ export const holesOf = (value: unknown, where: string, every: Every = 'day', rea
   return from <= to ? { from, to, reason } : refuse(at)
 })(value, where)
 
+/** The first periods of another way of counting, for a line or a reading that has some (`recounted.ts`). An answer without any does not say the word. */
+export function breaksOf(one: Raw, where: string, every: Every = 'day'): { breaks?: InstrumentDate[] } {
+  const breaks = (maybe(each(day))(one.breaks, `${where}.breaks`) ?? []).map((date) => periodOf(date, every, `${where}.breaks`))
+  if (breaks.some((date, at) => at > 0 && date <= breaks[at - 1])) refuse(`${where}.breaks`)
+  return breaks.length ? { breaks } : {}
+}
+
+/** For a line of `/study` without any figure because each would be of two ways of counting. Null when that is not why. */
+export function onlyRecounted(raw: Raw, every: Every = 'day'): OnlyRecounted | null {
+  const { breaks } = breaksOf(raw, 'answer', every)
+  return breaks && each(object)(raw.series, 'series').length === 0 ? { recounted: breaks } : null
+}
+
 /** A range's length, after the change over it. */
 export const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const
 export const unitOf = (value: unknown, where: string): InstrumentUnit | null => {
@@ -134,13 +148,14 @@ export function rhythmOf(one: Raw, key: string, where: string, kind: string): Ex
   return null
 }
 
-/** One reading of `/study`: its history, and where its last value stands. `of` is the day of that value, `years` how far back its usual range goes. */
+/** One reading of `/study`: its history, and where its last value stands. `of` is the day of that value, `years` how far back its usual range goes. It stands nowhere when a new way of counting began within those years. */
 export function readingOf(one: Raw, where: string): Pick<StudyMeasure, 'points' | 'place' | 'usual'> & { draw: 'line' | 'steps'; of: string; years: number } {
-  const place = object(one.place, `${where}.place`), usual = orNull(object)(place.usual, `${where}.place.usual`)
+  const draw = oneOf('line', 'steps')(one.draw, `${where}.draw`), held = points(one.points, `${where}.points`), place = orNull(object)(one.place, `${where}.place`)
+  if (!place) return { draw, of: held[held.length - 1].date, years: 0, points: held }
+  const usual = orNull(object)(place.usual, `${where}.place.usual`)
   const range = usual ? { low: number(usual.low, `${where}.place.usual.low`), high: number(usual.high, `${where}.place.usual.high`) } : null
   return {
-    draw: oneOf('line', 'steps')(one.draw, `${where}.draw`), of: day(place.date, `${where}.place.date`), years: Math.max(1, Math.round(number(place.years, `${where}.place.years`))),
-    points: points(one.points, `${where}.points`),
+    draw, points: held, of: day(place.date, `${where}.place.date`), years: Math.max(1, Math.round(number(place.years, `${where}.place.years`))),
     place: { low: number(place.low, `${where}.place.low`), high: number(place.high, `${where}.place.high`), ...(range ? { usual: [range.low, range.high] as const } : {}) }, ...(range ? { usual: range } : {}),
   }
 }

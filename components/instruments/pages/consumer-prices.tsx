@@ -3,9 +3,10 @@
 import { useState, type ReactNode } from 'react'
 import SeriesChart from '@/components/charts/SeriesChart'
 import SharedPlot from '@/components/charts/SharedPlot'
+import NoneRecounted from '@/components/instruments/NoneRecounted'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import LateBlock, { type Coming } from '@/components/instruments/LateBlock'
-import { goodsWords, marketName, marketNote, partNote, shopsName, type ConsumerPrices, type InflationPart } from '@/lib/instruments/consumer-prices'
+import { goodsWords, marketName, marketNote, partNote, shopsName, type ConsumerPrices, type InflationPart, type NoFigures } from '@/lib/instruments/consumer-prices'
 import type { InstrumentDate, SeriesRange } from '@/lib/instruments/view'
 import styles from './StudyLines.module.css'
 
@@ -18,7 +19,8 @@ const opensOn = (ranges: readonly SeriesRange[]) => (ranges.find(({ key }) => ke
 /** What the goods added, over the inflation of the same months: the two are often a hundred times apart, so each has its own scale. */
 function Parts({ name, came: part }: { name: string; came: InflationPart }) {
   const { part: own, inflation, ranges, gaps, month, goods } = part, [range, setRange] = useState(opensOn(ranges)), [cursor, setCursor] = useState<InstrumentDate | null>(null)
-  const dates = { from: own.points[0].date, to: month }, together = { range, cursor, onCursor: setCursor, dates }
+  // A line can end because it is counted in another way since: the charts go on to there.
+  const until = [own, ...(inflation ? [inflation.series] : [])].flatMap(({ breaks }) => breaks ?? []).reduce((late, date) => (date > late ? date : late), month), dates = { from: own.points[0].date, to: until }, together = { range, cursor, onCursor: setCursor, dates }
   const of = (key: string) => gaps.filter(({ series }) => series === key)
   return (
     <InstrumentPanel meta={goodsWords(goods)} note={partNote(part)}>
@@ -53,9 +55,9 @@ const PART: InflationPart = { ...NOTHING, month: LAST, part: { key: 'own', label
 const PRICES: ConsumerPrices = { ...NOTHING, series: [{ key: 'shops', label: shopsName(GOODS), points: LINE }, { key: 'market', label: marketName('The price of goods of a long name, somewhere, by the average of the month'), points: LINE }], market: { title: 'A price', basis: 'front_contract', currency: 'USD', countedIn: 'EUR', missing: null } }
 
 type Block<T> = { name: string; came: Coming<T>; waiting: ReactNode }
-export const InflationPartBlock = ({ name, came, waiting }: Block<InflationPart>) => (
-  <LateBlock came={came} room={<Parts name="nothing" came={PART} />} waiting={waiting}>{(data) => <Parts name={name} came={data} />}</LateBlock>
+export const InflationPartBlock = ({ name, came, waiting }: Block<InflationPart | NoFigures>) => (
+  <LateBlock came={came} room={<Parts name="nothing" came={PART} />} waiting={waiting}>{(data) => ('recounted' in data ? <NoneRecounted subject="Contribution to inflation" recounted={data.recounted} /> : <Parts name={name} came={data} />)}</LateBlock>
 )
-export const ConsumerPricesBlock = ({ title, name, came, waiting }: Block<ConsumerPrices> & { title: string }) => (
-  <LateBlock came={came} room={<Prices title={title} name="nothing" came={PRICES} />} waiting={waiting}>{(data) => <Prices title={title} name={name} came={data} />}</LateBlock>
+export const ConsumerPricesBlock = ({ title, name, came, waiting }: Block<ConsumerPrices | NoFigures> & { title: string }) => (
+  <LateBlock came={came} room={<Prices title={title} name="nothing" came={PRICES} />} waiting={waiting}>{(data) => ('recounted' in data ? <NoneRecounted title={title} subject={title} recounted={data.recounted} /> : <Prices title={title} name={name} came={data} />)}</LateBlock>
 )

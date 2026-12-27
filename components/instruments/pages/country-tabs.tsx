@@ -8,6 +8,7 @@ import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import NoneRecounted from '@/components/instruments/NoneRecounted'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
@@ -33,11 +34,12 @@ export function StudyChapter({ name, page, study, title, latest, none }: Omit<At
   if (none) return around(title, <NoFigure name={name} page={page} some={false} />)
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight={STUDY_ROOM} around={(inside) => around(title, inside, card(null))}>
-      {({ view, figure, lines, title: label, value, counts, note }) => {
+      {({ view, figure, lines, title: label, value, counts, note, recounted }) => {
         const readings = lines.length ? card(figure) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
           ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />
+          : recounted ? around(label, <NoneRecounted subject={label} recounted={recounted} room={STUDY_ROOM} />, readings)
           : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} room={STUDY_ROOM} />, readings)
       }}
     </Answered>

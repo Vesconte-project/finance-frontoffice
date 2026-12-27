@@ -18,7 +18,7 @@ function Standards({ sizes, ranges }: Lending) {
     <InstrumentPanel title={TITLE} meta={COUNTED}>
       <SeriesChart
         ariaLabel={`${COUNTED}, by quarter`} unit={SHARE} headline="none" fill="none" ranges={ranges} reference={{ value: 0, label: EVEN }} sides={[HARDER, EASIER]}
-        series={sizes.map(({ key, label, points }) => ({ key, label, points }))} spans={stretchesOf(sizes)} gaps={sizes.flatMap(({ gaps }) => gaps)}
+        series={sizes.map(({ key, label, points, breaks }) => ({ key, label, points, breaks }))} spans={stretchesOf(sizes)} gaps={sizes.flatMap(({ gaps }) => gaps)}
       />
       <div className={styles.newest}>
         <DotRows

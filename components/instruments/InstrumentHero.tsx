@@ -4,13 +4,15 @@ import Link from 'next/link'
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartHeadline from '@/components/charts/ChartHeadline'
+import { RecountNotes } from '@/components/charts/Recounted'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import { inForce, LowerPane, MainPane, useStudyReading, written } from '@/components/instruments/StudyPanes'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
-import { evened, gapsOf, heldFrom, heldStops, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
+import { RECOUNTED, recountedNote } from '@/lib/instruments/recounted'
+import { evened, gapsOf, heldFrom, heldStops, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentChange } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -62,16 +64,17 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key)) : evened(timed(item.points, from))))
-    const gaps = gapsOf(view.gaps ?? [], series[0].key), stops = series[0].draw === 'steps' ? heldStops(lines[0], gaps) : stopsOf([lines[0]], gaps, from)
-    return { from, to: stops[stops.length - 1].time, lines, stops }
+    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key), recountsOf(item)) : evened(timed(item.points, from), recountsOf(item))))
+    const gaps = gapsOf(view.gaps ?? [], series[0].key), own = recountsOf(series[0], lines[0]), stops = series[0].draw === 'steps' ? heldStops(lines[0], gaps, own) : stopsOf([lines[0]], gaps, from, own), to = stops[stops.length - 1].time
+    return { from, to, lines, stops, recounts: series.map((item, line) => recountsOf(item, lines[line]).filter(({ time }) => time <= to)) }
   }, [view, range])
-  const { from, to, lines, stops } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
+  const { from, to, lines, stops, recounts } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
   const marks = useMemo(() => (view.marks ?? []).map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [view, from, to])
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
-  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = inForce(lines[line], at.time, item.draw === 'steps', gapsOf(view.gaps ?? [], item.key)); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
+  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = inForce(lines[line], at.time, item.draw === 'steps', gapsOf(view.gaps ?? [], item.key), recounts[line]); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}${recounts[line].some(({ time }) => time === at.time) ? `, ${RECOUNTED}` : ''}`] : [] }).join(', ')}`
 
-  const led = level || over, change = range.changes[0] ?? null, head = headlineOf({ headline: led ? 'level' : 'return', series: view.series, range, unit: view.unit })
+  // A range that goes over a new way of counting has no change: its value stands then, never that of a shorter one.
+  const led = level || over, change = range.changes[0] ?? null, head = headlineOf({ headline: led || !change ? 'level' : 'return', series: view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
   return (
     <ResearchChapter
@@ -80,7 +83,8 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       lead={view.series.length > 1
         ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
         : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{context ? <span className={styles.moved}>{context}</span> : null}{about ? <span className={styles.about}>{about}</span> : null}</>} />
-        : change ? <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, context].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} /> : null}
+        : !change ? head && <LeadStat value={head.rows[0].level} context={<>{[head.date && formatInstrumentDate(head.date), context].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
+        : <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, context].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings" meta={counted}>
           <ul className={styles.readings} aria-label="Key readings">
@@ -95,6 +99,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
             ))}
           </ul>
           {view.measures.map(({ key, label: of, doubt }) => (doubt ? <p key={key} className={styles.doubt}>{of}: {doubt}</p> : null))}
+          {view.measures.map(({ key, label: of, place, breaks }) => (!place && breaks ? <p key={key} className={styles.doubt}>{recountedNote(breaks, of)}</p> : null))}
           {view.usualLabel ? <p className={styles.key}><i aria-hidden="true" />{view.usualLabel}</p> : null}
           {more}
         </ChapterCard>
@@ -103,7 +108,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       <div ref={root} className={styles.root} data-instrument-hero="">
         <div className={styles.main} data-alone={!measure || undefined} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? rest} aria-valuetext={`${spoken(reading ?? stops[rest])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
           <ChartContainer className={styles.canvas} loadingText="">
-            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (!led && (head?.rows[0]?.level ?? null) !== null)} dated={!measure} {...panes} />}
+            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (!led && change !== null && (head?.rows[0]?.level ?? null) !== null)} dated={!measure} {...panes} />}
           </ChartContainer>
         </div>
         {measure ? (
@@ -116,6 +121,10 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
             </div>
           </>
         ) : null}
+        <RecountNotes lines={[
+          ...view.series.map(({ key, label: of }, line) => ({ key, of: view.series.length > 1 ? of : undefined, from: recounts[line].map(({ date }) => date) })),
+          ...(measure ? [{ key: measure.key, of: measure.label, from: recountsOf(measure).filter(({ time }) => time > from && time <= to).map(({ date }) => date) }] : []),
+        ]} />
         <div className={styles.foot}>
           <p className={styles.next}>
             {marks.length ? <span><i aria-hidden="true" />Events</span> : null}
@@ -140,6 +149,7 @@ function moved(subject: string | undefined, { value, unit, decimals, period }: I
 
 /** Where today's value stands: the whole reach as a line, the usual range on it, today as a dot. */
 function Place({ measure: { place, points, unit } }: { measure: StudyMeasure }) {
+  if (!place) return <span className={styles.place} data-nowhere=""><span className="sr-only">: </span></span>
   const now = points[points.length - 1].value, at = (value: number) => Math.max(0, Math.min(100, ((value - place.low) / (place.high - place.low || 1)) * 100))
   const [low, high] = place.usual ?? [], known = low !== undefined && high !== undefined
   return (

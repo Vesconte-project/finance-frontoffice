@@ -19,6 +19,7 @@ import type { Answer } from '@/lib/instruments/answer'
 import type { CurrencyChanges, CurrencyRelated, CurrencyShares as Shares, CurrencyStudy, CurrencyUsers, NoFigure, ShareMarket } from '@/lib/instruments/currencies'
 import { formatInstrumentDate, listed } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
+import { RECOUNTED_ALONE } from '@/lib/instruments/recounted'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Currency.module.css'
 
@@ -80,9 +81,9 @@ export function LevelsBlock({ name, page, first, study }: At & { study: Promise<
   const title = 'Days at each rate'
   return (
     <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
-      {({ levels, missing }) => (
+      {({ levels, missing, chapter }) => (
         <InstrumentPanel title={title} meta={levels?.of}>
-          {levels ? <DensityStrips ariaLabel={title} unit={levels.unit} value={levels.value} valueLabel={formatInstrumentDate(levels.date)} rows={levels.rows} /> : <MissingValue variant="label" subject={title} reason={WHY[missing ?? 'no_rate']} />}
+          {levels && !levels.rows.length && chapter?.view.series[0].breaks ? <MissingValue variant="label" subject={title} reason={RECOUNTED_ALONE} /> : levels ? <DensityStrips ariaLabel={title} unit={levels.unit} value={levels.value} valueLabel={formatInstrumentDate(levels.date)} rows={levels.rows} /> : <MissingValue variant="label" subject={title} reason={WHY[missing ?? 'no_rate']} />}
         </InstrumentPanel>
       )}
     </Answered>

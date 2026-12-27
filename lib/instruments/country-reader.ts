@@ -1,5 +1,5 @@
 import 'server-only'
-import { day, each, headOf, holesOf, inPeriods, maybe, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, periodOf, points, refuse, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
+import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, NOT_PUBLISHED, number, object, oneOf, onlyRecounted, orNull, PERIOD, periodOf, points, refuse, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
 import { readCountryMarket } from './country-market-reader'
 import { FIGURES, FIGURE_KEYS, figuresOf, isFigure, SECTORS, type CountriesPair, type CountriesTable, type CountryLatest, type CountryLink, type CountryLinks, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import type { CountryRow } from './country'
@@ -64,8 +64,9 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   if (opens) return { name, lines: known, figure: null, title: 'Economy', line: [opens.follows?.name, opens.basis].filter(Boolean).join(', ') || INSTRUMENT_KINDS.country.label, counts: '', note: null, value: opens.value, change: opens.change, view: null, sources: [], opens }
   const asked = maybe(oneOf(...FIGURE_KEYS))(raw.line, 'line'), drawn = each(object)(raw.series, 'series')
   if (!drawn.length) {
-    oneOf('no_source')(raw.missing, 'missing')
-    return { name, lines: known, figure: asked, title: asked ? titleOf(asked) : 'Economy', line: INSTRUMENT_KINDS.country.label, counts: '', note: null, value: null, change: null, view: null, sources: [], opens: null }
+    const only = asked && onlyRecounted(raw, everyOf(raw, 'answer'))
+    if (!only) oneOf('no_source')(raw.missing, 'missing')
+    return { name, lines: known, figure: asked, title: asked ? titleOf(asked) : 'Economy', line: INSTRUMENT_KINDS.country.label, counts: '', note: null, value: null, change: null, view: null, sources: [], opens: null, ...only }
   }
   if (!asked || drawn.length > 1) return refuse('series')
   const [one] = drawn, said = object(raw.value, 'value'), every = everyOf(raw, 'answer'), rate = asked === 'policy_rate', unit = unitIn(asked, raw.unit, 'unit')
@@ -91,7 +92,7 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
     name, lines: known, figure: asked, title: titleOf(asked), line: FIGURES[asked].brief ?? counts, counts, note: asked === 'ten_year_yield' && countedTwice(raw) ? BONDS_PAGE : null,
     value: { value: number(said.value, 'value.value'), unit, lead: FIGURES[asked].label, dateLabel: rate ? 'As of' : 'Latest', date: periodOf(day(said.date, 'value.date'), every, 'value.date') },
     change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `on ${formatInstrumentDate(to)}` : `since ${written(from, where)}`))))(raw.change, 'change'),
-    view: { series: [{ key, label: FIGURES[asked].label, points: list, ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }], unit, ranges, measures: [], gaps },
+    view: { series: [{ key, label: FIGURES[asked].label, points: list, ...breaksOf(one, 'series[0]', every), ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }], unit, ranges, measures: [], gaps },
     sources: sourcesIn(raw.sources, NAMES), opens: null,
   }
 }
@@ -99,7 +100,7 @@ const titleOf = (figure: FigureKey) => FIGURES[figure].title ?? FIGURES[figure].
 
 /* ---------- /values ---------- */
 
-type Row = { country: string; figure: FigureKey; every: Every; unit: InstrumentUnit; values: readonly (number | null)[]; newest: { of: InstrumentDate; value: number } | null; counts: string }
+type Row = { country: string; figure: FigureKey; every: Every; unit: InstrumentUnit; values: readonly (number | null)[]; newest: { of: InstrumentDate; value: number } | null; breaks?: readonly InstrumentDate[]; counts: string }
 type Values = { dates: readonly string[]; names: ReadonlyMap<string, string>; rows: readonly Row[]; raw: Raw }
 
 function valuesOf(payload: unknown): Values {
@@ -112,7 +113,7 @@ function valuesOf(payload: unknown): Values {
     if (typeof one.basis === 'string' && !Object.hasOwn(BASIS, one.basis)) { console.error('[country]', `A way of counting without words here is left out: ${country} ${figure} ${one.basis}`); return [] }
     return [{
       country, figure, every, values, unit: unitIn(figure, one.unit, `${where}.unit`), counts: countsOf(figure, one, where),
-      newest: orNull((sent, at) => { const read = object(sent, at); return { of: periodOf(day(read.date, `${at}.date`), every, `${at}.date`), value: number(read.value, `${at}.value`) } })(one.newest, `${where}.newest`),
+      newest: orNull((sent, at) => { const read = object(sent, at); return { of: periodOf(day(read.date, `${at}.date`), every, `${at}.date`), value: number(read.value, `${at}.value`) } })(one.newest, `${where}.newest`), ...breaksOf(one, where, every),
     }]
   })(raw.rows, 'rows').flat()
   return { dates, names, rows, raw }
@@ -131,10 +132,10 @@ export function readCountryLatest(payload: unknown): CountryLatest {
 /** What manufacturing and services are of the output, year by year. Null for a country with neither. */
 export function readCountrySectors(payload: unknown): CountrySectors | null {
   const { rows, dates, raw } = valuesOf(payload), years = yearsOf(dates), gaps: SeriesGap[] = []
-  const series = SECTORS.flatMap((figure) => rows.filter((row) => row.figure === figure).flatMap(({ values }) => {
+  const series = SECTORS.flatMap((figure) => rows.filter((row) => row.figure === figure).flatMap(({ values, breaks }) => {
     const list = values.flatMap((value, at) => (value === null ? [] : [{ date: years[at], value }])), from = years.indexOf(list[0]?.date), to = years.indexOf(list[list.length - 1]?.date)
     for (let at = from; at < to; at += 1) if (values[at] === null && values[at - 1] !== null) { const end = values.findIndex((value, index) => index > at && value !== null) - 1; gaps.push({ from: years[at], to: years[end], reason: NOT_PUBLISHED, series: figure }) }
-    return list.length ? [{ key: figure, label: FIGURES[figure].label, points: list }] : []
+    return list.length ? [{ key: figure, label: FIGURES[figure].label, points: list, ...(breaks ? { breaks } : {}) }] : []
   }))
   return series.length ? { series, gaps, sources: sourcesIn(raw.sources, NAMES) } : null
 }
@@ -174,6 +175,7 @@ export function readCountriesTable(payload: unknown, set: RealSet, listed: reado
         values: Object.fromEntries(shown.map((figure) => [figure, found(figure)?.newest?.value ?? null])),
         dates: Object.fromEntries(own.flatMap((row) => (row.newest && columnOf(row, row.newest.of) !== heads[row.figure] ? [[row.figure, row.newest.of]] : []))),
         history: Object.fromEntries(shown.map((figure) => [figure, found(figure)?.values.slice(0, lengths[figure]) ?? blank(figure)])),
+        ...(own.some(({ breaks }) => breaks) ? { recounted: Object.fromEntries(own.flatMap(({ figure, breaks }) => (breaks ? [[figure, breaks]] : []))) } : {}),
       }
     }),
   }
@@ -209,7 +211,9 @@ export function readCountriesPair(payload: unknown, x: FigureKey, y: FigureKey):
   const items = [...names].map(([id, name]) => {
     const own = [x, y].map((figure) => rows.find((row) => row.country === id && row.figure === figure)), [across, up] = own.map((row) => row?.values), head = { key: slugOf(id), name, href: instrumentHref('country', slugOf(id)) }
     const both = years.flatMap((date, at) => { const one = across?.[at] ?? null, other = up?.[at] ?? null; return one === null || other === null ? [] : [{ date, x: one, y: other }] }), now = both[both.length - 1]
-    return now ? { ...head, ...now, trail: both.slice(0, -1).filter(({ date }) => Number(now.date) - Number(date) <= TRAIL) } : { ...head, x: null, y: null, missing: lacked([x, y].filter((_, at) => !own[at]?.newest)) }
+    // The way to a dot is of figures counted as its own are.
+    const since = own.flatMap((row) => row?.breaks ?? []).map((date) => date.slice(0, 4)).filter((year) => now && year <= now.date).sort().at(-1) ?? ''
+    return now ? { ...head, ...now, trail: both.slice(0, -1).filter(({ date }) => Number(now.date) - Number(date) <= TRAIL && date >= since) } : { ...head, x: null, y: null, missing: lacked([x, y].filter((_, at) => !own[at]?.newest)) }
   })
   const placed = items.filter((item): item is typeof item & { x: number; y: number } => item.x !== null)
   if (!placed.length) return null

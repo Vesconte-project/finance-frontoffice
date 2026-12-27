@@ -1,6 +1,6 @@
 import 'server-only'
-import { marketName, shopsName, type ConsumerPrices, type Goods, type InflationPart } from './consumer-prices'
-import { day, each, flag, headOf, holesOf, maybe, month, monthly, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Raw } from './contract'
+import { marketName, shopsName, type ConsumerPrices, type Goods, type InflationPart, type NoFigures } from './consumer-prices'
+import { breaksOf, day, each, flag, headOf, holesOf, maybe, month, monthly, number, object, oneOf, onlyRecounted, orNull, periodOf, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { missingIn } from './market-reader'
 import type { InstrumentSeries, InstrumentUnit, SeriesGap, SeriesRange } from './view'
 
@@ -13,11 +13,11 @@ function goodsOf(value: unknown): Goods {
   return { name: words(raw.name, 'goods.name'), weight: weight && { year: periodOf(day(weight.date, 'goods.weight.date'), 'year', 'goods.weight.date'), value: number(weight.value, 'goods.weight.value') } }
 }
 /** The lines by month, each with the months it has no figure of. */
-function linesOf(raw: Raw): { key: string; points: InstrumentSeries['points']; gaps: SeriesGap[] }[] {
+function linesOf(raw: Raw): (Pick<InstrumentSeries, 'key' | 'points' | 'breaks'> & { gaps: SeriesGap[] })[] {
   oneOf('month')(raw.every, 'every')
   return each((item, at) => {
     const one = object(item, at), key = words(one.key, `${at}.key`)
-    return { key, points: monthly(points(one.points, `${at}.points`)), gaps: holesOf(one.holes, `${at}.holes`, 'month').map((gap) => ({ ...gap, series: key })) }
+    return { key, points: monthly(points(one.points, `${at}.points`)), ...breaksOf(one, at, 'month'), gaps: holesOf(one.holes, `${at}.holes`, 'month').map((gap) => ({ ...gap, series: key })) }
   })(raw.series, 'series')
 }
 /** What a range moved is a difference of two rates, which reads as a change of price: only its first month is taken. */
@@ -30,30 +30,37 @@ function monthOf(raw: Raw, unit: 'points' | 'percent', says: string, own: Instru
   return month(said.date, 'value.date') === last.date && said.value === last.value ? last.date : refuse('value')
 }
 
+/** Of a line, its points and where they are counted anew. */
+const drawnOf = ({ points, breaks }: Pick<InstrumentSeries, 'points' | 'breaks'>) => ({ points, ...(breaks ? { breaks } : {}) })
+
 /** Null for a commodity without such a group. */
-export function readInflationPart(payload: unknown, id: string): InflationPart | null {
+export function readInflationPart(payload: unknown, id: string): InflationPart | NoFigures | null {
   const { raw } = headOf(payload, id, 'commodity')
   if (missingIn(raw)) return null
+  const only = onlyRecounted(raw, 'month')
+  if (only) return { ...only, sources: sourcesIn(raw.sources ?? [], FIGURES) }
   const goods = goodsOf(raw.goods), lines = linesOf(raw), sent = maybe(object)(raw.inflation, 'inflation'), [own, other] = lines
   if (own?.key !== id || lines.length !== (sent ? 2 : 1)) refuse('series')
   const at = monthOf(raw, 'points', 'inflation_part', own.points), rounded: InstrumentUnit = { kind: 'points', about: true }
   const inflation = sent && ((): InflationPart['inflation'] => {
     const of = object(sent.instrument, 'inflation.instrument'), newest = orNull(object)(sent.newest, 'inflation.newest'), last = other.points[other.points.length - 1]
     if (of.id !== other.key || (newest && (month(newest.date, 'inflation.newest.date') !== at || last.date !== at || newest.value !== last.value))) refuse('inflation')
-    return { series: { key: other.key, label: words(of.name, 'inflation.instrument.name'), points: other.points }, known: newest !== null, early: newest !== null && flag(newest.early, 'inflation.newest.early') }
+    return { series: { key: other.key, label: words(of.name, 'inflation.instrument.name'), ...drawnOf(other) }, known: newest !== null, early: newest !== null && flag(newest.early, 'inflation.newest.early') }
   })()
-  return { goods, month: at, part: { key: id, label: 'Contribution', points: own.points, unit: rounded }, inflation, ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES) }
+  return { goods, month: at, part: { key: id, label: 'Contribution', ...drawnOf(own), unit: rounded }, inflation, ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES) }
 }
 
-export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices | null {
+export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices | NoFigures | null {
   const { raw } = headOf(payload, id, 'commodity')
   if (missingIn(raw)) return null
+  const only = onlyRecounted(raw, 'month')
+  if (only) return { ...only, sources: sourcesIn(raw.sources ?? [], FIGURES) }
   const goods = goodsOf(raw.goods), lines = linesOf(raw), sent = object(raw.market, 'market'), [shops, traded] = lines
   const title = orNull(words)(sent.title, 'market.title'), missing = orNull(oneOf('no_price', 'no_rate'))(sent.missing, 'market.missing')
   if (shops?.key !== id || lines.length !== (missing ? 1 : 2) || (traded && (traded.key !== 'market' || title === null))) refuse('series')
   monthOf(raw, 'percent', 'consumer_prices_12m', shops.points)
   return {
-    goods, series: [{ key: id, label: shopsName(goods), points: shops.points }, ...(traded ? [{ key: traded.key, label: marketName(title!), points: traded.points }] : [])],
+    goods, series: [{ key: id, label: shopsName(goods), ...drawnOf(shops) }, ...(traded ? [{ key: traded.key, label: marketName(title!), ...drawnOf(traded) }] : [])],
     market: { title, basis: orNull(oneOf('month_average', 'front_contract'))(sent.basis, 'market.basis'), currency: orNull(words)(sent.currency, 'market.currency'), countedIn: words(sent.countedIn, 'market.countedIn'), missing },
     ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES),
   }

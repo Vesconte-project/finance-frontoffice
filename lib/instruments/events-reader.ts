@@ -103,10 +103,10 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
   // A change and the meeting that decided it are one piece of news, on the day it was decided.
   const rows = sent.flatMap(({ date, bank, change, row }): EventRow[] => (!change ? [row()] : decided.has(`${date} ${bank}`) ? [] : [{ ...row(), since: row().since || meetings.length > 0 }]))
   const of = ours((item, where): EventsOf => {
-    const one = object(item, where), head = orNull(headIn)(one.instrument, `${where}.instrument`)
+    const one = object(item, where), head = orNull(headIn)(one.instrument, `${where}.instrument`), left = each(words)(one.leavesOut, `${where}.leavesOut`)
     return {
       kind: ofKind(one.kind, `${where}.kind`), name: head?.name ?? null, called: head && (head.kind === 'central-bank' ? bankCalled(head.name) : head.name), from: orNull(day)(one.datesFrom, `${where}.datesFrom`), missing: orNull(gap)(one.missing, `${where}.missing`),
-      silence: each(words)(one.leavesOut, `${where}.leavesOut`).includes('changes_in_a_silence'),
+      silence: left.includes('changes_in_a_silence'), recounted: left.includes('changes_over_a_break'),
     }
   })(raw.of, 'of')
   return { rows, of, meetings, changes, rate: followed.get(id) ?? null, more: flag(raw.more, 'more'), on, sources: sourcesIn(raw.sources, FIGURE) }

@@ -1,6 +1,6 @@
 import { formatInstrumentDate } from './format'
 import type { IndicatorSources } from './indicator'
-import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint, SeriesRange, SeriesSpan } from './view'
+import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint, SeriesRange, SeriesSpan } from './view'
 
 /**
  * Whether banks made loans to companies harder or easier to get, by the quarter of the survey that asked them (`/study?line=lending_standards`):
@@ -15,6 +15,7 @@ export type Borrowers = {
   /** "Small firms". */
   label: string
   points: readonly SeriesPoint[]
+  breaks?: InstrumentSeries['breaks']
   gaps: readonly SeriesGap[]
   /** Its last quarter: one size can come later than the other. */
   newest: { date: InstrumentDate; value: number }

@@ -1,6 +1,7 @@
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import type { IndicatorSources } from './indicator'
 import { moneyWords } from './money-words'
+import type { OnlyRecounted } from './recounted'
 import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesRange } from './view'
 
 /**
@@ -30,6 +31,9 @@ export type Market = {
   missing: 'no_price' | 'no_rate' | null
 }
 export type ConsumerPrices = Study & { /** The shops, then the market where it is drawn. */ series: readonly InstrumentSeries[]; market: Market }
+
+/** Every figure would be of two ways of counting: there is none to draw. */
+export type NoFigures = OnlyRecounted & Pick<Study, 'sources'>
 
 /** "Coffee and coffee substitutes: 4.31 of every 1,000 euros that the index counts, 2026". A weight is of its own year. */
 export const goodsWords = ({ name, weight }: Goods) => (weight ? `${name}: ${formatInstrumentValue(weight.value, { kind: 'index', decimals: 2 })} of every 1,000 euros that the index counts, ${weight.year}` : name)

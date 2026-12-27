@@ -8,6 +8,7 @@ import type { IndicatorSources } from './indicator'
 import type { Dividends, WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesGap } from './view'
+import type { OnlyRecounted } from './recounted'
 import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
 
@@ -53,7 +54,7 @@ export const SECTORS: readonly FigureKey[] = ['services', 'manufacturing']
 /** "Figure": what the first chapter of a country is about. Every figure, until the country has said which are its own. */
 export const figureChoice = (lines: readonly FigureKey[] = FIGURE_KEYS): ViewChoice => ({ param: 'figure', label: 'Figure', options: FIGURE_KEYS.filter((key) => lines.includes(key)).map((key) => ({ value: key, label: FIGURES[key].label })) })
 
-export type CountryStudy = {
+export type CountryStudy = Partial<OnlyRecounted> & {
   name: string
   /** The figures this country has. None: no source has any. */
   lines: readonly FigureKey[]

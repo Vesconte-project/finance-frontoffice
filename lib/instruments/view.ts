@@ -145,6 +145,8 @@ export type InstrumentSeries = {
   label: string
   /** Oldest first. A date with no value is left out and named in the chart's `gaps`. */
   points: readonly SeriesPoint[]
+  /** The first periods of another way of counting, oldest first (`recounted.ts`): the line stops before each and starts again on it. One can come after the last point. Left out when there is none. */
+  breaks?: readonly InstrumentDate[]
   /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
   draw?: 'line' | 'steps' | 'dots'
   /** How its own figures are written, when the source publishes fewer decimals than the line beside it. */

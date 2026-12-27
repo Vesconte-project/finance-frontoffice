@@ -1,5 +1,5 @@
 import 'server-only'
-import { day, each, flag, headOf, holesOf, number, object, oneOf, periodOf, points, refuse, sourcesIn, unitOf, words, type Read } from './contract'
+import { breaksOf, day, each, flag, headOf, holesOf, number, object, oneOf, periodOf, points, refuse, sourcesIn, unitOf, words, type Read } from './contract'
 import { missingIn } from './market-reader'
 import type { Owners, OwnersChange } from './owners'
 
@@ -23,7 +23,7 @@ export function readOwners(payload: unknown, id: string): Owners | null {
     return { key: words(one.key, `${at}.key`), holes, shares: new Map(points(one.points, `${at}.points`).map(({ date, value }) => [year(date, `${at}.points`), value])) }
   })(raw.series, 'series')
   if (!holders.length || new Set(holders.map(({ key }) => key)).size !== holders.length || lines.length !== holders.length || holders.some(({ key, share }, at) => lines[at].key !== key || lines[at].shares.get(newest) !== share)) refuse('owners.holders')
-  const list = (key: 'provisionalYears' | 'breaks' | 'leftOut') => each(year)(sent[key], `owners.${key}`), provisional = list('provisionalYears'), breaks = list('breaks'), leftOut = list('leftOut')
+  const list = (key: 'provisionalYears' | 'leftOut') => each(year)(sent[key], `owners.${key}`), provisional = list('provisionalYears'), { breaks = [] } = breaksOf(sent, 'owners', 'year'), leftOut = list('leftOut')
   if (flag(sent.provisional, 'owners.provisional') !== provisional.includes(newest)) refuse('owners.provisional')
   const known = lines.flatMap(({ shares }) => [...shares.keys()]).sort(), first = Number(known[0]), last = Number(known[known.length - 1])
   if (known[known.length - 1] !== newest) refuse('series.points')

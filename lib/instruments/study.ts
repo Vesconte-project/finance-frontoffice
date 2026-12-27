@@ -20,14 +20,16 @@ export type StudyMeasure = {
   points: readonly SeriesPoint[]
   /** Dates without a value: the line stops there. */
   gaps?: readonly SeriesGap[]
+  /** The first periods of another way of counting, as those of a line of `series`. */
+  breaks?: InstrumentSeries['breaks']
   /** `steps` for a figure in force until the next one. */
   draw?: 'line' | 'steps'
   /** The usual range: one for all dates, or one for each. */
   usual?: { low: number; high: number } | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
   /** Why its last value is less sure than it looks, read after its label: "which contract each day was of is not known". */
   doubt?: string
-  /** Where today's value stands: its lowest and highest, and the usual range of today, which a short history has not. */
-  place: { low: number; high: number; usual?: readonly [low: number, high: number] }
+  /** Where today's value stands: its lowest and highest, and the usual range of today, which a short history has not. Left out where a new way of counting began within its years. */
+  place?: { low: number; high: number; usual?: readonly [low: number, high: number] }
 }
 
 export type StudyView = {

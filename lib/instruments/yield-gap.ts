@@ -26,6 +26,8 @@ export type BondsRelated = {
   missing: 'no_source' | 'not_monthly' | 'ended' | 'few_countries' | null
   connections: readonly Connection[]
   line: Connection['mini'] | null
+  /** Why the last year of its own has no line. */
+  recounted?: readonly InstrumentDate[]
   /** The months between which they were compared. */
   from: InstrumentDate | null
   to: InstrumentDate | null

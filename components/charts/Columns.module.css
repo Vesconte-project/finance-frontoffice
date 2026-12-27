@@ -95,12 +95,6 @@
   stroke-width: 1.5;
 }
 
-.apart {
-  stroke: var(--text-small);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 3;
-}
-
 .tick {
   stroke: var(--text);
   stroke-width: 2;

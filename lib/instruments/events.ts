@@ -2,6 +2,7 @@ import type { Answer } from './answer'
 import { formatInstrumentDate, listed } from './format'
 import type { IndicatorSources } from './indicator'
 import { haveMeetings, type Meeting } from './meetings'
+import { RECOUNTED } from './recounted'
 import type { InstrumentDate } from './view'
 
 /**
@@ -42,7 +43,7 @@ export type EventRow = {
 /** Why there are no events of a kind, or not all of them. */
 export type EventGap = 'nothing_tied' | 'not_collected' | 'no_calendar' | 'no_calendar_then' | 'not_known_then'
 /** One indicator or bank whose events were looked for, or none of its kind. */
-export type EventsOf = { kind: EventKind; name: string | null; /** The same inside a sentence. */ called: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean }
+export type EventsOf = { kind: EventKind; name: string | null; /** The same inside a sentence. */ called: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean; /** A change that goes from one way of counting to another is not among them. */ recounted: boolean }
 export type InstrumentEvents = {
   /** The oldest first. */
   rows: readonly EventRow[]
@@ -107,7 +108,7 @@ export const decisionsKnown = ({ rows, of }: Pick<InstrumentEvents, 'rows' | 'of
 export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
   const { of, meetings, more, on } = events
   const has = (kind: EventKind) => shown.some((row) => row.kind === kind), named = (pick: (one: EventsOf) => boolean) => of.flatMap((one) => (one.called && pick(one) ? [one.called] : []))
-  const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
+  const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence), anew = named(({ recounted }) => recounted)
   // What is to come has no figure to miss: only a past day of the report does.
   const lacks = (name: string | null) => shown.some((row) => row.name === name && row.figure && 'unread' in row.figure)
   const bare = (one: EventsOf) => one.kind === 'meeting' && one.missing === 'not_known_then' && !of.some(({ kind, name, missing }) => kind !== 'meeting' && name === one.name && missing === 'not_known_then'), unmet = named(bare)
@@ -119,7 +120,10 @@ export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { 
     ...(silentVotes ? of.flatMap(({ kind, called }) => (kind === 'meeting' && called ? [`${called[0].toUpperCase()}${called.slice(1)} does not publish its votes.`] : [])) : []),
     ...(has('rate_change') ? [haveMeetings(events) ? ALONE : RATE_DAYS] : []),
     // It is said of all that the source ever sent, whichever days are shown: a gap can be older than any of them.
-    ...(silent.length ? [`The whole history of ${listed(silent)} has gaps of more than a month in its source: a change may be missing.`] : []),
+    ...(silent.length || anew.length ? [[
+      ...(silent.length ? [`The whole history of ${listed(silent)} has gaps of more than a month in its source: a change may be missing.`] : []),
+      ...(anew.length ? [`A change of ${listed(anew)} is left out where it began to be ${RECOUNTED}.`] : []),
+    ].join(' ')] : []),
     ...(shown.some(({ kind, due }) => kind === 'release' && !due) && starts ? [`Release dates start on ${formatInstrumentDate(starts)}.`] : []),
     ...(shown.some(({ figure }) => figure && 'late' in figure) ? [`Where it says “${standsOf(on)}”, the figure first published was not recorded.`] : []),
     ...(more ? ['Older ones are left out.'] : []),

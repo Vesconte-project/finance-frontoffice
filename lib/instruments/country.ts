@@ -204,6 +204,8 @@ export type CountryRow = {
   /** Latest value by measure key; null with its reason in `missing`. */
   values: Readonly<Record<string, number | null>>
   missing?: string
+  /** The first periods of another way of counting, by measure key. */
+  recounted?: Readonly<Record<string, readonly InstrumentDate[] | undefined>>
   /** One value a year, oldest first, by measure key. */
   history: Readonly<Record<string, readonly (number | null)[]>>
 }

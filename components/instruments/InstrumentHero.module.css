@@ -379,6 +379,10 @@
   content: '';
 }
 
+.place[data-nowhere]::before {
+  content: none;
+}
+
 .place i {
   position: absolute;
   inset: 0 max(-4px, 100% - var(--to) - 6px) 0 max(-4px, var(--from) - 6px);

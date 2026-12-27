@@ -44,7 +44,7 @@ const level = (value: number) => formatInstrumentValue(value, LEVEL)
 const NO_OUTCOME: Record<NoOutcome, { missing: string; detail?: string }> = {
   not_held: { missing: 'Not out yet' },
   not_reached: { missing: 'Not known yet', detail: 'A change can still come into force' },
-  not_proven: { missing: 'Not certain', detail: 'A change came near more than one meeting' },
+  not_proven: { missing: 'Not certain', detail: 'The rates of those days do not show it' },
   no_rate: { missing: 'No rate', detail: 'The source has no rate of the bank for those days' },
   unknown: { missing: 'Not known' },
 }

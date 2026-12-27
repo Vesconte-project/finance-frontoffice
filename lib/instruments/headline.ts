@@ -53,7 +53,7 @@ export function headlineOf({ headline, series, range, unit, expectedFrom, on }: 
   const changes = range?.changes ?? []
   const changeOf = (key: string) => changes.find((change) => change.series === key) ?? null
   // A line without a change stays in the legend, unless none has one: the levels then name them all.
-  const shown = series.flatMap((item, line) => (headline === 'return' ? changeOf(item.key) : line === 0 || changes.length === 0 || changeOf(item.key)) ? [{ item, line }] : [])
+  const shown = series.flatMap((item, line) => (headline === 'return' ? changeOf(item.key) : line === 0 || changes.length === 0 || item.breaks || changeOf(item.key)) ? [{ item, line }] : [])
   if (shown.length === 0) return null
   const nowOf = (item: InstrumentSeries) => {
     if (on?.[item.key]) return on[item.key]
