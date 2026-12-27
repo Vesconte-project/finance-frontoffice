@@ -1,8 +1,9 @@
 import { HOLDOUT_OFFERED } from './check-policy'
 import { onScale } from './checks'
-import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutRefusalReason, HoldOutResults } from './contract'
+import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutOutcome, HoldOutRefusalReason, HoldOutResults } from './contract'
 import type { ModelLabMode } from './mode'
-import { isPeriodCountName } from './test-periods'
+import { isPeriodCountName, variantFailedWhy } from './test-periods'
+import { formatFullDay } from '../format-date'
 
 /*
  * The hold-out on the run page (finance-backend #162, B3.1;
@@ -45,6 +46,21 @@ export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
   holdout_already_opened: 'It was already opened for these stocks, rule and dates.',
   // No sealed numbers arrived, or none of the hold-out's days could be scored: it stays sealed.
   holdout_results_missing: 'There are no sealed numbers to open.',
+}
+
+/** A refused opening in words: the refusal, why the variant has no numbers where that is the refusal, and the day of the opening that stands. */
+export function holdOutRefusedText(refusal: Extract<HoldOutOutcome, { outcome: 'refused' }>): string {
+  const opened = refusal.opened ? formatFullDay(refusal.opened.openedAt) : null
+  return [HOLDOUT_REFUSED[refusal.reason], refusal.notScored ? variantFailedWhy(refusal.notScored) : null, opened ? `Opened ${opened}.` : null].filter(Boolean).join(' ')
+}
+
+/** The head and the foot around the reason of a variant without hold-out numbers. The hold-out is part of the run's price, and one that failed is not refunded. */
+export const NO_HOLDOUT_NUMBERS = { title: 'No hold-out numbers', main: 'The main results are complete.', price: 'The hold-out was still charged.' } as const
+
+/** Why this variant has no hold-out numbers, or null when it has them or the backend does not say. */
+export function noNumbersWhy(h: HoldOut, variantId: string): string | null {
+  const row = h.notScored?.find((n) => n.variantId === variantId)
+  return row ? variantFailedWhy(row) : null
 }
 
 /** Only the claims this page can judge on the sealed numbers: the metric each reads, on its scale. */

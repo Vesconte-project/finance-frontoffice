@@ -4,6 +4,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { labHref } from '@/lib/model-lab/ia'
+import { runPageHref } from '@/lib/model-lab/runs-view'
 import { pointsCell, pointsText, signTone } from '@/lib/model-lab/results-view'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -16,18 +17,16 @@ export const RAIL_MAX = 6
  * The thesis's runs of this job, newest first (round-3 RunReport, left rail): the date, single
  * or a set, the points ahead of the benchmark the run index serves (BE-38) and the kept mark.
  * One read of the run index filtered to the thesis, never one read per run. Points the index
- * does not serve yet are "Being built" in place; a null with a reason is the missing mark.
+ * does not serve yet are "Being built" in place; a null with a reason is the missing mark. A run
+ * without results opens on its own page, which says how far it got or why it failed.
  */
-export default function RunRail({ items, currentId, jobName, thesisId, basePath }: {
+export default function RunRail({ items, currentId, jobName, thesisId }: {
   /** The thesis's runs of this job; null when the run index is not served. */
   items: readonly RunIndexItem[] | null
   currentId: string
   jobName: string | null
   thesisId: string
-  /** Where a row goes: a run's page by default. */
-  basePath?: (testId: string) => string
 }) {
-  const href = basePath ?? labHref.run
   const label = `Runs${jobName ? ` · ${jobName}` : ''}`
   if (items === null) {
     return (
@@ -48,7 +47,7 @@ export default function RunRail({ items, currentId, jobName, thesisId, basePath 
           return (
             <li key={item.testId}>
               <Link
-                href={href(item.testId)}
+                href={runPageHref(item)}
                 aria-current={current ? 'page' : undefined}
                 className={cn('flex items-start gap-2.5 rounded-md border px-2.5 py-2.5 hover:bg-[var(--surface)]', current ? 'border-[var(--line)] bg-[var(--surface)]' : 'border-transparent')}
                 data-rail-run={item.testId}

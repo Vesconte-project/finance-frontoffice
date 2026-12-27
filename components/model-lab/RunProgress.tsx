@@ -16,7 +16,6 @@ import { RUN, labHref } from '@/lib/model-lab/ia'
 import { runPoll } from '@/lib/model-lab/run-poll'
 import { isSignalProgress } from '@/lib/model-lab/signal-view'
 import { runFailedWhy } from '@/lib/model-lab/test-periods'
-import { WhyFailed } from './run/TestPeriods'
 import LabPath from './LabPath'
 
 const TERMINAL: ReadonlySet<Run['state']> = new Set(['completed', 'failed', 'cancelled'])
@@ -198,7 +197,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
                     <span className={cn('ml-2 text-caption font-normal', state === 'now' || state === 'failed' ? 'text-content-primary' : 'text-content-muted')}>{STAGE_WORDS[state]}</span>
                   </p>
                   {state === 'done' ? <p className="text-caption text-content-muted">{stage.detail}</p> : null}
-                  {state === 'failed' && failedWhy ? <p className="text-caption text-content-secondary" data-failed-why="">{failedWhy.missing ? <span className="mr-1.5">Reason</span> : null}<WhyFailed why={failedWhy} subject="Reason" /></p> : null}
+                  {state === 'failed' && failedWhy ? <p className="text-caption text-content-secondary" data-failed-why="">{failedWhy}</p> : null}
                 </div>
               </li>
             )

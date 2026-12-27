@@ -943,11 +943,11 @@ export function BenchCardBody({ option, sub, viewer }: { option: CapabilityOptio
 /* ---------- Composer7: the run context ---------- */
 
 /** One served value of the run context, its reason in place, or Being built at its size while its field is not served. */
-function ContextValue({ part, field, subject, width, children }: { part: ContextPart<unknown>; field: string; subject: string; width: number; children?: React.ReactNode }) {
+function ContextValue({ part, field, subject, width, tip = false, children }: { part: ContextPart<unknown>; field: string; subject: string; width: number; tip?: boolean; children?: React.ReactNode }) {
   return (
     <BoardSlot link={{ field }} placeholder={{ kind: 'cell', subject, width, height: 22 }}>
       {() => part.kind === 'value' ? <span className="font-mono tabular-nums" data-context-value={subject}>{children}</span>
-        : part.kind === 'missing' ? <span className="inline-flex items-center" data-context-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span>
+        : part.kind === 'missing' ? <span className="inline-flex items-center" data-context-missing={subject}><MissingValue variant="label" tip={tip} reason={part.word} detail={part.detail} subject={subject} /></span>
         : null}
     </BoardSlot>
   )
@@ -1022,7 +1022,7 @@ function LandsIn({ view, title }: { view: RunContextView; title: string | null }
         <>
           <span>Last run,</span>
           <span className="inline-flex items-center"><ContextValue part={view.lastRun} field="context.last_run" subject="Last run" width={56}>{view.lastRun.kind === 'value' ? view.lastRun.value : null}</ContextValue>:</span>
-          <span className="inline-flex items-center"><ContextValue part={view.lastResult} field="context.last_result" subject="Last run result" width={140}>{view.lastResult.kind === 'value' ? view.lastResult.value : null}</ContextValue>{view.lastResult.kind === 'value' ? '.' : null}</span>
+          <span className="inline-flex items-center"><ContextValue part={view.lastResult} field="context.last_result" subject="Last run result" width={140} tip>{view.lastResult.kind === 'value' ? view.lastResult.value : null}</ContextValue>{view.lastResult.kind === 'value' ? '.' : null}</span>
         </>
       )}
     </>
