@@ -192,6 +192,20 @@ export function withChangedInputs(comparison: RunComparison, how: 'tables' | 'fa
   return { ...comparison, configDiff: [...comparison.configDiff, { key: 'inputs', label: 'Inputs', a: only(a, b), b: only(b, a) }] }
 }
 
+/**
+ * The engines that calculated two runs, as finance-backend's `config_diff` names them (ENG-1567):
+ * only the ones that differ, by name, each with the first 12 characters of its commit. A worker
+ * records itself beside its three engines. `differ`: a release moved two engines, and the worker
+ * with them. `not-recorded`: A recorded none, so B names every one.
+ */
+export function withChangedEngines(comparison: RunComparison, how: 'differ' | 'not-recorded'): RunComparison {
+  if (comparison.configDiff === null) return comparison
+  const [a, b] = how === 'differ'
+    ? ['finance-backtest 8a703b6a4df0, finance-ml-lab 067f1a29f439, finance-research-orchestrator 9478cc07ab31', 'finance-backtest 1c2d9e07b5a4, finance-ml-lab 5407845c12de, finance-research-orchestrator 3e61f0a8d275']
+    : [null, 'finance-backtest 1c2d9e07b5a4, finance-ml-lab 5407845c12de, finance-research-orchestrator 3e61f0a8d275, finance-strategy-lab 915253c602b5']
+  return { ...comparison, configDiff: [...comparison.configDiff, { key: 'engines', label: 'Calculation engines', a, b }] }
+}
+
 /** Both sides completed; `internal` is whether the account's plan may see the difference. */
 export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean): RunComparison {
   const va = factValues(a.variant)

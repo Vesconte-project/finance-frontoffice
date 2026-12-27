@@ -103,7 +103,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
     }
   }
 
-  const changeHref = run.thesisId ? labHref.newRun(run.thesisId) : labHref.newThesis()
+  const changeHref = run.thesisId ? labHref.newRun(run.thesisId, { again: run.testId }) : labHref.newThesis()
   const thesisHref = run.thesisId ? labHref.thesis(run.thesisId) : null
   const outcome: StateId | null =
     run.state === 'failed' ? (run.failure?.refunded === false ? 'lab.run.failed-kept' : 'lab.run.failed') : run.state === 'cancelled' ? 'lab.run.cancelled' : null

@@ -21,6 +21,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import { receiptEngines } from '@/lib/model-lab/engine-words'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
@@ -75,8 +76,6 @@ type Props = Readonly<{
 }>
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : `${signed(x)}%`)
-/** The engines the durable receipt names, by repository. */
-const ENGINES = [['finance-ml-lab', 'Model'], ['finance-strategy-lab', 'Rules'], ['finance-backtest', 'Backtest']] as const
 
 function Block({ id, n, title, children, aside }: { id: string; n: number; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
@@ -684,13 +683,12 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
         <Fact label="Seed">
           {receipt?.seed != null ? <CopyValue value={String(receipt.seed)} label="seed" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.seed' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.seed' : 'receipt'))} subject="Seed" />}
         </Fact>
-        {/* A run with no positions ran no rules or backtest engine. */}
-        {ENGINES.filter(([repo]) => !noPositions || repo === 'finance-ml-lab').map(([repo, name]) => {
+        {receiptEngines(receipt?.engineShas ?? null, noPositions).map(({ id: repo, name }) => {
           const value = receipt?.engineShas?.[repo] ?? null
           const why = envWhy(!receipt ? 'receipt' : receipt.engineShas ? `receipt.engineShas.${repo}` : 'receipt.engineShas')
           return (
-            <Fact key={repo} label={`${name} engine`}>
-              {value ? <CopyValue value={value} label={`${name} engine commit`} /> : <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={`${name} engine`} />}
+            <Fact key={repo} label={name}>
+              {value ? <CopyValue value={value} label={`${name} commit`} /> : <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={name} />}
             </Fact>
           )
         })}

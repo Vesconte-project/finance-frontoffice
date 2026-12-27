@@ -62,11 +62,12 @@ export const labHref = {
   /** The composer for a new thesis. */
   /** `job`: the composer opens on that job (a capability job id), when it is one a draft can say. */
   newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea, job: params.job })}`,
-  /** The composer for a new run of an existing thesis; `edit` makes a new version, `reuse` keeps a trained model. */
-  newRun: (thesisId: string, params: Readonly<{ edit?: boolean; reuse?: string }> = {}): string =>
-    `${LAB_BASE}/new${q({ thesis: thesisId, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
-  /** "Test again" from a run (BE-41): the composer filled with every setting that run used, to train again. */
-  testAgain: (testId: string): string => `${LAB_BASE}/new${q({ again: testId })}`,
+  /**
+   * The composer for a new run of an existing thesis, filled with every setting of a run of it: the
+   * run named in `again`, else the thesis's newest. `edit` makes a new version, `reuse` keeps a trained model.
+   */
+  newRun: (thesisId: string, params: Readonly<{ again?: string | null; edit?: boolean; reuse?: string }> = {}): string =>
+    `${LAB_BASE}/new${q({ thesis: thesisId, again: params.again, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
   /** Every run, one job at a time (FO-5 fills it). */
   runs: (): string => `${LAB_BASE}/runs`,
   /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8). */

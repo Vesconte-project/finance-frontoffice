@@ -120,7 +120,7 @@ export type ComposerInitial = Readonly<{
   /** The earlier run whose trained model is reused; model settings are then fixed. */
   reuse: Readonly<{ testId: string }> | null
   mode: 'new' | 'again' | 'edit'
-  /** BE-41 "Test again": the run's whole draft as the platform served it, through `parseDraft`. Every setting starts from it. */
+  /** The draft of the run the composer starts from, as the platform served it, through `parseDraft` (`composerStart`). Every setting starts from it; null shows the defaults. */
   settings?: Draft | null
   /** The run those settings come from. */
   againOf?: string | null
@@ -1312,7 +1312,7 @@ function HeldSettings({ againOf }: { againOf: string | null }) {
         {HELD_TITLE}
       </p>
       <p className="text-body-sm text-content-muted">
-        Test again reuses every setting. The model settings this run used aren&rsquo;t taken right now, so running it would train a different model. It can run once they are.
+        A new run starts from every setting of this one. The model settings it used aren&rsquo;t taken right now, so running it would train a different model. It can run once they are.
       </p>
       {againOf ? <Link href={labHref.run(againOf)} className="inline-block text-sm text-content-primary underline underline-offset-4">Open the run</Link> : null}
     </div>

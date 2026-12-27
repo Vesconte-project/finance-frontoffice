@@ -424,7 +424,7 @@ export default function RunReport(props: Props) {
       {setPage ? (
         <Link href={reportHref(r.id, { variant: v.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-open-variant="">{`Open ${short(v.id)}`}</Link>
       ) : (
-        <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
+        <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
       )}
       <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
       {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
@@ -462,7 +462,7 @@ export default function RunReport(props: Props) {
     <div className="space-y-4">
       {tabRow}
       {own?.staleDays ? (
-        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
+        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
       ) : null}
       {/* The warnings stored with the run qualify every tab, as the stale prices do (ENG-600). */}
       <RunWarnings receipt={r.receipt} />

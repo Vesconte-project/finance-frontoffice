@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BackendSource } from '../lib/model-lab/backend-source'
-import { ModelLabError } from '../lib/model-lab/contract'
+import { composerStart, type ComposerStart, type StartQuery } from '../lib/model-lab/composer-start'
+import { ModelLabError, type ModelLabErrorCode } from '../lib/model-lab/contract'
+import { signalTestId } from '../lib/model-lab/fixtures/signal'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
+import { specId } from '../lib/model-lab/fixtures/theses'
 import { parseRunSettings, runSettingsRefusal } from '../lib/model-lab/run-settings'
 import { platformBody } from '../lib/model-lab/case'
 import { createPlatformClient } from '../lib/platform-client'
@@ -128,4 +132,124 @@ test('a body without its ids is an upstream failure', () => {
   assert.throws(() => parseRunSettings({ draft: {} }), (e) => e instanceof ModelLabError && e.code === 'upstream')
   assert.equal(runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })?.outcome, 'refused')
   assert.equal(runSettingsRefusal(404, { reason: 'draft_not_resubmittable' }), null)
+})
+
+/*
+ * `/lab/new` for a thesis that exists (`composerStart`): one reader for every way in. The settings
+ * are the named run's, or the newest run's; the defaults show only with their reason.
+ */
+const NEWEST = '9d0c1a2b-0000-4000-8000-000000000002'
+const OLDER = '9d0c1a2b-0000-4000-8000-000000000003'
+const OTHER_SENTENCE = { who: 'momentum', universe: 'picks', does: 'rise', benchmark: 'cash', condition: 'any', horizons: [21], gains: [5], losses: [3] }
+
+/** The sentence of a thesis that a signal test started (finance-backend `signal_sentence`). */
+const SIGNAL_SENTENCE = { kind: 'signal_test', signal: 'ret_20d', horizons: [5], lag: 1 }
+
+type Draws = Parameters<typeof composerStart>[0]
+/** A platform with these runs' drafts: `null` answers 409, an error code fails the read. */
+function platform(drafts: Record<string, 'ready' | 'refused' | ModelLabErrorCode>, over: { tests?: string[]; thesis?: ModelLabErrorCode; results?: ModelLabErrorCode; signal?: { tests: string[]; thesis?: boolean } } = {}) {
+  const asked: string[] = []
+  const jobOf = (id: string) => (over.signal?.tests.includes(id) ? 'signal' : 'rise')
+  const source = {
+    getThesis: async (id: string) => {
+      asked.push(`thesis ${id}`)
+      if (over.thesis) throw new ModelLabError(over.thesis)
+      const summary = over.signal?.thesis ? { sentence: SIGNAL_SENTENCE, job: 'signal' } : { sentence: OTHER_SENTENCE, job: 'rise' }
+      return { summary: { ...summary, assets: ['ZETA'], statement: 'The thesis' }, tests: (over.tests ?? [NEWEST, OLDER]).map((testId) => ({ id: testId, job: jobOf(testId) })), context: null }
+    },
+    getTestResults: async (id: string) => {
+      asked.push(`results ${id}`)
+      if (over.results) throw new ModelLabError(over.results)
+      return { thesisId: THESIS }
+    },
+    runSettings: async (id: string) => {
+      asked.push(`settings ${id}`)
+      const state = drafts[id] ?? 'not-found'
+      if (state === 'refused') return { outcome: 'refused', reason: 'draft_not_resubmittable' }
+      if (state !== 'ready') throw new ModelLabError(state)
+      return parseRunSettings({ ...served({ rigor: id === NEWEST ? 'thorough' : 'quick' }), test_id: id })
+    },
+  }
+  return { asked, start: (query: StartQuery) => composerStart(source as unknown as Draws, query) }
+}
+
+/** The start of a form; a signal test has none. */
+function formOf(start: ComposerStart | null) {
+  assert.ok(start?.kind === 'form')
+  return start
+}
+
+test('a new thesis starts from no run and reads nothing', async () => {
+  const { asked, start } = platform({})
+  assert.equal(await start({}), null)
+  assert.deepEqual(asked, [])
+})
+
+test('a thesis opens with every setting of its newest run, and a named run with its own', async () => {
+  const { asked, ...lab } = platform({ [NEWEST]: 'ready', [OLDER]: 'ready' })
+  const start = async (query: StartQuery) => formOf(await lab.start(query))
+  const newest = await start({ thesis: THESIS })
+  assert.deepEqual([newest?.testId, newest?.settings?.rigor, newest?.defaults, newest?.title], [NEWEST, 'thorough', null, 'The thesis'])
+  assert.deepEqual(newest?.settings?.values.train, [504])
+  assert.deepEqual(newest?.settings?.holdout, { months: 18 })
+  // The run's own sentence and stocks, not the thesis's beside another run's settings.
+  assert.deepEqual([newest?.sentence.does, newest?.assets], ['outperform', ['ACME', 'GLOB']])
+  assert.deepEqual(asked, [`thesis ${THESIS}`, `settings ${NEWEST}`])
+  for (const query of [{ thesis: THESIS, again: OLDER }, { again: OLDER }, { thesis: THESIS, reuse: OLDER }]) {
+    const named = await start(query)
+    assert.deepEqual([named?.thesisId, named?.testId, named?.settings?.rigor, named?.defaults], [THESIS, OLDER, 'quick', null])
+  }
+})
+
+test('without a run, or with settings that cannot be read, the defaults show and say why', async () => {
+  const none = formOf(await platform({}, { tests: [] }).start({ thesis: THESIS }))
+  assert.deepEqual([none?.defaults, none?.settings, none?.testId], ['no-run', null, null])
+  for (const state of ['refused', 'upstream', 'not-found'] as const) {
+    for (const query of [{ thesis: THESIS }, { thesis: THESIS, again: NEWEST }, { again: NEWEST }]) {
+      const start = formOf(await platform({ [NEWEST]: state, [OLDER]: 'ready' }).start(query))
+      // The older run's settings are never shown in its place.
+      assert.deepEqual([start?.defaults, start?.settings, start?.testId, start?.thesisId], ['unread', null, NEWEST, THESIS], `${state} ${JSON.stringify(query)}`)
+      assert.deepEqual([start?.sentence.does, start?.assets], ['rise', ['ZETA']])
+    }
+  }
+})
+
+test('an address whose thesis cannot be read is an error, unless its run could be', async () => {
+  const code = (expected: ModelLabErrorCode) => (e: unknown) => e instanceof ModelLabError && e.code === expected
+  await assert.rejects(platform({}, { thesis: 'upstream' }).start({ thesis: THESIS }), code('upstream'))
+  await assert.rejects(platform({}, { results: 'not-found' }).start({ again: NEWEST }), code('not-found'))
+  for (const query of [{ thesis: 'none' }, { again: 'none' }, { thesis: THESIS, again: 'none' }]) await assert.rejects(platform({}).start(query), code('not-found'))
+  // A run read whole needs its thesis only for its name and its count of runs.
+  const run = formOf(await platform({ [NEWEST]: 'ready' }, { thesis: 'upstream' }).start({ thesis: THESIS, again: NEWEST }))
+  assert.deepEqual([run?.settings?.rigor, run?.title, run?.defaults], ['thorough', null, null])
+})
+
+test('a signal test opens no strategy form, and never its thesis\'s sentence as one', async () => {
+  const none = { kind: 'signal-test', thesisId: THESIS }
+  // The thesis it started: from the run (Test again, Change run) and from the thesis (Edit thesis).
+  const own = { tests: [NEWEST], signal: { tests: [NEWEST], thesis: true } }
+  for (const query of [{ thesis: THESIS, again: NEWEST }, { again: NEWEST }, { thesis: THESIS, reuse: NEWEST }, { thesis: THESIS }]) {
+    // The settings of a signal test read as refused here; a read that fails changes nothing.
+    for (const state of ['refused', 'upstream'] as const) assert.deepEqual(await platform({ [NEWEST]: state }, own).start(query), none, `${state} ${JSON.stringify(query)}`)
+  }
+  // With every run deleted, its sentence is still no strategy's.
+  assert.deepEqual(await platform({}, { ...own, tests: [] }).start({ thesis: THESIS }), none)
+
+  // One that joined a strategy's thesis: it opens no form, and the thesis opens on its newest strategy run.
+  const joined = platform({ [NEWEST]: 'refused', [OLDER]: 'ready' }, { signal: { tests: [NEWEST] } })
+  assert.deepEqual(await joined.start({ thesis: THESIS, again: NEWEST }), none)
+  const thesis = formOf(await joined.start({ thesis: THESIS }))
+  assert.deepEqual([thesis.testId, thesis.settings?.rigor, thesis.defaults], [OLDER, 'quick', null])
+  // With no strategy run left there is none to take settings from.
+  const only = formOf(await platform({ [NEWEST]: 'refused' }, { tests: [NEWEST], signal: { tests: [NEWEST] } }).start({ thesis: THESIS }))
+  assert.deepEqual([only.testId, only.defaults, only.sentence.does], [null, 'no-run', 'rise'])
+})
+
+test('the made-up signal test and its thesis read as the platform serves them, and open no form', async () => {
+  resetFixtureWorld()
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const { summary, tests } = await source.getThesis(specId('signal'))
+  assert.deepEqual(summary.sentence, { ...SIGNAL_SENTENCE, horizons: [5, 20, 60] })
+  assert.deepEqual([summary.job, tests.map((t) => [t.id, t.job])], ['signal', [[signalTestId(), 'signal']]])
+  for (const query of [{ thesis: specId('signal') }, { again: signalTestId() }]) assert.deepEqual(await composerStart(source, query), { kind: 'signal-test', thesisId: specId('signal') })
 })

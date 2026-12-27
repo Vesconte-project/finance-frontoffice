@@ -1,16 +1,18 @@
 import { camelizeKeys } from '../case'
-import type { Quote, TestResults, VariantDetail } from '../contract'
+import type { Quote, TestResults, TestSummary, VariantDetail } from '../contract'
 import { readSignalTest } from '../results'
-import { digest } from './envelope'
+import { RECORDED_ENGINES, digest } from './envelope'
 import { CREDIT_UNIT } from './quote'
-import { specId, testId } from './theses'
+import type { ThesisSentence } from '../thesis-sentence'
+import { THESIS_SPECS, specId, testId, type ThesisSpec } from './theses'
+import { daysAgoIso } from './world'
 
 /*
- * A signal test (kind K1, finance-backend B4.3) on the `cheap` thesis's stocks, plus one
- * with no rows, as the results and variant-detail routes of slice 4 serve it (finance-backend
+ * A signal test (kind K1, finance-backend B4.3) on the `cheap` thesis's stocks, and the thesis it
+ * started, as the results and variant-detail routes of slice 4 serve it (finance-backend
  * #161, `app/model_lab_signal_serve.py`): the generated statement, the fixed receipt, every
  * strategy figure null with the finer reason of decision 5 (`NO_SOURCE`), and the block with the price basis and the lag
- * added to its `method`. No thesis lists it yet, so the run is reached by its id. The block
+ * added to its `method`. No list of theses or runs has them, so both are reached by their ids. The block
  * is written in the snake_case `app/model_lab_signal.signal_test_block` serves, and goes
  * through the same edge and parser as a served one. The 5- and 20-day rows are finance-backend
  * `tests/fixtures/signal_test_v1.json` as that function serves it, rounded, with its
@@ -20,6 +22,8 @@ import { specId, testId } from './theses'
 
 export const SIGNAL_TEST_KEY = 'signal-1'
 export const signalTestId = () => testId(SIGNAL_TEST_KEY)
+const SIGNAL = 'ret_20d'
+const DAYS_AGO = 12
 
 type BarRow = readonly [observations: number, dates: number, mean: number | null, median: number | null, hit: number | null]
 type TickerRow = readonly [ticker: string, rankIc: number | null, observations: number, windows: number, first: string | null, last: string | null, reason?: string]
@@ -100,6 +104,27 @@ const LAST = '2021-07-06'
 const LAG = 1
 /** As `signal_statement` generates it from the draft (20-day return, lag 1, these horizons). */
 const STATEMENT = `Signal test: 20-day return, known a day before, against later returns of my stocks over ${HORIZONS.slice(0, -1).map((h) => h.days).join(', ')} and ${HORIZONS.at(-1)!.days} days`
+/**
+ * The thesis a signal test starts, as finance-backend stores it (`signal_sentence`): its sentence names
+ * the kind and holds none of a strategy's words. The contract types every sentence as a strategy's.
+ */
+const cheap = THESIS_SPECS.find((spec) => spec.key === 'cheap')!
+export const SIGNAL_THESIS_SPEC: ThesisSpec = {
+  ...cheap,
+  key: 'signal',
+  sentence: { kind: 'signal_test', signal: SIGNAL, horizons: HORIZONS.map((h) => h.days), lag: LAG } as unknown as ThesisSentence,
+  statement: STATEMENT,
+  testedDaysAgo: DAYS_AGO,
+  missing: { returns: true, sparkline: true },
+}
+export const signalSummary = (): TestSummary => ({ id: signalTestId(), kind: 'single', at: daysAgoIso(DAYS_AGO), variants: 1, cost: signalReceipt().total, status: 'completed' })
+
+/** What `GET /tests/{id}/draft` serves for it: a body with no sentence, which no strategy form can hold. */
+export const servedSignalDraft = (): Record<string, unknown> => ({
+  test_id: signalTestId(), thesis_id: specId('signal'), job: 'signal',
+  draft: { kind: 'signal_test', assets: [...cheap.assets], signal: SIGNAL, horizons: HORIZONS.map((h) => h.days), lag: LAG, history: 2, thesis_id: specId('signal') },
+})
+
 /*
  * Why a signal test has no value for a strategy field: the finer reasons of decision 5, which
  * slice 4 serves in place of `not_exported` (finance-backend #161 at `334d334`, its "Fix round 1"
@@ -137,7 +162,7 @@ function signalReceipt(): Quote {
 /** The run's results: one variant, no daily series and no strategy figures, its envelope naming the kind and its two layers. */
 export function signalResults(): TestResults {
   const id = signalTestId()
-  const thesisId = specId('cheap')
+  const thesisId = specId('signal')
   // No label is trained, so the later returns have no label basis to match.
   const strategy = Object.fromEntries([...VARIANT_FIGURES, 'matchesLabelBasis'].map((k) => [k, NO_SOURCE[k]]))
   return {
@@ -146,7 +171,7 @@ export function signalResults(): TestResults {
     receipt: signalReceipt(),
     holdOut: { status: 'not_available', reason: 'not_built', applied: false },
     grids: { status: 'not_available', reason: 'not_built' },
-    envelope: { operator: 'single', ledger: { trialIndexInThesis: 2, setSize: 1, thesis: { completed: 2, failed: 0 }, family: { completed: 2, failed: 0 } }, unavailable: {} },
+    envelope: { operator: 'single', ledger: { trialIndexInThesis: 1, setSize: 1, thesis: { completed: 1, failed: 0 }, family: { completed: 1, failed: 0 } }, unavailable: {} },
     chanceLine: null,
     variants: [{
       id: 'v001', values: {}, excessPoints: null, netReturn: null, sharpe: null, hitRate: null, worstFall: null, series: null, dates: null, benchmarkSeries: null, benchmarkSymbol: null,
@@ -163,7 +188,7 @@ export function signalResults(): TestResults {
         receipt: {
           configHash: digest(`config:${id}`, 64), definitionHash: digest(`definition:${id}`, 64), executionConfigHash: digest(`execution:${id}`, 64),
           datasetSha256: digest(`dataset:${id}`, 64), datasetCutoff: LAST, lifecycleRevision: digest(`lifecycle:${LAST}`, 64),
-          engineShas: { 'finance-ml-lab': digest('engine:ml-lab', 40) }, backendCodeSha: digest('backend', 40), seed: null,
+          engineShas: RECORDED_ENGINES, backendCodeSha: digest('backend', 40), seed: null,
         },
         unavailable: {
           ...Object.fromEntries(['benchmarkSymbol', 'benchmarkType', 'costsEnabled', 'transactionCostBps', 'slippageBps', 'executionMode', 'cashRate'].map((k) => [`assumptions.${k}`, NO_POSITIONS])),

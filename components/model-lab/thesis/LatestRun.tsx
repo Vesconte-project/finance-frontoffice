@@ -45,7 +45,7 @@ export default function LatestRun({ thesisId, evidence: e, latest, guards = null
         id="lab.thesis.evidence-expired"
         actions={(copy) => (
           <>
-            <Link href={labHref.newRun(thesisId)} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>
+            <Link href={labHref.newRun(thesisId, { again: latest?.id })} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>
             {runHref && copy.secondary ? <Link href={runHref} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.secondary}</Link> : null}
           </>
         )}

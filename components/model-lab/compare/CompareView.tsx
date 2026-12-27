@@ -3,6 +3,7 @@ import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
 import { type JobGuard, FACT_LABEL, STATE_LABEL, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { changedEngines, enginesNote } from '@/lib/model-lab/engine-words'
 import { changedInputs, inputName } from '@/lib/model-lab/input-words'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
@@ -356,7 +357,21 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
 /* ---------- 4. settings that differ ---------- */
 
 /** A side's value as served; the inputs only that run has, one to a line in plain words. */
-function DiffValue({ row, value }: { row: ConfigDifference; value: string }) {
+function DiffValue({ row, value, side }: { row: ConfigDifference; value: string; side: 'A' | 'B' }) {
+  const engines = changedEngines(row.key, value)
+  if (engines) {
+    return (
+      <ul className="space-y-1.5" data-changed-engines="">
+        {engines.map(({ id, name, version }) => (
+          <li key={id} data-engine={id}>
+            {name} <span className="block text-caption text-content-muted">
+              {version ? <>version <span className="font-mono">{version}</span></> : <MissingValue reason={MISSING_REASON.notRecorded} subject={`${side}, ${name}`} variant="label" />}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
   const inputs = changedInputs(row.key, value)
   if (!inputs) return value
   return (
@@ -390,10 +405,13 @@ export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[]
           <tbody role="rowgroup" className="divide-y divide-[var(--line-soft,var(--line))] max-sm:block">
             {rows.map((row) => (
               <tr key={row.key} role="row" className={cn(DIFF_ROW, 'align-top max-sm:py-2')}>
-                <th role="rowheader" scope="row" className="pr-3 text-body-sm font-normal text-content-primary max-sm:col-span-2 max-sm:text-content-secondary sm:py-2">{row.label}</th>
+                <th role="rowheader" scope="row" className="pr-3 text-body-sm font-normal text-content-primary max-sm:col-span-2 max-sm:text-content-secondary sm:py-2">
+                  {row.label}
+                  {enginesNote(row.key) ? <span className="block text-caption text-content-muted" data-engines-note="">{enginesNote(row.key)}</span> : null}
+                </th>
                 {[row.a, row.b].map((value, i) => (
                   <td key={i} role="cell" className="min-w-0 break-words pr-3 text-body-sm text-content-primary max-sm:pt-0.5 sm:py-2">
-                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} /> : <DiffValue row={row} value={value} />}
+                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} variant="label" /> : <DiffValue row={row} value={value} side={i ? 'B' : 'A'} />}
                   </td>
                 ))}
               </tr>

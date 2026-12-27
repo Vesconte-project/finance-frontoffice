@@ -346,10 +346,10 @@ test('two runs with other inputs say so in plain words, one input to a line, and
   }
 })
 
-/** Every name finance-backend can put in a row of "What changed" (`config_diff`): the settings of its export, a model's own setting by its key, then its own three rows. */
+/** Every name finance-backend can put in a row of "What changed" (`config_diff`): the settings of its export, a model's own setting by its key, then its own four rows. */
 const SETTING_NAMES = [
   ...(CAPABILITIES_V1 as { sections: { settings: { label: string }[] }[] }).sections.flatMap((s) => s.settings.map((x) => x.label)),
-  'gbm.learning_rate', 'Assets', 'Inputs', 'Learning days whose outcome falls in the test',
+  'gbm.learning_rate', 'Assets', 'Inputs', 'Learning days whose outcome falls in the test', 'Calculation engines',
 ]
 
 test('the name of a setting never runs over the values beside it, whatever setting differs', async ({ page }) => {
@@ -378,4 +378,32 @@ test('the name of a setting never runs over the values beside it, whatever setti
     }, SETTING_NAMES)
     expect(over, `${width}px`).toEqual({ found: [], sideBySide: true })
   }
+})
+
+test('two runs calculated by other engine versions say so in plain words, and keep their difference (ENG-1567)', async ({ page }) => {
+  const compared = async (engines: string) => {
+    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`thesis=full;engines=${engines}`), url: BASE }])
+    await runOf(page, WINNERS)
+    await page.locator('[data-compare-entry]').click()
+    await page.locator('[data-run-picker] [data-picker-run]').filter({ hasNotText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).first().click()
+    await streamed(page)
+    return page.locator('[data-config-diff] tbody tr').filter({ has: page.locator('[data-engines-note]') })
+  }
+  const row = await compared('differ')
+  await expect(row.getByRole('rowheader')).toHaveText('Calculation enginesCan change the numbers on its own.')
+  await expect(row.locator('[data-changed-engines]').nth(0).getByRole('listitem')).toHaveText([/^Backtest engine version 8a703b6a4df0$/, /^Model engine version 067f1a29f439$/, /^Run engine version 9478cc07ab31$/])
+  await expect(row.locator('[data-changed-engines]').nth(1).getByRole('listitem')).toHaveCount(3)
+  // Every name the platform serves has plain words: a repository's name never reaches the reader.
+  await expect(row).not.toContainText('finance-')
+  await expect(page.locator('[data-gap-years]').first()).toBeVisible()
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0)
+    const cut = await page.locator('[data-config-diff] tbody :is(th, td)').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent))
+    expect(cut, `${width}px`).toEqual([])
+  }
+  const one = await compared('not-recorded')
+  // In words, not in a tip: a run that recorded no engine is not the same as the other.
+  await expect(one.getByRole('cell').nth(0)).toHaveText('A, Calculation engines: Not recorded')
+  await expect(one.getByRole('cell').nth(1).getByRole('listitem')).toHaveText([/^Backtest engine/, /^Model engine/, /^Run engine/, /^Rules engine/])
 })
