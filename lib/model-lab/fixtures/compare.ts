@@ -174,6 +174,24 @@ export function withNonfiniteYear(comparison: RunComparison): RunComparison {
   return { ...comparison, difference: { ...d, calendarYears: [{ ...first, aReturn: null, differencePoints: null, unavailable: { aReturn: reason, differencePoints: reason } }, ...rest] } }
 }
 
+/** The model inputs of finance-backend's two family tables (`app/model_lab_compiler.py` `FAMILY_TABLES`), all three families, after the two returns. */
+const TABLE_1 = ['daily_return', 'log_return', 'ret_5d', 'ret_10d', 'ret_20d', 'dist_sma_200', 'slope_sma_200_20', 'rsi_14', 'rolling_vol_20', 'rolling_vol_60', 'atr_norm_14', 'bb_width_20_2', 'relative_volume_20', 'adv_20']
+const TABLE_2 = TABLE_1.map((id) => ({ slope_sma_200_20: 'slope_sma_200_20_pct', adv_20: 'cs_rank_traded_value_20' })[id] ?? id)
+/** The two returns and Momentum: the first eight of table 1. */
+const MOMENTUM_ONLY = TABLE_1.slice(0, 8)
+
+/**
+ * Two runs with other model inputs, as finance-backend's `config_diff` names them (ENG-623): the
+ * columns only one side has, in that run's order. `tables`: A ran before the change of inputs, B
+ * after it. `families`: A chose Momentum alone, B every family.
+ */
+export function withChangedInputs(comparison: RunComparison, how: 'tables' | 'families'): RunComparison {
+  if (comparison.configDiff === null) return comparison
+  const [a, b] = how === 'tables' ? [TABLE_1, TABLE_2] : [MOMENTUM_ONLY, TABLE_1]
+  const only = (own: readonly string[], other: readonly string[]) => own.filter((id) => !other.includes(id)).join(', ') || 'No other inputs'
+  return { ...comparison, configDiff: [...comparison.configDiff, { key: 'inputs', label: 'Inputs', a: only(a, b), b: only(b, a) }] }
+}
+
 /** Both sides completed; `internal` is whether the account's plan may see the difference. */
 export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean): RunComparison {
   const va = factValues(a.variant)

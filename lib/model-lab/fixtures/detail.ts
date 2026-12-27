@@ -36,7 +36,7 @@ import { periodFolds, plannedPeriods, type PeriodsFixture } from './test-periods
  */
 
 const MAX_EPISODES = 10
-const FEATURES = ['momentum_20d', 'volatility_20d', 'return_5d', 'volume_ratio', 'rsi_14', 'distance_52w_high']
+const FEATURES = ['ret_20d', 'rolling_vol_20', 'slope_sma_200_20_pct', 'cs_rank_traded_value_20', 'rsi_14', 'relative_volume_20']
 const CONTEXT = ['spy_trend_200d']
 
 /**

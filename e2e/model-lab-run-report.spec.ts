@@ -201,6 +201,21 @@ test('at 390 px every tab stays inside the page', async ({ page }) => {
   }
 })
 
+test('what drove a run: every input in plain words, whole at every width, its column name in the table of weights', async ({ page }) => {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, `${BEAT}?tab=checks&evidence=drivers`, 'role=investor;plan=internal;detail=v2')
+    const names = page.locator('[data-driver] > span:first-child')
+    await expect(page.locator('[data-driver="slope_sma_200_20_pct"] > span').first()).toHaveText('Slope of the 200-day average, as a share of its level')
+    expect(await names.evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)), `${width}px`).toEqual([])
+    const row = page.locator('[data-driver-table] tbody tr').filter({ hasText: 'cs_rank_traded_value_20' })
+    await expect(row).toContainText('Rank against other stocks by average money traded over 20 days')
+    // The words leave the first number on the screen.
+    const median = await row.getByRole('cell').nth(1).boundingBox()
+    expect(median!.x + median!.width, `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 // FV-35: one fold of length per page, on every plan, at the board's two widths, in the plain
 // state and in the served states that lengthen Checks (a seen hold-out; a set picked after results).
 // `asked checks` is one variant picked from the grid: its header names the variant's settings and Back to set.

@@ -171,6 +171,14 @@ test('the fixtures serve the guard: the same job passes, another job or none wit
   const v2 = await source.compareRuns(one('one-1'), { testId: resultsId('set-1'), variantId: 'v002' })
   assert.equal(v2.comparable, true, JSON.stringify(v2.facts))
   assert.ok((v2.configDiff?.length ?? 0) > 0 && v2.difference)
+  // ENG-623: one run before the change of inputs, one after it, as the backend names them.
+  const rows = async (inputs: 'same' | 'tables' | 'families') => {
+    const c = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, inputs }).compareRuns(one('one-1'), { testId: resultsId('set-1'), variantId: 'v002' })
+    return parseComparison(JSON.parse(JSON.stringify(c))).configDiff!.filter((r) => r.key === 'inputs')
+  }
+  assert.deepEqual(await rows('same'), [])
+  assert.deepEqual(await rows('tables'), [{ key: 'inputs', label: 'Inputs', a: 'slope_sma_200_20, adv_20', b: 'slope_sma_200_20_pct, cs_rank_traded_value_20' }])
+  assert.equal((await rows('families'))[0].a, 'No other inputs')
   // winners (beat) with cheap (rise): two jobs.
   const differs = await source.compareRuns(one('one-1'), one('one-3'))
   assert.equal(jobGuard(parseComparison(JSON.parse(JSON.stringify(differs)))).state, 'differs')

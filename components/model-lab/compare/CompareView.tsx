@@ -3,6 +3,7 @@ import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
 import { type JobGuard, FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { changedInputs, inputName } from '@/lib/model-lab/input-words'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -354,6 +355,19 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
 
 /* ---------- 4. settings that differ ---------- */
 
+/** A side's value as served; the inputs only that run has, one to a line in plain words. */
+function DiffValue({ row, value }: { row: ConfigDifference; value: string }) {
+  const inputs = changedInputs(row.key, value)
+  if (!inputs) return value
+  return (
+    <ul className="space-y-1.5" data-changed-inputs="">
+      {inputs.map((id) => <li key={id} data-input={id}>{inputName(id)}</li>)}
+    </ul>
+  )
+}
+
+const DIFF_ROW = 'max-sm:grid max-sm:grid-cols-2'
+
 export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[] | null; reason: string | undefined }) {
   return (
     <Section title="What changed" aside={rows ? `${rows.length}` : null}>
@@ -363,21 +377,23 @@ export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[]
       ) : rows.length === 0 ? (
         <p className="text-body-sm text-content-secondary">None.</p>
       ) : (
-        <table className="w-full table-fixed text-left" data-config-diff="">
-          <thead>
-            <tr className="text-caption text-content-muted">
-              <th scope="col" className="w-[40%] pb-2 font-normal">Setting</th>
-              <th scope="col" className="pb-2 font-normal"><span className="font-mono">A</span></th>
-              <th scope="col" className="pb-2 font-normal"><span className="font-mono">B</span></th>
+        // On a phone a setting's name has a line of its own over its two values: beside them, no width holds
+        // both the longest word of a name and the words of an input. The roles keep the table for a screen reader.
+        <table role="table" className="w-full table-fixed text-left max-sm:block" data-config-diff="">
+          <thead role="rowgroup" className="max-sm:block">
+            <tr role="row" className={cn(DIFF_ROW, 'text-caption text-content-muted')}>
+              <th role="columnheader" scope="col" className="pb-2 font-normal max-sm:sr-only sm:w-[40%]">Setting</th>
+              <th role="columnheader" scope="col" className="pb-2 font-normal"><span className="font-mono">A</span></th>
+              <th role="columnheader" scope="col" className="pb-2 font-normal"><span className="font-mono">B</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--line-soft,var(--line))]">
+          <tbody role="rowgroup" className="divide-y divide-[var(--line-soft,var(--line))] max-sm:block">
             {rows.map((row) => (
-              <tr key={row.key} className="align-top">
-                <th scope="row" className="py-2 pr-3 text-body-sm font-normal text-content-primary">{row.label}</th>
+              <tr key={row.key} role="row" className={cn(DIFF_ROW, 'align-top max-sm:py-2')}>
+                <th role="rowheader" scope="row" className="pr-3 text-body-sm font-normal text-content-primary max-sm:col-span-2 max-sm:text-content-secondary sm:py-2">{row.label}</th>
                 {[row.a, row.b].map((value, i) => (
-                  <td key={i} className="break-words py-2 pr-3 text-body-sm text-content-primary">
-                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} /> : value}
+                  <td key={i} role="cell" className="min-w-0 break-words pr-3 text-body-sm text-content-primary max-sm:pt-0.5 sm:py-2">
+                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} /> : <DiffValue row={row} value={value} />}
                   </td>
                 ))}
               </tr>

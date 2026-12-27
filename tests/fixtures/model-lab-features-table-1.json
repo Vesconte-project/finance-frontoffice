@@ -1,0 +1,309 @@
+{
+ "base_columns": [
+  "daily_return",
+  "log_return"
+ ],
+ "catalogue": [
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Simple close-to-close return using data available through close(T).",
+   "group": "base",
+   "id": "daily_return",
+   "in_runs": true,
+   "lookback_days": 1,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Log close-to-close return using data available through close(T).",
+   "group": "base",
+   "id": "log_return",
+   "in_runs": true,
+   "lookback_days": 1,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "5-day trailing close return.",
+   "group": "Momentum",
+   "id": "ret_5d",
+   "in_runs": true,
+   "lookback_days": 5,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "10-day trailing close return.",
+   "group": "Momentum",
+   "id": "ret_10d",
+   "in_runs": true,
+   "lookback_days": 10,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "20-day trailing close return.",
+   "group": "Momentum",
+   "id": "ret_20d",
+   "in_runs": true,
+   "lookback_days": 20,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Relative distance from close(T) to SMA 200.",
+   "group": "Momentum",
+   "id": "dist_sma_200",
+   "in_runs": true,
+   "lookback_days": 200,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "20-day rolling linear-regression slope of SMA 200; raw slope is stored rather than the monolith's normalized ratio.",
+   "group": "Momentum",
+   "id": "slope_sma_200_20",
+   "in_runs": true,
+   "lookback_days": 220,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "14-day EWM-style RSI computed from close-only returns, matching the original Finance helper.",
+   "group": "Momentum",
+   "id": "rsi_14",
+   "in_runs": true,
+   "lookback_days": 14,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Annualized rolling volatility of log returns over 20 trading days.",
+   "group": "Volatility",
+   "id": "rolling_vol_20",
+   "in_runs": true,
+   "lookback_days": 20,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Annualized rolling volatility of log returns over 60 trading days.",
+   "group": "Volatility",
+   "id": "rolling_vol_60",
+   "in_runs": true,
+   "lookback_days": 60,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Wilder-smoothed ATR 14 normalized by close(T).",
+   "group": "Volatility",
+   "id": "atr_norm_14",
+   "in_runs": true,
+   "lookback_days": 14,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Relative Bollinger band width scaled by close(T), matching the original Finance helper.",
+   "group": "Volatility",
+   "id": "bb_width_20_2",
+   "in_runs": true,
+   "lookback_days": 20,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "Current volume relative to a 20-day rolling average volume with half-window warmup availability.",
+   "group": "Liquidity",
+   "id": "relative_volume_20",
+   "in_runs": true,
+   "lookback_days": 20,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "asof_timing": "close_t",
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "description": "20-day average daily volume with half-window warmup availability, matching the original Finance builder.",
+   "group": "Liquidity",
+   "id": "adv_20",
+   "in_runs": true,
+   "lookback_days": 20,
+   "minimum_lag_days": 1,
+   "source": "technical",
+   "table": "feature_store.technical_features_daily"
+  }
+ ],
+ "choose_columns": {
+  "reason": "Runs take whole families for now; choosing single measures is not available yet.",
+  "state": "not_yet"
+ },
+ "families": [
+  {
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "columns": [
+    "ret_5d",
+    "ret_10d",
+    "ret_20d",
+    "dist_sma_200",
+    "slope_sma_200_20",
+    "rsi_14"
+   ],
+   "id": "Momentum",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "availability": {
+    "reason": "Quality measures are not built yet.",
+    "state": "not_yet"
+   },
+   "columns": [],
+   "id": "Quality",
+   "table": null
+  },
+  {
+   "availability": {
+    "reason": "Value measures are not in the research dataset yet.",
+    "state": "needs_data"
+   },
+   "columns": [],
+   "id": "Value",
+   "table": "feature_store.market_metric_observations"
+  },
+  {
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "columns": [
+    "rolling_vol_20",
+    "rolling_vol_60",
+    "atr_norm_14",
+    "bb_width_20_2"
+   ],
+   "id": "Volatility",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "availability": {
+    "reason": null,
+    "state": "available"
+   },
+   "columns": [
+    "relative_volume_20",
+    "adv_20"
+   ],
+   "id": "Liquidity",
+   "table": "feature_store.technical_features_daily"
+  },
+  {
+   "availability": {
+    "reason": "Growth measures are not in the research dataset yet.",
+    "state": "needs_data"
+   },
+   "columns": [],
+   "id": "Growth",
+   "table": "source_cache.fundamentals"
+  }
+ ],
+ "runnable_columns": [
+  "daily_return",
+  "log_return",
+  "ret_5d",
+  "ret_10d",
+  "ret_20d",
+  "dist_sma_200",
+  "slope_sma_200_20",
+  "rsi_14",
+  "rolling_vol_20",
+  "rolling_vol_60",
+  "atr_norm_14",
+  "bb_width_20_2",
+  "relative_volume_20",
+  "adv_20"
+ ]
+}

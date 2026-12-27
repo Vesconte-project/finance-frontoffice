@@ -244,6 +244,7 @@ const missingValue = load('lib/missing-value.ts', {})
 const Missing = ({ reason, detail, subject }) => React.createElement('b', { 'data-mark': subject }, `${reason}. ${detail ?? ''}`)
 const { FoldPairs, FoldTable, BaseRates } = load('components/model-lab/run/Prediction.tsx', {
   ...react, '@/components/ui/MissingValue': { default: Missing, __esModule: true }, '@/lib/format-date': { formatDayRange: (a, b) => `${a} to ${b}` }, '@/lib/missing-value': missingValue,
+  '@/lib/model-lab/input-words': load('lib/model-lab/input-words.ts', { './feature-lab': { isFeatureId: () => true } }),
   '@/lib/model-lab/results-view': {}, '@/lib/model-lab/test-periods': load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue }), '@/lib/utils': { cn },
   './charts': { INK_BAR: null, OUTLINE_BAR: null, Legend: () => null },
 })

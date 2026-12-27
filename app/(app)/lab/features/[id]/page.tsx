@@ -3,6 +3,7 @@ import PageFrame from '@/components/model-lab/frame/PageFrame'
 import { CapabilitiesFailure, GroupMark, LensBand, OWN_SETS_REASON, ServedTag, groupHues } from '@/components/model-lab/features/FeatureLabParts'
 import { DOSSIER_TABS, FactStrip, MoreSections, SignalBlock, UsedByBlock, type DossierTab } from '@/components/model-lab/features/DossierParts'
 import Problem from '@/components/model-lab/Problem'
+import { PhoneLine } from '@/components/model-lab/PhoneFold'
 import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import { buttonClass } from '@/components/ui/Button'
 import { boardElement } from '@/lib/model-lab/board-elements'
@@ -10,6 +11,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, sourceWord } from '@/lib/model-lab/feature-lab'
 import { readFeatureUse } from '@/lib/model-lab/feature-use'
+import { inputWords } from '@/lib/model-lab/input-words'
 import { LAB_NAV, LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 import { cn } from '@/lib/utils'
 import { surfaceMetadata } from '@/lib/surface-access'
@@ -71,6 +73,8 @@ export default async function FeaturePage({ params, searchParams }: { params: Pr
     const s = next.toString()
     return `${labHref.feature(id)}${s ? `?${s}` : ''}`
   }
+  const words = inputWords(id)
+  const definition = feature.entry?.description ?? null
   const sourceName = sourceWord(feature.entry?.source ?? null)
 
   return (
@@ -97,14 +101,21 @@ export default async function FeaturePage({ params, searchParams }: { params: Pr
             <span className="inline-flex items-center gap-2 text-xs text-content-muted">In runs <ServedTag availability={feature.availability} viewer={viewer} /></span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {feature.entry?.description ? (
-              <p className="text-sm text-content-secondary">{feature.entry.description}</p>
+            {words ? <p className="text-sm text-content-primary" data-input-words="">{words}</p> : null}
+            {definition ? (
+              words ? null : <p className="text-sm text-content-secondary">{definition}</p>
             ) : (
               // A visible subject beside each cell, so the reader sees what will be there (review N2).
               <span className="inline-flex items-center gap-2 text-xs text-content-muted"><span aria-hidden="true">Definition</span><BeingBuiltCell subject={`${id} definition`} width={300} height={22} /></span>
             )}
             <span className="inline-flex items-center gap-2 text-xs text-content-muted"><span aria-hidden="true">Formula</span><BeingBuiltCell subject={`${id} formula`} width={225} height={22} /></span>
           </div>
+          {/* The technical definition, as served: under the plain words, one tap away on a phone. */}
+          {words && definition ? (
+            <PhoneLine label="Definition" summary="Show" data="definition">
+              <p className="max-w-5xl text-sm text-content-secondary">{definition}</p>
+            </PhoneLine>
+          ) : null}
         </div>
         <LensBand lens={stats?.lens ?? null} element="dossier.lens" />
         <FactStrip feature={feature} stat={stat} stats={stats} rank={rank} use={use} />

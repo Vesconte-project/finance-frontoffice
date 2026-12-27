@@ -44,7 +44,7 @@ import { withEnvelope } from './envelope'
 import { draftSearch } from '../search'
 import { chanceLineOf, intervalsOf } from './intervals'
 import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
-import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
+import { comparisonOf, withChangedInputs, withNonfiniteYear, type FixtureSide } from './compare'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
@@ -153,7 +153,7 @@ export type FixtureState = Readonly<{
   /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
   runIndex: RunIndexFixture
   // Feature Lab unit: begin
-  /** BE-40: the capabilities catalogue off (`catalogue: null`, an older backend) or on (151 entries with `source` and `in_runs`, the served export). */
+  /** BE-40: the capabilities catalogue off (`catalogue: null`, an older backend) or on (every definition with its `source` and `in_runs`, the served export). */
   catalogue: 'off' | 'on'
   /** BE-40 "Used by": served, served with a model not read, off (`not_yet`), not installed (404) or failing. Below the internal plan it answers 403, as the backend does. */
   featureUse: 'served' | 'partial' | 'off' | 'absent' | 'fail'
@@ -185,12 +185,14 @@ export type FixtureState = Readonly<{
   warnings: WarningsFixture
   /** ENG-1570: the count of test periods and its reasons on results, detail, hold-out and failed runs: not served (an older backend), all scored, some left out, or null with a reason. */
   periods: PeriodsFixture
+  /** ENG-623: two runs compared had the same model inputs, one ran before the change of the input tables (`tables`), or they chose other families (`families`). */
+  inputs: 'same' | 'tables' | 'families'
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', inputs: 'same' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -230,6 +232,7 @@ const CHOICES = {
   remove: REMOVE_FIXTURES,
   warnings: ['as-run', 'none', 'survivorship', 'several'],
   periods: ['absent', 'all', 'left-out', 'missing'],
+  inputs: ['same', 'tables', 'families'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -1230,7 +1233,8 @@ export class FixtureSource implements ModelLabSource {
     }
     // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).
     const compared = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
-    const comparison = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
+    const served = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
+    const comparison = this.state.inputs === 'same' ? served : withChangedInputs(served, this.state.inputs)
     // The job guard, as the separate `job_fact` an older backend serves with no row for it in `facts` (FO-6).
     const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
     const ja = jobOf(comparison.a.thesisId)

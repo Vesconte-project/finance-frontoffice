@@ -6,6 +6,7 @@ import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRE
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { inputWords } from '../lib/model-lab/input-words'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 import { CREDIT_UNIT } from '../lib/model-lab/fixtures/quote'
@@ -64,12 +65,18 @@ test('catalogue on: one row per served source, one tick per served feature, in s
   assert.ok(used.every((id) => inRun.has(id)))
 })
 
-test('catalogue on: selected rows carry the served description', () => {
+test('catalogue on: selected rows say what each input measures in plain words, or the served description without them', () => {
   const c = withCatalogue()
   const rows = selectedFeatures(c.features.baseColumns, c.features.families, ['Momentum'], c.features.catalogue)
   const described = new Map(BE40_CATALOGUE.map((e) => [String(e.id), e.description] as const))
-  for (const r of rows) assert.equal(r.measures, described.has(r.id) ? described.get(r.id) : null)
-  assert.ok(rows.some((r) => r.measures !== null))
+  assert.ok(rows.length > 0)
+  for (const r of rows) assert.equal(r.measures, inputWords(r.id), r.id)
+  const slope = rows.find((r) => r.id === 'slope_sma_200_20_pct')
+  assert.equal(slope?.measures, 'Slope of the 200-day average, as a share of its level')
+  // An input with no words here: the served description. One the catalogue has no description of: none, as before.
+  const macro = [{ ...c.features.families[0], id: 'Other', columns: ['vix', 'ret_5d'] }]
+  const catalogue = c.features.catalogue!.map((e) => (e.id === 'ret_5d' ? { ...e, description: null } : e))
+  assert.deepEqual(selectedFeatures([], macro, ['Other'], catalogue).map((r) => r.measures), [described.get('vix'), null])
 })
 
 test('job facts: the served measure, classes and benchmark role, a reasoned mark when null, Being built from an older backend', () => {
