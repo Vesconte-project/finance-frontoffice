@@ -8,7 +8,8 @@ import type { Answer } from '@/lib/instruments/answer'
 /** The answer of a block, here or on its way. */
 export type Coming<T> = Answer<T | null> | Promise<Answer<T | null>>
 
-function Late<T>({ came, waiting, children }: { came: Coming<T>; waiting: ReactNode; children: (data: T) => ReactNode }) {
+/** What is drawn of an answer once it is here. By itself, in a `Suspense`, for a line that keeps no room. */
+export function Late<T>({ came, waiting, children }: { came: Coming<T>; waiting: ReactNode; children: (data: T) => ReactNode }) {
   const answer = 'then' in came ? use(came) : came
   return answer.state === 'ready' && answer.data !== null ? children(answer.data) : waiting
 }

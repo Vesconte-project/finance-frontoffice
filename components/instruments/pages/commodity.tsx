@@ -61,16 +61,16 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
   const economy: OtherTab = async ({ name, page }) => {
     // Asked for together, before any is waited for.
-    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then((supply) => ({ supply })), prices = consumerPricesOf(id), part = inflationPartOf(id)
+    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then(ready), prices = consumerPricesOf(id), part = inflationPartOf(id)
     const [here, pricesHere, partHere] = await Promise.all([inHand(trade), inHand(prices), inHand(part)])
     return {
       real: {
         ...(hasNothing(pricesHere) ? {} : { lead: { blocks: { '{name} and consumer prices': (waiting) => <ConsumerPricesBlock title={`${name} and consumer prices`} name={name} came={pricesHere ?? prices} waiting={waiting} /> } } }),
-        ...(here && !here.supply ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} trade={here ?? trade} waiting={waiting} /> } } }),
+        ...(hasNothing(here) ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} came={here ?? trade} waiting={waiting} /> } } }),
         ...(currencies ? { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } } : {}),
         ...(hasNothing(partHere) ? {} : { inflation: { blocks: { 'Contribution to inflation': (waiting) => <InflationPartBlock name={name} came={partHere ?? part} waiting={waiting} /> } } }),
       },
-      foot: <><SourceLines answers={[...(currencies ? [currencies] : []), prices, part]} /><TradeCredit trade={here ?? trade} /></>,
+      foot: <><SourceLines answers={[...(currencies ? [currencies] : []), prices, part]} /><TradeCredit came={here ?? trade} /></>,
     }
   }
   const page = marketPage('commodity', slug, found, {
