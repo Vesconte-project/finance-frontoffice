@@ -13,6 +13,8 @@ export type StudyMeasure = {
   label: string
   /** What is counted, over the lower pane: "Price to expected profit". */
   name: string
+  /** The same under a line that is not the price as traded, which this is still of; no longer than `name`, so that nothing moves. */
+  asTraded?: string
   href?: string
   /** The date of its last value, where that is not the subject's own. */
   of?: InstrumentDate

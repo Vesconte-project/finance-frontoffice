@@ -437,6 +437,11 @@
 }
 
 @media (max-width: 767.98px) {
+  /* As the page's chapters. */
+  .whole {
+    gap: 0.625rem;
+  }
+
   .main {
     height: 14rem;
   }

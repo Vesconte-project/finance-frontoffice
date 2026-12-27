@@ -390,6 +390,7 @@ test('a commodity has its price, its change by period, its months of delivery an
   const withRanges = (id, change) => { const body = sent(`${id}/study`, 'currency=USD'); change(body); return { study: ({ line }) => onward({ state: 'ready', data: line === 'monthly' ? studyOf(id, 'commodity', 'line=monthly') : read.readMarketStudy(body, id, { kind: 'commodity', money: 'USD' }) }) } }
   // With no change over more than a month there is no step to speak of, and a reason of its own is said on its own.
   assert.doesNotMatch(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges = a.ranges.slice(0, 2) })), /nobody earns|No change/)
+  assert.doesNotMatch(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { for (const range of a.ranges.slice(2)) range.changes = [] })), /nobody earns|No change/)
   assert.match(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges[1] = { ...a.ranges[1], changes: [], noChange: 'no_price_before' } })), /1 month No price that day .*nobody earns that step\. No change over 1 month: this contract had no price that day\. $/)
   assert.match(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges[1].changes = [] })), /1 month Price below zero .*nobody earns that step\. $/)
   assert.match(textOf((await draw('commodity', 'qa-gold')).html), /Daily move: which contract each day was of is not known/)
@@ -464,8 +465,11 @@ test('the price after inflation is one press away, beside the price as traded, i
   assert.match(real, /aria-valuetext="Oct 2026: After inflation \$[\d.]+, As traded \$[\d.]+"/)
   assert.equal(real.match(/class="InstrumentHero\.line"/g).length - traded.match(/class="InstrumentHero\.line"/g).length, 1)
   assert.deepEqual(marksOf(real), ['measure', 'ink'])
-  // The readings are those of the price as traded, in the same place.
-  assert.equal(real.slice(real.indexOf('data-chapter-aside')), traded.slice(traded.indexOf('data-chapter-aside')))
+  // The readings are those of the price as traded, in the same place, and say so: over them, and over the one that is drawn.
+  const aside = (html) => html.slice(html.indexOf('data-chapter-aside')), under = (html) => /class="InstrumentHero\.under">([^<]*)</.exec(html)[1]
+  assert.equal(aside(real).replace('<span class="ResearchChapter.cardMeta">As traded</span>', ''), aside(traded))
+  assert.notEqual(aside(real), aside(traded))
+  assert.deepEqual([under(traded), under(real)], ['across front contracts', 'as traded'].map((how) => `Below the last high, ${how}, in US dollars a barrel`))
   // In another money the average of a month stays in its own.
   assert.match(textOf(await priceOf('qa-oil', 'real', { at: 'currency=EUR' })), /in Oct 2026 US\$ a barrel/)
 })
@@ -488,9 +492,46 @@ test('a week of a commodity names its contract beside the change, or why there i
   // The line keeps its height where nothing is marked.
   const top = (html) => /<svg.*?<path d="M[\d.]+ ([\d.]+)/.exec(html)[1]
   assert.equal(top(drawn('qa-gas', '5Y')), top(renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view: (({ ranges, ...view }) => ({ ...view, ranges: ranges.map((range) => ({ ...range, marks: undefined })) }))(studyOf('commodity:qa-gas', 'commodity').chapter.view), defaultRange: '5Y' }))))
-  // What happened to the whole subject stays named as it was.
-  const { view } = studyOf('commodity:qa-oil', 'commodity').chapter
+  // What happened to the whole subject stays named as it was, over the line.
+  const { view } = studyOf('commodity:qa-oil', 'commodity').chapter, whole = (marks) => top(renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view: { ...view, marks }, defaultRange: '5Y' })))
+  assert.ok(Number(whole([{ key: 'a', date: '2026-12-22', label: 'Meeting' }])) > Number(whole([])))
   assert.match(textOf(renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view: { ...view, marks: [{ key: 'a', date: '2026-12-22', label: 'Meeting' }] }, defaultRange: '1W' }))), / Events 1W/)
+})
+
+test('a line that lacks the month being read says of which month its price is, to the eye and to the ear', () => {
+  const Hero = load('components/instruments/InstrumentHero.tsx').default, { MainPane } = load('components/instruments/StudyPanes.tsx'), { timed, timeOf } = load('lib/instruments/series.ts')
+  const { view } = studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data.real.line, [real, traded] = view.series
+  // Each line is thinned by itself.
+  const month = real.points.find(({ date }) => !traded.points.some((point) => point.date === date)).date, before = traded.points.findLast(({ date }) => date < month)
+  assert.deepEqual([month, before.date], ['1990-10', '1990-09'])
+  const cut = { ...view, measures: [], series: view.series.map((one) => ({ ...one, points: one.points.filter(({ date }) => date <= month) })), ranges: view.ranges.slice(-1) }
+  const price = (value) => `\\$${value.toFixed(2).replace('.', '\\.')}`, says = `As traded Sep 1990 ${price(before.value)}`
+  assert.match(renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view: cut, firstLeads: true })), new RegExp(`aria-valuetext="Oct 1990: After inflation \\$[\\d.]+, ${says}"`))
+  const lines = cut.series.map(({ points }) => timed(points, -Infinity)), read = (date, own = cut, drawn = lines) => textOf(renderToStaticMarkup(React.createElement(MainPane, { width: 900, height: 320, from: drawn[0][0].time, to: timeOf(date), reading: { time: timeOf(date), date, gap: null }, view: own, lines: drawn, marks: [], mark: null, log: false, onRead() {}, onLeave() {} })))
+  assert.match(read(month), new RegExp(`Oct 1990 After inflation \\$[\\d.]+ ${says}`))
+  assert.doesNotMatch(read(before.date), /As traded [A-Z]/)
+  // Of days it is the same, and one in force is of every day until the next.
+  const days = (draw) => ({ unit: cut.unit, series: [{ key: 'a', label: 'One', points: [{ date: '2026-01-05', value: 1 }, { date: '2026-01-08', value: 2 }] }, { key: 'b', label: 'Other', points: [{ date: '2026-01-05', value: 3 }, { date: '2026-01-06', value: 4 }], ...(draw ? { draw } : {}) }] })
+  const daily = (draw) => read('2026-01-08', days(draw), days(draw).series.map(({ points }) => timed(points, -Infinity)))
+  assert.match(daily(), /Other Jan 6, 2026 \$4/)
+  assert.doesNotMatch(daily('steps'), /Other Jan/)
+})
+
+test('a reading beside the price says its own day where the page is read by month', () => {
+  const { MainPane } = load('components/instruments/StudyPanes.tsx'), { timed, timeOf } = load('lib/instruments/series.ts')
+  const view = { unit: { kind: 'money', currency: 'USD' }, series: [{ key: 'a', label: 'One', points: [{ date: '2026-01', value: 1 }, { date: '2026-03', value: 2 }] }] }, lines = view.series.map(({ points }) => timed(points, -Infinity))
+  const read = (points, draw) => textOf(renderToStaticMarkup(React.createElement(MainPane, { width: 900, height: 320, from: lines[0][0].time, to: timeOf('2026-03'), reading: { time: timeOf('2026-03'), date: '2026-03', gap: null }, view, lines, marks: [], mark: null, log: false, onRead() {}, onLeave() {}, measure: { key: 'm', label: 'Below high', name: 'Below the last high', unit: { kind: 'percent', decimals: 1 }, points, ...(draw ? { draw } : {}) } })))
+  const own = [{ date: '2026-02-20', value: -5 }, { date: '2026-02-27', value: -4 }]
+  assert.match(read(own), /Below high Feb 27, 2026 \u22124\.0%/)
+  assert.doesNotMatch(read(own, 'steps'), /Below high Feb/)
+})
+
+test('what happened to the price by day, and what comes next, are not of the line after inflation', () => {
+  const { PriceChapter } = load('components/instruments/pages/commodity-price.tsx'), own = studyOf('commodity:qa-oil', 'commodity')
+  own.chapter.view = { ...own.chapter.view, marks: [{ key: 'a', date: '2026-06-01', label: 'Meeting' }], next: { date: '2027-01-20', label: 'Decision' } }
+  const draw = (prices) => { chosen = prices ? { prices } : {}; try { return textOf(renderToStaticMarkup(React.createElement(PriceChapter, { name: 'Qa oil', page: '/commodities/qa-oil', study: ready(own), range: '5Y', byMonth: ready(studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data) }))) } finally { chosen = {} } }
+  assert.match(draw(), / Events Next: Decision/)
+  assert.doesNotMatch(draw('real'), /Events|Next:/)
 })
 
 test('without the line the page is as it was: nothing more is offered, and the falls are listed', async () => {
@@ -581,6 +622,14 @@ test('a drawing of falls is broken where the line has a hole, and leaves no empt
   const { default: FallsChart } = load('components/charts/FallsChart.tsx'), { data } = studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth
   const paths = (gaps) => renderToStaticMarkup(React.createElement(FallsChart, { ariaLabel: 'Falls', data: { ...data.falls, gaps } })).match(/<path d="([^"]*)" class="FallsChart\.line"/)[1].match(/M/g).length
   assert.deepEqual([paths([]), paths([{ from: '1990-03', to: '1990-05', reason: 'Not published' }])], [1, 2])
+  // Its last months: what is read without a pointer, by who hears it.
+  const Falls = (own) => renderToStaticMarkup(React.createElement(FallsChart, { ariaLabel: 'Falls', data: { ...data.falls, ...own } })), points = data.falls.points.filter(({ date }) => date <= '1990-02')
+  const gap = { from: '1990-03', to: '1992-12', reason: 'Not in the five deepest falls' }, hole = { from: '1989-05', to: '1989-05', reason: 'No price index' }, blank = Falls({ points, span: ['1980-01', '1992-12'], gaps: [hole, gap] })
+  assert.match(blank, /aria-valuetext="Mar 1990 to Dec 1992: Not in the five deepest falls"/)
+  assert.match(Falls({ points: points.filter(({ date }) => date < '1989-05'), gaps: [hole] }), /aria-valuetext="May 1989: No price index"/)
+  // Each reason once, under the drawing, and nothing of blanks where there is none.
+  assert.match(textOf(Falls({ points, gaps: [hole, gap, { ...gap, from: '1985-01', to: '1985-04' }] })), /Blank: no price index or not in the five deepest falls Months down/)
+  assert.doesNotMatch(Falls({ gaps: [] }), /Blank/)
   const { html } = await draw('commodity', 'qa-oil')
   assert.doesNotMatch(html, /<span><\/span>/)
   assert.match(html, /<div class="FallsChart\.head"><div/)

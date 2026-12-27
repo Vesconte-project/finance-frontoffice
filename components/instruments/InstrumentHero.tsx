@@ -9,7 +9,7 @@ import { RecountNotes } from '@/components/charts/Recounted'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
-import { inForce, LowerPane, MainPane, useStudyReading, written } from '@/components/instruments/StudyPanes'
+import { LowerPane, MainPane, readLines, useStudyReading, written } from '@/components/instruments/StudyPanes'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
@@ -84,7 +84,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
   const { from, to, lines, stops, recounts } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
   const marks = useMemo(() => happened.marks.map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [happened, from, to])
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
-  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = inForce(lines[line], at.time, item.draw === 'steps', gapsOf(view.gaps ?? [], item.key), recounts[line]); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}${recounts[line].some(({ time }) => time === at.time) ? `, ${RECOUNTED}` : ''}`] : [] }).join(', ')}`
+  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : readLines({ view, lines, recounts }, at).map((row) => `${view.series.length > 1 ? `${row.label} ` : ''}${written(row.value, view.unit)}${row.anew ? `, ${RECOUNTED}` : ''}`).join(', ')}`
 
   // A range that goes over a new way of counting has no change: its value stands then, never that of a shorter one.
   const led = level || over, counts = range.context ?? context, change = range.changes[0] ?? null, head = headlineOf({ headline: led || !change ? 'level' : 'return', series: firstLeads ? view.series.slice(0, 1) : view.series, range, unit: view.unit })

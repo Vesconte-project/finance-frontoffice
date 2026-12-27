@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { useMemo } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import { ChartLegend } from '@/components/charts/chartKit'
-import { LowerPane, MainPane, scaleRoom, useStudyReading } from '@/components/instruments/StudyPanes'
+import { LowerPane, MainPane, readLines, scaleRoom, useStudyReading } from '@/components/instruments/StudyPanes'
 import { formatFullDay, formatMonth } from '@/lib/format-date'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { timed, timeOf, valueAt, type SeriesStop } from '@/lib/instruments/series'
@@ -67,10 +67,10 @@ export default function TechnicalHistoryPanel({ history, timeframe, drawn, money
     return scaleRoom(measure ? [prices, { values: measure.points.map(({ value }) => value), unit: measure.unit }] : [prices])
   }, [plot, measure, money])
   const beside = useMemo(() => (measure ? timed(measure.points, -Infinity) : []), [measure])
-  const spoken = ({ time, date }: SeriesStop) => {
-    const said = plot.series.flatMap(({ label }, line) => { const point = valueAt(plot.lines[line], time); return point ? [`${label} ${formatInstrumentValue(point.value, money)}`] : [] })
-    const under = reading ? valueAt(beside, time) : null
-    return `${written(date)}: ${[...said, ...(reading && under ? [`${reading.label} ${readingValue(reading, under.value)}`] : [])].join(', ')}`
+  const spoken = (at: SeriesStop) => {
+    const said = readLines({ view: plot, lines: plot.lines, recounts: plot.lines.map(() => []) }, at).map(({ label, value }) => `${label} ${formatInstrumentValue(value, money)}`)
+    const under = reading ? valueAt(beside, at.time) : null
+    return `${written(at.date)}: ${[...said, ...(reading && under ? [`${reading.label} ${readingValue(reading, under.value)}`] : [])].join(', ')}`
   }
   const first = counts ? dates[dates.length - counts] : undefined, counted = first ? Math.max(from, timeOf(first)) : null
   // A reading that needs earlier prices starts later than they do: its name says when.

@@ -286,14 +286,25 @@ test('the falls after inflation are drawn from the line they were measured on, b
   assert.ok(points.every(({ date, value }, index) => value <= 0 && (!index || date > points[index - 1].date)))
   // Fewer falls than are sent at most: those are all there are. What is missing is the month without an index.
   assert.deepEqual(gaps!.map(({ from, to, reason }) => [from, to, reason]), [['2025-10', '2025-10', 'No price index']])
-  // As many as are sent at most: there can be smaller ones, and nothing is said of the months between.
+  // So every other month is a new high, from the first to the last.
+  assert.deepEqual(points.map(({ date }) => date), [...line.keys()])
+  // As many as are sent at most: there can be smaller ones, and why nothing is said of the months before, between and after them.
   const five = byMonth(OIL, ({ afterInflation: one }) => {
-    const [, second] = one.falls, months = one.series[0].points.filter(({ date }: Json) => date >= '1990-10-01' && date <= '1990-12-01')
-    assert.equal(months.length, 3)
-    one.falls = [['1990-01-01', '1990-02-01', '1990-03-01'], ['1991-01-01', '1991-02-01', '1991-03-01'], ['1992-01-01', '1992-02-01', '1992-03-01'], ['1993-01-01', '1993-02-01', '1993-03-01'], ['1994-01-01', '1994-02-01', '1994-03-01']].map(([from, low, recovered]) => ({ ...second, from, low, recovered, change: -10 }))
+    const [, second] = one.falls, held = new Map(one.series[0].points.map((point: Json) => [point.date, point]))
+    for (let at = 0; at < 60; at += 1) { const date = `${1990 + Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}-01`; if (!held.has(date)) held.set(date, { date, value: 20 }) }
+    one.series[0].points = [...held.values()].sort((a: Json, b: Json) => (a.date < b.date ? -1 : 1))
+    one.falls = [['1990-05-01', '1990-06-01', '1990-07-01'], ['1991-01-01', '1991-02-01', '1991-03-01'], ['1992-01-01', '1992-02-01', '1992-03-01'], ['1993-01-01', '1993-02-01', '1993-03-01'], ['1994-01-01', '1994-02-01', '1994-03-01']].map(([from, low, recovered]) => ({ ...second, from, low, recovered, change: -10 }))
   })!.real!.falls!
-  assert.deepEqual(five.gaps!.filter(({ reason }) => reason === 'Not among the deepest').map(({ from, to }) => [from, to]), [['1990-04', '1990-12'], ['1991-04', '1991-12'], ['1992-04', '1992-12'], ['1993-04', '1993-12']])
-  assert.ok(!five.points.some(({ date }) => date > '1990-03' && date < '1991-01'))
+  const small = (list: typeof five) => list.gaps!.filter(({ reason }) => reason === 'Not in the five deepest falls').map(({ from, to }) => [from, to])
+  assert.deepEqual(small(five), [['1990-01', '1990-04'], ['1990-08', '1990-12'], ['1991-04', '1991-12'], ['1992-04', '1992-12'], ['1993-04', '1993-12'], ['1994-04', '2026-10']])
+  assert.ok(!five.points.some(({ date }) => date < '1990-05' || (date > '1990-07' && date < '1991-01') || date > '1994-03'))
+  // One that starts in the month after another ended leaves no month between them, and one that goes on none after it.
+  const close = byMonth(OIL, ({ afterInflation: one }) => {
+    const [, second] = one.falls, months: string[] = one.series[0].points.slice(-13).map(({ date }: Json) => date)
+    one.falls = [0, 2, 4, 6, 8].map((at) => ({ ...second, from: months[at], low: months[at + 1], recovered: at === 8 ? null : months[at + 2], ...(at === 8 ? { until: months[12] } : {}), change: -10 }))
+  })!.real!.falls!
+  assert.deepEqual(small(close).length, 1)
+  assert.equal(small(close)[0][0], '1990-01')
 })
 
 test('the price after inflation is a line beside the price as traded, in the money of its last month', () => {
@@ -309,6 +320,9 @@ test('the price after inflation is a line beside the price as traded, in the mon
   assert.deepEqual(view.ranges.at(-1)!.changes.map(({ value, period, series }) => [value, period, series]), [[after.ranges.at(-1).changes[0].value, 'since Jan 1990', 'real']])
   assert.equal(view.ranges.find(({ key }) => key === '1Y')!.changes[0].period, 'since Sep 2025')
   assert.deepEqual(view.gaps, [{ from: '2025-10', to: '2025-10', reason: 'No price index', series: 'real' }])
+  // A month that the price itself has none of is not the fault of the index, and each line has its own.
+  const holes = [{ from: '1995-03-01', to: '1995-06-01' }], both = byMonth(OIL, (answer) => { answer.series[0].holes = holes; answer.afterInflation.series[0].holes.unshift(...holes) })!.real!.line!.view.gaps
+  assert.deepEqual(both, [...['real', 'traded'].map((series) => ({ from: '1995-04', to: '1995-05', reason: 'No prices', series }))].flatMap((gap) => (gap.series === 'real' ? [gap, view.gaps![0]] : [gap])))
   assert.ok(!('measures' in view) && !('breaks' in real))
 })
 
@@ -320,6 +334,13 @@ test('a new way of counting the index parts the line, and says why nothing is me
   // A period that starts before it, and one that it starts in.
   const over = byMonth('commodity:qa-recounted', ({ afterInflation: one }) => { one.breaks = one.series[0].breaks = ['2020-02-01']; one.ranges.find(({ key }: Json) => key === '10Y').changes = [] })!.real!
   assert.deepEqual(over.changes.filter(({ value }) => value === null).map(({ key, missing }) => [key, missing]).filter(([key]) => key !== 'All'), [['10Y', 'Counted in another way']])
+  // One that starts in the month of the break is on one side of it: what it lacks is not because of it.
+  const lacks = (months: number) => byMonth('commodity:qa-recounted', ({ afterInflation: one }) => {
+    const range = one.ranges.find(({ key }: Json) => key === '10Y'), first = new Date(range.from)
+    range.changes = []
+    one.breaks = one.series[0].breaks = [new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + months, 1)).toISOString().slice(0, 10)]
+  })!.real!.changes.find(({ key }) => key === '10Y')!.missing
+  assert.deepEqual([lacks(0), lacks(1)], ['Not calculated', 'Counted in another way'])
   // A break in a month without a point is still one.
   assert.deepEqual(byMonth('commodity:qa-recounted', ({ afterInflation: one }) => { one.breaks = one.series[0].breaks = ['2025-10-01'] })!.real!.line!.view.series[0].breaks, ['2025-10'])
 })

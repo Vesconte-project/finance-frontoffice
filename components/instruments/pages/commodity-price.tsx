@@ -21,7 +21,7 @@ function Choice({ byMonth, prices, onChange }: { byMonth: Promise<Answer<ByMonth
 
 /**
  * The price as it is traded, or that of each month in the money of the last one, where decades can be told apart: beside it
- * the price as traded in the same months, in the same unit. The readings are of the price as traded, and stay.
+ * the price as traded in the same months, in the same unit. The readings are of the price as traded, stay, and say so.
  */
 function PriceHero({ name, page, byMonth, ...own }: InstrumentHeroProps & AfterInflation) {
   const [prices, setPrices] = useState<Prices>(TRADED)
@@ -31,7 +31,8 @@ function PriceHero({ name, page, byMonth, ...own }: InstrumentHeroProps & AfterI
   if (!came) return <InstrumentHero {...own} actions={actions} />
   if (came.state !== 'ready') return <InstrumentHero {...own} actions={actions} instead={<Answered answer={came} name="Price after inflation" ticker={name} page={page} limit="instrument" compact>{() => null}</Answered>} />
   const line = came.data?.real?.line
-  return line ? <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, ...line.view }} context={line.context} firstLeads defaultRange="All" /> : <InstrumentHero {...own} actions={actions} />
+  const measures = own.view.measures.map((one) => ({ ...one, name: one.asTraded ?? one.name }))
+  return line ? <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} counted={['As traded', own.counted].filter(Boolean).join(', ')} firstLeads defaultRange="All" /> : <InstrumentHero {...own} actions={actions} />
 }
 
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */

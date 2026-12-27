@@ -89,13 +89,15 @@ const deepest = (points) => {
   end(null)
   return falls.sort((a, b) => a.change - b.change).slice(0, 5)
 }
+/** A line of months, the newest whole. Fewer of the older ones than the backend draws, as these lines are shorter than its own: each of two lines is thinned by itself, so that one lacks months the other has. */
+const drawnMonths = (points, named) => drawnAs(points, [...named, ...points.slice(-12).map(({ date }) => date)], 300)
 function inflated(id, key, points) {
   const falls = deepest(points), none = NO_INDEX.includes(`${id} ${key}`)
   const real = none ? [] : points.filter(({ date }) => date >= INDEX_FIRST && date <= INDEX_LAST && date !== INDEX_WITHOUT).map(({ date, value }) => ({ date, value: value / indexOn(date) })), end = real.at(-1)
   const ranges = none ? [] : [...RANGES.flatMap(([range, back]) => { const from = back > 1 ? on(real, monthsBack(end.date, back)) : null; return from ? [[range, from]] : [] }), ['All', real[0]]]
   const left = falls && deepest(real), last = end && indexOn(end.date), named = [...ranges.map(([, from]) => from.date), ...(left ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]
   // In the money of the last month, where it is the price as traded.
-  const drawn = none ? [] : drawnAs(real.map(({ date, value }) => ({ date, value: six(value * last) })), named), at = real.findIndex(({ date }) => date > INDEX_WITHOUT)
+  const drawn = none ? [] : drawnMonths(real.map(({ date, value }) => ({ date, value: six(value * last) })), named), at = real.findIndex(({ date }) => date > INDEX_WITHOUT)
   return {
     ...(falls ? { falls, fallsSince: points[0].date } : {}),
     afterInflation: {
@@ -147,7 +149,7 @@ function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMOD
     return { changes: made ? [{ ...made, series: id, ...(brief ? { value: round(made.value + short, 4), delivery, acrossContracts: false } : range === '1W' && across !== undefined ? { acrossContracts: across } : fronts && from.date >= fronts.since ? { acrossContracts: true } : {}) }] : [] }
   }
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
-  const more = monthly && id !== 'commodity:qa-gold' ? inflated(id, key, all) : {}, weekly = monthly ? drawnAs(all, [...ranges.map(([, from]) => from.date), ...(more.falls ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]) : thinned(all, fronts ? [fronts.since, ...fronts.changes.flatMap(({ from, to }) => [from, to])] : []), kept = new Set(weekly.map(({ date }) => date))
+  const more = monthly && id !== 'commodity:qa-gold' ? inflated(id, key, all) : {}, weekly = monthly ? drawnMonths(all, [...ranges.map(([, from]) => from.date), ...(more.falls ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]) : thinned(all, fronts ? [fronts.since, ...fronts.changes.flatMap(({ from, to }) => [from, to])] : []), kept = new Set(weekly.map(({ date }) => date))
   const every = monthly ? { every: 'month' } : {}, usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(1.4 + 0.5 * Math.sin(index / 23 + seed), 3) }))
   const measures = [measure('below_high', PERCENT, monthly ? belowHigh(all).filter(({ date }) => kept.has(date)) : belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual, { moves: { counted: 64, unknown } })])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
   const inMore = [...(more.falls ? ['falls'] : []), ...(more.afterInflation?.index ? ['after_inflation'] : [])]

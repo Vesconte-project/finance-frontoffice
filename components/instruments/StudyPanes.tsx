@@ -30,6 +30,16 @@ export const written = (value: number, unit: InstrumentUnit) => { const text = f
 
 /** The date a figure is of, said beside it where that is not the one that is read: a quarter, or a month or a day beside another month. One in force (`steps`) is of every day until the next. */
 const itsOwn = (date: string, read: string, steps = false) => (date.includes('Q') || (!steps && read.length === 7 && date !== read) ? ` ${formatInstrumentDate(date)}` : '')
+type Lines = { view: Pick<StudyView, 'series' | 'gaps'>; lines: readonly (readonly TimedPoint[])[]; recounts: readonly (readonly Recount[])[] }
+/**
+ * What the lines of a chart say at a stop, for who sees it and for who hears it. The backend thins each line by itself, so a line can have no point
+ * where the first has one: its value is then of another day, which stands beside its name, whether the lines are of days or of months.
+ */
+export const readLines = ({ view, lines, recounts }: Lines, { time, gap }: SeriesStop) => (gap ? [] : view.series.flatMap(({ key, label, draw }, line) => {
+  const steps = draw === 'steps', point = inForce(lines[line], time, steps, gapsOf(view.gaps ?? NO_GAPS, key), recounts[line])
+  const other = point && line && point.time !== time && (!steps || point.date.includes('Q'))
+  return point ? [{ key, label: other ? `${label} ${formatInstrumentDate(point.date)}` : label, line, value: point.value, anew: recounts[line].some((one) => one.time === time) }] : []
+}))
 
 type Mark = SeriesMark & { time: number }
 type TimeScale = { compact: boolean; end: number; x: (time: number) => number; time: (place: number) => number }
@@ -127,7 +137,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
   /** A line whole, in as many pieces as its gaps leave. One value alone is a dot. */
   const drawn = (line: readonly TimedPoint[], index: number) => runsOf(line, gapsOf(view.gaps ?? NO_GAPS, view.series[index].key), recounts[index], view.series[index].draw === 'steps').map((run) => (run.length > 1 ? placed(run, index) : `${placed(run, index)}h0`)).join('')
   const last = lines[0][lines[0].length - 1], inked = counted ? lines[0].filter((point) => point.time >= counted) : lines[0]
-  const rows = reading && !reading.gap ? view.series.flatMap((item, line) => { const point = inForce(lines[line], reading.time, stepped(line), gapsOf(view.gaps ?? NO_GAPS, item.key), recounts[line]); return point ? [{ key: item.key, label: `${item.label}${line && point.time !== reading.time ? itsOwn(point.date, reading.date, stepped(line)) : ''}`, line, value: point.value, anew: recounts[line].some(({ time }) => time === reading.time) }] : [] }) : []
+  const rows = reading ? readLines({ view, lines, recounts }, reading) : []
   const beside = useMemo(() => (measure ? heldIn(measure, to) : []), [measure, to])
   const explains = reading && measure ? inForce(beside, reading.time, measure.draw === 'steps', measure.gaps, recountsOf(measure)) : null
   const at = reading && rows[0] ? { x: x(reading.time), y: y(rows[0].value) } : reading?.gap ? { x: x(reading.time), y: height / 2 } : null

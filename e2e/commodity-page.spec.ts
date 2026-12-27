@@ -123,6 +123,60 @@ test('the falls and the change by period are read before and after inflation, by
   await expect(falls.locator('[data-being-built]')).toHaveCount(1)
 })
 
+test('a blank in the falls says all its months and why, and one line says it under the drawing', async ({ page }) => {
+  await open(page, '/commodities/qa-metal')
+  const falls = chapter(page, 'falls'), plot = falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true }), tall = async () => Math.round((await falls.boundingBox())!.height)
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByText('Blank: no price index or not in the five deepest falls', { exact: true })).toBeVisible()
+  await plot.scrollIntoViewIfNeeded()
+  /** The place of a month in the drawing, whose numbers stand at its right. */
+  const from = Date.UTC(1990, 0, 1), to = Date.UTC(2026, 9, 1), box = (await plot.locator('svg rect').last().boundingBox())!
+  const over = async (year: number, month: number) => { await page.mouse.move(box.x + ((Date.UTC(year, month - 1, 15) - from) / (to - from)) * box.width, box.y + box.height / 2) }
+  const reading = plot.locator('[data-chart-reading]')
+  // In its middle, beside a fall, and before the first one.
+  for (const [year, month, months] of [[1992, 9, 'Jun 1991 to Feb 1994'], [1991, 7, 'Jun 1991 to Feb 1994'], [1990, 3, 'Jan 1990 to Jun 1990']] as const) {
+    await over(year, month)
+    await expect(reading).toHaveText(`${months}Not in the five deepest falls`)
+    await expect(plot).toHaveAttribute('aria-valuetext', `${months}: Not in the five deepest falls`)
+  }
+  await over(2000, 6)
+  await expect(reading).toContainText('%')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^(May|Jun|Jul) 2000: \u2212/)
+  // The arrow keys stop once at each.
+  await plot.focus()
+  await page.keyboard.press('Home')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Jan 1990 to Jun 1990:/)
+  await page.keyboard.press('ArrowRight')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Jul 1990: 0/)
+  // The line takes its room from the drawing.
+  for (const width of [1440, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await overflow(page), `${width} wide`).toBeLessThanOrEqual(0)
+    const real = await tall()
+    await falls.getByText('Blank:', { exact: false }).evaluate((line) => { line.style.display = 'none' })
+    expect(await tall(), `${width} wide`).toBe(real)
+    await falls.getByText('Blank:', { exact: false }).evaluate((line) => { line.style.display = '' })
+  }
+})
+
+test('the readings under a price after inflation say that they are as traded and keep their place, and one that did not load moves nothing', async ({ page }) => {
+  const price = chapter(page, 'study'), aside = price.locator('[data-chapter-aside]')
+  for (const width of [1440, 768, 480, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, '/commodities/qa-oil')
+    const under = price.getByText(/^Below the last high, /), tall = async () => [Math.round((await under.boundingBox())!.height), Math.round((await aside.boundingBox())!.height)], before = await tall()
+    await price.getByRole('radio', { name: 'After inflation' }).click()
+    await expect(under).toHaveText('Below the last high, as traded, in US dollars a barrel')
+    await expect(aside.getByText('As traded', { exact: true })).toBeVisible()
+    expect(await tall(), `${width} wide`).toEqual(before)
+    await open(page, '/commodities/qa-halved')
+    const next = async () => (await chapter(page, 'returns').boundingBox())!.y + (await page.evaluate(() => window.scrollY)), stood = await next()
+    await price.getByRole('radio', { name: 'After inflation' }).click()
+    await expect(price).toContainText(/Price after inflation didn’t load/)
+    expect(await next(), `${width} wide`).toBeCloseTo(stood, 0)
+  }
+})
+
 for (const colorScheme of ['light', 'dark'] as const) test(`the price after inflation is a line beside the price as traded, and fits at every width, ${colorScheme}`, async ({ page }) => {
   test.setTimeout(90_000)
   const seen = troubles(page), price = chapter(page, 'study'), real = price.getByRole('radio', { name: 'After inflation' }), plot = price.getByRole('slider', { name: 'Price', exact: true })

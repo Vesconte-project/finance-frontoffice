@@ -120,6 +120,8 @@ export function formatInstrumentDate(date: InstrumentDate): string {
   const write = date.length === 4 ? formatYearTick : date.includes('Q') ? formatQuarter : date.length === 7 ? formatMonth : formatFullDay
   return write(date) ?? date
 }
+/** The dates of a stretch without a value: "Oct 2025", "Apr 1990 to Dec 1990". */
+export const gapName = ({ from, to }: { from: InstrumentDate; to: InstrumentDate }) => (from === to ? formatInstrumentDate(from) : `${formatInstrumentDate(from)} to ${formatInstrumentDate(to)}`)
 
 /** "Slope, Inflation and Policy rate". */
 export const listed = (names: readonly string[], last: 'and' | 'or' = 'and'): string => names.join(', ').replace(/, ([^,]+)$/, ` ${last} $1`)

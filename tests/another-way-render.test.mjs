@@ -14,10 +14,13 @@ import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
+/** The rows of the table that was drawn last, which a page builds once it is opened. */
+let table = []
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/components/charts/ChartContainer': { default: ({ children }) => children({ width: 900, height: 320 }) },
+  '@/components/charts/ChartTable': { default: ({ rows }) => { table = rows(); return null } },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
   'next/dynamic': { default: () => () => null },
@@ -60,6 +63,11 @@ test('the line over columns stops at a new way of its own, and the columns do no
   const plain = draw(), own = draw({ lineApart: 'counted in another way' }), both = draw({ apart: 'counted in another way' })
   assert.deepEqual([plain, own, both].map((one) => [paths(one), marks(one)]), [[1, 0], [2, 1], [2, 1]])
   assert.deepEqual([bars(own) === bars(plain), bars(both) === bars(plain)], [true, false])
+  // The mark stands between the year before and its own, and the table says the same word as the reading.
+  const line = (markup) => Number(/<line x1="([^"]*)"[^>]*data-apart=""/.exec(markup)[1]), centre = (markup, at) => { const [, x, wide] = [...markup.matchAll(/<rect x="([^"]*)" width="([^"]*)"/g)][at]; return Number(x) + Number(wide) / 2 }
+  assert.ok(Math.abs(line(own) - (centre(own, 5) + centre(own, 6)) / 2) < 0.01)
+  draw({ lineApart: 'counted in another way' })
+  assert.deepEqual(table.slice(5, 7).map(({ cells }) => cells.at(-1)), ['15.0%', '16.0%, counted in another way'])
   // The last year alone on its side is a dot, and no year without a figure joins the two sides.
   assert.match(draw({ lineApart: 'counted in another way' }, 9), /aria-valuetext="2019: World 39\.0%, World without one, counted in another way 19\.0%"/)
   assert.equal(draw({ lineApart: 'counted in another way' }, 9).match(/<circle[^>]*class="Columns\.alone"/g).length, 1)
