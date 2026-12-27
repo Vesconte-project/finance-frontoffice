@@ -1,4 +1,5 @@
 import type { Answer } from './answer'
+import { auctionNotes, type Auction } from './auctions'
 import { formatInstrumentDate, listed } from './format'
 import type { IndicatorSources } from './indicator'
 import { haveMeetings, type Meeting } from './meetings'
@@ -7,11 +8,11 @@ import type { InstrumentDate } from './view'
 
 /**
  * What happened to an instrument and what is due, as the lists of its page draw it: the releases of indicators, the
- * changes of policy rates and the meetings that decide them (`meetings.ts`). Every other word about them stands here;
+ * changes of policy rates, the meetings that decide them (`meetings.ts`) and the auctions of bonds (`auctions.ts`). Every other word about them stands here;
  * `events-reader.ts` knows how the backend speaks of them.
  */
 
-export type EventKind = 'release' | 'rate_change' | 'meeting'
+export type EventKind = 'release' | 'rate_change' | 'meeting' | 'auction'
 export type EventRow = {
   key: string
   date: InstrumentDate
@@ -34,28 +35,34 @@ export type EventRow = {
   decided?: { rate: string | null; inForce: readonly InstrumentDate[] }
   /** Of a meeting whose day can still move, as those beside it can: what is said of them once, under the list. */
   loose?: string
-  /** Of a meeting that moved more than one rate: what it did to the others. */
+  /** Said under the note, a line for each: what a meeting did to its bank's other rates, what was bid at an auction. */
   also?: readonly string[]
   /** Of a meeting on its bank's own page: how many voted for what was decided, and who did not. */
   votes?: { tally: string; against: readonly { who: string; wanted: string | null }[]; /** What is still to come of them. */ wait: string | null }
+  /** What a reader can ask for: who bought at an auction. */
+  more?: { ask: string; lead: string; lines: readonly { key: string; figure: string; words: string }[] }
 }
 
 /** Why there are no events of a kind, or not all of them. */
 export type EventGap = 'nothing_tied' | 'not_collected' | 'no_calendar' | 'no_calendar_then' | 'not_known_then'
 /** One indicator or bank whose events were looked for, or none of its kind. */
-export type EventsOf = { kind: EventKind; name: string | null; /** The same inside a sentence. */ called: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean; /** A change that goes from one way of counting to another is not among them. */ recounted: boolean }
+export type EventsOf = { kind: EventKind; name: string | null; /** The same inside a sentence. */ called: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean; /** A change that goes from one way of counting to another is not among them. */ recounted: boolean; /** Bonds repaid within a year are not among them. */ bills: boolean }
 export type InstrumentEvents = {
   /** The oldest first. */
   rows: readonly EventRow[]
   of: readonly EventsOf[]
   /** Those of the page's own bank, and every change of the rate that is followed, `rate`, whichever meeting decided it. */
   meetings: readonly Meeting[]
+  /** Those of the page's own bonds. They come in an answer of their own (`withAuctions`). */
+  auctions: readonly Auction[]
   changes: readonly { date: InstrumentDate; before: number; after: number }[]
   rate: string | null
   /** There are older ones that were not sent. */
   more: boolean
   /** The past day they are read on. */
   on: InstrumentDate | null
+  /** That day, or the one they were read on. */
+  today: InstrumentDate
   sources: IndicatorSources
 }
 
@@ -115,6 +122,7 @@ export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { 
   const decided = shown.flatMap((row) => row.decided ?? []), rates = [...new Set(decided.flatMap(({ rate }) => rate ?? []))], silentVotes = shown.some(({ kind, due }) => kind === 'meeting' && !due) && meetings.some(({ due, votesMissing }) => !due && votesMissing === 'not_published')
   return [
     ...looseOf(shown),
+    ...auctionNotes(events, shown),
     ...(rates.length ? [`At a meeting, the rate shown is the ${rates.join(' and the ')}${decided.some(({ rate }) => rate === null) ? ', where no other is named' : ''}.`] : []),
     ...(decided.length ? ['What each meeting did to the rate is our calculation.'] : []),
     ...(silentVotes ? of.flatMap(({ kind, called }) => (kind === 'meeting' && called ? [`${called[0].toUpperCase()}${called.slice(1)} does not publish its votes.`] : [])) : []),
@@ -140,10 +148,10 @@ export function nothingWords(events: InstrumentEvents, name: string, none: strin
   return [none, ...notesOf(events, [])].join(' ')
 }
 
-const KINDS: Record<EventKind, { none: string; dates: string }> = { release: { none: 'report', dates: 'Release dates' }, rate_change: { none: 'rate change', dates: 'Rate changes' }, meeting: { none: 'meeting', dates: 'Meetings' } }
-/** The same for one month (`2026-12`): a kind without dates yet at its end was not absent, it was not known. */
+const KINDS: Record<EventKind, { none: string; dates: string }> = { release: { none: 'report', dates: 'Release dates' }, rate_change: { none: 'rate change', dates: 'Rate changes' }, meeting: { none: 'meeting', dates: 'Meetings' }, auction: { none: 'auction', dates: 'Auctions' } }
+/** The same for one month (`2026-12`): a kind without dates yet at its end was not absent, it was not known, and neither are the auctions of a month that goes on. */
 export function noneIn(events: InstrumentEvents, month: { key: string; label: string }): string {
-  const all = (['release', 'rate_change', 'meeting'] as const).flatMap((kind) => { const from = startOf(events, kind); return from ? [{ ...KINDS[kind], from, known: from.slice(0, 7) <= month.key }] : [] })
+  const all = (['release', 'rate_change', 'meeting', 'auction'] as const).flatMap((kind) => { const from = startOf(events, kind); return from && (kind !== 'auction' || month.key < events.today.slice(0, 7)) ? [{ ...KINDS[kind], from, known: from.slice(0, 7) <= month.key }] : [] })
   const none = listed(all.filter(({ known }) => known).map((kind) => `no ${kind.none}`))
   return [...(none ? [`${none[0].toUpperCase()}${none.slice(1)} in ${month.label}.`] : []), ...all.filter(({ known }) => !known).map(({ dates, from }) => `${dates} start on ${formatInstrumentDate(from)}.`)].join(' ')
 }

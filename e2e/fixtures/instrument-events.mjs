@@ -1,3 +1,4 @@
+import { auctionsOf, SOLD } from './instrument-auctions.mjs'
 import { bankWithMeetings, MEETING_BANKS, MEETING_SOURCE } from './instrument-meetings.mjs'
 import { BANKS } from './instrument-rates.mjs'
 
@@ -14,6 +15,7 @@ import { BANKS } from './instrument-rates.mjs'
  * - `index:qa-prices`     what is due in four weeks; `qa-paid` nothing is ever due; `qa-small` nothing is due in these weeks; `qa-reward` comes long after the page
  * - `central-bank:qa-*`   every change of each bank, as its page draws them
  * - `central-bank:qa-vote`, `qa-council`, `qa-slow`   banks with meetings (`instrument-meetings.mjs`); every other bank has none, as of a backend that does not know them
+ * - `yields:qa-sold` and those that begin like it   the same reports and changes, beside auctions (instrument-auctions.mjs); every other refuses the word, as a backend that does not know them
  * - any other: the backend does not know the question
  */
 const PERCENT = { kind: 'percent', currency: null }, DAY = 86_400_000
@@ -61,6 +63,7 @@ const LAND = (id, name) => answer(id, name, [...REPORTS, ...changesOf('central-b
 const ANSWERS = {
   'country:qa-north': () => LAND('country:qa-north', 'Qa North'),
   'yields:qa-land': () => LAND('yields:qa-land', 'Qa Land government bond yields'),
+  ...Object.fromEntries(Object.entries(SOLD).map(([id, name]) => [id, () => LAND(id, name)])),
   'country:qa-south': () => answer('country:qa-south', 'Qa South', [release(UNION_JOBS, '2026-12-03', '2026-10', { published: figure(6.3), now: figure(6.3) }, UNION_CLOCK), release(UNION_JOBS, '2027-01-08', '2026-11', DUE, UNION_CLOCK), ...changesOf('central-bank:qa-union', SOUTH)], [of('release', UNION_JOBS, { datesFrom: '2026-12-03', knownFrom: '2026-12-01' }), bankOf('central-bank:qa-union', SOUTH)]),
   'country:egypt': () => answer('country:egypt', 'Qa Egypt', [release(STUDIED, '2026-12-22', '2026-11', { published: figure(7.1), now: figure(7.1) }, { time: null, timezone: null }), ...changesOf('central-bank:qa-still')], [of('release', STUDIED, { datesFrom: '2026-12-22', knownFrom: '2026-12-01' }), bankOf('central-bank:qa-still', undefined, { leavesOut: ['unchanged_decisions', 'changes_in_a_silence'] })]),
   'country:qa-isle': () => answer('country:qa-isle', 'Qa Isle', [], NONE),
@@ -87,6 +90,7 @@ export function instrumentEventsFixture(path, query = new URLSearchParams()) {
   if (!Object.hasOwn(ANSWERS, id)) return { status: 404, body: { detail: 'Not Found' } }
   const known = query.get('known_on')
   if (known && known < '2026-12-01') return { status: 404, body: { detail: 'Nothing is known of that day.', knownFrom: '2026-12-01' } }
+  if (query.get('kind') === 'auction') return auctionsOf(id, query) ?? { status: 422, body: { detail: 'Input should be release, rate_change or meeting' } }
   const from = query.get('from'), to = query.get('to'), kind = query.get('kind')
   // A backend from before the meetings refuses the question.
   if (kind === 'meeting' && !MEETING_BANKS[id]) return { status: 422, body: { detail: 'Input should be release or rate_change' } }

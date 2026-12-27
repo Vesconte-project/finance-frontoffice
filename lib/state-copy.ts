@@ -500,6 +500,15 @@ export const STATE_COPY = {
     primary: 'See today',
     where: 'Indicator page: read on a past day the backend has nothing of',
   },
+  'instrument.auctions.failed': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Some missing',
+    title: 'Auctions didn’t load',
+    description: 'Reload the page to see them.',
+    primary: 'Reload page',
+    where: 'Government bond page: under the events of a month, which then has all but them',
+  },
   'instrument.past.failed': {
     status: 'warning',
     surface: 'inline',

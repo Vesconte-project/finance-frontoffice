@@ -10,7 +10,7 @@ import { readInstrumentEvents } from './events-reader'
 
 const ID = /^[a-z-]+:[a-z0-9]+(-[a-z0-9]+)*$/, DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** A backend from before the meetings refuses the word. */
+/** A backend from before a kind of event refuses the word. */
 const unsaid = (error: unknown) => error instanceof BackendDataError && error.status === 422
 type Sent = { more?: unknown; events?: { date?: unknown }[]; sources?: unknown[] }
 /** No instrument has this many times what one answer holds. */
@@ -44,6 +44,20 @@ export const instrumentEvents = cache(async (id: string, on: string | null, whic
   const query = [...(which === 'due' ? [`from=${from}&to=${dayOf(Date.parse(from) + WEEKS_4)}`] : which === 'meetings' ? [`kind=meeting&from=${from}`] : []), ...(on ? [`known_on=${on}`] : [])].join('&')
   const came = await reading('events', id, query ? `events?${query}` : 'events', readInstrumentEvents, which === 'all' ? { asks: wholly } : which === 'meetings' ? { none: unsaid } : {})
   return on && came.state === 'ready' && came.data === null ? { state: 'unkept', day: on } : came
+})
+
+/** How long a list waits for its auctions, once it is asked for: then it is drawn without them, and says so, and they do not come into it under the reader's eyes. */
+const AUCTIONS_MS = 2_500
+/**
+ * The auctions of a government's bonds from a day on: the backend sends them only by name, as they would push the other events out of
+ * an answer. Null from a backend that does not know the word.
+ */
+export const instrumentAuctions = cache(async (id: string, on: string | null, from: string): Promise<Answer<InstrumentEvents | null>> => {
+  if (!ID.test(id) || !DAY.test(from) || (on !== null && !DAY.test(on))) return ready(null)
+  let unknown = false
+  const asked = reading('events', id, `events?kind=auction&from=${from}${on ? `&known_on=${on}` : ''}`, readInstrumentEvents, { none: (error) => (unknown = unsaid(error)) })
+    .then((came): Answer<InstrumentEvents | null> => (on && !unknown && came.state === 'ready' && came.data === null ? { state: 'unkept', day: on } : came))
+  return Promise.race([asked, later(AUCTIONS_MS).then((): Answer<never> => ({ state: 'failed' }))])
 })
 
 /** How long a page that has all else waits for them before it is laid out. */
