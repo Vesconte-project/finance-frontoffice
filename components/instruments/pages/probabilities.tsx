@@ -19,7 +19,7 @@ function Likely({ came }: { came: Chances }) {
   const moved = before && rows.some((row) => row.before !== null), held = rows.find(({ holdsRate }) => holdsRate)
   return (
     <InstrumentPanel meta={askedOf(came, shown)} note={notesOf(shown).join(' ') || undefined}>
-      <div className={styles.targets}><ChoiceRow><ChoiceControl label="Date" options={came.targets.map((target) => ({ key: target.key, label: choiceOf(target) }))} value={shown.key} onChange={choose} analyticsId="bank_chance_date" /></ChoiceRow></div>
+      <ChoiceRow><ChoiceControl listed label="Date" options={came.targets.map((target) => ({ key: target.key, label: choiceOf(target) }))} value={shown.key} onChange={choose} analyticsId="bank_chance_date" /></ChoiceRow>
       <div className={styles.said} aria-live="polite">
         {most ? <p><strong>{most.chance}</strong> {most.of}</p> : null}
         {over || newer ? <p>{[over, newer].filter(Boolean).join(' ')}</p> : null}

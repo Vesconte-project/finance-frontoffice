@@ -7,6 +7,9 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const ODDS = '/central-banks/qa-odds', LENDING = '/credit/qa-lending'
 const chances = (page: Page) => page.locator('[data-research-chapter="outcomes"]')
+/** The list of the dates, and the date written in it. */
+const dates = (page: Page) => chances(page).getByRole('combobox', { name: 'Date' })
+const written = (page: Page) => dates(page).locator('option:checked')
 const door = (page: Page) => page.locator('[data-research-chapter="door"]')
 const waits = (page: Page) => page.locator('[data-being-built]')
 /** Each page with how many of its blocks wait. */
@@ -44,7 +47,7 @@ test('the chances and the lending fit at every width, light and dark', async ({ 
           over: document.documentElement.scrollWidth - window.innerWidth,
           out: [...document.querySelectorAll(':is([data-research-chapter="outcomes"], [data-research-chapter="door"]) [data-instrument-panel]')].flatMap((panel) => {
             const { left, right } = panel.getBoundingClientRect()
-            return [...panel.querySelectorAll('p, li, [role="radio"], [role="radiogroup"], svg')].filter((node) => { const box = node.getBoundingClientRect(); return box.width > 0 && (box.left < left - 1 || box.right > right + 1) }).map((node) => node.textContent)
+            return [...panel.querySelectorAll('p, li, select, [role="radio"], [role="radiogroup"], svg')].filter((node) => { const box = node.getBoundingClientRect(); return box.width > 0 && (box.left < left - 1 || box.right > right + 1) }).map((node) => node.textContent)
           }),
         }))
         expect(over, at).toBeLessThanOrEqual(0)
@@ -103,14 +106,16 @@ for (const width of WIDTHS) {
 test('the date chosen changes the ranges, and a meeting that is over is said to be', async ({ page }) => {
   await page.goto(`${ODDS}/path`)
   const block = chances(page), rows = block.getByRole('list', { name: /^Chance of each range of the rate/ }).getByRole('listitem')
-  await expect(block.getByRole('radio', { name: 'End of 2026' })).toBeChecked()
+  await expect(written(page)).toHaveText('End of 2026')
   await expect(block).toContainText('61% chance of a policy rate of 1.26% to 1.50% at the end of 2026')
   await expect(rows).toHaveCount(7)
   await expect(rows.filter({ hasText: 'Policy rate, 1.50% on Dec 21, 2026' })).toContainText('1.26% to 1.50%')
-  await block.getByRole('radio', { name: 'Oct 28, 2026' }).click()
+  await dates(page).selectOption({ label: 'Oct 28, 2026' })
+  await expect(written(page)).toHaveText('Oct 28, 2026')
   await expect(block).toContainText('72% chance of a policy rate of 1.01% to 1.25%, asked before the meeting of Oct 28, 2026')
   await expect(block).toContainText('The meeting of Oct 28, 2026 is over.')
-  await block.getByRole('radio', { name: 'Longer run' }).click()
+  await dates(page).selectOption({ label: 'Longer run' })
+  await expect(written(page)).toHaveText('Longer run')
   await expect(block).toContainText('The survey of March 2026 asked in other ranges.')
   await expect(block).not.toContainText('is over')
   await expect(block.locator('[data-before]')).toHaveCount(0)
@@ -138,17 +143,18 @@ test('on the narrowest phone the largest chance is said in two lines, and every 
   await expect(chances(page).getByRole('listitem').filter({ hasText: '0.50% or less' })).toContainText('0% in September 2026')
 })
 
-test('many meetings fold into a list, and a phone can press every date', async ({ page }) => {
+test('a phone can choose every date, however many there are', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(`${ODDS}-many/path`)
-  await chances(page).getByRole('combobox', { name: 'Date' }).selectOption({ label: 'End of 2027' })
+  await dates(page).selectOption({ label: 'End of 2027' })
+  await expect(written(page)).toHaveText('End of 2027')
   await expect(chances(page)).toContainText('at the end of 2027')
   await page.goto(`${ODDS}/path`)
-  for (const name of ['Oct 28, 2026', 'End of 2027', 'Longer run', 'End of 2026']) {
-    const choice = chances(page).getByRole('radio', { name })
-    await choice.click()
-    await expect(choice).toBeChecked()
-    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect((await dates(page).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  for (const [name, words] of [['Oct 28, 2026', 'the meeting of Oct 28, 2026'], ['End of 2027', 'at the end of 2027'], ['Longer run', 'in the longer run'], ['End of 2026', 'at the end of 2026']]) {
+    await dates(page).selectOption({ label: name })
+    await expect(written(page)).toHaveText(name)
+    await expect(chances(page).getByText('chance of a policy rate of')).toContainText(words)
   }
 })
 
