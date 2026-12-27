@@ -199,6 +199,14 @@
   }
 }
 
+/* The same price as the exchange quotes it (7,500p), smaller than the price. */
+.quoted {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .converted {
   font-family: var(--font-mono), monospace;
   color: var(--color-text-secondary);
@@ -409,6 +417,7 @@
 
   .name,
   .quoteLead,
+  .quoted,
   .converted,
   .delta {
     background-color: var(--page-bg);

@@ -118,7 +118,7 @@ function MeasureChart({ rows, measure, title, format }: {
  * Only reported values are drawn; a measure the source does not carry yet is
  * one sentence, not a column of "Not reported".
  */
-export default function EarningsAgainstEstimate({ rows, currency }: { rows: EarningsObservation[]; currency: string }) {
+export default function EarningsAgainstEstimate({ rows, currency }: { rows: EarningsObservation[]; currency: string | null }) {
   if (rows.length === 0) {
     return <BeingBuilt size="chart">Each quarter’s reported earnings and revenue against what was expected are being added.</BeingBuilt>
   }

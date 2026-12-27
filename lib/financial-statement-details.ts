@@ -1,4 +1,5 @@
 /** Selection only: independent reported lines, never a reconciled cost split. */
+import { currencyUnit } from './currency'
 import { valueInPeriod, type IncomeSeries, type MeasureKey, type ReportedPoint } from './statement-reading'
 
 export type StatementDetailId = 'operatingCostsParts' | 'taxesParts' | 'operatingIncomeInside'
@@ -44,8 +45,7 @@ export function statementDetailLines(series: IncomeSeries, id: StatementDetailId
   return STATEMENT_DETAILS[id].lines.map(line => {
     const candidate = anchor ? valueInPeriod(series[line.key], anchor.periodEnd) : null
     const unit = anchor?.currency
-    const knownUnit = unit && /^[A-Z]{3}$/.test(unit) && !['XXX', 'GBX', 'ZAC', 'ILA'].includes(unit)
-    const amount = candidate && knownUnit && candidate.currency === unit && Number.isFinite(candidate.value) ? candidate : null
+    const amount = candidate && currencyUnit(unit)?.divisor === 1 && candidate.currency === unit && Number.isFinite(candidate.value) ? candidate : null
     const fraction = (key?: MeasureKey) => {
       const point = key && amount ? valueInPeriod(series[key], amount.periodEnd) : null
       return point && point.currency === null && Number.isFinite(point.value) ? point : null

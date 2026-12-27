@@ -168,11 +168,11 @@ function buildChartInterpretation(data: PricePoint[], markers: StockChartSignalM
 
 export default function StockChartPanel({
   data,
-  currency = 'USD',
+  currency,
   signalMarkers,
 }: {
   data: PricePoint[]
-  currency?: string
+  currency: string | null
   signalMarkers?: StockChartSignalMarker[]
 }) {
   const palette = useChartPalette()

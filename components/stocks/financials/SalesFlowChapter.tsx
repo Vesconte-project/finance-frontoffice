@@ -85,7 +85,7 @@ function NodeText({
   id: FlowNodeId
   value: number | null
   unit: Unit
-  currency: string
+  currency: string | null
   chevron?: boolean
   detailAvailable?: boolean
 }) {
@@ -106,7 +106,7 @@ function NodeText({
   )
 }
 
-function accessibleName(id: FlowNodeId, value: number | null, unit: Unit, currency: string, detailAvailable = false): string {
+function accessibleName(id: FlowNodeId, value: number | null, unit: Unit, currency: string | null, detailAvailable = false): string {
   if (detailAvailable) return `${NODE_LABEL[id]}, view reported items`
   if (!isReportedNode(id)) return `${NODE_LABEL[id]}, being built`
   if (value === null) return `${NODE_LABEL[id]}, being built`
@@ -123,7 +123,7 @@ function WideFlow({
 }: {
   values: FlowValues
   unit: Unit
-  currency: string
+  currency: string | null
   selected: FlowNodeId
   detailAvailable: Partial<Record<FlowNodeId, boolean>>
   onSelect: (id: FlowNodeId) => void
@@ -211,7 +211,7 @@ function NarrowFlow({
 }: {
   values: FlowValues
   unit: Unit
-  currency: string
+  currency: string | null
   selected: FlowNodeId
   detailAvailable: Partial<Record<FlowNodeId, boolean>>
   onSelect: (id: FlowNodeId) => void
@@ -382,7 +382,7 @@ function NodeCard({
   year: number
   years: number[]
   series: IncomeSeries
-  currency: string
+  currency: string | null
   unit: Unit
   onSelect: (id: FlowNodeId) => void
 }) {
@@ -454,7 +454,7 @@ export default function SalesFlowChapter({
   /** Fiscal years with a reported result, newest first. */
   years: number[]
   series: IncomeSeries
-  currency: string
+  currency: string | null
 }) {
   const [chosenYear, setYear] = useState<number>(years[0] ?? 0)
   const [unit, setUnit] = useState<Unit>(AMOUNT)

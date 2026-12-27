@@ -55,7 +55,7 @@ const PAYS_REPORTED: Partial<Record<PaysNode, { sentence: string; pending: strin
  * whole company, the business and what backs it stay being built (ENG-164,
  * ENG-168); they are not added up here (no economic derivation in the browser).
  */
-export function PricePaysForChapter({ marketCap, marketCapAsOf, currency, cashDebt }: { marketCap: number | null; marketCapAsOf: string | null; currency: string; cashDebt?: CashDebtPoint | null }) {
+export function PricePaysForChapter({ marketCap, marketCapAsOf, currency, cashDebt }: { marketCap: number | null; marketCapAsOf: string | null; currency: string | null; cashDebt?: CashDebtPoint | null }) {
   const [selected, setSelected] = useState<PaysNode>('growth')
   const valueOf = (node: PaysNode) => (node === 'shares' ? marketCap : node === 'debt' ? cashDebt?.debt ?? null : node === 'cash' ? cashDebt?.cash ?? null : null)
   const currencyOf = (node: PaysNode) => (node === 'debt' || node === 'cash') && cashDebt ? cashDebt.currency : currency
@@ -148,7 +148,7 @@ function PricePlot({
   selected: number
   box: PlotBox
   variant: 'wide' | 'compact'
-  currency: string
+  currency: string | null
 }) {
   const top = 28
   const bottom = 34
@@ -212,7 +212,7 @@ export function PriceHistoryChapter({
 }: {
   byYear: PricePeriod[]
   byQuarter: PricePeriod[]
-  currency: string
+  currency: string | null
 }) {
   const [option, setOption] = useState<PeriodOption>('Years')
   const periods = option === 'Years' ? byYear : byQuarter

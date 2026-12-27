@@ -118,7 +118,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     period,
     quarters,
     ticker,
-    currency: revenue.at(-1)?.currency ?? data.currency,
+    currency: revenue.at(-1)?.currency ?? null,
     annual: { revenue, cashDebt: capital.cashDebt, fcf: cashForOwners(rowsOf(cashflow)).points, dividendsPaid: capital.dividends },
     quarterly: { revenue: quarterlyRevenue, cashDebt: quarterlyCapital.cashDebt, fcf: quarterlyFcf, dividendsPaid: quarterlyCapital.dividends },
     growth: growthPeriods(rowsOf(income), rowsOf(income), 'annual'),

@@ -98,7 +98,7 @@ export default function CashForOwnersChapter({ cash, band = false, override }: {
             bars={points.map((point, index) => ({
               key: point.periodEnd,
               value: point.value,
-              valueLabel: formatChartMoney(point.value, point.currency ?? latest?.currency ?? 'USD'),
+              valueLabel: formatChartMoney(point.value, point.currency),
               axisLabel: String(point.year),
               axisShort: shortYear(point.year),
               highlighted: index === points.length - 1,

@@ -13,7 +13,7 @@ import { rangesForHistory } from '@/lib/listing-lifecycle'
 import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
-import { formatMoney, formatSignedMoney } from '@/lib/currency'
+import { currencyUnit, formatMoney, formatSignedMoney } from '@/lib/currency'
 import { EVENT_CATEGORY_LABEL, markerBarIndex, nextSessionChange, type EventMarker } from '@/lib/event-markers'
 import { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import {
@@ -90,15 +90,15 @@ export type ExpandedChartDialogProps = {
   open: boolean
   onClose: () => void
   ticker: string
-  /** The currency `bars` are in: the display currency when they were converted. */
-  currency: string
+  /** The label of `bars`: the display currency when they were converted. */
+  currency: string | null
   bars: readonly OhlcPoint[]
   dailyBars?: readonly OhlcPoint[]
   dailyListingBars?: readonly OhlcPoint[]
   dailyResolution?: MarketResolution
   fullResolution?: MarketResolution
-  /** The listing's currency and its reported bars, for comparing currencies. */
-  listingCurrency?: string
+  /** The name of the listing's currency and its reported bars, for comparing currencies. */
+  listingCurrency: string
   listingBars?: readonly OhlcPoint[]
   /** Set when `bars` are in a display currency: the indicators are asked in it too. */
   displayCurrency?: string | null
@@ -182,7 +182,6 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   const [showEvents, setShowEvents] = useState(false)
   // Comparing the price in several currencies replaces the price chart while on.
   const [comparing, setComparing] = useState(false)
-  const compareListing = listingCurrency ?? currency
   const compareBars = barsForRange(range, listingBars ?? fullBars, dailyListingBars ?? [], dailyResolution, wholeDaily)
   const compareCloses = useMemo(() => compareBars.map((item) => ({ date: item.date, value: item.close })), [compareBars])
   const compareStart = compareBars[rangeStartIndex(compareBars, range)]?.date ?? compareBars[0]?.date ?? ''
@@ -207,6 +206,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   const closes = useMemo(() => bars.map((bar) => ({ date: bar.date, value: bar.close })), [bars])
   const measurement = measure ? measureBetween(closes, measure.first, measure.second) : null
   const formatChange = (value: number) => formatSignedMoney(value, currency)
+  const currencyCode = currencyUnit(currency)?.currency ?? currency
 
   const onMeasure = useCallback((next: ChartMeasure | null, done: boolean) => {
     setMeasuring(!done && next !== null)
@@ -354,11 +354,11 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
         <header className={styles.header}>
           <h2 id="expanded-chart-title" className={styles.title}>{ticker}</h2>
           <p className={styles.subtitle}>
-            {comparing ? 'Compared across currencies · change since the start of the range' : `Price chart${resolution ? ` · ${resolution}` : ''} · ${currency} · ${ADJUSTED_PRICE_LABEL}`}
+            {comparing ? 'Compared across currencies · change since the start of the range' : `Price chart${resolution ? ` · ${resolution}` : ''}${currencyCode ? ` · ${currencyCode}` : ''} · ${ADJUSTED_PRICE_LABEL}`}
           </p>
           {missingConversions.length > 0 ? (
             <p className={styles.subtitle} role="status" data-conversion-coverage="">
-              Full history is incomplete in {currency}: {missingConversions.length} sessions have no currency conversion.
+              Full history is incomplete in {currencyCode}: {missingConversions.length} sessions have no currency conversion.
               {' '}The chart shows only converted sessions. Reported history in {listingCurrency} starts {formatDate(listingBars![0].date)}.
             </p>
           ) : null}
@@ -386,10 +386,10 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
           {comparing ? (
             <CurrencyCompare
               ticker={ticker}
-              listing={compareListing}
+              listing={listingCurrency}
               listingCloses={compareCloses}
               start={compareStart}
-              initial={[compareListing, displayCurrency ?? (compareListing === 'USD' ? 'EUR' : 'USD')]}
+              initial={[listingCurrency, displayCurrency ?? (listingCurrency === 'USD' ? 'EUR' : 'USD')]}
             />
           ) : (
           <ExpandedPriceCanvas

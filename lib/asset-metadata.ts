@@ -1,3 +1,4 @@
+import { currencyUnit } from './currency'
 import { exchangeDisplayName } from './exchange-names'
 
 export type AssetMetadataKind = 'ETF' | 'Country fund' | 'Equity'
@@ -17,7 +18,7 @@ export function assetMetadataParts(
   return {
     kind: assetKind === 'Equity' ? 'Stock' : assetKind,
     exchange: exchangeDisplayName(exchangeCode),
-    currency: currencyCode.trim().toUpperCase() || null,
+    currency: currencyUnit(currencyCode)?.currency ?? (currencyCode.trim() || null),
   }
 }
 

@@ -9,9 +9,11 @@ const row = { symbol: 'AAPL', statementType: 'income_statement', periodType: 'an
 const financial = (rows: unknown[] = [row]) => ({ available: true, symbol: 'AAPL', latestOnly: true, truncated: false, count: rows.length, rows })
 const json = (data: unknown, headers: Record<string, string> = {}) => Response.json(data, { headers })
 const query = '?dataset=fundamentals&statement=income_statement&period=annual'
+const quotedIn = (currency: string | null) => async () => ({ state: 'available' as const, currency })
+const listing = quotedIn('USD')
 function run(payload: unknown, options: { query?: string; headers?: Record<string, string>; response?: Response } = {}) {
   return exportTicker(new Request(url + (options.query ?? '?dataset=prices')), 'AAPL', {
-    now, access: async () => ({ isSignedIn: true, isPro: true }),
+    now, access: async () => ({ isSignedIn: true, isPro: true }), listing,
     read: async () => options.response ?? json(payload, options.headers ?? { 'x-market-resolution': 'daily' }),
   })
 }
@@ -19,7 +21,7 @@ function run(payload: unknown, options: { query?: string; headers?: Record<strin
 test('signed-out, free and failed access checks cannot read or export market data', async () => {
   for (const [viewer, expected] of [[{ isSignedIn: false, isPro: false }, 401], [{ isSignedIn: true, isPro: false }, 403]] as const) {
     const response = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', {
-      access: async () => viewer, read: async () => { assert.fail('must not read backend') },
+      access: async () => viewer, listing, read: async () => { assert.fail('must not read backend') },
     })
     assert.equal(response.status, expected)
     assert.equal(response.headers.get('cache-control'), 'private, no-store')
@@ -27,23 +29,23 @@ test('signed-out, free and failed access checks cannot read or export market dat
     if (expected === 403) assert.equal((await response.json()).upgradeUrl, '/pricing')
   }
   const response = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', {
-    access: async () => { throw new TickerExportError(503, 'Access unavailable') }, read: async () => { assert.fail() },
+    access: async () => { throw new TickerExportError(503, 'Access unavailable') }, listing, read: async () => { assert.fail() },
   })
   assert.equal(response.status, 503)
 })
 
 test('client input cannot inject paths, history windows or duplicate options', async () => {
   for (const suffix of ['?dataset=prices&dataset=fundamentals', '?dataset=prices&period_days=25000', '?dataset=prices&currency=EUR', '?dataset=other', '?dataset=fundamentals', query + '&statement=cash_flow']) {
-    const response = await exportTicker(new Request(url + suffix), 'AAPL', { access: async () => { assert.fail() }, read: async () => { assert.fail() } })
+    const response = await exportTicker(new Request(url + suffix), 'AAPL', { access: async () => { assert.fail() }, listing, read: async () => { assert.fail() } })
     assert.equal(response.status, 400, suffix)
   }
-  assert.equal((await exportTicker(new Request(url + '?dataset=prices'), '../secret', { access: async () => { assert.fail() }, read: async () => { assert.fail() } })).status, 400)
+  assert.equal((await exportTicker(new Request(url + '?dataset=prices'), '../secret', { access: async () => { assert.fail() }, listing, read: async () => { assert.fail() } })).status, 400)
 })
 
 test('daily export uses one bounded /v1 read, preserves negatives/nulls and names adjusted data', async () => {
   let calls = 0
   const response = await exportTicker(new Request(url + '?dataset=prices'), ' aapl ', {
-    now, access: async () => ({ isSignedIn: true, isPro: true }), read: async (path, signal) => {
+    now, access: async () => ({ isSignedIn: true, isPro: true }), listing, read: async (path, signal) => {
       calls++
       const requested = new URL(path, 'https://backend.test')
       assert.equal(requested.pathname, '/v1/tickers/AAPL/ohlc')
@@ -60,8 +62,18 @@ test('daily export uses one bounded /v1 read, preserves negatives/nulls and name
   assert.equal(response.headers.get('cache-control'), 'private, no-store')
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
   const body = await response.text()
-  assert.match(body, /"volume","price_basis"\r\n/)
-  assert.match(body, /"102","","adjusted"\r\n$/)
+  assert.match(body, /"volume","price_basis","currency"\r\n/)
+  assert.match(body, /"102","","adjusted","USD"\r\n$/)
+})
+
+test('the prices are as quoted and the file names their unit, letter for letter', async () => {
+  for (const [label, written] of [['GBp', 'GBp'], ['GBP', 'GBP'], ['ZAc', 'ZAc'], [null, '']] as const) {
+    const response = await exportTicker(new Request(url + '?dataset=prices'), 'QAP.L', {
+      now, access: async () => ({ isSignedIn: true, isPro: true }), listing: quotedIn(label),
+      read: async () => json([{ ...candle, close: 7500 }], { 'x-market-resolution': 'daily' }),
+    })
+    assert.match(await response.text(), new RegExp(`"7500","","adjusted","${written}"\r\n$`), String(label))
+  }
 })
 
 test('weekly, paginated, unlabelled, out-of-window and malformed prices never produce CSV', async () => {
@@ -94,7 +106,7 @@ test('financial export preserves provenance, flags and reported negative numeric
 
 test('financial selectors stay fixed and revisions are explicitly collapsed by backend', async () => {
   const response = await exportTicker(new Request(url + '?dataset=fundamentals&statement=cash_flow&period=quarterly'), 'AAPL', {
-    now, access: async () => ({ isSignedIn: true, isPro: true }), read: async path => {
+    now, access: async () => ({ isSignedIn: true, isPro: true }), listing, read: async path => {
       const requested = new URL(path, 'https://backend.test')
       assert.equal(requested.pathname, '/v1/tickers/AAPL/financial-statements')
       assert.deepEqual(Object.fromEntries(requested.searchParams), { statementType: 'cash_flow', periodType: 'quarterly', latestOnly: 'true', limit: '500', page: '0' })
@@ -156,7 +168,7 @@ test('upstream limits and adjusted-price refusals preserve status without leakin
 
 test('transport failure does not turn into an empty or successful file', async () => {
   const response = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', {
-    access: async () => ({ isSignedIn: true, isPro: true }), read: async () => { throw new Error('secret transport detail') },
+    access: async () => ({ isSignedIn: true, isPro: true }), listing, read: async () => { throw new Error('secret transport detail') },
   })
   assert.equal(response.status, 502)
   assert.doesNotMatch(await response.text(), /secret transport detail/)
@@ -164,19 +176,18 @@ test('transport failure does not turn into an empty or successful file', async (
 
 test('a suspended listing exports prices up to its suspension day, and an unreadable lifecycle exports none', async () => {
   let requested = ''
-  type Lifecycle = { state: 'available' | 'unavailable' } | { state: 'suspended'; since: string } | { state: 'ended'; lastPrice: string | null }
-  const deps = (lifecycle: () => Promise<Lifecycle>) => ({
-    now, access: async () => ({ isSignedIn: true, isPro: true }), lifecycle,
+  const deps = (listing: Parameters<typeof exportTicker>[2]['listing']) => ({
+    now, access: async () => ({ isSignedIn: true, isPro: true }), listing,
     read: async (path: string) => { requested = path; return json([{ ...candle, date: '2026-09-22' }], { 'x-market-resolution': 'daily' }) },
   })
-  const response = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', deps(async () => ({ state: 'suspended', since: '2026-09-23' })))
+  const response = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', deps(async () => ({ state: 'suspended', currency: 'USD', since: '2026-09-23' })))
   assert.equal(response.status, 200)
   assert.match(requested, /endDate=2026-09-23/)
   assert.match(requested, /startDate=2025-09-23/)
   assert.match(response.headers.get('content-disposition') ?? '', /2025-09-23_2026-09-23/)
   // A listing that is not tracked any more ends its year at its last price.
   const ended = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', {
-    ...deps(async () => ({ state: 'ended', lastPrice: '2026-07-31' })),
+    ...deps(async () => ({ state: 'ended', currency: 'USD', lastPrice: '2026-07-31' })),
     read: async (path: string) => { requested = path; return json([{ ...candle, date: '2026-07-31' }], { 'x-market-resolution': 'daily' }) },
   })
   assert.equal(ended.status, 200)

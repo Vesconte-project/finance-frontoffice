@@ -101,7 +101,7 @@ test('the figures shown are the ones published: missing is left out, pence becom
   assert.equal(reported.eps, 'EPS -0.50, est. 1.25')
   assert.equal(expected.eps, 'EPS est. 0.00')
   assert.equal(silent.eps, null)
-  assert.equal(pence.amount, '£0.13')
+  assert.equal(pence.amount, '£0.125')
   assert.equal(noCurrency.amount, null)
   // A fraction of a cent, a penny or a yen is an amount, not nothing.
   const small = board([[0.0035, 'USD'], [0.4, 'GBp'], [22.5, 'JPY'], [35, 'JPY'], [0.2575, 'USD'], [0, 'USD']].map(([cashAmount, currency]) => event('S', { category: 'dividends', cashAmount: cashAmount as number, currency: currency as string })))
