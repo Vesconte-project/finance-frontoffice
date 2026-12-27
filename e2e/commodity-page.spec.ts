@@ -7,7 +7,10 @@ import { streamed } from './fixtures/streaming'
 
 const band = (page: Page) => page.locator('[data-instrument-band]')
 const value = (page: Page) => band(page).locator('[data-instrument-value]')
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
+const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => anywhere(page, id).filter({ visible: true })
 const waiting = (page: Page) => page.locator('[data-being-built]')
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 const two = (number: number) => number.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -42,8 +45,8 @@ for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as 
     })
     for (const [path, deliveries, positions] of PAGES) {
       expect((await open(page, path)).status(), path).toBe(200)
-      await expect(chapter(page, 'deliveries'), path).toHaveCount(deliveries)
-      await expect(chapter(page, 'positions'), path).toHaveCount(positions)
+      await expect(anywhere(page, 'deliveries'), path).toHaveCount(deliveries)
+      await expect(anywhere(page, 'positions'), path).toHaveCount(positions)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
       await expect(value(page), path).toContainText(/\d/)
       expect(await overflow(page), path).toBeLessThanOrEqual(0)
@@ -254,7 +257,7 @@ test('what long means is said on each kind, and bonds follow the maturity of the
     await expect(chapter(page, 'positions').getByText(words), path).toBeVisible()
   }
   await open(page, '/yields/qa-land?maturity=5y')
-  await expect(chapter(page, 'positions')).toHaveCount(0)
+  await expect(anywhere(page, 'positions')).toHaveCount(0)
 })
 
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {
@@ -321,7 +324,7 @@ test('without JavaScript the page has its name, its price and its positions', as
   await page.goto('/commodities/qa-oil')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa oil')
   await expect(value(page)).toContainText(two(priceOn(OIL, 'front', LAST)!))
-  await expect(chapter(page, 'positions').getByText('Producers and users').first()).toBeAttached()
+  await expect(anywhere(page, 'positions').getByText('Producers and users').first()).toBeAttached()
   await context.close()
 })
 

@@ -4,7 +4,8 @@ import { countryPoints } from './fixtures/instrument-countries.mjs'
 /** The pages of countries on a backend's answers (e2e/fixtures/instrument-countries.mjs). */
 
 const band = (page: Page) => page.locator('[data-instrument-band]')
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const waiting = (page: Page) => page.locator('[data-being-built]')
 const latest = (page: Page) => page.getByRole('list', { name: 'Latest figures' })
 const percent = (slug: string, line: string) => `${Number(countryPoints(slug, line).at(-1)!.value).toFixed(1)}%`

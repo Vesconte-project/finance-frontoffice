@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** The funds that hold the bonds of a page, a government's and those of companies (e2e/fixtures/instrument-bond-funds.mjs). */
 
-const funds = (page: Page) => page.locator('[data-research-chapter="funds"]')
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const funds = (page: Page) => page.locator('[data-research-chapter="funds"]').filter({ visible: true })
 const waits = (page: Page) => funds(page).locator('[data-being-built]')
 const HELD = '/yields/qa-held/stocks', LOANS = '/credit/qa-loans/companies'
 const PAGES = [HELD, '/yields/qa-held-few/stocks', '/yields/qa-held-away/stocks', LOANS, '/credit/qa-loans-new/companies', '/credit/qa-bonds/companies']
@@ -128,8 +129,8 @@ test('a missing figure says why, on a press', async ({ page }) => {
 test('too few funds wait, bonds that no list tells have no such chapter, and a backend from before them changes nothing', async ({ page }) => {
   for (const path of ['/yields/qa-held-few/stocks', '/yields/qa-land/stocks', '/credit/qa-bonds/companies']) { await page.goto(path); await expect(waits(page), path).toHaveCount(1) }
   await page.goto('/yields/qa-held-away/stocks')
-  await expect(page.locator('[data-research-chapter="paying"]')).toBeVisible()
-  await expect(funds(page)).toHaveCount(0)
+  await expect(page.locator('[data-research-chapter="paying"]').filter({ visible: true })).toBeVisible()
+  await expect(page.locator('[data-research-chapter="funds"]')).toHaveCount(0)
 })
 
 test('what is still being worked out is asked for once more, and one that never comes can be tried again', async ({ page }) => {

@@ -2,7 +2,8 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 /** What the world makes, uses, stores and trades of a commodity (e2e/fixtures/instrument-commodity-supply.mjs). */
 
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
 const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
 const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']

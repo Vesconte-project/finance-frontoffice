@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** The companies of a commodity's industry: around its price, and in the months when it moved a lot (e2e/fixtures/instrument-commodity-companies.mjs). */
 
-const around = (page: Page) => page.locator('[data-research-chapter="related"]')
-const moved = (page: Page) => page.locator('[data-research-chapter="shares-moved"]')
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const around = (page: Page) => page.locator('[data-research-chapter="related"]').filter({ visible: true })
+const moved = (page: Page) => page.locator('[data-research-chapter="shares-moved"]').filter({ visible: true })
 const waits = (place: ReturnType<typeof around>) => place.locator('[data-being-built]')
 const METAL = '/commodities/qa-metal', TAB = '/commodities/qa-metal/companies'
 /** Each answer long after the page: all of them, too few, a backend from before them, one that fails. */
@@ -74,7 +75,7 @@ for (const width of [1440, 768, 390, 320]) test(`the falls that come late do not
   await page.setViewportSize({ width, height: 900 })
   // From one top to the next: what is late above the falls has tests of its own.
   const between = () => page.evaluate(() => { const [falls, related] = ['falls', 'related'].map((id) => document.querySelector(`[data-research-chapter="${id}"]`)!.getBoundingClientRect().top); return related - falls })
-  const falls = page.locator('[data-research-chapter="falls"]')
+  const falls = page.locator('[data-research-chapter="falls"]').filter({ visible: true })
   // As many as the room holds, and two alone, of a line whose title is longer than the name of the page.
   for (const [slug, listed] of [['qa-many', 5], ['qa-many-two', 2]] as const) {
     await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })

@@ -4,7 +4,10 @@ import { streamed } from './fixtures/streaming'
 
 /** The lists of events on every kind of page that has one, on a backend's answers (e2e/fixtures/instrument-events.mjs). */
 
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
+const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => anywhere(page, id).filter({ visible: true })
 const list = (page: Page, name: string) => page.getByRole('table', { name, exact: true }).filter({ visible: true })
 const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved)
 async function open(page: Page, path: string) {
@@ -130,7 +133,7 @@ test('a page that nothing is tied to has no place for events, and a calendar say
   // The page keeps the place when the answer is not here as it is laid out, and the first page of a server can be that slow: it is opened again.
   const without = (path: string, id: string) => expect(async () => {
     await open(page, path)
-    await expect(chapter(page, id)).toHaveCount(0, { timeout: 500 })
+    await expect(anywhere(page, id)).toHaveCount(0, { timeout: 500 })
   }).toPass({ timeout: 20_000 })
   await without('/countries/qa-isle', 'changed')
   await open(page, '/countries/qa-isle/calendar')

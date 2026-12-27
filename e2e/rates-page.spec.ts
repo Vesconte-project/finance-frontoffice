@@ -6,7 +6,10 @@ import { heightOf } from './fixtures/late-room'
 
 const band = (page: Page) => page.locator('[data-instrument-band]')
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
+const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => anywhere(page, id).filter({ visible: true })
 const waiting = (page: Page) => page.locator('[data-being-built]')
 function troubles(page: Page) {
   const seen: string[] = []
@@ -366,7 +369,7 @@ test('over the limit no heading stands over nothing', async ({ page }) => {
     await page.goto(path)
     await expect(page.getByText(/More pages like this open in about 4 minutes/), path).toHaveCount(1)
     await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
-    for (const id of goes) { await expect(chapter(page, id), `${path} ${id}`).toHaveCount(1); await expect(chapter(page, id), `${path} ${id}`).toBeHidden() }
+    for (const id of goes) { await expect(anywhere(page, id), `${path} ${id}`).toHaveCount(1); await expect(anywhere(page, id), `${path} ${id}`).toBeHidden() }
   }
   // The yields by country are another answer, and this one came.
   await page.goto('/yields/qa-limit')

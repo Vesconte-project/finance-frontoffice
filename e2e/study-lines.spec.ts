@@ -2,7 +2,8 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 /** Who holds a country's listed shares, and what shops charge for a commodity's goods and what they add to inflation (e2e/fixtures/instrument-study-lines.mjs). */
 
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const companies = (slug: string) => `/countries/${slug}/companies`, economy = (slug: string) => `/commodities/${slug}/economy`
 const shops = (page: Page, name: string) => page.getByRole('region', { name: `${name} and consumer prices` })
 const COUNTRIES = ['qa-holders', 'qa-recount', 'qa-shares', 'qa-sole'], GOODS = ['qa-vapour', 'qa-pods', 'qa-husk', 'qa-gravel', 'qa-rind'], WITHOUT = ['nosource', 'old', 'gone', 'down', 'bent']
@@ -147,6 +148,7 @@ test('behind a new count in the middle of the years, a finger still reads the ye
   await page.goto(companies('qa-recount'))
   const block = chapter(page, 'owners'), years = block.getByRole('slider')
   await years.scrollIntoViewIfNeeded()
+  await expect(block.locator('svg rect[data-shade]')).toHaveCount(21 * 5)
   const plot = (await years.boundingBox())!, places = await block.locator('svg rect[data-shade]').evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return Math.round((left + right) / 2) }))].sort((a, b) => a - b))
   expect(places).toHaveLength(21)
   // Every column from the first year to the last, five of them behind the gap.

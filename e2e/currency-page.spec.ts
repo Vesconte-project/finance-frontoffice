@@ -6,7 +6,10 @@ import { streamed } from './fixtures/streaming'
 
 const band = (page: Page) => page.locator('[data-instrument-band]')
 const value = (page: Page) => band(page).locator('[data-instrument-value]')
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
+const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => anywhere(page, id).filter({ visible: true })
 const waiting = (page: Page) => page.locator('[data-being-built]')
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 async function open(page: Page, path: string) {
@@ -73,7 +76,7 @@ test('a reader who has the currency reads its basket, and one without a basket i
   await expect(band(page)).toContainText('Trade basket, 2020 = 100', { timeout: 15_000 })
   await open(page, '/currencies/qa-plain?currency=ISK')
   await expect(chapter(page, 'study').getByText('No trade basket for Qa plain')).toBeVisible()
-  await expect(chapter(page, 'related')).toBeHidden()
+  await expect(anywhere(page, 'related')).toBeHidden()
   await chapter(page, 'study').getByRole('link', { name: 'See in dollars' }).click()
   await expect(page).toHaveURL(/\/currencies\/qa-plain$/)
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Exchange rate', exact: true })).toBeVisible()
@@ -101,7 +104,7 @@ test('the countries that use a currency lead to their pages, and one tied to non
   await expect(chapter(page, 'users').getByRole('link')).toHaveText(['Qa Coast', 'Qa Harbour', 'Qa Hills'])
   await open(page, '/currencies/qa-sen')
   await expect(chapter(page, 'related')).toBeVisible()
-  await expect(chapter(page, 'users')).toHaveCount(0)
+  await expect(anywhere(page, 'users')).toHaveCount(0)
 })
 
 test('one tied to the dollar has no orbit in dollars, and has one in euros', async ({ page }) => {
@@ -172,7 +175,7 @@ for (const width of [1440, 768, 360]) test(`nothing being read moves when a late
   await expect(page.locator('[data-research-chapter]')).toHaveCount(0)
   await expect(band(page)).toContainText('1 HKD =')
   const named = await band(page).boundingBox()
-  await expect(chapter(page, 'after-inflation')).toHaveCount(1, { timeout: 20_000 })
+  await expect(anywhere(page, 'after-inflation')).toHaveCount(1, { timeout: 20_000 })
   await expect(page.getByRole('region', { name: 'Policy rates', exact: true })).toBeVisible()
   const first = await tops()
   await page.waitForTimeout(700)
