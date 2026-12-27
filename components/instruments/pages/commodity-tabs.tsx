@@ -70,16 +70,19 @@ function PeriodsPlace({ name, daily, line }: Pick<Placed, 'line'> & { name: stri
   return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${titleOf(name, line)}, to ${formatInstrumentDate('2026-12')}`} note={daily ? LONGER : line === undefined || line?.month?.front ? canStep('These changes') : undefined} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
 }
 
+/** What comes after the lines were not known takes the room that was kept for the longest of them, and no less. */
+const Kept = ({ place, children }: { place: ReactNode; children: ReactNode }) => <InPlaceOf place={place}><div className={styles.kept}>{children}</div></InPlaceOf>
+
 /** How far the price of a commodity moved over each period, and by month after inflation (`beside`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
 export function PeriodsBlock({ name, page, first, periods, beside: months, daily, line }: BlockAt & Placed & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ beside: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean }) {
-  const title = 'Change by period'
+  const title = 'Change by period', place = <PeriodsPlace name={name} daily={daily} line={line} />
   return (
-    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<PeriodsPlace name={name} daily={daily} line={line} />}>{inside}</InPlaceOf>}>
+    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
       {(data) => {
         const { title: of, traded, front, across, noChanges, ofOne, monthly, month } = data, beside = monthly ? months : null, stepped = month?.front ? canStep('These changes') : undefined
         const own = traded ? !traded.changes.length ? <MissingValue variant="label" subject={title} reason="Only one month" /> : <Bars changes={traded.changes} across={ofOne ? [] : across} noChanges={noChanges} /> : <MissingValue variant="label" subject={title} reason="No rate" />
-        return (
+        const panel = (
           <SwitchPanel
             metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
             notes={{ [TRADED]: !traded?.changes.length ? undefined : front ? noteOf(data) || undefined : stepped, [REAL]: beside && (front || stepped) ? <Suspense><OfReal beside={beside} note={!front ? stepped : month && !month.front ? OTHER_PRICE : [TWO_PRICES, stepped].filter(Boolean).join(' ')} /></Suspense> : undefined }}
@@ -94,6 +97,7 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
             }}
           />
         )
+        return daily || line !== undefined ? panel : <Kept place={place}>{panel}</Kept>
       }}
     </Answered>
   )
@@ -118,16 +122,16 @@ function PriceFalls({ falls, of = 'Below the last high' }: { falls: Falls; /** W
 const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
 /** The deepest falls of the price by month. The two lines begin in different months, and each says its own. */
 export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockAt & Placed & { byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
-  const title = 'Deepest falls'
+  const title = 'Deepest falls', place = <FallsPlace name={name} line={line} />
   return (
-    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<FallsPlace name={name} line={line} />}>{inside}</InPlaceOf>}>
+    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
       {(data) => {
         if (!data) return waiting
         const { title: of, falls, real, to, month } = data, stepped = month?.front ? canStep('Falls') : undefined
         const zero = <p className={styles.none}>The price was zero or less in one month, so its falls have no percentage.</p>
         // A price with falls of its own was never zero: what is missing is on the side of the price index.
         const none = falls ? <p className={styles.none}>{real?.breaks ? `No falls across a change of the index. ${recountedNote(real.breaks, real.index)}` : 'The falls after inflation are not calculated.'}</p> : zero
-        return (
+        const panel = (
           <SwitchPanel
             metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
             notes={{ [TRADED]: falls?.falls.length ? stepped : undefined, [REAL]: real?.falls?.falls.length ? stepped : undefined }}
@@ -138,6 +142,7 @@ export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockA
             }}
           />
         )
+        return line !== undefined ? panel : <Kept place={place}>{panel}</Kept>
       }}
     </Answered>
   )
