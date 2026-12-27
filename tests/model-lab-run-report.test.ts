@@ -3,29 +3,32 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { parseCapabilities } from '../lib/model-lab/capabilities'
-import type { TestResults, Variant, VariantDetail } from '../lib/model-lab/contract'
+import type { TestResults, TimeToOutcome, Variant, VariantDetail, WinsLosses } from '../lib/model-lab/contract'
 import { fixtureCapabilities } from '../lib/model-lab/fixtures/capabilities'
 import { LOCKED_STRUCTURE } from '../lib/model-lab/frame'
 import type { Plan } from '../lib/model-lab/contract'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { labHref } from '../lib/model-lab/ia'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
-import { parseVariantDetail } from '../lib/model-lab/results'
-import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
+import { parseVariantDetail, reasonText } from '../lib/model-lab/results'
+import { outcomeShare, timeToOutcomeView, winsLossesView } from '../lib/model-lab/outcomes'
+import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, readTimeToOutcome, readWinsLosses, withRunContext } from '../lib/model-lab/run-context'
 import { evidenceDocumentTitle, jobBlocks, jobMeasure, runDayTitle, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 
 /*
- * The run report (FO-4): the four run context blocks on variant detail, read strictly but
+ * The run report (FO-4): the six run context blocks on variant detail, read strictly but
  * tolerant of absence; each block's four states; the addressable tabs; the lead variant of a
  * set (never the best); each job's headline measure.
  */
 
 const SINGLE = fixtureId('test:one-2')
+/** The invented run of the job "Gain before loss". */
+const BARRIER = fixtureId('test:board-barrier-1')
 const make = (patch: Partial<typeof DEFAULT_FIXTURE_STATE> = {}) => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, ...patch })
 
-async function single(patch: Partial<typeof DEFAULT_FIXTURE_STATE> = {}) {
+async function single(patch: Partial<typeof DEFAULT_FIXTURE_STATE> = {}, id = SINGLE) {
   const source = make(patch)
-  const results = await source.getTestResults(SINGLE)
+  const results = await source.getTestResults(id)
   const variant = results.variants[0]
   const detail = parseVariantDetail(await source.getVariantDetail(results.id, variant.id))
   return { results, variant, detail }
@@ -85,6 +88,122 @@ test('fixture context passes through the parser: v1 serves episodes only, audit 
     assert.equal(audit.benchmarks.series.filter((s) => s.declared).length, 1)
     assert.equal(audit.benchmarks.countedAsTrials, false)
   } else assert.ok(['benchmark_is_hypothesis', 'benchmark_is_cash'].includes(audit.unavailable.benchmarks))
+})
+
+/* ---------- what came first, and after how long (ENG-1061) ---------- */
+
+const WINS: WinsLosses = { version: 1, rows: 1_250, rowsWithOutcome: 1_240, rowsWithoutOutcome: 10, gainFirst: { rows: 620, share: 0.5 }, lossFirst: { rows: 310, share: 0.25 }, neither: { rows: 310, share: 0.25 } }
+const TIME: TimeToOutcome = {
+  version: 1, horizonSessions: 20, calendars: ['XNAS'], gainFirst: { rows: 620, medianSessions: 6 }, lossFirst: { rows: 310, medianSessions: 4.5 }, neither: { rows: 310, medianSessions: 20 },
+  bins: [{ fromSessions: 1, toSessions: 10, gainFirst: 500, lossFirst: 300, neither: 0 }, { fromSessions: 11, toSessions: 20, gainFirst: 120, lossFirst: 10, neither: 310 }],
+}
+
+test('what came first: served blocks are read, absent stays absent, null keeps its reason, a block that does not fit is unreadable', () => {
+  assert.deepEqual(readWinsLosses({ ...WINS, somethingNew: 1 }), WINS)
+  assert.deepEqual(readTimeToOutcome(TIME), TIME)
+  // A stock without a price on some day answers after the days given: the last part is then open.
+  const late = { ...TIME, neither: { rows: 312, medianSessions: 20 }, bins: [...TIME.bins, { fromSessions: 21, toSessions: null, gainFirst: 0, lossFirst: 0, neither: 2 }] }
+  assert.deepEqual(readTimeToOutcome(late), late)
+  const old = withRunContext({ id: 'x', unavailable: {} })
+  assert.ok(!('winsLosses' in old) && !('timeToOutcome' in old))
+  const none = withRunContext({ winsLosses: null, timeToOutcome: null, unavailable: { winsLosses: 'labels_not_matured', timeToOutcome: 'labels_not_matured' } })
+  assert.deepEqual(none, { winsLosses: null, timeToOutcome: null, unavailable: { winsLosses: 'labels_not_matured', timeToOutcome: 'labels_not_matured' } })
+
+  const unread = (key: 'winsLosses' | 'timeToOutcome', value: unknown) => {
+    const read = withRunContext({ [key]: value, unavailable: {} as Record<string, string> } as Record<string, unknown>)
+    assert.equal(read[key], null, JSON.stringify(value))
+    assert.deepEqual(read.unavailable, { [key]: 'detail_part_unreadable' })
+  }
+  unread('winsLosses', { ...WINS, version: 2 })
+  // Counts that do not add up are never drawn as if they did.
+  unread('winsLosses', { ...WINS, gainFirst: { rows: 621, share: 0.5 } })
+  unread('winsLosses', { ...WINS, rowsWithoutOutcome: 11 })
+  unread('winsLosses', { ...WINS, gainFirst: { rows: 620, share: 50 } })
+  unread('winsLosses', { ...WINS, neither: undefined })
+  unread('winsLosses', { version: 1, rows: 10, rowsWithOutcome: 0, rowsWithoutOutcome: 10, gainFirst: { rows: 0, share: 0 }, lossFirst: { rows: 0, share: 0 }, neither: { rows: 0, share: 0 } })
+  unread('timeToOutcome', { ...TIME, version: 2 })
+  unread('timeToOutcome', { ...TIME, bins: [] })
+  unread('timeToOutcome', { ...TIME, bins: [{ ...TIME.bins[0], fromSessions: 2 }, TIME.bins[1]] })
+  unread('timeToOutcome', { ...TIME, bins: [TIME.bins[0], { ...TIME.bins[1], fromSessions: 12 }] })
+  unread('timeToOutcome', { ...TIME, bins: [{ ...TIME.bins[0], toSessions: null }, TIME.bins[1]] })
+  unread('timeToOutcome', { ...TIME, bins: [{ ...TIME.bins[0], gainFirst: 499 }, TIME.bins[1]] })
+  unread('timeToOutcome', { ...TIME, gainFirst: { rows: 620, medianSessions: null } })
+})
+
+test('wins and losses says how often the gain came first, what the gain and the loss were, and how many are not counted', () => {
+  const view = winsLossesView(WINS, { gain: 5, loss: 3, horizon: 20 })
+  assert.equal(view.headline, 'The gain came first 50.0% of the time')
+  assert.deepEqual(view.parts.map((p) => [p.name, p.share, p.rows, p.width]), [['Gain first', '50.0%', '620 times', 50], ['Neither', '25.0%', '310 times', 25], ['Loss first', '25.0%', '310 times', 25]])
+  assert.equal(view.rule, 'Gains 5% before it loses 3%, within 20 trading days, at closing prices.')
+  assert.equal(view.waiting, '10 more are not counted: their days are not over yet, or a price is missing.')
+  // All are counted: no line. A setting the run does not carry: no made-up rule.
+  assert.equal(winsLossesView({ ...WINS, rowsWithoutOutcome: 0 }, { gain: 5, loss: 3 }).waiting, null)
+  assert.equal(winsLossesView(WINS, { gain: 5, loss: 3 }).rule, null)
+  assert.equal(winsLossesView(WINS, null).rule, null)
+  assert.equal(winsLossesView({ ...WINS, rowsWithoutOutcome: 1 }, null).waiting, '1 more is not counted: its days are not over yet, or a price is missing.')
+  // A share that rounds to nothing is not nothing.
+  assert.deepEqual([0, 0.0004, 0.0005, 0.12345, 1].map(outcomeShare), ['0.0%', '<0.1%', '0.1%', '12.3%', '100.0%'])
+})
+
+test('time to outcome says when half had come, one row for each part of the days, and what became of the rest', () => {
+  const view = timeToOutcomeView(TIME)
+  assert.equal(view.headline, 'Half of the gains came within 6 trading days, half of the losses within 4.5')
+  assert.deepEqual(view.rows, [{ key: '1', name: '1–10', gain: 500, loss: 300 }, { key: '11', name: '11–20', gain: 120, loss: 10 }])
+  assert.equal(view.rest, 'Not drawn: 310 times it reached neither within 20 trading days.')
+  // One day a row reads as the day; a late answer gets its own row only when it is a gain or a loss.
+  const daily = { ...TIME, bins: [{ fromSessions: 1, toSessions: 1, gainFirst: 620, lossFirst: 309, neither: 0 }, { fromSessions: 2, toSessions: null, gainFirst: 0, lossFirst: 1, neither: 310 }] }
+  assert.deepEqual(timeToOutcomeView(daily).rows.map((r) => r.name), ['1', '2+'])
+  assert.deepEqual(timeToOutcomeView({ ...daily, bins: [daily.bins[0], { ...daily.bins[1], lossFirst: 0 }] }).rows.map((r) => r.name), ['1'])
+  const never = { rows: 0, medianSessions: null }
+  assert.equal(timeToOutcomeView({ ...TIME, lossFirst: never }).headline, 'Half of the gains came within 6 trading days, and no loss came first')
+  assert.equal(timeToOutcomeView({ ...TIME, gainFirst: never, lossFirst: { rows: 1, medianSessions: 1 } }).headline, 'Half of the losses came within 1 trading day, and no gain came first')
+  const neither = timeToOutcomeView({ ...TIME, gainFirst: never, lossFirst: never })
+  assert.deepEqual(neither, { headline: 'No price reached the gain or the loss within 20 trading days', rows: [], rest: null })
+})
+
+test('a run without its daily series, or whose detail did not load, says so on its return', async () => {
+  for (const id of [SINGLE, BARRIER]) {
+    const { results, variant, detail } = await single({ detail: 'no-series' }, id)
+    const equity = (d: VariantDetail | null, v: Variant, missing: string | null = null) => {
+      const b = resolveBlock({ id: 'outcome.equity', title: 'Return over time', place: 'overview', capability: null, known: true }, data(d, results, v, missing), 'pro')
+      return [b.state, b.reason]
+    }
+    assert.deepEqual(equity(detail, variant), ['not_evaluated', 'The daily series was not kept for this run.'])
+    assert.deepEqual(equity(null, { ...variant, unavailable: {} }, 'detail_unread'), ['not_evaluated', reasonText('detail_unread')])
+    assert.notEqual(reasonText('detail_unread'), 'No reason given.')
+  }
+})
+
+test('a Gain before loss run opens on its headline with the two blocks under it, on this backend and on the one before', async () => {
+  const { results, variant, detail } = await single({ detail: 'v2' }, BARRIER)
+  assert.equal(results.job, 'barrier')
+  assert.ok(detail.winsLosses && detail.timeToOutcome)
+  assert.equal(detail.winsLosses.gainFirst.rows, detail.timeToOutcome.gainFirst.rows)
+  const caps = parseCapabilities(fixtureCapabilities('v1', 'pro'))!
+  const state = (d: VariantDetail | null, c = caps as typeof caps | null, missing: string | null = null) => {
+    const all = reportBlocks(c, data(d, results, variant, missing), 'pro')
+    return ['outcome.wins_losses', 'outcome.time_to_outcome'].map((id) => { const b = all.overview.find((x) => x.id === id); return b ? [b.state, b.reason, b.tag?.tag ?? null] : null })
+  }
+  assert.deepEqual(state(detail), [['ok', null, null], ['ok', null, null]])
+  // Every reason the backend gives has words of its own.
+  for (const code of ['outcomes_not_exported', 'exchange_sessions_unavailable', 'labels_not_matured', 'oof_predictions_not_exported', 'several_model_roles', 'export_invalid', 'daily_series_not_exported', 'predictions_busy', 'bundle_read_deadline']) {
+    const off = { ...detail, winsLosses: null, timeToOutcome: null, unavailable: { ...detail.unavailable, winsLosses: code, timeToOutcome: code } }
+    assert.notEqual(reasonText(code), 'No reason given.', code)
+    assert.deepEqual(state(off), [['not_evaluated', reasonText(code), null], ['not_evaluated', reasonText(code), null]])
+  }
+  // The shares do not wait for the time: a calendar that cannot be read takes only the second block.
+  const untimed = { ...detail, timeToOutcome: null, unavailable: { ...detail.unavailable, timeToOutcome: 'exchange_sessions_unavailable' } }
+  assert.deepEqual(state(untimed), [['ok', null, null], ['not_evaluated', reasonText('exchange_sessions_unavailable'), null]])
+  const other = { ...detail, winsLosses: null, timeToOutcome: null, unavailable: { ...detail.unavailable, winsLosses: 'not_this_job', timeToOutcome: 'not_this_job' } }
+  assert.deepEqual(state(other), [['not_applicable', reasonText('not_this_job'), null], ['not_applicable', reasonText('not_this_job'), null]])
+  assert.notEqual(reasonText('not_this_job'), 'No reason given.')
+  // The backend before ENG-1061 names both blocks "not yet" and sends neither field.
+  const before = Object.fromEntries(Object.entries(detail).filter(([key]) => key !== 'winsLosses' && key !== 'timeToOutcome')) as unknown as VariantDetail
+  const notYet = { ...caps, resultBlocks: caps.resultBlocks.map((b) => (b.id === 'outcome.wins_losses' || b.id === 'outcome.time_to_outcome' ? { ...b, availability: { state: 'not_yet', reason: 'Not served yet.' } } : b)) } as typeof caps
+  assert.deepEqual(state(before, notYet), [['not_evaluated', 'Not served yet.', 'Not yet'], ['not_evaluated', 'Not served yet.', 'Not yet']])
+  // With no list of blocks at all the page still keeps their place (`RunReport` draws them as Being built).
+  assert.deepEqual(state(before, null), [null, null])
+  assert.deepEqual(reportLayout(jobBlocks(null, 'barrier'), 'barrier').overview, ['outcome.headline', 'outcome.wins_losses', 'outcome.time_to_outcome'])
 })
 
 /* ---------- block states ---------- */
@@ -227,13 +346,13 @@ test('blocks: served data wins over the catalogue; without capabilities the know
 
 test('blocks: a known id with no probe and no served block is not drawn here, never "not recorded"', async () => {
   const { results, variant, detail } = await single({ detail: 'v1' })
-  const block = { id: 'outcome.wins_losses', title: 'Wins and losses', place: 'overview' as const, known: true, capability: null }
+  const block = { id: 'prediction.error_by_size', title: 'Error by size', place: 'overview' as const, known: true, capability: null }
   const r = resolveBlock(block, data(detail, results, variant), 'pro')
   assert.equal(r.state, 'not_evaluated')
   assert.equal(r.reason, 'Not drawn here yet.')
   assert.equal(r.served, null)
   // Served by the backend, it is carried for the generic table instead.
-  const served = { id: 'outcome.wins_losses', state: 'ok', reason: null } as never
+  const served = { id: 'prediction.error_by_size', state: 'ok', reason: null } as never
   const withServed = resolveBlock(block, data({ ...detail, blocks: [served] } as VariantDetail, results, variant), 'pro')
   assert.equal(withServed.state, 'ok')
   assert.ok(withServed.served)
@@ -294,8 +413,8 @@ test('tabs follow each job\'s ResultBlocks row: its Overview blocks, its tabs, t
   const row = (job: string) => { const l = reportLayout(jobBlocks(caps, job), job); return { overview: l.overview, tabs: l.tabs.map((t) => t.blockId), labels: reportTabs(l).map((t) => t.label) } }
   assert.deepEqual(row('beat'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks'] })
   assert.deepEqual(row('rise'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks'] })
-  // Gain before loss: Wins and losses + Time to outcome, then Return over time, then Checks; no falls or costs tab.
-  assert.deepEqual(row('barrier'), { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'], labels: ['Overview', 'Return over time', 'Checks'] })
+  // Gain before loss: the headline, Wins and losses + Time to outcome, then Return over time, then the falls and costs of the others (ENG-1061).
+  assert.deepEqual(row('barrier'), { overview: ['outcome.headline', 'outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity', 'outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Return over time', 'Worst fall', 'Trades and costs', 'Checks'] })
   assert.deepEqual(row('size').overview, ['prediction.predicted_vs_actual', 'prediction.error_by_size'])
   assert.deepEqual(row('size').tabs, [])
   assert.deepEqual(row('crash').overview, ['risk_event.falls_caught', 'risk_event.false_alarms'])

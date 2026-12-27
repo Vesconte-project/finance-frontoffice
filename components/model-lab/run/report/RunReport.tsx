@@ -22,6 +22,7 @@ import Fold from '../../results/Fold'
 import HashTarget from '../../results/HashTarget'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
 import { KeptRing } from '../../results/marks'
+import { TimeToOutcomeView, WinsLossesView } from '../../results/OutcomeBlocks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { baseRateView, periodsView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
@@ -33,15 +34,15 @@ import { labHref } from '@/lib/model-lab/ia'
 import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { EVIDENCE_PAGES, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
+import { EVIDENCE_PAGES, FIRST_AND_WHEN, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks): one run of
- * one job in tabs, each an address. As ResultBlocks rules, the Overview draws the job's first
- * two blocks, with a card for every other tab; every other block the boards draw is its own tab,
+ * one job in tabs, each an address. As ResultBlocks rules, the Overview draws the job's own
+ * first blocks, with a card for every other tab; every other block the boards draw is its own tab,
  * generated from the job's block list; Checks draws the claims, stress, luck and the hold-out,
  * then the guards that gate a keep. A set's variants are their own page (RunSet). Every block
  * is drawn in one of four states by `BlockFrame`; what is not served stands as "Being built".
@@ -107,7 +108,8 @@ export default function RunReport(props: Props) {
   const full = (b: ResolvedBlock): React.ReactNode => {
     if (b.known && b.id === 'outcome.drawdowns') return P.falls
     if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{P.costYears}{P.costGrid}</div>
-    if (b.id === 'outcome.equity') return noPositions ? null : <ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} />
+    if (b.id === 'outcome.wins_losses') return d?.winsLosses ? <WinsLossesView block={d.winsLosses} values={v.values} /> : null
+    if (b.id === 'outcome.time_to_outcome') return d?.timeToOutcome ? <TimeToOutcomeView block={d.timeToOutcome} /> : null
     return b.served ? <GenericTableView block={b.served} /> : null
   }
 
@@ -175,19 +177,38 @@ export default function RunReport(props: Props) {
    */
   const placed = (id: string): React.ReactNode => {
     const b = byId.get(id)
+    // The return chart is a card of its own, on the Overview and on its own tab. A run without its daily series says why in the block's frame.
+    if (id === 'outcome.equity' && (!b || b.state === 'ok') && !noPositions) return <div key={id} data-result-block={id} className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>
     const body = b ? full(b) : null
     if (b && (body !== null || b.state !== 'ok')) return frame(b, body, { level: 2 })
     return <div key={id} data-result-block={id} className="min-w-0"><BeingBuilt size="block" height={240} label={blockTitle(id)} headingLevel="h2">The chart named above, drawn for this run.</BeingBuilt></div>
   }
 
+  /**
+   * "What came first, and when": one question in two parts, side by side where both have room. On
+   * a phone the second part, once there is something to draw, opens from one line (FV-35 length).
+   */
+  const firstAndWhen = () => {
+    const [first, when] = FIRST_AND_WHEN
+    return (
+      <div key="first-and-when" className="grid gap-4 md:grid-cols-2" data-first-and-when="">
+        {placed(first)}
+        {byId.get(when)?.state === 'ok' ? <Fold summary={blockTitle(when)} from="md" contents>{placed(when)}</Fold> : placed(when)}
+      </div>
+    )
+  }
+
   /** One Overview block: the headline and the return chart as the board draws them, any other block in its frame. */
   const overviewBlock = (id: string): React.ReactNode => {
-    if (id === 'outcome.headline') return noPositions ? null : headlineSection
-    if (id === 'outcome.equity') return noPositions ? null : <div key={id} data-result-block="outcome.equity" className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>
+    if (noPositions && (id === 'outcome.headline' || id === 'outcome.equity')) return null
+    if (id === 'outcome.headline') return headlineSection
+    if (id === FIRST_AND_WHEN[0]) return firstAndWhen()
+    if (id === FIRST_AND_WHEN[1]) return null
     return placed(id)
   }
 
-  /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. */
+  /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. The headline above is the return's. */
+  const cards = layout.tabs.filter((t) => t.blockId !== 'outcome.equity')
   const card = (t: Readonly<{ key: string; blockId: string; label: string }>): React.ReactNode => {
     const b = byId.get(t.blockId)
     if (!b) return null
@@ -201,9 +222,9 @@ export default function RunReport(props: Props) {
       {layout.overview.map(overviewBlock)}
       {P.detailProblem}
       {/* On a phone the cards repeat the tab row above them, so they fold behind one line. */}
-      <Fold summary={reportTabs(layout).slice(1).map((t) => t.label).join(' · ')} from="md">
+      <Fold summary={[...cards.map((t) => t.label), ...(layout.checks ? ['Checks'] : [])].join(' · ')} from="md">
         <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
-          {layout.tabs.map(card)}
+          {cards.map(card)}
           {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard summary={d?.checkSummary} pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
         </div>
       </Fold>

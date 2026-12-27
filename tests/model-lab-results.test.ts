@@ -529,12 +529,19 @@ test('the benchmark bar reads stress, then benchmarks.series total_return, then 
 })
 
 test('the fixture bundles satisfy the same check, and the audit sits on one scale per score', async () => {
-  for (const detail of ['v1', 'v2', 'audit', 'no-lag'] as const) {
+  for (const detail of ['v1', 'v2', 'audit', 'no-lag', 'no-series'] as const) {
     const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail })
     const results = await source.getTestResults(resultsId('set-1'))
     const d = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id))
     assert.ok(d.timing && d.timing.inputs?.length, detail)
-    assert.equal(d.rowsByFilter === null, detail === 'v1' || detail === 'no-lag', detail)
+    assert.equal(d.rowsByFilter === null, ['v1', 'no-lag', 'no-series'].includes(detail), detail)
+    if (detail === 'no-series') {
+      // No daily series in the results or in the detail: the totals stand, each absence with its reason.
+      const { netReturn, series, unavailable } = results.variants[0]
+      assert.deepEqual([netReturn !== null, series, d.series, d.dates], [true, null, null, null])
+      assert.deepEqual([unavailable.series, d.unavailable['series.netEquity'], d.unavailable.leakageAudit], Array(3).fill('daily_series_not_exported'))
+      continue
+    }
     if (detail === 'no-lag') {
       // No recorded lag: used and traded stay off the axis, each with its reason.
       const [group] = timingGroups(d.timing!.inputs!)
@@ -709,7 +716,7 @@ test('the prediction block is read as served, with its reasons under prediction.
   assert.equal(d.prediction?.importanceRanges?.[0].feature, 'vol_20d')
   assert.equal(d.prediction?.reliability?.bins[1].meanPredicted, null)
   assert.equal(d.unavailable['prediction.importanceSign'], 'importance_unsigned')
-  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
+  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'predictions_busy', 'bundle_read_deadline', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
     assert.notEqual(reasonText(reason), 'No reason given.', reason)
   // An older backend has no field at all; a v1 bundle has no folds or weights, each with its reason.
   const older = (await detailWith(undefined, {})) as Record<string, unknown>
@@ -722,6 +729,9 @@ test('the prediction block is read as served, with its reasons under prediction.
   assert.equal(reasonText('labels_not_matured'), 'No prediction has a label yet.')
   assert.equal(reasonWord('labels_not_matured'), 'Not calculated')
   assert.equal(reasonText('probabilities_not_reported'), 'The model gave no probabilities.')
+  // Too many runs read at once: it did not load now, and the page says to open it again.
+  assert.equal(reasonWord('predictions_busy'), 'Not loaded')
+  assert.equal(reasonText('predictions_busy'), 'Other runs are being read right now. Open this page again in a minute.')
 })
 
 test('rows without a probability and rows without a label yet are read and named apart (ENG-664)', async () => {

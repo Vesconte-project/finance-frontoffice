@@ -42,8 +42,9 @@ const CONTEXT = ['spy_trend_200d']
 /**
  * What the bundle holds: v1, v2 (the optional engine exports), or v2 with the leakage audit of a thorough run.
  * `no-lag` is a bundle whose config recorded no feature lag, so no input has a used or traded session (finance-backend `app/model_lab_timing.py`).
+ * `no-series` is a run whose daily series was not kept, in its results as in its detail.
  */
-export type DetailFixture = 'v1' | 'v2' | 'audit' | 'no-lag'
+export type DetailFixture = 'v1' | 'v2' | 'audit' | 'no-lag' | 'no-series'
 const OPTIONAL = ['folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions'] as const
 
 function periodReturns(dates: readonly string[], equity: readonly number[], width: number) {

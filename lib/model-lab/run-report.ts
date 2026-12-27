@@ -87,7 +87,7 @@ export const tabWord = (blockId: string): string => TAB_WORD[blockId] ?? (blockI
 
 export type ReportTab = string
 export type ReportLayout = Readonly<{
-  /** The first two board blocks of the job, drawn on the Overview. */
+  /** The board blocks of the job drawn on the Overview. */
   overview: readonly string[]
   /** Every other board block of the job, each its own tab. */
   tabs: readonly Readonly<{ key: string; blockId: string; label: string }>[]
@@ -95,17 +95,23 @@ export type ReportLayout = Readonly<{
   checks: boolean
 }>
 
+/** What came first in a "Gain before loss" run, and after how long: one question in two parts, drawn side by side. */
+export const FIRST_AND_WHEN = ['outcome.wins_losses', 'outcome.time_to_outcome'] as const
+
 /**
  * Each job's row on the ResultBlocks board: its two Overview blocks, then its tabs, in the
- * board's order. A board block the job does not list (or the platform does not serve yet) keeps
- * its place as "Being built"; the board's blocks a job row does not draw get no place. Jobs the
- * board does not draw fall back to the job's own order. "Measure risk" draws a "Calm vs rough
- * calls" block that no served block id names yet ([Gap]): only its served block is placed.
+ * board's order. "Gain before loss" also opens with the headline and has the falls and costs tabs
+ * of the other tested jobs (ENG-1061); its return over time keeps the board's tab, as the two
+ * blocks take the Overview's room (FV-35). A board block the job does not list (or the platform
+ * does not serve yet) keeps its place as "Being built"; the board's blocks a job row does not
+ * draw get no place. Jobs the board does not draw fall back to the job's own order. "Measure
+ * risk" draws a "Calm vs rough calls" block that no served block id names yet ([Gap]): only its
+ * served block is placed.
  */
 export const BOARD_JOB_LAYOUT: Readonly<Record<string, Readonly<{ overview: readonly string[]; tabs: readonly string[] }>>> = {
   beat: { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'] },
   rise: { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'] },
-  barrier: { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'] },
+  barrier: { overview: ['outcome.headline', ...FIRST_AND_WHEN], tabs: ['outcome.equity', 'outcome.drawdowns', 'tradability.costs'] },
   size: { overview: ['prediction.predicted_vs_actual', 'prediction.error_by_size'], tabs: [] },
   crash: { overview: ['risk_event.falls_caught', 'risk_event.false_alarms'], tabs: ['risk_event.warning_time'] },
   risk: { overview: ['risk_event.calibration'], tabs: [] },
@@ -335,6 +341,10 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
       return anyOf(onDetail(data, 'calendarYears'), onDetail(data, 'monthly'))
     case 'outcome.named_episodes':
       return onDetail(data, 'namedEpisodes')
+    case 'outcome.wins_losses':
+      return onDetail(data, 'winsLosses')
+    case 'outcome.time_to_outcome':
+      return onDetail(data, 'timeToOutcome')
     case 'tradability.costs':
       return anyOf(onDetail(data, 'costGrid'), d?.calendarYears?.some((y) => y.grossReturn !== null) ? { present: true, reason: null } : { present: false, reason: d?.unavailable['calendarYears.grossReturn'] ?? 'not_recorded' })
     case 'tradability.stress':
@@ -385,7 +395,7 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
 }
 
 /** Reasons that mean the block does not apply to this run: never a failure, never a pass (N-decisions §8). */
-export const NOT_APPLICABLE_REASONS: ReadonlySet<string> = new Set(['benchmark_is_cash', 'benchmark_is_hypothesis', 'no_market_context', 'model_has_no_seed', 'test_is_a_set', 'holdout_not_offered'])
+export const NOT_APPLICABLE_REASONS: ReadonlySet<string> = new Set(['benchmark_is_cash', 'benchmark_is_hypothesis', 'no_market_context', 'model_has_no_seed', 'test_is_a_set', 'holdout_not_offered', 'not_this_job'])
 /** Reasons that mean the plan does not see the block (decision 5): drawn "Locked · plan", never its content. */
 export const LOCKED_REASONS: ReadonlySet<string> = new Set(['internal_plan_required', 'pro_plan_required', 'premium_plan_required', 'locked_plan'])
 

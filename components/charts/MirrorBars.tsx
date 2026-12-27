@@ -23,7 +23,7 @@ import styles from './MirrorBars.module.css'
  *
  * Usage: `<MirrorBars ariaLabel="Trade by product" unit={{ kind: 'percent' }} series={[{ key: 'in', name: 'Bought', side: 'left' }, { key: 'out', name: 'Sold', side: 'right' }]} rows={rows} />`
  */
-export default function MirrorBars({ series, rows, unit, ariaLabel, projected = false, max, leads = 'right' }: {
+export default function MirrorBars({ series, rows, unit, ariaLabel, projected = false, max, leads = 'right', tone, rowsName }: {
   /** One or two a side. */
   series: readonly MirrorSeries[]
   /** In drawing order; up to about 25. */
@@ -35,6 +35,10 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   max?: number
   /** The side drawn in the measure's colour; the other is ink. */
   leads?: 'left' | 'right'
+  /** Losses on the left and gains on the right, in the colours of price. */
+  tone?: 'price'
+  /** Over names that stand in the centre and do not say what they are: "Days". */
+  rowsName?: string
 }) {
   if (rows.length === 0) return <MissingValue variant="label" subject={ariaLabel} reason="Not known" />
   const sides = (['left', 'right'] as const).map((side) => ({ side, items: series.flatMap((item, index) => (item.side === side ? [{ item, index }] : [])) }))
@@ -71,7 +75,7 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   )
 
   return (
-    <div className={styles.root} data-spread-path={centred ? undefined : ''} data-mirror-bars={projected ? 'projected' : ''} data-leads={leads}>
+    <div className={styles.root} data-spread-path={centred ? undefined : ''} data-mirror-bars={projected ? 'projected' : ''} data-leads={leads} data-price={tone ? '' : undefined}>
       <div className={cn(styles.grid, centred ? styles.centred : styles.named)} data-spread-path={centred ? undefined : ''} style={{ '--left-room': room(0), '--right-room': room(1) } as CSSProperties}>
         <div className={styles.head} aria-hidden="true">
           {sides.map(({ side, items }) => (
@@ -79,6 +83,7 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
               {items.map(({ item }, order) => <span key={item.key}><i className={styles.swatch} data-tone={`${side}-${order}`} data-kind={item.kind} />{item.name}</span>)}
             </p>
           ))}
+          {centred && rowsName ? <p data-side="centre">{rowsName}</p> : null}
         </div>
         <ShowAll late={late}>
           <ul className={styles.rows} aria-label={ariaLabel} data-spreads={centred ? undefined : ''} style={{ '--rows': rows.length } as CSSProperties}>
