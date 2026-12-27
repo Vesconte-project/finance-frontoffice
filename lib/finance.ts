@@ -12,6 +12,7 @@ import { getCachedTickerSummary, type TickerPageSummary } from './ticker-data'
 import { currencyUnit, formatCompactMoney, formatMoney, normalizeMoneyValue } from './currency'
 import { convertedClosesFromHistory, convertedOhlcFromRows, type ConvertedClose } from './display-currency'
 import type { OhlcPoint as ConvertedBar } from './ohlc-data'
+import { dividendText, isYearsDividend } from './dividend'
 import { formatFullDay } from './format-date'
 import { amountCurrency } from './statement-reading'
 import { marketCapCurrency } from './ticker-page-stats'
@@ -265,6 +266,13 @@ function formatBackendDate(value: unknown): string | null {
 
 /** `currencyOf` answers with the currency label of the amount that the pattern names. */
 function formatBackendRowValue(label: string, value: unknown, currencyOf: (pattern: RegExp) => string | null): string | null {
+  const raw = getRawNumber(value)
+  return raw !== null && isYearsDividend(label)
+    ? dividendText(raw, (paid) => writeBackendRowValue(label, paid, currencyOf))
+    : writeBackendRowValue(label, value, currencyOf)
+}
+
+function writeBackendRowValue(label: string, value: unknown, currencyOf: (pattern: RegExp) => string | null): string | null {
   const display = getDisplayValue(value)
   const raw = getRawNumber(value)
   const normalized = label.toLowerCase()
@@ -374,8 +382,8 @@ function buildFallbackFundamentalsFromBackendSummary(
       const label = typeof row?.metricLabel === 'string' && row.metricLabel.trim() ? row.metricLabel : null
       const valueDisplay = typeof row?.valueDisplay === 'string' && row.valueDisplay.trim() ? row.valueDisplay : null
       const valueNumber = typeof row?.valueNumber === 'number' && Number.isFinite(row.valueNumber) ? row.valueNumber : null
-      if (!label) return null
       // A metric with no figure is left out rather than drawn as a dash.
+      if (!label || row.emptyReason) return null
       const value = formatBackendRowValue(label, valueDisplay ?? valueNumber, () => row.currency ?? null) ?? (valueNumber !== null ? String(valueNumber) : null)
       return value === null ? null : { label, value }
     })
@@ -418,8 +426,8 @@ function normalizeBackendProfilePayload(
   const holdings = parseBackendHoldings(record.holdings)
   const sectorWeights = parseBackendSectorWeights(record.sectorWeights ?? record.sector_weights)
   const marketCap = formatBackendMoney(getRawNumber(firstBackendValue(record, ['marketCap', 'market_cap'])), marketCapCurrency(summary))
-  const dividendRate = formatBackendMoney(getRawNumber(firstBackendValue(record, ['dividendRate', 'dividend_rate'])), currencyOf(/dividend rate/i))
-  const dividendYield = formatBackendPercent(getRawNumber(firstBackendValue(record, ['dividendYield', 'dividend_yield'])))
+  const dividendRate = formatBackendRowValue('Dividend Rate', firstBackendValue(record, ['dividendRate', 'dividend_rate']), currencyOf)
+  const dividendYield = formatBackendRowValue('Dividend Yield', firstBackendValue(record, ['dividendYield', 'dividend_yield']), currencyOf)
   const exDividendDate = formatBackendDate(firstBackendValue(record, ['exDividendDate', 'ex_dividend_date']))
   const payoutRatio = formatBackendPercent(getRawNumber(firstBackendValue(record, ['payoutRatio', 'payout_ratio'])))
   const profileRows = parseBackendFinancialRows(record.profile, currencyOf)

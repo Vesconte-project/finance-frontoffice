@@ -3,7 +3,8 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { ChosenFigure } from '@/lib/companies/choice'
 import type { Company } from '@/lib/companies/contract'
 import { FIGURE_WORDS, MISSING_WORD } from '@/lib/companies/figures'
-import { writeFigure } from '@/lib/companies/format'
+import { NO_DIVIDEND } from '@/lib/dividend'
+import { writeOwn } from '@/lib/companies/format'
 import { standing } from '@/lib/companies/order'
 import { cn } from '@/lib/utils'
 import { hue } from './FigureTile'
@@ -28,14 +29,15 @@ function Value({ company, figure, counts }: { company: Company; figure: ChosenFi
   const { name } = FIGURE_WORDS[key]
   const { value, reason } = company.values[key] ?? { value: null, reason: null }
   const room = catalogue.longest(key)
+  const written = value === null ? null : writeOwn(key, value)
   return (
-    <span className={cn(styles.cell, counts === 'alone' && styles.lone)} data-long={room > 6 ? '' : undefined} style={{ ...hue(figure), '--room': `${room}ch` } as CSSProperties}>
+    <span className={cn(styles.cell, counts === 'alone' && styles.lone)} data-long={room > 6 ? '' : undefined} data-words={written === NO_DIVIDEND ? '' : undefined} style={{ ...hue(figure), '--room': `${room}ch` } as CSSProperties}>
       {value === null ? (
         <MissingValue className={styles.missing} variant="label" subject={name} reason={MISSING_WORD[reason ?? 'unavailable']} />
       ) : (
         <>
           {counts === 'among' && direction ? <Bar number={standing(catalogue.spreads[key]!, value, direction).number} /> : null}
-          <span className={styles.value}><span className="sr-only">{name}: </span>{writeFigure(key, value)}</span>
+          <span className={styles.value}><span className="sr-only">{name}: </span>{written}</span>
         </>
       )}
     </span>

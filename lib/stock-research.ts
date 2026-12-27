@@ -2,6 +2,7 @@ import 'server-only'
 
 import { currencyUnit, formatCompactMoney, priceLabel } from '@/lib/currency'
 import { localizeSummary } from '@/lib/display-currency'
+import { dividendText, isYearsDividend } from '@/lib/dividend'
 import {
   getTickerFundamentals,
   type TickerFinancialRow,
@@ -12,7 +13,7 @@ import {
   type LatestFundamentalsRow,
   type TickerPageSummary,
 } from '@/lib/ticker-data'
-import { amountCurrency } from '@/lib/statement-reading'
+import { amountCurrency, currentEmptyReasonText } from '@/lib/statement-reading'
 import { resolveStockAsset, type StockAssetKind } from '@/lib/stock-asset-kind'
 
 export type ResearchAssetKind = StockAssetKind
@@ -20,7 +21,10 @@ export type ResearchAssetKind = StockAssetKind
 export type ResearchMetric = {
   key: string
   label: string
-  value: string
+  /** Null for a metric that has no figure now. */
+  value: string | null
+  /** Why it has none, in the reader's words. */
+  reason: string | null
   period: string | null
   unit: string | null
 }
@@ -91,10 +95,12 @@ function repairLabel(value: string): string {
 const DASH_ONLY = /^\s*[—–-]\s*$/
 
 function formatMetricValue(row: LatestFundamentalsRow): string | null {
-  const display = row.valueDisplay?.trim()
   const value = row.valueNumber
-  if (value === null || !Number.isFinite(value)) return display || null
+  if (value === null || !Number.isFinite(value)) return row.valueDisplay?.trim() || null
+  return isYearsDividend(row.metric || row.metricLabel) ? dividendText(value, (paid) => writeMetric(row, paid)) : writeMetric(row, value)
+}
 
+function writeMetric(row: LatestFundamentalsRow, value: number): string {
   const label = normalizeLabel(`${row.metric} ${row.metricLabel}`)
   if (/(yield|margin|growth|return on|\broe\b|\broa\b|payout|percent|pct)/.test(label)) {
     const scaled = row.unit === 'fraction' ? value * 100 : Math.abs(value) <= 1.5 ? value * 100 : value
@@ -108,18 +114,20 @@ function formatMetricValue(row: LatestFundamentalsRow): string | null {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
 }
 
+/** One metric for each row, also for a row without a figure: nothing else then speaks for that metric. */
 function latestMetrics(rows: LatestFundamentalsRow[]): ResearchMetric[] {
   const seen = new Set<string>()
   return rows.flatMap((row) => {
     const key = normalizeLabel(row.metric || row.metricLabel)
     const identity = dedupeKey(row.metric || row.metricLabel)
-    const value = formatMetricValue(row)
-    if (!key || seen.has(identity) || !value || DASH_ONLY.test(value)) return []
+    if (!key || seen.has(identity)) return []
     seen.add(identity)
+    const value = row.emptyReason ? null : formatMetricValue(row)
     return [{
       key,
       label: repairLabel(row.metricLabel || row.metric),
-      value,
+      value: value && !DASH_ONLY.test(value) ? value : null,
+      reason: currentEmptyReasonText(row.emptyReason),
       period: row.periodEnd,
       unit: row.unit,
     }]
@@ -134,7 +142,7 @@ function appendFormattedRows(metrics: ResearchMetric[], rows: TickerFinancialRow
     const identity = dedupeKey(row.label)
     if (!key || seen.has(identity) || !row.value || DASH_ONLY.test(row.value)) continue
     seen.add(identity)
-    next.push({ key, label: repairLabel(row.label), value: row.value, period: null, unit: null })
+    next.push({ key, label: repairLabel(row.label), value: row.value, reason: null, period: null, unit: null })
   }
   return next
 }
@@ -155,6 +163,7 @@ function buildThemes(
   if (fundamentals.exDividendDate) metrics = appendFormattedRows(metrics, [{ label: 'Ex-dividend date', value: fundamentals.exDividendDate }])
 
   metrics = metrics.filter((metric) => {
+    if (metric.value === null && metric.reason === null) return false
     const label = normalizeLabel(`${metric.key} ${metric.label}`)
     if (/(day high|day low|52w high|52w low|52 week|distance from|return 1d|return 1m|return 3m|return 1y|last price|volume)/.test(label)) {
       return false

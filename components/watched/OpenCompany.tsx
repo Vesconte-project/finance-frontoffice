@@ -5,13 +5,14 @@ import { Facts } from '@/components/companies/CompanyFacts'
 import FigureIcon from '@/components/companies/FigureIcon'
 import { hue } from '@/components/companies/FigureTile'
 import { AheadCloud, AheadWords, EveryFigure, Source } from '@/components/companies/OpenCompany'
+import OwnFigure from '@/components/companies/OwnFigure'
 import YearLine, { yearLabel } from '@/components/companies/YearLine'
 import { buttonClass } from '@/components/ui/Button'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { Size } from '@/components/companies/useSize'
 import { valueOf, type Company } from '@/lib/companies/contract'
 import { FIGURE_WORDS, whyMissing } from '@/lib/companies/figures'
-import { writeFigure } from '@/lib/companies/format'
+import { writeOwn } from '@/lib/companies/format'
 import { cn } from '@/lib/utils'
 import type { WatchedFigure } from '@/lib/watched/figures'
 import { missingUnseen, placeKnown, type WatchedCompany } from '@/lib/watched/order'
@@ -96,7 +97,7 @@ function Figure({ one, company, figure, view, state }: { one: WatchedCompany; co
       <p className={styles.name}>
         <FigureIcon figure={key} />
         {FIGURE_WORDS[key].name}
-        {value === null ? null : <b>{writeFigure(key, value)}</b>}
+        {value === null ? null : <b><OwnFigure written={writeOwn(key, value)} /></b>}
       </p>
       {value === null
         ? <p className={styles.why}>{whyMissing(key, company.values[key]?.reason ?? 'unavailable')}</p>

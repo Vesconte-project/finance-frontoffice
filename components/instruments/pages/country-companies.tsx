@@ -3,6 +3,7 @@
 import { use, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import Treemap from '@/components/charts/Treemap'
+import OwnFigure from '@/components/companies/OwnFigure'
 import Answered from '@/components/instruments/Answered'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -17,6 +18,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { writeFigure } from '@/lib/companies/format'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
+import { dividendText } from '@/lib/dividend'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CountryLatest, FigureKey } from '@/lib/instruments/countries'
 import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, whyFew, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
@@ -145,7 +147,7 @@ export function AllCompaniesBlock({ id, ...at }: Place & { id: string }) {
   return <Block {...at} title="All companies" room="list">{(came) => <CompanyList id={id} name={at.name} page={at.page} first={came.list} />}</Block>
 }
 
-const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, write: (value: number) => string) => { const value = row[key]; return value === null ? <MissingValue subject={`${row.name}, ${label}`} reason={ROW_REASON[row.without[key] ?? 'unavailable']} /> : write(value) }
+const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, write: (value: number) => string) => { const value = row[key]; return value === null ? <MissingValue subject={`${row.name}, ${label}`} reason={ROW_REASON[row.without[key] ?? 'unavailable']} /> : <OwnFigure written={write(value)} /> }
 /** The columns that a list can be without: one that says nothing is not drawn. */
 const LEAVING = ['change', 'nextResults'] as const
 /** Whether any row has it. */
@@ -165,7 +167,7 @@ const columnsOf = (set: ListSet, rows: readonly CompanyRow[], currency: string, 
     drawing: barOf('value', rows),
   },
   ...(has.change ? [{ key: 'change', label: '1-year return', numeric: true, value: (row: CompanyRow) => row.change, cell: (row: CompanyRow) => { const written = row.change === null ? null : formatSignedInstrumentValue(row.change, PERCENT); return written === null ? <MissingValue subject={`${row.name}, 1-year return`} reason={ROW_REASON[row.without.change ?? 'unavailable']} /> : <span className={styles.change} data-tone={changeTone(written, 'price')}>{written}</span> } }] : []),
-  { key: 'dividendYield', label: FIGURE_WORDS.dividendYield.name, numeric: true, value: (row) => row.dividendYield, cell: (row) => figure(row, 'dividendYield', FIGURE_WORDS.dividendYield.name, (value) => (value === 0 ? 'None paid' : formatInstrumentValue(value, PART))), drawing: barOf('dividendYield', rows) },
+  { key: 'dividendYield', label: FIGURE_WORDS.dividendYield.name, numeric: true, value: (row) => row.dividendYield, cell: (row) => figure(row, 'dividendYield', FIGURE_WORDS.dividendYield.name, (value) => dividendText(value, (paid) => formatInstrumentValue(paid, PART))), drawing: barOf('dividendYield', rows) },
   { key: 'priceToEarnings', label: FIGURE_WORDS.priceToEarnings.name, numeric: true, value: (row) => row.priceToEarnings, cell: (row) => figure(row, 'priceToEarnings', FIGURE_WORDS.priceToEarnings.name, times) },
   ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),
 ]

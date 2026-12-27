@@ -133,6 +133,15 @@
   white-space: nowrap;
 }
 
+.value[data-words] {
+  top: auto;
+  bottom: calc(100% - 1.375rem);
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  white-space: normal;
+}
+
 .plot {
   position: relative;
   height: 54px;
@@ -261,6 +270,10 @@
   flex: none;
   font-family: var(--font-mono), monospace;
   font-weight: 400;
+}
+
+.reading b[data-words] {
+  font-family: inherit;
 }
 
 /* ---- What it says ---- */
@@ -429,6 +442,12 @@
 
   .cloud {
     margin-top: 0.25rem;
+  }
+
+  /* Two lines have the room of one number. */
+  .value[data-words] {
+    font-size: 0.75rem;
+    line-height: 0.8125rem;
   }
 }
 

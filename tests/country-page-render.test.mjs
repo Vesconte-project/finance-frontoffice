@@ -801,7 +801,7 @@ test('the companies of a country: tiles, how concentrated it is, and the list, e
   assert.match(textOf((await country('qa-north', 'currency=EUR', {}, 'companies')).html), /260 companies, in euros .*€370\.8B/)
   assert.match(html, /<a href="\/stocks\/QN002"[^>]*>Qa Meridian Minerals<\/a>/)
   assert.match(chapter(html, 'list'), /data-reason="Loss"/)
-  assert.match(text, /None paid/)
+  assert.match(text, /No dividend in the last year/)
   assert.doesNotMatch(chapter(html, 'list'), /href="\/pricing"/)
   assert.match(text, /Source: company filings.*Source: Yahoo Finance/)
 })

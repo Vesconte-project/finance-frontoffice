@@ -2,11 +2,12 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEv
 import CloudPlot from '@/components/companies/CloudPlot'
 import type { DrawnCloud } from '@/components/companies/fly-clouds'
 import type { Tone } from '@/components/companies/draw-cloud'
+import OwnFigure from '@/components/companies/OwnFigure'
 import { useDrawing } from '@/components/companies/shared'
 import { useSignal } from '@/components/companies/signal'
 import { seatNear, type Cloud, type OwnDots } from '@/lib/companies/cloud'
 import { valueOf, type FigureKey } from '@/lib/companies/contract'
-import { writeFigure } from '@/lib/companies/format'
+import { writeOwn } from '@/lib/companies/format'
 import type { StemLabel } from '@/lib/watched/scale'
 import { useWatch } from './shared'
 import styles from './OwnCloud.module.css'
@@ -96,7 +97,7 @@ function Tip({ figure, place, seat: [x, y], width }: { figure: FigureKey } & Ove
   }, [width, x])
   return (
     <span ref={ref} className={styles.tip} style={{ top: y }}>
-      {company.name}<b>{writeFigure(figure, valueOf(company, figure)!)}</b>
+      {company.name}<b><OwnFigure written={writeOwn(figure, valueOf(company, figure)!)} /></b>
     </span>
   )
 }

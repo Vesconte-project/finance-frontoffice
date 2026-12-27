@@ -21,7 +21,10 @@ test('a value says how many it is higher than, and equal ones are counted apart'
   assert.deepEqual(said('QA01', 'dividendYield').says, ['Higher than 5 of 7'])
   assert.deepEqual(said('QA01', 'marketCap').says, ['Higher than all 9'])
   // Three pay no dividend: none of the three is higher than another.
-  for (const symbol of ['QA02', 'QA05', 'QA07']) assert.deepEqual(said(symbol, 'dividendYield').says, ['Higher than none of 7', 'Same as 2'])
+  for (const symbol of ['QA02', 'QA05', 'QA07']) {
+    assert.deepEqual(said(symbol, 'dividendYield').says, ['Higher than none of 7', 'Same as 2'])
+    assert.equal(said(symbol, 'dividendYield').written, 'No dividend in the last year')
+  }
 })
 
 test('a value carries the time it speaks for and its source, and a market cap its unit', () => {

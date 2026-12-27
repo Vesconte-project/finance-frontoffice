@@ -801,6 +801,61 @@ const cut = (page: Page) => page.evaluate(() => {
   return faults
 })
 
+test('a dividend of zero is said in words, and they stand over nothing at any width', async ({ page }) => {
+  test.slow()
+  const FIGURES = ['dividendYield', 'priceToEarnings', 'netMargin', 'payoutRatio', 'marketCap'] as const
+  const paidNothing = SAVED.filter(({ ticker }) => valueOf(ticker, 'dividendYield') === 0).map(({ ticker }) => ticker)
+  expect(paidNothing.length).toBeGreaterThan(0)
+  for (const many of [1, 3, 5]) {
+    await page.goto('about:blank')
+    await page.addInitScript(() => { window.localStorage.clear(); window.sessionStorage.clear() })
+    await openWatchlist(page, { ranking: FIGURES.slice(0, many).map((key, index) => ({ key, slot: index + 1, direction: 'low', typed: '1' })) })
+    expect((await columns(page)).length).toBe(many)
+    for (const ticker of paidNothing) await expect(row(page, ticker)).toContainText('No dividend in the last year')
+    for (const width of [320, 390, 540, 700, 768, 900, 1200, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(async () => [Math.max(0, await sideways(page)), ...await cut(page)], `${many} figures at ${width}px`).toEqual([0])
+    }
+  }
+  // Open, with every figure it has: between the name of the figure and its date.
+  await page.addInitScript(() => { window.localStorage.clear(); window.sessionStorage.clear() })
+  await openWatchlist(page, { ranking: null })
+  await row(page, paidNothing[0]!).getByRole('button').first().click()
+  const words = row(page, paidNothing[0]!).locator('dd').filter({ hasText: 'No dividend in the last year' })
+  for (const width of [320, 390, 700, 768, 820, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => words.evaluate((fact) => {
+      const said = document.createRange()
+      said.selectNodeContents(fact.firstElementChild!)
+      const { top, bottom, right } = said.getBoundingClientRect()
+      const [name, date] = [fact.previousElementSibling!, fact.querySelector('small')!].map((part) => part.getBoundingClientRect())
+      return [name!.bottom - top, bottom - date!.top, right - fact.getBoundingClientRect().right].filter((over) => over > 3)
+    }), `open at ${width}px`).toEqual([])
+  }
+})
+
+test('of a company alone on the list, a dividend of zero is words under its cloud, at its dot and in the heading of its figure', async ({ page }) => {
+  const companies = ANSWER.companies.map((company) => (company.symbol === 'QBIR' ? { ...company, values: { ...company.values, dividendYield: { ...company.values.dividendYield!, value: 0 } } } : company))
+  await page.route('**/api/companies/figures', (route) => route.fulfill({ json: { ...ANSWER, companies } }))
+  await openWatchlist(page, { sample: 'one', ranking: null })
+  const tile = page.locator('[data-place="rail"][data-figure="dividendYield"]')
+  const words = tile.getByText('No dividend in the last year', { exact: true })
+  await expect(words).toHaveCount(1)
+  // Its dot stands on the middle line, among those of the other companies that paid nothing.
+  const { x, y, width, height } = (await tile.locator('canvas').first().boundingBox())!
+  await expect(async () => {
+    for (let along = 4; along < width / 3 && await words.count() < 2; along += 6) await page.mouse.move(x + along, y + height / 2)
+    await expect(words).toHaveCount(2, { timeout: 500 })
+  }).toPass()
+  await show(page, 'Dividend yield').click()
+  // On a phone each figure of an open company has its name and its value as a heading.
+  for (const width of [320, PHONE.width]) {
+    await page.setViewportSize({ width, height: PHONE.height })
+    await expect(row(page, 'QBIR').locator('p').filter({ hasText: /^Dividend yieldNo dividend in the last year$/ })).toBeVisible()
+    expect(await sideways(page), `at ${width}px`).toBe(0)
+  }
+})
+
 test('no width from 320 to 1920 cuts a column or scrolls sideways, with none to five figures and the longest prices', async ({ page }) => {
   test.slow()
   let answers = false
