@@ -442,8 +442,9 @@ const rowsOf = (html) => [...html.matchAll(/<li class="RankedBars\.item"[^>]*>(.
 
 test('the chances of the nearest date to come: the largest said, each range with its own, today\'s rate marked and what moved', async () => {
   const html = block(await withChances(ready(chancesOf('central-bank:qa-odds')))), text = textOf(html)
-  assert.match(text, /^[^A-Z]*Rate probabilities Average answer of dealers and investors, survey of October 2026 Oct 28, 2026 End of 2026 End of 2027 Longer run/)
-  assert.match(html, /role="radio" aria-checked="true"[^>]*>End of 2026</)
+  assert.match(text, /^[^A-Z]*Rate probabilities Average answer of dealers and investors, survey of October 2026 Date Oct 28, 2026 End of 2026 End of 2027 Longer run/)
+  assert.match(html, /<span>Date<\/span><select[^>]*>.*<option value="[^"]*" selected="">End of 2026<\/option>/)
+  assert.ok(!html.includes('role="radio"'), 'the dates are a list')
   assert.match(text, /61% chance of a policy rate of 1\.26% to 1\.50% at the end of 2026 Survey of September 2026/)
   assert.deepEqual(rowsOf(html), ['1.76% or more 1% in September 2026 1%', '1.51% to 1.75% 17% in September 2026 19%', '1.26% to 1.50% Policy rate, 1.50% on Dec 21, 2026 · 21% in September 2026 61%', '1.01% to 1.25% 57% in September 2026 17%', '0.76% to 1.00% 4% in September 2026 1%', '0.51% to 0.75% 0% in September 2026 0%', '0.50% or less 0% in September 2026 0%'])
   assert.equal(html.split('data-current="true"').length - 1, 1)
@@ -462,7 +463,7 @@ test('without a rate, an edition before or a path, the chances stand by themselv
   assert.deepEqual(waiting(html), PLACES.slice(0, 4))
   assert.match(text, /32% chance each of a policy rate of −0\.24% to 0\.00% and −0\.49% to −0\.25% at the end of 2027/)
   assert.ok(!block(html).includes('data-current') && !block(html).includes('data-before'))
-  assert.ok(!block(html).includes('role="radio"'), 'one date is no choice')
+  assert.doesNotMatch(block(html), /<select|role="radio"/, 'one date is no choice')
   assert.match(text, /14\.25% .* 4\.5% /)
 })
 
