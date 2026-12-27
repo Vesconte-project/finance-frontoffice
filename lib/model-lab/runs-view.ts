@@ -1,5 +1,6 @@
 import { KNOWN_JOBS, readJob, type Job } from './jobs'
 import { LAB_BASE, RUN, labHref } from './ia'
+import { reasonText, reasonWord } from './results'
 import { RUN_FILTER_KINDS, RUNS_PAGE, type RunFilterKind, type RunsQuery } from './read-models'
 import type { RunIndexItem, RunIndexPage } from './run-index'
 import { readRunSearch, runSearchFilter } from './run-search'
@@ -214,22 +215,18 @@ export const opens = (item: Pick<RunIndexItem, 'status'>): boolean => item.statu
 /** A run's page: by its test once that holds results, else by the run's own id, whose page says how far it got or why it failed. */
 export const runPageHref = (item: Pick<RunIndexItem, 'status' | 'testId' | 'runId'>): string => labHref.run(opens(item) ? item.testId : item.runId ?? item.testId)
 
-/** The backend's closed reasons for a missing number, in 1 to 3 words, with one line of detail. */
-const REASONS: Readonly<Record<string, readonly [string, string]>> = {
-  testIsASet: ['Per variant', 'A set has one result per variant. Open it to read them.'],
-  notCompleted: ['Not finished', 'This run has no complete result.'],
-  durableRecordMissing: ['Not recorded', 'This run’s durable record has no figure for it.'],
-  notRecorded: ['Not recorded', 'This figure was not recorded for the run.'],
-  noPositionsSimulated: ['No positions', 'The run simulated no positions.'],
-  jobPurged: ['Run purged', 'The run’s files were removed.'],
+/** The reasons that a list of runs says in its own words: there the number is one of many, and the run a line. */
+const IN_A_LIST: Readonly<Record<string, readonly [string, string]>> = {
+  test_is_a_set: ['Per variant', 'A set has one result per variant. Open it to read them.'],
+  not_completed: ['Not finished', 'This run has no complete result.'],
 }
 
-/** A missing number's reason: words for a known code, "Not calculated" for any other. */
+/** A missing number's reason: the list's own words, else the ones every page has (`reasonWord`); "Not calculated" when none was sent. */
 export function missingReason(code: string | undefined): Readonly<{ word: string; detail: string | null }> {
   if (!code) return { word: 'Not calculated', detail: null }
-  const key = code.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
-  const known = REASONS[key]
-  return known ? { word: known[0], detail: known[1] } : { word: 'Not calculated', detail: null }
+  const key = code.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
+  const own = IN_A_LIST[key]
+  return own ? { word: own[0], detail: own[1] } : { word: reasonWord(key), detail: reasonText(key) }
 }
 
 type Failure = Pick<RunIndexItem, 'status'> & Partial<Pick<RunIndexItem, 'failureCode' | 'failureReason' | 'unavailable'>>

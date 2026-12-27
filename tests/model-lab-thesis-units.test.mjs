@@ -21,6 +21,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 function load(file, imports) {
   const code = ts.transpileModule(readFileSync(file, 'utf8'), {
+    fileName: file, // a `.ts` file has no JSX: `<T>(…)` is a generic function there
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const exports = {}
@@ -51,12 +52,14 @@ const missingValue = load('lib/missing-value.ts', {})
 const testPeriods = load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue })
 const runIndex = load('lib/model-lab/run-index.ts', { './case': caseMod, './contract': contract, './jobs': jobs, './read-models': readModels, './test-periods': testPeriods })
 const theses = load('lib/model-lab/theses.ts', { './case': caseMod, './contract': contract, './jobs': jobs, './run-index': runIndex })
-const runsView = load('lib/model-lab/runs-view.ts', { './jobs': jobs, './ia': ia, './read-models': readModels, './run-search': runSearch, './test-periods': testPeriods })
+// Only its words for a missing figure are read here, so its readers of test results are left out.
+const results = load('lib/model-lab/results.ts', { './contract': contract, './check-summary': {}, '../missing-value': missingValue, './jobs': jobs, './result-blocks': {}, './run-context': {}, './test-periods': testPeriods })
+const runsView = load('lib/model-lab/runs-view.ts', { './jobs': jobs, './ia': ia, './results': results, './read-models': readModels, './run-search': runSearch, './test-periods': testPeriods })
 const thesisSentence = load('lib/model-lab/thesis-sentence.ts', {})
 const labHome = load('lib/model-lab/lab-home.ts', { './compare': { jobName: (job) => job }, './jobs': jobs, './thesis-sentence': thesisSentence })
 const alertsView = load('lib/model-lab/alerts-view.ts', { '../format-date': formatDate })
 const frame = load('lib/model-lab/frame.ts', {})
-const runStrip = load('lib/model-lab/run-strip.ts', { './thesis-sentence': thesisSentence })
+const runStrip = load('lib/model-lab/run-strip.ts', { './run-index': runIndex, './runs-view': runsView, './thesis-sentence': thesisSentence })
 const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 
 const common = {

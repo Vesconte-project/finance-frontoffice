@@ -108,6 +108,6 @@ export async function handleModelLabRequest(source: BffSource, request: BffReque
     return { status: request.method === 'POST' && request.parts[0] === 'runs' && request.parts.length === 1 ? 202 : 200, body, retryAfter: null }
   } catch (error) {
     const failure = error instanceof ModelLabError ? error : new ModelLabError('upstream')
-    return { status: statusFromError(failure), body: { error: failure.code, message: failure.message }, retryAfter: failure.retryAfter }
+    return { status: statusFromError(failure), body: { error: failure.code, message: failure.message, ...(failure.reason ? { reason: failure.reason } : {}) }, retryAfter: failure.retryAfter }
   }
 }

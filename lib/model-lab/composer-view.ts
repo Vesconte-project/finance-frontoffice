@@ -161,7 +161,7 @@ export function findingCounts(findings: readonly PreflightFinding[]): Readonly<{
 
 /* ---------- a refused Run ---------- */
 
-/** What a refusal carries: its code, and a closed reason when the platform names one (not on main yet). */
+/** What a refusal carries: its code, and the platform's closed reason when it sent one. */
 export type Refusal = Readonly<{ code: ModelLabErrorCode; reason?: string | null }>
 
 /**
@@ -180,8 +180,15 @@ export function refusalStateId(refusal: Refusal, periodEnd: string | null): Stat
   return (Object.hasOwn(STATE_COPY, byCode) ? byCode : 'lab.composer.refused.upstream') as StateId
 }
 
+/** The state of a quote that did not come: the draft's own refusal (422), or a failure that another try may mend. */
+export function quoteStateId(refusal: Refusal): StateId {
+  if (refusal.code !== 'invalid') return 'lab.composer.quote.failed'
+  const byReason = `lab.composer.quote.refused.${refusal.reason}`
+  return (Object.hasOwn(STATE_COPY, byReason) ? byReason : 'lab.composer.quote.refused') as StateId
+}
+
 /** What the dialog's one action does. */
-export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'theses' | 'sign-in'
+export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'runs' | 'theses' | 'sign-in'
 
 const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
   quota: 'plans',
@@ -191,8 +198,18 @@ const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
   unauthenticated: 'sign-in',
 }
 
+/** Where the reason, and not the code, says what helps. */
+const REASON_ACTIONS: Readonly<Record<string, RefusalAction>> = {
+  storage_quota_exhausted: 'runs',
+  storage_held_by_runs: 'runs',
+  run_exceeds_storage: 'review',
+  internal_cap_exhausted: 'review',
+  internal_research_permission_required: 'runs',
+  research_plan_required: 'plans',
+}
+
 export function refusalAction(refusal: Refusal): RefusalAction {
-  return ACTIONS[refusal.code] ?? 'retry'
+  return REASON_ACTIONS[refusal.reason ?? ''] ?? ACTIONS[refusal.code] ?? 'retry'
 }
 
 /**

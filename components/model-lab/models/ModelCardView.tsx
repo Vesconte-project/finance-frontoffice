@@ -10,15 +10,14 @@ import { CHECK_WORDS } from '@/lib/model-lab/check-policy'
 import { labHref } from '@/lib/model-lab/ia'
 import { periodsView } from '@/lib/model-lab/results-view'
 import {
-  CLAIM_REASON_WORD,
   HOLDOUT_STATUS_WORD,
-  LINE_REASON_WORD,
   type CardLine,
   type ModelCard,
   type ModelHoldOut,
   type OutOfSample,
   type SealedClaim,
 } from '@/lib/model-lab/models'
+import { reasonWord } from '@/lib/model-lab/results'
 
 /*
  * The model card (B5.1), in the card's own order. Every line shows its value with its
@@ -30,7 +29,7 @@ const n = (x: number) => x.toLocaleString('en-US')
 
 /** A null line: the dashed mark with its reason, the source in the tip. */
 export function NullLine({ line, subject }: { line: Extract<CardLine<unknown>, { value: null }>; subject: string }) {
-  return <MissingValue variant="label" reason={LINE_REASON_WORD[line.reason]} subject={subject} detail={line.source} />
+  return <MissingValue variant="label" reason={reasonWord(line.reason)} subject={subject} detail={line.source} />
 }
 
 function Block({ title, source, children, id }: { title: string; source?: string; children: React.ReactNode; id?: string }) {
@@ -121,7 +120,7 @@ export function ClaimRow({ c }: { c: SealedClaim }) {
   const q = claimQuestion(c.id)
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]" data-claim={c.id} data-claim-state={c.state}>
-      {c.state === 'not_evaluated' ? <MissingValue reason={c.reason ? CLAIM_REASON_WORD[c.reason] : 'Not evaluated'} subject={q} /> : <CheckMark state={c.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
+      {c.state === 'not_evaluated' ? <MissingValue reason={c.reason ? reasonWord(c.reason) : 'Not evaluated'} subject={q} /> : <CheckMark state={c.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
       <span className="text-[14px] text-content-primary">{q}</span>
       <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto">
         {c.value !== null ? n(Math.round(c.value * 100) / 100) : '·'} {c.threshold !== null ? `vs > ${n(c.threshold)}` : null}

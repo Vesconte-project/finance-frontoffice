@@ -51,11 +51,11 @@ import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountFigure, amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { amountFigure, amountText, keepsIdempotencyKey, listedFindings, quoteStateId, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
 import { readStageCounts } from '@/lib/model-lab/results'
 import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import { formatDay } from '@/lib/format-date'
-import { stateCopy } from '@/lib/state-copy'
+import { stateCopy, type StateId } from '@/lib/state-copy'
 import { countCombinations } from '@/lib/model-lab/params'
 import { capabilityTag, type Capabilities, type CapabilityJob, type CapabilitySetting } from '@/lib/model-lab/capabilities'
 import {
@@ -198,6 +198,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   /** The draft the quote and its state on screen are for (ENG-903): any other draft waits for its own. */
   const [quotedDraft, setQuotedDraft] = useState<string | null>(null)
   const [quoteAttempt, setQuoteAttempt] = useState(0)
+  /** Why the quote did not come, once it failed (`quoteStateId`). */
+  const [quoteFailure, setQuoteFailure] = useState<StateId>('lab.composer.quote.failed')
   /** The three levels' quotes for one draft (`key`: the draft without its level, and the attempt). */
   const [levels, setLevels] = useState<{ key: string; quotes: LevelQuotes } | null>(null)
   const cacheRef = useRef(new Map<string, Promise<Quote>>())
@@ -306,11 +308,12 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
           setQuotedDraft(draftJson)
           setQuoteState('ready')
         },
-        () => {
+        (error: unknown) => {
           if (!live) return
           // The quote on screen priced another draft: it must not come back while this one is asked again (ENG-903).
           setQuote(null)
           setQuotedDraft(draftJson)
+          setQuoteFailure(error instanceof ModelLabError ? quoteStateId(error) : 'lab.composer.quote.failed')
           setQuoteState('failed')
         }
       )
@@ -1104,7 +1107,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <button type="button" onClick={focusFamilies} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a family</button>
               </p>
             ) : shownState === 'failed' ? (
-              <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
+              <QuoteFailed state={quoteFailure} onRetry={() => setQuoteAttempt((n) => n + 1)} onChange={() => (quoteFailure === 'lab.composer.quote.refused' ? go('review') : focusCompared())} />
             ) : (
               <div className={cn('space-y-3', (shownState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={shownState !== 'ready' || listUpdating}>
                 {shownQuote ? (
@@ -1316,8 +1319,9 @@ function HeldSettings({ againOf }: { againOf: string | null }) {
   )
 }
 
-function QuoteFailed({ onRetry }: { onRetry: () => void }) {
-  const copy = stateCopy('lab.composer.quote.failed')
+/** The quote's place when it did not come. A draft refused as it is leads to its values: the same draft would only be refused again. */
+function QuoteFailed({ state, onRetry, onChange }: { state: StateId; onRetry: () => void; onChange: () => void }) {
+  const copy = stateCopy(state)
   return (
     <PromptPanel
       surface={copy.surface}
@@ -1325,7 +1329,7 @@ function QuoteFailed({ onRetry }: { onRetry: () => void }) {
       statusLabel={copy.statusLabel}
       title={copy.title}
       description={copy.description}
-      actions={<button type="button" onClick={onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
+      actions={<button type="button" onClick={state === 'lab.composer.quote.failed' ? onRetry : onChange} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
     />
   )
 }
@@ -1333,6 +1337,7 @@ function QuoteFailed({ onRetry }: { onRetry: () => void }) {
 const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
   plans: '/pricing',
   plan: '/account/plan',
+  runs: labHref.runs(),
   theses: labHref.home(),
   'sign-in': `/sign-in?redirect_url=${encodeURIComponent(labHref.newThesis())}`,
 }

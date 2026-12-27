@@ -40,6 +40,8 @@ test('production today: nothing served, so the trust line and the groups are Bei
   await expect(page.locator('[data-board-element="catalogue.trust"]')).toHaveAttribute('data-being-built', 'catalogue.trust')
   await expect(page.locator('[data-board-element="catalogue.groups"]')).toHaveAttribute('data-being-built', 'catalogue.groups')
   await expect(page.locator('[data-feature-row]')).toHaveCount(0)
+  // What is left out is the served families that are not there yet, each with its own tag.
+  await expect(page.locator('[data-left-out]')).toHaveText(/^Left out\s*Quality\s*Not yet.*Value\s*Needs data.*Growth\s*Needs data/)
   // Nothing invented reaches the page: no source tiles, no verdicts, no regime tag.
   for (const word of ['Regime judging', 'Needs a decision', 'Verdict', 'Price extras', 'Fundamentals']) await expect(page.locator('main')).not.toContainText(word)
 })

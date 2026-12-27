@@ -66,7 +66,7 @@ test('served with member 1: the anchor rows keep the backend rule and its refusa
   const unknown = read.anchor.rows.find((r) => r.horizon === 'unknown')!
   assert.equal(unknown.joins, false)
   assert.deepEqual(unknown.refusedBy, ['horizon'])
-  assert.equal(refusalWords(unknown, models.get(unknown.modelId)), 'Horizon not known (run purged)')
+  assert.equal(refusalWords(unknown, models.get(unknown.modelId)), 'Horizon not known (run removed)')
   const longer = read.anchor.rows.find((r) => r.horizon === 'differs')!
   assert.equal(refusalWords(longer, models.get(longer.modelId)), '20 trading days')
   const stocks = read.anchor.rows.find((r) => r.stocks === 'differs')!
@@ -94,6 +94,15 @@ test('served with member 1 whose own horizon is unknown: member 1 does not join 
   assert.match(refusalWords(v001, models.get(v001.modelId)), /^Job not known \(.+\), member 1's horizon not known$/)
 })
 
+test('a reason this site has no words for yet does not close the page: the fact is not known', () => {
+  const body = clone(payload('flag-on.anchor')) as unknown as { models: { id: string; unavailable: Record<string, string> }[]; anchor: { rows: { model_id: string; horizon: string }[] } }
+  const row = body.anchor.rows.find((r) => r.horizon === 'unknown')!
+  body.models.find((m) => m.id === row.model_id)!.unavailable.horizon = 'a_new_reason'
+  const read = parsePanelJoin(body)
+  if (read.state !== 'available' || !read.anchor) return assert.fail('anchor expected')
+  assert.equal(refusalWords(read.anchor.rows.find((r) => r.modelId === row.model_id)!, read.models.find((m) => m.id === row.model_id)), 'Horizon not known (not known)')
+})
+
 test('a shape the site does not know is refused, never read as no model', () => {
   const on = payload('flag-on.anchor')
   type Wire = {
@@ -109,7 +118,8 @@ test('a shape the site does not know is refused, never read as no model', () => 
   }
   assert.throws(mutate((b) => { b.models[0].today = { calls: [] } }), upstream, 'a served today')
   assert.throws(mutate((b) => { b.models[0].history = [] }), upstream, 'a served history')
-  assert.throws(mutate((b) => { b.models[0].unavailable.today = 'soon' }), upstream, 'an unknown reason')
+  assert.throws(mutate((b) => { b.models[0].unavailable.today = '' }), upstream, 'an empty reason')
+  assert.throws(mutate((b) => { b.models[0].unavailable.price = 'soon' }), upstream, 'a fact this page does not have')
   assert.throws(mutate((b) => { delete b.models[0].unavailable.horizon }), upstream, 'a null fact without its reason')
   assert.throws(mutate((b) => { b.anchor.rows[0].refused_by = [] }), upstream, 'refused_by disagreeing with the rule')
   assert.throws(mutate((b) => { b.anchor.rows[0].joins = true }), upstream, 'joins disagreeing with the rule')

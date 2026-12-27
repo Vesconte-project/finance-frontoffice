@@ -31,7 +31,7 @@ type Search = Record<string, string | string[] | undefined>
 export default async function FeaturesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams
   const query = parseGroupQuery(params)
-  const { source } = await labContext()
+  const { source, viewer } = await labContext()
   const [caps, use, mapRead, evidenceRead] = await Promise.all([
     load(() => source.capabilities()),
     readFeatureUse(() => source.featureUse(null)),
@@ -142,7 +142,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             </PhoneMoreList>
             </>
           )}
-          <CatalogueFooter map={map} />
+          <CatalogueFooter map={map} view={view} viewer={viewer} />
         </section>
       </div>
     </PageFrame>

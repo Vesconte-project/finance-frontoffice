@@ -7,7 +7,7 @@ import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labFetch } from '@/lib/model-lab/client'
-import { PROPOSE_REFUSED, type ConsentText, type ProposeOutcome, type ProposeRefusal, type WithdrawOutcome } from '@/lib/model-lab/models'
+import { PROPOSE_REFUSED, WITHDRAW_REFUSED, type ConsentText, type ProposeOutcome, type ProposeRefusal, type WithdrawOutcome, type WithdrawRefusal } from '@/lib/model-lab/models'
 import { formatFullDay } from '@/lib/format-date'
 import { stateCopy } from '@/lib/state-copy'
 import RetryDialog from '../thesis/RetryDialog'
@@ -33,6 +33,7 @@ export default function ProposeModel({ modelId, state, runHref }: { modelId: str
   const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<ProposeRefusal | null>(null)
+  const [kept, setKept] = useState<WithdrawRefusal | null>(null)
   const [failed, setFailed] = useState<'consent' | 'propose' | 'withdraw' | null>(null)
   const [confirmWithdraw, setConfirmWithdraw] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -79,8 +80,9 @@ export default function ProposeModel({ modelId, state, runHref }: { modelId: str
     setBusy(true)
     try {
       // `not_proposed` means there is nothing to withdraw any more: the reload shows why.
-      await labFetch<WithdrawOutcome>(`models/${modelId}/withdraw`, { method: 'POST', body: {} })
-      router.refresh()
+      const outcome = await labFetch<WithdrawOutcome>(`models/${modelId}/withdraw`, { method: 'POST', body: {} })
+      if (outcome.outcome === 'refused' && outcome.reason !== 'not_proposed') setKept(outcome.reason)
+      else router.refresh()
     } catch {
       setFailed('withdraw')
     } finally {
@@ -181,6 +183,16 @@ export default function ProposeModel({ modelId, state, runHref }: { modelId: str
               actions={(c) => <a href={runHref} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{c.primary}</a>}
             />
           )}
+        </div>
+      ) : null}
+
+      {kept ? (
+        <div role="status" className="basis-full" data-withdraw-refused={kept}>
+          <StatePrompt
+            id="lab.model.withdraw-refused"
+            params={{ name: WITHDRAW_REFUSED[kept] }}
+            actions={(c) => <a href={runHref} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{c.primary}</a>}
+          />
         </div>
       ) : null}
 

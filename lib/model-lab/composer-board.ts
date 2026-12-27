@@ -1,5 +1,6 @@
 import type { BenchmarkRole, CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
 import { inputWords } from './input-words'
+import { reasonText, reasonWord } from './results'
 import { REPORT_BLOCKS } from './run-report'
 import { MISSING_REASON } from '../missing-value'
 
@@ -26,13 +27,9 @@ export const BENCHMARK_ROLE_WORDS: Readonly<Record<BenchmarkRole, string>> = {
   none: 'Not used',
 }
 
-/** Why a job fact is null (`jobs[].unavailable`): the mark's word and its longer reason. */
-const JOB_FACT_REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }>>> = {
-  job_not_built: { word: MISSING_REASON.notBuilt, detail: 'This job is not built yet.' },
-  no_model_trained: { word: MISSING_REASON.noModel, detail: 'A signal test trains no model.' },
-  measure_not_named: { word: MISSING_REASON.notNamed, detail: 'The figure this job is judged on is not named yet.' },
-}
-const UNKNOWN_FACT_REASON = { word: MISSING_REASON.notKnown, detail: 'Not known on this page yet.' }
+/** Why a job fact is null (`jobs[].unavailable`). A job that trains no model says so of itself; on a run's page the same code speaks of the run. */
+const jobFactReason = (code: string | undefined): Readonly<{ word: string; detail: string }> =>
+  code === 'no_model_trained' ? { word: MISSING_REASON.noModel, detail: 'A signal test trains no model.' } : { word: reasonWord(code), detail: reasonText(code) }
 
 /** The words a count of classes reads as; null when the count has none of its own. */
 export function classesGloss(job: CapabilityJob, classes: number): string | null {
@@ -49,8 +46,7 @@ export function jobFactCell(job: CapabilityJob, field: 'measure' | 'classes' | '
     : field === 'classes' ? (facts.classes === null ? null : String(facts.classes))
     : facts.benchmarkRole === null ? null : BENCHMARK_ROLE_WORDS[facts.benchmarkRole]
   if (value !== null) return { kind: 'value', text: value }
-  const reason = JOB_FACT_REASONS[facts.unavailable[field] ?? ''] ?? UNKNOWN_FACT_REASON
-  return { kind: 'missing', ...reason }
+  return { kind: 'missing', ...jobFactReason(facts.unavailable[field]) }
 }
 
 

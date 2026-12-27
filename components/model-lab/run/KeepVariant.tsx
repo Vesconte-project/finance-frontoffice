@@ -6,21 +6,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labFetch } from '@/lib/model-lab/client'
-import type { GuardId, KeepOutcome, KeepRefusalReason } from '@/lib/model-lab/contract'
-import { GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
+import type { GuardId, KeepOutcome } from '@/lib/model-lab/contract'
+import { GUARD_WORDS, KEEP_REFUSED, guardAnchor } from '@/lib/model-lab/guards'
 import { cn } from '@/lib/utils'
 import RetryDialog from '../thesis/RetryDialog'
 import { StateMark } from './Checks'
-
-/** Each closed refusal (finance-backend #155) in one short sentence. */
-const REFUSED: Readonly<Record<KeepRefusalReason, string>> = {
-  guard_does_not_hold: 'A guard does not hold.',
-  guard_not_evaluated: 'A guard was not evaluated; that is never a pass.',
-  guards_incomplete: 'Its guards were not served.',
-  run_not_completed: 'The run has not finished.',
-  results_expired: 'Its results were removed after the retention period.',
-  internal_plan_required: 'Keeping needs the internal plan.',
-}
 
 type Refusal = Extract<KeepOutcome, { outcome: 'refused' }>
 
@@ -85,7 +75,7 @@ export default function KeepVariant({ testId, variantId, guardsHold, kept, check
         <div ref={refusedRef} tabIndex={-1} className="basis-full focus:outline-none" data-keep-refused={refusal.reason}>
           <StatePrompt
             id="lab.run.keep-refused"
-            params={{ name: REFUSED[refusal.reason] }}
+            params={{ name: KEEP_REFUSED[refusal.reason] }}
             actions={(copy) => (
               <div className="w-full space-y-3">
                 {named.length ? (

@@ -738,7 +738,7 @@ export type HoldOut = ResultFeature & Readonly<{
   /** Every completed variant without hold-out numbers; empty when each has them. Absent from older backends. */
   notScored?: readonly NotScored[]
 }>
-export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing'] as const
+export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing', 'read_only_role'] as const
 export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
 /** What "Open hold-out" came to: opened (or already opened from this variant), or refused with a closed reason. */
 export type HoldOutOutcome =
@@ -762,7 +762,7 @@ export type KeepRecord = Readonly<{
   ledger: KeepLedger
   unavailable: Readonly<Record<string, string>>
 }>
-export const KEEP_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete'] as const
+export const KEEP_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete', 'read_only_role'] as const
 export type KeepRefusalReason = (typeof KEEP_REFUSALS)[number]
 export type KeepBlockingGuard = Readonly<{ id: string; state: 'does_not_hold' | 'not_evaluated'; reason: string | null }>
 /** What a keep came to: recorded (or already standing), or refused with its closed reason and the guards that block. */
@@ -1564,7 +1564,7 @@ export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string
   'not-found': 'Not found in your Model Lab.',
   conflict: 'This changed since you opened it. Reload and try again.',
   invalid: 'Check what you entered and try again.',
-  quota: 'Your test allowance is used up for this period.',
+  quota: 'Your account doesn’t have enough left for this run.',
   'rate-limited': 'Too many requests at once. Try again in a moment.',
   unavailable: 'Model Lab didn’t respond. Try again in a moment.',
   'failed-verification': 'These results failed verification. Trying again won’t change them.',
@@ -1572,21 +1572,29 @@ export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string
 }
 
 export class ModelLabError extends Error {
+  /** `reason`: the platform's own closed code for the refusal, when it sent one. The words are the site's. */
   constructor(
     readonly code: ModelLabErrorCode,
-    readonly retryAfter: number | null = null
+    readonly retryAfter: number | null = null,
+    readonly reason: string | null = null
   ) {
     super(MODEL_LAB_ERROR_MESSAGES[code])
   }
 }
 
-export function errorFromStatus(status: number, retryAfter: number | null = null): ModelLabError {
+/** The closed code of a refusal (`{reason}`), or null: a sentence, a list of field errors and an older backend's text are not one. */
+export function refusalReason(detail: unknown): string | null {
+  const reason = !!detail && typeof detail === 'object' ? (detail as { reason?: unknown }).reason : null
+  return typeof reason === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(reason) ? reason : null
+}
+
+export function errorFromStatus(status: number, retryAfter: number | null = null, reason: string | null = null): ModelLabError {
   if (status === 401) return new ModelLabError('unauthenticated')
-  if (status === 403) return new ModelLabError('forbidden')
+  if (status === 403) return new ModelLabError('forbidden', null, reason)
   if (status === 404) return new ModelLabError('not-found')
-  if (status === 409) return new ModelLabError('conflict')
-  if (status === 400 || status === 422) return new ModelLabError('invalid')
-  if (status === 402) return new ModelLabError('quota')
+  if (status === 409) return new ModelLabError('conflict', null, reason)
+  if (status === 400 || status === 422) return new ModelLabError('invalid', null, reason)
+  if (status === 402) return new ModelLabError('quota', null, reason)
   if (status === 429) return new ModelLabError('rate-limited', retryAfter)
   if (status === 503) return new ModelLabError('unavailable', retryAfter)
   return new ModelLabError('upstream')

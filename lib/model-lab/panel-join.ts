@@ -1,6 +1,7 @@
 import { ModelLabError } from './contract'
 import { readJob, type Job } from './jobs'
 import { MODEL_ID, type ModelKept } from './models'
+import { reasonWord } from './results'
 
 /*
  * Who can join a panel (BE-42, finance-backend `app/model_lab_panels.py`, `GET
@@ -35,14 +36,9 @@ const isMoment = (value: unknown): value is string => isText(value) && !Number.i
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const GROUP_ID = /^g-[0-9a-f]{16}$/
 
-/** finance-backend `PanelJoinResponse`'s closed reasons, per fact. A new reason ships here first. */
-export const JOIN_REASONS = {
-  job: ['not_recorded'],
-  stocks: ['not_recorded'],
-  horizon: ['not_recorded', 'job_purged', 'choice_not_recorded', 'horizon_not_whole_days', 'not_read_in_list', 'read_budget_exhausted'],
-  today: ['daily_inference_not_available'],
-  history: ['test_calls_not_served'],
-} as const
+/** What a model's row can leave out, each with a reason (finance-backend `PanelJoinResponse`). The words are `reasonWord`'s. */
+const JOIN_MISSING = ['job', 'stocks', 'horizon', 'today', 'history'] as const
+type JoinMissing = (typeof JOIN_MISSING)[number]
 
 export type JoinFact = 'job' | 'stocks' | 'horizon'
 export const JOIN_RULE: readonly JoinFact[] = ['job', 'stocks', 'horizon']
@@ -74,7 +70,7 @@ export type JoinModel = Readonly<{
   today: null
   /** Always null today (`test_calls_not_served`). */
   history: null
-  unavailable: Readonly<Partial<Record<keyof typeof JOIN_REASONS, string>>>
+  unavailable: Readonly<Partial<Record<JoinMissing, string>>>
 }>
 
 export type JoinGroup = Readonly<{ id: string; job: Job; stocks: JoinStocks; horizonDays: number; modelIds: readonly string[]; size: number }>
@@ -106,11 +102,6 @@ export type PanelJoin =
 /** What the reader shows when the route is not there at all (an older backend answers 404). */
 export const JOIN_NOT_SERVED: PanelJoin = { state: 'not_yet', reason: null }
 
-function reason(fact: keyof typeof JOIN_REASONS, value: unknown): string {
-  if (!(JOIN_REASONS[fact] as readonly unknown[]).includes(value)) fail()
-  return value as string
-}
-
 function stocks(value: unknown): JoinStocks | null {
   if (value === null) return null
   if (!isRecord(value)) fail()
@@ -140,10 +131,10 @@ function model(value: unknown): JoinModel {
   // Readers first: a value here is a shape this site does not know yet.
   if (value.today !== null || value.history !== null) fail()
   if (!isRecord(value.unavailable)) fail()
-  const unavailable: Partial<Record<keyof typeof JOIN_REASONS, string>> = {}
+  const unavailable: Partial<Record<JoinMissing, string>> = {}
   for (const [key, why] of Object.entries(value.unavailable)) {
-    if (!(key in JOIN_REASONS)) fail()
-    unavailable[key as keyof typeof JOIN_REASONS] = reason(key as keyof typeof JOIN_REASONS, why)
+    if (!(JOIN_MISSING as readonly string[]).includes(key) || !isText(why)) fail()
+    unavailable[key as JoinMissing] = why
   }
   const job = value.job === null ? null : readJob(value.job) ?? fail()
   const facts = { job, stocks: stocks(value.stocks), horizonDays: horizon(value.horizon_days) }
@@ -225,21 +216,9 @@ export function parsePanelJoin(body: unknown): PanelJoin {
 /** "10 trading days", "1 trading day". */
 export const horizonWords = (days: number): string => `${days} trading ${days === 1 ? 'day' : 'days'}`
 
-/** The reader's words for a fact that is not known: 1 to 3 words, then one line of detail. */
-export const FACT_REASON: Readonly<Record<string, readonly [string, string]>> = {
-  not_recorded: ['Not recorded', 'The kept run does not record it.'],
-  job_purged: ['Run purged', 'The run’s files were removed, so its horizon is not known.'],
-  choice_not_recorded: ['Not recorded', 'The run does not record this model’s horizon.'],
-  horizon_not_whole_days: ['Not whole days', 'The horizon is not a whole number of trading days.'],
-  not_read_in_list: ['Not read', 'Too many models to read every horizon at once.'],
-  read_budget_exhausted: ['Not read', 'Reading every horizon took too long. Try again.'],
-}
-
-export const factReason = (code: string | undefined): readonly [string, string] => FACT_REASON[code ?? ''] ?? ['Not known', 'This fact is not known.']
-
 /**
  * What makes a model refused, in the board's words: "Other stocks, 20 trading days", "Other
- * job, other stock", "Horizon not known (run purged)". From the row's served matches and the model's
+ * job, other stock", "Horizon not known (run removed)". From the row's served matches and the model's
  * own served facts only.
  */
 export function refusalWords(row: JoinRow, model: JoinModel | undefined): string {
@@ -248,7 +227,7 @@ export function refusalWords(row: JoinRow, model: JoinModel | undefined): string
       // An unknown match is this model's fact or member 1's: say whose, never "not known (not known)".
       const own = fact === 'job' ? model?.job : fact === 'stocks' ? model?.stocks : model?.horizonDays
       if (model && own != null) return `member 1's ${fact} not known`
-      return `${fact} not known (${factReason(model?.unavailable[fact])[0].toLowerCase()})`
+      return `${fact} not known (${reasonWord(model?.unavailable[fact]).toLowerCase()})`
     }
     if (fact === 'job') return 'other job'
     if (fact === 'stocks') return model?.stocks?.assets.length === 1 ? 'other stock' : 'other stocks'

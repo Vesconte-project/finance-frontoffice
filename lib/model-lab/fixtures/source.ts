@@ -111,7 +111,7 @@ export type FixtureState = Readonly<{
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
   /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
-  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'quote-refused' | 'refuse-quota' | 'refuse-storage' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
   /**
    * B4.8: the settings catalogue served (production), or the route not read (404 or a failed
    * read) while the platform takes settings.
@@ -204,7 +204,7 @@ const CHOICES = {
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
-  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
+  composer: ['ok', 'long-list', 'quote-fail', 'quote-refused', 'refuse-quota', 'refuse-storage', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
   settings: ['on', 'absent'],
   search: ['off', 'on'],
   detail: ['v1', 'v2', 'audit', 'no-lag', 'no-series'],
@@ -1267,6 +1267,7 @@ export class FixtureSource implements ModelLabSource {
     if (draftSearch(draft) && this.state.search === 'off') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
+    if (this.state.composer === 'quote-refused') throw new ModelLabError('invalid', null, 'too_many_variants')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
     const renews = formatDay(periodEndsAt()) ?? 'the next period'
     const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
@@ -1298,6 +1299,7 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.plan === 'free') throw new ModelLabError('forbidden')
     // composer unit: a Run the platform refuses after a clean quote (allowance spent meanwhile, no access, not ready).
     if (this.state.composer === 'refuse-quota') throw new ModelLabError('quota')
+    if (this.state.composer === 'refuse-storage') throw new ModelLabError('quota', null, 'storage_quota_exhausted')
     if (this.state.composer === 'refuse-forbidden') throw new ModelLabError('forbidden')
     if (this.state.composer === 'refuse-unavailable') throw new ModelLabError('unavailable', 30)
     const quote = await this.quote(draft)
