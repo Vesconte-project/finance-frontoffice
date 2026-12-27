@@ -4,8 +4,8 @@ import { hasNothing, ready } from '../lib/instruments/answer'
 import { goodsWords, marketNote, partNote } from '../lib/instruments/consumer-prices'
 import { readConsumerPrices, readInflationPart } from '../lib/instruments/consumer-prices-reader'
 import { AnswerError } from '../lib/instruments/contract'
-import { formatInstrumentValue } from '../lib/instruments/format'
-import { changeWords, holderName, ownerColumns, ownerRows, ownersMeta, ownersNote, type Owners } from '../lib/instruments/owners'
+import { formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
+import { changeWords, holderName, ownerColumns, ownerRanges, ownerRows, ownersMeta, ownersNote, type Owners } from '../lib/instruments/owners'
 import { readOwners } from '../lib/instruments/owners-reader'
 import { consumerPricesOf, inflationPartOf, ownersOf } from '../lib/instruments/study-lines-source'
 // The answers of the stub backend.
@@ -27,22 +27,24 @@ const rangeOf = (owners: Owners, key: string) => owners.ranges.find((range) => r
 test('each holder has the share, the amount and the change that were sent, and the parts are not made to add up', () => {
   const body = sent('country:qa-holders', LINES.owners), owners = held('qa-holders'), all = rangeOf(owners, 'All'), rows = ownerRows(owners, all)
   assert.deepEqual(rows.map(({ key, value }) => [key, value]), body.owners.holders.map((one: Json) => [one.key, one.share]))
-  assert.deepEqual(rows[0], { key: 'abroad', name: 'Holders abroad', value: 53.2, basis: `€1.53T · +${body.ranges.at(-1).changes[0].value.toFixed(2)} pts`, shade: rows[0].shade })
+  assert.deepEqual(rows[0], { key: 'abroad', name: 'Holders abroad', value: 53.2, basis: `€1.53T · +${body.ranges.at(-1).changes[0].value.toFixed(1)} pts, 1995 to 2024`, shade: rows[0].shade })
   assert.equal(new Set(rows.map(({ shade }) => shade)).size, 5)
   assert.equal(ownersMeta(owners), '€2.88T of listed shares at the end of 2025, provisional')
   // A figure changed in the answer is the one drawn, whatever the others are.
   const other = held('qa-holders', (one) => { one.owners.holders[0].share = 60; one.series[0].points.at(-1).value = 60; one.ranges.at(-1).changes[0].value = 1 })
-  assert.deepEqual([ownerRows(other, rangeOf(other, 'All'))[0].value, ownerRows(other, rangeOf(other, 'All'))[0].basis], [60, '€1.53T · +1.00 pts'])
+  assert.deepEqual([ownerRows(other, rangeOf(other, 'All'))[0].value, ownerRows(other, rangeOf(other, 'All'))[0].basis], [60, '€1.53T · +1.0 pts, 1995 to 2024'])
   assert.deepEqual(ownerColumns(other, rangeOf(other, 'All')).at(-1)!.values, [60, 22.37, 13.15, 6.51, 4.76])
 })
 
-test('the changes say between which years they are, and a holder with other years says its own', () => {
-  const owners = held('qa-holders')
-  assert.equal(changeWords(owners, rangeOf(owners, 'All')), 'Changes are from the end of 1995 to the end of 2024.')
-  const other = held('qa-shares'), rows = ownerRows(other, rangeOf(other, '5Y'))
-  assert.equal(changeWords(other, rangeOf(other, '5Y')), 'Changes are from the end of 2020 to the end of 2025.')
-  assert.match(rows.find(({ key }) => key === 'state')!.basis!, / pts, 2021 to 2025$/)
-  assert.doesNotMatch(rows[0].basis!, /2025/)
+test('every change says between which years it is, beside a share that can be of another year', () => {
+  const owners = held('qa-holders'), all = rangeOf(owners, 'All')
+  assert.equal(owners.year, '2025')
+  for (const { basis } of ownerRows(owners, all)) assert.match(basis!, /^€\S+ · [+\u2212]\d+\.\d pts, 1995 to 2024$/)
+  // The rows say it all, so no sentence says it again.
+  assert.equal(changeWords(owners, all), null)
+  // A holder of other years says its own.
+  const other = held('qa-shares')
+  assert.deepEqual(ownerRows(other, rangeOf(other, '5Y')).map(({ key, basis }) => [key, basis!.split(', ')[1]]), [['abroad', '2020 to 2025'], ['pension_funds', '2020 to 2025'], ['state', '2021 to 2025'], ['households', '2020 to 2025']])
 })
 
 test('a year counted in another way stands apart and is said, and a range over it has no change', () => {
@@ -59,6 +61,26 @@ test('a year counted in another way stands apart and is said, and a range over i
   assert.equal(ownerColumns(recount, { key: 'x', from: '2021', changes: [] })[0].apart, undefined)
   assert.doesNotMatch(ownersNote(recount, { key: 'x', from: '2021', changes: [] }), /another way/)
   assert.equal(changeWords(held('qa-shares'), { key: 'x', from: '2020', changes: [] }), 'No change is known since the end of 2020.')
+})
+
+test('of two new ways of counting, the one that emptied the range is the first after its beginning', () => {
+  const owners = held('qa-recount', (body) => { body.owners.breaks = ['2012-01-01', '2021-01-01']; for (const range of body.ranges) range.changes = [] })
+  assert.equal(changeWords(owners, rangeOf(owners, 'All')), 'No change since the end of 2005: counted in another way since 2012.')
+  assert.equal(changeWords(owners, rangeOf(owners, '10Y')), 'No change since the end of 2015: counted in another way since 2021.')
+  assert.match(ownersNote(owners, rangeOf(owners, 'All')), /Shares are counted in another way since 2012 and 2021\./)
+})
+
+test('without a range there is still the newest year, and why it has no change yet', () => {
+  const sole = held('qa-sole'), [range, ...more] = ownerRanges(sole)
+  assert.deepEqual([sole.ranges, more, range], [[], [], { key: 'All', from: '2025', changes: [] }])
+  assert.deepEqual(ownerRows(sole, range).map(({ basis }) => basis), ['€4.71B', '€2.39B', '€913.1M'])
+  assert.equal(changeWords(sole, range), 'No change yet: 2025 is the only year with figures.')
+  const early = (settled: number) => { const owners = held('qa-shares', (body) => { body.ranges = []; body.owners.provisional = true; body.owners.provisionalYears = body.series[0].points.slice(settled).map(({ date }: Json) => date) }), [all] = ownerRanges(owners); return [changeWords(owners, all), ownersNote(owners, all).split('. ')[0]] }
+  assert.deepEqual(early(0), ['No change yet: every year is provisional.', '2015 to 2017 and 2019 to 2025 are provisional'])
+  assert.deepEqual(early(1), ['No change yet: only 2015 is not provisional.', '2016, 2017 and 2019 to 2025 are provisional'])
+  // With ranges they are the ones that were sent.
+  const holders = held('qa-holders')
+  assert.equal(ownerRanges(holders), holders.ranges)
 })
 
 test('a break in a year without figures is seen from the next one that has them', () => {
@@ -93,11 +115,13 @@ test('owners of another shape are refused whole', () => {
 
 /* ---------- Contribution to inflation ---------- */
 
-test('a part published as zero is less than a hundredth of a point, and no other zero is', () => {
+test('a part published as zero is about zero, without a sign, and no other zero is', () => {
   const pods = part('qa-pods'), unit = pods.part.unit!
   assert.equal(pods.part.points.at(-1)!.value, 0)
-  assert.equal(formatInstrumentValue(0, unit), '<0.01 pts')
-  assert.equal(formatInstrumentValue(0, unit, true), '<0.01')
+  assert.equal(formatInstrumentValue(0, unit), 'about 0 pts')
+  assert.equal(formatInstrumentValue(-0.004, unit), 'about 0 pts')
+  assert.equal(formatSignedInstrumentValue(0.004, unit), 'about 0 pts')
+  assert.equal(formatInstrumentValue(0, unit, true), 'about 0')
   assert.equal(formatInstrumentValue(-0.01, unit), '\u22120.01 pts')
   assert.equal(formatInstrumentValue(0, { kind: 'points' }), '0.00 pts')
 })

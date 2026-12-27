@@ -5,7 +5,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
 const companies = (slug: string) => `/countries/${slug}/companies`, economy = (slug: string) => `/commodities/${slug}/economy`
 const shops = (page: Page, name: string) => page.getByRole('region', { name: `${name} and consumer prices` })
-const COUNTRIES = ['qa-holders', 'qa-recount', 'qa-shares'], GOODS = ['qa-vapour', 'qa-pods', 'qa-husk', 'qa-gravel', 'qa-rind'], WITHOUT = ['nosource', 'old', 'gone', 'down', 'bent']
+const COUNTRIES = ['qa-holders', 'qa-recount', 'qa-shares', 'qa-sole'], GOODS = ['qa-vapour', 'qa-pods', 'qa-husk', 'qa-gravel', 'qa-rind'], WITHOUT = ['nosource', 'old', 'gone', 'down', 'bent']
 const WIDTHS = [1440, 1024, 768, 390, 320]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (context: BrowserContext) => context.addInitScript(() => {
@@ -13,16 +13,20 @@ const wider = (context: BrowserContext) => context.addInitScript(() => {
   add()
 })
 type Watch = { tops: Record<string, number[]>; waited: string[] }
-/** The top of every chapter each time it changes, once the fonts are here, and which blocks were still on their way by then. */
+/** The top of every chapter each time it changes, once the fonts are here, and which blocks were still on their way by then. In the one frame where the currencies stop waiting, what stands under them takes the place that their own room gives it (commodity-page.spec.ts): that is no move of these blocks. */
 const watched = (context: BrowserContext) => context.addInitScript(() => {
   const kept = window as unknown as Watch
   kept.tops = {}
   kept.waited = []
+  let currencies = false
   const look = () => {
+    const before = currencies
+    currencies = Boolean(document.querySelector('[data-research-chapter="currencies"] [aria-busy="true"]'))
     if (document.fonts.status === 'loaded') {
       for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
         if (!node.offsetParent) continue
-        const top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[node.dataset.researchChapter!] ??= [])
+        const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
+        if (before && !currencies && ['inflation', 'rules'].includes(id)) tops.pop()
         if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       }
       for (const node of document.querySelectorAll<HTMLElement>('[aria-busy="true"]')) {
@@ -71,7 +75,7 @@ for (const width of WIDTHS) {
     await wider(context)
     await watched(context)
     const moved: Record<string, unknown> = {}
-    // `-later`: the other answers of the page are late too, and the ones of these blocks come last. Where the currencies too came after the page, what stands under them keeps the place that their own room gives it (commodity-page.spec.ts).
+    // `-later`: the other answers of the page are late too, and the ones of these blocks come last.
     const late: readonly (readonly [path: string, waits: readonly string[]])[] = [
       ...['qa-holders-late', 'qa-holders-later', 'qa-shares-late'].map((slug) => [companies(slug), ['owners']] as const),
       ...['qa-vapour-late', 'qa-pods-late', 'qa-husk-late', 'qa-gravel-late', 'qa-rind-late', 'qa-pods-later'].map((slug) => [economy(slug), ['lead', 'inflation']] as const),
@@ -91,7 +95,7 @@ for (const width of WIDTHS) {
         if (load < 4 && !waits.every((one) => waited.includes(one))) continue
         expect(waited, `${path} was never on the screen before its answer`).toEqual(expect.arrayContaining([...waits]))
         expect(Object.keys(tops).length, path).toBeGreaterThan(3)
-        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(waited.includes('currencies') && ['inflation', 'rules'].includes(id)))
+        const away = Object.entries(tops).filter(([, seen]) => seen.length > 1)
         if (away.length) moved[path] = away
         return
       }
@@ -103,13 +107,13 @@ for (const width of WIDTHS) {
 test('ownership is read by year, by keyboard and as a table, and a range that crosses a new count has no change', async ({ page }) => {
   await page.goto(companies('qa-holders'))
   const block = chapter(page, 'owners'), years = block.getByRole('slider', { name: 'Holders of listed shares in Qa Holders, by year' })
-  await expect(block.getByRole('listitem').first()).toContainText(/Holders abroad€1\.53T · \+\d+\.\d\d pts53\.2%/)
+  await expect(block.getByRole('listitem').first()).toContainText(/Holders abroad€1\.53T · \+\d+\.\d pts, 1995 to 202453\.2%/)
   await expect(years).toHaveAttribute('aria-valuetext', /^2025, provisional, counted in another way: Holders abroad 53\.2%, /)
   await years.focus()
   await page.keyboard.press('Home')
   await expect(years).toHaveAttribute('aria-valuetext', /^1995: Holders abroad 28\.9%, /)
   await block.getByRole('radio', { name: '5Y' }).or(block.getByRole('button', { name: '5Y' })).click()
-  await expect(block).toContainText('Changes are from the end of 2019 to the end of 2024.')
+  await expect(block.getByText(/^€\S+ · [+\u2212]\d+\.\d pts, 2019 to 2024$/)).toHaveCount(5)
   await expect(block.locator('[data-apart]')).toHaveCount(1)
   await page.goto(companies('qa-recount'))
   await block.getByRole('radio', { name: '5Y' }).or(block.getByRole('button', { name: '5Y' })).click()
@@ -137,6 +141,27 @@ test('two years of another count do not touch, and a finger reads the year under
   await expect(years).toHaveAttribute('aria-valuetext', /^2025/)
 })
 
+test('behind a new count in the middle of the years, a finger still reads the year under it', async ({ page }) => {
+  await page.goto(companies('qa-recount'))
+  const block = chapter(page, 'owners'), years = block.getByRole('slider')
+  await years.scrollIntoViewIfNeeded()
+  const plot = (await years.boundingBox())!, places = await block.locator('svg rect[data-shade]').evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return Math.round((left + right) / 2) }))].sort((a, b) => a - b))
+  expect(places).toHaveLength(21)
+  // Every column from the first year to the last, five of them behind the gap.
+  for (const [at, x] of places.entries()) {
+    await page.mouse.move(x, plot.y + plot.height / 2)
+    await expect(years).toHaveAttribute('aria-valuetext', new RegExp(`^${2005 + at}\\b`))
+  }
+})
+
+test('a country with one year has its holders, and why there is no change yet', async ({ page }) => {
+  await page.goto(companies('qa-sole'))
+  const block = chapter(page, 'owners')
+  await expect(block.getByRole('listitem')).toHaveCount(3)
+  await expect(block).toContainText('No change yet: 2025 is the only year with figures.')
+  await expect(block).not.toContainText('Not reported')
+})
+
 test('the points and inflation follow one range and one month, on two scales', async ({ page }) => {
   await page.goto(economy('qa-husk'))
   const block = chapter(page, 'inflation'), part = block.getByRole('slider', { name: 'Points that Qa husk added to inflation' }), all = block.getByRole('slider', { name: 'Euro area inflation' })
@@ -157,7 +182,7 @@ test('the points and inflation follow one range and one month, on two scales', a
 
 test('a part published as zero is a figure, and the shops stand beside the market', async ({ page }) => {
   await page.goto(economy('qa-pods'))
-  await expect(chapter(page, 'inflation')).toContainText('<0.01 pts')
+  await expect(chapter(page, 'inflation')).toContainText('about 0 pts')
   const block = shops(page, 'Qa pods')
   await expect(block).toContainText('Shops: Pods, husks of pods and what is used in their place')
   await expect(block).toContainText('Market: Pods, mild sorts of the southern hills, by the average of a month')

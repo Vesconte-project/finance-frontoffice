@@ -761,7 +761,7 @@ test('without a market price the shops stand alone, and the block says why', asy
 test('the points and inflation are two charts on the same months, each on its own scale', async () => {
   const { part } = await economyOf('qa-pods'), text = textOf(part)
   assert.match(text, /Pods, husks of pods and what is used in their place: 4\.31 of every 1,000 euros that the index counts, 2026/)
-  assert.match(text, /<0\.01 pts|&lt;0\.01 pts/)
+  assert.match(text, /Added to inflation about 0 pts Nov 2026/)
   assert.doesNotMatch(text, /0\.00 pts/)
   assert.equal([...part.matchAll(/data-series-chart/g)].length, 2)
   assert.equal([...part.matchAll(/aria-label="Range"/g)].length, 1, 'one range moves both')

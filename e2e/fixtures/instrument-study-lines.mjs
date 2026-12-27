@@ -11,6 +11,7 @@ import { instrumentMarketCompaniesFixture } from './instrument-market-companies.
  * - `country:qa-holders`  31 years; the newest is provisional and counted in another way, so its ranges end a year before
  * - `country:qa-recount`  counted in another way since 2021: a range over it has no changes; two provisional years
  * - `country:qa-shares`   11 years and one without figures; a holder the site has no name for; parts that come to 101; a year not complete
+ * - `country:qa-sole`     one year, so no range
  * - `commodity:qa-vapour` a large part of inflation, and a front contract in dollars
  * - `commodity:qa-pods`   a part published as zero, a month's average of a long name, an early inflation
  * - `commodity:qa-husk`   no inflation for the newest month, a group without a weight, and no market price
@@ -28,6 +29,7 @@ const HELD = {
   'qa-holders': { name: 'Qa Holders', first: 1995, total: 2.883e12, now: { abroad: 53.2, companies: 22.37, financial: 13.15, households: 6.51, state: 4.76 }, was: { abroad: 28.85, companies: 21.1, financial: 23.55, households: 20.95, state: 5.55 }, provisional: [2025], breaks: [2025] },
   'qa-recount': { name: 'Qa Recount', first: 2005, total: 6.1e11, now: { companies: 41.3, abroad: 30.2, households: 14.1, state: 9.4, financial: 5 }, was: { companies: 30, abroad: 25, households: 27, state: 12, financial: 6 }, provisional: [2024, 2025], breaks: [2021] },
   'qa-shares': { name: 'Qa Shares', first: 2015, total: 7.4e10, now: { abroad: 76.5, pension_funds: 12.5, state: 8, households: 4 }, was: { abroad: 70, pension_funds: 9, state: 15, households: 6 }, provisional: [], breaks: [], without: 2018, leftOut: [2026] },
+  'qa-sole': { name: 'Qa Sole', first: 2025, total: 8.01e9, now: { abroad: 58.8, state: 29.8, households: 11.4 }, was: {}, provisional: [], breaks: [] },
 }
 const GONE = 'recounted'
 function owners(slug, { name, first, total, now, was, provisional, breaks, without, leftOut = [] }) {
@@ -37,7 +39,7 @@ function owners(slug, { name, first, total, now, was, provisional, breaks, witho
   const newest = Math.min(LAST, ...breaks.filter((year) => year === LAST).map((year) => year - 1))
   const ranges = [['5Y', 5], ['10Y', 10], ['20Y', 20], ['All', null]].flatMap(([key, back]) => {
     const from = back === null ? first : newest - back
-    if (from < first || (back !== null && from === first)) return []
+    if (from < first || (back !== null && from === first) || from === newest) return []
     const crossed = breaks.some((year) => year > from && year <= newest)
     // A holder that is not in the first year is measured from its own.
     return [{ key, from: day(from), changes: crossed ? [] : keys.map((holder) => { const start = holder === 'state' && slug === 'qa-shares' ? from + 1 : from; return { value: round(shareAt(holder, newest) - shareAt(holder, start)), unit: 'points', from: day(start), to: day(newest), basis: null, series: holder } }) }]

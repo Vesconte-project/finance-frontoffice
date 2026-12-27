@@ -36,13 +36,13 @@ export function readInflationPart(payload: unknown, id: string): InflationPart |
   if (missingIn(raw)) return null
   const goods = goodsOf(raw.goods), lines = linesOf(raw), sent = maybe(object)(raw.inflation, 'inflation'), [own, other] = lines
   if (own?.key !== id || lines.length !== (sent ? 2 : 1)) refuse('series')
-  const at = monthOf(raw, 'points', 'inflation_part', own.points), least: InstrumentUnit = { kind: 'points', least: true }
+  const at = monthOf(raw, 'points', 'inflation_part', own.points), rounded: InstrumentUnit = { kind: 'points', about: true }
   const inflation = sent && ((): InflationPart['inflation'] => {
     const of = object(sent.instrument, 'inflation.instrument'), newest = orNull(object)(sent.newest, 'inflation.newest'), last = other.points[other.points.length - 1]
     if (of.id !== other.key || (newest && (month(newest.date, 'inflation.newest.date') !== at || last.date !== at || newest.value !== last.value))) refuse('inflation')
     return { series: { key: other.key, label: words(of.name, 'inflation.instrument.name'), points: other.points }, known: newest !== null, early: newest !== null && flag(newest.early, 'inflation.newest.early') }
   })()
-  return { goods, month: at, part: { key: id, label: 'Added to inflation', points: own.points, unit: least }, inflation, ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES) }
+  return { goods, month: at, part: { key: id, label: 'Added to inflation', points: own.points, unit: rounded }, inflation, ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES) }
 }
 
 export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices | null {

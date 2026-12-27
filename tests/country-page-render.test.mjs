@@ -671,8 +671,8 @@ const ofOwners = async (slug, more = {}) => { const { html } = await country('qa
 test('ownership has the newest year as a list and every year as one column, and the year counted in another way stands apart', async () => {
   const { block, html } = await ofOwners('qa-holders'), text = textOf(block)
   assert.match(text, /€2\.88T of listed shares at the end of 2025, provisional/)
-  assert.match(text, /Holders abroad €1\.53T · \+\d+\.\d\d pts 53\.2%/)
-  assert.match(text, /Changes are from the end of 1995 to the end of 2024\./)
+  assert.match(text, /Holders abroad €1\.53T · \+\d+\.\d pts, 1995 to 2024 53\.2%/)
+  assert.doesNotMatch(text, /No change|Changes are/)
   assert.match(text, /2025 is provisional and counted in another way\. Only listed companies count, and each share is with its direct holder\./)
   assert.doesNotMatch(text, /recounted|in millions|Not disclosed|\?/)
   assert.equal([...block.matchAll(/data-apart=""/g)].length, 1)
@@ -681,6 +681,25 @@ test('ownership has the newest year as a list and every year as one column, and 
   // The list names the parts, so the chart has no second key of them.
   assert.equal(text.split('Banks, insurers and funds').length, 2)
   assert.match(textOf(html), /Source: Qa Statistics, balance sheets · our calculation: Shares of each holder/)
+})
+
+test('the list of the holders is the key of the chart: each has one shade in both', async () => {
+  for (const slug of ['qa-holders', 'qa-recount', 'qa-shares']) {
+    const { block } = await ofOwners(slug), [list, chart] = [block.slice(block.indexOf('<ol'), block.indexOf('</ol>')), block.slice(block.indexOf('role="slider"'))]
+    const rows = list.split('<li ').slice(1).map((row) => [textOf(`<li ${row}`).trim().split(' €')[0], row.match(/data-shade="(\w+)"/)[1]])
+    // The parts of the newest year, in the order that the chart draws and names them.
+    const names = block.match(/aria-valuetext="[^":]*: ([^"]*)"/)[1].split(/ [\d.]+%(?:, )?/).slice(0, -1), marks = [...chart.matchAll(/data-shade="(\w+)"/g)].map(([, shade]) => shade).slice(-names.length)
+    assert.deepEqual(names.map((name, at) => [name, marks[at]]), rows, slug)
+    assert.equal(new Set(marks).size, names.length)
+  }
+})
+
+test('a country with one year has its holders and says why there is no change yet', async () => {
+  const text = textOf((await ofOwners('qa-sole')).block)
+  assert.match(text, /€8\.01B of listed shares at the end of 2025/)
+  assert.match(text, /Holders abroad €4\.71B 58\.8%/)
+  assert.match(text, /No change yet: 2025 is the only year with figures\./)
+  assert.doesNotMatch(text, /Not reported|pts/)
 })
 
 test('a year without figures has no column, and nothing is said of one that is not there', async () => {

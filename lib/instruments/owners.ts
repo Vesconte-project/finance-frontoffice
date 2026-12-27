@@ -48,7 +48,7 @@ export const holderName = (key: string): string => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-const POINTS = { kind: 'points' } as const
+const POINTS = { kind: 'points', decimals: 1 } as const
 export const RECOUNTED = 'counted in another way'
 const NOT_COMPLETE = 'Not complete'
 
@@ -56,21 +56,26 @@ export const newestOf = ({ years, year }: Owners): OwnersYear => years.find((one
 /** "€2.88T of listed shares at the end of 2025, provisional". */
 export const ownersMeta = (owners: Owners) => `${formatInstrumentValue(owners.whole.value, owners.whole.unit)} of listed shares at the end of ${owners.year}${newestOf(owners).provisional ? ', provisional' : ''}`
 
-/** The newest share of each holder, with its amount and how far the share moved over the range. */
+/** The ranges that were sent; without any, all the years there are, which then have no change. */
+export const ownerRanges = ({ ranges, years }: Owners): readonly OwnersRange[] => (ranges.length ? ranges : [{ key: 'All', from: years[0].year, changes: [] }])
+
+/** The newest share of each holder, with its amount and how far the share moved over the range. The move can end before the year of the share, so it always says its own two. */
 export function ownerRows({ holders, whole }: Owners, { changes }: OwnersRange): RankedRow[] {
-  const shades = partShades(holders.map(() => ({}))), [first] = changes
+  const shades = partShades(holders.map(() => ({})))
   return holders.map(({ key, amount, share }, at) => {
-    const change = changes.find((one) => one.key === key), own = change && (change.from !== first.from || change.to !== first.to) ? `, ${change.from} to ${change.to}` : ''
-    return { key, name: holderName(key), value: share, shade: shades[at], basis: `${formatInstrumentValue(amount, whole.unit)}${change ? ` · ${formatSignedInstrumentValue(change.value, POINTS)}${own}` : ''}` }
+    const change = changes.find((one) => one.key === key)
+    return { key, name: holderName(key), value: share, shade: shades[at], basis: `${formatInstrumentValue(amount, whole.unit)}${change ? ` · ${formatSignedInstrumentValue(change.value, POINTS)}, ${change.from} to ${change.to}` : ''}` }
   })
 }
 
-const lastRecount = ({ years }: Owners, from: string) => years.filter(({ recounted, year }) => recounted && year > from).at(-1)
-/** What the changes on the rows are of. A range that crosses a new way of counting has none, and says why. */
-export function changeWords(owners: Owners, { from, changes }: OwnersRange): string {
-  const [first] = changes, recount = lastRecount(owners, from)
-  if (first) return `Changes are from the end of ${first.from} to the end of ${first.to}.`
-  return recount ? `No change since the end of ${from}: ${RECOUNTED} since ${recount.year}.` : `No change is known since the end of ${from}.`
+/** Why no row has a change, or null where they have one. A new way of counting ends what can be compared; a provisional year neither begins nor ends a change. */
+export function changeWords({ years }: Owners, { from, changes }: OwnersRange): string | null {
+  if (changes.length) return null
+  const recount = years.find(({ recounted, year }) => recounted && year > from), known = years.filter(({ year, shares }) => year >= from && shares.some((share) => share !== null)), settled = known.filter(({ provisional }) => !provisional)
+  if (recount) return `No change since the end of ${from}: ${RECOUNTED} since ${recount.year}.`
+  if (known.length === 1) return `No change yet: ${known[0].year} is the only year with figures.`
+  if (settled.length < 2) return `No change yet: ${settled.length ? `only ${settled[0].year} is not` : 'every year is'} provisional.`
+  return `No change is known since the end of ${from}.`
 }
 
 export const ownerColumns = ({ years }: Owners, { from }: OwnersRange): ColumnItem[] => years.filter(({ year }) => year >= from).map(({ year, provisional, recounted, shares }, at) => ({
@@ -78,6 +83,10 @@ export const ownerColumns = ({ years }: Owners, { from }: OwnersRange): ColumnIt
   ...(provisional ? { open: 'provisional' } : {}), ...(recounted && at > 0 ? { apart: RECOUNTED } : {}),
 }))
 
+/** Three years or more in a row are written as one stretch: "2015 to 2025". */
+const stretches = (years: readonly string[]): string[] => years
+  .reduce<string[][]>((runs, year) => { const last = runs.at(-1); if (last && Number(last.at(-1)) + 1 === Number(year)) last.push(year); else runs.push([year]); return runs }, [])
+  .flatMap((run) => (run.length > 2 ? [`${run[0]} to ${run.at(-1)}`] : run))
 const are = (years: readonly string[]) => (years.length > 1 ? 'are' : 'is')
 /** What has to be known of the years drawn, and whose shares these are. */
 export function ownersNote({ years, incomplete }: Owners, { from }: OwnersRange): string {
@@ -85,7 +94,7 @@ export function ownersNote({ years, incomplete }: Owners, { from }: OwnersRange)
   const together = provisional.length === 1 && recounted.length === 1 && provisional[0] === recounted[0]
   return [
     ...(together ? [`${provisional[0]} is provisional and ${RECOUNTED}.`] : [
-      ...(provisional.length ? [`${listed(provisional)} ${are(provisional)} provisional.`] : []),
+      ...(provisional.length ? [`${listed(stretches(provisional))} ${are(provisional)} provisional.`] : []),
       ...(recounted.length ? [`Shares are ${RECOUNTED} since ${listed(recounted)}.`] : []),
     ]),
     ...(incomplete.length ? [`The figures of ${listed(incomplete)} are not complete yet.`] : []),
