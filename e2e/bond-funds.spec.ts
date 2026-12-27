@@ -99,6 +99,23 @@ test('a long list opens short, and each fund opens its page', async ({ page }) =
   await expect(list.getByRole('listitem')).toHaveCount(12)
 })
 
+test('each figure is read out with its name, on a wide screen too, where it is seen once', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(HELD)
+    const row = funds(page).getByRole('listitem').filter({ hasText: 'Qa Treasury Bill ETF' })
+    await expect(row).toMatchAriaSnapshot(`
+      - listitem:
+        - link "Qa Treasury Bill ETF"
+        - img /0\\.2 years on average/
+        - text: /Average years.*Yearly cost.*Size.*1 year, with payouts/
+        - strong
+    `)
+    const label = (await row.getByText('Yearly cost', { exact: true }).boundingBox())!
+    expect(label.width > 2, `${width}`).toBe(width === 390)
+  }
+})
+
 test('a missing figure says why, on a press', async ({ page }) => {
   await page.goto('/credit/qa-loans-new/companies')
   await funds(page).getByRole('button', { name: /^Years of Qa Riskier Company Bond ETF: No public list/ }).click()

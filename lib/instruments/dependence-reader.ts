@@ -1,7 +1,7 @@
 import 'server-only'
 import { count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, words, type Read } from './contract'
 import { LISTS, type AnnualReport, type CompanyDependencies, type DependenceAmount, type DependenceMeasure, type NamedKind, type NamingCompanies, type NamingCompany, type MeasureKey, type MeasureState } from './dependence'
-import { instrumentHref, type PageKind } from './href'
+import { companyHref, instrumentHref, type PageKind } from './href'
 import { INSTRUMENT_KINDS } from './kinds'
 
 /** `/companies` and `/dependencies`. A word that is not known here is left out and told to the log; an answer of another shape is refused whole. */
@@ -45,7 +45,6 @@ function inOrder<Row extends { key: string; share: number | null }>(rows: Row[],
   return rows
 }
 const kept = <T,>(rows: readonly (T | null)[]): T[] => rows.filter((row): row is T => row !== null)
-const stocks = (id: string) => `/stocks/${encodeURIComponent(id)}`
 
 /** Said of another kind of instrument than was asked about, before anything else is read. */
 const isAnother = (payload: unknown) => object(payload, 'answer').missing === 'not_of_this_kind'
@@ -75,7 +74,7 @@ export function readCompanies(payload: unknown, id: string): NamingCompanies | n
       if (homes) oneOf('elsewhere')(row.home, `${at}.home`)
       const report = reportOf(row.report, `${at}.report`), sector = orNull(words)(row.sector, `${at}.sector`), based = countryNamed(orNull(words)(row.homeCountry, `${at}.homeCountry`))
       const newer = orNull(object)(row.refusedReport, `${at}.refusedReport`) !== null
-      return said && { key: symbol, name: words(company.name, `${at}.company.name`), href: stocks(symbol), sector, based, ...said, report, newer }
+      return said && { key: symbol, name: words(company.name, `${at}.company.name`), href: companyHref(symbol), sector, based, ...said, report, newer }
     })(one.companies, `${where}.companies`))
     return { rows: inOrder(rows, `${where}.companies`), all: homes ? count(homes.elsewhere, `${where}.homes.elsewhere`) : count(one.count, `${where}.count`), homeless: homes ? count(homes.notKnown, `${where}.homes.notKnown`) : 0, more: flag(one.more, `${where}.more`) }
   })(raw.measures, 'measures')
@@ -102,7 +101,7 @@ export function readDependencies(payload: unknown, id: string): CompanyDependenc
     const all = each((entry, at) => {
       const row = object(entry, at), head = object(row.instrument, `${at}.instrument`), of = words(head.id, `${at}.instrument.id`), kind = words(head.kind, `${at}.instrument.kind`), said = saidIn(row.amounts, `${at}.amounts`)
       const known = Object.hasOwn(INSTRUMENT_KINDS, kind) || Boolean(unknown('kind', kind)), opens = flag(head.hasPage, `${at}.instrument.hasPage`) && known
-      return said && { key: of, name: words(head.name, `${at}.instrument.name`), href: !opens ? null : kind === 'company' ? stocks(of) : instrumentHref(kind as PageKind, of.slice(of.indexOf(':') + 1)), ...said }
+      return said && { key: of, name: words(head.name, `${at}.instrument.name`), href: !opens ? null : kind === 'company' ? companyHref(of) : instrumentHref(kind as PageKind, of.slice(of.indexOf(':') + 1)), ...said }
     })(one.instruments, `${where}.instruments`)
     if ((state === 'stated') !== all.length > 0) refuse(`${where}.instruments`)
     const rows = inOrder(kept(all), `${where}.instruments`)

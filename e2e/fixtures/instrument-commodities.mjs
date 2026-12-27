@@ -19,6 +19,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
  * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
@@ -26,6 +27,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
 const LAST = '2026-12-24', DAY = 86_400_000, NEGATIVE = '2020-04-20'
 const FRONT = 'front_contract', MONTHLY = 'month_average', per = (unit, cents, currency = 'USD') => ({ kind: 'money', currency, per: unit, ...(cents ? { cents: true } : {}) })
 const line = (title, unit, level, first, seed) => ({ title, unit, level, first, seed })
+const METALS = ['', '-few', '-soon', '-stuck', '-down', '-long', '-long-few', '-long-old', '-long-down'].map((way) => `commodity:qa-metal${way}`)
 const COMMODITIES = {
   'commodity:qa-oil': { name: 'Qa oil', lines: {
     front: line('Qa light oil (QAX), front futures contract, daily close', per('barrel'), 31, '2000-08-23', 1), front_brent: line('Qa sea oil (QAX), front futures contract, daily close', per('barrel'), 34, '2007-07-30', 2),
@@ -40,8 +42,12 @@ const COMMODITIES = {
   'commodity:qa-cacao': { name: 'Qa cacao', lines: { monthly: line('Qa cacao, average of the month', per('kilogram'), 2, '1960-01-01', 9) } },
   'commodity:qa-coal': { name: 'Qa coal', lines: { monthly: line('Qa coal, average of the month', per('metric ton'), 40, '1970-01-01', 5) } },
   'commodity:qa-partial': { name: 'Qa partial ore', lines: { front: line('Qa ore (QAX), front futures contract, daily close', per('pound'), 1.2, '2001-01-02', 6) } },
+  // What the companies around them say is in `instrument-commodity-companies.mjs`.
+  ...Object.fromEntries(METALS.map((id) => [id, { name: id.slice(10).replace('qa', 'Qa').replaceAll('-', ' '), lines: {
+    front: line('Qa metal (QAX), front futures contract, daily close', per('troy ounce'), 280, '2000-08-30', 4), monthly: line('Qa metal, average of the month', per('troy ounce'), 280, '1960-01-01', 4),
+  } }])),
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -117,7 +123,7 @@ const IN_FRONT = {
 
 function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
   const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), unit = unitIn(key, own, money)
-  const { delivery, noChange, across, unknown } = (monthly ? null : IN_FRONT[id][key]) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
+  const { delivery, noChange, across, unknown } = (monthly ? null : IN_FRONT[id]?.[key] ?? IN_FRONT['commodity:qa-corn'].front) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
   const more = monthly && id !== 'commodity:qa-gold' ? inflated(id, key, all) : {}, weekly = monthly ? drawnAs(all, [...ranges.map(([, from]) => from.date), ...(more.falls ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]) : thinned(all), kept = new Set(weekly.map(({ date }) => date))
@@ -167,6 +173,7 @@ const HELD = {
   'commodity:qa-corn': { title: 'Qa corn (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 1_500_000, lines: ['positions'], calendar: false },
   'commodity:qa-cacao': { title: 'Qa cacao (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 175_000, lines: ['positions'] },
   'commodity:qa-gas': { title: 'Qa gas (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 1_490_000, lines: ['positions'] },
+  ...Object.fromEntries(METALS.map((id) => [id, { title: 'Qa metal (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 440_000, lines: ['positions'] }])),
   'currency:qa-mark': { title: 'Qa mark (QAX) futures: open contracts', kinds: MONEY, first: '2006-06-13', open: 700_000, lines: ['positions'] },
   'index:qa-prices': { title: 'Qa Prices (E-mini, QAX) futures: open contracts', kinds: MONEY, first: '2006-06-13', open: 2_000_000, lines: ['positions'] },
   // Younger than the three years a usual range needs.
@@ -209,7 +216,7 @@ function exposure(id) {
     const tie = round(many ? (place % 3 ? 1 : -1) * size * (1.03 - place * 0.029) : size * Math.sin(place * 2 + seed), 3), reach = 1.96 / Math.sqrt(months - 3), at = Math.atanh(tie)
     return { instrument: { id: one, kind, name }, tie, low: round(Math.tanh(at - reach), 3), high: round(Math.tanh(at + reach), 3), stands: Math.abs(at) * Math.sqrt(months - 3) > 2.69, months }
   }).sort((a, b) => Math.abs(b.tie) - Math.abs(a.tie))
-  const whole = id !== 'commodity:qa-gold', priced = many || id === 'commodity:qa-oil', parts = [...(whole ? ['quarters'] : []), 'currencies']
+  const whole = id !== 'commodity:qa-gold', priced = many || id === 'commodity:qa-oil' || METALS.includes(id), parts = [...(whole ? ['quarters'] : []), 'currencies']
   return {
     ...head, title: source.lines.monthly.title,
     ...(whole ? { quarters: { ends, own: ends.map((_, place) => swing(place, 1, 18)), beside, inflation: priced ? { instrument: { id: 'macro:qa-inflation', kind: 'macro', name: 'Qa inflation' }, level: 4, rates, above: rates.map((rate) => (rate === null ? null : rate > 4)) } : null } } : {}),
@@ -221,6 +228,11 @@ function exposure(id) {
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const positionsOrNone = (id, asked) => { const body = positions(id, asked); return body ? ok(body) : { status: 422, body: { detail: 'No such line here.' } } }
 const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
+const fewFalls = (id, end, key, some) => {
+  if (end === 'exposure') return ok(as(id, exposure('commodity:qa-oil')))
+  const own = study('commodity:qa-oil', key === 'monthly' ? { key } : {})
+  return key === 'monthly' ? ok(as(id, { ...own, falls: some(own.falls) }), 1500) : ok(as(id, own))
+}
 const as = (id, body) => ({ ...body, instrument: { id, kind: 'commodity', name: FAILING[id] } })
 const FAILS = {
   'commodity:qa-limit': () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }),
@@ -231,6 +243,8 @@ const FAILS = {
   // Longer than the site waits for any answer.
   'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
   'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', key === 'monthly' ? { key } : {})), key === 'monthly' ? 3000 : 0)),
+  'commodity:qa-many-two': (end, key) => fewFalls('commodity:qa-many-two', end, key, (falls) => falls.slice(0, 2)),
+  'commodity:qa-many-none': (end, key) => fewFalls('commodity:qa-many-none', end, key, () => null),
   'commodity:qa-tardy': (end, key) => ok(as('commodity:qa-tardy', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})), end === 'study' && !key ? 4000 : 0),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),

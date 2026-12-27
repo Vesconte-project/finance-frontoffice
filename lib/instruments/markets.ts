@@ -174,7 +174,7 @@ export type WorldRow = { key: string; id: string; name: string; href: string; /*
 /** Every index of shares, those that count dividends apart from those that do not: a row is only beside its own sort. */
 export type WorldMarkets = { date: InstrumentDate; periods: readonly string[]; groups: readonly { basis: Dividends; rows: readonly WorldRow[] }[]; sources: IndicatorSources }
 
-export type MarketRelated = { /** Those that move most with it, for or against. */ connections: readonly Connection[]; /** How many were compared. */ held: number; /** Its own last 12 months. */ line: Connection['mini'] | null; /** What its own change counts: "without dividends", "in euros". */ counted: string; sources: IndicatorSources }
+export type MarketRelated = { /** Those that move most with it, for or against. */ connections: readonly Connection[]; /** How many were compared. */ held: number; /** Its own last 12 months. */ line: Connection['mini'] | null; /** What its own change counts: "without dividends", "in euros". */ counted: string; /** Its name within a sentence: "crude oil". */ said?: string; /** Which they are, and what the wheel leaves out. */ note?: string; sources: IndicatorSources }
 
 /** A coin's return by the year bought and the year sold. No grid for one without a whole year before this one. */
 export type CoinYears = { grid: EntryExitData | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }

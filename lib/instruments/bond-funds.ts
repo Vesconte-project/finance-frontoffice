@@ -43,7 +43,7 @@ export type BondFunds = { none: 'not_here' | 'pending' } | { groups: BondFundGro
 /** Whether it is known that there are none to draw, today or tomorrow: the chapter is then not on the page. */
 export const isFundless = (data: BondFunds | null) => data !== null && 'none' in data && data.none === 'not_here'
 /** Why there are none, where the place of the block was already on the page. */
-export const NO_FUNDS = { reason: 'Not known for these bonds', detail: 'No public list tells which funds hold them.' } as const
+export const NO_FUNDS = { reason: 'Not known', detail: 'No public list tells which funds hold them.' } as const
 
 const STEPS = [1, 2, 5, 10, 20, 50], MOST_STEPS = 4
 /** The years written over the bars, from zero past the longest. Null where no fund has any. */
