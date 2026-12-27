@@ -40,6 +40,8 @@ export type InstrumentChange = {
   unit: 'percent' | 'points' | 'number'
   /** The period it covers, as it reads after the number: "in 1 day", "in 5 years". */
   period: string
+  /** "since Apr 12, 2001", where it does not start when its period does, for a place that has the name of the period already. */
+  late?: string
   /** `price` takes the up and down colours. Inflation, unemployment and yields are `neutral`. */
   tone: 'price' | 'neutral'
   /** For points: the decimals the source publishes, when not two (inflation has one). */

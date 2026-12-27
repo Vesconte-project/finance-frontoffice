@@ -9,7 +9,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { TreemapGroup, TreemapMember } from '@/lib/instruments/charts'
 import { changeTone, formatAxisValue, formatInstrumentDate } from '@/lib/instruments/format'
 import { fallOf, restLast, signedStep, tileLabel } from '@/lib/instruments/parts'
-import { changeText, HEAD, treemapLayout, weightText } from '@/lib/instruments/treemap'
+import { changeText, HEAD, returnText, treemapLayout, weightText } from '@/lib/instruments/treemap'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import shades from '@/components/charts/PartShades.module.css'
 import { cn } from '@/lib/utils'
@@ -79,7 +79,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
     !period || member.kind === 'unknown' || (member.kind === 'rest' && member.change === undefined) ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
   const shadeOf = (group: TreemapGroup) => (tint === 'group' && !period ? String(groups.indexOf(group) % 10) : undefined)
   const spoken = (member: TreemapMember) =>
-    [nameOf(member), homes.get(member.key)?.name, weightText(member.weight), !period || member.kind === 'unknown' ? null : typeof member.change === 'number' ? `${changeText(member.change)} ${period}` : `return ${(member.why ?? NOT_KNOWN).toLowerCase()}`].filter(Boolean).join(', ')
+    [nameOf(member), homes.get(member.key)?.name, weightText(member.weight), !period || member.kind === 'unknown' ? null : typeof member.change === 'number' ? returnText(member.change, member.late, period) : `return ${(member.why ?? NOT_KNOWN).toLowerCase()}`].filter(Boolean).join(', ')
 
   const onKeyDown = (event: KeyboardEvent) => {
     const last = members.length - 1
@@ -164,7 +164,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     title={nameOf(read.member)}
                     rows={[
                       { key: 'weight', label: homes.get(read.member.key)?.name ?? read.group.name, value: weightText(read.member.weight) },
-                      ...(period && read.member.kind !== 'unknown' ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : read.member.why ?? NOT_KNOWN }] : []),
+                      ...(period && read.member.kind !== 'unknown' ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? returnText(read.member.change, read.member.late) : read.member.why ?? NOT_KNOWN }] : []),
                       ...(date ? [{ key: 'date', label: 'Weights', value: formatInstrumentDate(date) }] : []),
                     ]}
                   />
@@ -205,7 +205,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                       <>
                         <span>{nameOf(member)}</span>
                         {period && member.kind !== 'unknown' ? (typeof member.change === 'number'
-                          ? <em data-tone={changeTone(changeText(member.change), 'price')}>{changeText(member.change)}</em>
+                          ? <em data-tone={changeTone(changeText(member.change), 'price')}>{returnText(member.change, member.late)}</em>
                           : <MissingValue variant="label" reason={member.why ?? NOT_KNOWN} />) : null}
                         <strong>{weightText(member.weight)}</strong>
                       </>
@@ -229,7 +229,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
               member.href ? <Link key="name" prefetch={false} href={member.href}>{member.name}</Link> : nameOf(member),
               group.name,
               weightText(member.weight),
-              ...(period ? [typeof member.change === 'number' ? changeText(member.change) : <MissingValue key="change" subject="Return" reason={member.why ?? NOT_KNOWN} />] : []),
+              ...(period ? [typeof member.change === 'number' ? returnText(member.change, member.late) : <MissingValue key="change" subject="Return" reason={member.why ?? NOT_KNOWN} />] : []),
             ],
           }))}
         />

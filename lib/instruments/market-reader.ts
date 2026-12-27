@@ -3,14 +3,14 @@ import { formatMonthYearTick } from '../format-date'
 import { withViewParam } from '../view-params'
 import type { EntryExitCell, Fall } from './charts-time'
 import { ready } from './answer'
-import { apart, count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
+import { apart, count, day, each, flag, headOf, lateIn, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
 import { BETWEEN, DIVIDENDS, gradeOf, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { returnPartsIn } from './return-parts-reader'
 import type { StudyMeasure } from './study'
-import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /**
@@ -166,8 +166,8 @@ function byMonthOf(raw: Raw, { below, traded, ...head }: Pick<ByMonth, 'title' |
     real: missing ? null : {
       index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to: ends[0] ?? null, without: each(month)(after.without, 'afterInflation.without').length,
       changes: changes.map(({ key, made }, index) => {
-        const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`), late = from && lateStart(key, from, ends[0])
-        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}), ...(!made && traded.has(key) ? { missing: 'Not calculated' } : {}) }
+        const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`)
+        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(from ? lateIn(key, from, ends[0]) : {}), ...(!made && traded.has(key) ? { missing: 'Not calculated' } : {}) }
       }),
       falls: after.falls === null ? null : fallsOf(after.falls, 'afterInflation.falls', { since: month(after.since, 'afterInflation.since'), to: ends[0] ?? head.to, below: [] }),
     },

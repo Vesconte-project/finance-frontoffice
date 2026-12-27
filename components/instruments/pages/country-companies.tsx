@@ -8,6 +8,7 @@ import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MarketMap from '@/components/instruments/MarketMap'
 import RankedBars from '@/components/instruments/RankedBars'
+import Since from '@/components/instruments/Since'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MarketLimit from '@/components/stocks/MarketLimit'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
@@ -164,7 +165,7 @@ const columnsOf = (set: ListSet, rows: readonly CompanyRow[], currency: string, 
     key: 'value', label: 'Market value', numeric: true, value: (row) => row.value, cell: (row) => figure(row, 'value', 'Market value', (value) => formatInstrumentValue(value, moneyIn(currency))),
     drawing: barOf('value', rows),
   },
-  ...(has.change ? [{ key: 'change', label: '1-year return', numeric: true, value: (row: CompanyRow) => row.change, cell: (row: CompanyRow) => { const written = row.change === null ? null : formatSignedInstrumentValue(row.change, PERCENT); return written === null ? <MissingValue subject={`${row.name}, 1-year return`} reason={ROW_REASON[row.without.change ?? 'unavailable']} /> : <span className={styles.change} data-tone={changeTone(written, 'price')}>{written}</span> } }] : []),
+  ...(has.change ? [{ key: 'change', label: '1-year return', numeric: true, value: (row: CompanyRow) => row.change, cell: (row: CompanyRow) => { const written = row.change === null ? null : formatSignedInstrumentValue(row.change, PERCENT); return written === null ? <MissingValue subject={`${row.name}, 1-year return`} reason={ROW_REASON[row.without.change ?? 'unavailable']} /> : <span className={styles.change} data-tone={changeTone(written, 'price')}>{written}<Since late={row.late} /></span> } }] : []),
   { key: 'dividendYield', label: FIGURE_WORDS.dividendYield.name, numeric: true, value: (row) => row.dividendYield, cell: (row) => figure(row, 'dividendYield', FIGURE_WORDS.dividendYield.name, (value) => (value === 0 ? 'None paid' : formatInstrumentValue(value, PART))), drawing: barOf('dividendYield', rows) },
   { key: 'priceToEarnings', label: FIGURE_WORDS.priceToEarnings.name, numeric: true, value: (row) => row.priceToEarnings, cell: (row) => figure(row, 'priceToEarnings', FIGURE_WORDS.priceToEarnings.name, times) },
   ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),

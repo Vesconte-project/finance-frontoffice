@@ -1,8 +1,8 @@
 import 'server-only'
-import { count, day, each, headOf, holesOf, number, object, oneOf, orNull, PERIOD, points, refuse, sourcesIn, words, type Raw } from './contract'
+import { count, day, each, headOf, holesOf, number, object, oneOf, orNull, periodName, points, refuse, sourcesIn, words, type Raw } from './contract'
 import type { InstrumentKind } from './kinds'
 import { missingIn } from './market-reader'
-import { changeOf, sinceDay } from './moving-reader'
+import { changeOf } from './moving-reader'
 import type { Holder, Positions } from './positions'
 
 /**
@@ -54,7 +54,7 @@ function holderOf(raw: Raw, where: string, { series, ranges, date }: { series: r
     ranges: ranges.map((range, index) => {
       const at = `ranges[${index}]`, label = words(range.key, `${at}.key`)
       const changes = each(object)(range.changes, `${at}.changes`).filter((one) => one.series === key)
-      return { key: label, from: day(range.from, `${at}.from`), changes: changes.map((one) => ({ ...changeOf(one, at, (from) => (Object.hasOwn(PERIOD, label) ? PERIOD[label as keyof typeof PERIOD] : sinceDay(from)), { unit: 'points', naming: () => refuse(at) }).change, series: key })) }
+      return { key: label, from: day(range.from, `${at}.from`), changes: changes.map((one) => ({ ...changeOf(one, at, (from) => periodName(label, from), { unit: 'points', naming: () => refuse(at) }).change, series: key })) }
     }),
   } }
 }

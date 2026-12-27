@@ -10,6 +10,7 @@ import { useAddressChoice } from '@/hooks/useAddressChoice'
 import type { BondRisk, ByChoice, CurveFieldData, CurveFieldMeasure, CurveKind, ImpliedDay, ImpliedRates, TermRow } from '@/lib/instruments/bonds'
 import type { CurveTerm } from '@/lib/instruments/charts-time'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import type { LateTerms } from '@/lib/instruments/rates'
 import TermTable from './TermTable'
 import { YIELD } from './looks'
 import styles from './Bonds.module.css'
@@ -107,10 +108,10 @@ export function Implied({ terms, now, past }: ImpliedRates) {
   )
 }
 
-export function Maturities({ rows, of, date }: { rows: readonly TermRow[]; of: string; /** The day of the yields. */ date?: string }) {
+export function Maturities({ rows, late, of, date }: { rows: readonly TermRow[]; late?: LateTerms; of: string; /** The day of the yields. */ date?: string }) {
   return (
     <InstrumentPanel title="Yield and change" meta={date ? `${formatInstrumentDate(date)}, changes in points` : 'Changes in points'}>
-      <TermTable ariaLabel={`${of} by maturity`} rows={rows} />
+      <TermTable ariaLabel={`${of} by maturity`} rows={rows} late={late} />
     </InstrumentPanel>
   )
 }

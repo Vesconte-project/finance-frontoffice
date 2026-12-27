@@ -45,7 +45,7 @@ export function InterestBlock({ now, line, waiting, ...at }: Now & Waiting & { l
 }
 
 export function ChangesBlock({ now, line, ...at }: Now & { line: string }) {
-  return <Answered answer={now} ticker={at.name} {...at} name="Change in yields" limit="instrument" minHeight="20rem">{({ pay }) => <YieldChanges pay={pay} selected={line} />}</Answered>
+  return <Answered answer={now} ticker={at.name} {...at} name="Change in yields" limit="instrument" minHeight="20rem">{({ pay, late }) => <YieldChanges pay={pay} late={late} selected={line} />}</Answered>
 }
 
 /** As many countries as have such a yield: laid out unseen, they are the room of a list that is still being read. */
@@ -109,7 +109,7 @@ export function ImpliedBlock({ now, waiting, ...at }: Now & Waiting) {
 }
 
 export function MaturitiesBlock({ now, ...at }: Now) {
-  return <Answered answer={now} ticker={at.name} {...at} name="All maturities" limit="instrument" minHeight="24rem">{({ rows, kinds }) => <Maturities rows={rows} of={at.name} date={kinds[0].now.date} />}</Answered>
+  return <Answered answer={now} ticker={at.name} {...at} name="All maturities" limit="instrument" minHeight="24rem">{({ rows, late, kinds }) => <Maturities rows={rows} late={late} of={at.name} date={kinds[0].now.date} />}</Answered>
 }
 
 /** Whether shares and bonds moved together: the fund of a country's shares, beside those of its bonds alone. */

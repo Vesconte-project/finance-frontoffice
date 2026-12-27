@@ -80,7 +80,7 @@ function Closest({ ties, counted }: { ties: readonly (OrbitCompany & { item: Con
   return (
     <ul className={styles.rows} onPointerLeave={() => setActive(null)}>
       {ties.map((tie) => {
-        const { change } = tie.item, other = counted && change?.basis && !change.basis.endsWith(counted) ? change.basis : null
+        const { change } = tie.item, other = [counted && change?.basis && !change.basis.endsWith(counted) ? change.basis : null, change?.late].filter(Boolean).join(', ')
         const row = (
           <>
             <i style={hueStyle(zones, tie.zoneId)} data-opposite={tie.opposite || undefined} aria-hidden="true" />

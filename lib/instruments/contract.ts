@@ -2,6 +2,7 @@ import 'server-only'
 import type { StudyMeasure } from './study'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 import { ready, type Answer } from './answer'
+import { parseDate } from '../format-date'
 import { formatInstrumentDate, listed } from './format'
 import type { InstrumentKind } from './kinds'
 import type { OnlyRecounted } from './recounted'
@@ -126,8 +127,28 @@ export function onlyRecounted(raw: Raw, every: Every = 'day'): OnlyRecounted | n
   return breaks && each(object)(raw.series, 'series').length === 0 ? { recounted: breaks } : null
 }
 
-/** A range's length, after the change over it. */
-export const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const
+/** What each period is called after the change over it, and how long it is, in days or in months. */
+const PERIOD: Readonly<Record<string, { name: string } & ({ days: number } | { months: number })>> = {
+  '1D': { name: 'in 1 day', days: 1 }, '1W': { name: 'in 1 week', days: 7 }, '1M': { name: 'in 1 month', months: 1 }, '6M': { name: 'in 6 months', months: 6 },
+  '1Y': { name: 'in 1 year', months: 12 }, '5Y': { name: 'in 5 years', months: 60 }, '10Y': { name: 'in 10 years', months: 120 },
+}
+/** A change starts on the last day with a value by its calendar date. So many days before it are a weekend with its holidays, as from Maundy Thursday to the Tuesday after; more are days without a figure. */
+const WEEKEND = 4
+export const sinceDay = (from: InstrumentDate) => `since ${formatInstrumentDate(from)}`
+/** "since Apr 12, 2001" for a change that starts days before its period does. Null where the period says it well enough: the page then writes "1 day" or "1 week". */
+export function lateStart(period: string, from: InstrumentDate, to: InstrumentDate): string | null {
+  const start = parseDate(from), end = parseDate(to)
+  if (!Object.hasOwn(PERIOD, period) || !start || !end) return null
+  const length = PERIOD[period], year = end.getUTCFullYear(), month = end.getUTCMonth(), day = end.getUTCDate()
+  const due = 'days' in length ? Date.UTC(year, month, day - length.days) : Date.UTC(year, month - length.months, Math.min(day, new Date(Date.UTC(year, month + 1 - length.months, 0)).getUTCDate()))
+  return (due - start.getTime()) / 86_400_000 > WEEKEND ? sinceDay(from) : null
+}
+/** The same for a change that is shown where the name of its period already is. */
+export const lateIn = (period: string, from: InstrumentDate, to: InstrumentDate): { late?: string } => { const late = lateStart(period, from, to); return late ? { late } : {} }
+/** What stands after a change over a period: its name, or the day it starts on where that is not the one its name promises, or where it has no name. */
+export const overPeriod = (period: string, from: InstrumentDate, to: InstrumentDate) => lateStart(period, from, to) ?? periodName(period, from)
+/** Its name alone, for a line whose values are more days apart than that: a weekly report can always be six days before. */
+export const periodName = (period: string, from: InstrumentDate) => (Object.hasOwn(PERIOD, period) ? PERIOD[period].name : sinceDay(from))
 export const unitOf = (value: unknown, where: string): InstrumentUnit | null => {
   const raw = object(value, where), kind = oneOf('money', 'money-compact', 'percent')(raw.kind, `${where}.kind`), currency = orNull(words)(raw.currency, `${where}.currency`)
   // An amount in a currency nobody knows is written without one.

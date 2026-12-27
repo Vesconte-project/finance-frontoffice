@@ -43,7 +43,7 @@ export default function ViewControls({ views }: { views: PageViews }) {
 /**
  * The same on a page that is made for each reader, as the instruments' are. Without a boundary it is there from the first
  * paint: React may send what is inside one after the page, and capsules that come later move it.
- * `places` are those that may still come: each keeps the place of its capsule, whether or not it does.
+ * `places` are those that may still come: each keeps the place of its capsule, whether or not it does. One that is drawn has its own.
  */
 export function LiveViewControls({ views, places = [], className }: { views: PageViews; places?: PageViews; /** Of the capsules' own box, which is there only with one in it. */ className?: string }) {
   const shown = views.filter((view) => drawn(view) || (!isCurrency(view) && view.days))
@@ -59,11 +59,12 @@ function withAsked(view: ViewChoice, raw: string | null | undefined): ViewChoice
   return { ...view, options: [first, ...[...days, { value, label: formatInstrumentDate(value) }].sort((a, b) => (a.value < b.value ? 1 : -1))] }
 }
 
-function Controls({ views: given, places, className }: { views: readonly View[]; places: readonly View[]; className?: string }) {
+function Controls({ views: given, places: kept, className }: { views: readonly View[]; places: readonly View[]; className?: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const asked = useDisplayCurrencyParam()
   const views = given.flatMap<View>((view) => (isCurrency(view) ? [view] : [withAsked(view, searchParams?.get(view.param))].filter(drawn)))
+  const places = kept.filter(({ param }) => !views.some((view) => view.param === param))
   // Which list is open: one choice's, or `all` for the phone's sheet.
   const [open, setOpen] = useState<string | null>(null)
   const opener = useRef<HTMLButtonElement | null>(null)

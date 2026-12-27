@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, inOrder, newestOf, olderEditions, olderTargets, openOn, openPath, passedWords, pathsOf, stillAhead, targetDate, whoseAre } from '../lib/instruments/forecasts'
+import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, inOrder, newestOf, olderEditions, olderTargets, openOn, openPath, passedWords, pathsOf, stillAhead, targetDate, whoseAre, type Target } from '../lib/instruments/forecasts'
 import { readInstrumentForecasts } from '../lib/instruments/forecasts-reader'
 import { hasForecasts, instrumentForecasts } from '../lib/instruments/forecasts-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -165,6 +165,15 @@ test('of a path only what is still to come is drawn, and that the rest is left o
   const past = { ...meetings, targets: meetings.targets.map((one) => ({ ...one, missing: 'not_counted' as const })) }
   assert.deepEqual([stillAhead(past).length, passedWords(past)], [said.length, 'Every meeting of this edition has been held.'])
   assert.equal(passedWords({ ...rate, targets: rate.targets.map((one) => ({ ...one, missing: 'not_complete' as const })) }), 'Every year of this edition has ended.')
+})
+
+test('a year that has ended stays on the path until its value comes, and leaves with it', () => {
+  const [rate] = read(BANK).forecasts, drawn = (change: Partial<Target>) => { const one = { ...rate, targets: rate.targets.map((target) => (target.period === '2026' ? { ...target, ...change } : target)) }; return [stillAhead(one).map(({ target }) => target.period), passedWords(one)] }
+  assert.deepEqual(drawn({}), [['2026', '2027', '2028', '2029'], null])
+  for (const missing of ['not_complete', 'not_known_then'] as const) assert.deepEqual(drawn({ missing }), [['2026', '2027', '2028', '2029'], null], missing)
+  const followed = rate.targets.find((target) => target.followed)!.followed
+  // One whose value came, or never will.
+  for (const change of [{ followed, missing: null }, { missing: 'not_counted' as const }]) assert.deepEqual(drawn(change), [['2027', '2028', '2029'], 'Years that ended since are left out.'])
 })
 
 test('the mean of the answers is drawn with one decimal, and every other figure as it was given', () => {

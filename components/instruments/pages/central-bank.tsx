@@ -21,9 +21,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const next = instrumentEvents(`central-bank:${slug}`, null, 'meetings'), found = await findBank(slug)
   if (!found) return findBeingBuilt('central-bank', slug)
   const { id, name, study, late } = found, here = { name, page: instrumentHref('central-bank', slug) }, { overview, 'rate-changes': changes, path } = BEING_BUILT['central-bank']
-  const due = await inHand(next), decides = due?.state === 'ready' && haveMeetings(due.data)
+  const due = await inHand(next), labelsOf = (came: Awaited<typeof next>): Record<string, string> => (came.state === 'ready' && haveMeetings(came.data) ? { 'rate-changes': 'Decisions' } : {})
   return {
-    ...(decides ? { labels: { 'rate-changes': 'Decisions' } } : {}),
+    ...(due ? { labels: labelsOf(due) } : { laterLabels: next.then(labelsOf) }),
     identity: { kind: 'central-bank', name, code: null, line: study?.line ?? 'Central bank', value: study?.value ?? null, change: study?.change ?? null, follows: 'tab', late },
     says: () => ({ option: null, study: bankStudy(id) }),
     tabs: {

@@ -1,18 +1,23 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useShownTabs } from '@/components/instruments/OfferedChoices'
+import { useMayHaveRow, useShownTabs } from '@/components/instruments/OfferedChoices'
 import { ResearchTabBar } from '@/components/stocks/StockResearchNav'
 import { ResearchTabSwipe } from '@/components/stocks/TickerTabSwipe'
 import { ResearchLoading } from '@/components/stocks/TickerResearchLoading'
 import { offersChoice } from '@/lib/choice'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import styles from './InstrumentBand.module.css'
 
-/** An instrument's tab row; a page with one tab has none. Usage: through `InstrumentFrame`. */
+/**
+ * An instrument's tab row; a page with one tab has none. One whose other tabs are not sure yet keeps the place of the row,
+ * whether or not they come, so that the page under it does not move. Usage: through `InstrumentFrame`.
+ */
 export default function InstrumentTabs({ name, basePath }: { name: string; basePath: string }) {
-  const tabs = useShownTabs()
-  if (!offersChoice(tabs)) return null
-  return <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" revealFocused aria-label={`${name} pages`} />
+  const tabs = useShownTabs(), kept = useMayHaveRow(), offered = offersChoice(tabs)
+  if (!offered && !kept) return null
+  const row = <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" revealFocused aria-label={`${name} pages`} />
+  return offered ? row : <div className={styles.tabsPlace} aria-hidden="true">{row}</div>
 }
 
 /** A sideways swipe between the same tabs, on a phone. Usage: through `InstrumentFrame`. */

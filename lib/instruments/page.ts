@@ -15,6 +15,8 @@ export type InstrumentContent = {
   tabs: Readonly<Record<string, (view: TabView) => ReactNode | Promise<ReactNode>>>
   /** What a tab is called on this page, by its key, where the kind's own word does not hold. Known as the page is laid out: a name never changes in front of the reader. */
   labels?: Readonly<Record<string, string>>
+  /** The same where they are not known by then: the row takes them with the reader's next tab, and not while it is being read. */
+  laterLabels?: Promise<Readonly<Record<string, string>>>
   /**
    * With `follows` on the identity: the option of the address and its figures, for the band. The route draws it in every
    * tab, because the address keeps the choice on all of them.

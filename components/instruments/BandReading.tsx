@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, type ReactNode } from 'react'
+import { Fragment, Suspense, type ReactNode } from 'react'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import MissingValue from '@/components/ui/MissingValue'
 import { useTabSaid } from '@/components/instruments/OfferedChoices'
@@ -20,12 +20,16 @@ function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said:
   return draw(identityView(identity, useViewParams()))
 }
 
-/** How long a figure and its change usually read, in digits. A bank's rate is short, and its change says since when. */
-const USUAL = { value: 14, change: 25 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], typeof USUAL>> = { 'central-bank': { value: 5, change: 37 } }
+/** How long a figure and its change usually read, in digits, and the line of a kind that is only known with its figures, in letters. A bank's rate is short, and its change says since when. */
+type Usual = { value: number; change: number; line?: number }
+const USUAL: Usual = { value: 14, change: 25 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], Usual>> = { 'central-bank': { value: 5, change: 37 }, macro: { ...USUAL, line: 64 } }
 
 /** The room of a figure on its way, as wide as the default's, or as a usual one while that is not known either. It says nothing. */
 const Room = ({ className, like, usual }: { className?: string; like: number | null; usual: number }) =>
   <span className={cn(className, styles.room)} style={{ inlineSize: `${like ?? usual}ch` }} aria-hidden="true" />
+
+/** The room of a line on its way: one for each of its words, so that it takes as many lines as they would. A letter is narrower than a digit. */
+const Words = ({ letters }: { letters: number }) => Array.from({ length: Math.ceil(letters / 6) }, (_, word) => <Fragment key={word}> <Room like={4.2} usual={0} /></Fragment>)
 
 /** What the tab says of the option in the address. Until it does, only the default's figures are known, and nothing of them is written for another. An option whose figures did not come has no place for them, and says only what kind the page is. */
 function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; follows: NonNullable<InstrumentIdentity['follows']>; draw: (said: Said) => ReactNode }) {
@@ -86,7 +90,12 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
 }
 
 /** What the figures are. Usage: through `InstrumentBand`. */
-export const BandLine = ({ identity }: { identity: InstrumentIdentity }) => reading(identity, ({ line }) => (line === null ? <Room like={identity.line.length} usual={0} /> : line ?? identity.line))
+export function BandLine({ identity }: { identity: InstrumentIdentity }) {
+  const usual = identity.late ? USUAL_OF[identity.kind]?.line : undefined
+  return reading(identity, ({ line, awaited }) => (line === null
+    ? usual ? <Words letters={usual} /> : <Room like={identity.line.length} usual={0} />
+    : <>{line ?? identity.line}{awaited && usual ? <Words letters={usual - identity.line.length} /> : null}</>))
+}
 
 /** What day the main value belongs to. Usage: through `InstrumentBand`. */
 export function BandDates({ identity }: { identity: InstrumentIdentity }) {

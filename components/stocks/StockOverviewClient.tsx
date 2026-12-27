@@ -18,6 +18,7 @@ import { latestReadings, technicalBars, technicalHistory, type TechnicalTimefram
 import type { ScorecardAxis } from '@/lib/scorecard-types'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import MiniBars from '@/components/stocks/research/MiniBars'
+import type { AtlasMove } from '@/lib/atlas-model'
 import { currencyUnit, formatCompactMoney } from '@/lib/currency'
 import {
   currencyDecomposition,
@@ -42,7 +43,7 @@ import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 import StatePrompt from '@/components/ui/StatePrompt'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
-import { formatDay as formatCurrentYearDay, formatFullDay } from '@/lib/format-date'
+import { formatDay as formatCurrentYearDay, formatDayMonth, formatFullDay } from '@/lib/format-date'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { dailyYearIsWholeHistory, rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
@@ -61,7 +62,7 @@ type OverviewStat = {
 type OverviewRelatedAsset = {
   symbol: string
   name: string | null
-  changePercent: number | null
+  move: AtlasMove | null
   strength: number | null
 }
 
@@ -283,7 +284,6 @@ function RelatedAssetsContent({
         <ul className={styles.relatedAssets} aria-label={`Companies related to ${ticker}`}>
           {rankedAssets.map((asset) => {
             const strength = asset.strength !== null && Number.isFinite(asset.strength) ? asset.strength : null
-            const change = asset.changePercent !== null && Number.isFinite(asset.changePercent) ? asset.changePercent : null
             const moves = movesCopy(strength)
             return (
               <li key={asset.symbol}>
@@ -303,8 +303,8 @@ function RelatedAssetsContent({
                   ) : (
                     <span className={styles.relationshipMagnitude}><BeingBuiltBadge /></span>
                   )}
-                  {change !== null ? (
-                    <span className={cn(styles.relatedChange, directionToneClass(change))}>Today {formatCompactPercent(change)}</span>
+                  {asset.move ? (
+                    <span className={cn(styles.relatedChange, directionToneClass(asset.move.percent))}>{formatDayMonth(asset.move.day)} {formatCompactPercent(asset.move.percent)}</span>
                   ) : <span />}
                 </Link>
               </li>
