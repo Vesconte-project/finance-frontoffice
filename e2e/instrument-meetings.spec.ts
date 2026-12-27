@@ -101,6 +101,11 @@ for (const width of [1440, 360]) test(`a bank whose meetings come long after its
   await expect(tab(page, 'Rate changes').first()).toBeVisible()
   await expect(tab(page, 'Decisions')).toHaveCount(0)
   expect(await moved(page)).toBeLessThan(0.05)
+  // The name that came since is there with the next tab.
+  await tab(page, 'Rate path').first().click()
+  await expect(page).toHaveURL(/\/central-banks\/qa-slow\/path$/)
+  await expect(tab(page, 'Decisions').first()).toBeVisible()
+  await expect(tab(page, 'Rate changes')).toHaveCount(0)
   await page.goto(TAB('qa-slow'), { waitUntil: 'commit' })
   await expect(list(page, 'Decisions of Qa Slow Bank')).toBeVisible()
   await streamed(page)

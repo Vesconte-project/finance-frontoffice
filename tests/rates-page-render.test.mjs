@@ -679,6 +679,10 @@ test('the tab keeps its name for a bank without meetings, and where nobody can s
   const label = async (slug, more) => tabsOf((await bank(slug, '', more, 'rate-changes')).content).find(({ key }) => key === 'rate-changes').label
   assert.equal(await label('qa-union'), 'Rate changes')
   for (const none of [ready(null), FAILED, LIMIT, new Promise(() => {})]) assert.equal(await label('qa-vote', { events: (...one) => (one[2] === 'meetings' ? none : events(...one)) }), 'Rate changes')
+  // What comes after the page is laid out is there for the reader's next tab.
+  const slow = (answer) => new Promise((come) => { setTimeout(come, 120, answer) }), after = async (answer) => { const { content } = await bank('qa-vote', '', { events: (...one) => (one[2] === 'meetings' ? slow(answer) : events(...one)) }, 'rate-changes'); return { ...await content.laterLabels } }
+  assert.deepEqual([await after(events('central-bank:qa-vote', null, 'meetings').settled), await after({ state: 'ready', data: null }), await after({ state: 'failed' })], [{ 'rate-changes': 'Decisions' }, {}, {}])
+  assert.equal((await bank('qa-vote', '', {}, 'rate-changes')).content.laterLabels, undefined)
 })
 
 test('the next meeting is a day, its hour where there is one, and nothing on what is expected', async () => {
