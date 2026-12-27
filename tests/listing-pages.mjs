@@ -21,9 +21,10 @@ const SCORE = { hasScorecard: true, hasRealScorecard: true, readiness: 'scorecar
  * own row, as the backend sends them. Asked in another currency, a price carries its value at `rate`
  * and a company amount at `companyRate`, but the closes only when `closesConvert`. An amount without
  * a label is never converted. `more` changes the reported rows and the profile before they are sent.
- * `multiples` holds, by metric, the observations of a valuation multiple.
+ * `multiples` holds, by metric, the observations of a valuation multiple. Without `units` the answer is
+ * one from before every row of the summary said its unit: only a derived row, as net cash, had one.
  */
-function backend({ ticker, listing, market, accounts, price, dividend, rate, companyRate = rate, closesConvert, state, assetType = 'equity', more = (summary) => summary, multiples = {} }) {
+function backend({ ticker, listing, market, accounts, price, dividend, rate, companyRate = rate, closesConvert, state, assetType = 'equity', more = (summary) => summary, multiples = {}, units = true }) {
   const bars = Array.from({ length: 800 }, (_, index) => day(800 - index)).filter(isWeekday)
   const exDate = bars.at(-30)
   const money = (field, value, label, into, by, price_basis = null) => {
@@ -33,7 +34,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
   }
   const rows = (list) => ({ available: true, reason: null, symbol: ticker, count: list.length, truncated: false, rows: list })
   const row = (metric, metricLabel, valueNumber, currency, into) => ({
-    ticker, metric, metricLabel, valueNumber, valueDisplay: null, unit: null, currency, periodEnd: '2025-12-31', asOf: '2025-12-31',
+    ticker, metric, metricLabel, valueNumber, valueDisplay: null, unit: (units || metric === 'net_cash') && valueNumber !== null ? 'amount' : null, currency, periodEnd: '2025-12-31', asOf: '2025-12-31',
     ...money('valueNumber', valueNumber, currency, into, companyRate),
   })
   const answers = {
@@ -48,7 +49,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
       fundamentalsSummary: { ticker, marketCap: 5e9, trailingPe: 11, currency: accounts, periodEnd: '2025-12-31', ...money('marketCap', 5e9, market, into, companyRate) },
       latestFundamentals: [
         row('market_cap', 'Market Cap', 5e9, market, into), row('net_cash', 'Net Cash', 2e9, accounts, into), row('revenue', 'Revenue', 7e9, accounts, into),
-        row('total_assets', 'Total Assets', 6e9, accounts, into), row('dividend_rate', 'Dividend Rate', ...dividend, into), { ...row('payout_ratio_provenance', 'Payout Ratio Provenance', null, 'XXX'), valueDisplay: 'reported' },
+        row('total_assets', 'Total Assets', 6e9, accounts, into), row('dividend_rate', 'Dividend Rate', ...dividend, into), { ...row('payout_ratio_provenance', 'Payout Ratio Provenance', null, 'XXX'), valueDisplay: '{"validation_status": "reported"}' },
       ],
       nextEarnings: { ticker, earningsDate: day(-20), fiscalPeriod: null, epsEstimate: null, revenueEstimate: 4e9, earningsTime: null, asOf: null },
       earningsHistory: [1, 2].map((quarter) => ({
@@ -56,8 +57,12 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
       })),
       scorecard: SCORE,
       profile: {
-        ticker, about: 'A synthetic company.', marketCap: 5e9, snapshot: [], holdings: [], sectorWeights: [], portfolio: [], distributions: [], risk: [],
-        profile: [{ label: 'Currency', value: listing }, { label: 'Total Assets', value: 6e9, ...money('value', 6e9, accounts, into, companyRate) }, { label: 'Dividend Rate', value: dividend[0] }],
+        ticker, about: 'A synthetic company.', marketCap: 5e9, totalAssets: 6e9, dividendRate: dividend[0], snapshot: [], holdings: [], sectorWeights: [], portfolio: [], risk: [],
+        profile: [
+          { key: 'currency', label: 'Currency', value: listing, unit: null },
+          { key: 'total_assets', label: 'Total Assets', value: 6e9, unit: units ? 'amount' : null, ...money('value', 6e9, accounts, into, companyRate) },
+        ],
+        distributions: [{ key: 'dividend_rate', label: 'Dividend Rate', value: dividend[0], unit: units ? 'amount' : null }],
         ...money('marketCap', 5e9, market, into, companyRate),
       },
     }),
@@ -204,8 +209,8 @@ export async function pages(names, over = {}) {
 }
 
 /** What a share of a fund pays in a year, on its Business tab. */
-export async function fundDividend(dividend) {
-  const [page] = await tabsOf(site(backend({ ...LONDON, dividend, assetType: 'etf' })), LONDON.ticker, ['business/'])
+export async function fundDividend(dividend, units) {
+  const [page] = await tabsOf(site(backend({ ...LONDON, dividend, units, assetType: 'etf' })), LONDON.ticker, ['business/'])
   return only(page, /Dividend Rate\|([^|]+)/g)
 }
 

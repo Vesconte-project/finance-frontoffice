@@ -180,5 +180,14 @@ test('sizes that could not be read leave the years as they are, and a missing si
   }
   // Too few funds are too few, not a list that is still being added up.
   assert.equal(read(HELD, (body) => { Object.assign(body, { peers: [], noFunds: 'few_funds', pending: ['net_assets'] }) }), null)
+  // Which bonds follow inflation is not read yet: the place waits, and that is no news for the log.
+  const warned: unknown[] = [], keep = [console.warn, console.error] as const
+  console.warn = console.error = (...words: unknown[]) => { warned.push(words) }
+  try {
+    assert.equal(read(HELD, (body) => { Object.assign(body, { peers: [], noFunds: 'not_told' }) }), null)
+    assert.deepEqual(warned, [])
+    read(HELD, (body) => { Object.assign(body, { peers: [], noFunds: 'a_new_word' }) })
+    assert.equal(warned.length, 1)
+  } finally { [console.warn, console.error] = keep }
   assert.throws(() => read(HELD, (body) => { body.pending = ['net_assets']; delete body.peers[0].years; delete body.peers[0].noYears }), AnswerError)
 })

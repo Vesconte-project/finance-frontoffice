@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { areaPlace } from '../lib/instruments/area-places'
+import { creditOf } from '../lib/instruments/indicator'
 import { amountUnit, balanceOf, eachIs, metaOf, placesOf, producerRows, stocksOf, tradeRows, type Supply } from '../lib/instruments/commodity-supply'
 import { readSupply } from '../lib/instruments/commodity-supply-reader'
 import { supplyOf } from '../lib/instruments/commodity-supply-source'
@@ -146,6 +147,9 @@ test('the credit is of the source that has the world, with its addresses', () =>
     words: 'Source: Qa Farm Office, Crops of the World, CC BY 4.0. World total: our calculation.', changedOn: '2026-12-27',
     links: [{ label: 'Source of the figures', href: 'https://example.test/crops' }, { label: 'Licence', href: 'https://example.test/licence' }],
   })
+  const updated = (updatedOn: unknown) => has('qa-maize', (body) => { for (const source of body.sources) source.updatedOn = updatedOn }).credit
+  assert.equal(creditOf(updated('2026-12-09')), 'Source: Qa Farm Office, Crops of the World, CC BY 4.0. World total: our calculation. Updated on Dec 9, 2026.')
+  assert.throws(() => updated(null))
   assert.deepEqual(has('qa-maize', (body) => { body.links[0].url = 'javascript:alert(1)'; body.links[1].kind = 'other' }).credit.links, [])
 })
 

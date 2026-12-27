@@ -2,6 +2,7 @@ import type { ColumnItem } from './charts-rows'
 import type { CurveTerm, UndatedLine } from './charts-time'
 import type { MapPlace } from './charts-market'
 import { formatInstrumentValue, listed } from './format'
+import type { IndicatorSources } from './indicator'
 import { RECOUNTED, recountedNote } from './recounted'
 import type { InstrumentUnit, RankedRow } from './view'
 
@@ -33,7 +34,7 @@ export type Supply = {
   without: { area: Area; share: number; /** By label. */ years: Readonly<Record<string, StocksOfUse>>; usual: Usual | null; /** The first years of a way of counting that is new in this line and not in the world's. */ recounted?: readonly string[] } | null
   /** In the newest year of the world. Null where it has no figure of a country. */
   countries: { producers: Ranked; netExports: Ranked } | null
-  credit: { words: string; links: readonly { label: string; href: string }[]; changedOn: string | null }
+  credit: Pick<IndicatorSources[number], 'words' | 'updatedOn'> & { links: readonly { label: string; href: string }[]; changedOn: string | null }
 }
 
 /** How many areas each list has, before the rest of the world. */

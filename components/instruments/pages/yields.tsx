@@ -13,7 +13,7 @@ import { ready, type Answer } from '@/lib/instruments/answer'
 import { isFundless } from '@/lib/instruments/bond-funds'
 import { bondFunds } from '@/lib/instruments/bond-funds-source'
 import { companiesAbove, yieldsByCountry } from '@/lib/instruments/country-source'
-import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
+import { inHand, instrumentAuctions, instrumentEvents } from '@/lib/instruments/events-source'
 import { fundMoves } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
@@ -24,7 +24,7 @@ import { positionsOf } from '@/lib/instruments/positions-source'
 import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
 import type { BondsRelated, GapCountries, YieldGaps } from '@/lib/instruments/yield-gap'
 import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
-import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
+import { SHARES_AND_BONDS, WITH_AUCTIONS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
 /** What the answer of one maturity has for other tabs than the one of the companies: of its figures only the yield is there. */
@@ -75,13 +75,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
   const tabs: Record<string, (view: TabView) => DrawnTab | Promise<DrawnTab>> = {
     overview: async (view) => {
-      const { line, at: here, answer } = from(view), at = { ...here, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
+      const { line, at: said, answer } = from(view), at = { ...said, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
       const ranking = rankingOf(id), related = bondsRelated(id), gaps = gapsOf(answer, ranking, related)
-      const [ranked, near, gap] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps)]), known = !(ranked?.state === 'ready' && !ranked.data)
+      // Those of the months that the daily chart has, and what is due. Without a chart they are asked for as the other events are, from no day on.
+      const sold = WITH_AUCTIONS[id] ? answer.then((came) => instrumentAuctions(id, came.state === 'ready' && came.data.months.length ? `${came.data.months[0].key}-01` : null)) : null
+      const [ranked, near, gap, dated, here] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps), sold && inHand(events), sold && inHand(sold)]), auctions = here ?? sold ?? ready(null), known = !(ranked?.state === 'ready' && !ranked.data)
       return {
         ...(known ? { tab: ACROSS } : {}),
         real: {
-          study: { whole: (waiting) => <StudyChapter {...here} study={answer} line={line} waiting={waiting} /> },
+          study: { whole: (waiting) => <StudyChapter {...said} study={answer} line={line} auctions={auctions} waiting={waiting} /> },
           pay: { measure: RATE, blocks: {
             'Interest by maturity': (waiting) => <InterestBlock {...at} now={now} line={line} waiting={waiting} />,
             'Change in yields': () => <ChangesBlock {...at} now={now} line={line} />,
@@ -90,11 +92,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             ...(known ? { '10-year, by country': (waiting) => <CountriesBlock {...at} ranking={ranked ?? ranking} twice={study?.twice ?? false} waiting={waiting} /> } : {}),
             'Gap between countries': (waiting) => <GapBlock {...at} gaps={gap ?? gaps} line={line} waiting={waiting} />,
           } },
-          month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} waiting={waiting} /> } },
+          month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} auctions={auctions} short={sold !== null} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} here={dated} auctions={auctions} waiting={waiting} /> } },
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
           related: { whole: (_, waiting) => <RelatedBonds {...at} related={near ?? related} waiting={waiting} /> },
         },
-        foot: <SourceLines answers={[answer, now, events, held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[answer, now, events, ...(sold ? [sold] : []), held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {

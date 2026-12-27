@@ -192,6 +192,19 @@ test('a fund that paid nothing in the last year says so, and a figure without a 
   }
 })
 
+test('a fund writes each figure by its unit, and no number is cut in two lines',async({page},info)=>{
+  await page.goto('/stocks/QAYIELD/fundamentals')
+  const figures=page.locator('#distributions dl > div')
+  for (const width of [320,390,820,1440]) {
+    await page.setViewportSize({width,height:900})
+    await expect(figures).toHaveText(['Dividend Rate$1.04','Dividend Yield12.00%','Payout Ratio250.00%','Trailing Annual Dividend Rate$1.04'])
+    const lines=await figures.locator('dd').evaluateAll(all=>all.map(one=>{const range=document.createRange();range.selectNodeContents(one);return new Set(Array.from(range.getClientRects(),line=>Math.round(line.top))).size}))
+    expect(lines,`lines of each figure at ${width} px`).toEqual([1,1,1,1])
+    await overflow(page)
+    if (width!==320) await capture(page,info,`fund-with-dividends-${width}`)
+  }
+})
+
 
 test('financial routes fit the viewport matrix and enlarged text', async ({page},info)=>{
   for (const route of ['financials','fundamentals','valuation']) {

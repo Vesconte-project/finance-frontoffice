@@ -169,7 +169,7 @@
   font-size: 0.875rem;
   color: var(--text);
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Why a figure is not there now, under its mark. */

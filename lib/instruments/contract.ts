@@ -70,10 +70,15 @@ export function headOf(payload: unknown, id: string, kind: InstrumentKind): { ra
 const YEAR = '[year]'
 /** The line a source asks for, whole. */
 export const credit: Read<string> = (value, where) => words(value, where).replace(YEAR, String(new Date().getUTCFullYear()))
+/** The day a source says it was last updated, of any that says one. */
+export const updatedIn = (source: Raw, at: string): { updatedOn?: InstrumentDate } => (source.updatedOn === undefined ? {} : { updatedOn: day(source.updatedOn, `${at}.updatedOn`) })
+/** A price by month is one of `ours` when its average is worked out from the price of each day. */
+const BY_MONTH = 'monthly'
 /** Who published the figures, in the words they ask for, and the site's names of the ones that came from each; of those, the ones the backend worked out. */
 export const sourcesIn = (value: unknown, names: Readonly<Record<string, string>>) => each((item, at) => {
   const source = object(item, at), named = (keys: readonly string[]) => [...new Set(keys.flatMap((key) => (Object.hasOwn(names, key) ? [names[key]] : [])))]
-  return { words: credit(source.attribution, `${at}.attribution`), figures: named(each(words)(source.figures, `${at}.figures`)), ours: named(maybe(each(words))(source.ours, `${at}.ours`) ?? []) }
+  const ours = maybe(each(words))(source.ours, `${at}.ours`) ?? []
+  return { words: credit(source.attribution, `${at}.attribution`), ...updatedIn(source, at), figures: named(each(words)(source.figures, `${at}.figures`)), ours: named(ours), ...(ours.includes(BY_MONTH) ? { ofDays: true as const } : {}) }
 })(value, 'sources').filter(({ figures }) => figures.length)
 
 const LINKS: Readonly<Record<string, string>> = { source: 'Source of the figures', licence: 'Licence' }

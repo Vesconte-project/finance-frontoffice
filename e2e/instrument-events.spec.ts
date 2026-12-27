@@ -25,7 +25,7 @@ async function watched(page: Page) {
 /** Each page with a list, and the names of its lists. */
 const PAGES = [
   ['/countries/qa-north', ['Recent changes']], ['/countries/qa-north/calendar', ['Coming events', 'Past events']], ['/countries/qa-south/calendar', ['Coming events', 'Past events']], ['/countries/egypt/calendar', ['Past events']],
-  ['/yields/qa-land', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
+  ['/yields/qa-land', ['Events in Dec 2026']], ['/yields/united-states', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
 ] as const
 for (const width of [1440, 360, 320]) for (const colorScheme of width === 320 ? ['light'] as const : ['light', 'dark'] as const) {
   test(`every list fits its page and moves nothing, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -139,4 +139,94 @@ test('a page that nothing is tied to has no place for events, and a calendar say
   await open(page, '/countries/qa-isle/calendar')
   await expect(page.getByText('No scheduled reports or rate changes for Qa Isle.')).toBeVisible()
   await without('/indices/qa-paid', 'due')
+})
+
+/* The auctions of bonds come in an answer of their own, and the reader sees one list. The stub answers one page with them, as each test tells it to, so they run one after the other. */
+
+test.describe('the auctions of a government’s bonds', () => {
+  test.describe.configure({ mode: 'serial' })
+  const BONDS = '/yields/united-states'
+  const answered = async (state: string) => { expect((await fetch(`http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}/__qa/auctions?state=${state}`, { method: 'POST' })).ok).toBe(true) }
+  test.afterEach(() => answered('here'))
+
+  for (const width of [1440, 768, 360]) test(`those that come long after the page move nothing on it, ${width} wide`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width, height: 900 })
+    await watched(page)
+    await page.addInitScript(() => {
+      const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
+      add()
+    })
+    await answered('late')
+    // The first visit warms the server: only then is the page here long before its auctions.
+    await open(page, BONDS)
+    await page.goto(BONDS, { waitUntil: 'commit' })
+    const month = chapter(page, 'month'), rows = list(page, 'Events in Dec 2026')
+    await expect(month.locator('[data-kept="like"] [aria-busy="true"]')).toBeVisible()
+    await expect(month.getByRole('heading', { name: '10-year yield, daily change' })).toBeVisible()
+    const before = await month.boundingBox()
+    await expect(rows).toContainText('10-year bond auction')
+    await expect(rows).toContainText('Qa Land')
+    await streamed(page)
+    expect((await month.boundingBox())!.height).toBe(before!.height)
+    await expect(month).toContainText('Policy rate or auction')
+    expect(await moved(page)).toBeLessThan(0.05)
+    // It keeps the room that it was given, which is that of its own rows and a few lines at most.
+    const room = month.locator('[data-kept]'), spare = await room.evaluate((one) => { const card = one.lastElementChild!, end = Math.max(...[...card.children].map((part) => part.getBoundingClientRect().bottom)); return card.getBoundingClientRect().bottom - end })
+    expect(spare).toBeLessThan(150)
+    // Letters are wider on some machines, and one line that wraps in the list and not in its room moves the page: whatever they are, the rows that came never need more than the room had.
+    for (const wide of { 1440: [1440, 1024], 768: [768], 360: [320, 344, 360, 375, 390, 412] }[width]!) {
+      await page.setViewportSize({ width: wide, height: 900 })
+      const short = await room.evaluate((one) => {
+        const letters = document.head.appendChild(document.createElement('style')), card = one.lastElementChild as HTMLElement
+        const tall = (display: string) => { card.style.display = display; return one.getBoundingClientRect().height }
+        const spaces = Array.from({ length: 121 }, (_, index) => index / 2000).filter((space) => {
+          letters.textContent = `* { letter-spacing: ${space}em !important }`
+          return tall('none') !== tall('')
+        })
+        letters.remove()
+        return spaces
+      })
+      expect(short, `${wide} wide`).toEqual([])
+    }
+    await page.setViewportSize({ width, height: 900 })
+    // Opened, the list is as tall as the reader made it, and the chart beside it stays as it was.
+    const chart = month.locator('[data-instrument-panel]').filter({ has: page.getByRole('heading', { name: '10-year yield, daily change' }) }), tall = (await chart.boundingBox())!.height
+    await month.getByRole('button', { name: /^Show all/ }).click()
+    await expect(rows).toContainText('20-year bond auction')
+    expect((await chart.boundingBox())!.height).toBe(tall)
+  })
+
+  test('too slow or not here, they leave the other events, and are named', async ({ page }) => {
+    for (const [state, words] of [['slow', 'Reload the page to see them.'], ['down', 'Reload the page to see them.'], ['limit', 'More pages like this open in about 4 minutes without an account.']]) {
+      await answered(state)
+      await open(page, BONDS)
+      await expect(list(page, 'Events in Dec 2026'), state).toContainText('Qa Land')
+      await expect(chapter(page, 'month'), state).toContainText(`Auctions didn’t load. ${words}`)
+      await expect(chapter(page, 'month'), state).not.toContainText('rate or auction')
+    }
+    // Of the bonds of another country nobody asks, however long the answer would take.
+    await open(page, '/yields/qa-land')
+    await expect(chapter(page, 'month')).not.toContainText(/auction/i)
+  })
+
+  test('who bought at one opens by the keyboard under its row', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await open(page, BONDS)
+    const rows = list(page, 'Events in Dec 2026'), row = rows.getByRole('row').filter({ hasText: '10-year bond auction' }), ask = row.locator('summary')
+    await expect(row).toContainText('$2.64 bid for each $1, usually $2.58')
+    await expect(row.getByText('through others')).toBeHidden()
+    expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(24)
+    await ask.focus()
+    await page.keyboard.press('Enter')
+    await expect(row.getByText('73.4% through others, foreign central banks among them')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+
+  test('the next one stands under the chart of the maturity it is of, and only there', async ({ page }) => {
+    await open(page, `${BONDS}?maturity=2y`)
+    await expect(page.getByText(/^Next: 2-year auction, [A-Z][a-z]{2} \d{1,2}$/).filter({ visible: true })).toHaveCount(1)
+    await open(page, `${BONDS}?maturity=10y`)
+    await expect(page.getByText('Next:').filter({ visible: true })).toHaveCount(0)
+  })
 })

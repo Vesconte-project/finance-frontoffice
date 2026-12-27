@@ -43,7 +43,7 @@ const CURVES = {
 CURVES['yields:qa-older'] = { ...CURVES['yields:qa-land'], name: 'Qa Older government bond yields' }
 CURVES['yields:qa-gaps'] = { ...CURVES['yields:qa-land'], name: 'Qa Gaps government bond yields', without: ['7y', '2021-12-22'], none: '2016-12-21' }
 CURVES['yields:qa-partial'] = { ...CURVES['yields:qa-land'], name: 'Qa Partial government bond yields' }
-/** The one address whose bonds stand beside shares (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
+/** The one address whose bonds stand beside shares, and beside their auctions (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
 CURVES['yields:united-states'] = { ...CURVES['yields:qa-land'], name: 'Qa States government bond yields' }
 /** Beside the companies of its countries (instrument-market-companies.mjs): the euro area by its real address, a yield under zero, and each way there can be none. */
 CURVES['yields:euro-area'] = { ...CURVES['yields:qa-coast'], name: 'Qa Euro government bond yields' }
