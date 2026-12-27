@@ -39,6 +39,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const traded = !study || study.lines.some(front)
   // What it moved beside is measured from the average of each month.
   const byMonth = !study || study.lines.some((line) => !front(line))
+  /** The line by month of the grade that is read, or null without one. Undefined while the lines are not known. */
+  const monthOf = (grade?: string) => { if (!study) return undefined; const key = monthlyOf(study.lines, grade); return study.lines.find((line) => line.key === key) ?? null }
   /** Asks for a grade once it is known that there is one of that name. */
   const under = <T,>(grade: string | undefined, ask: (grade?: string) => Promise<Answer<T>>): Promise<Answer<T>> => (unread && grade
     ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
@@ -73,7 +75,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       real: {
         ...(hasNothing(pricesHere) ? {} : { lead: { blocks: { '{name} and consumer prices': (waiting) => <ConsumerPricesBlock title={`${name} and consumer prices`} name={name} came={pricesHere ?? prices} waiting={waiting} /> } } }),
         ...(hasNothing(here) ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} came={here ?? trade} waiting={waiting} /> } } }),
-        ...(currencies ? { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } } : {}),
+        ...(currencies ? { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} line={monthOf()} currencies={currencies} waiting={waiting} /> } } } : {}),
         ...(hasNothing(partHere) ? {} : { inflation: { blocks: { 'Contribution to inflation': (waiting) => <InflationPartBlock name={name} came={partHere ?? part} waiting={waiting} /> } } }),
       },
       foot: <><SourceLines answers={[...(currencies ? [currencies] : []), prices, part]} /><TradeCredit came={here ?? trade} /></>,
@@ -90,14 +92,14 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const fallen = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
       // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
       const months = study ? fallen(study.lines) : answer.then((came) => (came.state === 'ready' ? fallen(came.data.lines) ?? ready(null) : came))
-      const title = study?.lines.find(({ key }) => key === monthlyOf(study.lines, grade))?.title ?? null
+      const line = monthOf(grade)
       return {
         real: {
           study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} range="5Y" money={money} waiting={waiting} /> },
-          returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
-          ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={title} waiting={waiting} /> } } } : {}),
+          returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} line={line} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
+          ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={line} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
-          ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} quarters={quarters} waiting={waiting} /> } } } : {}),
+          ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} line={monthOf()} quarters={quarters} waiting={waiting} /> } } } : {}),
           positions: { whole: () => <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },
           related: { whole: (card, waiting, place) => <RelatedChapter {...at} label="Related companies" related={around} waiting={waiting} room={{ card, place }} /> },
         },

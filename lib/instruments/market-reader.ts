@@ -6,12 +6,12 @@ import { ready } from './answer'
 import { apart, breaksOf, count, day, each, flag, headOf, holesOf, lateIn, maybe, month, monthly, number, object, oneOf, orNull, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
-import { BETWEEN, DIVIDENDS, gradeOf, JOINED, noChangeWords, SPAN, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type NoChange, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
+import { BETWEEN, DIVIDENDS, gradeOf, JOINED, monthSays, monthTitle, noChangeWords, SPAN, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type MonthOf, type NoChange, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { RECOUNTED_ALONE } from './recounted'
 import { returnPartsIn } from './return-parts-reader'
 import type { StudyMeasure, StudyRange, StudyView } from './study'
-import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, dateIn, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesMark, SeriesPoint } from './view'
 
 /**
@@ -23,6 +23,12 @@ import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesMark, SeriesPoint
 export const basisIn = (value: unknown, where: string): Dividends => DIVIDENDS[oneOf('with_dividends', 'without_dividends')(value, where)]
 const PRICE_OF: Readonly<Record<string, PriceOf>> = { front_contract: 'front contract', month_average: 'average of the month' }
 const priceOf = (value: unknown, where: string): PriceOf => PRICE_OF[oneOf('front_contract', 'month_average')(value, where)]
+/** What a month is the average of. Said whole or not at all, and only of a line by month. */
+export function monthIn(raw: Raw, where: string, byMonth: boolean): { month?: MonthOf } {
+  if (raw.priceOf === undefined && raw.average === undefined) return {}
+  const of = oneOf('front_contract', 'reference_price')(raw.priceOf, `${where}.priceOf`), by = oneOf('published_mean', 'our_mean')(raw.average, `${where}.average`)
+  return byMonth ? { month: { front: of === 'front_contract', ours: by === 'our_mean' } } : refuse(`${where}.priceOf`)
+}
 /** The backend says `payouts` of a change that counts dividends, and nothing of one that does not. */
 export const dividendsOf = (change: Raw, where: string): Dividends => (maybe(oneOf('payouts'))(change.basis, `${where}.basis`) ? 'with dividends' : 'without dividends')
 
@@ -83,7 +89,10 @@ export type MarketIn = { kind: MarketKind; money: string }
 const partsIn = (kind: MarketKind, raw: Raw) => (kind === 'index' ? returnPartsIn(kind, raw) : ready(null))
 export function readMarketStudy(payload: unknown, id: string, { kind, money }: MarketIn): MarketStudy | null {
   const { raw, name } = headOf(payload, id, kind), goods = kind === 'commodity', line = INSTRUMENT_KINDS[kind].label, missing = missingIn(raw)
-  const lines = (maybe(each((item, where): MarketLine => { const one = object(item, where); return { key: words(one.key, `${where}.key`), basis: one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`), title: maybe(words)(one.title, `${where}.title`) } }))(raw.lines, 'lines') ?? [])
+  const lines = (maybe(each((item, where): MarketLine => {
+    const one = object(item, where), basis = one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`), of = goods ? monthIn(one, where, basis === 'average of the month') : {}, title = maybe(words)(one.title, `${where}.title`)
+    return { key: words(one.key, `${where}.key`), basis, title: title && monthTitle(title, of.month), ...of }
+  }))(raw.lines, 'lines') ?? [])
   if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], noChanges: {}, ofOne: false, chapter: null, levels: null, byMonth: ready(null), parts: partsIn(kind, raw), sources: [] }
   if (goods) return readCommodity(raw, { name, lines, money })
   const basis = maybe(basisIn)(raw.basis, 'basis'), shares = basis !== null, coin = kind === 'crypto', months = maybe(oneOf('month'))(raw.every, 'every') === 'month', sent = object(raw.unit, 'unit')
@@ -151,8 +160,21 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const sent = each(object)(raw.series, 'series').flatMap((one) => each((point, where) => number(object(point, where).value, `${where}.value`))(one.points, 'series.points')), { unit, currency, counted } = pricedPer(raw.unit, 'unit', sent)
   // `says` is what the line is, whatever its grade.
   oneOf(months ? 'monthly' : 'front')(said.says, 'value.says')
-  if (months !== (basis === 'average of the month') || lines.find(({ key }) => key === line)?.basis !== basis) refuse('basis')
+  const own = lines.find(({ key }) => key === line)
+  if (months !== (basis === 'average of the month') || own?.basis !== basis) refuse('basis')
   if (!months && currency !== money) refuse('unit.currency')
+  const month = own?.month, title = monthTitle(words(raw.title, 'title'), month), of: ReturnType<typeof monthSays> = months ? monthSays(title, month) : { says: basis ?? '' }, inOwn = `in ${moneyWords(currency)}`
+  const head = {
+    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, ...(month ? { month } : {}), levels: null, parts: ready(null), sources: sourcesIn(raw.sources, FIGURES),
+  }
+  // A series that takes the place of another can have one month so far: a value, with nothing yet to draw or to compare it with.
+  if (months && raw.change === null && !sent.length) {
+    const to = dateIn(true)(said.date, 'value.date'), alone = { ...raw, afterInflation: { missing: 'no_price_index' } }
+    return {
+      ...head, value: { value: number(said.value, 'value.value'), unit, dateLabel: 'Month', date: to }, change: null, noChange: null, across: [], noChanges: {}, ofOne: false, chapter: null,
+      byMonth: apart('commodity', () => byMonthOf(alone, { title, ...(month ? { month } : {}), ofMonth: of, counted: inOwn, to, priced: counted, below: undefined, traded: new Set() })),
+    }
+  }
   const [traded, beside] = [months ? basis : 'across front contracts', 'as traded'].map((how) => wordsOf(`${how}, ${counted}`))
   const { now, value, line: drawn, view, change } = chapterOf(raw, {
     kind: 'commodity', naming: publishers(raw.sources), writes: unit, months, label: 'Price', wordsOf: (...one) => { const says = traded(...one); return says && { ...says, asTraded: beside(...one)?.name } },
@@ -170,14 +192,14 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
       ...(marks.length ? { marks: { label: ['Contract changes', late].filter(Boolean).join(', '), marks } } : late ? { marks: { label: `Contract ${late}`, marks } } : {}),
     }
   })
-  const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')
+  const below = view.measures.find(({ key }) => key === 'below_high')
   return {
-    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null, parts: ready(null),
-    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, own: view, priced: counted, below, traded: new Set(view.ranges.flatMap(({ key, changes }) => (changes.length ? [key] : []))) })) : ready(null),
+    ...head,
+    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, ...(month ? { month } : {}), ofMonth: of, counted: inOwn, to: now, own: view, priced: counted, below, traded: new Set(view.ranges.flatMap(({ key, changes }) => (changes.length ? [key] : []))) })) : ready(null),
     change: months ? change : change && delivery ? { ...change, basis: named(delivery) } : null,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,
     noChanges: Object.fromEntries(periods.flatMap(({ key, noChange: why }) => (why ? [[key, why]] : []))), ofOne: periods.some(({ delivery: of, noChange: why }) => of !== null || why !== null),
-    chapter: { view: { ...view, ranges }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
+    chapter: { view: { ...view, ranges }, context: `${of.says}, ${counted}`, ...(of.about ? { about: of.about } : {}) },
   }
 }
 
@@ -206,7 +228,7 @@ function belowPeaks(line: readonly SeriesPoint[], falls: unknown, where: string,
 }
 
 /** The price after inflation, and beside it the price as traded in the same months. Null from a backend from before the line. */
-function lineAfter(raw: Raw, after: Raw, own: StudyView, priced: string): NonNullable<ByMonth['real']>['line'] {
+function lineAfter(raw: Raw, after: Raw, own: StudyView, { says, ...about }: ReturnType<typeof monthSays>, priced: string): NonNullable<ByMonth['real']>['line'] {
   if (after.series === undefined) return null
   const at = 'afterInflation.series', [one, ...others] = each(object)(after.series, at), moneyOf = month(after.moneyOf, 'afterInflation.moneyOf')
   if (!one || others.length) refuse(at)
@@ -216,7 +238,7 @@ function lineAfter(raw: Raw, after: Raw, own: StudyView, priced: string): NonNul
   if (!ranges.length) refuse('afterInflation.ranges')
   return {
     // The figure it stands beside is of the last month. Before a break its money is that of no month, and the note under the chart says since when.
-    context: `average of the month, in ${formatInstrumentDate(moneyOf)} ${priced.slice(3).replace('US dollars', 'US$')}`,
+    context: `${says}, in ${formatInstrumentDate(moneyOf)} ${priced.slice(3).replace('US dollars', 'US$')}`, ...about,
     view: {
       unit: own.unit,
       series: [
@@ -250,12 +272,12 @@ const fallsOf = (value: unknown, where: string, { since, to, below, gaps, span }
 })
 
 /** The deepest falls, and the same price over the consumer prices of its money. */
-function byMonthOf(raw: Raw, { below, traded, own, priced, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to'> & { /** The price as traded. */ own: StudyView; /** "in US dollars a barrel". */ priced: string; below: StudyMeasure | undefined; /** The periods that the price itself has a change over. */ traded: ReadonlySet<string> }): ByMonth {
+function byMonthOf(raw: Raw, { below, traded, own, ofMonth, priced, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to' | 'month'> & { /** The price as traded, for a line of more than one month. */ own?: StudyView; ofMonth: ReturnType<typeof monthSays>; /** "in US dollars a barrel". */ priced: string; below: StudyMeasure | undefined; /** The periods that the price itself has a change over. */ traded: ReadonlySet<string> }): ByMonth {
   const after = object(raw.afterInflation, 'afterInflation'), missing = maybe(oneOf('no_price_index'))(after.missing, 'afterInflation.missing')
   const changes = missing ? [] : each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), made: each(object)(range.changes, `${where}.changes`)[0] } })(after.ranges, 'afterInflation.ranges')
   const ends = [...new Set(changes.flatMap(({ made }, index) => (made ? [month(made.to, `afterInflation.ranges[${index}].to`)] : [])))]
   if (ends.length > 1) refuse('afterInflation.ranges.to')
-  const line = missing ? null : lineAfter(raw, after, own, priced), { breaks } = breaksOf(after, 'afterInflation', 'month'), to = line?.view.series[0].points.at(-1)?.date ?? ends[0] ?? null
+  const line = missing || !own ? null : lineAfter(raw, after, own, ofMonth, priced), { breaks } = breaksOf(after, 'afterInflation', 'month'), to = line?.view.series[0].points.at(-1)?.date ?? ends[0] ?? null
   const starts = missing ? [] : each((item, where) => month(object(item, where).from, `${where}.from`))(after.ranges, 'afterInflation.ranges')
   const afterFalls = () => {
     const since = month(after.since, 'afterInflation.since'), last = to ?? head.to

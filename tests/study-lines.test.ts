@@ -170,6 +170,18 @@ test('what the market price is says its month, its contract and its money, and n
   for (const words of [vapour, pods, rind]) assert.doesNotMatch(words, /follow|cause|because|lead|pass/i)
 })
 
+test('a market whose months are worked out from days says so, and one that names a price of the goods adds nothing', () => {
+  const told = (slug: string, priceOf: unknown, average: unknown, title?: string) => { const { market, series } = shops(slug, (answer) => { Object.assign(answer.market, { priceOf, average, ...(title ? { title } : {}) }) }); return { note: marketNote(market), line: series[1].label } }
+  const ours = told('qa-pods', 'front_contract', 'our_mean', 'Pods (QAX), front futures contract, daily close')
+  assert.match(ours.note, /^The market price is the average of each month’s daily closes, for the contract due next\. A year later that is another contract\. It is counted in euros/)
+  assert.equal(ours.line, 'Market: Pods (QAX), front futures contract, average of the month’s daily closes')
+  assert.match(told('qa-pods', 'front_contract', 'published_mean').note, /^The market price is the average of a month, for the contract due next\. A year later that is another contract\./)
+  assert.equal(told('qa-rind', 'reference_price', 'published_mean').note, marketNote(shops('qa-rind').market))
+  for (const [priceOf, average] of [[null, 'our_mean'], ['front_contract', null], ['spot', 'our_mean'], ['front_contract', undefined]]) assert.throws(() => told('qa-pods', priceOf, average), AnswerError, `${priceOf} ${average}`)
+  // Its basis says that it is a month: what is of a contract alone cannot say what a month is of.
+  assert.throws(() => told('qa-vapour', 'front_contract', 'our_mean'), AnswerError)
+})
+
 test('a market without a price or without a rate is one line and its reason', () => {
   const husk = shops('qa-husk'), ore = shops('qa-gravel')
   assert.deepEqual([husk.series.length, ore.series.length], [1, 1])

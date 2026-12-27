@@ -19,7 +19,19 @@ export type Dividends = 'with dividends' | 'without dividends'
 export const DIVIDENDS: Readonly<Record<string, Dividends>> = { with_dividends: 'with dividends', without_dividends: 'without dividends' }
 /** What the price of a commodity is of. Nobody who holds a contract earns its change, so neither is ever a return. */
 export type PriceOf = 'front contract' | 'average of the month'
-export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null }
+/**
+ * What the average of a month is made of. `front`: of the contract that delivers next, which is another one each month; if not, of the price that its publisher
+ * gives for the goods, which is what the title says and no more. `ours`: worked out from the price of each day, and not published as an average.
+ */
+export type MonthOf = { front: boolean; ours: boolean }
+export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null; /** Only of a line by month, where the backend says it. */ month?: MonthOf }
+/** A month worked out from the price of each day is sent under the title of that price. */
+export const monthTitle = (title: string, month?: MonthOf) => (month?.ours ? `${title.replace(/, daily close$/, '')}, average of the month’s daily closes` : title)
+/** What a price by month is, beside its unit; and, of one that is of no contract, the goods it is of: another grade or place than the contract's, which its title names. */
+export const monthSays = (title: string, month?: MonthOf): { says: string; about?: string } => ({
+  says: `${month?.front ? 'front contract, ' : ''}average of the month${month?.ours ? '’s daily closes' : ''}`,
+  ...(month && !month.front ? { about: title.replace(/, average of the month(’s daily closes)?$/, '') } : {}),
+})
 /** The periods a change is shown over, by the backend's name of each. */
 export const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
 /** Why the price of a commodity has no change since the day before, or over a week or a month: which contract it was of is not known, or that contract had no price then. */
@@ -48,6 +60,8 @@ export type MarketStudy = {
   title: string | null
   /** Its lines, the one people quote first. */
   lines: readonly MarketLine[]
+  /** What the month on the page is the average of. Absent for a price by day, and where the backend does not say it. */
+  month?: MonthOf
   value: InstrumentIdentity['value']
   change: InstrumentIdentity['change']
   noChange: NoChange | null
@@ -57,7 +71,7 @@ export type MarketStudy = {
   noChanges: Readonly<Record<string, NoChange>>
   /** Up to a month a change is of the contract now in front, on its own prices. From an older backend every one is of the line. */
   ofOne: boolean
-  chapter: { view: StudyView; context?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
+  chapter: { view: StudyView; context?: string; /** The goods it is of, where they are not the contract's. */ about?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
   /** Only of a commodity by month: null where the backend does not have it, and failed where it is not what the contract says. */
@@ -72,6 +86,7 @@ export type Falls = FallsData & { since: InstrumentDate }
 /** What a commodity's price by month did, before and after inflation. `falls` is null for a price that was zero or less: no percent is made from it. */
 export type ByMonth = {
   title: string
+  month?: MonthOf
   /** The money of the price: "in US dollars". */
   counted: string
   to: InstrumentDate
@@ -82,7 +97,7 @@ export type ByMonth = {
     /** The first months of another way of counting the index. */
     breaks?: readonly InstrumentDate[]
     /** The price of each month in the money of the last one, and the price as traded in the same months. Null from a backend that does not send it. */
-    line: { view: Omit<StudyView, 'measures'>; context: string } | null
+    line: { view: Omit<StudyView, 'measures'>; context: string; about?: string } | null
   } | null
   sources: IndicatorSources
 }
@@ -90,15 +105,18 @@ export type PeriodChange = { key: string; /** Null from or to a price of zero or
 /** The change of a commodity's price over each period, of the line on the page. */
 export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across' | 'noChanges' | 'ofOne'> & {
   front: boolean
-  /** It has a price by month too. */
+  /** It has a price by month too, and what that is the average of, where it is known. */
   monthly: boolean
+  month?: MonthOf
   /** Null when the reader's money has no rate. */
   traded: { to: InstrumentDate; changes: readonly PeriodChange[] } | null
 }
 export function periodsOf({ title, noChange, across, noChanges, ofOne, basis, chapter, value, lines }: MarketStudy, grade?: string): Periods {
+  const monthly = monthlyOf(lines, grade), month = lines.find(({ key }) => key === monthly)?.month
   return {
-    title, noChange, across, noChanges, ofOne, front: basis === 'front contract', monthly: monthlyOf(lines, grade) !== null,
-    traded: chapter && value ? { to: value.date, changes: chapter.view.ranges.map(({ key, late, changes: [change] }) => ({ key, value: change?.value ?? null, ...(late ? { late } : {}) })) } : null,
+    title, noChange, across, noChanges, ofOne, front: basis === 'front contract', monthly: monthly !== null, ...(month ? { month } : {}),
+    // A line of one month has a value, and no period yet.
+    traded: value ? { to: value.date, changes: (chapter?.view.ranges ?? []).map(({ key, late, changes: [change] }) => ({ key, value: change?.value ?? null, ...(late ? { late } : {}) })) } : null,
   }
 }
 /** The line by month of the grade that is read, or nothing: "monthly_brent" for "front_brent". */
@@ -118,7 +136,7 @@ export const JOINED = 'The line joins one contract to the next.'
 /** The grade of a line: `brent` of `monthly_brent`, nothing of the first. */
 export const gradeOf = (line: string): string => line.split('_').slice(1).join('_')
 /** "Brent crude oil" of "Brent crude oil (NYMEX), front futures contract, daily close": a title without its exchange and its way of counting. */
-const named = (title: string) => title.replace(/, (front futures contract, daily close|average of the month)$/, '').replace(/ \([^()]*\)$/, '')
+const named = (title: string) => title.replace(/, (front futures contract, (daily close|average of the month(’s daily closes)?)|average of the month)$/, '').replace(/ \([^()]*\)$/, '')
 /** The words of a line's own key, for one sent without a title. */
 const spelled = (grade: string) => (grade ? `${grade.charAt(0).toUpperCase()}${grade.slice(1).replace(/_/g, ' ')}` : 'Main grade')
 
@@ -170,7 +188,9 @@ export type LinkedCurrencies = {
   windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; tie: number }[] }[]
   sources: IndicatorSources
 }
-export type CommodityBeside = { quarters: QuartersBeside | null; currencies: LinkedCurrencies | null }
+/** The month is of the front contract, which also moves because the contract is another: it is set beside nothing. */
+export type NotBeside = { title: string; missing: 'front contract'; sources: IndicatorSources }
+export type CommodityBeside = { quarters: QuartersBeside | NotBeside | null; currencies: LinkedCurrencies | NotBeside | null }
 
 /** A fund with `share` percent of a coin in it, over the same years as the others beside it. */
 export type CoinMix = {

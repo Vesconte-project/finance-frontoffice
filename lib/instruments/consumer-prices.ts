@@ -1,5 +1,6 @@
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import type { IndicatorSources } from './indicator'
+import type { MonthOf } from './markets'
 import { moneyWords } from './money-words'
 import type { OnlyRecounted } from './recounted'
 import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesRange } from './view'
@@ -25,6 +26,8 @@ export type Market = {
   /** The market's own name for its price: it can be of another place. */
   title: string | null
   basis: 'month_average' | 'front_contract' | null
+  /** What the month is the average of, where the backend says it. */
+  month?: MonthOf
   currency: string | null
   countedIn: string
   /** Why it is not drawn. */
@@ -48,13 +51,14 @@ export const partNote = ({ month, inflation }: InflationPart): string => [
 export const shopsName = ({ name }: Goods) => `Shops: ${name}`
 export const marketName = (title: string) => `Market: ${title}`
 
+const ANOTHER = 'A year later that is another contract.'
 /** What the price on the market is, or why there is none. */
-export function marketNote({ title, basis, currency, countedIn, missing }: Market): string {
+export function marketNote({ title, basis, month, currency, countedIn, missing }: Market): string {
   if (missing === 'no_rate') return `${title ?? 'The market price'} is not drawn: it has no exchange rate.`
   if (missing) return 'No market price is known for these months.'
   const turned = currency !== null && currency !== countedIn
   return [
-    ...(basis === 'front_contract' ? ['The market price is the average of a month, for the contract due next.', 'A year later that is another contract.'] : basis ? ['The market price is the average of each month.'] : []),
+    ...(month?.ours ? [`The market price is the average of each month’s daily closes${month.front ? ', for the contract due next' : ''}.`, ...(month.front ? [ANOTHER] : [])] : basis === 'front_contract' || month?.front ? ['The market price is the average of a month, for the contract due next.', ANOTHER] : basis ? ['The market price is the average of each month.'] : []),
     ...(turned ? [`It is counted in ${moneyWords(countedIn)} at each month’s average rate, so the exchange rate moves it too.`] : []),
   ].join(' ')
 }

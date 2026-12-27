@@ -308,9 +308,10 @@ test('real answers of the backend are read', () => {
   const coin = readCoinBeside(recorded('crypto:bitcoin/exposure?currency=EUR'), 'crypto:bitcoin', 'EUR')!, young = readCoinBeside(recorded('crypto:sui/exposure?currency=USD'), 'crypto:sui', 'USD')!
   assert.deepEqual([coin.links.found!.factors.length, coin.portfolio.mixes!.starts.map(({ year }) => year)], [5, [2022, 2023]])
   assert.deepEqual([young.links.found!.factors.length, young.portfolio.why], [5, 'few_years'])
-  const linked = (id: string) => readCommodityBeside(recorded(`${id}/exposure`), id).currencies!.windows.map(({ currencies }) => currencies.length)
+  const linked = (id: string) => { const { currencies } = readCommodityBeside(recorded(`${id}/exposure`), id); assert.ok(currencies && 'windows' in currencies); return currencies.windows.map(({ currencies }) => currencies.length) }
   assert.deepEqual([linked('commodity:crude-oil'), linked('commodity:natural-gas')], [[0, 6], [0, 0]])
-  assert.equal(readCommodityBeside(recorded('commodity:crude-oil/exposure'), 'commodity:crude-oil').quarters!.beside.length, 2)
+  const { quarters } = readCommodityBeside(recorded('commodity:crude-oil/exposure'), 'commodity:crude-oil')
+  assert.ok(quarters && 'beside' in quarters && quarters.beside.length === 2)
   assert.deepEqual(readDailyMoves(recorded(Object.keys(RECORDED).find((path) => path.startsWith('values'))!), 'crypto:bitcoin').rows.map(({ key }) => key), ['crypto:bitcoin', 'index:sp-500', 'crypto:sui'])
 })
 
