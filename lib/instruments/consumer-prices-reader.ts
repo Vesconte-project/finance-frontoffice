@@ -34,11 +34,9 @@ function monthOf(raw: Raw, unit: 'points' | 'percent', says: string, own: Instru
 const drawnOf = ({ points, breaks }: Pick<InstrumentSeries, 'points' | 'breaks'>) => ({ points, ...(breaks ? { breaks } : {}) })
 
 /** Null for a commodity without such a group. */
-export function readInflationPart(payload: unknown, id: string): InflationPart | NoFigures | null {
+export function readInflationPart(payload: unknown, id: string): InflationPart | null {
   const { raw } = headOf(payload, id, 'commodity')
   if (missingIn(raw)) return null
-  const only = onlyRecounted(raw, 'month')
-  if (only) return { ...only, sources: sourcesIn(raw.sources ?? [], FIGURES) }
   const goods = goodsOf(raw.goods), lines = linesOf(raw), sent = maybe(object)(raw.inflation, 'inflation'), [own, other] = lines
   if (own?.key !== id || lines.length !== (sent ? 2 : 1)) refuse('series')
   const at = monthOf(raw, 'points', 'inflation_part', own.points), rounded: InstrumentUnit = { kind: 'points', about: true }
@@ -53,6 +51,7 @@ export function readInflationPart(payload: unknown, id: string): InflationPart |
 export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices | NoFigures | null {
   const { raw } = headOf(payload, id, 'commodity')
   if (missingIn(raw)) return null
+  // Each is a change over a year, so all of them can go from one way of counting to another. The backend then names no source.
   const only = onlyRecounted(raw, 'month')
   if (only) return { ...only, sources: sourcesIn(raw.sources ?? [], FIGURES) }
   const goods = goodsOf(raw.goods), lines = linesOf(raw), sent = object(raw.market, 'market'), [shops, traded] = lines

@@ -14,6 +14,7 @@ import { lacksOf } from '../lib/instruments/indicator'
 import { readIndicatorCountries, readIndicatorStudy } from '../lib/instruments/indicator-reader'
 import { usualOf } from '../lib/instruments/lending'
 import { readLending } from '../lib/instruments/lending-reader'
+import { headlineOf } from '../lib/instruments/headline'
 import { readBankStudy, readYieldStudy } from '../lib/instruments/rates-reader'
 import { recountedNote } from '../lib/instruments/recounted'
 import { evened, gapsOf, heldFrom, heldStops, heldTo, lastTime, readAt, recountedAt, recountsOf, runsOf, stopsOf, timed, timeOf } from '../lib/instruments/series'
@@ -116,6 +117,12 @@ test('the sentence names each period, the line where it is not alone, and never 
   for (const from of [['2020-01-02'], ['2018-01-02', '2020-01-02', '2024-06-03'], ['2015', '2016', '2017', '2018', '2019']]) assert.ok(recountedNote(from, 'Less inflation').split(' ').length <= 20)
 })
 
+test('a line without a change because of the new way stays beside the one that has its change', () => {
+  const points = months('2025-01', 12), change = { value: 1, unit: 'points' as const, decimals: 1, tone: 'neutral' as const, period: 'in 6 months', series: 'one' }
+  const keys = (breaks?: string[]) => headlineOf({ headline: 'level', unit: { kind: 'percent' }, range: { key: '6M', from: '2025-06', changes: [change] }, series: [{ key: 'one', label: 'One', points }, { key: 'other', label: 'Other', points, ...(breaks ? { breaks } : {}) }] })!.rows.map(({ key }) => key)
+  assert.deepEqual([keys(), keys(['2025-09'])], [['one'], ['one', 'other']])
+})
+
 test('breaks are read as periods, absent is none, and out of order is refused', () => {
   assert.deepEqual([breaksOf({}, 'one'), breaksOf({ breaks: null }, 'one'), breaksOf({ breaks: [] }, 'one')], [{}, {}, {}])
   assert.deepEqual(breaksOf({ breaks: ['2020-01-01', '2024-04-01'] }, 'one', 'quarter'), { breaks: ['2020-Q1', '2024-Q2'] })
@@ -167,8 +174,10 @@ const LANDS = 'macro:qa-anew-lands', ROWS = `instrument=${LANDS}&every=month&fro
 const lands = (change: (body: Json) => void = () => {}) => { const body = structuredClone(instrumentBreaksFixture('/v1/instruments/values', new URLSearchParams(ROWS))!.body) as Json; change(body); return readIndicatorCountries(body, LANDS)! }
 
 test('one country without a figure takes no other down, and says why it has none', () => {
-  const { rows, month } = lands(), none = rows.filter(({ newest }) => newest === null)
+  const { rows, month, label } = lands(), none = rows.filter(({ newest }) => newest === null)
   assert.deepEqual([rows.length, none.length, none[0].value, none[0].points, none[0].gaps], [6, 1, null, [], []])
+  // A rate that is worked out is not named by its row: the whole is named by the indicator.
+  assert.deepEqual([label, rows[0].name], ['Inflation rate', 'Qa Anew costs'])
   assert.equal(lacksOf(none[0], month!), 'Counted in another way')
   const ended = rows.find(({ stopped, newest }) => stopped && newest)!
   assert.equal(lacksOf(ended, month!), 'Ended')
@@ -189,9 +198,6 @@ test('a change that is not there says the new way of counting only when that is 
 test('a country’s own line, its sectors, and the tables of all countries', () => {
   const study = readCountryStudy(sent('country:qa-anew/study'), 'country:qa-anew')!
   assert.deepEqual([study.view!.series[0].breaks, study.view!.ranges.map(({ key, changes }) => [key, changes.length])], [['2019'], [['5Y', 1], ['10Y', 0], ['All', 0]]])
-  const none = { ...sent('country:qa-anew/study'), series: [], value: null, missing: null, change: null, ranges: [], breaks: ['2024-01-01'] }
-  assert.deepEqual([readCountryStudy(none, 'country:qa-anew')!.view, readCountryStudy(none, 'country:qa-anew')!.recounted], [null, ['2024']])
-  assert.throws(() => readCountryStudy({ ...none, breaks: undefined }, 'country:qa-anew'), AnswerError)
   const values = (figures: string, breaks: string[]) => { const body = bodyOf(instrumentCountriesFixture, 'values', `kind=country&figures=${figures}&every=year&from=2000-01-01`); body.rows.filter((row: Json) => row.instrument === 'country:qa-north').forEach((row: Json) => { row.breaks = breaks }); return body }
   const table = readCountriesTable(values('growth,inflation', ['2018-01-01']), 'Economy')!, north = table.rows.find(({ key }) => key === 'qa-north')!
   assert.deepEqual([north.recounted, table.rows.filter(({ recounted }) => recounted).length], [{ growth: ['2018'], inflation: ['2018-01'] }, 1])
@@ -210,12 +216,14 @@ test('a currency keeps its line, and what crosses is left out', () => {
   assert.deepEqual(read((body) => { body.measures[1] = { ...anew(body.measures[1], ['2022-01-01']), place: null } }).chapter!.view.measures[1].breaks, ['2022-01'])
 })
 
-test('shops and the market each stop at their own, and a part with no figure says since when', () => {
+test('shops and the market each stop at their own, the part of inflation too, and shops with no figure say since when', () => {
   const prices = readConsumerPrices(sent('commodity:qa-anew/study', 'line=consumer_prices_euro_area'), 'commodity:qa-anew') as ConsumerPrices
   assert.deepEqual(prices.series.map(({ breaks }) => breaks), [['2024-01'], ['2020-05']])
   const part = readInflationPart(sent('commodity:qa-anew/study', 'line=inflation_part_euro_area'), 'commodity:qa-anew')!
-  assert.ok('recounted' in part)
-  assert.deepEqual(part.recounted, ['2025-12'])
+  assert.deepEqual([part.part.breaks, part.inflation!.series.breaks], [['2025-12'], undefined])
+  const none = readConsumerPrices(sent('commodity:qa-anew-only/study', 'line=consumer_prices_euro_area'), 'commodity:qa-anew-only')!
+  assert.ok('recounted' in none)
+  assert.deepEqual([none.recounted, none.sources], [['2026-03'], []])
 })
 
 test('the years of a crop stand apart in the bars and in the lines, by the label of the year', () => {

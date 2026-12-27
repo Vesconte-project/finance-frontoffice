@@ -93,6 +93,29 @@ test('the first chapter stops its line and that of the reading under it, and say
   assert.doesNotMatch(drawn, /InstrumentHero\.usual"|--now/)
 })
 
+const { MainPane, LowerPane } = load('components/instruments/StudyPanes.tsx'), { timed, timeOf } = load('lib/instruments/series.ts')
+const pane = (from, to, reading = null) => ({ width: 900, height: 200, from: timeOf(from), to: timeOf(to), reading, onRead() {}, onLeave() {} })
+const DAY = 86_400_000, dayOf = (time) => new Date(time).toISOString().slice(0, 10)
+
+test('the shade under a line stops and starts again with it', () => {
+  const shaded = (breaks) => { const one = series('Rate', breaks); return html(MainPane, { ...pane('2000', '2025'), view: { series: [one], unit: PERCENT }, lines: [timed(one.points, -Infinity)], marks: [], mark: null, log: false }).match(/<path d="([^"]*)" fill="url/)[1].match(/Z/g).length }
+  assert.deepEqual([shaded(), shaded(['2012'])], [1, 2])
+})
+
+test('a reading under the chart is drawn up to the eve of the new way, however close its days are', () => {
+  // One a week, and each day of the last week before it: evened as one line, those days would go.
+  const since = timeOf('2025-07-07'), points = [...Array.from({ length: 26 }, (_, at) => since - (26 - at) * 7 * DAY), ...Array.from({ length: 6 }, (_, at) => since - (6 - at) * DAY), ...Array.from({ length: 26 }, (_, at) => since + at * 7 * DAY)].map((time, at) => ({ date: dayOf(time), value: 10 + at % 5 }))
+  const drawn = html(LowerPane, { ...pane(points[0].date, points.at(-1).date), measure: { key: 'left', label: 'Left', name: 'Left', unit: PERCENT, points, breaks: ['2025-07-07'] } })
+  const [before, after] = /<path d="([^"]*)" class="InstrumentHero\.line"/.exec(drawn)[1].split('M').slice(1).map((run) => run.match(/-?[\d.]+(?= )/g).map(Number)), mark = Number(/<line x1="([\d.]+)"[^>]*data-apart/.exec(drawn)[1])
+  assert.ok(Math.abs(after[0] - mark) < 0.2 && mark - before.at(-1) < 5, `${before.at(-1)}, ${mark}, ${after[0]}`)
+})
+
+test('a reading in force says nothing between the new way and its first figure', () => {
+  const measure = { key: 'left', label: 'Left', name: 'Left', unit: PERCENT, draw: 'steps', points: [{ date: '2020-01-02', value: 1 }, { date: '2023-01-02', value: 2 }], breaks: ['2021-06-01'] }
+  const dots = (date) => html(LowerPane, { ...pane('2020-01-02', '2024-01-02', { date, time: timeOf(date), gap: null }), measure }).match(/<circle/g)?.length ?? 0
+  assert.deepEqual(['2021-05-03', '2022-03-01', '2023-05-01'].map(dots), [1, 0, 1])
+})
+
 test('a range over a new way of counting has no change, and says the value as it stands', () => {
   const { readCurrencyStudy } = load('lib/instruments/currency-reader.ts'), { chapter } = readCurrencyStudy(sent('currency:qa-anew/study', 'currency=USD'), 'currency:qa-anew', { code: 'QAA', money: 'USD' })
   const drawn = (range) => { address = `range=${range}`; return html(Hero, { id: 'study', label: 'Qa anew', view: chapter.view, context: chapter.context, defaultRange: range }) }
@@ -103,15 +126,15 @@ test('a range over a new way of counting has no change, and says the value as it
   assert.match(textOf(long).slice(0, 400), /0\.95/)
 })
 
-test('an indicator, a country and a commodity with no figure for it say so in the place of the chart', () => {
+test('an indicator and the prices in shops with no figure for it say so in the place of the chart', () => {
   const { readIndicatorStudy } = load('lib/instruments/indicator-reader.ts'), { Overview } = load('components/instruments/pages/indicator-tabs.tsx')
   const nothing = ready({ rows: [], next: null, unit: PERCENT, sources: [] }), study = ready(readIndicatorStudy(sent('macro:qa-anew-only/study'), 'macro:qa-anew-only'))
   const page = textOf(html(Overview, { name: 'Qa Anew', label: 'Inflation rate', page: '/', here: '/', option: 'today', study, releases: nothing, countries: ready(null), links: ready({ links: [] }), tab: false }))
   assert.match(page, /Inflation rate.*Counted in another way since Mar 2026/)
-  const { InflationPartBlock } = load('components/instruments/pages/consumer-prices.tsx')
-  const part = textOf(html(InflationPartBlock, { name: 'Qa anew', came: { state: 'ready', data: { recounted: ['2025-12'], sources: [] } }, waiting: 'WAITS' }))
-  assert.match(part, /Counted in another way since Dec 2025/)
-  for (const text of [page, part]) assert.doesNotMatch(text, /Being built|WAITS|Not reported|No figure for/)
+  const { ConsumerPricesBlock } = load('components/instruments/pages/consumer-prices.tsx'), { readConsumerPrices } = load('lib/instruments/consumer-prices-reader.ts'), id = 'commodity:qa-anew-only'
+  const shops = textOf(html(ConsumerPricesBlock, { title: 'Shops and the market', name: 'Qa anew only', came: { state: 'ready', data: readConsumerPrices(sent(`${id}/study`, 'line=consumer_prices_euro_area'), id) }, waiting: 'WAITS' }))
+  assert.match(shops, /Shops and the market.*Counted in another way since Mar 2026/)
+  for (const text of [page, shops]) assert.doesNotMatch(text, /Being built|WAITS|Not reported|No figure for/)
 })
 
 test('a country without a figure is the last of its list, with its reason, and the others stay', () => {
@@ -132,6 +155,4 @@ test('the table of countries stops a small line at the year, and says it of the 
   assert.equal(small(anew), small(plain) + 1)
   assert.match(textOf(anew), /, counted in another way since 2021/)
   assert.doesNotMatch(textOf(plain), /another way/)
-  // With no figure left it says why, and not that nobody has one.
-  assert.match(row(draw((one) => { Object.assign(one, { breaks: ['2021-01-01'], newest: null, values: one.values.map(() => null) }) })), /Counted in another way/)
 })

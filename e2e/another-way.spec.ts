@@ -12,7 +12,8 @@ const PAGES: [path: string, marks: number, says: RegExp[]][] = [
   ['/countries/qa-anew', 1, [/Counted in another way since 2019\./]],
   ['/currencies/qa-anew', 1, [/Counted in another way since May 2, 2024\./]],
   ['/commodities/qa-anew/supply-demand', 3, [/Counted in another way since 2022\/23\./]],
-  ['/commodities/qa-anew/economy', 2, [/Counted in another way since Dec 2025/, /counted in another way since Jan 2024\./, /counted in another way since May 2020\./]],
+  ['/commodities/qa-anew/economy', 3, [/Counted in another way since Dec 2025\.|Contribution: counted in another way since Dec 2025\./, /counted in another way since Jan 2024\./, /counted in another way since May 2020\./]],
+  ['/commodities/qa-anew-only/economy', 0, [/Counted in another way since Mar 2026/]],
 ]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (page: Page) => page.addInitScript(() => {
@@ -30,6 +31,7 @@ test('every page parts its lines there, says since when, and fits at every width
     expect((await page.goto(path))!.status(), path).toBe(200)
     await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
     await expect(page.locator('svg').filter({ visible: true }).locator('line[data-apart]'), path).toHaveCount(marks)
+    await expect(page.getByRole('main'), path).not.toContainText(/didn[’']t load/)
     for (const words of says) await expect(page.getByRole('main'), path).toContainText(words)
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 })

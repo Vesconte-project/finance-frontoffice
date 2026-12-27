@@ -55,8 +55,8 @@ const PART: InflationPart = { ...NOTHING, month: LAST, part: { key: 'own', label
 const PRICES: ConsumerPrices = { ...NOTHING, series: [{ key: 'shops', label: shopsName(GOODS), points: LINE }, { key: 'market', label: marketName('The price of goods of a long name, somewhere, by the average of the month'), points: LINE }], market: { title: 'A price', basis: 'front_contract', currency: 'USD', countedIn: 'EUR', missing: null } }
 
 type Block<T> = { name: string; came: Coming<T>; waiting: ReactNode }
-export const InflationPartBlock = ({ name, came, waiting }: Block<InflationPart | NoFigures>) => (
-  <LateBlock came={came} room={<Parts name="nothing" came={PART} />} waiting={waiting}>{(data) => ('recounted' in data ? <NoneRecounted subject="Contribution to inflation" recounted={data.recounted} /> : <Parts name={name} came={data} />)}</LateBlock>
+export const InflationPartBlock = ({ name, came, waiting }: Block<InflationPart>) => (
+  <LateBlock came={came} room={<Parts name="nothing" came={PART} />} waiting={waiting}>{(data) => <Parts name={name} came={data} />}</LateBlock>
 )
 export const ConsumerPricesBlock = ({ title, name, came, waiting }: Block<ConsumerPrices | NoFigures> & { title: string }) => (
   <LateBlock came={came} room={<Prices title={title} name="nothing" came={PRICES} />} waiting={waiting}>{(data) => ('recounted' in data ? <NoneRecounted title={title} subject={title} recounted={data.recounted} /> : <Prices title={title} name={name} came={data} />)}</LateBlock>

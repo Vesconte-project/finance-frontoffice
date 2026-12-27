@@ -1,5 +1,5 @@
 import 'server-only'
-import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, NOT_PUBLISHED, number, object, oneOf, onlyRecounted, orNull, PERIOD, periodOf, points, refuse, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
+import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, periodOf, points, refuse, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
 import { readCountryMarket } from './country-market-reader'
 import { FIGURES, FIGURE_KEYS, figuresOf, isFigure, SECTORS, type CountriesPair, type CountriesTable, type CountryLatest, type CountryLink, type CountryLinks, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import type { CountryRow } from './country'
@@ -64,9 +64,8 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   if (opens) return { name, lines: known, figure: null, title: 'Economy', line: [opens.follows?.name, opens.basis].filter(Boolean).join(', ') || INSTRUMENT_KINDS.country.label, counts: '', note: null, value: opens.value, change: opens.change, view: null, sources: [], opens }
   const asked = maybe(oneOf(...FIGURE_KEYS))(raw.line, 'line'), drawn = each(object)(raw.series, 'series')
   if (!drawn.length) {
-    const only = asked && onlyRecounted(raw, everyOf(raw, 'answer'))
-    if (!only) oneOf('no_source')(raw.missing, 'missing')
-    return { name, lines: known, figure: asked, title: asked ? titleOf(asked) : 'Economy', line: INSTRUMENT_KINDS.country.label, counts: '', note: null, value: null, change: null, view: null, sources: [], opens: null, ...only }
+    oneOf('no_source')(raw.missing, 'missing')
+    return { name, lines: known, figure: asked, title: asked ? titleOf(asked) : 'Economy', line: INSTRUMENT_KINDS.country.label, counts: '', note: null, value: null, change: null, view: null, sources: [], opens: null }
   }
   if (!asked || drawn.length > 1) return refuse('series')
   const [one] = drawn, said = object(raw.value, 'value'), every = everyOf(raw, 'answer'), rate = asked === 'policy_rate', unit = unitIn(asked, raw.unit, 'unit')

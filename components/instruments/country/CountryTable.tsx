@@ -13,7 +13,7 @@ import { useAddressList } from '@/hooks/useAddressList'
 import { everyOption } from '@/lib/choice'
 import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow, type CountrySet } from '@/lib/instruments/country'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import { RECOUNTED, RECOUNTED_ALONE, sinceWords } from '@/lib/instruments/recounted'
+import { RECOUNTED, sinceWords } from '@/lib/instruments/recounted'
 import styles from './Country.module.css'
 
 /** As many as stay readable side by side; past it no other box can be ticked. */
@@ -101,7 +101,7 @@ export function SetChoice({ sets = COUNTRY_SETS, set, onSet }: { sets?: readonly
 function Figure({ row, measure }: { row: CountryRow; measure: CountryMeasure }) {
   const value = row.values[measure.key], date = row.dates?.[measure.key]
   const anew = row.recounted?.[measure.key]
-  if (value === null) return <MissingValue reason={anew ? RECOUNTED_ALONE : row.missing ?? 'Not known'} />
+  if (value === null) return <MissingValue reason={row.missing ?? 'Not known'} />
   return <span data-tone={measure.signed === 'price' ? changeTone(written(value, measure), 'price') : undefined}>{written(value, measure)}{date ? <small className={styles.of}>{formatInstrumentDate(date)}</small> : null}{anew ? <span className="sr-only">, {RECOUNTED} {sinceWords(anew)}</span> : null}</span>
 }
 

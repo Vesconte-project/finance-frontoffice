@@ -49,8 +49,8 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
   const { raw, name } = headOf(payload, id, 'macro'), lines = each(object)(raw.series, 'series')
   if (!lines.length) {
     const only = onlyRecounted(raw, 'month')
-    // Only a change over a year has two ends that can be counted in two ways.
-    return only && { name, ...SAYS.change_12m(), from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources ?? [], FIGURE), value: null, change: null, view: null, ...only }
+    // Only a change over a year has two ends that can be counted in two ways. The backend then names no source and no day it is known from.
+    return only && { name, ...SAYS.change_12m(), from: maybe(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources ?? [], FIGURE), value: null, change: null, view: null, ...only }
   }
   oneOf('month')(raw.every, 'every')
   const unit = percentOf(raw.unit, 'unit'), said = object(raw.value, 'value'), says = saysOf(said.says, 'value.says')
@@ -125,7 +125,7 @@ export function readIndicatorCountries(payload: unknown, id: string): IndicatorC
   const raw = object(payload, 'answer'), dates = each(month)(raw.dates, 'dates'), sent = each(object)(raw.rows, 'rows')
   if (sent.length < 2) return null
   oneOf('month')(raw.every, 'every')
-  const shared = maybe(month)(raw.newestOfAll, 'newestOfAll')
+  const shared = maybe(month)(raw.newestOfAll, 'newestOfAll'), indicator = words(each(object)(raw.instruments, 'instruments')[0]?.name, 'instruments[0].name')
   const read = (value: unknown, where: string) => { const one = object(value, where); return { value: number(one.value, `${where}.value`), of: month(one.date, `${where}.date`), early: flag(one.early, `${where}.early`), change: maybe((change, from) => changeOf(change, from))(one.change, `${where}.change`) ?? null } }
   const kinds = new Set(sent.map((one, index) => SAYS[saysOf(one.figure, `rows[${index}].figure`)](one).label))
   if (kinds.size > 1 || (shared && !dates.includes(shared))) refuse('rows')
@@ -142,8 +142,8 @@ export function readIndicatorCountries(payload: unknown, id: string): IndicatorC
     const waits = (month: number) => { const since = (breaks ?? []).filter((date) => date <= dates[month]).at(-1); return since !== undefined && !held.some((other) => other <= month && dates[other] >= since) }
     return {
       key, whole: line === null, stopped,
-      // What they make up has no code: its title names it.
-      name: page ? words(page.name, `${where}.country.name`) : line ? countryNamed(line, `${where}.line`) : wholeNamed(words(object(one.rate, `${where}.rate`).name, `${where}.rate.name`)),
+      // What they make up has no code: its title names it, and the indicator where the rate is worked out and has none.
+      name: page ? words(page.name, `${where}.country.name`) : line ? countryNamed(line, `${where}.line`) : one.rate ? wholeNamed(words(object(one.rate, `${where}.rate`).name, `${where}.rate.name`)) : indicator,
       href: page && flag(page.hasPage, `${where}.country.hasPage`) ? instrumentHref('country', words(page.id, `${where}.country.id`).split(':')[1]) : null,
       value: then?.value ?? null, early: then?.early ?? false, change: then?.change ?? null, newest: newest && { value: newest.value, of: newest.of, early: newest.early }, ...(breaks ? { breaks } : {}),
       points: values.flatMap((value, index) => (value === null ? [] : [{ date: dates[index], value }])),
