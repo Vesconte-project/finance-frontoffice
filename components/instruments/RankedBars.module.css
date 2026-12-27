@@ -94,6 +94,17 @@
   border-left: 2px dashed var(--text);
 }
 
+/* What the value was: a line across the bar, with an edge that keeps it apart from the bar's own colour. */
+.before {
+  position: absolute;
+  z-index: 1;
+  inset-block: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--text);
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
 .bar {
   position: absolute;
   inset-block: 0;
@@ -162,8 +173,8 @@ button.row[aria-pressed='true'] {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* The row the page is of: its mark reaches out of the row, so that its bar still starts with the others. */
-a.row[aria-current='true'] {
+/* The row the page is of, or the one that holds a value of today: its mark reaches out of the row, so that its bar still starts with the others. */
+:is(a.row[aria-current='true'], div.row[data-current='true']) {
   margin-inline: -0.5rem;
   padding-inline: 0.5rem;
   border-radius: 6px;
@@ -246,6 +257,20 @@ button.row:focus-visible {
   font-weight: 500;
 }
 
+.beforeName {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.beforeName i {
+  width: 3px;
+  height: 14px;
+  background: var(--text);
+}
+
 .mini {
   grid-column: 2;
   grid-row: 2;
@@ -305,6 +330,11 @@ button.row:focus-visible {
 }
 
 @media (forced-colors: active) {
+  :is(.before, .beforeName i) {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
   .bar {
     background: CanvasText !important;
     forced-color-adjust: none;

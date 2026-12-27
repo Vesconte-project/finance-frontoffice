@@ -1,0 +1,32 @@
+.targets {
+  container: chance-targets / inline-size;
+}
+
+/* Dates that do not fit on one line take two, in one frame. */
+@container chance-targets (width < 26rem) {
+  .targets [role='radiogroup'] {
+    flex-wrap: wrap;
+    border-radius: 1.5rem;
+  }
+}
+
+.said {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.said p {
+  margin: 0;
+}
+
+.said strong {
+  margin-right: 0.25rem;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+}

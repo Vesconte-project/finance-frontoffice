@@ -33,6 +33,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
+  '@/lib/instruments/probabilities-source': { rateProbabilities: () => ({ settled: { state: 'ready', data: null } }) },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking'), companiesAbove: answer('above') },
   '@/lib/instruments/bond-funds-source': { bondFunds: answer('holders') },

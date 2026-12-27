@@ -1,5 +1,5 @@
 import 'server-only'
-import { day, each, flag, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
+import { credit as creditIn, day, each, flag, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
 import { CENTRAL, HALF, middleIs, namedBy, inOrder, targetDate, whoIn, wordless, type Every, type Followed, type FollowedSays, type Forecast, type InstrumentForecasts, type Said, type Target, type TargetGap } from './forecasts'
 import type { InstrumentUnit } from './view'
 
@@ -22,7 +22,7 @@ type Item = { of: string; measure: string; far: boolean; survey: boolean; missin
 
 function itemIn(value: unknown, where: string): Item[] {
   const raw = object(value, where), horizon = orNull(words)(raw.horizon, `${where}.horizon`), counted = orNull(words)(raw.counted, `${where}.counted`)
-  const measure = words(raw.measure, `${where}.measure`), by = orNull(words)(raw.by, `${where}.by`), credit = words(raw.source, `${where}.source`), longer = horizon !== null && counted === null
+  const measure = words(raw.measure, `${where}.measure`), by = orNull(words)(raw.by, `${where}.by`), credit = creditIn(raw.source, `${where}.source`), longer = horizon !== null && counted === null
   const missing = orNull(oneOf('not_collected', 'not_known_then'))(raw.missing, `${where}.missing`), survey = maybe(words)(raw.survey, `${where}.survey`), of = [measure, by, survey, credit].join('|')
   const says = maybe(words)(raw.says, `${where}.says`), codes = { measure, counted, by, survey, says, horizon }, unsaid = wordless(codes), item = { of, measure, far: horizon !== null, survey: by === 'survey', missing, longer }
   if (missing) return [{ ...item, said: [], forecast: null }]

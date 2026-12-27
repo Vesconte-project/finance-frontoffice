@@ -1,0 +1,4 @@
+/* The words under a name can take two lines, so the rows stand apart. */
+.newest ol > li + li {
+  margin-top: 0.625rem;
+}

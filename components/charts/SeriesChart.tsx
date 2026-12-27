@@ -15,6 +15,7 @@ import { gapAt, gapsOf, heldFrom, lastTime, logTicks, nearestStop, readAt, runsO
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
 
+const QUARTER = /Q\d$/, HALF_QUARTER = 45.7 * 86_400_000
 const gapName = (gap: SeriesGap) =>
   gap.from === gap.to ? formatInstrumentDate(gap.from) : `${formatInstrumentDate(gap.from)} to ${formatInstrumentDate(gap.to)}`
 
@@ -39,6 +40,8 @@ const gapName = (gap: SeriesGap) =>
  * let another block follow the same dates; `cursor` and `onCursor` make two aligned charts read
  * the same day. `marks` names what happened on a date, on the line and in its reading.
  * `expectedFrom` draws the lines dashed from the date on which they become a forecast.
+ *
+ * `sides` says what it means to stand above and under the `reference`, over and under the plot.
  *
  * `headline` decides the large figure (`lib/instruments/headline.ts`). Two charts one above the
  * other go in a `SharedPlot`, and their dates line up.
@@ -66,6 +69,7 @@ export default function SeriesChart({
   dates,
   gaps = [],
   reference,
+  sides,
   band,
   domain,
   fill,
@@ -103,6 +107,7 @@ export default function SeriesChart({
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
   reference?: { value: number; label: string }
+  sides?: readonly [above: string, below: string]
   /** A soft stretch behind the lines, named in the legend: "Middle half since 1960". */
   band?: { low: number; high: number; label: string }
   /** Lowest and highest value the scale must hold, so that two charts beside each other share one. */
@@ -292,6 +297,7 @@ export default function SeriesChart({
         </ul>
       ) : null}
 
+      {sides ? <p className={styles.side}><span aria-hidden="true">↑ </span>{sides[0]}</p> : null}
       <div
         ref={plotRef}
         className={styles.plot}
@@ -399,7 +405,8 @@ export default function SeriesChart({
                     return <rect key={`${gap.series}:${gap.from}`} x={(left + end - wide) / 2} y={box.top} width={wide} height={box.height} rx={2} className={styles.gap} data-series-gap={gap.from} />
                   })}
                   {shownSpans.map((span) => {
-                    const left = xOf(Math.max(from, timeOf(span.from))), end = xOf(Math.min(to, timeOf(span.to)))
+                    // A quarter stands at its first day: its band reaches half a quarter to each side, so that one alone has its width.
+                    const half = QUARTER.test(span.from) ? HALF_QUARTER : 0, left = xOf(Math.max(from, timeOf(span.from) - half)), end = xOf(Math.min(to, timeOf(span.to) + half))
                     return <rect key={span.from} x={left} y={box.top} width={Math.max(2, end - left)} height={box.height} className={styles.span} data-look={span.look} />
                   })}
                   {expectedFrom && cut < to ? <rect x={xOf(cut)} y={box.top} width={box.left + box.width - xOf(cut)} height={box.height} className={styles.ahead} /> : null}
@@ -476,6 +483,7 @@ export default function SeriesChart({
           }}
         </ChartContainer>
       </div>
+      {sides ? <p className={styles.side}><span aria-hidden="true">↓ </span>{sides[1]}</p> : null}
 
       {shownMarks.length > 0 ? (
         <ol className={styles.marks} aria-label="Marked dates">

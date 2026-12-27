@@ -196,6 +196,8 @@ export type RankedRow = {
   mini?: readonly (number | null)[]
   /** The shade its bar takes (`partShades`), where the list names the parts of a chart beside it. */
   shade?: string
+  /** What it was at an earlier time, a mark across the bar: `beforeLabel` names the time. */
+  before?: number
 }
 
 export type Connection = {
