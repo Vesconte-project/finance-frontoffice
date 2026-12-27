@@ -386,6 +386,34 @@ test('the changes and the table write what is missing as missing', async () => {
   assert.ok(!/NaN|null/.test(textOf(html)))
 })
 
+test('a change that starts before its period says since when, beside it or in the head it stands under', () => {
+  const draw = (file, name, props) => { const made = renderToStaticMarkup(React.createElement(load(file)[name], props)); return { html: made, text: textOf(made).trim() } }
+  const change = { value: 3.2, unit: 'percent', tone: 'price', period: 'in 12 months' }, late = 'since Nov 3, 2025', since = { ...change, late }
+  const both = (drawn, usual, says) => { assert.match(drawn(change).text, usual); assert.ok(!drawn(change).text.includes('since')); assert.match(drawn(since).text, says) }
+  both((moved) => draw('components/instruments/LastYear.tsx', 'default', { name: 'Qa', change: moved }), /3\.2% in 12 months$/, /3\.2% since Nov 3, 2025$/)
+  const ties = (moved) => [{ key: 'a', kind: 'index', name: 'Qa One', short: 'One', href: '/indexes/a', group: 'Indexes', tie: 0.8, basis: '60 months', mini: [1, 2], change: moved }]
+  both((moved) => draw('components/instruments/Related.tsx', 'default', { label: 'related', name: 'Qa', line: [1, 2], connections: ties(moved) }), /Closest 12 months Qa One \+3\.2%/, /Closest 12 months Qa One since Nov 3, 2025 \+3\.2%/)
+  const { yearFigure } = load('components/instruments/pages/fund-cells.tsx')
+  both((moved) => { const html = renderToStaticMarkup(yearFigure(undefined).cell({ change: moved, line: null, without: {}, name: 'Qa' })); return { html, text: textOf(html).trim() } }, /^\+3\.2%$/, /^\+3\.2% since Nov 3, 2025$/)
+  // A column whose every row starts on one day says it once, in its head.
+  const row = { key: '1y', name: '1 year', yield: 2, day: 0.01, month: 0.1, year: 0.3 }, table = (late) => draw('components/instruments/bonds/TermTable.tsx', 'default', { ariaLabel: 'x', rows: [row], late })
+  assert.deepEqual([table(undefined).text, table({ day: null, week: late, month: null, year: null }).text].map((text) => text.includes('since')), [false, false])
+  assert.match(table({ day: null, week: null, month: null, year: late }).html, /<button[^>]*aria-label="1 year, since Nov 3, 2025"/)
+  assert.match(table({ day: null, week: null, month: null, year: late }).text, /1 year 1Y since Nov 3, 2025/)
+  const columns = (late) => draw('components/instruments/bonds/YieldBlocks.tsx', 'YieldChanges', { pay: [{ key: '10y', label: '10 years', name: '10 years', week: 0.1, month: 0.2, year: 0.3 }], late, selected: '10y' }).text
+  assert.match(columns(undefined), /In 1 week In 1 month/)
+  assert.match(columns({ day: null, week: null, month: late, year: null }), /In 1 week In 1 month, since Nov 3, 2025/)
+  const map = (member) => draw('components/charts/Treemap.tsx', 'default', { ariaLabel: 'x', period: 'in 1 year', groups: [{ key: 'g', name: 'Qa group', weight: 100, members: [{ key: 'm', name: 'Qa firm', weight: 100, change: 3.2, ...member }] }] }).html
+  assert.match(map({}), /3\.2% in 1 year"/)
+  assert.match(map({ late }), /3\.2% in 1 year, since Nov 3, 2025"/)
+})
+
+test('a policy rate whose year starts early says since when under its change', async () => {
+  const data = read.readBankRates(sent(`${VALUES}?kind=central-bank&dates=2026-12-25,2025-12-25`), 'central-bank:qa-reserve'), of = async (late) => textOf((await bank('qa-reserve', '', { rates: ready({ ...data, rows: data.rows.map((row) => (row.key.endsWith('qa-union') ? { ...row, late } : row)) }) })).html)
+  assert.ok(!/In 1 year \+0\.25 since/.test(await of(null)))
+  assert.match(await of('since Nov 3, 2025'), /In 1 year \+0\.25 since Nov 3, 2025/)
+})
+
 /* ---------- Central banks ---------- */
 
 test('a bank with many moves has its rate, every bank, its rounds and the other banks', async () => {

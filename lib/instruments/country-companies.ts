@@ -40,6 +40,8 @@ export type CompanyRow = {
   priceToEarnings: number | null
   /** Of a share over a year, with its dividends, in percent and in the money of the list. */
   change: number | null
+  /** "since Apr 12, 2001", where that year does not start when it should. */
+  late?: string
   /** The day its next results are expected, which no company confirmed. Null without a reason is a calendar that has none. */
   nextResults: InstrumentDate | null
   /** Why each of those that are null is. */
@@ -48,7 +50,7 @@ export type CompanyRow = {
   based: string | null
 }
 /** What the map draws of a company. */
-export type MapRow = Pick<CompanyRow, 'key' | 'name' | 'href' | 'sector' | 'value' | 'change'> & { without: Pick<CompanyRow['without'], 'change'> }
+export type MapRow = Pick<CompanyRow, 'key' | 'name' | 'href' | 'sector' | 'value' | 'change' | 'late'> & { without: Pick<CompanyRow['without'], 'change'> }
 export type CompanyPage<Row = CompanyRow> = {
   /** Of the copy that it comes from: pages of two copies are of two lists. Null where nobody says. */
   version: string | null
@@ -149,7 +151,7 @@ export function listWords({ all: whole, without, unknown }: Pick<CompanyPage, 'a
 }
 
 /** The companies with what the overview draws of them: the rest of a row is the list's. */
-export const overviewOf = (came: CountryCompanies): CountryCompanies<MapRow> => ({ ...came, list: { ...came.list, rows: came.list.rows.map(({ key, name, href, sector, value, change, without }) => ({ key, name, href, sector, value, change, without: without.change ? { change: without.change } : {} })) } })
+export const overviewOf = (came: CountryCompanies): CountryCompanies<MapRow> => ({ ...came, list: { ...came.list, rows: came.list.rows.map(({ key, name, href, sector, value, change, late, without }) => ({ key, name, href, sector, value, change, ...(late ? { late } : {}), without: without.change ? { change: without.change } : {} })) } })
 
 /** How many of the smallest sectors a drawing may gather, where their names have no room. */
 const GATHERED = [2, 3, 4, 5]
@@ -165,12 +167,12 @@ export function countryMap({ value: { value: whole }, sectors, list }: CountryCo
   if (whole === null) return null
   const industries = sectors.flatMap(({ name, of, share }): MapIndustry[] => {
     if (share === null) return []
-    const companies = list.rows.flatMap((row) => (row.sector === name && row.value !== null ? [{ key: row.key, name: row.name, ...(row.href ? { href: row.href } : {}), weight: (row.value / whole) * 100, ...(row.change === null ? { why: ROW_REASON[row.without.change ?? 'unavailable'] } : { change: { value: row.change, unit: 'percent', period: 'in 12 months', tone: 'price' } as const }) }] : []))
+    const companies = list.rows.flatMap((row) => (row.sector === name && row.value !== null ? [{ key: row.key, name: row.name, ...(row.href ? { href: row.href } : {}), weight: (row.value / whole) * 100, ...(row.change === null ? { why: ROW_REASON[row.without.change ?? 'unavailable'] } : { change: { value: row.change, unit: 'percent', period: 'in 12 months', ...(row.late ? { late: row.late } : {}), tone: 'price' } as const }) }] : []))
     const count = of - companies.length, weight = Math.max(LEAST, share - companies.reduce((sum, company) => sum + company.weight, 0))
     return [{ key: name ?? NO_SECTOR, name: name ?? NO_SECTOR, ...(name ? {} : { none: true as const }), weight: share, companies, ...(count > 0 ? { others: { count, weight } } : {}) }]
   })
   const groups = industries.map(({ key, name, weight, companies, others }): TreemapGroup => ({
-    key, name, weight, members: [...companies.map((company) => ({ key: company.key, name: company.name, href: company.href, code: company.key, weight: company.weight, change: company.change?.value, why: company.why })), ...(others ? [{ key: `others-${key}`, name: 'Others', kind: 'rest' as const, count: others.count, weight: others.weight }] : [])],
+    key, name, weight, members: [...companies.map((company) => ({ key: company.key, name: company.name, href: company.href, code: company.key, weight: company.weight, change: company.change?.value, ...(company.change?.late ? { late: company.change.late } : {}), why: company.why })), ...(others ? [{ key: `others-${key}`, name: 'Others', kind: 'rest' as const, count: others.count, weight: others.weight }] : [])],
   }))
   const smaller = GATHERED.filter((count) => count < groups.length).map((count): TreemapGroup => {
     const few = groups.slice(-count)

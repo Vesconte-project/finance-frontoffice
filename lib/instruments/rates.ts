@@ -46,6 +46,7 @@ export type YieldStudy = Study & {
 export type TermInterest = { key: string; label: string; name: string; value: number | null }
 /** The curve today and on the days it is compared with. */
 export type InterestByTerm = { currency: string; items: readonly TermInterest[] }
+export type LateTerms = Readonly<Record<'day' | 'week' | 'month' | 'year', string | null>>
 export type CurveNow = {
   kinds: readonly { key: 'nominal' | 'real'; label: string; terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[] }[]
   pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { week: number | null; month: number | null })[]
@@ -54,6 +55,8 @@ export type CurveNow = {
   /** Null where the backend has none of them. */
   implied: Answer<ImpliedRates | null>
   rows: readonly TermRow[]
+  /** "since Apr 12, 2001", for each of those changes that does not start when its period does. */
+  late: LateTerms
   /** The rise in yields that takes the interest of so many years, and the price after a rise. Null where the source's yields do not allow the arithmetic. */
   cushion: ByChoice<readonly BondRisk[]> | null
   fall: ByChoice<readonly BondRisk[]> | null
@@ -98,7 +101,7 @@ export type BankStudy = Study & {
 
 /** Every bank's moves, month by month. */
 export type BankMoves = { months: readonly HeatColumn[]; banks: readonly HeatRow[]; sources: IndicatorSources }
-export type BankRate = { key: string; name: string; href: string; rate: number; /** Points, over a year. Null where the source is late. */ year: number | null; /** The day of the rate, where it is not of the last days. */ of: InstrumentDate | null }
+export type BankRate = { key: string; name: string; href: string; rate: number; /** Points, over a year. Null where the source is late. */ year: number | null; /** "since Apr 12, 2001", where that is not a year. */ late: string | null; /** The day of the rate, where it is not of the last days. */ of: InstrumentDate | null }
 export type BankRates = { rows: readonly BankRate[]; sources: IndicatorSources }
 
 const LAST_OF = (dates: readonly string[]) => dates[dates.length - 1]

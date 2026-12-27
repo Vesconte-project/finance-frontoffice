@@ -23,6 +23,8 @@ export type TreemapMember = Part & {
   weight: number
   /** Return over the chart's period, in percent; null when there is none. The rest has its own: all of it together. */
   change?: number | null
+  /** "since Apr 12, 2001", where that is not over the chart's period. */
+  late?: string
   /** Why there is none, in the few words of an empty place. "Not known" without it. */
   why?: string
   /** How many the rest gathers. */

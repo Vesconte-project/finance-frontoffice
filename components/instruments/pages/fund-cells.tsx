@@ -2,6 +2,7 @@
 
 import type { FundFigure } from '@/components/instruments/FundRows'
 import MiniLine from '@/components/instruments/MiniLine'
+import Since from '@/components/instruments/Since'
 import MissingValue from '@/components/ui/MissingValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { SIZE_UNREAD, whyNoMoney, type HeldFund } from '@/lib/instruments/held-funds'
@@ -28,5 +29,5 @@ export const sizeFigure = ({ dated = false, width }: { dated?: boolean; width?: 
 export const yearFigure = (domain: readonly [number, number] | undefined): FundFigure<HeldFund> => ({ label: '1 year, with payouts', width: '9.5rem', cell: ({ change, line, without, name }) => {
   if (!change) return <MissingValue subject={`1 year of ${name}`} reason="Not known" detail={without.change ? whyNoMoney(without.change) : 'Its prices do not cover the whole year.'} />
   const written = formatInstrumentChange(change)
-  return <span className={styles.year}>{line ? <MiniLine values={line} domain={domain} /> : null}<strong data-tone={changeTone(written, change.tone)}>{written}</strong></span>
+  return <span className={styles.year}>{line ? <MiniLine values={line} domain={domain} /> : null}<strong data-tone={changeTone(written, change.tone)}>{written}<Since late={change.late} /></strong></span>
 } })
