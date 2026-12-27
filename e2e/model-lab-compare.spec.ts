@@ -303,3 +303,31 @@ test('a year with no figure says why', async ({ page }) => {
   const first = page.locator('[data-gap-years] [data-gap-year]').first()
   await expect(first.locator('[data-missing-value]')).toHaveAttribute('data-reason', 'Not calculated')
 })
+
+/** The compared pair with one run from before the inputs changed (`tables`), or with other families chosen (`families`). */
+async function withInputs(page: Page, inputs: 'tables' | 'families') {
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`thesis=full;inputs=${inputs}`), url: BASE }])
+  await runOf(page, WINNERS)
+  await page.locator('[data-compare-entry]').click()
+  await page.locator('[data-run-picker] [data-picker-run]').filter({ hasNotText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).first().click()
+  await streamed(page)
+  return page.locator('[data-config-diff] tbody tr').filter({ has: page.getByRole('rowheader', { name: 'Inputs', exact: true }) })
+}
+
+test('two runs with other inputs say so in plain words, one input to a line, and fit every width', async ({ page }) => {
+  const row = await withInputs(page, 'tables')
+  const sides = row.locator('[data-changed-inputs]')
+  await expect(sides).toHaveCount(2)
+  await expect(sides.nth(0).getByRole('listitem')).toHaveText(['Slope of the 200-day average, in price units', 'Shares traded a day, 20-day average'])
+  await expect(sides.nth(1).getByRole('listitem')).toHaveText(['Slope of the 200-day average, as a share of its level', 'Rank by money traded against other stocks, 20-day average'])
+  // The longest row the backend can name: one side alone took two families more.
+  const long = await withInputs(page, 'families')
+  await expect(long.getByRole('cell').first()).toHaveText('No other inputs')
+  await expect(long.getByRole('listitem')).toHaveCount(6)
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0)
+    const cut = await page.locator('[data-config-diff] :is(th, td)').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent))
+    expect(cut, `${width}px`).toEqual([])
+  }
+})

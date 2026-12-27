@@ -4,6 +4,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import BlockFrame from '@/components/model-lab/frame/BlockFrame'
 import LabTabs from '@/components/model-lab/frame/LabTabs'
 import Problem from '@/components/model-lab/Problem'
+import { ColumnName } from '@/components/model-lab/ui'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
@@ -75,7 +76,7 @@ export function FactStrip({ feature, stat, stats, rank, use }: { feature: Featur
       />
       <Fact
         label="Look-alikes"
-        value={stat ? (stat.lookAlike.kind === 'leads' ? `Leads ${stat.lookAlike.size}` : `With ${stat.lookAlike.leader}`) : <BeingBuiltCell subject="Look-alikes" height={26} />}
+        value={stat ? (stat.lookAlike.kind === 'leads' ? `Leads ${stat.lookAlike.size}` : <>With <ColumnName id={stat.lookAlike.leader} /></>) : <BeingBuiltCell subject="Look-alikes" height={26} />}
         sub={stat && stats ? `Group ${String(stat.lookAlike.group).padStart(2, '0')} of ${stats.lookAlike.groups} · cut ${stats.lookAlike.cut.toFixed(2)}` : null}
       />
       <Fact

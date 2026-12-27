@@ -1,7 +1,7 @@
 /*
- * finance-backend BE-40 (ENG-353): the capabilities `features.catalogue` and
- * `features.catalogue_sources` exactly as `build()` serves them (151 active definitions, each with
- * its `source` and `in_runs`). Copied byte for byte from the backend unit's real output; the
+ * finance-backend BE-40 (ENG-353), at commit 3c00e56: the capabilities `features.catalogue` and
+ * `features.catalogue_sources` exactly as `build()` serves them (every active definition, each with
+ * its `source` and `in_runs`). Copied from the backend's export, as `capabilities-v1.ts` is; the
  * frontoffice fixture swaps it into the v1 payload when the preview state says `catalogue=on`, so
  * the same parser reads it. Off (the fixture default) the payload has `catalogue: null` and no
  * `catalogue_sources`, the shape of an older backend. The served export (`capabilities-v1.ts`)
@@ -105,9 +105,9 @@ export const BE40_CATALOGUE = [
    "reason": null,
    "state": "available"
   },
-  "description": "20-day rolling linear-regression slope of SMA 200; raw slope is stored rather than the monolith's normalized ratio.",
+  "description": "Slope of SMA 200 over 20 sessions as a share of SMA 200: slope_sma_200_20 / sma_200 of the same day. Unit: ratio per session (0.001 is 0.1% of the average per session). Calculated when the matrix is exported, not stored. Null when either column is null.",
   "group": "Momentum",
-  "id": "slope_sma_200_20",
+  "id": "slope_sma_200_20_pct",
   "in_runs": true,
   "lookback_days": 220,
   "minimum_lag_days": 1,
@@ -210,10 +210,25 @@ export const BE40_CATALOGUE = [
    "reason": null,
    "state": "available"
   },
-  "description": "20-day average daily volume with half-window warmup availability, matching the original Finance builder.",
+  "description": "Percentile rank, across the research population of the day, of the mean raw close x volume of the last 20 stored sessions (at least 10 usable), in US dollars at the newest rate dated at or before the day minus 10 business days. Unit: percentile, above 0 and up to 1; 1 is the most traded. Null outside the population, with too few usable sessions, or without a currency or rate. A rate its provider revises changes the ranks when the day is next ranked.",
   "group": "Liquidity",
-  "id": "adv_20",
+  "id": "cs_rank_traded_value_20",
   "in_runs": true,
+  "lookback_days": 20,
+  "minimum_lag_days": 1,
+  "source": "cross_sectional",
+  "table": "feature_store.cross_sectional_features_daily"
+ },
+ {
+  "asof_timing": "close_t",
+  "availability": {
+   "reason": "Runs pool stocks, and this measure is a share count, so it is not comparable across them.",
+   "state": "not_yet"
+  },
+  "description": "20-day average daily volume with half-window warmup availability, matching the original Finance builder.",
+  "group": "outside",
+  "id": "adv_20",
+  "in_runs": false,
   "lookback_days": 20,
   "minimum_lag_days": 1,
   "source": "technical",
@@ -1510,36 +1525,6 @@ export const BE40_CATALOGUE = [
   "table": "feature_store.macro_features_daily"
  },
  {
-  "asof_timing": "close_t",
-  "availability": {
-   "reason": "No family a run can choose takes this measure yet.",
-   "state": "not_yet"
-  },
-  "description": "Metric-layer alias for daily_return.",
-  "group": "outside",
-  "id": "metric_daily_return",
-  "in_runs": false,
-  "lookback_days": 1,
-  "minimum_lag_days": 0,
-  "source": "return_metric",
-  "table": "metric_store.return_metrics_daily"
- },
- {
-  "asof_timing": "close_t",
-  "availability": {
-   "reason": "No family a run can choose takes this measure yet.",
-   "state": "not_yet"
-  },
-  "description": "Metric-layer alias for log_return.",
-  "group": "outside",
-  "id": "metric_log_return",
-  "in_runs": false,
-  "lookback_days": 1,
-  "minimum_lag_days": 0,
-  "source": "return_metric",
-  "table": "metric_store.return_metrics_daily"
- },
- {
   "asof_timing": "macro_asof_t",
   "availability": {
    "reason": "No family a run can choose takes this measure yet.",
@@ -1660,19 +1645,19 @@ export const BE40_CATALOGUE = [
   "table": "feature_store.contextual_features_daily"
  },
  {
-  "asof_timing": "static",
+  "asof_timing": "close_t",
   "availability": {
-   "reason": "No family a run can choose takes this measure yet.",
+   "reason": "Runs pool stocks, and this measure is in price units, so it is not comparable across them.",
    "state": "not_yet"
   },
-  "description": "Static raw vendor sector from market_quotes.sector; null for ETFs and indices.",
+  "description": "20-day rolling linear-regression slope of SMA 200, as it is stored. Unit: price per session, in the currency of the listing; slope_sma_200_20_pct is the same slope as a share of SMA 200.",
   "group": "outside",
-  "id": "sector",
+  "id": "slope_sma_200_20",
   "in_runs": false,
-  "lookback_days": null,
-  "minimum_lag_days": 0,
-  "source": "entity_attribute",
-  "table": "feature_store.instrument"
+  "lookback_days": 220,
+  "minimum_lag_days": 1,
+  "source": "technical",
+  "table": "feature_store.technical_features_daily"
  },
  {
   "asof_timing": "close_t",
@@ -1763,36 +1748,6 @@ export const BE40_CATALOGUE = [
   "minimum_lag_days": 1,
   "source": "technical",
   "table": "feature_store.technical_features_daily"
- },
- {
-  "asof_timing": "close_t",
-  "availability": {
-   "reason": "No family a run can choose takes this measure yet.",
-   "state": "not_yet"
-  },
-  "description": "20-day compounded trailing return metric.",
-  "group": "outside",
-  "id": "trailing_return_20d",
-  "in_runs": false,
-  "lookback_days": 20,
-  "minimum_lag_days": 0,
-  "source": "return_metric",
-  "table": "metric_store.return_metrics_daily"
- },
- {
-  "asof_timing": "close_t",
-  "availability": {
-   "reason": "No family a run can choose takes this measure yet.",
-   "state": "not_yet"
-  },
-  "description": "5-day compounded trailing return metric.",
-  "group": "outside",
-  "id": "trailing_return_5d",
-  "in_runs": false,
-  "lookback_days": 5,
-  "minimum_lag_days": 0,
-  "source": "return_metric",
-  "table": "metric_store.return_metrics_daily"
  },
  {
   "asof_timing": "macro_asof_t",
@@ -2283,24 +2238,14 @@ export const BE40_CATALOGUE_SOURCES = [
   "in_runs": 0
  },
  {
-  "definitions": 45,
+  "definitions": 46,
   "id": "technical",
-  "in_runs": 14
+  "in_runs": 13
  },
  {
-  "definitions": 10,
+  "definitions": 11,
   "id": "cross_sectional",
-  "in_runs": 0
- },
- {
-  "definitions": 4,
-  "id": "return_metric",
-  "in_runs": 0
- },
- {
-  "definitions": 3,
-  "id": "entity_attribute",
-  "in_runs": 0
+  "in_runs": 1
  },
  {
   "definitions": 2,
@@ -2310,6 +2255,11 @@ export const BE40_CATALOGUE_SOURCES = [
  {
   "definitions": 2,
   "id": "contextual",
+  "in_runs": 0
+ },
+ {
+  "definitions": 2,
+  "id": "entity_attribute",
   "in_runs": 0
  }
 ] as const

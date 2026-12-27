@@ -3,6 +3,7 @@ import type { PredictionFold, PredictionImportanceRange, PredictionReliability }
 import MissingValue from '@/components/ui/MissingValue'
 import { formatDayRange } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { inputName, inputWords } from '@/lib/model-lab/input-words'
 import { reliabilityCounts } from '@/lib/model-lab/results-view'
 import { periodLeftOut, periodNotScored } from '@/lib/model-lab/test-periods'
 import { cn } from '@/lib/utils'
@@ -237,8 +238,8 @@ export function Drivers({ rows, folds, limit }: { rows: readonly PredictionImpor
       <ul className="space-y-2">
         {shown.map((r) => (
           <li key={r.feature} data-driver={r.feature} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_5.5rem] items-center gap-x-4">
-            <span className="truncate font-mono text-caption text-content-primary" title={r.feature}>{r.feature}</span>
-            <span className="relative block h-3 border-b border-[var(--line-strong)]" role="img" aria-label={`${r.feature}: median ${n3(r.median)}, from ${n3(r.min)} to ${n3(r.max)} across ${r.foldsReported} folds`}>
+            <span className={cn('text-caption text-content-primary', !inputWords(r.feature) && 'break-all font-mono')} title={r.feature}>{inputName(r.feature)}</span>
+            <span className="relative block h-3 border-b border-[var(--line-strong)]" role="img" aria-label={`${inputName(r.feature)}: median ${n3(r.median)}, from ${n3(r.min)} to ${n3(r.max)} across ${r.foldsReported} folds`}>
               <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text-muted)]" style={{ left: at(r.min), width: `${((r.max - r.min) / top) * 100}%` }} />
               <i aria-hidden="true" className="absolute top-1/2 block h-3 w-px -translate-y-1/2 bg-[var(--text-muted)]" style={{ left: at(r.min) }} />
               <i aria-hidden="true" className="absolute top-1/2 block h-3 w-px -translate-y-1/2 bg-[var(--text-muted)]" style={{ left: at(r.max) }} />
@@ -268,16 +269,16 @@ export function DriverTable({ rows }: { rows: readonly PredictionImportanceRange
     <div className="overflow-x-auto" data-driver-table="">
       <table className="w-full min-w-[28rem] text-left text-caption">
         <thead className="text-content-muted">
-          <tr><th className="py-1 font-normal">Input</th><th className="text-right font-normal">Median</th><th className="text-right font-normal">Lowest</th><th className="text-right font-normal">Highest</th><th className="text-right font-normal">Folds</th></tr>
+          <tr><th className="py-1 font-normal">Input</th><th className="pl-3 text-right font-normal">Median</th><th className="pl-3 text-right font-normal">Lowest</th><th className="pl-3 text-right font-normal">Highest</th><th className="pl-3 text-right font-normal">Folds</th></tr>
         </thead>
         <tbody className="font-mono tabular-nums text-content-primary">
           {rows.map((r) => (
             <tr key={r.feature} className="border-t border-[var(--line)]">
-              <td className="py-1">{r.feature}</td>
-              <td className="text-right">{n3(r.median)}</td>
-              <td className="text-right">{n3(r.min)}</td>
-              <td className="text-right">{n3(r.max)}</td>
-              <td className="text-right">{r.foldsReported}</td>
+              <td className="py-1">{r.feature}{inputWords(r.feature) ? <span className="block max-w-[13rem] font-sans text-content-muted sm:max-w-none">{inputWords(r.feature)}</span> : null}</td>
+              <td className="pl-3 text-right">{n3(r.median)}</td>
+              <td className="pl-3 text-right">{n3(r.min)}</td>
+              <td className="pl-3 text-right">{n3(r.max)}</td>
+              <td className="pl-3 text-right">{r.foldsReported}</td>
             </tr>
           ))}
         </tbody>

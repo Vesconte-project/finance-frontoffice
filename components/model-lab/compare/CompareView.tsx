@@ -3,6 +3,7 @@ import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
 import { type JobGuard, FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { changedInputs, inputName } from '@/lib/model-lab/input-words'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -354,6 +355,17 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
 
 /* ---------- 4. settings that differ ---------- */
 
+/** A side's value as served; the inputs only that run has, one to a line in plain words. */
+function DiffValue({ row, value }: { row: ConfigDifference; value: string }) {
+  const inputs = changedInputs(row.key, value)
+  if (!inputs) return value
+  return (
+    <ul className="space-y-1.5" data-changed-inputs="">
+      {inputs.map((id) => <li key={id} data-input={id}>{inputName(id)}</li>)}
+    </ul>
+  )
+}
+
 export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[] | null; reason: string | undefined }) {
   return (
     <Section title="What changed" aside={rows ? `${rows.length}` : null}>
@@ -366,7 +378,7 @@ export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[]
         <table className="w-full table-fixed text-left" data-config-diff="">
           <thead>
             <tr className="text-caption text-content-muted">
-              <th scope="col" className="w-[40%] pb-2 font-normal">Setting</th>
+              <th scope="col" className="w-[28%] pb-2 font-normal sm:w-[40%]">Setting</th>
               <th scope="col" className="pb-2 font-normal"><span className="font-mono">A</span></th>
               <th scope="col" className="pb-2 font-normal"><span className="font-mono">B</span></th>
             </tr>
@@ -377,7 +389,7 @@ export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[]
                 <th scope="row" className="py-2 pr-3 text-body-sm font-normal text-content-primary">{row.label}</th>
                 {[row.a, row.b].map((value, i) => (
                   <td key={i} className="break-words py-2 pr-3 text-body-sm text-content-primary">
-                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} /> : value}
+                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} /> : <DiffValue row={row} value={value} />}
                   </td>
                 ))}
               </tr>

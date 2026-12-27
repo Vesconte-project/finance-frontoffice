@@ -1,4 +1,5 @@
 import type { BenchmarkRole, CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
+import { inputWords } from './input-words'
 import { REPORT_BLOCKS } from './run-report'
 import { MISSING_REASON } from '../missing-value'
 
@@ -154,13 +155,13 @@ export type SelectedFeature = Readonly<{
   id: string
   /** The family the column comes from; null for the base columns every run reads ("Always in"). */
   family: string | null
-  /** The served description when the catalogue is served; null otherwise (the cell is Being built). */
+  /** What it measures in plain words, or the served description for an input without them, once the catalogue is served; null otherwise (the cell is Being built). */
   measures: string | null
 }>
 
-/** Composer4 "Selected features": the base columns, then each chosen family's served columns, with the catalogue's description when served. */
+/** Composer4 "Selected features": the base columns, then each chosen family's served columns, with what each measures once the catalogue is served. */
 export function selectedFeatures(baseColumns: readonly string[], families: readonly FeatureFamily[], chosen: readonly string[], catalogue: readonly FeatureEntry[] | null): readonly SelectedFeature[] {
-  const described = new Map((catalogue ?? []).map((e) => [e.id, e.description] as const))
+  const described = new Map((catalogue ?? []).map((e) => [e.id, e.description === null ? null : inputWords(e.id) ?? e.description] as const))
   const rows: SelectedFeature[] = baseColumns.map((id) => ({ id, family: null, measures: described.get(id) ?? null }))
   for (const family of families) {
     if (!chosen.includes(family.id)) continue

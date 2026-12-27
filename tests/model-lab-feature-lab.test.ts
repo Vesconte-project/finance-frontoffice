@@ -13,6 +13,7 @@ import {
   ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
   pickedSets, sourceWord, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
+import { changedInputs, inputName, inputWords } from '../lib/model-lab/input-words'
 import { evidenceTarget, groupLink, groupModels, groupRows, groupTable, linkText, marketSeries, parseGroupQuery, samePublication } from '../lib/model-lab/feature-catalogue'
 import {
   EVIDENCE_SCHEMA_VERSION, FEATURE_EVIDENCE_ROUTE, MAP_SCHEMA_VERSION, featureEvidencePath, featureMapPath, parseEvidenceResponse, parseFeatureEvidence, parseFeatureMap, parseMapResponse, readFeatureEvidence, readFeatureMap,
@@ -27,7 +28,7 @@ import { readRepoFile } from './copy-scan'
 
 /*
  * The Feature Lab (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) over BE-40:
- * the capabilities catalogue (`features.catalogue`, 151 entries with `source` and `in_runs`,
+ * the capabilities catalogue (`features.catalogue`, each entry with `source` and `in_runs`,
  * plus `catalogue_sources`) and "Used by" (`GET /v1/model-lab/features/used-by`). The payloads below are the
  * backend's own (BE-40 report, finance-backend example bodies), snake_case as served.
  * Statistics have no platform route: production draws them "Being built".
@@ -36,6 +37,8 @@ import { readRepoFile } from './copy-scan'
 beforeEach(() => resetFixtureWorld())
 
 type Json = Record<string, unknown>
+/** The active definitions of the feature store at the commit the backend's export names. */
+const DEFINITIONS = 148
 const v1 = () => parseCapabilities(structuredClone(CAPABILITIES_V1))
 /** `GET /capabilities` from an older backend: `catalogue: null`, no `catalogue_sources`. */
 const off = () => {
@@ -80,7 +83,7 @@ function backend(routes: Record<string, [number, unknown]>) {
 
 test('the served export carries the catalogue: the same payload as the BE-40 body', () => {
   assert.deepEqual(v1(), catalogueOn())
-  assert.equal(v1().features.catalogue?.length, 151)
+  assert.equal(v1().features.catalogue?.length, DEFINITIONS)
 })
 
 test('no catalogue (an older backend): the families’ columns, 14 in runs, no definition invented', () => {
@@ -97,22 +100,73 @@ test('no catalogue (an older backend): the families’ columns, 14 in runs, no d
   assert.equal(value.availability.state, 'needs_data')
 })
 
-test('catalogue on: the served count is 151, never the board’s 140, each with its source and in_runs', () => {
+/** `features` as finance-backend served it before ENG-623 (commit 2266795), with the definitions of the runnable columns alone. */
+const before = () => {
+  const body = structuredClone(CAPABILITIES_V1) as Json
+  body.features = JSON.parse(readRepoFile('tests/fixtures/model-lab-features-table-1.json'))
+  return parseCapabilities(body)
+}
+
+test('the inputs that mean another thing for each stock left new runs; an older backend that still serves them reads the same way', () => {
+  const inRuns = (caps: ReturnType<typeof v1>) => catalogueView(caps).groups.flatMap((g) => g.features).filter((f) => f.inRuns).map((f) => f.id)
+  const now = inRuns(v1())
+  const then = inRuns(before())
+  assert.deepEqual(then.filter((id) => !now.includes(id)), ['slope_sma_200_20', 'adv_20'])
+  assert.deepEqual(now.filter((id) => !then.includes(id)), ['slope_sma_200_20_pct', 'cs_rank_traded_value_20'])
+  assert.deepEqual(vesconteSets(catalogueView(before())).map((g) => g.features.length), vesconteSets(catalogueView(v1())).map((g) => g.features.length))
+  // They stay in the catalogue, outside the families, with the unit as the reason.
+  for (const id of ['slope_sma_200_20', 'adv_20']) {
+    const row = findFeature(catalogueView(v1()), id)!
+    assert.deepEqual([row.family, row.inRuns, row.availability.state], [null, false, 'not_yet'], id)
+    assert.match(row.availability.reason ?? '', /not comparable across them/)
+  }
+})
+
+test('each input names its own table: a family with columns in two tables has none', () => {
+  const table = (caps: ReturnType<typeof v1>, id: string) => findFeature(catalogueView(caps), id)?.entry?.table
+  const family = (caps: ReturnType<typeof v1>) => caps.features.families.find((f) => f.id === 'Liquidity')?.table
+  assert.equal(family(v1()), null)
+  assert.equal(family(before()), 'feature_store.technical_features_daily')
+  assert.equal(table(v1(), 'relative_volume_20'), 'feature_store.technical_features_daily')
+  assert.equal(table(v1(), 'cs_rank_traded_value_20'), 'feature_store.cross_sectional_features_daily')
+  assert.equal(table(before(), 'adv_20'), 'feature_store.technical_features_daily')
+})
+
+test('every input a run takes, today or before, has plain words; no two share them; any other keeps its name', () => {
+  const ids = new Set([...v1().features.runnableColumns, ...before().features.runnableColumns])
+  assert.equal(ids.size, 16)
+  for (const id of ids) assert.ok(inputWords(id), id)
+  assert.equal(new Set([...ids].map(inputWords)).size, ids.size)
+  for (const id of ids) assert.ok(inputWords(id)!.split(' ').length <= 11 && !inputWords(id)!.includes('_'), id)
+  assert.equal(inputWords('vix'), null)
+  assert.equal(inputWords('constructor'), null)
+  assert.equal(inputName('vix'), 'vix')
+})
+
+test('the inputs row of a comparison is a list of column names; its other text, and every other row, stay as served', () => {
+  assert.deepEqual(changedInputs('inputs', 'slope_sma_200_20, adv_20'), ['slope_sma_200_20', 'adv_20'])
+  assert.deepEqual(changedInputs('inputs', 'ret_5d'), ['ret_5d'])
+  assert.equal(changedInputs('inputs', 'No other inputs'), null)
+  assert.equal(changedInputs('inputs', null), null)
+  assert.equal(changedInputs('assets', 'AAPL, MSFT'), null)
+})
+
+test('catalogue on: the count is the served one, never the board’s 140, each with its source and in_runs', () => {
   const caps = catalogueOn()
-  assert.equal(caps.features.catalogue?.length, 151)
-  assert.equal(BE40_CATALOGUE.length, 151)
+  assert.equal(caps.features.catalogue?.length, DEFINITIONS)
+  assert.equal(BE40_CATALOGUE.length, DEFINITIONS)
   const view = catalogueView(caps)
   assert.equal(view.definitionsServed, true)
   const rows = view.groups.flatMap((g) => g.features)
-  assert.equal(rows.length, 151)
-  assert.equal(new Set(rows.map((r) => r.id)).size, 151)
+  assert.equal(rows.length, DEFINITIONS)
+  assert.equal(new Set(rows.map((r) => r.id)).size, DEFINITIONS)
   // `in_runs` as served: the runnable columns.
   const inRuns = caps.features.catalogue!.filter((e) => e.inRuns).map((e) => e.id).sort()
   assert.deepEqual(rows.filter((r) => r.entry?.inRuns).map((r) => r.id).sort(), inRuns)
   for (const r of rows) assert.ok(r.entry?.source, r.id)
   // Sources: as served, the counts add to the catalogue, in_runs never above definitions.
   const sources = caps.features.catalogueSources!
-  assert.equal(sources.reduce((n, s) => n + s.definitions, 0), 151)
+  assert.equal(sources.reduce((n, s) => n + s.definitions, 0), DEFINITIONS)
   for (const s of sources) assert.ok(s.inRuns <= s.definitions, s.id)
   for (const s of sources) assert.equal(rows.filter((r) => r.entry?.source === s.id).length, s.definitions, s.id)
   assert.equal(sourceWord('cross_sectional'), 'Ranks')
@@ -668,7 +722,7 @@ test('the fixture serves the catalogue off or on, Used by in each state, and sta
   const off = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).capabilities()
   assert.equal(off.features.catalogue, null)
   const on = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).capabilities()
-  assert.equal(on.features.catalogue?.length, 151)
+  assert.equal(on.features.catalogue?.length, DEFINITIONS)
   await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'not-found')
   await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'fail' }).capabilities(), upstream)
 
@@ -689,7 +743,7 @@ test('the fixture serves the catalogue off or on, Used by in each state, and sta
   assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureUse(null)), { kind: 'locked', reason: USE_LOCKED_REASON })
 
   const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureBoard({ over: null, against: null })
-  assert.equal(Object.keys(stats!.features).length, 151)
+  assert.equal(Object.keys(stats!.features).length, DEFINITIONS)
   assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureBoard({ over: null, against: null }), null)
 })
 

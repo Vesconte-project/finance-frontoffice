@@ -146,6 +146,32 @@ test('a row opens the dossier; Used by lists the kept models with their share', 
   await expect(page.getByRole('region', { name: 'Signal' }).locator('svg').first()).toBeVisible()
 })
 
+test('a dossier opens with what the input measures in plain words; its definition stays, folded on a phone', async ({ page }) => {
+  await preview(page, SERVED)
+  await page.goto('/lab/features/cs_rank_traded_value_20')
+  await expect(page.locator('[data-input-words]')).toHaveText('Rank by money traded against other stocks, 20-day average')
+  await expect(page.getByText(/^Percentile rank, across the research population/)).toBeVisible()
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    // The longest column name goes to a second line, in the title and in its tile, and is never cut.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}px`).toBeLessThanOrEqual(0)
+    const title = page.getByRole('heading', { level: 1 })
+    expect(await title.evaluate((h) => { const r = document.createRange(); r.selectNodeContents(h); return r.getBoundingClientRect().right <= window.innerWidth }), `${width}px`).toBe(true)
+    await expect(page.getByText(/^Percentile rank, across the research population/)).toBeHidden()
+  }
+  await page.getByRole('button', { name: /^Definition/ }).click()
+  await expect(page.getByText(/^Percentile rank, across the research population/)).toBeVisible()
+  // Its own table, which is not the one of the other input of its family.
+  await page.goto('/lab/features/cs_rank_traded_value_20?tab=admissibility')
+  await expect(page.getByText('feature_store.cross_sectional_features_daily')).toBeVisible()
+  await page.goto('/lab/features/relative_volume_20?tab=admissibility')
+  await expect(page.getByText('feature_store.technical_features_daily')).toBeVisible()
+  // An input with no plain words here: the served definition, as before.
+  await page.goto('/lab/features/vix')
+  await expect(page.locator('[data-dossier-facts]')).toBeVisible()
+  await expect(page.locator('[data-input-words]')).toHaveCount(0)
+})
+
 test('Used by: locked below the internal plan, Being built when off, a lower bound when a model was not read', async ({ page }) => {
   await preview(page, LOCKED)
   await page.goto('/lab/features/ret_20d')
