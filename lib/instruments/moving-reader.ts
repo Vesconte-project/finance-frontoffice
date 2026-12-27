@@ -1,6 +1,6 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
-import { count, day, each, flag, holesOf, inPeriods, maybe, monthly, number, object, oneOf, orNull, PERIOD, periodOf, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
+import { breaksOf, count, day, each, flag, holesOf, inPeriods, maybe, monthly, number, object, oneOf, orNull, PERIOD, periodOf, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, listed } from './format'
 import { companyHref, instrumentHref } from './href'
 import type { InstrumentKind } from './kinds'
@@ -86,7 +86,7 @@ function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: 
     const { points: held, of, years, usual, ...reading } = readingOf(measure, where)
     if (usual) ranged.push({ label: named.label, years })
     const last = periodOf(of, every, `${where}.place.date`)
-    return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: inPeriods(held, every, `${where}.points`), ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: holesOf(measure.holes, `${where}.holes`, every) }) }]
+    return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: inPeriods(held, every, `${where}.points`), ...breaksOf(measure, where, every), ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: holesOf(measure.holes, `${where}.holes`, every) }) }]
   })(value, 'measures').flat()
   return { measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) }
 }
@@ -105,7 +105,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: holesOf(one.holes, 'series[0].holes', counting.months ? 'month' : 'day', NOTHING_THEN[kind] ?? 'No prices') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line, ...breaksOf(one, 'series[0]', counting.months ? 'month' : 'day') }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: holesOf(one.holes, 'series[0].holes', counting.months ? 'month' : 'day', NOTHING_THEN[kind] ?? 'No prices') },
   }
 }
 

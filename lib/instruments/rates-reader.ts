@@ -2,13 +2,13 @@ import 'server-only'
 import { ready } from './answer'
 import type { BondRisk, ImpliedDay, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
-import { apart, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, PERIOD, periodGaps, periodOf, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
+import { apart, breaksOf, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, PERIOD, periodGaps, periodOf, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
 import { DIVIDENDS } from './markets'
 import type { BankMoves, BankRates, BankStudy, CurveHistory, CurveNow, Turn, WorldShares, YieldStudy } from './rates'
 import type { StudyMeasure } from './study'
-import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
+import type { InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
 /**
  * The one file that knows how the backend speaks of government bonds and central banks: `/study` for one line over
@@ -87,7 +87,7 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
   if (lines.length > 1) refuse('series')
   const [one] = lines, said = object(raw.value, 'value'), key = words(one.key, 'series[0].key')
   oneOf('percent')(object(raw.unit, 'unit').kind, 'unit.kind')
-  const series = { key, label: line ? 'Yield' : 'Rate', points: points(one.points, 'series[0].points'), ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }
+  const series = { key, label: line ? 'Yield' : 'Rate', points: points(one.points, 'series[0].points'), ...breaksOf(one, 'series[0]'), ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }
   const ranges = each((item, where): SeriesRange => {
     const range = object(item, where), name = words(range.key, `${where}.key`)
     const period = (from: InstrumentDate) => (Object.hasOwn(PERIOD, name) ? PERIOD[name as keyof typeof PERIOD] : `since ${formatInstrumentDate(from)}`)
@@ -99,7 +99,7 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
     const measure = object(item, where), name = words(measure.key, `${where}.key`), every = rhythmOf(measure, name, where, 'rates')
     if (!every) { left.add(name); return [] }
     const { points: held, place, usual, draw, of, years: over } = readingOf(measure, where)
-    return [{ key: name, raw: measure, where, points: inPeriods(held, every, `${where}.points`), gaps: every === 'day' ? holesOf(measure.holes, `${where}.holes`) : periodGaps(measure.gaps, `${where}.gaps`, every), place, usual, draw, of: periodOf(of, every, `${where}.place.date`), over }]
+    return [{ key: name, raw: measure, where, points: inPeriods(held, every, `${where}.points`), gaps: every === 'day' ? holesOf(measure.holes, `${where}.holes`) : periodGaps(measure.gaps, `${where}.gaps`, every), ...breaksOf(measure, where, every), place, usual, draw, of: periodOf(of, every, `${where}.place.date`), over }]
   })(raw.measures, 'measures').flat()
   const measures = read.flatMap(({ key: name, raw: measure, where, usual, of, over, ...reading }): StudyMeasure[] => {
     const said = wordsOf(name, measure, where, line)
@@ -123,10 +123,11 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
 const IN_A_ROW = 5
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000
 
-/** Day by day, each month the line has whole: its first day follows the last one of the month before. */
-function monthsOf(line: string, held: readonly SeriesPoint[], policy: { points: readonly SeriesPoint[] } | undefined): YieldMonth[] {
+/** Day by day, each month the line has whole: its first day follows the last one of the month before, and all of them are counted as that one is. */
+function monthsOf(line: string, { points: held, breaks = [] }: Pick<InstrumentSeries, 'points' | 'breaks'>, policy: { points: readonly SeriesPoint[] } | undefined): YieldMonth[] {
   const from = held.reduce((found, point, index) => (index > 0 && daysBetween(held[index - 1].date, point.date) > IN_A_ROW ? index : found), 0), whole = held.slice(from)
-  const months = [...new Set(whole.slice(1).map((point) => point.date.slice(0, 7)))].filter((key) => whole[0].date.slice(0, 7) < key)
+  const alike = (key: string) => { const first = whole.findIndex((point) => point.date.startsWith(key)), before = whole[first - 1].date; return !breaks.some((date) => date > before && date.slice(0, 7) <= key) }
+  const months = [...new Set(whole.slice(1).map((point) => point.date.slice(0, 7)))].filter((key) => whole[0].date.slice(0, 7) < key && alike(key))
   const moves = (policy?.points ?? []).filter((point, index, all) => index > 0 && point.value !== all[index - 1].value)
   return months.map((key) => {
     const first = whole.findIndex((point) => point.date.startsWith(key)), days = whole.filter((point) => point.date.startsWith(key)), before = whole[first - 1].value
@@ -149,8 +150,8 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
     name, line: opening(whoseOf(raw.title, 'title')), twice: bondsOf(raw.title, 'title').counted === TWICE_A_YEAR, value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
     lines: each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines'),
     days: { last: now, before: orNull((sent, where) => day(object(sent, where).from, `${where}.from`))(raw.change, 'change'), ranges: Object.fromEntries(view.ranges.map(({ key, from }) => [key, from])) },
-    gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, against: bondsOf(over.raw.title, `${over.where}.title`).of, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
-    months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, study.named(YIELD_FIGURES)),
+    gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points, ...(over.breaks ? { breaks: over.breaks } : {}) }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, against: bondsOf(over.raw.title, `${over.where}.title`).of, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
+    months: monthsOf(line, view.series[0], read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, study.named(YIELD_FIGURES)),
   }
 }
 

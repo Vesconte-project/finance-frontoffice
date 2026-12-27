@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import Link from 'next/link'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import { RecountNotes } from '@/components/charts/Recounted'
 import MiniLine from '@/components/instruments/MiniLine'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
@@ -12,10 +13,16 @@ import { useAddressList } from '@/hooks/useAddressList'
 import { everyOption } from '@/lib/choice'
 import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow, type CountrySet } from '@/lib/instruments/country'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { RECOUNTED, sinceWords } from '@/lib/instruments/recounted'
 import styles from './Country.module.css'
 
 /** As many as stay readable side by side; past it no other box can be ticked. */
 const MOST = 4
+/** Where the last `count` years of a figure begin to be counted in another way, by their place. */
+const cutsOf = (row: CountryRow, { key }: CountryMeasure, years: readonly string[], count = years.length) => {
+  const shown = years.slice(0, row.history[key].length).slice(-count)
+  return (row.recounted?.[key] ?? []).map((date) => shown.indexOf(date.slice(0, 4))).filter((place) => place > 0)
+}
 const written = (value: number, measure: CountryMeasure) => (measure.signed ? formatSignedInstrumentValue(value, measure.unit) : formatInstrumentValue(value, measure.unit))
 
 /**
@@ -67,7 +74,7 @@ export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, on
         key: measure.key, label: measure.head ?? measure.short, numeric: true, value: (row) => row.values[measure.key],
         cell: (row) => <Figure row={row} measure={measure} />,
         // Ten years beside the figure, every country on one scale. An amount is a bar: one country's line would flatten all the others.
-        drawing: (row) => measure.unit.kind === 'money-compact' ? <span data-bar="" aria-hidden="true"><i style={{ width: `${((row.values[measure.key] ?? 0) / domain[1]) * 100}%` }} /></span> : <MiniLine values={row.history[measure.key].slice(-10)} domain={domain} />,
+        drawing: (row) => measure.unit.kind === 'money-compact' ? <span data-bar="" aria-hidden="true"><i style={{ width: `${((row.values[measure.key] ?? 0) / domain[1]) * 100}%` }} /></span> : <MiniLine values={row.history[measure.key].slice(-10)} domain={domain} cuts={cutsOf(row, measure, view.years, 10)} />,
       }
     }),
   ]
@@ -78,7 +85,7 @@ export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, on
         <ChoiceControl listed label="Region" options={everyOption(view.regions ?? [])} value={region} onChange={setRegion} />
       </ChoiceRow>
       <div ref={compared} className={styles.set} aria-busy={busy || undefined} tabIndex={-1}>
-        {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} onRemove={remove} /> : null}
+        {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years} onRemove={remove} /> : null}
         <SortTable ariaLabel={`Countries, ${(measures[0]?.set ?? set).toLowerCase()}`} columns={columns} rows={rows} rowKey={(row) => row.key} first={measures.some(({ key }) => key === 'value') ? 'value' : measures[0]?.key} />
       </div>
     </InstrumentPanel>
@@ -93,14 +100,15 @@ export function SetChoice({ sets = COUNTRY_SETS, set, onSet }: { sets?: readonly
 /** A figure, with its own period when it is not of its column's. */
 function Figure({ row, measure }: { row: CountryRow; measure: CountryMeasure }) {
   const value = row.values[measure.key], date = row.dates?.[measure.key]
+  const anew = row.recounted?.[measure.key]
   if (value === null) return <MissingValue reason={row.missing ?? 'Not known'} />
-  return <span data-tone={measure.signed === 'price' ? changeTone(written(value, measure), 'price') : undefined}>{written(value, measure)}{date ? <small className={styles.of}>{formatInstrumentDate(date)}</small> : null}</span>
+  return <span data-tone={measure.signed === 'price' ? changeTone(written(value, measure), 'price') : undefined}>{written(value, measure)}{date ? <small className={styles.of}>{formatInstrumentDate(date)}</small> : null}{anew ? <span className="sr-only">, {RECOUNTED} {sinceWords(anew)}</span> : null}</span>
 }
 
 /** The chosen countries, one small chart a measure and country, each measure on one scale. */
-function Compared({ rows, measures, years, onRemove }: { rows: readonly CountryRow[]; measures: readonly CountryMeasure[]; years: number; onRemove: (key: string) => void }) {
+function Compared({ rows, measures, years, onRemove }: { rows: readonly CountryRow[]; measures: readonly CountryMeasure[]; years: readonly string[]; onRemove: (key: string) => void }) {
   return (
-    <div className={styles.compare} data-count={measures.length} role="group" aria-label={`Compared, ${years} years`}>
+    <div className={styles.compare} data-count={measures.length} role="group" aria-label={`Compared, ${years.length} years`}>
       <ul className={styles.chosen} aria-label="Compared countries">
         {rows.map(({ key, name }) => <li key={key}>{name}<button type="button" data-remove={key} aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => onRemove(key)} data-analytics-id="country_compare_remove"><X size={14} aria-hidden="true" /></button></li>)}
       </ul>
@@ -113,10 +121,11 @@ function Compared({ rows, measures, years, onRemove }: { rows: readonly CountryR
             {rows.map((row) => (
               <p key={row.key}>
                 <span>{row.name}</span>
-                <MiniLine values={row.history[measure.key]} domain={domain} ariaLabel={`${row.name}, ${measure.label}, since 2000`} />
+                <MiniLine values={row.history[measure.key]} domain={domain} cuts={cutsOf(row, measure, years)} ariaLabel={`${row.name}, ${measure.label}, since 2000`} />
                 <strong><Figure row={row} measure={measure} /></strong>
               </p>
             ))}
+            <RecountNotes lines={rows.map((row) => ({ key: row.key, of: row.name, from: row.recounted?.[measure.key] ?? [] }))} />
           </section>
         )
       })}

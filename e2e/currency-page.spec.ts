@@ -60,7 +60,7 @@ test("the reader's currency changes the page through the control every page has,
   await expect(band(page).locator('time').first()).toHaveText('Dec 24, 2026')
   await band(page).getByRole('button', { name: 'Currency: USD' }).click()
   // Only the currencies of the list, and never one that only converts amounts.
-  await expect(page.getByRole('dialog').locator('[data-currency-option]')).toHaveCount(14)
+  await expect(page.getByRole('dialog').locator('[data-currency-option]')).toHaveCount(15)
   await page.getByRole('dialog').locator('[data-currency-option="JPY"]').click()
   await expect(page).toHaveURL(/\/currencies\/qa-mark\?currency=JPY$/)
   await expect(value(page)).toContainText(mark('JPY').toFixed(2))

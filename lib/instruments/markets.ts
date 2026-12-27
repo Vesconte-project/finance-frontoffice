@@ -65,7 +65,7 @@ export type ByMonth = {
   real: { index: string; to: InstrumentDate | null; without: number; changes: readonly PeriodChange[]; falls: Falls | null } | null
   sources: IndicatorSources
 }
-export type PeriodChange = { key: string; /** Null from or to a price of zero or less. */ value: number | null; /** "since Apr 12, 2001", where it does not start when the period does. */ late?: string }
+export type PeriodChange = { key: string; /** Null from or to a price of zero or less, or for the reason in `missing`. */ value: number | null; missing?: string; /** "since Apr 12, 2001", where it does not start when the period does. */ late?: string }
 /** The change of a commodity's price over each period, of the line on the page. */
 export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across'> & {
   front: boolean

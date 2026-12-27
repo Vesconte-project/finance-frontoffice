@@ -64,6 +64,8 @@ export type CurveTerm = {
   to?: number
   /** Its values are estimates or projections: the lines come to them dashed. */
   open?: boolean
+  /** Not of the same thing as those before it, in words: no line comes to it. */
+  apart?: string
 }
 
 export type CurveLine = {

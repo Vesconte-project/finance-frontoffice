@@ -8,6 +8,7 @@ import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import PanelPair from '@/components/instruments/PanelPair'
 import SourceLines from '@/components/instruments/SourceLines'
+import NoneRecounted from '@/components/instruments/NoneRecounted'
 import NextRelease from '@/components/instruments/economy/NextRelease'
 import ReleaseTable from '@/components/instruments/economy/ReleaseTable'
 import styles from '@/components/instruments/economy/Releases.module.css'
@@ -41,7 +42,8 @@ export function Overview({ tab, links, countries, waits, ...from }: From & { /**
   return (
     <InstrumentPage foot={<SourceLines answers={[study, releases, countries]} />} lead={(
       <Answered answer={study} name={name} ticker={name} page={here} limit="instrument" minHeight="30rem" around={(inside: ReactNode) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
-        {(figures) => <InstrumentHero label={figures.label} view={figures.view} level="The rate" defaultRange="10Y" />}
+        {(figures) => (figures.view ? <InstrumentHero label={figures.label} view={figures.view} level="The rate" defaultRange="10Y" />
+          : <ResearchChapter id="study" label={figures.label}><NoneRecounted subject={figures.label} recounted={figures.recounted ?? []} room="30rem" /></ResearchChapter>)}
       </Answered>
     )}>
       <Answered answer={releases} name="Releases" ticker={name} page={here} first={study} limit="instrument" minHeight="14rem">

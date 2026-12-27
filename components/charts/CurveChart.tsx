@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
+import { RecountMarks } from '@/components/charts/Recounted'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
 import DateSlider from '@/components/charts/DateSlider'
@@ -13,6 +14,7 @@ import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './CurveChart.module.css'
 
+const titleOf = ({ name, apart }: CurveTerm) => [name, apart].filter(Boolean).join(', ')
 const LOOKS: readonly MarkLook[] = ['measure', 'ink', 'quiet']
 /** A line by its name, and its day when it has one. */
 const named = ({ label, date }: CurveLine | UndatedLine) => (date === undefined ? label : `${label}, ${formatInstrumentDate(date)}`)
@@ -86,7 +88,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
   })
   const spoken = (place: number) => {
     const term = terms[place]
-    return term ? `${term.name}: ${drawn.map((line) => {
+    return term ? `${titleOf(term)}: ${drawn.map((line) => {
       const value = line.values[term.key] ?? null
       return `${named(line)}, ${value === null ? missing.toLowerCase() : formatInstrumentValue(value, unit)}`
     }).join('; ')}` : ''
@@ -152,6 +154,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                       <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{tickLabels[place]}</text>
                     </g>
                   ))}
+                  <RecountMarks at={terms.flatMap((item, place) => (item.apart && place > 0 ? [(middle(terms[place - 1]) + middle(item)) / 2] : []))} top={box.top} bottom={box.bottom} />
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {term ? <line x1={placeX} x2={placeX} y1={box.top} y2={box.bottom} className={styles.crosshair} /> : null}
                   {drawn.map((line, order) => ({ line, order })).reverse().map(({ line, order }) => {
@@ -161,7 +164,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                     })
                     const stretches = stepped
                       ? stepRuns(terms.map((item, place) => ({ from: x(item.at), to: x(endOf(item)), y: points[place]?.y ?? null }))).map((run) => ({ points: run, dashed: false }))
-                      : curveStretches(points).filter(({ across }) => !(broken && across))
+                      : curveStretches(terms.map((item, place) => ({ ...points[place], apart: Boolean(item.apart) }))).filter(({ across }) => !(broken && across))
                     return (
                       <g key={line.key} data-line={LOOKS[order]} className={styles.series}>
                         {stretches.map((stretch, place) => (
@@ -186,7 +189,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                   />
                 </svg>
                 {term ? (
-                  <Reading at={{ x: placeX, y: values[0] === null || values[0] === undefined ? height / 2 : y(values[0]) }} bounds={{ width, height }} title={term.name} rows={rowsAt(term)} />
+                  <Reading at={{ x: placeX, y: values[0] === null || values[0] === undefined ? height / 2 : y(values[0]) }} bounds={{ width, height }} title={titleOf(term)} rows={rowsAt(term)} />
                 ) : null}
               </div>
             )
@@ -203,7 +206,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
       <ChartTable
         caption={ariaLabel}
         head={[axisLabel, ...drawn.map(named)]}
-        rows={() => terms.map((term) => ({ key: term.key, cells: [term.name, ...rowsAt(term).map((row) => row.value)] }))}
+        rows={() => terms.map((term) => ({ key: term.key, cells: [titleOf(term), ...rowsAt(term).map((row) => row.value)] }))}
       />
     </div>
   )

@@ -1,4 +1,5 @@
 import { formatDayMonth, formatMonthTick, formatYearTick, parseDate } from '../format-date'
+import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint } from './view'
 
 /** The geometry a long series is drawn from: time positions, gaps, thinning and ticks. */
@@ -38,13 +39,32 @@ export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | nul
   }) ?? null
 }
 
-/** The points as unbroken runs: a gap ends one and starts the next. */
-export function runsOf(points: readonly TimedPoint[], gaps: readonly SeriesGap[]): TimedPoint[][] {
-  const breaks = gaps.map((gap) => timeOf(gap.from))
+/** The first period of another way of counting (`recounted.ts`), where it stands on the axis of its line. */
+export type Recount = { time: number; date: InstrumentDate; /** The key of its line, where there are others. */ series?: string }
+
+/** Those of a line that has something drawn before them: `drawn`, or all its points. */
+export function recountsOf({ points, breaks = [] }: Pick<InstrumentSeries, 'points' | 'breaks'>, drawn?: readonly TimedPoint[]): Recount[] {
+  const from = drawn ? drawn[0]?.time ?? Infinity : timeOf(points[0]?.at ?? points[0]?.date ?? '')
+  return breaks.map((date) => ({ date, time: timeOf(points.find((point) => point.date === date)?.at ?? date) })).filter(({ time }) => time > from)
+}
+/** The one that stands between two times: what was so at the first of them is not known to be so at the other. */
+const crossed = (recounts: readonly Recount[], from: number, to: number) => recounts.some(({ time }) => time > from && time <= to)
+/** The one since which a line has no figure yet at a time: a rate over 12 months has none until both its ends are counted alike. */
+export function recountedAt(points: readonly TimedPoint[], recounts: readonly Recount[], time: number): Recount | null {
+  const last = recounts.filter((one) => one.time <= time).at(-1)
+  return last && !points.some((point) => point.time >= last.time && point.time <= time) ? last : null
+}
+
+/** The points as unbroken runs: a gap ends one and starts the next, and so does a new way of counting. */
+export function runsOf(points: readonly TimedPoint[], gaps: readonly SeriesGap[], recounts: readonly Recount[] = [], steps = false): TimedPoint[][] {
+  const holes = gaps.map((gap) => timeOf(gap.from)), breaks = [...holes, ...recounts.map(({ time }) => time)]
   const runs: TimedPoint[][] = []
   points.forEach((point, index) => {
-    const previous = points[index - 1]
-    if (!previous || breaks.some((at) => at > previous.time && at <= point.time)) runs.push([])
+    const previous = points[index - 1], crossed = previous ? breaks.filter((at) => at > previous.time && at <= point.time) : []
+    // A figure in force is drawn to the day before another way of counting begins: there is no hole before it.
+    const eve = Math.min(...crossed) - DAY_MS
+    if (steps && crossed.length > 0 && eve > previous.time && !holes.includes(eve + DAY_MS)) runs.at(-1)!.push({ ...previous, time: eve })
+    if (!previous || crossed.length > 0) runs.push([])
     runs.at(-1)!.push(point)
   })
   return runs
@@ -53,9 +73,11 @@ export function runsOf(points: readonly TimedPoint[], gaps: readonly SeriesGap[]
 /**
  * One spacing for the whole line. Old days are often held by the week and late ones by the day:
  * drawn together, the end looks restless when nothing changed but the spacing. The spacing most
- * of the time is held at sets the line's; its last day and its two extremes always stay.
+ * of the time is held at sets the line's; its last day and its two extremes always stay. Each
+ * way of counting is a line of its own.
  */
-export function evened(points: readonly TimedPoint[]): readonly TimedPoint[] {
+export function evened(points: readonly TimedPoint[], recounts: readonly Recount[] = []): readonly TimedPoint[] {
+  if (recounts.length) return runsOf(points, [], recounts).flatMap((run) => evened(run))
   if (points.length < 3) return points
   const gaps = points.slice(1).map((point, index) => point.time - points[index].time).sort((a, b) => a - b), whole = points[points.length - 1].time - points[0].time
   let held = 0
@@ -92,7 +114,8 @@ export function thin(points: readonly TimedPoint[], columnOf: (time: number) => 
   return kept
 }
 
-export function stopsOf(series: readonly (readonly TimedPoint[])[], gaps: readonly SeriesGap[], from: number): SeriesStop[] {
+/** A new way of counting whose first period has no figure is a stop too, which says why. */
+export function stopsOf(series: readonly (readonly TimedPoint[])[], gaps: readonly SeriesGap[], from: number, recounts: readonly Recount[] = []): SeriesStop[] {
   const byTime = new Map<number, SeriesStop>()
   for (const points of series) for (const { time, date } of points) if (!byTime.has(time)) byTime.set(time, { time, date, gap: null })
   for (const gap of gaps) {
@@ -100,6 +123,7 @@ export function stopsOf(series: readonly (readonly TimedPoint[])[], gaps: readon
     // Two series can miss different dates: the stop is still a date to one of them.
     if (start >= from && !byTime.has(start)) byTime.set(start, { time: start, date: gap.from, gap })
   }
+  for (const { time, date, series: line } of recounts) if (time >= from && !byTime.has(time)) byTime.set(time, { time, date, gap: { from: date, to: date, reason: RECOUNTED_ALONE, ...(line ? { series: line } : {}) } })
   return [...byTime.values()].sort((a, b) => a.time - b.time)
 }
 
@@ -134,31 +158,32 @@ export function heightAt(runs: readonly (readonly TimedPoint[])[], time: number,
   return after.time === time ? on(after.value) : on(before.value) + ((time - before.time) / (after.time - before.time)) * (on(after.value) - on(before.value))
 }
 
-/** What a line says on a date. A figure in force (`steps`) holds until the next one, however long that is, but never past a gap; after its last point it is as old as any other, so a chart that draws it further gives the points it draws (`heldTo`). */
-export function readAt(points: readonly TimedPoint[], time: number, steps: boolean, gaps: readonly SeriesGap[] = []): TimedPoint | null {
+/** What a line says on a date. A figure in force (`steps`) holds until the next one, however long that is, but never past a gap, and no line says anything past a new way of counting; after its last point it is as old as any other, so a chart that draws it further gives the points it draws (`heldTo`). */
+export function readAt(points: readonly TimedPoint[], time: number, steps: boolean, gaps: readonly SeriesGap[] = [], recounts: readonly Recount[] = []): TimedPoint | null {
   const held = !steps || points.length === 0 || time > points[points.length - 1].time ? valueAt(points, time) : points.reduce<TimedPoint | null>((found, point) => (point.time <= time ? point : found), null)
+  if (held && crossed(recounts, held.time, time)) return null
   return steps && held && gaps.some((gap) => timeOf(gap.from) > held.time && timeOf(gap.from) <= time) ? null : held
 }
 
 /** A figure in force over a range: it opens on the one already in force that day, which can be years older. One whose last day is before the range has nothing in it. */
-export function heldFrom(points: readonly TimedPoint[], from: InstrumentDate, gaps: readonly SeriesGap[] = []): TimedPoint[] {
-  const start = timeOf(from), inside = points.filter((point) => point.time >= start), before = readAt(points, start, true, gaps)
+export function heldFrom(points: readonly TimedPoint[], from: InstrumentDate, gaps: readonly SeriesGap[] = [], recounts: readonly Recount[] = []): TimedPoint[] {
+  const start = timeOf(from), inside = points.filter((point) => point.time >= start), before = readAt(points, start, true, gaps, recounts)
   return inside.length && before && before.time < start ? [{ time: start, date: from, value: before.value }, ...inside] : inside
 }
 
-/** A figure that holds until the next list or decision, as far as the last day of a chart, or up to what nobody published. Its line and its reading are both of these points. */
-export function heldTo(points: readonly TimedPoint[], to: number, gaps: readonly SeriesGap[] = []): readonly TimedPoint[] {
-  const last = points.at(-1), end = last ? Math.min(to, ...gaps.map((gap) => timeOf(gap.from) - DAY_MS).filter((time) => time >= last.time)) : to
+/** A figure that holds until the next list or decision, as far as the last day of a chart, or up to what nobody published or what is counted in another way. Its line and its reading are both of these points. */
+export function heldTo(points: readonly TimedPoint[], to: number, gaps: readonly SeriesGap[] = [], recounts: readonly Recount[] = []): readonly TimedPoint[] {
+  const last = points.at(-1), end = last ? Math.min(to, ...[...gaps.map((gap) => timeOf(gap.from)), ...recounts.map(({ time }) => time)].map((time) => time - DAY_MS).filter((time) => time >= last.time)) : to
   return last && last.time < end ? [...points, { ...last, time: end }] : points
 }
 
 /** Past this many days a figure in force is read by the month. */
 const BY_DAY = 200
 /** The dates a figure in force can be read on: each day, or each month and every change. It has a value on all of them but its gaps. */
-export function heldStops(points: readonly TimedPoint[], gaps: readonly SeriesGap[]): SeriesStop[] {
-  const from = points[0].time, to = points[points.length - 1].time, daily = (to - from) / DAY_MS <= BY_DAY, stops = new Map(stopsOf([points], gaps, from).map((stop) => [stop.time, stop]))
+export function heldStops(points: readonly TimedPoint[], gaps: readonly SeriesGap[], recounts: readonly Recount[] = []): SeriesStop[] {
+  const from = points[0].time, to = points[points.length - 1].time, daily = (to - from) / DAY_MS <= BY_DAY, stops = new Map(stopsOf([points], gaps, from, recounts).map((stop) => [stop.time, stop]))
   const start = new Date(from), next = (step: number) => (daily ? from + step * DAY_MS : Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + step, 1))
-  for (let step = 1, time = next(step); time < to; step += 1, time = next(step)) if (!stops.has(time) && !gapAt(gaps, time)) stops.set(time, { time, date: new Date(time).toISOString().slice(0, 10), gap: null })
+  for (let step = 1, time = next(step); time < to; step += 1, time = next(step)) if (!stops.has(time) && !gapAt(gaps, time) && !recountedAt(points, recounts, time)) stops.set(time, { time, date: new Date(time).toISOString().slice(0, 10), gap: null })
   return [...stops.values()].sort((a, b) => a.time - b.time)
 }
 
@@ -211,7 +236,7 @@ export function logTicks(floor: number, ceiling: number, limit = 4): number[] {
   return [...new Set(steps.map((step) => found.reduce((best, value) => (Math.abs(placeOf(value) - step) < Math.abs(placeOf(best) - step) ? value : best))))]
 }
 
-/** The last date any of the series has. */
+/** The last date any of the series has. A line can end because it is counted in another way since. */
 export function lastTime(series: readonly InstrumentSeries[]): number {
-  return Math.max(...series.map(({ points }) => timeOf(points.at(-1)?.at ?? points.at(-1)?.date ?? '')).filter(Number.isFinite))
+  return Math.max(...series.flatMap((one) => [timeOf(one.points.at(-1)?.at ?? one.points.at(-1)?.date ?? ''), ...recountsOf(one).map(({ time }) => time)]).filter(Number.isFinite))
 }

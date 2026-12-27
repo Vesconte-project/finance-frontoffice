@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { hasNothing, ready } from '../lib/instruments/answer'
-import { goodsWords, marketNote, partNote } from '../lib/instruments/consumer-prices'
+import { goodsWords, marketNote, partNote, type ConsumerPrices, type InflationPart } from '../lib/instruments/consumer-prices'
 import { readConsumerPrices, readInflationPart } from '../lib/instruments/consumer-prices-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
@@ -15,10 +15,11 @@ const { instrumentStudyLinesFixture } = require('../../e2e/fixtures/instrument-s
 
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 type Change = (body: Json) => void
+type Reads<T> = (payload: unknown, id: string) => T | null
 const LINES = { owners: 'listed_shares', part: 'inflation_part_euro_area', shops: 'consumer_prices_euro_area' }
 const sent = (id: string, line: string): Json => structuredClone(instrumentStudyLinesFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line }))!.body)
 const reads = <T,>(kind: string, line: string, read: (payload: unknown, id: string) => T | null) => (slug: string, change: Change = () => {}): T => { const id = `${kind}:${slug}`, body = sent(id, line); change(body); return read(body, id)! }
-const held = reads('country', LINES.owners, readOwners), part = reads('commodity', LINES.part, readInflationPart), shops = reads('commodity', LINES.shops, readConsumerPrices)
+const held = reads('country', LINES.owners, readOwners), part = reads('commodity', LINES.part, readInflationPart as Reads<InflationPart>), shops = reads('commodity', LINES.shops, readConsumerPrices as Reads<ConsumerPrices>)
 const refused = <T,>(read: (slug: string, change: Change) => T, slug: string, changes: readonly Change[]) => changes.forEach((change, at) => assert.throws(() => read(slug, change), AnswerError, `change ${at}`))
 const rangeOf = (owners: Owners, key: string) => owners.ranges.find((range) => range.key === key)!
 

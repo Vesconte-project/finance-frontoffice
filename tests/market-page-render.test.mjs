@@ -619,6 +619,24 @@ test('a period that starts from a price below zero says so and has no percent', 
   assert.match(between(textOf(html), 'Change by period', 'Price by delivery month'), /5 years ?[^%]*Price below zero/)
 })
 
+test('after inflation, a figure that only the price index takes away is not said to be a price below zero', async () => {
+  // As the backend answers when the index began to be counted in another way: no change, no falls, and the price itself has both.
+  const study = (change) => { const body = sent('commodity:qa-oil/study', 'line=monthly'); change(body); return read.readMarketStudy(body, 'commodity:qa-oil', { kind: 'commodity', money: 'USD' }) }
+  const cut = (body) => { Object.assign(body.afterInflation, { falls: null, since: null }); for (const range of body.afterInflation.ranges) if (range.key !== '6M') range.changes = [] }
+  const drawn = async (change) => textOf((await draw('commodity', 'qa-oil', { study: () => onward({ state: 'ready', data: study(change) }) })).html)
+  chosen = { prices: 'real' }
+  try {
+    const text = await drawn(cut)
+    assert.match(between(text, 'Change by period', 'Price by delivery month'), /1 year ?[^%]*Not calculated/)
+    assert.match(between(text, 'Deepest falls'), /The falls after inflation are not calculated\./)
+    assert.doesNotMatch(text, /Price below zero|zero or less/)
+    // A price that was itself below zero then still says so in both.
+    const below = await drawn((body) => { cut(body); Object.assign(body, { falls: null }); for (const range of body.ranges) if (range.key === '5Y') range.changes = [] })
+    assert.match(between(below, 'Change by period', 'Price by delivery month'), /1 year ?[^%]*Not calculated 5 years ?[^%]*Price below zero/)
+    assert.match(between(below, 'Deepest falls'), /The price was zero or less in one month/)
+  } finally { chosen = {} }
+})
+
 test('positions say who, on which days, what long means, and colour no side', async () => {
   const chapter = async (kind, slug, more) => { const { html } = await draw(kind, slug, more); return html.slice(html.indexOf('data-research-chapter="positions"')).split('data-research-chapter="', 2)[0] || html.slice(html.indexOf('data-research-chapter="positions"'), html.indexOf('data-research-chapter="', html.indexOf('data-research-chapter="positions"') + 40)) }
   const oil = await chapter('commodity', 'qa-oil'), text = textOf(oil)
@@ -770,7 +788,7 @@ test('the supply of a crop fills three blocks of its tab, with one crop year on 
   assert.equal(text.match(/rop year 2026\/27, projection/g).length, 3)
   assert.match(text, /World without China/)
   assert.match(text, /China is projected to hold 59\.6% of the world’s stocks at the end of 2026\/27\./)
-  assert.match(text, /Dashed lines and hollow columns are estimates and projections\. The change is stocks at the end less stocks at the start\./)
+  assert.match(text, /The dashed ends of the lines and hollow columns are estimates and projections\. The change is stocks at the end less stocks at the start\./)
   assert.match(text, /Change in stocks In 2026\/27 ?\u2212[\d.]+ ?million tonnes/)
   assert.match(text, /Rest of the world/)
   assert.match(html, /<a [^>]*href="\/countries\/china"/)

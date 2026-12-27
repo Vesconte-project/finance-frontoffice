@@ -1,4 +1,5 @@
 import type { ColumnItem } from './charts-rows'
+import { RECOUNTED, sinceWords } from './recounted'
 import { formatInstrumentValue, formatSignedInstrumentValue, listed } from './format'
 import type { IndicatorSources } from './indicator'
 import type { InstrumentUnit, RankedRow } from './view'
@@ -49,7 +50,6 @@ export const holderName = (key: string): string => {
 }
 
 const POINTS = { kind: 'points', decimals: 1 } as const
-export const RECOUNTED = 'counted in another way'
 const NOT_COMPLETE = 'Not complete'
 
 export const newestOf = ({ years, year }: Owners): OwnersYear => years.find((one) => one.year === year)!
@@ -72,7 +72,7 @@ export function ownerRows({ holders, whole }: Owners, { changes }: OwnersRange):
 export function changeWords({ years }: Owners, { from, changes }: OwnersRange): string | null {
   if (changes.length) return null
   const recount = years.find(({ recounted, year }) => recounted && year > from), known = years.filter(({ year, shares }) => year >= from && shares.some((share) => share !== null)), settled = known.filter(({ provisional }) => !provisional)
-  if (recount) return `No change since the end of ${from}: ${RECOUNTED} since ${recount.year}.`
+  if (recount) return `No change since the end of ${from}: ${RECOUNTED} ${sinceWords([recount.year])}.`
   if (known.length === 1) return `No change yet: ${known[0].year} is the only year with figures.`
   if (settled.length < 2) return `No change yet: ${settled.length ? `only ${settled[0].year} is not` : 'every year is'} provisional.`
   return `No change is known since the end of ${from}.`
@@ -95,7 +95,7 @@ export function ownersNote({ years, incomplete }: Owners, { from }: OwnersRange)
   return [
     ...(together ? [`${provisional[0]} is provisional and ${RECOUNTED}.`] : [
       ...(provisional.length ? [`${listed(stretches(provisional))} ${are(provisional)} provisional.`] : []),
-      ...(recounted.length ? [`Shares are ${RECOUNTED} since ${listed(recounted)}.`] : []),
+      ...(recounted.length ? [`Shares are ${RECOUNTED} ${sinceWords(recounted)}.`] : []),
     ]),
     ...(incomplete.length ? [`The figures of ${listed(incomplete)} are not complete yet.`] : []),
     'Only listed companies count, and each share is with its direct holder.',

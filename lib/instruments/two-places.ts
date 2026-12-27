@@ -4,7 +4,7 @@ import type { IndicatorSources } from './indicator'
 import { oneOfMoney } from './money-words'
 import { decimalsOf } from './rates-reader'
 import type { BankStudy, YieldStudy } from './rates'
-import { readAt, timed, timeOf } from './series'
+import { readAt, recountsOf, timed, timeOf } from './series'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
@@ -19,7 +19,7 @@ export type PairView = RateView & { unit: InstrumentUnit; gaps: readonly SeriesG
 /** Each is null where one of the two places has none of it. */
 export type TwoPlaces = { policy: PairView | null; yields: PairView | null; afterInflation: PairView | null; sources: IndicatorSources }
 
-type Line = Pick<InstrumentSeries, 'label' | 'points' | 'draw'> & { gaps?: readonly SeriesGap[] }
+type Line = Pick<InstrumentSeries, 'label' | 'points' | 'draw' | 'breaks'> & { gaps?: readonly SeriesGap[] }
 const KEYS = ['own', 'other'] as const
 /** The date a figure stands at beside another. */
 const placeOf = ({ date, at = date }: SeriesPoint) => at
@@ -38,9 +38,9 @@ function rangesOf(places: readonly Place[], lines: readonly Line[]): SeriesRange
 }
 
 /** What a line has on a date: a rate in force until the next one, or the figure that stands at that very date. */
-function on({ points, draw, gaps = [] }: Line, date: InstrumentDate): SeriesPoint | undefined {
+function on({ points, draw, breaks, gaps = [] }: Line, date: InstrumentDate): SeriesPoint | undefined {
   if (draw !== 'steps') return points.find((point) => placeOf(point) === date)
-  const held = readAt(timed(points, -Infinity), timeOf(date), true, gaps)
+  const held = readAt(timed(points, -Infinity), timeOf(date), true, gaps, recountsOf({ points, breaks }))
   return held ? { date, value: held.value } : undefined
 }
 /** The difference and the figures of both lines on its date, which are what the reader sees beside it. No decimal of a rate is lost. */
@@ -56,7 +56,7 @@ function gapOf(lines: readonly Line[], codes: readonly string[], decimals?: numb
 }
 
 const pairOf = (places: readonly Place[], lines: readonly Line[], unit: InstrumentUnit, gap: RateView['gap'], note: string | null): PairView => ({
-  series: lines.map(({ label, points, draw }, at) => ({ key: KEYS[at], label, points, ...(draw ? { draw } : {}) })),
+  series: lines.map(({ label, points, draw, breaks }, at) => ({ key: KEYS[at], label, points, ...(draw ? { draw } : {}), ...(breaks ? { breaks } : {}) })),
   ranges: rangesOf(places, lines), unit, gap, note, gaps: lines.flatMap(({ gaps = [] }, at) => gaps.map((one) => ({ ...one, series: KEYS[at] }))),
 })
 const readingOf = ({ bank }: Place, key: string) => bank.view.measures.find((one) => one.key === key)
@@ -64,7 +64,7 @@ const readingOf = ({ bank }: Place, key: string) => bank.view.measures.find((one
 function yieldsOf(places: readonly Place[], curve: YieldStudy | null): PairView | null {
   const held = places.map((place) => ({ bonds: place.bank.bonds, ten: readingOf(place, 'ten_year_yield') }))
   if (!held.every(({ bonds, ten }) => bonds && ten)) return null
-  const lines = held.map(({ bonds, ten }): Line => ({ label: bonds!.of, points: ten!.points, gaps: ten!.gaps })), codes = places.map(({ code }) => code), [own, other] = held.map(({ bonds }) => bonds!), unit = held[0].ten!.unit
+  const lines = held.map(({ bonds, ten }): Line => ({ label: bonds!.of, points: ten!.points, breaks: ten!.breaks, gaps: ten!.gaps })), codes = places.map(({ code }) => code), [own, other] = held.map(({ bonds }) => bonds!), unit = held[0].ten!.unit
   if (own.counted !== null && own.counted === other.counted) return pairOf(places, lines, unit, gapOf(lines, codes, 2), null)
   // It comes less the yield of the place it is against, and is read from the page's own currency.
   const sent = curve?.gap && own.of !== other.of && [own.of, other.of].includes(curve.gap.against) ? curve.gap.series.points.filter(({ date }) => lines.every((line) => on(line, date) !== undefined)).at(-1) : undefined
@@ -79,10 +79,10 @@ function afterNote(lines: readonly Line[]): string {
 /** `curve` is the page of the bonds whose gap to the other place's is worked out. */
 export function twoPlaces(own: Place, other: Place, curve: YieldStudy | null): TwoPlaces {
   const places = [own, other], codes = places.map(({ code }) => code)
-  const rates = places.map(({ bank }): Line => ({ label: bank.full, points: bank.view.series[0].points, draw: bank.view.series[0].draw, gaps: bank.view.gaps }))
+  const rates = places.map(({ bank }): Line => ({ label: bank.full, points: bank.view.series[0].points, draw: bank.view.series[0].draw, breaks: bank.view.series[0].breaks, gaps: bank.view.gaps }))
   const left = places.map((place) => readingOf(place, 'less_inflation'))
   const yields = yieldsOf(places, curve), afterInflation = left.every((one) => one !== undefined)
-    ? ((lines: readonly Line[]) => pairOf(places, lines, left[0]!.unit, gapOf(lines, codes, 1), afterNote(lines)))(left.map((one, at) => ({ label: places[at].bank.full, points: atItsEnd(one!.points), gaps: gapsToTheirEnd(one!.gaps ?? []) })))
+    ? ((lines: readonly Line[]) => pairOf(places, lines, left[0]!.unit, gapOf(lines, codes, 1), afterNote(lines)))(left.map((one, at) => ({ label: places[at].bank.full, points: atItsEnd(one!.points), breaks: one!.breaks, gaps: gapsToTheirEnd(one!.gaps ?? []) })))
     : null
   /** By the names the banks' pages have for them, the blocks of this one. */
   const blocks: Readonly<Record<string, string | null>> = { 'Policy rate': 'Policy rates', '10-year yield': yields && 'Yields in both currencies', 'Gap to the euro area': yields?.gap ? 'Yields in both currencies' : null, 'Less inflation': afterInflation && 'Policy rate after inflation' }

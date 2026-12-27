@@ -26,8 +26,8 @@ const watched = (context: BrowserContext) => context.addInitScript(() => {
     if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
       if (!node.offsetParent) continue
       const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
-      // In the one frame where the currencies stop waiting, what stands under them takes the place that their own room gives it (commodity-page.spec.ts).
-      if (before && !currencies && ['inflation', 'rules'].includes(id)) tops.pop()
+      // In the one frame where the currencies stop waiting, what stands under them takes the place that their own room gives it (commodity-page.spec.ts). A move before that one stays seen.
+      if (before && !currencies && ['inflation', 'rules'].includes(id) && tops.length === 1) tops.pop()
       if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       if (id === 'net-exports' && node.querySelector('[aria-busy="true"]')) kept.waited = true
     }
@@ -65,8 +65,13 @@ for (const [tab, addressOf] of [['supply', supplyTab], ['economy', economyTab]] 
   })
 }
 
+const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
+
+test.describe('late answers', () => {
+// One width after the other: they ask for the same answers, and letting one go lets it go for all.
+test.describe.configure({ mode: 'default' })
 for (const width of [1440, 768, 390, 320]) {
-  test(`an answer that comes late moves no chapter, whatever it says, ${width} wide`, async ({ context }) => {
+  test(`an answer that comes late moves no chapter, whatever it says, ${width} wide`, async ({ context, request }) => {
     test.setTimeout(120_000)
     await wider(context)
     await watched(context)
@@ -75,10 +80,12 @@ for (const width of [1440, 768, 390, 320]) {
     // Its supply late, and its currencies later still: with figures, without, and failing.
     const economy = async (page: Page, slug: string) => {
       const path = economyTab(slug)
-      // A page slower than the answer shows nothing of what a late one does: it is opened again.
+      // The answer is held back until its place has been seen. A machine slower than the site waits for an answer opens the page again.
       for (let load = 1; ; load++) {
         await page.goto(path, { waitUntil: 'commit' })
         await expect(chapter(page, 'net-exports'), path).toBeVisible({ timeout: 20_000 })
+        await page.waitForFunction(() => (window as unknown as Watch).waited || !document.querySelector('[aria-busy="true"]'), null, { timeout: 20_000 })
+        await request.post(`${stub}/__qa/held?instrument=commodity:${slug}`)
         await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
         await page.waitForTimeout(300)
         const { tops, waited } = await watch(page)
@@ -101,17 +108,19 @@ for (const width of [1440, 768, 390, 320]) {
     }
     const waiting = [
       ...['qa-maize-later', 'qa-fibre-later', 'qa-weeds-later', 'qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late'].map((slug) => (page: Page) => economy(page, slug)),
-      ...['qa-maize-late', 'qa-weeds-later'].map((slug) => (page: Page) => supply(page, slug)),
+      ...['qa-husks-later', 'qa-seeds-late'].map((slug) => (page: Page) => supply(page, slug)),
     ]
-    // Nearly all the time is the wait for the answers, so every address waits at once.
-    await Promise.all(waiting.map(async (one) => {
+    // A few at once: the more there are, the longer each takes to show its place.
+    await Promise.all(Array.from({ length: 4 }, async () => {
       const page = await context.newPage()
       await page.setViewportSize({ width, height: 900 })
-      await one(page)
+      for (let one = waiting.shift(); one; one = waiting.shift()) await one(page)
+      await page.close()
     }))
     expect(moved).toEqual({})
   })
 }
+})
 
 test('the four blocks have the figures of one crop year, and the rest of both tabs waits', async ({ page }) => {
   await page.goto(supplyTab('qa-maize'))

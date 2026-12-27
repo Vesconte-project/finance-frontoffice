@@ -1,7 +1,8 @@
 import 'server-only'
-import { count, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Read } from './contract'
+import { breaksOf, count, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Read } from './contract'
 import { placeOf } from './country-places'
 import { hrefOf } from './moving-reader'
+import { RECOUNTED, sinceWords } from './recounted'
 import type { Connection, InstrumentChange } from './view'
 import type { BondsRelated, CountryGap } from './yield-gap'
 
@@ -39,7 +40,7 @@ export function readCountryGap(payload: unknown, id: string, against: string): C
   const ends = points(each(object)(raw.series, 'series')[0]?.points, 'series.points').at(-1)!.date, late = monthsTo(ends) - monthsTo(list.at(-1)!.date)
   const ranges = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), from: monthBefore(periodOf(day(range.from, `${where}.from`), EVERY, `${where}.from`), late) } })(raw.ranges, 'ranges')
   return { ...head, gap: {
-    series: { key: 'gap', label: 'Gap', points: list }, gaps: holesOf(one.holes, 'gap.holes', EVERY),
+    series: { key: 'gap', label: 'Gap', points: list, ...breaksOf(one, 'gap', EVERY) }, gaps: holesOf(one.holes, 'gap.holes', EVERY),
     ranges: ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })),
   } }
 }
@@ -55,11 +56,12 @@ export function readBondsRelated(payload: unknown, id: string): BondsRelated | n
   const missing = orNull(oneOf('no_source', 'not_monthly', 'ended', 'few_countries'))(raw.missing, 'missing'), own = shortOf(id, name)
   if (missing) return { own, missing, connections: [], line: null, from: null, to: null, sources: [] }
   const connections = each((item, where): Connection => {
-    const peer = object(item, where), { id: key, name: called } = nameIn(peer.instrument, `${where}.instrument`), change = changeIn(peer.change, `${where}.change`), mini = lineIn(peer.line, `${where}.line`)
+    const peer = object(item, where), { id: key, name: called } = nameIn(peer.instrument, `${where}.instrument`), change = changeIn(peer.change, `${where}.change`), mini = lineIn(peer.line, `${where}.line`), { breaks } = breaksOf(peer, where, EVERY)
     return {
       key, kind: 'country', name: called, short: shortOf(key, called), href: hrefOf('country', key), group: placeOf(key.split(':')[1])?.region ?? 'Other countries',
-      tie: number(peer.tie, `${where}.tie`), basis: `${count(peer.months, `${where}.months`)} months`, ...(mini ? { mini } : {}), ...(change ? { change } : {}),
+      tie: number(peer.tie, `${where}.tie`), basis: [`${count(peer.months, `${where}.months`)} months`, ...(breaks && !change ? [`${RECOUNTED} ${sinceWords(breaks)}`] : [])].join(', '), ...(mini ? { mini } : {}), ...(change ? { change } : {}),
     }
   })(raw.peers, 'peers')
-  return { own, missing, connections, line: lineIn(object(raw.own, 'own').line, 'own.line'), from: month(raw.tiedFrom, 'tiedFrom'), to: month(raw.tiedTo, 'tiedTo'), sources: sourcesIn(raw.sources, { change_1y: 'Related government bonds' }) }
+  const mine = object(raw.own, 'own'), line = lineIn(mine.line, 'own.line'), { breaks } = breaksOf(mine, 'own', EVERY)
+  return { own, missing, connections, line, ...(breaks && !line ? { recounted: breaks } : {}), from: month(raw.tiedFrom, 'tiedFrom'), to: month(raw.tiedTo, 'tiedTo'), sources: sourcesIn(raw.sources, { change_1y: 'Related government bonds' }) }
 }

@@ -91,7 +91,9 @@ test('the search says which pages are being built', async ({ page }) => {
 
 test('a tab the page does not have opens the page', async ({ page }) => {
   await page.goto('/commodities/gold/futures')
-  await expect(page).toHaveURL(/\/commodities\/gold$/)
+  // The loading state has already gone out with a 200, so the browser makes the redirect: a second page load, which has the time of one.
+  await page.waitForURL(/\/commodities\/gold$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Gold' })).toBeVisible()
 })
 
 /* The drawn pages, on invented figures, are in the gallery alone. */

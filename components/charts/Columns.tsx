@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, type KeyboardEvent, type MouseEvent } f
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartTable from '@/components/charts/ChartTable'
 import shades from '@/components/charts/PartShades.module.css'
+import { RecountMarks } from '@/components/charts/Recounted'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChartLegend, Reading, stepKey, useDismiss, type LegendItem, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
@@ -192,8 +193,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
               return from + Math.max(0, places.findLastIndex((at) => at <= place))
             }
             const lit = index === null || index < from ? null : index - from
-            // The line stops at a period without its value.
-            const over = items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line), open: Boolean(item.open) } : null))
+            // The line stops at a period without its value, and before one that is not of the same thing.
+            const over = items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line), open: Boolean(item.open), apart: Boolean(item.apart) } : null))
             const stretches = curveStretches(over).filter(({ points, across }) => points.length > 1 && !across)
             const each = bar / series.length
             const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
@@ -209,7 +210,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                     </g>
                   ))}
                   {lit === null ? null : <rect x={middle(lit) - slot / 2} y={box.top} width={slot} height={box.bottom - box.top} className={styles.lit} />}
-                  {items.map((item, order) => (item.apart && order > 0 ? <line key={item.key} x1={middle(order) - slot} x2={middle(order) - slot} y1={box.top} y2={box.bottom} className={styles.apart} data-apart="" /> : null))}
+                  <RecountMarks at={items.flatMap((item, order) => (item.apart && order > 0 ? [middle(order) - slot] : []))} top={box.top} bottom={box.bottom} />
                   {items.map((item, order) => {
                     const { spans, low, high } = stacks[from + order]
                     return (

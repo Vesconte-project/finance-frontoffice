@@ -1,7 +1,7 @@
 import 'server-only'
 import { areaPlace } from './area-places'
 import { PRODUCERS, TRADERS, type Amount, type Area, type Ranked, type StocksOfUse, type Supply, type SupplyYear, type Usual, type WorldYear } from './commodity-supply'
-import { count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
+import { breaksOf, count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
 import { countryNamed } from './dependence-reader'
 import { instrumentHref } from './href'
 
@@ -66,13 +66,16 @@ export function readSupply(payload: unknown, id: string): Supply | null {
     return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), ...stocksIn(year, at) }
   })(raw.world, 'world')
   if (!world.length || new Set(world.map(({ label }) => label)).size !== world.length) refuse('world')
+  // A new way of counting begins with the first year of the world that it has a figure for, which the page knows by its label.
+  const sent = each(object)(raw.world, 'world'), { breaks } = breaksOf(raw, 'answer'), periods = sent.map(({ period }, at) => day(period, `world[${at}].period`))
+  const recounted = breaks && [...new Set(breaks.map((date) => { const at = periods.findIndex((period) => period >= date); return at > 0 ? world[at].label : refuse('breaks') }))]
   const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), named = sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes('world')) ?? refuse('sources')
   const most = Math.max(...world.map(({ output, use }) => output ?? use ?? 0))
   return {
     // A small crop needs one figure more for its countries to be told apart.
     unit: { name: words(unit.name, 'unit.name'), one: orNull(words)(unit.one, 'unit.one'), kilograms: amount(unit.kilograms, 'unit.kilograms'), digits: most >= 100 ? 1 : 2 },
     crop: oneOf('marketing', 'calendar')(raw.yearIs, 'yearIs') === 'marketing',
-    world, usual: usualOf(raw.usual, 'usual'), without: withoutOf(raw, world), countries: countriesOf(raw.countries, world[world.length - 1]),
+    world, ...(recounted ? { recounted } : {}), usual: usualOf(raw.usual, 'usual'), without: withoutOf(raw, world), countries: countriesOf(raw.countries, world[world.length - 1]),
     credit: {
       words: words(named.attribution, 'sources.attribution'), changedOn: orNull(day)(raw.changedOn, 'changedOn'),
       links: each((item, at) => { const link = object(item, at), kind = words(link.kind, `${at}.kind`), href = words(link.url, `${at}.url`); return Object.hasOwn(LINKS, kind) && /^https:\/\//.test(href) ? [{ label: LINKS[kind], href }] : [] })(raw.links, 'links').flat(),

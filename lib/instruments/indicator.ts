@@ -1,12 +1,13 @@
 import type { StudyView } from './study'
-import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
+import { RECOUNTED_ALONE, type OnlyRecounted } from './recounted'
+import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /** What the page of an indicator is drawn from: its rate over time, and what each of its releases said. */
 
 /** Who published the figures, in the words they ask for, and which of the page's figures come from each. */
 export type IndicatorSources = readonly { words: string; figures: readonly string[]; /** Those of `figures` that are worked out from what it published. */ ours: readonly string[] }[]
 
-export type IndicatorStudy = {
+export type IndicatorStudy = Partial<OnlyRecounted> & {
   name: string
   /** What its figures are, under its name. */
   line: string
@@ -14,7 +15,8 @@ export type IndicatorStudy = {
   label: string
   value: InstrumentIdentity['value']
   change: InstrumentChange | null
-  view: StudyView
+  /** Null where every figure would be of two ways of counting: `recounted` says since when. */
+  view: StudyView | null
   /** The first day it can be read on, and none before. */
   from: InstrumentDate | null
   sources: IndicatorSources
@@ -46,10 +48,16 @@ export type IndicatorCountry = {
   /** That figure is an early estimate. */
   early: boolean
   change: InstrumentChange | null
-  /** Its own newest month, which can be a later one. */
-  newest: { value: number; of: InstrumentDate; early: boolean }
+  /** Its own newest month, which can be a later one. Null for one whose every figure would be of two ways of counting (`breaks`). */
+  newest: { value: number; of: InstrumentDate; early: boolean } | null
+  breaks?: InstrumentSeries['breaks']
   points: readonly SeriesPoint[]
   gaps: readonly SeriesGap[]
+}
+/** Why a country has no figure of a month, or no change since the one before it. */
+export function lacksOf({ stopped, points, breaks = [], newest }: IndicatorCountry, month: InstrumentDate): string {
+  const since = breaks.filter((date) => date <= month || !newest || date > newest.of).at(-1)
+  return since && !points.some(({ date }) => date >= since && date < month) ? RECOUNTED_ALONE : stopped ? 'Ended' : 'Not published'
 }
 export type IndicatorCountries = { title: string; label: string; unit: InstrumentUnit; month: InstrumentDate | null; /** The month its changes are since; null where none has one. */ before: InstrumentDate | null; rows: readonly IndicatorCountry[]; sources: IndicatorSources }
 

@@ -6,7 +6,8 @@ import { expect, test, type Page } from '@playwright/test'
 const funds = (page: Page) => page.locator('[data-research-chapter="funds"]').filter({ visible: true })
 const waits = (page: Page) => funds(page).locator('[data-being-built]')
 const HELD = '/yields/qa-held/stocks', LOANS = '/credit/qa-loans/companies'
-const PAGES = [HELD, '/yields/qa-held-few/stocks', '/yields/qa-held-away/stocks', LOANS, '/credit/qa-loans-new/companies', '/credit/qa-bonds/companies']
+/** Three of them have no fund to list. */
+const NONE = ['/yields/qa-held-few/stocks', '/yields/qa-held-away/stocks', '/credit/qa-bonds/companies'], PAGES = [HELD, LOANS, '/credit/qa-loans-new/companies', ...NONE]
 /** Each answer long after the page: many funds, too few, bonds that no list tells, a backend from before them, one that fails; and the two of credit. */
 const LATE = [...['', '-few', '-away', '-old', '-down'].map((way) => `/yields/qa-held-long${way}/stocks`), '/credit/qa-loans-long/companies']
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
@@ -25,9 +26,16 @@ for (const width of [1440, 1024, 768, 390, 320]) for (const colorScheme of ['lig
     for (const path of PAGES) {
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      const cells = funds(page).locator('li > div > div')
+      if (NONE.includes(path)) await expect(cells, path).toHaveCount(0)
+      else await expect(cells.first(), path).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
       // What a row says stays inside its own cell. The mark of a missing figure is pressed over a wider area than it shows.
-      const out = await funds(page).locator('li > div > div').evaluateAll((cells) => cells.filter((cell) => cell.getClientRects().length && !cell.querySelector('[data-missing-value]') && cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent))
+      const { read, out } = await cells.evaluateAll((all) => {
+        const shown = all.filter((cell) => cell.getClientRects().length)
+        return { read: shown.length, out: shown.filter((cell) => !cell.querySelector('[data-missing-value]') && cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent) }
+      })
+      if (!NONE.includes(path)) expect(read, path).toBeGreaterThan(2)
       expect(out, path).toEqual([])
     }
     expect(seen).toEqual([])

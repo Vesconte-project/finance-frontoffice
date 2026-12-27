@@ -1,6 +1,6 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
-import { day, each, flag, headOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, periodGaps as gapsOf, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { breaksOf, day, each, flag, headOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, onlyRecounted, orNull, PERIOD, periodGaps as gapsOf, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { formatInstrumentDate } from './format'
 import { instrumentHref } from './href'
 import { EARLY, type IndicatorCountries, type IndicatorCountry, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
@@ -47,10 +47,14 @@ function changeOf(value: unknown, where: string, key?: string): InstrumentChange
 /** The first chapter of its page, and what its band says. Null when no figure of it is held. */
 export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy | null {
   const { raw, name } = headOf(payload, id, 'macro'), lines = each(object)(raw.series, 'series')
-  if (!lines.length) return null
+  if (!lines.length) {
+    const only = onlyRecounted(raw, 'month')
+    // Only a change over a year has two ends that can be counted in two ways. The backend then names no source and no day it is known from.
+    return only && { name, ...SAYS.change_12m(), from: maybe(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources ?? [], FIGURE), value: null, change: null, view: null, ...only }
+  }
   oneOf('month')(raw.every, 'every')
   const unit = percentOf(raw.unit, 'unit'), said = object(raw.value, 'value'), says = saysOf(said.says, 'value.says')
-  const series = lines.map((line, index) => ({ key: words(line.key, `series[${index}].key`), label: words(line.name, `series[${index}].name`), points: monthly(points(line.points, `series[${index}].points`)) }))
+  const series = lines.map((line, index) => ({ key: words(line.key, `series[${index}].key`), label: words(line.name, `series[${index}].name`), points: monthly(points(line.points, `series[${index}].points`)), ...breaksOf(line, `series[${index}]`, 'month') }))
   const gaps = lines.flatMap((line, index) => gapsOf(line.gaps, `series[${index}].gaps`, 'month', series[index].key))
   const ranges = each((item, where): SeriesRange => {
     const range = object(item, where), key = words(range.key, `${where}.key`)
@@ -65,7 +69,7 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
     if (!isReading(key)) { console.error('[indicator]', `A reading without words here is left out: ${key}`); return [] }
     const { points: held, place, usual, draw, of, years: over } = readingOf(one, where), last = month(of, `${where}.place.date`)
     if (usual) ranged.push({ label: READING[key].label, years: over })
-    return [{ key, ...READING[key], ...(last === now ? {} : { of: last }), unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), place, ...(usual ? { usual } : {}) }]
+    return [{ key, ...READING[key], ...(last === now ? {} : { of: last }), unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), ...breaksOf(one, where, 'month'), place, ...(usual ? { usual } : {}) }]
   })(raw.measures, 'measures').flat()
   return {
     name, ...SAYS[says](raw), from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, FIGURE),
@@ -121,7 +125,7 @@ export function readIndicatorCountries(payload: unknown, id: string): IndicatorC
   const raw = object(payload, 'answer'), dates = each(month)(raw.dates, 'dates'), sent = each(object)(raw.rows, 'rows')
   if (sent.length < 2) return null
   oneOf('month')(raw.every, 'every')
-  const shared = maybe(month)(raw.newestOfAll, 'newestOfAll')
+  const shared = maybe(month)(raw.newestOfAll, 'newestOfAll'), indicator = words(each(object)(raw.instruments, 'instruments')[0]?.name, 'instruments[0].name')
   const read = (value: unknown, where: string) => { const one = object(value, where); return { value: number(one.value, `${where}.value`), of: month(one.date, `${where}.date`), early: flag(one.early, `${where}.early`), change: maybe((change, from) => changeOf(change, from))(one.change, `${where}.change`) ?? null } }
   const kinds = new Set(sent.map((one, index) => SAYS[saysOf(one.figure, `rows[${index}].figure`)](one).label))
   if (kinds.size > 1 || (shared && !dates.includes(shared))) refuse('rows')
@@ -129,17 +133,21 @@ export function readIndicatorCountries(payload: unknown, id: string): IndicatorC
   const rows = sent.map((one, index): IndicatorCountry => {
     const where = `rows[${index}]`, line = orNull(words)(one.line, `${where}.line`), values = each(orNull(number))(one.values, `${where}.values`), key = line ?? 'whole'
     if (one.instrument !== id || values.length !== dates.length || (line === null) !== (index === 0)) refuse(where)
-    const page = maybe(object)(one.country, `${where}.country`), stopped = maybe(flag)(one.stopped, `${where}.stopped`) ?? false, then = shared && !stopped ? read(one.atNewestOfAll, `${where}.atNewestOfAll`) : null, { value: latest, of, early: rough } = read(one.newest, `${where}.newest`)
+    const page = maybe(object)(one.country, `${where}.country`), stopped = maybe(flag)(one.stopped, `${where}.stopped`) ?? false, then = shared && !stopped ? read(one.atNewestOfAll, `${where}.atNewestOfAll`) : null, newest = orNull(read)(one.newest, `${where}.newest`), { breaks } = breaksOf(one, where, 'month')
     if (then && then.of !== shared) refuse(`${where}.atNewestOfAll`)
     const held = values.flatMap((value, month) => (value === null ? [] : [month]))
+    // Without a newest figure there is none at all, and only a new way of counting is a reason that the page knows.
+    if (!newest && (!breaks || held.length)) refuse(`${where}.newest`)
+    /** No figure is of a month until a whole year is counted in its way. */
+    const waits = (month: number) => { const since = (breaks ?? []).filter((date) => date <= dates[month]).at(-1); return since !== undefined && !held.some((other) => other <= month && dates[other] >= since) }
     return {
       key, whole: line === null, stopped,
-      // What they make up has no code: its title names it.
-      name: page ? words(page.name, `${where}.country.name`) : line ? countryNamed(line, `${where}.line`) : wholeNamed(words(object(one.rate, `${where}.rate`).name, `${where}.rate.name`)),
+      // What they make up has no code: its title names it, and the indicator where the rate is worked out and has none.
+      name: page ? words(page.name, `${where}.country.name`) : line ? countryNamed(line, `${where}.line`) : one.rate ? wholeNamed(words(object(one.rate, `${where}.rate`).name, `${where}.rate.name`)) : indicator,
       href: page && flag(page.hasPage, `${where}.country.hasPage`) ? instrumentHref('country', words(page.id, `${where}.country.id`).split(':')[1]) : null,
-      value: then?.value ?? null, early: then?.early ?? false, change: then?.change ?? null, newest: { value: latest, of, early: rough },
+      value: then?.value ?? null, early: then?.early ?? false, change: then?.change ?? null, newest: newest && { value: newest.value, of: newest.of, early: newest.early }, ...(breaks ? { breaks } : {}),
       points: values.flatMap((value, index) => (value === null ? [] : [{ date: dates[index], value }])),
-      gaps: values.flatMap((value, index) => (value === null && index > held[0] && index < held[held.length - 1] ? [{ from: dates[index], to: dates[index], reason: NOT_PUBLISHED, series: key }] : [])),
+      gaps: values.flatMap((value, index) => (value === null && index > held[0] && index < held[held.length - 1] && !waits(index) ? [{ from: dates[index], to: dates[index], reason: NOT_PUBLISHED, series: key }] : [])),
     }
   })
   const since = new Set(sent.flatMap((one, index) => { const change = shared && rows[index].change ? object(object(one.atNewestOfAll, 'atNewestOfAll').change, 'change') : null; return change ? [month(change.from, `rows[${index}].atNewestOfAll.change.from`)] : [] }))
