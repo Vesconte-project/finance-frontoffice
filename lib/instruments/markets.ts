@@ -62,7 +62,13 @@ export type ByMonth = {
   to: InstrumentDate
   falls: Falls | null
   /** Null where no price index of its money is known. `to`: the last month both have. `without`: how many months in between have no index. */
-  real: { index: string; to: InstrumentDate | null; without: number; changes: readonly PeriodChange[]; falls: Falls | null } | null
+  real: {
+    index: string; to: InstrumentDate | null; without: number; changes: readonly PeriodChange[]; falls: Falls | null
+    /** The first months of another way of counting the index. */
+    breaks?: readonly InstrumentDate[]
+    /** The price of each month in the money of the last one, and the price as traded in the same months. Null from a backend that does not send it. */
+    line: { view: Omit<StudyView, 'measures'>; context: string } | null
+  } | null
   sources: IndicatorSources
 }
 export type PeriodChange = { key: string; /** Null from or to a price of zero or less, or for the reason in `missing`. */ value: number | null; missing?: string; /** "since Apr 12, 2001", where it does not start when the period does. */ late?: string }

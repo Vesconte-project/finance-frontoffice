@@ -63,7 +63,7 @@ type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit' | 'doubt'>
 /** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
 export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
-const rangesOf = (counting: Counting, now: InstrumentDate) => each((item, where): SeriesRange => {
+export const rangesOf = (counting: Counting, now: InstrumentDate) => each((item, where): SeriesRange => {
   const range = object(item, where), key = words(range.key, `${where}.key`), first = dateIn(counting.months)(range.from, `${where}.from`), late = lateStart(key, first, now)
   const period = (from: InstrumentDate) => late ?? (Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : sinceDay(from))
   return { key, from: first, ...(late ? { late } : {}), changes: each((change, at) => ({ ...changeOf(change, at, period, counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }

@@ -3,14 +3,15 @@ import { formatMonthYearTick } from '../format-date'
 import { withViewParam } from '../view-params'
 import type { EntryExitCell, Fall } from './charts-time'
 import { ready } from './answer'
-import { apart, count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
+import { apart, breaksOf, count, day, each, flag, headOf, holesOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
 import { BETWEEN, DIVIDENDS, gradeOf, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
+import { RECOUNTED_ALONE } from './recounted'
 import { returnPartsIn } from './return-parts-reader'
-import type { StudyMeasure } from './study'
-import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
+import type { StudyMeasure, StudyView } from './study'
+import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /**
@@ -129,7 +130,7 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')
   return {
     name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null, parts: ready(null),
-    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, below, traded: new Set(view.ranges.flatMap(({ key, changes }) => (changes.length ? [key] : []))) })) : ready(null),
+    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, own: view, priced: counted, below, traded: new Set(view.ranges.flatMap(({ key, changes }) => (changes.length ? [key] : []))) })) : ready(null),
     change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,
     chapter: { view: { ...view, ranges: view.ranges.map((range) => (across.includes(range.key) ? { ...range, changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : range)) }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
@@ -138,9 +139,57 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
 
 const monthsTo = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5))
 
+/** So many falls are sent at most, the deepest. */
+const MOST_FALLS = 5
+/**
+ * How far under the peak of its fall a line stood, for each month of the falls that were sent: the points of the line are its values.
+ * Outside them it is not known, where there are as many falls as are sent: smaller ones are not among them, and the high of a month can be one that the line was not drawn with.
+ */
+function belowPeaks(line: readonly SeriesPoint[], falls: unknown, where: string, to: InstrumentDate): Pick<Falls, 'points'> & { gaps: SeriesGap[] } {
+  const sent = each((item, at) => { const raw = object(item, at); return { from: month(raw.from, `${at}.from`), low: month(raw.low, `${at}.low`), depth: number(raw.change, `${at}.change`), end: orNull(month)(raw.recovered, `${at}.recovered`) ?? to, at } })(falls, where).sort((a, b) => (a.from < b.from ? -1 : 1))
+  const values = new Map(line.map(({ date, value }) => [date, value])), below = new Map<InstrumentDate, number>()
+  for (const { from, low, depth, end, at } of sent) {
+    const peak = values.get(from)
+    if (!peak || !values.has(low)) return refuse(at)
+    // The month it is back in is a high of its own.
+    for (const { date, value } of line) if (date >= from && date <= end) below.set(date, date === low ? depth : Math.min(0, Number(((value / peak - 1) * 100).toFixed(4))))
+  }
+  return {
+    points: [...below].map(([date, value]) => ({ date, value })),
+    gaps: sent.length < MOST_FALLS ? [] : sent.slice(1).flatMap(({ from, at }, place) => (monthsTo(sent[place].end, from) > 1 ? holesOf([{ from: `${sent[place].end}-01`, to: `${from}-01` }], at, 'month', 'Not among the deepest') : [])),
+  }
+}
+
+/** The price after inflation, and beside it the price as traded in the same months. Null from a backend from before the line. */
+function lineAfter(raw: Raw, after: Raw, own: StudyView, priced: string): NonNullable<ByMonth['real']>['line'] {
+  if (after.series === undefined) return null
+  const at = 'afterInflation.series', [one, ...others] = each(object)(after.series, at), moneyOf = month(after.moneyOf, 'afterInflation.moneyOf')
+  if (!one || others.length) refuse(at)
+  const line = monthly(points(one.points, `${at}[0].points`)), { breaks } = breaksOf(one, `${at}[0]`, 'month'), without = each(month)(after.without, 'afterInflation.without')
+  if (line[line.length - 1].date !== moneyOf) refuse('afterInflation.moneyOf')
+  const ranges = rangesOf({ naming: publishers(raw.sources), months: true }, moneyOf)(after.ranges, 'afterInflation.ranges')
+  if (!ranges.length) refuse('afterInflation.ranges')
+  return {
+    // Before the last break its money is that of no month.
+    context: `average of the month, in ${formatInstrumentDate(moneyOf)} ${priced.slice(3).replace('US dollars', 'US$')}${breaks ? ` since ${formatInstrumentDate(breaks[breaks.length - 1])}` : ''}`,
+    view: {
+      unit: own.unit,
+      series: [
+        { key: 'real', label: 'After inflation', points: line, ...(breaks ? { breaks } : {}) },
+        { ...own.series[0], key: 'traded', label: 'As traded', points: own.series[0].points.filter(({ date }) => date >= line[0].date && date <= moneyOf) },
+      ],
+      ranges: ranges.map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, series: 'real' })) })),
+      gaps: [
+        ...holesOf(one.holes, `${at}[0].holes`, 'month').map((gap) => ({ ...gap, series: 'real', reason: without.some((date) => date >= gap.from && date <= gap.to) ? 'No price index' : NOT_PUBLISHED })),
+        ...(own.gaps ?? []).map((gap) => ({ ...gap, series: 'traded' })),
+      ],
+    },
+  }
+}
+
 /** The falls as sent, the deepest first. `below`: how far under its high the line was each month, where that is known. `to`: the last month of the line, that a fall which goes on is counted to. */
-const fallsOf = (value: unknown, where: string, { since, to, below, gaps }: { since: InstrumentDate; to: InstrumentDate; below: readonly SeriesPoint[]; gaps?: readonly SeriesGap[] }): Falls => ({
-  since, points: below, ...(gaps ? { gaps } : {}),
+const fallsOf = (value: unknown, where: string, { since, to, below, gaps, span }: { since: InstrumentDate; to: InstrumentDate; below: readonly SeriesPoint[]; gaps?: readonly SeriesGap[]; span?: Falls['span'] }): Falls => ({
+  since, points: below, ...(gaps ? { gaps } : {}), ...(span ? { span } : {}),
   falls: each((item, at): Fall => {
     const raw = object(item, at), from = month(raw.from, `${at}.from`), low = month(raw.low, `${at}.low`), recovered = orNull(month)(raw.recovered, `${at}.recovered`), depth = number(raw.change, `${at}.change`), until = recovered === null ? maybe(month)(raw.until, `${at}.until`) ?? to : null
     if (depth >= 0 || from < since || low <= from || (recovered !== null && recovered <= low) || (until !== null && until < low)) refuse(at)
@@ -156,20 +205,28 @@ const fallsOf = (value: unknown, where: string, { since, to, below, gaps }: { si
 })
 
 /** The deepest falls, and the same price over the consumer prices of its money. */
-function byMonthOf(raw: Raw, { below, traded, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to'> & { below: StudyMeasure | undefined; /** The periods that the price itself has a change over. */ traded: ReadonlySet<string> }): ByMonth {
+function byMonthOf(raw: Raw, { below, traded, own, priced, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to'> & { /** The price as traded. */ own: StudyView; /** "in US dollars a barrel". */ priced: string; below: StudyMeasure | undefined; /** The periods that the price itself has a change over. */ traded: ReadonlySet<string> }): ByMonth {
   const after = object(raw.afterInflation, 'afterInflation'), missing = maybe(oneOf('no_price_index'))(after.missing, 'afterInflation.missing')
   const changes = missing ? [] : each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), made: each(object)(range.changes, `${where}.changes`)[0] } })(after.ranges, 'afterInflation.ranges')
   const ends = [...new Set(changes.flatMap(({ made }, index) => (made ? [month(made.to, `afterInflation.ranges[${index}].to`)] : [])))]
   if (ends.length > 1) refuse('afterInflation.ranges.to')
+  const line = missing ? null : lineAfter(raw, after, own, priced), { breaks } = breaksOf(after, 'afterInflation', 'month'), to = line?.view.series[0].points.at(-1)?.date ?? ends[0] ?? null
+  const starts = missing ? [] : each((item, where) => month(object(item, where).from, `${where}.from`))(after.ranges, 'afterInflation.ranges')
+  const afterFalls = () => {
+    const since = month(after.since, 'afterInflation.since'), last = to ?? head.to
+    if (!line) return fallsOf(after.falls, 'afterInflation.falls', { since, to: last, below: [] })
+    const { points: below, gaps } = belowPeaks(line.view.series[0].points, after.falls, 'afterInflation.falls', last)
+    return fallsOf(after.falls, 'afterInflation.falls', { since, to: last, below, gaps: [...(line.view.gaps ?? []).filter(({ series }) => series === 'real'), ...gaps], span: [since, last] })
+  }
   return {
     ...head, falls: raw.falls === undefined || raw.falls === null ? null : fallsOf(raw.falls, 'falls', { since: month(raw.fallsSince, 'fallsSince'), to: head.to, below: below?.points ?? [], gaps: below?.gaps }),
     real: missing ? null : {
-      index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to: ends[0] ?? null, without: each(month)(after.without, 'afterInflation.without').length,
+      index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to, without: each(month)(after.without, 'afterInflation.without').length, line, ...(breaks ? { breaks } : {}),
       changes: changes.map(({ key, made }, index) => {
         const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`), late = from && lateStart(key, from, ends[0])
-        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}), ...(!made && traded.has(key) ? { missing: 'Not calculated' } : {}) }
+        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}), ...(!made && traded.has(key) ? { missing: breaks?.some((date) => date > starts[index]) ? RECOUNTED_ALONE : 'Not calculated' } : {}) }
       }),
-      falls: after.falls === null ? null : fallsOf(after.falls, 'afterInflation.falls', { since: month(after.since, 'afterInflation.since'), to: ends[0] ?? head.to, below: [] }),
+      falls: after.falls === null ? null : afterFalls(),
     },
     sources: sourcesIn(raw.sources, { falls: 'Deepest falls', after_inflation: 'Change after inflation' }),
   }

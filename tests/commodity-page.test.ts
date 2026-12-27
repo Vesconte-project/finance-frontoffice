@@ -173,7 +173,7 @@ test('the invented answers are made of what the real ones are', () => {
   assert.deepEqual([shape(falls[0]), shape(afterInflation.falls[0]), fallsSince, afterInflation.since], [FALL, FALL, '1982-01-01', '1990-01-01'])
   // Only one that goes on says until when.
   for (const fall of [...falls, ...afterInflation.falls]) assert.equal('until' in fall, fall.recovered === null)
-  assert.deepEqual(Object.keys(afterInflation).sort(), ['falls', 'index', 'missing', 'ranges', 'since', 'without'])
+  assert.deepEqual(Object.keys(afterInflation).sort(), ['falls', 'index', 'missing', 'moneyOf', 'ranges', 'series', 'since', 'without'])
   // Without a money the backend answers in the one a grade is quoted in, and so does the stub.
   assert.equal(sent(`${GAS}/study`, 'line=front_europe').unit.currency, 'EUR')
 })
@@ -215,10 +215,76 @@ test('the falls of a price by month are drawn as sent, with their months, and sa
   assert.deepEqual([drawn.from, drawn.low, drawn.monthsDown, drawn.monthsBack], [first.from.slice(0, 7), first.low.slice(0, 7), between(first.from, first.low), first.recovered && between(first.low, first.recovered)])
   // Below the high of the fall itself, from its peak to its end.
   assert.deepEqual([drawn.path![0], Math.min(...drawn.path!.map(({ value }) => value)).toFixed(1)], [{ step: 0, value: 0 }, first.change.toFixed(1)])
-  // One that goes on says where it stands; after inflation there is no line to say it from.
+  // One that goes on says where it stands.
   const open = (list: readonly { recovered: string | null; now: number | null; path?: unknown }[]) => list.filter(({ recovered }) => recovered === null)
-  assert.ok(open(falls!.falls).every(({ now }) => typeof now === 'number') && open(real!.falls!.falls).every(({ now }) => now === null))
-  assert.deepEqual([real!.falls!.points.length, real!.falls!.falls.some(({ path }) => path)], [0, false])
+  assert.ok([falls!, real!.falls!].every((list) => open(list.falls).length === 1 && open(list.falls).every(({ now }) => typeof now === 'number')))
+  assert.ok(real!.falls!.falls.every(({ path }) => path))
+})
+
+test('the falls after inflation are drawn from the line they were measured on, by its own peaks', () => {
+  const answer = sent(`${OIL}/study`, 'line=monthly'), after = answer.afterInflation, { points, falls, gaps, span } = byMonth(OIL)!.real!.falls!, line = new Map<string, number>(after.series[0].points.map(({ date, value }: Json) => [date.slice(0, 7), value]))
+  assert.deepEqual(span, ['1990-01', '2026-10'])
+  const at = new Map(points.map(({ date, value }) => [date, value]))
+  for (const [place, fall] of falls.entries()) {
+    const sentOne = after.falls[place]
+    assert.deepEqual([at.get(fall.from), at.get(fall.low), fall.path![0], Math.min(...fall.path!.map(({ value }) => value))], [0, sentOne.change, { step: 0, value: 0 }, sentOne.change])
+    if (fall.recovered) assert.equal(at.get(fall.recovered), 0)
+    else near(fall.now, (line.get('2026-10')! / line.get(fall.from)! - 1) * 100, 0.001)
+  }
+  assert.ok(points.every(({ date, value }, index) => value <= 0 && (!index || date > points[index - 1].date)))
+  // Fewer falls than are sent at most: those are all there are. What is missing is the month without an index.
+  assert.deepEqual(gaps!.map(({ from, to, reason }) => [from, to, reason]), [['2025-10', '2025-10', 'No price index']])
+  // As many as are sent at most: there can be smaller ones, and nothing is said of the months between.
+  const five = byMonth(OIL, ({ afterInflation: one }) => {
+    const [, second] = one.falls, months = one.series[0].points.filter(({ date }: Json) => date >= '1990-10-01' && date <= '1990-12-01')
+    assert.equal(months.length, 3)
+    one.falls = [['1990-01-01', '1990-02-01', '1990-03-01'], ['1991-01-01', '1991-02-01', '1991-03-01'], ['1992-01-01', '1992-02-01', '1992-03-01'], ['1993-01-01', '1993-02-01', '1993-03-01'], ['1994-01-01', '1994-02-01', '1994-03-01']].map(([from, low, recovered]) => ({ ...second, from, low, recovered, change: -10 }))
+  })!.real!.falls!
+  assert.deepEqual(five.gaps!.filter(({ reason }) => reason === 'Not among the deepest').map(({ from, to }) => [from, to]), [['1990-04', '1990-12'], ['1991-04', '1991-12'], ['1992-04', '1992-12'], ['1993-04', '1993-12']])
+  assert.ok(!five.points.some(({ date }) => date > '1990-03' && date < '1991-01'))
+})
+
+test('the price after inflation is a line beside the price as traded, in the money of its last month', () => {
+  const answer = sent(`${OIL}/study`, 'line=monthly'), after = answer.afterInflation, own = read(OIL, answer), { line, to } = got(own.byMonth)!.real!, { view, context } = line!, [real, traded] = view.series
+  assert.deepEqual([context, to, view.unit], ['average of the month, in Oct 2026 US$ a barrel', '2026-10', own.chapter!.view.unit])
+  assert.deepEqual([[real.key, real.label], [traded.key, traded.label]], [['real', 'After inflation'], ['traded', 'As traded']])
+  assert.deepEqual(real.points, after.series[0].points.map(({ date, value }: Json) => ({ date: date.slice(0, 7), value })))
+  // The price of November has no index yet: neither line goes on without the other, and there they meet.
+  const [end, last] = [real, traded].map(({ points }) => points.at(-1)!)
+  assert.deepEqual([end.date, last.date, traded.points[0].date >= real.points[0].date], ['2026-10', '2026-10', true])
+  near(end.value, last.value, 0.001)
+  assert.deepEqual(view.ranges.map(({ key }) => key), after.ranges.map(({ key }: Json) => key))
+  assert.deepEqual(view.ranges.at(-1)!.changes.map(({ value, period, series }) => [value, period, series]), [[after.ranges.at(-1).changes[0].value, 'since Jan 1990', 'real']])
+  assert.equal(view.ranges.find(({ key }) => key === '1Y')!.changes[0].period, 'since Sep 2025')
+  assert.deepEqual(view.gaps, [{ from: '2025-10', to: '2025-10', reason: 'No price index', series: 'real' }])
+  assert.ok(!('measures' in view) && !('breaks' in real))
+})
+
+test('a new way of counting the index parts the line, and says why nothing is measured across it', () => {
+  const { real } = byMonth('commodity:qa-recounted')!, changes = Object.fromEntries(real!.changes.map(({ key, value, missing }) => [key, value === null ? missing : 'has']))
+  assert.deepEqual([real!.breaks, real!.falls, real!.line!.view.series.map(({ breaks }) => breaks)], [['2008-01'], null, [['2008-01'], undefined]])
+  assert.equal(real!.line!.context, 'average of the month, in Oct 2026 US$ a barrel since Jan 2008')
+  assert.deepEqual([changes['5Y'], changes['10Y'], real!.line!.view.ranges.at(-1)!.changes], ['has', 'has', []])
+  // A period that starts before it, and one that it starts in.
+  const over = byMonth('commodity:qa-recounted', ({ afterInflation: one }) => { one.breaks = one.series[0].breaks = ['2020-02-01']; one.ranges.find(({ key }: Json) => key === '10Y').changes = [] })!.real!
+  assert.deepEqual(over.changes.filter(({ value }) => value === null).map(({ key, missing }) => [key, missing]).filter(([key]) => key !== 'All'), [['10Y', 'Counted in another way']])
+  // A break in a month without a point is still one.
+  assert.deepEqual(byMonth('commodity:qa-recounted', ({ afterInflation: one }) => { one.breaks = one.series[0].breaks = ['2025-10-01'] })!.real!.line!.view.series[0].breaks, ['2025-10'])
+})
+
+test('without the line the answer reads as it did, and one that is not what the contract says did not load', () => {
+  const without = byMonth(OIL, ({ afterInflation: one }) => { delete one.series; delete one.moneyOf })!.real!
+  assert.deepEqual([without.line, without.to, without.falls!.points, without.falls!.falls.map(({ now, path }) => [now, path])], [null, '2026-10', [], without.falls!.falls.map(() => [null, undefined])])
+  assert.equal(byMonth(CORN)!.real!.line, null)
+  for (const spoil of [
+    (one: Json) => { delete one.moneyOf }, (one: Json) => { one.moneyOf = '2026-11-01' }, (one: Json) => { one.series.push(one.series[0]) }, (one: Json) => { one.series = [] },
+    (one: Json) => { one.series[0].points = one.series[0].points.filter(({ date }: Json) => date !== one.falls[0].from) }, (one: Json) => { one.ranges = [] },
+  ]) {
+    const answer = sent(`${OIL}/study`, 'line=monthly')
+    spoil(answer.afterInflation)
+    const said = logged(() => assert.deepEqual([read(OIL, answer).byMonth, read(OIL, answer).chapter!.view.series.length], [FAILED, 1]))
+    assert.ok(said.length, String(spoil))
+  }
 })
 
 test('a period that starts days before its name says since when it is, in the block and over the chart', () => {

@@ -43,9 +43,9 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
 
   const gaps = data.gaps ?? [], last = data.points.at(-1)?.date
   const { line, other, stops, from, to } = useMemo(() => {
-    const start = timeOf(data.points[0]?.date ?? '')
+    const start = timeOf(data.span?.[0] ?? data.points[0]?.date ?? '')
     const points = timed(data.points, start)
-    return { line: points, other: data.compare ? timed(data.compare.points, start) : [], stops: stopsOf([points], [], start), from: start, to: points.at(-1)?.time ?? start }
+    return { line: points, other: data.compare ? timed(data.compare.points, start) : [], stops: stopsOf([points], [], start), from: start, to: data.span ? timeOf(data.span[1]) : points.at(-1)?.time ?? start }
   }, [data])
   const [low] = useMemo(() => domainOf([0, ...data.points.map((point) => point.value), ...(data.compare?.points.map((point) => point.value) ?? [])], 0.1), [data])
 

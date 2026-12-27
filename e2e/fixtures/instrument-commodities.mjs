@@ -14,12 +14,13 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `commodity:qa-gas`   its second grade is quoted in euros: without a money asked for, it comes in its own
  * - `commodity:qa-cacao` only the average of each month too, and yet it has futures somebody reports on
  * - `commodity:qa-coal`  only the average of each month: no futures and no positions
- * By month, the falls and what is left after inflation: the oil and the corn have both. The gold is on a backend that does not know them, the cacao
+ * By month, the falls and what is left after inflation: the oil and the gas have both, and the line of it. The corn is on a backend that does not send the line. The gold is on a backend that does not know them, the cacao
  * and the coarse grade of the gas have no price index, and the coal cost nothing in one month.
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
  * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
+ * - `qa-recounted`       the oil, with the prices that its inflation is measured by counted in another way since Jan 2008
  * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
@@ -47,7 +48,7 @@ const COMMODITIES = {
     front: line('Qa metal (QAX), front futures contract, daily close', per('troy ounce'), 280, '2000-08-30', 4), monthly: line('Qa metal, average of the month', per('troy ounce'), 280, '1960-01-01', 4),
   } }])),
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-recounted': 'Qa recounted ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -75,7 +76,7 @@ function pointsOf(id, key, money) {
 /* ---------- Falls, and what is left after inflation ---------- */
 
 /** The first month of the price index, after that of any price; the one it was not published; and its last: one before the last price. */
-const INDEX_FIRST = '1990-01-01', INDEX_WITHOUT = '2025-10-01', INDEX_LAST = '2026-10-01', NO_INDEX = ['commodity:qa-cacao monthly', 'commodity:qa-gas monthly_europe']
+const INDEX_FIRST = '1990-01-01', INDEX_WITHOUT = '2025-10-01', INDEX_LAST = '2026-10-01', NO_LINE = 'commodity:qa-corn', NO_INDEX = ['commodity:qa-cacao monthly', 'commodity:qa-gas monthly_europe']
 const indexOn = (date) => 20 * Math.exp((Date.parse(date) - Date.parse('1960-01-01')) / DAY / 365.25 * 0.036)
 const deepest = (points) => {
   if (points.some(({ value }) => value <= 0)) return null
@@ -92,15 +93,24 @@ function inflated(id, key, points) {
   const falls = deepest(points), none = NO_INDEX.includes(`${id} ${key}`)
   const real = none ? [] : points.filter(({ date }) => date >= INDEX_FIRST && date <= INDEX_LAST && date !== INDEX_WITHOUT).map(({ date, value }) => ({ date, value: value / indexOn(date) })), end = real.at(-1)
   const ranges = none ? [] : [...RANGES.flatMap(([range, back]) => { const from = back > 1 ? on(real, monthsBack(end.date, back)) : null; return from ? [[range, from]] : [] }), ['All', real[0]]]
+  const left = falls && deepest(real), last = end && indexOn(end.date), named = [...ranges.map(([, from]) => from.date), ...(left ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]
+  // In the money of the last month, where it is the price as traded.
+  const drawn = none ? [] : drawnAs(real.map(({ date, value }) => ({ date, value: six(value * last) })), named), at = real.findIndex(({ date }) => date > INDEX_WITHOUT)
   return {
     ...(falls ? { falls, fallsSince: points[0].date } : {}),
     afterInflation: {
       missing: none ? 'no_price_index' : null, index: none ? null : { id: 'macro:qa-inflation', kind: 'macro', name: 'Qa inflation' }, without: none ? [] : [INDEX_WITHOUT],
       ranges: ranges.map(([range, from]) => ({ key: range, from: from.date, changes: from.value > 0 && end.value > 0 ? [{ value: round((end.value / from.value - 1) * 100, 4), unit: 'percent', from: from.date, to: end.date, basis: MONTHLY, series: id }] : [] })),
-      since: falls && real.length ? real[0].date : null, falls: falls && deepest(real),
+      since: falls && real.length ? real[0].date : null, falls: left,
+      ...(none || id === NO_LINE ? {} : { moneyOf: end.date, series: [{ key: id, name: COMMODITIES[id].name, points: drawn, holes: [{ from: real[at - 1].date, to: real[at].date }] }] }),
     },
   }
 }
+/** As the backend sends it where the index began to be counted in another way: nothing is measured across it. */
+const recounted = (after, breaks) => ({
+  ...after, since: null, falls: null, breaks, series: after.series.map((one) => ({ ...one, breaks })),
+  ranges: after.ranges.map((range) => ({ ...range, changes: range.changes.filter(({ from }) => !breaks.some((date) => date > from)) })),
+})
 const thinned = (points) => points.filter(({ date }, index) => date >= '2026-11-15' || date === NEGATIVE || index === 0 || index === points.length - 1 || new Date(date).getUTCDay() === 3)
 const YAHOO = 'Source: Yahoo Finance.', PINK = 'Source: The World Bank: Commodity Price Data (The Pink Sheet).'
 const credit = (key, figures, ours) => ({ provider: monthlyLine(key) ? 'world_bank_prices' : 'yfinance', attribution: monthlyLine(key) ? PINK : YAHOO, figures, ...(ours.length ? { ours } : {}) })
@@ -245,6 +255,10 @@ const FAILS = {
   'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', key === 'monthly' ? { key } : {})), key === 'monthly' ? 3000 : 0)),
   'commodity:qa-many-two': (end, key) => fewFalls('commodity:qa-many-two', end, key, (falls) => falls.slice(0, 2)),
   'commodity:qa-many-none': (end, key) => fewFalls('commodity:qa-many-none', end, key, () => null),
+  'commodity:qa-recounted': (end, key) => {
+    const { status, body } = ok(as('commodity:qa-recounted', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})))
+    return { status, body: end === 'study' && key === 'monthly' ? { ...body, afterInflation: recounted(body.afterInflation, ['2008-01-01']) } : body }
+  },
   'commodity:qa-tardy': (end, key) => ok(as('commodity:qa-tardy', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})), end === 'study' && !key ? 4000 : 0),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
@@ -256,7 +270,7 @@ const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limi
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
-  if (values && id === 'commodity:qa-tardy') { const own = curve('commodity:qa-oil', query.get('dates').split(','), money); return ok({ ...own, instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: own.rows.map((row) => ({ ...row, instrument: id })) }) }
+  if (values && ['commodity:qa-tardy', 'commodity:qa-recounted'].includes(id)) { const own = curve('commodity:qa-oil', query.get('dates').split(','), money); return ok({ ...own, instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: own.rows.map((row) => ({ ...row, instrument: id })) }) }
   if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null
