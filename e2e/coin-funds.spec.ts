@@ -69,6 +69,9 @@ test('each bar is as long as its size beside the largest, and the smallest still
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(HELD)
+    // The whole width of the page, and not the column of a chapter that has another beside it.
+    const [panel, main] = [await block(page).boundingBox(), await page.getByRole('main').boundingBox()]
+    expect(panel!.width / main!.width).toBeGreaterThan(0.85)
     const wide = async (name: string) => (await rows(page).filter({ hasText: name }).locator('[data-size-bar]').boundingBox())!.width
     const largest = await wide('Qa Bit Genuine')
     expect(Math.abs(await wide('Qa Bit Trust') / largest - 12.64 / 33.8)).toBeLessThan(0.01)

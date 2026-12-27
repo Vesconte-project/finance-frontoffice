@@ -136,8 +136,8 @@ test('sizes that could not be read are asked for once more, and one still missin
   assert.deepEqual([second.asked.length, never.asked.length], [2, 2])
   assert.deepEqual([of(second.came, 'QCLNG').size.value, of(second.came, 'QCNOS').without], [33_800_000_000, {}])
   assert.deepEqual([of(never.came, 'QCLNG').size, of(never.came, 'QCLNG').without, of(never.came, 'QCOLD').size.source, of(never.came, 'QCOLD').without], [null, { size: 'unread' }, 'filings', {}])
-  // One that no rate brings to the reader's money may have another too.
-  assert.equal(fundsOf((body) => { body.pending = ['net_assets'] }, HELD, 'KRW')[0].without.size, 'unread')
+  // One that the answer has and no rate brings to the reader's money says that, and not that it was not read.
+  assert.equal(fundsOf((body) => { body.pending = ['net_assets'] }, HELD, 'KRW')[0].without.size, 'no_rate')
   // Another part that is not there says nothing of the sizes.
   assert.deepEqual(fundsOf((body) => { body.pending = ['companies'] })[5].without, {})
 })
