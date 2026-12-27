@@ -30,6 +30,18 @@
   gap: 0.5rem;
 }
 
+/* As wide with either words, so that the legend does not move once the chart knows its width. */
+.either {
+  display: inline-grid;
+}
+
+.either::after {
+  content: attr(data-longest);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 .legend i {
   flex: none;
   width: 10px;

@@ -22,7 +22,7 @@ import type { DatasetStamp } from '@/lib/model-lab/dataset'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonShort } from '@/lib/model-lab/thesis-sentence'
 import { benchmarkGroups, formatMeasure, lineBenchmark, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
-import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
+import { failedRun, missingReason, runMissing, runPageHref, runsHref } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
 
 /*
@@ -107,7 +107,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
       <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} track={false} stem className="h-6 sm:h-7" />
       {runs.marks.length === 0 && runs.runs.length > 0 ? (
         <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--surface)] pr-1">
-          <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
+          <MissingValue variant="label" reason={runMissing(runs.runs[0], runValue(runs.runs[0], measure).reason).word} subject="Runs" />
         </span>
       ) : null}
     </span>
@@ -367,7 +367,7 @@ function KeptValue({ model, read, measure }: { model: ModelGroup['models'][numbe
   if (!run) return <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject={measure.title} />
   const { value, reason } = runValue(run, measure)
   if (value === null) {
-    const why = missingReason(reason)
+    const why = runMissing(run, reason)
     return <NoNumber why={why} subject={measure.title} words />
   }
   return (
@@ -546,7 +546,7 @@ const PHONE_RECENT = 3
 
 function RecentRun({ run, measure, color, named, newest, className }: { run: RunIndexItem; measure: Measure; color: string; /** The first of a thesis's runs in a row: a little air above it. */ named: boolean; newest: boolean; className?: string }) {
   const { value, reason } = runValue(run, measure)
-  const why = missingReason(reason)
+  const failed = failedRun(run)
   const facts = [
     run.horizons && run.horizons.length > 0 ? run.horizons.map(horizonShort).join(', ') : null,
     // Two decimals, as the Runs table writes a run's coins.
@@ -555,7 +555,7 @@ function RecentRun({ run, measure, color, named, newest, className }: { run: Run
   return (
     <li className={cn(named && 'pt-1 first:pt-0', className)}>
       <Link
-        href={labHref.run(run.testId)}
+        href={runPageHref(run)}
         data-recent-run={run.testId}
         data-thesis-ref={run.thesisId}
         data-newest={newest ? '' : undefined}
@@ -576,10 +576,12 @@ function RecentRun({ run, measure, color, named, newest, className }: { run: Run
           </span>
           {/* What was run, to tell one run from another: its horizon and what it cost, each only where it is served. */}
           {facts.length > 0 ? <span className="block font-mono text-[12px] leading-snug text-content-muted" data-recent-facts="">{facts.join(' · ')}</span> : null}
+          {/* Why it failed is read here: the row is a link, so a tap has no tip to open. */}
+          {failed ? <span className="block text-[12px] leading-snug text-content-secondary" data-failed-why="">{failed.detail}</span> : null}
         </span>
         <span className="flex shrink-0 items-center gap-2 text-right">
           {value === null ? (
-            <NoNumber why={why} subject={measure.title} />
+            <NoNumber why={failed ? { word: failed.word, detail: null } : missingReason(reason)} subject={measure.title} />
           ) : (
             <span className="whitespace-nowrap">
               <MeasureValue value={value} kind={measure.kind} className="text-[14px] leading-none" />

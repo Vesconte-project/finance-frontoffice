@@ -82,7 +82,7 @@ import { isLabKind, labRemovals, type LabKind, type LabRemovals } from '../remov
 import { parsePredictionSeries, type PredictionSeries } from '../confidence'
 import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
-import { laterFailure, sealedPeriods, trainingFailure, withFailureReasons, withPeriodCounts, type PeriodsFixture } from './test-periods'
+import { failedRun, sealedPeriods, withFailureReasons, withPeriodCounts, withoutHoldOutNumbers, type FailedRunFixture, type PeriodsFixture } from './test-periods'
 
 const REMOVE_FIXTURES = ['ok', 'off', 'busy', 'proposed', 'read-only', 'often', 'erasing', 'fail', 'signed-out', 'unread', 'slow'] as const
 type RemoveFixture = (typeof REMOVE_FIXTURES)[number]
@@ -100,8 +100,8 @@ export type FixtureState = Readonly<{
    */
   account: 'full' | 'many' | 'board' | 'empty'
   credits: 'plenty' | 'low' | 'none'
-  /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
-  run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
+  /** thesis unit: `fail-kept` fails without a refund, `fail-time` runs out of time, `fail-room` out of room on the server, `queued` never starts, `stalls` stops answering after the page loads. */
+  run: 'ok' | FailedRunFixture | 'queued' | 'stalls'
   data: 'fresh' | 'partial' | 'stale'
   /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
   alerts: AlertsScenario | 'none' | 'fail' | 'closed'
@@ -140,9 +140,10 @@ export type FixtureState = Readonly<{
   /**
    * Hold-out (B3.1) on a completed run: `none` as before it was built; `kept` keeps a year apart
    * and keeps the run's variant (a set's middle one), so it can open once per thesis (the family
-   * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant.
+   * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant;
+   * `missing` is `kept` with one variant that has no hold-out numbers: the only one, or the first of a set.
    */
-  holdout: 'none' | 'kept' | 'seen' | 'other'
+  holdout: 'none' | 'kept' | 'seen' | 'other' | 'missing'
   /** FO-1: the capabilities payload as served today (`v1`), the backend's layout example (`rich`), or not served (404, an older platform). */
   capabilities: CapabilitiesFixture
   /** FO-1: the run index on this account's runs (`normal`) or on the 486-run account of the design data (`heavy`). */
@@ -197,7 +198,7 @@ const CHOICES = {
   plan: ['pro', 'free', 'internal'],
   account: ['full', 'many', 'board', 'empty'],
   credits: ['plenty', 'low', 'none'],
-  run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
+  run: ['ok', 'fail', 'fail-kept', 'fail-time', 'fail-room', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
@@ -211,7 +212,7 @@ const CHOICES = {
   summary: ['served', 'absent', 'malformed', 'expired', 'not-built', 'no-guards'],
   guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
-  holdout: ['none', 'kept', 'seen', 'other'],
+  holdout: ['none', 'kept', 'seen', 'other', 'missing'],
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
   universes: ['served', 'thin-history', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
@@ -252,6 +253,7 @@ const RUN_SECONDS = 8
 const FAIL_AT = 50
 /** In the training's own stage. */
 const FAIL_IN_TRAINING_AT = 30
+const fails = (run: FixtureState['run']): run is FailedRunFixture => run.startsWith('fail')
 export const WATCHLIST_SAMPLE = ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY']
 const STAGES: readonly (readonly [string, string, string])[] = [
   ['Preparing your assets and data', 'feature-store', 'Snapshot snap-2026-10-14 attached'],
@@ -367,9 +369,11 @@ function createWorld(): World {
   ]
   // The Models board's two jobs (`lineup=board`, models unit): each kept from its own single run.
   const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6))
+  // A set of three, for one variant without hold-out numbers beside two with them (ENG-1695). Read by its id only: no thesis lists it.
+  const three = quietSet('set-three', { ...defaultValues(), conf: [50, 55, 60] }, 733)
   // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
   const signal = signalResults()
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...[...singles, ...boardSingles, ...modelsBoardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], [three.id, three], ...[...singles, ...boardSingles, ...modelsBoardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
@@ -930,7 +934,8 @@ export class FixtureSource implements ModelLabSource {
     const kept = this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' }
     const opening = this.world.holdOuts.get(results.thesisId) ?? null
     const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
-    const base = { applied: true, months: null, from, to, seenBefore }
+    const missing = this.state.holdout === 'missing' ? { notScored: withoutHoldOutNumbers(results.variants.map((v) => v.id)) } : {}
+    const base = { applied: true, months: null, from, to, seenBefore, ...missing }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
       ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods) : null }
@@ -949,6 +954,9 @@ export class FixtureSource implements ModelLabSource {
     const standing = this.world.holdOuts.get(results.thesisId)
     if (standing && (standing.testId !== testId || standing.variantId !== variantId)) return { outcome: 'refused', reason: 'holdout_already_opened', opened: standing }
     if (!standing && results.kept?.variantId !== variantId) return { outcome: 'refused', reason: 'variant_not_kept', opened: null }
+    // Refused before anything is revealed: the hold-out stays sealed (ENG-1695).
+    const notScored = h.notScored?.find((n) => n.variantId === variantId)
+    if (notScored) return { outcome: 'refused', reason: 'holdout_results_missing', opened: null, notScored }
     if (!standing) {
       const configurationsSeen = results.envelope?.ledger.family?.completed ?? results.variants.length
       this.world.holdOuts.set(results.thesisId, {
@@ -1287,7 +1295,7 @@ export class FixtureSource implements ModelLabSource {
     const isSet = isSetOfTests(draft.values)
     const record: RunRecord = {
       id, draft, quote, startedAt: this.now(),
-      failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? (trainingFailure(this.state.periods, false) ? FAIL_IN_TRAINING_AT : FAIL_AT) : null,
+      failAt: fails(this.state.run) ? (failedRun(this.state.run, this.state.periods).inTraining ? FAIL_IN_TRAINING_AT : FAIL_AT) : null,
       finalized: false, cancelled: false,
       thesisId: draft.thesisId, testId: isSet ? resultsId(`run-${id}`) : testId(`run-${id}`),
       isSet, key, reads: 0,
@@ -1352,7 +1360,8 @@ export class FixtureSource implements ModelLabSource {
       const refunded = this.state.run !== 'fail-kept'
       state = 'failed'
       progress = rec.failAt
-      failure = trainingFailure(this.state.periods, refunded) ?? { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded, ...laterFailure(this.state.periods) }
+      const { inTraining, stopped } = failedRun(fails(this.state.run) ? this.state.run : 'fail', this.state.periods)
+      failure = { stage: inTraining ? 'Training on past periods only' : 'Turning predictions into positions', message: 'No complete result was stored.', refunded, ...stopped }
       if (!rec.finalized) {
         rec.finalized = true
         if (refunded) this.world.credits = round1(this.world.credits + rec.quote.total)

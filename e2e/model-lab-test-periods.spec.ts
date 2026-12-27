@@ -152,12 +152,11 @@ test('a set says on how many periods each variant was scored and why one failed'
   await expect(page.getByRole('tooltip')).toContainText('One outcome never happened on the learning days.')
   await expectWhole(page)
   await open(page, SET, 'periods=absent;set=partial')
-  await expect(page.locator('[data-panel-row="finished"]')).toBeVisible()
-  await expect(page.locator('[data-grid-periods], [data-grid-periods-key], [data-failed-variants]')).toHaveCount(0)
-  // A variant that failed after its training has no reason of a period, and none is asked for.
+  // An older backend sends where it stopped and no reason; a variant that failed after its training has none.
+  await expect(page.locator('[data-failed-variant="v002"]')).toContainText('The simulation could not be completed.')
+  await expect(page.locator('[data-grid-periods], [data-grid-periods-key]')).toHaveCount(0)
   await open(page, SET, 'periods=all;set=partial')
-  await expect(page.locator('[data-panel-row="finished"]')).toBeVisible()
-  await expect(page.locator('[data-grid-periods], [data-grid-periods-key], [data-failed-variants]')).toHaveCount(0)
+  await expect(page.locator('[data-failed-variant="v002"]')).toContainText('The simulation could not be completed.')
 })
 
 test('the counts do not make the grid of a set wider', async ({ page }) => {

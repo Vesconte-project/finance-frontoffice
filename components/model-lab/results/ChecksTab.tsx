@@ -17,7 +17,7 @@ import {
 } from '@/lib/model-lab/check-summary'
 import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
-import { holdOutPhase } from '@/lib/model-lab/holdout'
+import { NO_HOLDOUT_NUMBERS, holdOutPhase, noNumbersWhy } from '@/lib/model-lab/holdout'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { BOARD_CHECK_NAME, GLYPH_CHAR, GUARD_GLYPH, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
 import { EVIDENCE_TITLE, LOCKED_REASONS, type EvidencePage } from '@/lib/model-lab/run-report'
@@ -81,6 +81,8 @@ type Props = Readonly<{
   judgedOn: React.ReactNode
   holdOut: HoldOut
   holdOutServed: React.ReactNode | null
+  /** The variant on the page: its hold-out may have no numbers while another's has. */
+  variantId: string
   /** The address of a tab, an evidence page or a card of this report. */
   href: (dest: Dest | 'all' | EvidencePage) => string
   /** The catalogue's words for each locked card (the resolved block's reason), as `BlockFrame` says them. */
@@ -490,7 +492,7 @@ export default function ChecksTab(p: Props) {
   /* Hold-out */
   const phase = holdOutPhase(p.holdOut)
   const drawn = holdOutDrawn(p.holdOut, p.holdOutServed)
-  const holdOutText = !p.holdOut.applied ? 'No hold-out in this run' : phase === 'opened' ? 'Opened' : p.holdOut.months ? `Sealed ${p.holdOut.months} months · not opened` : 'Sealed · not opened'
+  const holdOutText = !p.holdOut.applied ? 'No hold-out in this run' : noNumbersWhy(p.holdOut, p.variantId) ? NO_HOLDOUT_NUMBERS.title : phase === 'opened' ? 'Opened' : p.holdOut.months ? `Sealed ${p.holdOut.months} months · not opened` : 'Sealed · not opened'
   const holdOutCard = (
     <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]" block={{ id: 'honesty.hold_out', state: 'ok' }}>
       <div className="space-y-3 pt-1" data-holdout-board={drawn ? 'served' : p.holdOut.applied ? 'being-built' : 'none'}>

@@ -1,6 +1,6 @@
 import { formatDay } from '../format-date'
 import { reasonText, reasonWord } from './results'
-import { missingReason, percent } from './runs-view'
+import { percent, runMissing } from './runs-view'
 import { LINE_NOT_SERVED, type ThesisContext } from './theses'
 
 /*
@@ -39,9 +39,9 @@ export type RunContextView = Readonly<{
   lastResult: ContextPart<string>
 }>
 
-/** The words a missing run number takes, as on Runs ("Per variant" for a set). */
-const runReason = (reason: string) => {
-  const r = missingReason(reason)
+/** The words a missing run number takes, as on Runs: "Per variant" for a set, and why a failed run failed. */
+const runReason = (failureCode: string | null | undefined) => (reason: string) => {
+  const r = runMissing({ status: failureCode === undefined ? 'completed' : 'failed', failureCode }, reason)
   return { word: r.word, detail: r.detail ?? reasonText(reason) }
 }
 
@@ -51,7 +51,7 @@ export function runContextView(context: ThesisContext): RunContextView {
   const n = context.lastRunNumbers
   let lastResult: ContextPart<string>
   if (!n) lastResult = part<string>(null, u.lastRunNumbers)
-  else if (n.returnAfterCosts === null) lastResult = part<string>(null, n.unavailable.returnAfterCosts, runReason)
+  else if (n.returnAfterCosts === null) lastResult = part<string>(null, n.unavailable.returnAfterCosts, runReason(context.lastRun?.failureCode))
   else lastResult = { kind: 'value', value: `${percent(n.returnAfterCosts)}${n.benchmarkReturn === null ? '' : ` vs benchmark ${percent(n.benchmarkReturn)}`}` }
   return {
     tried: part(context.variantsTried?.countedTrials ?? null, u.variantsTried),

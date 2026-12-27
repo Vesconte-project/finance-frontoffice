@@ -142,6 +142,15 @@ test('no name on the wheel covers another, a ball or the edge, on any width, and
     await quiet.focus()
     await expect(quiet.locator('span')).toHaveCSS('opacity', '1')
   }
+  // Beside the wheel, what a change counts and the day it starts on are read whole, in the space the block had before they came.
+  for (const width of [320, 360, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/indices/qa-early', { waitUntil: 'commit' })
+    const small = chapter(page, 'related').locator('small').filter({ visible: true })
+    await expect(small.filter({ hasText: 'since Nov 24, 2025' }).first()).toBeVisible({ timeout: 15_000 })
+    await expect(small.filter({ hasText: /^with dividends, since Nov 24, 2025$/ })).toHaveCount(1)
+    expect(await small.evaluateAll((all) => all.filter((one) => { const words = document.createRange(); words.selectNodeContents(one); return words.getBoundingClientRect().right > one.parentElement!.getBoundingClientRect().right + 0.5 }).length), `${width} wide`).toBe(0)
+  }
 })
 
 test('a money no page offers is not chosen over dollars', async ({ page }) => {

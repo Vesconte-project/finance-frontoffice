@@ -69,6 +69,8 @@
   display: block;
   color: var(--text-small);
   font-size: 0.75rem;
+  /* The name may be cut, what its change counts and since when may not. */
+  white-space: normal;
 }
 
 .rows strong {
