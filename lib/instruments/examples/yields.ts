@@ -47,8 +47,8 @@ export const IDENTITY: InstrumentIdentity = {
 /* ---------- Overview ---------- */
 
 const EXTRA = byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => extraOver(place, term)))
-/** When the state next sells bonds of each length. */
-const NEXT_AUCTION: Record<Maturity, string> = { '2y': '2026-12-22', '5y': '2026-12-23', '10y': '2027-01-12', '30y': '2027-01-14' }
+/** When the state next sells bonds of each length, where that is announced: days are only known about a week ahead. */
+const NEXT_AUCTION: Partial<Record<Maturity, string>> = { '2y': '2026-12-22', '5y': '2026-12-23' }
 /** What moved US yields, on the day it became known. */
 const HAPPENED: readonly (readonly [date: string, label: string])[] = [
   ['1994-02-04', 'Surprise rate rise'], ['1998-08-17', 'Russia defaults'], ['2008-09-15', 'Banking crisis'], ['2010-11-03', 'Fed adds more bonds'], ['2013-05-22', 'Fed to add fewer bonds'], ['2020-03-16', 'Rate cut to zero'],
@@ -83,7 +83,7 @@ function measuresOf(term: Maturity): StudyMeasure[] {
 }
 const studyOf = (term: Maturity): StudyView => {
   const { series, ranges } = line(term, labelOf(term), US[term])
-  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: [{ label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }, { label: 'US jobs report', date: jobsDay('2027-01') }].sort((a, b) => a.date.localeCompare(b.date))[0], measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
+  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: [...(NEXT_AUCTION[term] ? [{ label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }] : []), { label: 'US jobs report', date: jobsDay('2027-01') }].sort((a, b) => a.date.localeCompare(b.date))[0], measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
 }
 
 /** How closely two monthly lines moved over their last 12 months, −1 to 1. */
