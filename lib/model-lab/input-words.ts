@@ -26,7 +26,7 @@ const WORDS: ReadonlyMap<string, string> = new Map([
   ['bb_width_20_2', 'Bollinger band width, as a share of the price'],
   ['relative_volume_20', 'Volume against its 20-day average'],
   ['adv_20', 'Shares traded a day, 20-day average'],
-  ['cs_rank_traded_value_20', 'Rank by money traded against other stocks, 20-day average'],
+  ['cs_rank_traded_value_20', 'Rank against other stocks by average money traded over 20 days'],
 ])
 
 /** The input in plain words, or null when it has none here: the caller shows what is served. */

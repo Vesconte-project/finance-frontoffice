@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
 import { pageLength } from './fixtures/page-length'
@@ -319,7 +320,7 @@ test('two runs with other inputs say so in plain words, one input to a line, and
   const sides = row.locator('[data-changed-inputs]')
   await expect(sides).toHaveCount(2)
   await expect(sides.nth(0).getByRole('listitem')).toHaveText(['Slope of the 200-day average, in price units', 'Shares traded a day, 20-day average'])
-  await expect(sides.nth(1).getByRole('listitem')).toHaveText(['Slope of the 200-day average, as a share of its level', 'Rank by money traded against other stocks, 20-day average'])
+  await expect(sides.nth(1).getByRole('listitem')).toHaveText(['Slope of the 200-day average, as a share of its level', 'Rank against other stocks by average money traded over 20 days'])
   // The longest row the backend can name: one side alone took two families more.
   const long = await withInputs(page, 'families')
   await expect(long.getByRole('cell').first()).toHaveText('No other inputs')
@@ -327,7 +328,54 @@ test('two runs with other inputs say so in plain words, one input to a line, and
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0)
-    const cut = await page.locator('[data-config-diff] :is(th, td)').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent))
+    const cut = await page.locator('[data-config-diff] tbody :is(th, td)').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent))
     expect(cut, `${width}px`).toEqual([])
+    // No word is broken in the middle: each is drawn on one line.
+    const broken = await page.locator('[data-config-diff] tbody :is(th, td)').evaluateAll((cells) => cells.flatMap((cell) => {
+      const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      const words: string[] = []
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) for (const word of node.textContent!.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange()
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) words.push(word[0])
+      }
+      return words
+    }))
+    expect(broken, `${width}px`).toEqual([])
+  }
+})
+
+/** Every name finance-backend can put in a row of "What changed" (`config_diff`): the settings of its export, a model's own setting by its key, then its own three rows. */
+const SETTING_NAMES = [
+  ...(CAPABILITIES_V1 as { sections: { settings: { label: string }[] }[] }).sections.flatMap((s) => s.settings.map((x) => x.label)),
+  'gbm.learning_rate', 'Assets', 'Inputs', 'Learning days whose outcome falls in the test',
+]
+
+test('the name of a setting never runs over the values beside it, whatever setting differs', async ({ page }) => {
+  expect(SETTING_NAMES).toEqual(expect.arrayContaining(['Regularisation strength', 'Calibrate probabilities', 'Benchmark']))
+  const row = await withInputs(page, 'tables')
+  // The table is still one for a screen reader when a phone lays its rows out in another way.
+  const table = page.locator('[data-config-diff]')
+  for (const width of [320, 360, 390, 639, 640, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(table.getByRole('columnheader')).toHaveText(['Setting', 'A', 'B'])
+    const over = await row.evaluate((tr, names) => {
+      const header = tr.querySelector('th')!
+      const served = header.textContent
+      const cells = [...tr.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect())
+      const right = tr.getBoundingClientRect().right
+      const found = names.filter((name) => {
+        header.textContent = name
+        const text = document.createRange()
+        text.selectNodeContents(header)
+        const values = [...tr.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect())
+        return [...text.getClientRects()].some((line) => line.right > right + 0.5
+          || values.some((v) => line.right > v.left + 0.5 && line.left < v.right - 0.5 && line.bottom > v.top + 0.5 && line.top < v.bottom - 0.5))
+      })
+      header.textContent = served
+      return { found, sideBySide: Math.abs(cells[0].top - cells[1].top) < 1 && cells[0].right <= cells[1].left + 0.5 }
+    }, SETTING_NAMES)
+    expect(over, `${width}px`).toEqual({ found: [], sideBySide: true })
   }
 })

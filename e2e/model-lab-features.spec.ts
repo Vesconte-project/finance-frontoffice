@@ -149,7 +149,7 @@ test('a row opens the dossier; Used by lists the kept models with their share', 
 test('a dossier opens with what the input measures in plain words; its definition stays, folded on a phone', async ({ page }) => {
   await preview(page, SERVED)
   await page.goto('/lab/features/cs_rank_traded_value_20')
-  await expect(page.locator('[data-input-words]')).toHaveText('Rank by money traded against other stocks, 20-day average')
+  await expect(page.locator('[data-input-words]')).toHaveText('Rank against other stocks by average money traded over 20 days')
   await expect(page.getByText(/^Percentile rank, across the research population/)).toBeVisible()
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
