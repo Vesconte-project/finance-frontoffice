@@ -234,7 +234,7 @@ test('two dates of the curve live in the address, and a link opens on them', asy
   expect(await page.evaluate(() => window.history.length), 'no step to go back through').toBe(steps)
   await page.goto(page.url())
   await expect(slider).toHaveAttribute('aria-valuetext', 'Dec 2025')
-  await expect(page.getByText(/Chosen date, Dec 2025/)).toBeVisible()
+  await expect(page.getByText(/Chosen date, Dec 2025/).filter({ visible: true })).toBeVisible()
   await expect(page.getByText(/10 years ago, Dec 21, 2016/).first()).toBeVisible()
   // The rates that the curve implies stand beside the same day.
   await expect(chapter(page, 'ahead').getByText(/10 years ago, Dec 21, 2016/).first()).toBeVisible()
