@@ -447,12 +447,16 @@ const without = (after) => { delete after.series; delete after.moneyOf }
 /** The oil with its price by month as `change` leaves it, or as `settled`. */
 const byMonth = (change, settled) => ({ study: ({ money, line }) => { if (line === 'monthly' && settled) return onward(settled); const body = sent('commodity:qa-oil/study', line ? `line=${line}` : `currency=${money}`); if (line === 'monthly') change(body.afterInflation); return onward({ state: 'ready', data: read.readMarketStudy(body, 'commodity:qa-oil', { kind: 'commodity', money }) }) } })
 
+/** How each line is drawn in the legend over the chart. */
+const marksOf = (html) => [...between(html, 'aria-label="Lines"', '</ul>').matchAll(/<li><i[^>]*data-look="(\w+)"/g)].map(([, look]) => look)
+
 test('the price after inflation is one press away, beside the price as traded, in the money of its last month', async () => {
   const traded = await priceOf('qa-oil'), real = await priceOf('qa-oil', 'real'), text = textOf(real)
   assert.match(textOf(traded), /^[^<]*Price As traded After inflation .+ in 5 years, front contract, in US dollars a barrel/)
   assert.match(text, /Price As traded After inflation [−+][\d.]+% since Jan 1990, average of the month, in Oct 2026 US\$ a barrel After inflation As traded /)
   assert.match(real, /aria-valuetext="Oct 2026: After inflation \$[\d.]+, As traded \$[\d.]+"/)
   assert.equal(real.match(/class="InstrumentHero\.line"/g).length - traded.match(/class="InstrumentHero\.line"/g).length, 1)
+  assert.deepEqual(marksOf(real), ['measure', 'ink'])
   // The readings are those of the price as traded, in the same place.
   assert.equal(real.slice(real.indexOf('data-chapter-aside')), traded.slice(traded.indexOf('data-chapter-aside')))
   // In another money the average of a month stays in its own.
@@ -488,7 +492,9 @@ test('an index that is counted in another way parts the line, and says since whe
   chosen = { prices: 'real' }
   try {
     const { html } = await draw('commodity', 'qa-recounted'), text = textOf(html), price = html.slice(html.indexOf('data-research-chapter="study"'), html.indexOf('data-research-chapter="returns"'))
-    assert.match(textOf(price), /After inflation \$[\d.]+ Oct 2026, average of the month, in Oct 2026 US\$ a barrel since Jan 2008/)
+    assert.match(textOf(price), /After inflation \$[\d.]+ Oct 2026, average of the month, in Oct 2026 US\$ a barrel After inflation As traded /)
+    // A line that is cut keeps its mark in the legend, as one that is whole.
+    assert.deepEqual(marksOf(price), ['measure', 'ink'])
     assert.match(textOf(price), /After inflation: counted in another way since Jan 2008\./)
     assert.equal(price.match(/<line[^>]*data-apart=""/g).length, 1)
     assert.match(between(text, 'Deepest falls'), /No falls across a change of the index\. Qa inflation: counted in another way since Jan 2008\./)

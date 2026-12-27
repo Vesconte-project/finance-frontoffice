@@ -170,8 +170,8 @@ function lineAfter(raw: Raw, after: Raw, own: StudyView, priced: string): NonNul
   const ranges = rangesOf({ naming: publishers(raw.sources), months: true }, moneyOf)(after.ranges, 'afterInflation.ranges')
   if (!ranges.length) refuse('afterInflation.ranges')
   return {
-    // Before the last break its money is that of no month.
-    context: `average of the month, in ${formatInstrumentDate(moneyOf)} ${priced.slice(3).replace('US dollars', 'US$')}${breaks ? ` since ${formatInstrumentDate(breaks[breaks.length - 1])}` : ''}`,
+    // The figure it stands beside is of the last month. Before a break its money is that of no month, and the note under the chart says since when.
+    context: `average of the month, in ${formatInstrumentDate(moneyOf)} ${priced.slice(3).replace('US dollars', 'US$')}`,
     view: {
       unit: own.unit,
       series: [

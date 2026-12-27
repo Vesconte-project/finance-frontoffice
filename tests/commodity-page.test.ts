@@ -263,7 +263,7 @@ test('the price after inflation is a line beside the price as traded, in the mon
 test('a new way of counting the index parts the line, and says why nothing is measured across it', () => {
   const { real } = byMonth('commodity:qa-recounted')!, changes = Object.fromEntries(real!.changes.map(({ key, value, missing }) => [key, value === null ? missing : 'has']))
   assert.deepEqual([real!.breaks, real!.falls, real!.line!.view.series.map(({ breaks }) => breaks)], [['2008-01'], null, [['2008-01'], undefined]])
-  assert.equal(real!.line!.context, 'average of the month, in Oct 2026 US$ a barrel since Jan 2008')
+  assert.equal(real!.line!.context, 'average of the month, in Oct 2026 US$ a barrel')
   assert.deepEqual([changes['5Y'], changes['10Y'], real!.line!.view.ranges.at(-1)!.changes], ['has', 'has', []])
   // A period that starts before it, and one that it starts in.
   const over = byMonth('commodity:qa-recounted', ({ afterInflation: one }) => { one.breaks = one.series[0].breaks = ['2020-02-01']; one.ranges.find(({ key }: Json) => key === '10Y').changes = [] })!.real!
