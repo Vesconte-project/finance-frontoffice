@@ -26,11 +26,11 @@ export const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1
 export type NoChange = 'contract_unknown' | 'no_price_before'
 /** Each reason in full, and in the place of the figure. */
 const NO_CHANGE: Readonly<Record<NoChange, { why: string; short: string }>> = {
-  contract_unknown: { why: 'which contract that price was of is not known', short: 'Contract not known' },
-  no_price_before: { why: 'this contract had no price that day', short: 'No price that day' },
+  contract_unknown: { why: 'the front contract is unknown', short: 'Contract not known' },
+  no_price_before: { why: 'this contract had no price then', short: 'No price that day' },
 }
 export const noChangeShort = (why: NoChange) => NO_CHANGE[why].short
-/** "No change since the day before or over 1 week: which contract that price was of is not known". */
+/** "No change since the day before or over 1 week: the front contract is unknown". */
 export const noChangeWords = (over: readonly string[], why: NoChange) => `No change ${listed(over, 'or')}: ${NO_CHANGE[why].why}`
 
 export type MarketStudy = {
@@ -112,6 +112,8 @@ export function dividendsChoice(lines: readonly MarketLine[]): ViewChoice | null
 
 /** What a change says whose two prices are of two contracts. */
 export const BETWEEN = 'between two contracts'
+/** Beside a change that is of one contract, where the line may have a step that it leaves out. */
+export const JOINED = 'The line joins one contract to the next.'
 
 /** The grade of a line: `brent` of `monthly_brent`, nothing of the first. */
 export const gradeOf = (line: string): string => line.split('_').slice(1).join('_')

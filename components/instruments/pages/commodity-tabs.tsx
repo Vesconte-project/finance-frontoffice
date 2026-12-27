@@ -43,7 +43,7 @@ function OfReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; not
 /** The daily price and the average of a month are two prices of one thing. */
 const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
 
-const steps = (which: string) => `${which} include the step in price when the front contract changes month, and nobody earns that step.`
+const steps = (which: string) => `${which} include the step between two contracts, which nobody earns.`
 /** Over up to a month a change is of one contract, and has no such step. */
 const LONGER = steps('Changes over more than a month')
 /** What the changes on the page include, and each reason for none said once with all that it is of. */

@@ -9,7 +9,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * tests/commodity-page.test.ts holds these to them, field by field and code by code.
  *
  * - `commodity:qa-oil`   two grades, each by its front contract and by month; a price below zero on one day of 2020; two months of delivery without a price, one contract that ended and prices of a year ago
- * - `commodity:qa-corn`  quoted in cents; its contracts are too new to have a year ago
+ * - `commodity:qa-corn`  quoted in cents; its contracts are too new to have a year ago, and which was in front is known from inside its last month
  * - `commodity:qa-gold`  its contracts are followed, and not read yet: a week and a month have no change, as the day before
  * - `commodity:qa-gas`   a week and a month are of the contract in front, and the days are named on which the line went to another one. Its second grade, as the oil and the corn, is on a backend that measures both on the line. It is quoted in euros: without a money asked for, it comes in its own
  * - `commodity:qa-cacao` only the average of each month too, and yet it has futures somebody reports on
@@ -129,18 +129,20 @@ const unitIn = (key, unit, money) => (monthlyLine(key) || money === unit.currenc
 const IN_FRONT = {
   'commodity:qa-oil': { front: { delivery: '2027-02', unknown: 61 }, front_brent: { delivery: '2027-03', across: true, unknown: 46 } },
   'commodity:qa-gas': { front: { delivery: '2027-02', short: 4.5, unknown: 44 }, front_europe: { delivery: '2027-01', across: false, unknown: 45 } },
-  'commodity:qa-corn': { front: { delivery: '2027-03', across: false, unknown: 0 } },
+  'commodity:qa-corn': { front: { delivery: '2027-03', short: -3.7, unknown: 0 } },
   'commodity:qa-gold': { front: { noChange: 'contract_unknown', short: 'contract_unknown', unknown: 64 } },
   'commodity:qa-partial': { front: { noChange: 'no_price_before', short: 'no_price_before', unknown: 64 } },
 }
-/** The days on which the line of the gas went to another contract, one a month since the first that is known: the last day of one, the first of the next. In August the days between are not known. */
+/** Any other. */
+const ONE_IN_FRONT = { delivery: '2027-03', across: false, unknown: 0 }
+/** The days on which the line of the gas went to another contract, one a month since the first that is known: the last day of one, the first of the next. In August the days between are not known. Those of the corn are known from inside its last month, with no change since. */
 const TURNS = [['2026-01-28', '2026-01-29'], ['2026-02-25', '2026-02-26'], ['2026-03-27', '2026-03-30'], ['2026-04-28', '2026-04-29'], ['2026-05-27', '2026-05-28'], ['2026-06-26', '2026-06-29'], ['2026-07-29', '2026-07-30'], ['2026-08-24', '2026-08-28'], ['2026-09-28', '2026-09-29'], ['2026-10-28', '2026-10-29'], ['2026-11-25', '2026-11-27'], ['2026-12-23', '2026-12-24']]
 const monthOn = (date, months) => monthsBack(`${date.slice(0, 7)}-01`, -months).slice(0, 7)
-const FRONT_CONTRACTS = { 'commodity:qa-gas front': { since: '2026-01-15', changes: TURNS.map(([from, to]) => ({ from, to, before: monthOn(to, 1), after: monthOn(to, 2) })) } }
+const FRONT_CONTRACTS = { 'commodity:qa-gas front': { since: '2026-01-15', changes: TURNS.map(([from, to]) => ({ from, to, before: monthOn(to, 1), after: monthOn(to, 2) })) }, 'commodity:qa-corn front': { since: '2026-12-15', changes: [] } }
 
 function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
   const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), unit = unitIn(key, own, money)
-  const fronts = FRONT_CONTRACTS[`${id} ${key}`], { delivery, noChange, across, short, unknown } = (monthly ? null : IN_FRONT[id]?.[key] ?? IN_FRONT['commodity:qa-corn'].front) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
+  const fronts = FRONT_CONTRACTS[`${id} ${key}`], { delivery, noChange, across, short, unknown } = (monthly ? null : IN_FRONT[id]?.[key] ?? ONE_IN_FRONT) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
   /** The change over a period: up to a month of the contract in front, where the backend measures it on that. */
   const over = (range, from) => {

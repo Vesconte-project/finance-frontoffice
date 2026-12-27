@@ -40,7 +40,7 @@ export type StudyMeasure = {
 export type StudyRange = SeriesRange & {
   /** What its figure counts, where that is not what those of the others do: "Feb 2027 contract, in US dollars a barrel". */
   context?: string
-  /** What happened in it, in the place of the marks of the view, and what they are: "Contract changes". Of a range where they can be told apart. */
+  /** What happened in it, in the place of the marks of the view, and what they are: "Contract changes". Of a range where they can be told apart; without one, what is known of them. */
   marks?: { label: string; marks: readonly SeriesMark[] }
 }
 

@@ -82,8 +82,8 @@ test('a change that can run from one contract to the next is not said in the ban
   await open(page, '/commodities/qa-gold')
   await expect(value(page)).toContainText('$')
   await expect(band(page)).not.toContainText(/since|%/)
-  await expect(chapter(page, 'returns').getByText(/No change since the day before, over 1 week or over 1 month: which contract that price was of is not known/)).toBeVisible()
-  await expect(chapter(page, 'returns').getByText(/when the front contract changes month, and nobody earns that step/)).toBeVisible()
+  await expect(chapter(page, 'returns').getByText(/No change since the day before, over 1 week or over 1 month: the front contract is unknown/)).toBeVisible()
+  await expect(chapter(page, 'returns').getByText(/include the step between two contracts, which nobody earns/)).toBeVisible()
   await open(page, '/commodities/qa-corn?currency=ZZZ')
   await expect(value(page)).toContainText('¢')
   await expect(band(page)).toContainText('CurrencyUSD')
@@ -105,10 +105,10 @@ test('the falls and the change by period are read before and after inflation, by
   await expect(falls.getByText(/after Qa inflation, Jan 1990 to Oct 2026/)).toBeVisible()
   await expect(falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true })).toBeVisible()
   await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
-  await expect(periods.getByText(/nobody earns that step/)).toBeVisible()
+  await expect(periods.getByText(/which nobody earns/)).toBeVisible()
   await periods.getByRole('radio', { name: 'After inflation' }).click()
   await expect(periods.getByText(/after Qa inflation, to Oct 2026/)).toBeVisible()
-  await expect(periods.getByText(/nobody earns that step/)).toHaveCount(0)
+  await expect(periods.getByText(/which nobody earns/)).toHaveCount(0)
   await expect(periods.getByText('1 week', { exact: true })).toHaveCount(0)
   // One whose backend sends no line lists them.
   await open(page, '/commodities/qa-corn')
@@ -170,7 +170,7 @@ test('the readings under a price after inflation say that they are as traded and
   for (const width of [1440, 768, 480, 390, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await open(page, '/commodities/qa-oil')
-    const under = price.getByText(/^(Below the last high|The middle daily move of the last 3 months, up or down), /)
+    const under = price.getByText(/^(Below the last high|Middle daily move over 3 months, up or down), /)
     /** The words over the lower pane, and the card, for each reading. */
     const tall = async () => {
       const heights: number[] = []
@@ -246,9 +246,9 @@ for (const colorScheme of ['light', 'dark'] as const) test(`a week and a month a
   // Over five years there would be one mark beside the other.
   await expect(range('5Y')).toBeChecked()
   await expect(price.getByText(/Contract changes/)).toHaveCount(0)
-  await expect(periods.getByText(/^Changes over more than a month include the step in price .* and nobody earns that step\.$/)).toBeVisible()
+  await expect(periods.getByText(/^Changes over more than a month include the step between two contracts, which nobody earns\.$/)).toBeVisible()
   await range('1W').click()
-  await expect(price).toContainText(/in 1 week, Feb 2027 contract, in US dollars a million Btu/)
+  await expect(price).toContainText(/in 1 week, Feb 2027 contract alone, in US dollars a million Btu\. The line joins one contract to the next\./)
   await expect(price.getByText('Contract changes', { exact: true })).toBeVisible()
   await range('1M').click()
   await plot.focus()
@@ -260,15 +260,20 @@ for (const colorScheme of ['light', 'dark'] as const) test(`a week and a month a
   for (const width of [1440, 1024, 768, 480, 360, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await page.waitForTimeout(150)
+    const under = async () => Math.round((await range('1W').boundingBox())!.y - (await plot.boundingBox())!.y)
+    await range('5Y').click()
+    const before = await under()
     for (const key of ['1Y', '1W']) {
       await range(key).click()
+      // The words that only these ranges have come after the choice, or beside it.
+      expect(await under(), `${key}, ${width} wide`).toBe(before)
       expect(await overflow(page), `${key}, ${width} wide`).toBeLessThanOrEqual(0)
       await expect(price.getByText(/^Contract changes/)).toBeVisible()
     }
   }
   await open(page, '/commodities/qa-gold')
   await range('1W').click()
-  await expect(price).toContainText(/Dec 24, 2026, front contract, in US dollars a troy ounce\. No change over 1 week: which contract that price was of is not known/)
+  await expect(price).toContainText(/Dec 24, 2026, front contract, in US dollars a troy ounce\. No change over 1 week: the front contract is unknown/)
   await expect(periods.getByText('Contract not known')).toHaveCount(2)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   // One whose backend measures every period on the line stays as it was.
@@ -276,7 +281,7 @@ for (const colorScheme of ['light', 'dark'] as const) test(`a week and a month a
   await range('1W').click()
   await expect(price).toContainText(/in 1 week, front contract, in US dollars a barrel/)
   await expect(price.getByText(/Contract changes/)).toHaveCount(0)
-  await expect(periods.getByText(/^These changes include the step in price/)).toBeVisible()
+  await expect(periods.getByText(/^These changes include the step between two contracts/)).toBeVisible()
   expect(seen).toEqual([])
 })
 

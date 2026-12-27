@@ -119,7 +119,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       ]} />
       <div className={styles.foot}>
         <p className={styles.next}>
-          {marks.length ? <span><i aria-hidden="true" />{happened.label}</span> : null}
+          {marks.length ? <span><i aria-hidden="true" />{happened.label}</span> : range.marks ? <span>{range.marks.label}</span> : null}
           {view.next ? <span>Next: {view.next.label}, <strong>{formatInstrumentDate(view.next.date).replace(/, \d+$/, '')}</strong></span> : null}
         </p>
         <ChoiceControl label="Range" options={view.ranges.map(({ key }) => ({ key, label: key }))} value={range.key} onChange={(key) => { setRangeKey(key); clear(); onRange?.(key) }} analyticsId="instrument_chart_range" />

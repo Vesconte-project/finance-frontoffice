@@ -6,7 +6,7 @@ import { ready } from './answer'
 import { apart, breaksOf, count, day, each, flag, headOf, holesOf, lateIn, maybe, month, monthly, number, object, oneOf, orNull, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
-import { BETWEEN, DIVIDENDS, gradeOf, noChangeWords, SPAN, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type NoChange, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
+import { BETWEEN, DIVIDENDS, gradeOf, JOINED, noChangeWords, SPAN, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type NoChange, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { RECOUNTED_ALONE } from './recounted'
 import { returnPartsIn } from './return-parts-reader'
@@ -163,10 +163,11 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const periods = contractsIn(months)(raw.ranges, 'ranges'), across = periods.flatMap(({ key, across }) => (across ? [key] : [])), turns = turnsIn(raw.frontContracts, drawn), named = (month: string) => `${formatInstrumentDate(month)} contract` as const
   const ranges = view.ranges.map((range, index): StudyRange => {
     const { key, delivery: of, noChange: why, across: crosses } = periods[index], marks = turns && Date.parse(now) - Date.parse(range.from) <= MARKED_DAYS * DAY ? turns.marks.filter(({ date }) => date > range.from) : []
+    const known = turns !== null && turns.since <= range.from, late = turns && !known && Date.parse(now) - Date.parse(range.from) <= MARKED_DAYS * DAY ? `known since ${formatInstrumentDate(turns.since)}` : null
     return {
       ...range, ...(crosses ? { changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : {}),
-      ...(of ? { context: `${named(of)}, ${counted}` } : why ? { context: `${basis}, ${counted}. ${noChangeWords([range.late ?? `over ${SPAN[key]}`], why)}` } : {}),
-      ...(turns && marks.length ? { marks: { label: `Contract changes${range.from < turns.since ? `, known since ${formatInstrumentDate(turns.since)}` : ''}`, marks } } : {}),
+      ...(of ? { context: known && !marks.length ? `${named(of)}, ${counted}` : `${named(of)} alone, ${counted}. ${JOINED}` } : why ? { context: `${basis}, ${counted}. ${noChangeWords([range.late ?? `over ${SPAN[key]}`], why)}` } : {}),
+      ...(marks.length ? { marks: { label: ['Contract changes', late].filter(Boolean).join(', '), marks } } : late ? { marks: { label: `Contract ${late}`, marks } } : {}),
     }
   })
   const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')
