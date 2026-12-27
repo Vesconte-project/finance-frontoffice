@@ -122,6 +122,8 @@ export type FallsData = {
   back?: 'high' | 'half'
   /** Percent below the last high, zero or less, oldest first. Empty where only the falls are known: they are then listed. */
   points: readonly SeriesPoint[]
+  /** The first and the last month of the drawing, where the points do not reach both. */
+  span?: readonly [from: InstrumentDate, to: InstrumentDate]
   /** Where the line has no value: it is broken there. */
   gaps?: readonly SeriesGap[]
   /** The deepest first, at most five drawn. */

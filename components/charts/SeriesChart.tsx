@@ -9,7 +9,7 @@ import { RecountMarks, RecountNotes } from '@/components/charts/Recounted'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
-import { formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
+import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
 import { gapAt, gapsOf, heldFrom, lastTime, logTicks, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
@@ -18,8 +18,6 @@ import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, Seri
 import styles from './SeriesChart.module.css'
 
 const QUARTER = /Q\d$/, HALF_QUARTER = 45.7 * 86_400_000
-const gapName = (gap: SeriesGap) =>
-  gap.from === gap.to ? formatInstrumentDate(gap.from) : `${formatInstrumentDate(gap.from)} to ${formatInstrumentDate(gap.to)}`
 
 /**
  * A long history of one to four series on one scale, drawn to true time.

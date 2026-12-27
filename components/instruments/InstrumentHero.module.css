@@ -32,6 +32,13 @@
   display: none;
 }
 
+/* The figure and the chart, as far apart as the chapter puts them. */
+.whole {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
 .root {
   display: grid;
   gap: 0.5rem;
@@ -247,9 +254,10 @@
   color: var(--accent);
 }
 
+/* Where both do not fit in a line the choice comes first: words that only some ranges have never move it. */
 .foot {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: wrap-reverse;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem 1.5rem;
@@ -430,6 +438,11 @@
 }
 
 @media (max-width: 767.98px) {
+  /* As the page's chapters. */
+  .whole {
+    gap: 0.625rem;
+  }
+
   .main {
     height: 14rem;
   }

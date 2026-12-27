@@ -68,7 +68,7 @@ test('where an index has both, the reader chooses, and it opens on the one peopl
 
 test('the readings of an index have their words, and one without words here is left out', () => {
   assert.deepEqual(study(PRICES).chapter!.view.measures.map(({ label, name }) => [label, name]), [
-    ['Below high', 'Below the last high, without dividends'], ['Daily move', 'The middle daily move of the last 3 months, up or down'], ['Past year', 'Change over 12 months, without dividends'],
+    ['Below high', 'Below the last high, without dividends'], ['Daily move', 'Middle daily move over 3 months, up or down'], ['Past year', 'Change over 12 months, without dividends'],
   ])
   const answer = sent(`${PRICES}/study`), keep = console.error, said: string[] = []
   answer.measures.push({ ...answer.measures[0], key: 'next_thing' })

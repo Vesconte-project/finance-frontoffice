@@ -90,6 +90,10 @@ for (const width of [1440, 768, 390, 320]) test(`the falls that come late do not
   // The list alone, after inflation, leaves no room under it, and nor does a price without falls in percent.
   const list = falls.getByRole('list', { name: 'Deepest falls' })
   await falls.getByRole('radio', { name: 'After inflation', exact: true }).click()
+  await expect(falls.getByRole('slider')).toBeVisible()
+  // Without a line after inflation they are listed, and no room is left for a drawing.
+  await page.goto('/commodities/qa-corn')
+  await falls.getByRole('radio', { name: 'After inflation', exact: true }).click()
   await expect(falls.getByRole('slider')).toHaveCount(0)
   expect(await falls.evaluate((node) => node.getBoundingClientRect().bottom) - await list.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(120)
   await page.goto('/commodities/qa-many-none')

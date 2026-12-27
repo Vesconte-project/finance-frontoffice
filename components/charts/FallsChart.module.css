@@ -40,6 +40,27 @@
   outline-offset: 4px;
 }
 
+/* The line under it takes its room from the drawing, so that nothing under both moves. */
+.drawing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  height: calc(clamp(15rem, 12rem + 9vw, 20rem) * var(--plot-scale, 1));
+  min-width: 0;
+}
+
+.drawing .plot {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.blank {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
 .plot:focus-visible {
   outline: 2px solid var(--accent);
 }

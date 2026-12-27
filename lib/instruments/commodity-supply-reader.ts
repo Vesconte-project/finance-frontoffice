@@ -27,12 +27,20 @@ const amountOf: Read<Amount> = (value, where) => { const raw = object(value, whe
 
 const stocksIn = (year: Raw, where: string): StocksOfUse => ({ stocksOfUse: amount(year.stocksOfUse, `${where}.stocksOfUse`), noStocks: (amount(year.closingStocks, `${where}.closingStocks`) ?? 0) < 0 ? 'Under zero' : 'Not known' })
 
-function withoutOf(raw: Raw, world: readonly WorldYear[]): Supply['without'] {
+/** A new way of counting begins with the first year of the world that it has a figure for, which the page knows by its label. */
+function recountedIn(sent: Raw, where: string, raw: Raw, world: readonly WorldYear[]): string[] | undefined {
+  const { breaks } = breaksOf(sent, where), periods = each((item, at) => day(object(item, at).period, `${at}.period`))(raw.world, 'world')
+  return breaks && [...new Set(breaks.map((date) => { const at = periods.findIndex((period) => period >= date); return at > 0 ? world[at].label : refuse(`${where}.breaks`) }))]
+}
+
+function withoutOf(raw: Raw, world: readonly WorldYear[], known: readonly string[] = []): Supply['without'] {
   const without = orNull(object)(raw.withoutLargest, 'withoutLargest')
   if (!without) return null
   const holder = object(raw.largestHolder, 'largestHolder')
   const years = each((item, at) => { const year = object(item, at), { label } = yearOf(year, at); return world.some((one) => one.label === label) ? [label, stocksIn(year, at)] as const : refuse(`${at}.label`) })(without.years, 'withoutLargest.years')
-  return { area: areaOf(holder.area, holder.country, 'largestHolder'), share: number(holder.share, 'largestHolder.share'), years: Object.fromEntries(years), usual: usualOf(without.usual, 'withoutLargest.usual') }
+  // It has those of the world too, which are said once for both.
+  const recounted = recountedIn(without, 'withoutLargest', raw, world)?.filter((label) => !known.includes(label))
+  return { area: areaOf(holder.area, holder.country, 'largestHolder'), share: number(holder.share, 'largestHolder.share'), years: Object.fromEntries(years), usual: usualOf(without.usual, 'withoutLargest.usual'), ...(recounted?.length ? { recounted } : {}) }
 }
 
 function countriesOf(value: unknown, now: SupplyYear): Supply['countries'] {
@@ -66,16 +74,14 @@ export function readSupply(payload: unknown, id: string): Supply | null {
     return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), ...stocksIn(year, at) }
   })(raw.world, 'world')
   if (!world.length || new Set(world.map(({ label }) => label)).size !== world.length) refuse('world')
-  // A new way of counting begins with the first year of the world that it has a figure for, which the page knows by its label.
-  const sent = each(object)(raw.world, 'world'), { breaks } = breaksOf(raw, 'answer'), periods = sent.map(({ period }, at) => day(period, `world[${at}].period`))
-  const recounted = breaks && [...new Set(breaks.map((date) => { const at = periods.findIndex((period) => period >= date); return at > 0 ? world[at].label : refuse('breaks') }))]
+  const recounted = recountedIn(raw, 'answer', raw, world)
   const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), named = sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes('world')) ?? refuse('sources')
   const most = Math.max(...world.map(({ output, use }) => output ?? use ?? 0))
   return {
     // A small crop needs one figure more for its countries to be told apart.
     unit: { name: words(unit.name, 'unit.name'), one: orNull(words)(unit.one, 'unit.one'), kilograms: amount(unit.kilograms, 'unit.kilograms'), digits: most >= 100 ? 1 : 2 },
     crop: oneOf('marketing', 'calendar')(raw.yearIs, 'yearIs') === 'marketing',
-    world, ...(recounted ? { recounted } : {}), usual: usualOf(raw.usual, 'usual'), without: withoutOf(raw, world), countries: countriesOf(raw.countries, world[world.length - 1]),
+    world, ...(recounted ? { recounted } : {}), usual: usualOf(raw.usual, 'usual'), without: withoutOf(raw, world, recounted), countries: countriesOf(raw.countries, world[world.length - 1]),
     credit: {
       words: words(named.attribution, 'sources.attribution'), changedOn: orNull(day)(raw.changedOn, 'changedOn'),
       links: each((item, at) => { const link = object(item, at), kind = words(link.kind, `${at}.kind`), href = words(link.url, `${at}.url`); return Object.hasOwn(LINKS, kind) && /^https:\/\//.test(href) ? [{ label: LINKS[kind], href }] : [] })(raw.links, 'links').flat(),

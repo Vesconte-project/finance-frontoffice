@@ -9,7 +9,7 @@
  * - `macro:qa-anew-lands`      a rate over 12 months of five countries: one with no figure for it, one that has them again
  * - `country:qa-anew`          its output since 2016
  * - `currency:qa-anew`         its rate since 2024
- * - `commodity:qa-anew`        its crop years since 2022/23, shops since 2024, the market since 2020, and its part of inflation since Dec 2025
+ * - `commodity:qa-anew`        its crop years since 2022/23, those of the world without its largest holder since 2018/19 too, shops since 2024, the market since 2020, and its part of inflation since Dec 2025
  * - `commodity:qa-anew-only`   every price in shops would be of two ways of counting
  *
  * Each answer has the keys of a real one: those of the backend's own tests of a new way of counting.
@@ -96,7 +96,7 @@ const ASKED = {
   'commodity:qa-anew': {
     ...from(crops, 'commodity:qa-pods'), name: 'Qa anew',
     study: (body) => (body.line === 'consumer_prices_euro_area' ? studyAnew(studyAnew(body, ['2024-01-01'], { over: 12 }), ['2020-05-01'], { place: 1, over: 12 }) : body.line === 'inflation_part_euro_area' ? studyAnew(body, ['2025-12-01']) : body),
-    supply: (body) => ({ ...body, breaks: [body.world.at(-5).period], usual: null, withoutLargest: body.withoutLargest && { ...body.withoutLargest, usual: null } }),
+    supply: (body) => ({ ...body, breaks: [body.world.at(-5).period], usual: null, withoutLargest: body.withoutLargest && { ...body.withoutLargest, usual: null, breaks: [body.world.at(-9).period, body.world.at(-5).period] } }),
   },
   'commodity:qa-anew-only': { ...from(crops, 'commodity:qa-pods'), name: 'Qa anew only', study: (body) => (body.line === 'consumer_prices_euro_area' ? nothingLeft(body, ['2026-03-01']) : body) },
   // The first of them, long after the page, and with a new way in every line.

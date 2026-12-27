@@ -73,11 +73,11 @@ export function runsOf(points: readonly TimedPoint[], gaps: readonly SeriesGap[]
 /**
  * One spacing for the whole line. Old days are often held by the week and late ones by the day:
  * drawn together, the end looks restless when nothing changed but the spacing. The spacing most
- * of the time is held at sets the line's; its last day and its two extremes always stay. Each
- * way of counting is a line of its own.
+ * of the time is held at sets the line's; its last day and its two extremes always stay, and so do
+ * the times in `marked`, whose value is read. Each way of counting is a line of its own.
  */
-export function evened(points: readonly TimedPoint[], recounts: readonly Recount[] = []): readonly TimedPoint[] {
-  if (recounts.length) return runsOf(points, [], recounts).flatMap((run) => evened(run))
+export function evened(points: readonly TimedPoint[], recounts: readonly Recount[] = [], marked: readonly number[] = []): readonly TimedPoint[] {
+  if (recounts.length) return runsOf(points, [], recounts).flatMap((run) => evened(run, [], marked))
   if (points.length < 3) return points
   const gaps = points.slice(1).map((point, index) => point.time - points[index].time).sort((a, b) => a - b), whole = points[points.length - 1].time - points[0].time
   let held = 0
@@ -88,7 +88,7 @@ export function evened(points: readonly TimedPoint[], recounts: readonly Recount
   const kept: TimedPoint[] = []
   points.forEach((point, index) => {
     const since = kept.length ? point.time - kept[kept.length - 1].time : Infinity
-    if (since >= usual * 0.9 || index === low || index === high || index === points.length - 1) kept.push(point)
+    if (since >= usual * 0.9 || index === low || index === high || index === points.length - 1 || marked.includes(point.time)) kept.push(point)
   })
   return kept
 }
@@ -135,6 +135,12 @@ export function nearestStop(stops: readonly SeriesStop[], time: number): number 
     else high = middle
   }
   return low > 0 && time - stops[low - 1].time < stops[low].time - time ? low - 1 : low
+}
+
+/** The stop that a place on the axis reads: anywhere in a blank stretch is that stretch, however near a value is. */
+export function stopAt(stops: readonly SeriesStop[], gaps: readonly SeriesGap[], from: number, time: number): number {
+  const gap = gapAt(gaps, time)
+  return nearestStop(stops, gap ? Math.max(from, timeOf(gap.from)) : time)
 }
 
 /** What a series says on a date: its latest value by then, or nothing before it starts. */

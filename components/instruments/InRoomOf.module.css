@@ -1,0 +1,16 @@
+/* Both wordings lie in one cell, so it is as tall as the one that takes more lines. The other one is of the style sheet: it is not found by text, and unseen it is not read aloud. */
+.root {
+  display: inline-grid;
+  max-width: 100%;
+}
+
+.root > span,
+.root::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.root::after {
+  content: attr(data-room);
+  visibility: hidden;
+}
