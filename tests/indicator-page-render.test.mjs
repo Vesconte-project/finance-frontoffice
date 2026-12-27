@@ -255,7 +255,17 @@ test('the days that come after the page are offered when they come', async () =>
   const { choices, later } = await contentOf({ days: Promise.resolve(['2026-12-08']) })
   assert.deepEqual(offered(choices), [['today'], ['today']])
   assert.deepEqual(offered(await later), [['today', '2026-12-08'], ['today', '2026-12-08']])
-  assert.equal((await contentOf({})).later, undefined)
+  const whole = await contentOf({})
+  assert.deepEqual([whole.later, whole.awaited], [undefined, undefined])
+  // Until then the band keeps their place, on each tab that has them.
+  assert.deepEqual(offered((await contentOf({ days: Promise.resolve([]) })).awaited), [['today'], ['today']])
+})
+
+test('figures on their way have the room of a usual line, and one that came has its own', async () => {
+  const drawn = (more) => draw(InstrumentBand, { identity: { kind: 'macro', name: 'Qa', code: null, line: 'Indicator', value: null, change: null, follows: { param: 'known', label: 'As of', options: [{ value: 'today', label: 'Today' }], days: true }, ...more }, basePath: '/economy/qa' }), rooms = (html) => (html.split('data-instrument-line')[1].match(/InstrumentBand\.room/g) ?? []).length
+  // Ten words after the one that is known, and the day.
+  assert.deepEqual([rooms(drawn({ late: true })), rooms(drawn({}))], [11, 0])
+  assert.match(textOf(drawn({ late: true })), /Indicator/)
 })
 
 test('releases that are still coming leave their tab unsure', async () => {
@@ -263,6 +273,17 @@ test('releases that are still coming leave their tab unsure', async () => {
   assert.equal(unsure.releases, coming)
   assert.ok(tabs.releases)
   assert.deepEqual(Object.keys((await contentOf({ tab: false })).tabs), ['overview'])
+})
+
+test('a row of tabs that waits for its second one keeps its place, unread, and a page that can only have one has no row', () => {
+  const Offered = load('components/instruments/OfferedChoices.tsx').default, Tabs = load('components/instruments/InstrumentTabs.tsx').default
+  const TABS = [{ key: 'overview', label: 'Overview', path: '' }, { key: 'expected', label: 'Forecasts', path: '/expected' }, { key: 'releases', label: 'Releases', path: '/releases' }], coming = new Promise(() => {})
+  const row = (tabs, unsure) => draw(Offered, { choices: {}, tabs, unsure, basePath: '/economy/qa', children: React.createElement(Tabs, { name: 'Qa', basePath: '/economy/qa' }) })
+  assert.match(row(TABS, { expected: coming, releases: coming }), /^<div class="InstrumentBand\.tabsPlace" aria-hidden="true">.*Overview/)
+  assert.doesNotMatch(row(TABS, { expected: coming, releases: coming }), /Forecasts|Releases/)
+  assert.equal(row(TABS.slice(0, 1), {}), '')
+  // With two that are sure, the row is there and the third joins it.
+  assert.doesNotMatch(row(TABS, { releases: coming }), /tabsPlace|Releases/)
 })
 
 test('the band says no figure of today on a past day, and has room for the ones to come', async () => {

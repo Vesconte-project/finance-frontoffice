@@ -72,6 +72,11 @@
   flex: none;
 }
 
+/* The row of tabs before its second one comes. */
+.tabsPlace {
+  visibility: hidden;
+}
+
 /* Here a name, a figure and the choices fill about one line. The choices have one of their own, under the other two, so that
    neither a wider letter nor a choice that comes later breaks it. */
 @media (768px <= width < 1024px) {

@@ -18,6 +18,8 @@ const Places = createContext<PageViews>(NONE)
 type TabSaid = { option: string | null; figures: BandFigures | null }
 const Told = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
 const ShownTabs = createContext<readonly ResearchTab[]>([])
+/** How many tabs the page may come to have. */
+const MostTabs = createContext(0)
 
 type Unsure = Readonly<Record<string, Promise<boolean>>>
 
@@ -46,6 +48,9 @@ function useWhole(choices: TabChoices, later: Promise<TabChoices> | undefined): 
 /** The page's tabs, for its row and its swipe. Usage: inside `OfferedChoices`. */
 export const useShownTabs = () => useContext(ShownTabs)
 
+/** Whether the page may have more than one tab, with those that are not sure yet. Usage: the row keeps its place. */
+export const useMayHaveRow = () => useContext(MostTabs) > 1
+
 /**
  * Gives a page its tabs and its page-wide choices. The band draws the controls of the tab the reader is on.
  * What was chosen is read by the band and the blocks of every tab (`useViewParams`).
@@ -55,11 +60,11 @@ export default function OfferedChoices({ choices: first, later, awaited, tabs, u
   const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useTabs(tabs, unsure, tab)
   const choices = useWhole(first, later)
   const of = (given: TabChoices) => (Object.hasOwn(given, tab) ? given[tab] : NONE), drawn = of(choices)
-  const places = [...of(first), ...of(awaited ?? {})].filter(({ param }) => !drawn.some((view) => view.param === param))
+  const places = [...of(first).filter(({ param }) => !drawn.some((view) => view.param === param)), ...of(awaited ?? {})]
   const [said, say] = useState<TabSaid | null>(null), told = useMemo(() => ({ said, say }), [said])
   return (
     <PageChoices.Provider value={choices}>
-      <DrawnViews.Provider value={drawn}><ShownTabs.Provider value={shown}><Told.Provider value={told}><Places.Provider value={places}>{children}</Places.Provider></Told.Provider></ShownTabs.Provider></DrawnViews.Provider>
+      <DrawnViews.Provider value={drawn}><MostTabs.Provider value={tabs.length}><ShownTabs.Provider value={shown}><Told.Provider value={told}><Places.Provider value={places}>{children}</Places.Provider></Told.Provider></ShownTabs.Provider></MostTabs.Provider></DrawnViews.Provider>
     </PageChoices.Provider>
   )
 }

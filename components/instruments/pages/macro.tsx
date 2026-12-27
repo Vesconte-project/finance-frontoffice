@@ -30,7 +30,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known, late },
     says: (view) => { const { option, study } = from('overview', view); return { option, study } },
     choices: choices(known),
-    ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
+    ...(days instanceof Promise ? { awaited: choices(known), later: days.then((offered) => choices(knownOf(offered))) } : {}),
     unsure: { ...(expected instanceof Promise ? { expected } : {}), ...(tab instanceof Promise ? { releases: tab } : {}) },
     tabs: {
       overview: (view) => <Overview {...from('overview', view)} tab={tab} links={indicatorLinks(id)} waits={own && { title: own.title!, place: <Chapter chapter={own} name={name} /> }} />,
