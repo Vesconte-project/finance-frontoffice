@@ -104,11 +104,12 @@ test('the coins around it and the companies of a commodity are read as before be
 })
 
 /** The site asks as it does live, of a backend that answers so. */
-async function asking(money: string, answer: (url: URL) => { status: number; body: unknown }) {
-  const asked: string[] = [], real = globalThis.fetch, base = process.env.BACKEND_BASE_URL
+async function asking(money: string, answer: (url: URL) => { status: number; body: unknown }, id = HELD) {
+  const asked: string[] = [], real = globalThis.fetch, timer = globalThis.setTimeout, base = process.env.BACKEND_BASE_URL
   process.env.BACKEND_BASE_URL = 'http://backend.test'
   globalThis.fetch = (async (input: RequestInfo | URL) => { const url = new URL(String(input)), { status, body } = answer(url); asked.push(url.search); return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }) }) as typeof fetch
-  try { return { came: await coinFunds(HELD, money), asked } } finally { globalThis.fetch = real; if (base === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = base }
+  globalThis.setTimeout = ((run: () => void, ms: number) => timer(run, ms === 3000 ? 0 : ms)) as typeof setTimeout
+  try { return { came: await coinFunds(id, money), asked } } finally { globalThis.fetch = real; globalThis.setTimeout = timer; if (base === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = base }
 }
 const stub = ({ pathname, searchParams }: URL) => instrumentMarketsFixture(decodeURIComponent(pathname), searchParams)
 
@@ -126,4 +127,17 @@ test('a backend that does not know the question has no funds, and one that fails
   const log = console.error
   console.error = () => {}
   try { assert.deepEqual((await asking('USD', () => ({ status: 200, body }))).came, { state: 'failed' }) } finally { console.error = log }
+})
+
+test('sizes that could not be read are asked for once more, and one still missing may exist', async () => {
+  const UNREAD = 'crypto:qa-funds-unread', of = (came: Json, key: string) => came.data.funds.find((fund: Json) => fund.key === key)
+  let times = 0
+  const second = await asking('USD', (url) => (times++ ? { status: 200, body: { ...sent(), instrument: sent(UNREAD).instrument } } : stub(url)), UNREAD), never = await asking('USD', stub, UNREAD)
+  assert.deepEqual([second.asked.length, never.asked.length], [2, 2])
+  assert.deepEqual([of(second.came, 'QCLNG').size.value, of(second.came, 'QCNOS').without], [33_800_000_000, {}])
+  assert.deepEqual([of(never.came, 'QCLNG').size, of(never.came, 'QCLNG').without, of(never.came, 'QCOLD').size.source, of(never.came, 'QCOLD').without], [null, { size: 'unread' }, 'filings', {}])
+  // One that no rate brings to the reader's money may have another too.
+  assert.equal(fundsOf((body) => { body.pending = ['net_assets'] }, HELD, 'KRW')[0].without.size, 'unread')
+  // Another part that is not there says nothing of the sizes.
+  assert.deepEqual(fundsOf((body) => { body.pending = ['companies'] })[5].without, {})
 })

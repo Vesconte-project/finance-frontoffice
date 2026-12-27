@@ -3,7 +3,8 @@ import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapM
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
 import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
-import { count, day, each, flag, holesOf, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { count, day, each, flag, holesOf, isPending, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
 import { linksIn } from './links-reader'
@@ -500,6 +501,8 @@ export function readOverlap(payload: unknown, symbol: string): FundOverlap | nul
 const SHARING = 'Shared holdings', OTHERS = 'Other funds'
 
 const COST = { key: 'cost', label: 'Yearly cost', unit: { kind: 'percent', decimals: 2 } } as const
+/** What `pending` calls the sizes of funds that could not be read: one that is not in the answer may exist. */
+export const SIZES = 'net_assets'
 /** What one fund costs a year and its size, each left out of the answer when there is none. A backend that does not say whose figure a size is has only those of filed lists. */
 export const costAndSizeOf = (raw: Raw, where: string) => ({
   cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
@@ -511,8 +514,10 @@ type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof costAndSize
 function costOf(raw: Raw, today: string): FundCost | null {
   const figures = (one: Raw, where: string): Figures => ({ fund: head(one.instrument, `${where}.instrument`), ...costAndSizeOf(one, where) })
   const mine = figures(raw, 'answer'), compared = maybe(each((item, where) => figures(object(item, where), where)))(raw.compared, 'compared')
-  const money = mine.size?.value != null ? mine.size.currency : null
-  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: READING.net_assets.label, unit: { kind: 'money-compact', currency: money } } as const] : [])]
+  const unread = isPending(raw, SIZES), counted = ({ size }: Figures) => (size?.value != null ? size.currency : null)
+  // While sizes cannot be read, those of the others still stand, and this one's place says that it is not here now.
+  const money = counted(mine) ?? (unread ? compared?.map(counted).find(Boolean) ?? null : null)
+  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: READING.net_assets.label, unit: { kind: 'money-compact', currency: money }, ...(unread ? { missing: SIZE_UNREAD } : {}) } as const] : [])]
   const sized = ({ fund, cost, size }: Figures): SizedFund => {
     const amount = size && size.currency === money ? size.value : null
     return {

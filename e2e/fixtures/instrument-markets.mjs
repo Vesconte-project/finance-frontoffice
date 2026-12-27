@@ -15,7 +15,7 @@ import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round
  * - `crypto:qa-ether`, `crypto:qa-young` (since 2024), `crypto:qa-fresh` (since this year: no year has ended)
  * - What each of them moved with, and a fund with a part of it: `qa-bit` has both, `qa-young` and `qa-fresh` are too young for the fund, prices of
  *   `qa-ether` are missing, and `qa-no-fund` and `qa-no-rates` are `qa-bit` without what the fund needs, and `qa-unheard` for a reason without words here. `qa-late-ties` sends them late, `qa-no-ties` never
- * - Funds that hold it (instrument-coin-funds.mjs): seven of `qa-funds`, also `qa-funds-late` (and `-late-none` and `-late-down`, without them), one of `qa-funds-one`; `qa-funds-limit`, `qa-funds-down` and `qa-funds-broken` fail there alone.
+ * - Funds that hold it (instrument-coin-funds.mjs): seven of `qa-funds`, also `qa-funds-late` (and `-late-none` and `-late-down`, without them), one of `qa-funds-one`; those of `qa-funds-unread` have only the filed sizes; `qa-funds-limit`, `qa-funds-down` and `qa-funds-broken` fail there alone.
  *   `qa-ether` is of a backend from before them, and the others have none
  * - `credit:qa-bonds`   the one market of company bonds, by month, and `credit:qa-loans` with those that begin like it for the funds that hold them (instrument-bond-funds.mjs)
  * - `index:qa-crowd`    23 others around it, most of them close and with long names
@@ -38,7 +38,7 @@ const MARKETS = {
   'credit:qa-bonds': { name: 'Qa company bonds', first: '1973-01-01', last: '2026-11-01', level: 1.6, seed: 11, grows: 0, points: true, months: true, lines: { spread: null, excess_premium: null } },
 }
 for (const way of ['', ' New', ' Soon', ' Stuck', ' Long']) MARKETS[`credit:qa-loans${way.toLowerCase().replace(' ', '-')}`] = { ...MARKETS['credit:qa-bonds'], name: `Qa${way} company loans` }
-const HOLDERS = { 'crypto:qa-funds': 'Qa Funds', 'crypto:qa-funds-late': 'Qa Funds Late', 'crypto:qa-funds-late-none': 'Qa Funds Late None', 'crypto:qa-funds-late-down': 'Qa Funds Late Down', 'crypto:qa-funds-one': 'Qa Funds One', 'crypto:qa-funds-limit': 'Qa Funds Limit', 'crypto:qa-funds-down': 'Qa Funds Down', 'crypto:qa-funds-broken': 'Qa Funds Broken' }
+const HOLDERS = { 'crypto:qa-funds': 'Qa Funds', 'crypto:qa-funds-late': 'Qa Funds Late', 'crypto:qa-funds-late-none': 'Qa Funds Late None', 'crypto:qa-funds-late-down': 'Qa Funds Late Down', 'crypto:qa-funds-one': 'Qa Funds One', 'crypto:qa-funds-unread': 'Qa Funds Unread', 'crypto:qa-funds-limit': 'Qa Funds Limit', 'crypto:qa-funds-down': 'Qa Funds Down', 'crypto:qa-funds-broken': 'Qa Funds Broken' }
 const FAILING = { ...HOLDERS, 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** One euro in dollars, on any day. */
@@ -224,6 +224,8 @@ const FAILS = {
   'crypto:qa-funds-late': heldBy('crypto:qa-funds-late', 7, (sent) => ({ ...sent, delayMs: 2500 })),
   'crypto:qa-funds-late-none': heldBy('crypto:qa-funds-late-none', 7, (sent) => ({ ...sent, body: { ...sent.body, ...NO_COIN_FUNDS }, delayMs: 2500 })),
   'crypto:qa-funds-late-down': heldBy('crypto:qa-funds-late-down', 7, () => ({ status: 500, body: { detail: 'fixture failure' }, delayMs: 2500 })),
+  // The stored sizes cannot be read, however often they are asked for.
+  'crypto:qa-funds-unread': heldBy('crypto:qa-funds-unread', 7, ({ body, ...sent }) => ({ ...sent, body: { ...body, pending: ['net_assets'], funds: body.funds.map(({ netAssets, ...fund }) => (netAssets?.source === 'filings' ? { ...fund, netAssets } : fund)) } })),
   'crypto:qa-funds-limit': heldBy('crypto:qa-funds-limit', 7, () => LIMIT()),
   'crypto:qa-funds-down': heldBy('crypto:qa-funds-down', 7, () => ({ status: 500, body: { detail: 'fixture failure' } })),
   'crypto:qa-funds-broken': heldBy('crypto:qa-funds-broken', 7, ({ body, ...sent }) => ({ ...sent, body: { ...body, funds: body.funds.map((fund) => ({ ...fund, instrument: { id: fund.instrument.id } })) } })),

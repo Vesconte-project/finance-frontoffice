@@ -40,9 +40,9 @@ export async function askAt(path: string, context: string): Promise<unknown> {
   }
 }
 
-/** An answer with what was still being worked out, when a second one has it; the first one otherwise. */
-export async function withPending(sent: unknown, again: () => Promise<unknown>): Promise<unknown> {
-  if (!isPending(sent)) return sent
+/** An answer with what was still being worked out, when a second one has it; the first one otherwise. `part`: the only one that is waited for. */
+export async function withPending(sent: unknown, again: () => Promise<unknown>, part?: string): Promise<unknown> {
+  if (!isPending(sent, part)) return sent
   await later(PENDING_MS)
   return again().catch(() => sent)
 }

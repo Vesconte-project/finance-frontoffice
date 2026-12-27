@@ -143,6 +143,18 @@ test('a size that is Yahoo’s is not said to be of a filing, nor of every share
   assert.doesNotMatch(all, /net assets|every share class/)
 })
 
+test('while sizes cannot be read, a missing one says so and a missing cost is still not known', () => {
+  const textFor = (change) => { const sent = structuredClone(answer('QAFLC', 'related')); change(sent); return chapterOf('QAFLC', { related: ready(read.readRelated(sent, 'QAFLC', false, today)) }) }
+  const others = textFor((sent) => { sent.pending = ['net_assets']; for (const one of sent.compared) if (one.instrument.id === 'QAFXA') delete one.netAssets })
+  assert.match(others, /aria-label="Qa Neighbour 1 ETF: Not available now"/)
+  assert.match(others, /aria-label="Qa Neighbour 3 ETF: Not known"/)
+  // Its own: the place stays, and what the others have stays.
+  const own = textFor((sent) => { sent.pending = ['net_assets']; delete sent.netAssets })
+  assert.match(own, /aria-label="Qa Large Companies ETF: Not available now"/)
+  assert.match(textOf(own), /Yearly cost Size/)
+  assert.doesNotMatch(textFor((sent) => { delete sent.netAssets }), /Not available now/)
+})
+
 test('a filter says on and off, and a link says neither', () => {
   const chip = (props) => draw(FilterChip, { label: 'Loans', onClick: () => undefined, ...props })
   assert.match(chip({ active: true }), /aria-pressed="true"/)

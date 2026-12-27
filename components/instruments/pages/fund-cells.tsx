@@ -4,7 +4,7 @@ import type { FundFigure } from '@/components/instruments/FundRows'
 import MiniLine from '@/components/instruments/MiniLine'
 import MissingValue from '@/components/ui/MissingValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { whyNoMoney, type HeldFund } from '@/lib/instruments/held-funds'
+import { SIZE_UNREAD, whyNoMoney, type HeldFund } from '@/lib/instruments/held-funds'
 import styles from './FundCells.module.css'
 
 /** The figures that the rows of every fund have, whatever it holds. Each says in its own place that it is missing. */
@@ -17,6 +17,7 @@ export const costFigure: FundFigure<HeldFund> = { label: 'Yearly cost', cell: ({
 
 /** One that is Yahoo's says so under it. `dated`: with its own day there. */
 export const sizeFigure = ({ dated = false, width }: { dated?: boolean; width?: string } = {}): FundFigure<HeldFund> => ({ label: 'Size', width, cell: ({ size, without, name }) => {
+  if (without.size === 'unread') return <MissingValue subject={`Size of ${name}`} reason={SIZE_UNREAD} />
   if (!size) return <MissingValue subject={`Size of ${name}`} reason="Not known" detail={without.size && whyNoMoney(without.size)} />
   const written = formatInstrumentValue(size.value, { kind: 'money-compact', currency: size.currency })
   const under = [size.source === 'yahoo' ? 'Yahoo' : null, dated ? formatInstrumentDate(size.date) : null].filter(Boolean).join(', ')

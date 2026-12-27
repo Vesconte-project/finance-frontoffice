@@ -1,7 +1,7 @@
 import 'server-only'
 import { isNoYears, type BondFundGroups, type BondFunds, type BondFund, type NoYears, type YearsLeft } from './bond-funds'
 import { day, each, flag, headOf, isPending, maybe, number, object, oneOf, refuse, words, type Raw } from './contract'
-import { figuresOf, noWords } from './held-funds-reader'
+import { figuresOf, noWords, SIZES } from './held-funds-reader'
 import { instrumentHref } from './href'
 
 /** The one place that knows how the backend sends the funds that hold the bonds of a page: `/related` of `yields:` and of `credit:`. */
@@ -24,7 +24,7 @@ function whyNone(raw: Raw, where: string, kind: BondKind, pending: boolean): NoY
   noWords(kind, code)
   return 'unknown'
 }
-const fundIn = (kind: BondKind, pending: boolean) => (item: unknown, where: string): { linked: boolean; fund: BondFund } => {
+const fundIn = (kind: BondKind, pending: boolean, unread: boolean) => (item: unknown, where: string): { linked: boolean; fund: BondFund } => {
   const raw = object(item, where), head = object(raw.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`)
   oneOf('fund')(head.kind, `${where}.instrument.kind`)
   const years = yearsOf(raw, where), date = maybe(day)(raw.date, `${where}.date`), role = kind === 'credit' ? words(raw.role, `${where}.role`) : null
@@ -34,13 +34,13 @@ const fundIn = (kind: BondKind, pending: boolean) => (item: unknown, where: stri
   return { linked: kind === 'yields' && flag(raw.linked, `${where}.linked`), fund: {
     // A fund of a government's bonds always has a page, and its row does not say so.
     key, name: words(head.name, `${where}.instrument.name`), href: kind === 'yields' || head.hasPage === true ? instrumentHref('fund', key) : null, says: role && Object.hasOwn(ROLES, role) ? ROLES[role] : null,
-    date, years, why: whyNone(raw, where, kind, pending), ...figuresOf(raw, where, kind),
+    date, years, why: whyNone(raw, where, kind, pending), ...figuresOf(raw, where, kind, unread),
   } }
 }
 
 /** Null where the place waits: fewer than three funds, and a backend from before them, whose funds of credit have none of these figures. */
 export function readBondFunds(payload: unknown, id: string, kind: BondKind): BondFunds | null {
-  const { raw } = headOf(payload, id, kind), pending = isPending(raw), rows = each(object)(raw.peers, 'peers')
+  const { raw } = headOf(payload, id, kind), pending = isPending(raw, 'bonds'), rows = each(object)(raw.peers, 'peers')
   if (!rows.length) {
     if (pending) return { none: 'pending' }
     const none = maybe(words)(raw.noFunds, 'noFunds')
@@ -49,7 +49,7 @@ export function readBondFunds(payload: unknown, id: string, kind: BondKind): Bon
     return null
   }
   if (kind === 'credit' && !pending && rows.every((row) => row.years === undefined && row.noYears === undefined)) return null
-  const funds = each(fundIn(kind, pending))(raw.peers, 'peers'), group = (key: string, title: string | null, linked: boolean): BondFundGroups => {
+  const funds = each(fundIn(kind, pending, isPending(raw, SIZES)))(raw.peers, 'peers'), group = (key: string, title: string | null, linked: boolean): BondFundGroups => {
     const its = funds.flatMap((one) => (one.linked === linked ? [one.fund] : []))
     return its.length ? [{ key, title, funds: its }] : []
   }

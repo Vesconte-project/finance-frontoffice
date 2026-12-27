@@ -14,6 +14,9 @@ export type NoMoney = keyof typeof NO_MONEY
 export const isNoMoney = (code: string): code is NoMoney => Object.hasOwn(NO_MONEY, code)
 export const whyNoMoney = (why: NoMoney): string | undefined => NO_MONEY[why]
 
+/** In the place of a size while the sizes could not be read: the fund may have one. */
+export const SIZE_UNREAD = 'Not available now'
+
 /** Which of two figures a size is: the net assets, of every class of its shares, on the list the fund filed, or what Yahoo gives as its size, which can be the price times the shares. */
 export type SizeSource = 'filings' | 'yahoo'
 
@@ -28,8 +31,8 @@ export type HeldFund = {
   /** Over 12 months, with payouts. */
   change: InstrumentChange | null
   line: readonly number[] | null
-  /** Where the figure is there and its money is not. */
-  without: { size?: NoMoney; change?: NoMoney }
+  /** Where the figure is there and its money is not. `unread`: the sizes could not be read for now, and it may have one. */
+  without: { size?: NoMoney | 'unread'; change?: NoMoney }
 }
 
 /** One scale for the year of every fund: a calm one is then drawn calm. */

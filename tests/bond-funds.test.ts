@@ -171,3 +171,14 @@ test('a size says whose figure it is, and one of a backend that does not say it 
   assert.equal(sizeWords([filed, yahoo]), 'Size is the net assets of every share class, as of Sep 30, 2026. Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026.')
   assert.equal(sizeWords([{ ...filed, of: 'QA' }, { ...yahoo, of: 'QB' }, { ...yahoo, of: 'QC' }]), 'Size is the net assets of every share class, as of Sep 30, 2026. The size of QB and QC is Yahoo’s figure, as of Dec 23, 2026.')
 })
+
+test('sizes that could not be read leave the years as they are, and a missing size may exist', () => {
+  for (const id of [HELD, LOANS]) {
+    const change = (body: Json) => { body.pending = ['net_assets']; for (const row of body.peers) delete row.netAssets }, all = groupsOf(id, change).flatMap(({ funds }) => funds)
+    assert.ok(all.every(({ size, without }) => size === null && without.size === 'unread'))
+    assert.deepEqual(all.map(({ years, why }) => [years, why]), groupsOf(id).flatMap(({ funds }) => funds).map(({ years, why }) => [years, why]))
+  }
+  // Too few funds are too few, not a list that is still being added up.
+  assert.equal(read(HELD, (body) => { Object.assign(body, { peers: [], noFunds: 'few_funds', pending: ['net_assets'] }) }), null)
+  assert.throws(() => read(HELD, (body) => { body.pending = ['net_assets']; delete body.peers[0].years; delete body.peers[0].noYears }), AnswerError)
+})

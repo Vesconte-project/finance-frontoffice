@@ -9,7 +9,7 @@ import { costFigure, sizeFigure, yearFigure } from '@/components/instruments/pag
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
 import { ONLY_REVIEWED, sizeBars, type CoinFunds } from '@/lib/instruments/coin-funds'
-import { lineScale, listedWords, sizeWords, waivedWords } from '@/lib/instruments/held-funds'
+import { lineScale, listedWords, SIZE_UNREAD, sizeWords, waivedWords } from '@/lib/instruments/held-funds'
 import { moneyWords } from '@/lib/instruments/money-words'
 import styles from './CoinFunds.module.css'
 
@@ -23,10 +23,10 @@ function Funds({ title, money, funds }: CoinFunds & { title: string }) {
     <InstrumentPanel title={title} meta={`In ${moneyWords(money)}`} note={notes}>
       <FundRows
         ariaLabel={title} funds={funds} wide={OPENS_WITH}
-        drawing={bars ? { head: 'Size beside the largest', of: ({ key }) => {
+        drawing={bars ? { head: 'Size beside the largest', of: ({ key, without }) => {
           const long = bars.get(key)
           return long === undefined
-            ? <span className={styles.none} aria-hidden="true"><MissingValue variant="label" reason="Size not known" /></span>
+            ? <span className={styles.none} aria-hidden="true"><MissingValue variant="label" reason={without.size === 'unread' ? SIZE_UNREAD : 'Size not known'} /></span>
             : <span className={styles.track} aria-hidden="true"><i data-size-bar="" style={{ '--long': `${long}%` } as CSSProperties} /></span>
         } } : undefined}
         figures={[sizeFigure({ dated: true, width: '7.5rem' }), costFigure, yearFigure(lineScale(funds))]}
