@@ -33,7 +33,7 @@ const CURRENCIES = {
   'currency:qa-partial': { name: 'Qa partial', code: 'CHF', level: 1.1, seed: 9, basket: true },
 }
 const FAILING = { 'currency:qa-limit': ['Qa limit', 'SEK'], 'currency:qa-down': ['Qa down', 'NOK'], 'currency:qa-refused': ['Qa refused', 'DKK'], 'currency:qa-broken': ['Qa broken', 'PLN'], 'currency:qa-slow': ['Qa slow', 'CZK'], 'currency:qa-stuck': ['Qa stuck', 'HUF'], 'currency:qa-new': ['Qa new', 'RON'] }
-const idOf = (code) => Object.keys(CURRENCIES).find((id) => CURRENCIES[id].code === code)
+const OF_CODE = new Map(Object.entries(CURRENCIES).map(([id, { code }]) => [code, id])), idOf = (code) => OF_CODE.get(code)
 
 const lastOf = (...ids) => ids.map((id) => CURRENCIES[id].last ?? LAST).sort()[0]
 /** One unit in dollars, on any working day. */
