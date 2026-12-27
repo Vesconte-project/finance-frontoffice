@@ -326,6 +326,20 @@ test('one fund of a coin has no bar to be read beside, and the reader’s money 
   assert.doesNotMatch(textOf(none.html), /Yahoo/)
 })
 
+test('while sizes cannot be read, a missing one is not available now, never not known', async () => {
+  const funds = (one, money) => {
+    const came = structuredClone(sent(`${one}/related`, `currency=${money}`))
+    came.pending = ['net_assets']
+    delete came.funds[1].netAssets
+    return ready(load('lib/instruments/coin-funds-reader.ts').readCoinFunds(came, one, money))
+  }
+  const { html } = await draw('crypto', 'qa-funds', { tab: 'funds-companies', funds }), text = textOf(html)
+  assert.match(html, /aria-label="Size of Qa Bit Trust: Not available now"/)
+  assert.match(text, /Qa Bit Trust Not available now Size/)
+  assert.doesNotMatch(html, /Size not known|Size of [^"]*: Not known/)
+  assert.match(html, /aria-label="Yearly cost of Qa New Bit ETF: Not known\./)
+})
+
 test('the funds of a coin that fail or reach a limit say so in their place, and without them both places wait', async () => {
   const tab = 'funds-companies'
   assert.match(textOf((await draw('crypto', 'qa-funds', { tab, funds: () => FAILED })).html), /Qa Funds funds didn.t load/)
