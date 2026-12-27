@@ -1,4 +1,4 @@
-import { formatInstrumentDate, formatInstrumentValue } from './format'
+import { formatInstrumentValue } from './format'
 import type { HeldFund } from './held-funds'
 import type { InstrumentDate } from './view'
 
@@ -45,10 +45,3 @@ export function yearsScale(funds: readonly Pick<BondFund, 'years'>[]): readonly 
 }
 export const inYears = (value: number) => formatInstrumentValue(value, { kind: 'index', decimals: 1 })
 export const yearsWords = ({ average, from, to }: YearsLeft) => `${inYears(average)} years on average, the middle 80% from ${inYears(from)} to ${inYears(to)}`
-
-/** What a size counts, and of which days it is. Null without one. */
-export function sizeWords(dates: readonly InstrumentDate[]): string | null {
-  const days = [...dates].sort(), first = days[0], last = days.at(-1)
-  if (!first || !last) return null
-  return `Size is the net assets of every share class, ${first === last ? 'as of' : 'on each fund’s date:'} ${formatInstrumentDate(first)}${first === last ? '' : ` to ${formatInstrumentDate(last)}`}.`
-}

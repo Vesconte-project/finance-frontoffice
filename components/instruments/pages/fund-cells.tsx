@@ -15,11 +15,12 @@ export const costFigure: FundFigure<HeldFund> = { label: 'Yearly cost', cell: ({
   ? <span className={styles.two}><span>{formatInstrumentValue(cost.value, COST)}</span>{cost.waived ? <small>after waiver</small> : null}</span>
   : <MissingValue subject={`Yearly cost of ${name}`} reason="Not known" detail="No prospectus on file says it." />) }
 
-/** `dated`: with its own day under it. */
+/** One that is Yahoo's says so under it. `dated`: with its own day there. */
 export const sizeFigure = ({ dated = false, width }: { dated?: boolean; width?: string } = {}): FundFigure<HeldFund> => ({ label: 'Size', width, cell: ({ size, without, name }) => {
   if (!size) return <MissingValue subject={`Size of ${name}`} reason="Not known" detail={without.size && whyNoMoney(without.size)} />
   const written = formatInstrumentValue(size.value, { kind: 'money-compact', currency: size.currency })
-  return dated ? <span className={styles.two}><span>{written}</span><small>{formatInstrumentDate(size.date)}</small></span> : written
+  const under = [size.source === 'yahoo' ? 'Yahoo' : null, dated ? formatInstrumentDate(size.date) : null].filter(Boolean).join(', ')
+  return under ? <span className={styles.two}><span>{written}</span><small>{under}</small></span> : written
 } })
 
 /** `domain`: the one scale of the lines of all of them. */

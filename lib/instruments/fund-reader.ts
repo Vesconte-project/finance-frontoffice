@@ -500,10 +500,10 @@ export function readOverlap(payload: unknown, symbol: string): FundOverlap | nul
 const SHARING = 'Shared holdings', OTHERS = 'Other funds'
 
 const COST = { key: 'cost', label: 'Yearly cost', unit: { kind: 'percent', decimals: 2 } } as const
-/** What one fund costs a year and its net assets, each left out of the answer when there is none. */
+/** What one fund costs a year and its size, each left out of the answer when there is none. A backend that does not say whose figure a size is has only those of filed lists. */
 export const costAndSizeOf = (raw: Raw, where: string) => ({
   cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
-  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`) } })(raw.netAssets, `${where}.netAssets`),
+  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`), source: maybe(oneOf('filings', 'yahoo'))(one.source, `${at}.source`) ?? 'filings' } })(raw.netAssets, `${where}.netAssets`),
 })
 type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof costAndSizeOf>
 
@@ -516,7 +516,7 @@ function costOf(raw: Raw, today: string): FundCost | null {
   const sized = ({ fund, cost, size }: Figures): SizedFund => {
     const amount = size && size.currency === money ? size.value : null
     return {
-      key: fund.id, code: fund.id, name: fund.name ?? fund.id, href: instrumentHref('fund', fund.id), waived: cost?.waived ?? false, sized: amount === null ? null : size!.date,
+      key: fund.id, code: fund.id, name: fund.name ?? fund.id, href: instrumentHref('fund', fund.id), waived: cost?.waived ?? false, sized: amount === null ? null : { date: size!.date, source: size!.source },
       values: measures.map(({ key }) => (key === 'cost' ? cost?.value ?? null : amount)),
     }
   }

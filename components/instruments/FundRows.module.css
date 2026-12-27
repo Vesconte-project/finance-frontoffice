@@ -156,8 +156,15 @@ a.name:focus-visible {
   }
 }
 
-/* A figure that is more than a short number has half of a phone. */
+/* With a figure that is more than a short number, four need half of the width each, and three only on the narrowest phones. */
 @container fund-rows (max-width: 34rem) {
+  .root[data-pairs='4'] .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0.5rem;
+  }
+}
+
+@container fund-rows (max-width: 22rem) {
   .root[data-pairs] .row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 0.5rem;

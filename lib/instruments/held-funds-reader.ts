@@ -23,7 +23,7 @@ function noMoney(raw: Raw, where: string, kind: InstrumentKind): NoMoney | undef
 /** Its figures, each missing on its own. */
 export function figuresOf(raw: Raw, where: string, kind: InstrumentKind): Pick<HeldFund, 'cost' | 'size' | 'change' | 'line' | 'without'> {
   const { cost, size } = costAndSizeOf(raw, where), change = orNull((sent, at) => changeOf(sent, at, () => 'in 12 months', COUNTING).change)(raw.change, `${where}.change`)
-  const known = size?.value != null && size.currency ? { value: size.value, currency: size.currency, date: size.date } : null
+  const known = size?.value != null && size.currency ? { value: size.value, currency: size.currency, date: size.date, source: size.source } : null
   const noSize = size && !known ? noMoney(object(raw.netAssets, `${where}.netAssets`), `${where}.netAssets`, kind) : undefined, noChange = change ? undefined : noMoney(raw, where, kind)
   return { cost, size: known, change, line: lineOf(raw.line, `${where}.line`), without: { ...(noSize ? { size: noSize } : {}), ...(noChange ? { change: noChange } : {}) } }
 }

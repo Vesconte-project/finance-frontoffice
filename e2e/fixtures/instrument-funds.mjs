@@ -155,7 +155,7 @@ const RATE = { USD: 1, EUR: 0.9 }
 const yearIn = (currency, value) => ({ currency, missing: null, change: { value, unit: 'percent', from: '2025-12-18', to: LAST, basis: 'payouts' }, line: { from: '2025-12-18', to: LAST, values: Array.from({ length: 40 }, (_, index) => round(100 + (value * index) / 39 + Math.sin(index / 3) * 1.5, 2)) } })
 
 const costing = (value, afterWaivers = false) => ({ cost: { value, afterWaivers, prospectus: '2026-04-28' } })
-const sized = (value, currency, date = '2026-09-30') => ({ netAssets: { value: round(value * RATE[currency], 2), currency, date, missing: null } })
+const sized = (value, currency, date = '2026-09-30') => ({ netAssets: { value: round(value * RATE[currency], 2), currency, date, missing: null, source: 'filings' } })
 /** What a fund costs and its size, as `/related` says them of the fund asked for. */
 const ownFigures = (id, currency) => ({
   QAFLC: { ...costing(0.0009, true), ...sized(4.1e10, currency), costs: [['2012-05-11', 0.002, false], ['2016-05-12', 0.0014, false], ['2021-05-14', 0.0009, true]].map(([since, value, waived]) => ({ since, ...costing(value, waived).cost })), alike: ['QAFXB', 'QAFXA', 'QAFXC'] },

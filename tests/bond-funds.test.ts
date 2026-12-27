@@ -4,7 +4,7 @@ import { whyNoYears, yearsScale, yearsWords, type BondFund, type BondFundGroups 
 import { readBondFunds } from '../lib/instruments/bond-funds-reader'
 import { bondFunds } from '../lib/instruments/bond-funds-source'
 import { AnswerError } from '../lib/instruments/contract'
-import { lineScale, listedWords, whyNoMoney } from '../lib/instruments/held-funds'
+import { lineScale, listedWords, sizeWords, whyNoMoney } from '../lib/instruments/held-funds'
 // The answers of the stub backend.
 const { instrumentBondFundsFixture } = require('../../e2e/fixtures/instrument-bond-funds.mjs') as { instrumentBondFundsFixture: (path: string) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -22,7 +22,7 @@ test('a fund has its years with the day of its list, its cost, its size and its 
   const fund = fundOf('QHXLG'), { change, line, ...rest } = fund
   assert.deepEqual(rest, {
     key: 'QHXLG', name: 'Qa Longest Government Bond Exchange-Traded Fund of the Whole Market', href: '/stocks/QHXLG', says: null, date: '2026-08-31', years: { average: 26, from: 22, to: 29.2 }, why: null,
-    cost: { value: 0.15, waived: false }, size: { value: 48_200_000_000 / 4 ** 1.6, currency: 'USD', date: '2026-08-31' }, without: {},
+    cost: { value: 0.15, waived: false }, size: { value: 48_200_000_000 / 4 ** 1.6, currency: 'USD', date: '2026-08-31', source: 'filings' }, without: {},
   })
   const own = sent(HELD).peers.find((row: Json) => row.instrument.id === 'QHXLG')
   assert.deepEqual([change!.value, change!.unit, change!.tone, change!.basis], [own.change.value, 'percent', 'price', 'with payouts'])
@@ -157,4 +157,17 @@ test('the scale of the years ends past the longest bar, not past the longest ave
 
 test('a list that reaches the most that are sent says that they are the largest', () => {
   assert.deepEqual([listedWords(59), listedWords(60)], [null, 'At most the 60 largest are listed.'])
+})
+
+test('a size says whose figure it is, and one of a backend that does not say it is of a filed list', () => {
+  assert.deepEqual([fundOf('QHNEW').size!.source, fundOf('QHXLG').size!.source], ['yahoo', 'filings'])
+  assert.equal(fundOf('QHNEW', HELD, (body) => { for (const row of body.peers) delete row.netAssets.source }).size!.source, 'filings')
+  refused((body) => { body.peers[0].netAssets.source = 'unheard_of' })
+  const filed = { date: '2026-09-30', source: 'filings' } as const, older = { ...filed, date: '2026-08-31' }, yahoo = { date: '2026-12-23', source: 'yahoo' } as const
+  assert.equal(sizeWords([]), null)
+  assert.equal(sizeWords([filed]), 'Size is the net assets of every share class, as of Sep 30, 2026.')
+  assert.equal(sizeWords([filed, older]), 'Size is the net assets of every share class, on each fund’s date: Aug 31, 2026 to Sep 30, 2026.')
+  assert.equal(sizeWords([yahoo]), 'Size is Yahoo’s figure, as of Dec 23, 2026.')
+  assert.equal(sizeWords([filed, yahoo]), 'Size is the net assets of every share class, as of Sep 30, 2026. Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026.')
+  assert.equal(sizeWords([{ ...filed, of: 'QA' }, { ...yahoo, of: 'QB' }, { ...yahoo, of: 'QC' }]), 'Size is the net assets of every share class, as of Sep 30, 2026. The size of QB and QC is Yahoo’s figure, as of Dec 23, 2026.')
 })

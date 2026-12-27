@@ -23,7 +23,7 @@ export default function FundRows<Fund extends Row>({ ariaLabel, funds, drawing, 
 }) {
   const late = lateRows(funds.length, { wide }), columns = { '--figures': figures.map(({ width = '5.5rem' }) => width).join(' '), '--count': figures.length } as CSSProperties
   return (
-    <div className={styles.root} style={columns} data-drawn={drawing ? '' : undefined} data-pairs={figures.some(({ width }) => width) ? '' : undefined}>
+    <div className={styles.root} style={columns} data-drawn={drawing ? '' : undefined} data-pairs={figures.some(({ width }) => width) ? figures.length : undefined}>
       <div className={styles.head} aria-hidden="true">
         <span>Fund</span>{drawing ? <div>{drawing.head}</div> : null}{figures.map(({ label }) => <span key={label}>{label}</span>)}
       </div>

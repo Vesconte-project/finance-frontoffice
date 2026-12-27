@@ -359,7 +359,7 @@ test('what a fund costs and its size, beside those of the others', () => {
   const large = cost('QAFLC')!, of = (key: string) => large.others.find((item) => item.key === key)
   assert.deepEqual(large.measures.map((measure) => measure.label), ['Yearly cost', 'Size'])
   close(large.own.values[0]!, 0.09, 1e-9, 'cost')
-  assert.deepEqual([large.own.values[1], large.own.waived, large.own.sized], [4.1e10, true, '2026-09-30'])
+  assert.deepEqual([large.own.values[1], large.own.waived, large.own.sized], [4.1e10, true, { date: '2026-09-30', source: 'filings' }])
   assert.deepEqual(large.alike, ['QAFXB', 'QAFXA', 'QAFXC'])
   // Every one with a figure, those too that are not among the closest; nothing of it is read from `peers`.
   assert.ok(of('QAFZZ') && !sent('QAFLC', 'related').peers.some((peer: Json) => peer.instrument.id === 'QAFZZ'))
