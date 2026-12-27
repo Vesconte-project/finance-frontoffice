@@ -7,9 +7,10 @@ import type { Answer } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { creditOf, sourcesOf } from '../lib/instruments/indicator'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
 import { deliveries, findMarket, linkedCurrencies, marketStudy, quartersBeside } from '../lib/instruments/market-source'
-import { JOINED, monthlyOf, noChangeWords, periodsOf, pricesChoice } from '../lib/instruments/markets'
+import { JOINED, monthlyOf, noChangeWords, periodsOf, pricesChoice, type LinkedCurrencies, type QuartersBeside } from '../lib/instruments/markets'
 import { longWords } from '../lib/instruments/positions'
 import { readPositions } from '../lib/instruments/positions-reader'
 import { positionsOf } from '../lib/instruments/positions-source'
@@ -593,7 +594,8 @@ test('all five kinds that can have positions keep one place for them', () => {
 
 /* ---------- What it moved beside ---------- */
 
-const beside = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/exposure`); change(answer); return readCommodityBeside(answer, id) }
+/** Of one that is set beside something: a front contract by month is not, and is below. */
+const beside = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/exposure`); change(answer); return readCommodityBeside(answer, id) as { quarters: QuartersBeside | null; currencies: LinkedCurrencies | null } }
 
 test('each quarter is the one its last month ends, with the changes of that same quarter', () => {
   const raw = sent(`${OIL}/exposure`).quarters, { quarters } = beside(OIL), [shares, bonds] = quarters!.beside
@@ -710,4 +712,79 @@ test('a change in positions keeps the name of its period though the weekly repor
   const periods = (positions: ReturnType<typeof held>) => positions.holders.map(({ ranges }) => ranges.filter(({ key }) => key !== 'All').map(({ changes }) => changes[0].period)), usual = periods(held(OIL))
   assert.ok(usual.length > 0 && usual.every((all) => all.length > 1 && all.every((period) => /^in \d+ (week|month|year)s?$/.test(period))), String(usual))
   assert.deepEqual(periods(held(OIL, 'positions', (answer) => { for (const range of answer.ranges) for (const change of range.changes) change.from = new Date(Date.parse(change.from) - 6 * 86_400_000).toISOString().slice(0, 10) })), usual)
+})
+
+/* ---------- What a price by month is of ---------- */
+
+const GASOLINE = 'commodity:gasoline', PALLADIUM = 'commodity:palladium', HOGS = 'commodity:lean-hogs', LUMBER = 'commodity:lumber'
+const monthOf = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`, 'line=monthly'); change(answer); return read(id, answer) }
+const besideOf = (id: string) => readCommodityBeside(sent(`${id}/exposure`), id)
+const ofMonth = (answer: Json) => answer.lines.find(({ key }: Json) => key === 'monthly')
+
+test('a price by month says what it is the average of, and a worked out one is not called a daily close', () => {
+  const said = (id: string) => { const one = monthOf(id); return [one.month, one.title, one.chapter!.context, one.chapter!.about] }
+  assert.deepEqual(said(GASOLINE), [{ front: true, ours: true }, 'US gasoline, RBOB (NYMEX), front futures contract, average of the month’s daily closes', 'front contract, average of the month’s daily closes, in US dollars a gallon', undefined])
+  assert.deepEqual(said(PALLADIUM), [{ front: true, ours: false }, 'Palladium (NYMEX), front futures contract, average of the month', 'front contract, average of the month, in US dollars a troy ounce', undefined])
+  // The title says of what goods it is, and nothing is added to it.
+  const hogs = 'Hogs in live weight, sold by US producers, cash price'
+  assert.deepEqual(said(HOGS), [{ front: false, ours: false }, `${hogs}, average of the month`, 'average of the month, in US dollars a hundredweight', hogs])
+  // The price by day keeps its own title, and knows what the other line is.
+  const front = study(GASOLINE)
+  assert.deepEqual([front.title, front.month, front.lines.map(({ title }) => title)], ['US gasoline, RBOB (NYMEX), front futures contract, daily close', undefined, ['US gasoline, RBOB (NYMEX), front futures contract, daily close', monthOf(GASOLINE).title]])
+  assert.deepEqual([periodsOf(front).month, periodsOf(monthOf(HOGS)).month, monthOf(PALLADIUM).byMonth!.state], [{ front: true, ours: true }, { front: false, ours: false }, 'ready'])
+  // A backend that does not say it leaves the page as it was.
+  const today = study(OIL, 'line=monthly')
+  assert.deepEqual([today.month, today.chapter!.context, 'month' in periodsOf(today)], [undefined, 'average of the month, in US dollars a barrel', false])
+  for (const id of [GASOLINE, PALLADIUM, HOGS, LUMBER]) assert.deepEqual(pricesChoice(study(id).lines)!.options.map(({ label }) => label), ['Front contract', 'Monthly average'], id)
+})
+
+test('after inflation the line says the same of its months as the price does', () => {
+  const line = (id: string) => { const months = monthOf(id).byMonth!; assert.ok(months.state === 'ready'); const { context, about } = months.data!.real!.line!; return [context, about] }
+  assert.deepEqual(line(GASOLINE), ['front contract, average of the month’s daily closes, in Nov 2026 US$ a gallon', undefined])
+  assert.deepEqual(line(HOGS), ['average of the month, in Nov 2026 US$ a hundredweight', 'Hogs in live weight, sold by US producers, cash price'])
+})
+
+test('what a month is of is said whole, in the words of the contract, or refused', () => {
+  const refused: ((line: Json, answer: Json) => void)[] = [
+    (line) => { delete line.average }, (line) => { delete line.priceOf }, (line) => { line.average = null }, (line) => { line.priceOf = null },
+    (line) => { line.average = 'median' }, (line) => { line.priceOf = 'spot' }, (line, answer) => { Object.assign(answer.lines[0], { priceOf: line.priceOf, average: line.average }) },
+  ]
+  for (const change of refused) assert.throws(() => monthOf(GASOLINE, (answer) => change(ofMonth(answer), answer)), AnswerError, String(change))
+  assert.equal(monthOf(GASOLINE, (answer) => { delete ofMonth(answer).average; delete ofMonth(answer).priceOf }).month, undefined)
+})
+
+test('a price that has had one month so far has its value, and nothing to compare it with', () => {
+  const one = monthOf('commodity:qa-month'), months = one.byMonth!
+  assert.deepEqual([one.value!.date, one.change, one.chapter, periodsOf(one).traded], ['2026-11', null, null, { to: '2026-11', changes: [] }])
+  assert.ok(months.state === 'ready' && months.data)
+  assert.deepEqual([months.data.falls!.falls, months.data.real], [[], null])
+  // Of a day, or with a change from nowhere, it is no such answer.
+  assert.throws(() => monthOf('commodity:qa-month', (answer) => { answer.value.date = '2026-11-03' }), AnswerError)
+  assert.throws(() => monthOf('commodity:qa-month', (answer) => { answer.change = { value: 1 } }), AnswerError)
+})
+
+test('a front contract by month is beside nothing, says so, and a word nobody knows is of that answer alone', async () => {
+  for (const id of [GASOLINE, PALLADIUM, LUMBER]) {
+    const { quarters, currencies } = besideOf(id)
+    assert.deepEqual([quarters, currencies], [quarters, quarters], id)
+    assert.equal(quarters!.title, monthOf(id).title!.replace(/average of the month’s daily closes$/, 'daily close'), id)
+    assert.deepEqual([quarters && 'missing' in quarters && quarters.missing, quarters!.sources], ['front contract', []], id)
+  }
+  assert.deepEqual(besideOf(HOGS), { quarters: null, currencies: null })
+  assert.throws(() => besideOf('commodity:qa-word'), AnswerError)
+  assert.ok(study('commodity:qa-word').chapter && monthOf('commodity:qa-word').chapter)
+})
+
+test('a source keeps the day it was last updated, and that its months are worked out from days', () => {
+  assert.deepEqual(monthOf(PALLADIUM).sources.map(({ words, updatedOn, ofDays }) => [words, updatedOn, ofDays]), [['Source: Insee.', '2026-12-17', undefined]])
+  assert.deepEqual(monthOf(GASOLINE).sources.map(({ ofDays }) => ofDays), [true])
+  for (const day of [null, '', 'yesterday', '2026-12']) assert.throws(() => monthOf(PALLADIUM, (answer) => { answer.sources[0].updatedOn = day }), AnswerError, String(day))
+  // Beside the name, or after a line of more than one sentence; the newest of two answers, whichever came first.
+  const one = (words: string, updatedOn?: string) => ({ words, figures: ['A'], ours: [], ...(updatedOn ? { updatedOn } : {}) })
+  assert.equal(creditOf(one('Source: Insee.', '2026-12-17')), 'Source: Insee, updated on Dec 17, 2026.')
+  assert.equal(creditOf(one('Source: Insee', '2026-12-17')), 'Source: Insee, updated on Dec 17, 2026')
+  assert.equal(creditOf(one('Source: Office. Changed by nobody.', '2026-12-17')), 'Source: Office. Changed by nobody. Updated on Dec 17, 2026.')
+  assert.equal(creditOf(one('Source: Insee.')), 'Source: Insee.')
+  for (const days of [['2026-12-17', '2026-11-02'], ['2026-11-02', '2026-12-17'], ['2026-12-17', undefined], [undefined, '2026-12-17']]) assert.equal(sourcesOf(days.map((day) => [one('S.', day)]))[0].updatedOn, '2026-12-17', String(days))
+  assert.ok(!('updatedOn' in sourcesOf([[one('S.')], [one('S.')]])[0]))
 })

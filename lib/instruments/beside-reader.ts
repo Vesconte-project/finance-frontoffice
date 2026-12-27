@@ -2,7 +2,7 @@ import 'server-only'
 import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { linksIn } from './links-reader'
 import { missingIn } from './market-reader'
-import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, QuartersBeside } from './markets'
+import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, NotBeside, QuartersBeside } from './markets'
 import { hrefOf } from './moving-reader'
 import type { InstrumentDate } from './view'
 
@@ -53,8 +53,10 @@ const windowIn = (value: unknown, where: string): LinkedCurrencies['windows'][nu
 export function readCommodityBeside(payload: unknown, id: string): CommodityBeside {
   const { raw } = headOf(payload, id, 'commodity')
   // Rates that could not be read are only of a fund in another money: the rest is here.
-  if (maybe(oneOf('no_source', 'fx_rates_unavailable'))(raw.missing, 'missing') === 'no_source') return { quarters: null, currencies: null }
+  const missing = maybe(oneOf('no_source', 'front_contract', 'fx_rates_unavailable'))(raw.missing, 'missing')
+  if (missing === 'no_source') return { quarters: null, currencies: null }
   const title = words(raw.title, 'title')
+  if (missing === 'front_contract') { const none: NotBeside = { title, missing: 'front contract', sources: [] }; return { quarters: none, currencies: none } }
   const quarters = maybe((value) => quartersIn(value, title))(raw.quarters, 'quarters'), windows = maybe(each(windowIn))(raw.currencies, 'currencies')?.filter(({ compared }) => compared)
   return {
     quarters: quarters?.beside.length ? { ...quarters, sources: creditsOf(raw, 'quarters', 'Price and inflation by quarter') } : null,

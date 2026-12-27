@@ -1,3 +1,4 @@
+import { formatFullDay } from '../format-date'
 import type { StudyView } from './study'
 import { RECOUNTED_ALONE, type OnlyRecounted } from './recounted'
 import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
@@ -5,7 +6,16 @@ import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSe
 /** What the page of an indicator is drawn from: its rate over time, and what each of its releases said. */
 
 /** Who published the figures, in the words they ask for, and which of the page's figures come from each. */
-export type IndicatorSources = readonly { words: string; figures: readonly string[]; /** Those of `figures` that are worked out from what it published. */ ours: readonly string[] }[]
+export type IndicatorSources = readonly {
+  words: string
+  /** The day it says that it last changed its figures, where it says one. It is of none of them, nor the day they were read. */
+  updatedOn?: InstrumentDate
+  figures: readonly string[]
+  /** Those of `figures` that are worked out from what it published. */
+  ours: readonly string[]
+  /** They are worked out from its price of each day. */
+  ofDays?: true
+}[]
 
 export type IndicatorStudy = Partial<OnlyRecounted> & {
   name: string
@@ -101,9 +111,18 @@ export function pastDays(study: Pick<IndicatorStudy, 'from'>, releases: Pick<Ind
   return [...new Set([from, ...releases.brought.filter((day) => day > from)])].sort().slice(0, -1).reverse()
 }
 
+/** The line a source asks for, and the day it was last updated where it says one: beside its name, or after a line of more than one sentence. */
+export function creditOf({ words, updatedOn }: Pick<IndicatorSources[number], 'words' | 'updatedOn'>): string {
+  if (!updatedOn) return words
+  const day = `pdated on ${formatFullDay(updatedOn)}`
+  return /\. /.test(words) ? `${words} U${day}.` : words.replace(/\.?$/, `, u${day}$&`)
+}
 /** The sources of both answers, each once. */
 export function sourcesOf(answers: readonly IndicatorSources[]): IndicatorSources {
   const found = new Map<string, IndicatorSources[number]>(), both = (one: readonly string[] = [], other: readonly string[]) => [...new Set([...one, ...other])]
-  for (const { words, figures, ours } of answers.flat()) found.set(words, { words, figures: both(found.get(words)?.figures, figures), ours: both(found.get(words)?.ours, ours) })
+  for (const one of answers.flat()) {
+    const held = found.get(one.words), days = [held?.updatedOn, one.updatedOn].flatMap((day) => day ?? []).sort()
+    found.set(one.words, { ...held, ...one, ...(days.length ? { updatedOn: days[days.length - 1] } : {}), figures: both(held?.figures, one.figures), ours: both(held?.ours, one.ours) })
+  }
   return [...found.values()]
 }

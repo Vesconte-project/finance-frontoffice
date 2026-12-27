@@ -829,7 +829,8 @@ test('a dividend of zero is said in words, and they stand over nothing at any wi
       said.selectNodeContents(fact.firstElementChild!)
       const { top, bottom, right } = said.getBoundingClientRect()
       const [name, date] = [fact.previousElementSibling!, fact.querySelector('small')!].map((part) => part.getBoundingClientRect())
-      return [name!.bottom - top, bottom - date!.top, right - fact.getBoundingClientRect().right].filter((over) => over > 3)
+      // Never higher than a number (24 px), or what stands under the figures would move when they come.
+      return [name!.bottom - top, bottom - date!.top, right - fact.getBoundingClientRect().right, date!.top - fact.getBoundingClientRect().top - 24].filter((over) => over > 3)
     }), `open at ${width}px`).toEqual([])
   }
 })

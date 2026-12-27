@@ -91,6 +91,6 @@ export function twoPlaces(own: Place, other: Place, curve: YieldStudy | null): T
     policy: pairOf(places, rates, own.bank.view.unit, gapOf(rates, codes), places.flatMap(({ bank }) => bank.main ?? []).join(' ') || null),
     yields, afterInflation,
     // The yields are as published, and the page says of every gap at once whose it is.
-    sources: [...own.bank.sources, ...other.bank.sources, ...(curve && yields?.gap ? curve.sources : [])].map(({ words, figures, ours }) => ({ words, figures: drawn(figures), ours: drawn(ours.filter((name) => name !== 'Gap to the euro area')) })).filter(({ figures }) => figures.length),
+    sources: [...own.bank.sources, ...other.bank.sources, ...(curve && yields?.gap ? curve.sources : [])].map(({ figures, ours, ...source }) => ({ ...source, figures: drawn(figures), ours: drawn(ours.filter((name) => name !== 'Gap to the euro area')) })).filter(({ figures }) => figures.length),
   }
 }

@@ -3,14 +3,14 @@
 import { Fragment, Suspense, use, type ReactNode } from 'react'
 import type { Answer } from '@/lib/instruments/answer'
 import { listed } from '@/lib/instruments/format'
-import { sourcesOf, type IndicatorSources } from '@/lib/instruments/indicator'
+import { creditOf, sourcesOf, type IndicatorSources } from '@/lib/instruments/indicator'
 import styles from './SourceLines.module.css'
 
 type Said = { sources: IndicatorSources; /** Pages of a source, beside its line. */ links?: readonly { label: string; href: string }[] }
 type Answers = readonly Promise<Answer<Said | null>>[]
 
 /** After who published them, the figures that are not as published: all of them, or which. */
-const oursOf = ({ figures, ours }: IndicatorSources[number]) => (!ours.length ? null : ` · our calculation${ours.length < figures.length ? `: ${listed(ours)}` : ''}`)
+const oursOf = ({ figures, ours, ofDays }: IndicatorSources[number]) => (!ours.length ? null : ` · our calculation${ofDays ? ' from the daily prices' : ''}${ours.length < figures.length ? `: ${listed(ours)}` : ''}`)
 
 /**
  * The last line of a tab: who published its figures, each source once, whatever the blocks that use it, and which of them
@@ -25,11 +25,11 @@ export default function SourceLines(props: { answers: Answers; /** Figures an an
 function Lines({ answers, elsewhere = [], children }: { answers: Answers; elsewhere?: readonly string[]; children?: ReactNode }) {
   const here = (names: readonly string[]) => names.filter((name) => !elsewhere.includes(name))
   const came = answers.map((answer) => use(answer)).flatMap((answer) => (answer.state === 'ready' && answer.data ? [answer.data] : [])), links = came.flatMap((one) => one.links ?? [])
-  const sources = sourcesOf(came.map((one) => one.sources)).flatMap(({ words, figures, ours }) => (figures.length && !here(figures).length ? [] : [{ words, figures: here(figures), ours: here(ours) }]))
+  const sources = sourcesOf(came.map((one) => one.sources)).flatMap((source) => (source.figures.length && !here(source.figures).length ? [] : [{ ...source, figures: here(source.figures), ours: here(source.ours) }]))
   if (!sources.length) return null
   return (
     <p className={styles.source}>
-      {sources.map((source) => <span key={source.words}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.ours.length ? source.words.replace(/\.$/, '') : source.words}{oursOf(source)}</span>)}
+      {sources.map((source) => <span key={source.words}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.ours.length ? creditOf(source).replace(/\.$/, '') : creditOf(source)}{oursOf(source)}</span>)}
       {links.length ? <span>{links.map(({ label, href }, index) => <Fragment key={href}>{index ? ' · ' : null}<a href={href} target="_blank" rel="noreferrer">{label}</a></Fragment>)}</span> : null}
       {children ? <span>{children}</span> : null}
     </p>

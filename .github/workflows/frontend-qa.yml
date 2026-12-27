@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Fourteen shards keep each under Playwright's 10-minute global timeout.
+        # Fourteen shards, under Playwright's global timeout (playwright.config.ts).
         # On main 4cd7c16 (1 December 2026) one worker needed 18 minutes in all
         # and the slowest shard 6.6, half of it a benchmark since moved out of CI
         # (docs/qa/browser-qa.md, "CI time budget"). By 2db7259 (5 December) the
@@ -119,8 +119,12 @@ jobs:
         # with 1 and 14 tests left. On PR #334 (26 December) two of twelve passed 8
         # minutes, so twelve became thirteen. With 1763 tests thirteen needed about
         # 7 and a half minutes each, and one took 9 on PR #343 (27 December), so
-        # thirteen became fourteen. The weights below come from the durations of the
-        # two runs of PR #341 and the one of PR #343: a shard needs about 7 minutes.
+        # thirteen became fourteen, at about 7 minutes each.
+        # On 27 December the third needed 6.5 minutes on two runs and reached the
+        # 10-minute timeout on PR #353, with one test left and nothing hung: that
+        # runner was one and a half times slower. The timeout is there for a run that
+        # hangs, so it is now 15 minutes, twice what a shard needs. The weights below
+        # come from those three runs (1824 tests): about 7 and a half minutes each.
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
@@ -213,7 +217,7 @@ jobs:
           echo "Packages for the cache: $(ls "$DEBS" | wc -l)"
 
       - name: Check browser runtime and interface
-        timeout-minutes: 12
+        timeout-minutes: 17
         env:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_CI_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_CI_SECRET_KEY }}
@@ -224,7 +228,7 @@ jobs:
           # One weight per shard, in order. Without it the shards are equal in
           # number of tests, and every test still runs once. It is a variable internal
           # to Playwright: check that it still works when Playwright is upgraded.
-          PWTEST_SHARD_WEIGHTS: '118:67:75:60:193:122:140:120:152:186:125:150:157:156'
+          PWTEST_SHARD_WEIGHTS: '137:65:70:80:246:76:125:158:138:190:118:136:150:151'
         run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/14"
 
       - name: Keep browser report and failure evidence for review
