@@ -15,6 +15,7 @@ import { Suspense, use, type ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
+import { recountedNote } from '@/lib/instruments/recounted'
 import { BETWEEN, type BlockAt, type ByMonth, type Deliveries, type Falls, type LinkedCurrencies, type NoChange, type PeriodChange, type Periods, type QuartersBeside } from '@/lib/instruments/markets'
 
 const PERCENT = { kind: 'percent' } as const
@@ -23,9 +24,9 @@ const NO_CHANGE: Readonly<Record<NoChange, string>> = {
   contract_unknown: 'No change since the day before: which contract that price was of is not known.',
   no_price_before: 'No change since the day before: this contract had no price that day.',
 }
-const TRADED = 'traded', REAL = 'real'
+export const TRADED = 'traded', REAL = 'real'
 /** The same block before and after inflation. What there is none of after inflation says why. */
-const PRICES: PanelChoice = { key: 'prices', label: 'Prices', options: [{ key: TRADED, label: 'As traded' }, { key: REAL, label: 'After inflation' }] }
+export const PRICES = { key: 'prices', label: 'Prices', options: [{ key: TRADED, label: 'As traded' }, { key: REAL, label: 'After inflation' }] } as const satisfies PanelChoice
 const NO_INDEX = 'There is no current index of consumer prices to compare this price with.'
 const afterWords = ({ title, counted }: Pick<ByMonth, 'title' | 'counted'>, index: string, months: string, without: number) =>
   `${title}, ${counted}, after ${index}, ${months}${without ? `. ${without} ${without === 1 ? 'month' : 'months'} without an index left out` : ''}`
@@ -94,13 +95,13 @@ const FIVE: Falls = {
 const FallsPlace = ({ title }: { title: string }) => <SwitchPanel meta={`${title}, ${spanOf(FIVE, '2026-11')}`} choices={[PRICES]} views={{ [TRADED]: <FallsChart ariaLabel="Below the last high" data={FIVE} /> }} />
 
 /** Fewer than five keep the room of five, so that they move nothing when they come late: a few rows are left empty, and never the room of a drawing. */
-function PriceFalls({ falls }: { falls: Falls }) {
-  const drawn = <FallsChart ariaLabel="Below the last high" data={falls} />, many = falls.falls.length
-  return many && many < FIVE.falls.length ? <InPlaceOf place={<FallsChart ariaLabel="Below the last high" data={FIVE} />}><div>{drawn}</div></InPlaceOf> : drawn
+function PriceFalls({ falls, of = 'Below the last high' }: { falls: Falls; /** What the line is, for who hears it. */ of?: string }) {
+  const drawn = <FallsChart ariaLabel={of} data={falls} />, many = falls.falls.length
+  return many && many < FIVE.falls.length && falls.points.length ? <InPlaceOf place={<FallsChart ariaLabel="Below the last high" data={FIVE} />}><div>{drawn}</div></InPlaceOf> : drawn
 }
 
 const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
-/** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own. */
+/** The deepest falls of the price by month. The two lines begin in different months, and each says its own. */
 export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockAt & { /** What its publisher calls the line, when that is known before the falls: a longer one can take a row more. */ line: string | null; byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
   const title = 'Deepest falls'
   return (
@@ -110,14 +111,14 @@ export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockA
         const { title: of, falls, real, to } = data
         const zero = <p className={styles.none}>The price was zero or less in one month, so its falls have no percentage.</p>
         // A price with falls of its own was never zero: what is missing is on the side of the price index.
-        const none = falls ? <p className={styles.none}>The falls after inflation are not calculated.</p> : zero
+        const none = falls ? <p className={styles.none}>{real?.breaks ? `No falls across a change of the index. ${recountedNote(real.breaks, real.index)}` : 'The falls after inflation are not calculated.'}</p> : zero
         return (
           <SwitchPanel
             metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
             choices={[PRICES]}
             views={{
               [TRADED]: falls ? <PriceFalls key={TRADED} falls={falls} /> : zero,
-              [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <FallsChart key={REAL} ariaLabel="Below the last high, after inflation" data={real.falls} /> : none,
+              [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <PriceFalls key={REAL} falls={real.falls} of="Below the last high, after inflation" /> : none,
             }}
           />
         )

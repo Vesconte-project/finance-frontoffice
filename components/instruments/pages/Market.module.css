@@ -26,6 +26,12 @@
   }
 }
 
+/* Beside the chapter's name, which is less tall than it on a phone: one that comes late moves nothing. */
+.prices {
+  display: flex;
+  margin-block: -0.875rem -0.625rem;
+}
+
 /* The market of a country without a line in the money asked for: its place is as high as the chart of another. The figures of its companies are beside it or, where the card is under the chart, `--under` of it. */
 .told {
   --under: 0rem;

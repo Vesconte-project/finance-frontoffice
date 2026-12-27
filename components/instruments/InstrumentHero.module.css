@@ -32,6 +32,13 @@
   display: none;
 }
 
+/* The figure and the chart, as far apart as the chapter puts them. */
+.whole {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
 .root {
   display: grid;
   gap: 0.5rem;

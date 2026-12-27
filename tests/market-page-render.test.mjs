@@ -35,7 +35,7 @@ let chosen = {}
 const answers = {}
 const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? answers[name](...asked) : answers[name])
 const STANDINS = {
-  react: { ...React, useState: (first) => React.useState(first && typeof first === 'object' && Object.getPrototypeOf(first)?.constructor?.name === 'Object' && !Object.keys(first).length ? chosen : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
+  react: { ...React, useState: (first) => React.useState(first && typeof first === 'object' && Object.getPrototypeOf(first)?.constructor?.name === 'Object' && !Object.keys(first).length ? chosen : first === 'traded' ? chosen.prices ?? first : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
@@ -438,6 +438,60 @@ test('the change by period is as traded at once, whatever becomes of the price b
     // On its way, the figures as traded keep its height, unseen.
     const waits = await lateMonths(), block = waits.slice(waits.indexOf('data-research-chapter="returns"'), waits.indexOf('data-research-chapter="deliveries"'))
     assert.match(block, /class="InPlaceOf\.place" aria-hidden="true">.*1 week.*aria-busy="true"/)
+  } finally { chosen = {} }
+})
+
+/** The first chapter of a commodity, once `prices` is chosen in it. */
+const priceOf = async (slug, prices, more) => { chosen = prices ? { prices } : {}; try { const { html } = await draw('commodity', slug, more); return html.slice(html.indexOf('data-research-chapter="study"'), html.indexOf('data-research-chapter="returns"')) } finally { chosen = {} } }
+const without = (after) => { delete after.series; delete after.moneyOf }
+/** The oil with its price by month as `change` leaves it, or as `settled`. */
+const byMonth = (change, settled) => ({ study: ({ money, line }) => { if (line === 'monthly' && settled) return onward(settled); const body = sent('commodity:qa-oil/study', line ? `line=${line}` : `currency=${money}`); if (line === 'monthly') change(body.afterInflation); return onward({ state: 'ready', data: read.readMarketStudy(body, 'commodity:qa-oil', { kind: 'commodity', money }) }) } })
+
+test('the price after inflation is one press away, beside the price as traded, in the money of its last month', async () => {
+  const traded = await priceOf('qa-oil'), real = await priceOf('qa-oil', 'real'), text = textOf(real)
+  assert.match(textOf(traded), /^[^<]*Price As traded After inflation .+ in 5 years, front contract, in US dollars a barrel/)
+  assert.match(text, /Price As traded After inflation [−+][\d.]+% since Jan 1990, average of the month, in Oct 2026 US\$ a barrel After inflation As traded /)
+  assert.match(real, /aria-valuetext="Oct 2026: After inflation \$[\d.]+, As traded \$[\d.]+"/)
+  assert.equal(real.match(/class="InstrumentHero\.line"/g).length - traded.match(/class="InstrumentHero\.line"/g).length, 1)
+  // The readings are those of the price as traded, in the same place.
+  assert.equal(real.slice(real.indexOf('data-chapter-aside')), traded.slice(traded.indexOf('data-chapter-aside')))
+  // In another money the average of a month stays in its own.
+  assert.match(textOf(await priceOf('qa-oil', 'real', { at: 'currency=EUR' })), /in Oct 2026 US\$ a barrel/)
+})
+
+test('without the line the page is as it was: nothing more is offered, and the falls are listed', async () => {
+  const page = async (more) => (await draw('commodity', 'qa-oil', more)).html, old = byMonth(without), html = await page(old)
+  assert.doesNotMatch(await priceOf('qa-oil', '', old), /After inflation/)
+  assert.equal((await page()).match(/>After inflation</g).length - html.match(/>After inflation</g).length, 1)
+  for (const slug of ['qa-cacao', 'qa-corn', 'qa-partial']) assert.doesNotMatch(await priceOf(slug, '', { deliveries: FAILED, positions: FAILED, quarters: FAILED }), />After inflation</, slug)
+  chosen = { prices: 'real' }
+  try {
+    const listed = (await page(old)).split('data-research-chapter="falls"')[1], drawn = (await page()).split('data-research-chapter="falls"')[1]
+    assert.deepEqual([/role="slider"/.test(listed), /role="slider"/.test(drawn)], [false, true])
+    assert.match(textOf(drawn), /after Qa inflation, Jan 1990 to Oct 2026/)
+  } finally { chosen = {} }
+})
+
+test('a price after inflation that is late, limited or did not load says so in its place, and holds nothing back', async () => {
+  assert.doesNotMatch((await lateMonths()).split('data-research-chapter="returns"')[0], />After inflation</)
+  for (const [settled, says] of [[{ state: 'failed' }, /Price after inflation didn.t load/], [LIMIT.settled, /in about 4 minutes/]]) {
+    const traded = await priceOf('qa-oil', '', byMonth(null, settled)), real = await priceOf('qa-oil', 'real', byMonth(null, settled))
+    assert.match(textOf(traded), /As traded After inflation [−+][\d.]+% in 5 years/)
+    assert.match(textOf(real), says)
+    // As tall as what it stands for, which is there unseen.
+    assert.match(real, /class="InPlaceOf\.place" aria-hidden="true"><div class="InstrumentHero\.whole">.*in 5 years/)
+    assert.match(real, /aria-label="Key readings"/)
+  }
+})
+
+test('an index that is counted in another way parts the line, and says since when in every block', async () => {
+  chosen = { prices: 'real' }
+  try {
+    const { html } = await draw('commodity', 'qa-recounted'), text = textOf(html), price = html.slice(html.indexOf('data-research-chapter="study"'), html.indexOf('data-research-chapter="returns"'))
+    assert.match(textOf(price), /After inflation \$[\d.]+ Oct 2026, average of the month, in Oct 2026 US\$ a barrel since Jan 2008/)
+    assert.match(textOf(price), /After inflation: counted in another way since Jan 2008\./)
+    assert.equal(price.match(/<line[^>]*data-apart=""/g).length, 1)
+    assert.match(between(text, 'Deepest falls'), /No falls across a change of the index\. Qa inflation: counted in another way since Jan 2008\./)
   } finally { chosen = {} }
 })
 

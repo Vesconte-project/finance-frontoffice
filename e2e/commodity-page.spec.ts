@@ -102,20 +102,68 @@ test('the falls and the change by period are read before and after inflation, by
   await page.keyboard.press('Enter')
   await expect(deepest).toHaveAttribute('aria-pressed', 'true')
   await falls.getByRole('radio', { name: 'After inflation' }).click()
-  // Only the ends of these falls are known: they are listed, and nothing is drawn for them.
   await expect(falls.getByText(/after Qa inflation, Jan 1990 to Oct 2026/)).toBeVisible()
-  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true })).toBeVisible()
   await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
   await expect(periods.getByText(/nobody earns that step/)).toBeVisible()
   await periods.getByRole('radio', { name: 'After inflation' }).click()
   await expect(periods.getByText(/after Qa inflation, to Oct 2026/)).toBeVisible()
   await expect(periods.getByText(/nobody earns that step/)).toHaveCount(0)
   await expect(periods.getByText('1 week', { exact: true })).toHaveCount(0)
+  // One whose backend sends no line lists them.
+  await open(page, '/commodities/qa-corn')
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('radio', { name: 'After inflation' })).toHaveCount(0)
   await open(page, '/commodities/qa-cacao')
   await falls.getByRole('radio', { name: 'After inflation' }).click()
   await expect(falls.getByText('There is no current index of consumer prices to compare this price with.')).toBeVisible()
   await open(page, '/commodities/qa-gold')
   await expect(falls.locator('[data-being-built]')).toHaveCount(1)
+})
+
+for (const colorScheme of ['light', 'dark'] as const) test(`the price after inflation is a line beside the price as traded, and fits at every width, ${colorScheme}`, async ({ page }) => {
+  test.setTimeout(90_000)
+  const seen = troubles(page), price = chapter(page, 'study'), real = price.getByRole('radio', { name: 'After inflation' }), plot = price.getByRole('slider', { name: 'Price', exact: true })
+  await page.emulateMedia({ colorScheme })
+  // Letters a fiftieth of their size further apart, because they are wider on some machines.
+  await page.addInitScript(() => {
+    const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
+    add()
+  })
+  for (const [slug, says] of [['qa-oil', /since Jan 1990, average of the month, in Oct 2026 US\$ a barrel/], ['qa-recounted', /After inflation: counted in another way since Jan 2008\./], ['qa-halved', /Price after inflation didn’t load/]] as const) {
+    await open(page, `/commodities/${slug}`)
+    await price.getByRole('radio', { name: 'As traded' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(real).toBeChecked()
+    // The chart changes under the choice, which keeps the keyboard.
+    await expect(real).toBeFocused()
+    await expect(price).toContainText(says)
+    if (slug === 'qa-oil') {
+      await expect(price.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
+      await expect(price.getByRole('list', { name: 'Lines' })).toHaveText('After inflationAs traded')
+      await plot.focus()
+      await page.keyboard.press('End')
+      const [, one, other] = (await plot.getAttribute('aria-valuetext'))!.match(/^Oct 2026: After inflation \$([\d.]+), As traded \$([\d.]+)$/)!
+      // What is read beside it is of a day.
+      await expect(price).toContainText(/Below high (Sep|Oct) \d+, 2026/)
+      expect(one, 'they meet in the month whose money it is').toBe(other)
+      await price.getByRole('radio', { name: '5Y', exact: true }).click()
+      await expect(price).toContainText(/in 5 years, average of the month/)
+      await price.getByRole('radio', { name: 'All', exact: true }).click()
+    }
+    for (const width of [1440, 1024, 768, 480, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(150)
+      expect(await overflow(page), `${slug}, ${width} wide`).toBeLessThanOrEqual(0)
+      const [name, choice, figures] = await Promise.all([price.getByRole('heading', { name: 'Price', exact: true }), price.getByRole('radiogroup', { name: 'Prices' }), price.locator('[data-chapter-main]')].map(async (one) => (await one.boundingBox())!))
+      expect(choice.x, `${slug}, ${width} wide`).toBeGreaterThan(name.x + name.width)
+      expect(choice.x + choice.width, `${slug}, ${width} wide`).toBeLessThanOrEqual(width)
+      expect(choice.y + choice.height, `${slug}, ${width} wide`).toBeLessThanOrEqual(figures.y)
+    }
+  }
+  expect(seen.filter((one) => !/500/.test(one))).toEqual([])
 })
 
 for (const width of [1440, 768, 360]) test(`the price by month that comes late holds back its own blocks only, and moves nothing, ${width} wide`, async ({ page }) => {
@@ -127,8 +175,11 @@ for (const width of [1440, 768, 360]) test(`the price by month that comes late h
   await expect(falls.locator('[aria-busy="true"]')).toHaveCount(1)
   const panel = periods.locator('[data-instrument-panel]').first(), height = async () => (await panel.boundingBox())!.height
   const before = await height(), top = await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY)
+  await expect(chapter(page, 'study').getByRole('radio', { name: 'After inflation' })).toHaveCount(0)
   await expect(falls.getByRole('list', { name: 'Deepest falls' })).toBeVisible({ timeout: 10_000 })
   await streamed(page)
+  // The choice of the first chapter comes with it, beside the chapter's name.
+  await expect(chapter(page, 'study').getByRole('radio', { name: 'After inflation' })).toBeVisible()
   expect(Math.abs(await height() - before)).toBeLessThan(2)
   expect(Math.abs(await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY) - top)).toBeLessThan(2)
   // The companies stand under it, and move no more than it does.
