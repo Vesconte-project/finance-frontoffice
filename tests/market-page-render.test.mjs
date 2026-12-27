@@ -459,6 +459,49 @@ const byMonth = (change, settled) => ({ study: ({ money, line }) => { if (line =
 /** How each line is drawn in the legend over the chart. */
 const marksOf = (html) => [...between(html, 'aria-label="Lines"', '</ul>').matchAll(/<li><i[^>]*data-look="(\w+)"/g)].map(([, look]) => look)
 
+test('a price by month says in every block what it is of, and is set beside nothing where it is of the front contract', async () => {
+  const blocks = async (slug, prices, more) => { chosen = prices ? { prices } : {}; try { const { html } = await draw('commodity', slug, more), text = textOf(html); return { html, text, changes: between(text, 'Change by period', 'Price by delivery month'), falls: between(text, 'Deepest falls', 'Related companies') } } finally { chosen = {} } }
+  const STEP = /can include the step between two contracts, which nobody earns\./, FUTURES = /As traded follows daily contracts and this follows monthly averages/, OTHER = /As traded follows futures, and this another price by month: the gap between them is not only inflation\./
+  for (const slug of ['gasoline', 'palladium', 'lumber']) {
+    const day = await blocks(slug), real = await blocks(slug, 'real'), month = await blocks(slug, undefined, { at: 'grade=monthly' })
+    assert.match(day.falls, STEP, slug); assert.match(real.falls, STEP, slug); assert.match(month.changes, STEP, slug); assert.match(month.falls, STEP, slug)
+    assert.match(real.changes, FUTURES, slug); assert.match(real.changes, STEP, slug); assert.doesNotMatch(real.changes, OTHER, slug)
+    // Why it is beside nothing, where the figures would be, and not that they are being built.
+    const assets = `${day.text.match(/^\s*(\S+)/)[1]}`, beside = between(day.text, 'and other assets')
+    assert.ok(assets)
+    assert.match(beside, /^and other assets .{0,60}The monthly price is of the front contract, and one contract gives way to the next\. Its changes include the step between the two, so they are not compared with shares or bonds\./, slug)
+    assert.ok(!waiting(day.html).some((title) => /other assets/.test(title)), slug)
+    const economy = await draw('commodity', slug, { tab: 'economy' })
+    assert.match(between(textOf(economy.html), 'Linked currencies'), /so they are not compared with currencies\./, slug)
+  }
+  const hogs = await blocks('lean-hogs'), real = await blocks('lean-hogs', 'real'), month = await blocks('lean-hogs', undefined, { at: 'grade=monthly' })
+  for (const text of [hogs.falls, real.falls, month.changes, month.falls]) assert.doesNotMatch(text, /two contracts/)
+  assert.match(real.changes, OTHER)
+  assert.doesNotMatch(real.changes, FUTURES)
+  for (const text of [real.changes, hogs.falls, month.text]) assert.match(text, /Hogs in live weight, sold by US producers, cash price, average of the month/)
+  // The figure over the chart says of what goods it is, on the line by month and after inflation: it is not the price of the contract.
+  for (const text of [month.text, real.text]) assert.match(between(text, 'Price', 'Change by period'), /a hundredweight Hogs in live weight, sold by US producers, cash price/)
+  // One of 52 months has no change over five years, and does not make one.
+  const lumber = await blocks('lumber', undefined, { at: 'grade=monthly' })
+  assert.match(lumber.changes, /6 months.*1 year/); assert.doesNotMatch(lumber.changes, /5 years|10 years/)
+  assert.match(lumber.falls, /Aug 2022 to Nov 2026/)
+})
+
+test('a source says the day it was last updated beside its name, and a month of ours that it is worked out from days', async () => {
+  const of = async (slug) => textOf((await draw('commodity', slug, { at: 'grade=monthly' })).html)
+  assert.match(await of('palladium'), /Price, Below high, Deepest falls and Change after inflation · Source: Insee, updated on Dec 17, 2026 · our calculation: Below high, Deepest falls and Change after inflation/)
+  assert.match(await of('gasoline'), /Source: Yahoo Finance · our calculation from the daily prices/)
+  for (const slug of ['lean-hogs', 'qa-oil', 'gasoline']) assert.doesNotMatch(await of(slug), /updated on/)
+  assert.doesNotMatch(await of('palladium'), /published on/)
+})
+
+test('one month so far is its value, and each block that needs two says so', async () => {
+  const { html } = await draw('commodity', 'qa-month', { at: 'grade=monthly' }), text = textOf(html)
+  for (const [from, to] of [['Price', 'Change by period'], ['Change by period', 'Price by delivery month']]) assert.match(between(text, from, to), /Only one month/)
+  assert.match(between(text, 'Deepest falls'), /No falls yet/)
+  assert.doesNotMatch(text, /NaN|undefined|null|No rate|Not published/)
+})
+
 test('the price after inflation is one press away, beside the price as traded, in the money of its last month', async () => {
   const traded = await priceOf('qa-oil'), real = await priceOf('qa-oil', 'real'), text = textOf(real)
   assert.match(textOf(traded), /^[^<]*Price As traded After inflation .+ in 5 years, front contract, in US dollars a barrel/)
@@ -487,7 +530,7 @@ test('no sentence on the page of a commodity has more than 20 words, however man
   // A block ends a sentence; what only stresses a word in it does not. The credits are a list.
   const said = (html) => html.replace(/<(script|style|title)\b.*?<\/\1>/gs, ' ').replace(/<\/?(strong|em|b|i|a|time|small)\b[^>]*>/g, '').split(/<[^>]*>/).map((text) => text.replaceAll('&#x27;', "'").replaceAll('&amp;', '&').trim())
   const long = new Set()
-  for (const slug of ['qa-oil', 'qa-gas', 'qa-gold', 'qa-corn', 'qa-partial', 'qa-cacao', 'qa-coal']) for (const prices of ['traded', 'real']) {
+  for (const slug of ['qa-oil', 'qa-gas', 'qa-gold', 'qa-corn', 'qa-partial', 'qa-cacao', 'qa-coal', 'gasoline', 'palladium', 'lean-hogs', 'lumber', 'qa-month']) for (const prices of ['traded', 'real']) {
     chosen = { prices }
     try { for (const text of said((await draw('commodity', slug, { deliveries: FAILED, positions: FAILED, quarters: FAILED })).html)) for (const sentence of sentences(text)) if (words(sentence).length > 20 && !sentence.includes('Source: ')) long.add(sentence) } finally { chosen = {} }
   }
@@ -565,7 +608,7 @@ test('the lower pane ends with the line over it: its dot, its scale and its name
   // One in force is drawn to the end, and stands there.
   assert.equal(dot(pane({ draw: 'steps' }))[0], read[0])
   // One that begins after it has nothing to say.
-  assert.doesNotMatch(pane({ points: points.slice(3), usual: undefined }), /<circle|NaN|Infinity|%/)
+  for (const usual of [undefined, { low: -30, high: 5 }]) assert.doesNotMatch(pane({ points: points.slice(3), usual }), /<circle|NaN|Infinity|%|Z"/)
   // On the page: the card has the newest figure and its day, the pane the one its line ends with.
   const real = await priceOf('qa-oil', 'real'), [, named] = /role="img" aria-label="Below the last high, as traded, in US dollars a barrel: ([^"]*)"/.exec(real)
   assert.ok(!textOf(real.slice(real.indexOf('data-chapter-aside'))).includes(named), named)
@@ -651,9 +694,10 @@ test('a price that is late holds back only what is made of it, each in a place o
   assert.match(text, /Paid on one day, in US dollars a barrel/)
   const place = html.slice(html.indexOf('data-research-chapter="returns"'), html.indexOf('data-research-chapter="deliveries"'))
   assert.match(place, /class="InPlaceOf\.place" aria-hidden="true">.*1 week.*10 years.*which nobody earns.*aria-busy="true"/)
-  assert.match(html.slice(html.indexOf('data-research-chapter="falls"')), /aria-hidden="true">.*Low in Jan 2007.*aria-busy="true"/)
+  assert.match(html.slice(html.indexOf('data-research-chapter="falls"')), /aria-hidden="true">.*Low in Jan 2007.*Falls can include the step between two contracts, which nobody earns\..*aria-busy="true"/)
   const monthly = (await draw('commodity', 'qa-oil', { late: true, at: 'grade=monthly', study: () => never })).html
-  assert.doesNotMatch(between(textOf(monthly), 'Change by period', 'Price by delivery month'), /1 week|nobody earns/)
+  // Whether its months are of the front contract is not known yet: there is room to say it.
+  assert.match(between(textOf(monthly), 'Change by period', 'Price by delivery month'), /^(?!.*1 week).*These changes can include the step between two contracts, which nobody earns\./)
 })
 
 test('one without a price by month has nothing to choose', async () => {
@@ -1026,6 +1070,9 @@ test('the supply of a crop fills three blocks of its tab, with one crop year on 
   const { html } = await draw('commodity', 'qa-maize', { tab: 'supply-demand' }), text = textOf(html)
   assert.deepEqual(headings(html), ['Stocks at year end', 'Producing countries', 'Supply and use', 'Demand forecasts', 'Future supply'])
   assert.match(html, /<h3>Change in stocks<\/h3>/)
+  const said = sent('commodity:qa-maize/supply'), { readSupply } = load('lib/instruments/commodity-supply-reader.ts')
+  for (const source of said.sources) source.updatedOn = '2026-12-09'
+  assert.match(textOf((await draw('commodity', 'qa-maize', { tab: 'supply-demand', supply: () => readSupply(said, 'commodity:qa-maize') })).html), /our calculation\. Updated on Dec 9, 2026\./)
   assert.equal(waiting(html).length, 2)
   assert.equal(text.match(/rop year 2026\/27, projection/g).length, 3)
   assert.match(text, /World without China/)

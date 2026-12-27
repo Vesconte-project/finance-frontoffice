@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { drawnAs, instrumentCurrenciesRows, measure, monthsBack, on, PERCENT, plus, RANGES, round, six, weekday } from './instrument-currencies.mjs'
 import { instrumentMarketsRows } from './instrument-markets.mjs'
 import { instrumentRatesRows } from './instrument-rates.mjs'
 
 /**
  * Invented commodities, and invented positions in the futures of anything, as the backend sends them
- * (`/v1/instruments/<id>/study`, the same with `line=positions`, `/v1/instruments/<id>/exposure`, and `/v1/instruments/values`): no name and no figure here is a real one.
+ * (`/v1/instruments/<id>/study`, the same with `line=positions`, `/v1/instruments/<id>/exposure`, and `/v1/instruments/values`): no name and no figure in this file is a real one.
+ * Four are not invented: `commodity-month-answers.json` has what the backend answers in dollars of one of each kind of price by month, with fewer of the older days, and the price index as
+ * it was held then, since 2021. Gasoline is our average of the front contract, palladium the publisher's, hogs a price of other goods than the contract's, and lumber is younger than five years.
  * What an answer is made of is the backend's: `commodity-answers.json` has a few real ones, a line of each grade, and
  * tests/commodity-page.test.ts holds these to them, field by field and code by code.
  *
@@ -22,9 +25,12 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
  * - `qa-recounted`       the oil, with the prices that its inflation is measured by counted in another way since Jan 2008
  * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same
+ * - `qa-tardy-month`     the palladium, with its price by month and what it moved beside sent late; `qa-late-month` with its price late too; `qa-halved-month` with neither of the first two
+ * - `qa-month`           one month so far of a price that took the place of another, `qa-word` an exposure that says why it has nothing in a word nobody knows
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
  */
+const ANSWERS = JSON.parse(readFileSync('e2e/fixtures/commodity-month-answers.json', 'utf8'))
 const LAST = '2026-12-24', DAY = 86_400_000, NEGATIVE = '2020-04-20'
 const FRONT = 'front_contract', MONTHLY = 'month_average', per = (unit, cents, currency = 'USD') => ({ kind: 'money', currency, per: unit, ...(cents ? { cents: true } : {}) })
 const line = (title, unit, level, first, seed) => ({ title, unit, level, first, seed })
@@ -48,7 +54,11 @@ const COMMODITIES = {
     front: line('Qa metal (QAX), front futures contract, daily close', per('troy ounce'), 280, '2000-08-30', 4), monthly: line('Qa metal, average of the month', per('troy ounce'), 280, '1960-01-01', 4),
   } }])),
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore' }
+/** An answer without figures. */
+const NOTHING = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
+/** Those that the backend answered itself. */
+const REAL = [...new Set(Object.keys(ANSWERS).map((path) => path.match(/commodity:[a-z-]+/)[0]))]
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -278,6 +288,27 @@ const FAILS = {
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
+/** What the backend answered, or that it has no such line. */
+const answered = (own, end, key) => structuredClone(end === 'study' && key && key !== 'monthly' ? { ...ANSWERS[`${own}/study?currency=USD`], ...NOTHING, missing: 'no_source', line: key, basis: undefined } : end === 'related' ? { instrument: ANSWERS[`${own}/exposure`].instrument, own: null, peers: [], pending: [] }
+  : ANSWERS[end ? `${own}/${end}${end === 'study' ? `?currency=USD${key ? `&line=${key}` : ''}` : ''}` : `values?instrument=${own}&figures=curve&dates=2026-12-24,2025-12-24&currency=USD`])
+/** What a real one answers, under another name. */
+const alike = (id, own, end, key) => {
+  if (end) return as(id, key?.startsWith('positions') ? positions('commodity:qa-gas', key) : answered(own, end, key))
+  const curves = answered(own)
+  return { ...curves, instruments: curves.instruments.map((one) => ({ ...one, id, name: FAILING[id] })), rows: curves.rows.map((row) => ({ ...row, instrument: id })) }
+}
+/** One month of a price that took the place of another. */
+function oneMonth(id, end, key) {
+  const own = alike(id, 'commodity:lean-hogs', end, key)
+  return key !== 'monthly' ? own : { ...own, value: { ...own.value, date: '2026-11-01' }, change: null, series: [], ranges: [], measures: [], falls: [], fallsSince: '2026-11-01', afterInflation: { ...own.afterInflation, missing: 'no_price_index', index: null, without: [], ranges: [], since: null, falls: null, moneyOf: null, series: [] } }
+}
+Object.assign(FAILS, {
+  'commodity:qa-tardy-month': (end, key) => ok(alike('commodity:qa-tardy-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 0),
+  'commodity:qa-late-month': (end, key) => ok(alike('commodity:qa-late-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 3000),
+  'commodity:qa-halved-month': (end, key) => (end === 'exposure' || key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(alike('commodity:qa-halved-month', 'commodity:palladium', end, key))),
+  'commodity:qa-month': (end, key) => ok(oneMonth('commodity:qa-month', end, key)),
+  'commodity:qa-word': (end, key) => ok({ ...alike('commodity:qa-word', 'commodity:palladium', end, key), ...(end === 'exposure' ? { missing: 'a_word_nobody_knows' } : {}) }),
+})
 /** One of another kind that fails: its own invented answers say how. */
 const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many|halved|tardy)$/
 
@@ -288,12 +319,13 @@ export function instrumentCommoditiesFixture(path, query = new URLSearchParams()
   if (values && ['commodity:qa-tardy', 'commodity:qa-tardy-gas', 'commodity:qa-recounted'].includes(id)) { const own = curve(id === 'commodity:qa-tardy-gas' ? 'commodity:qa-gas' : 'commodity:qa-oil', query.get('dates').split(','), money); return ok({ ...own, instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: own.rows.map((row) => ({ ...row, instrument: id })) }) }
   if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
+  if (REAL.includes(id)) return ok({ ...answered(id, end, asked ?? undefined), ...(money && money !== 'USD' && end === 'study' && !asked ? { ...NOTHING, missing: 'no_rate' } : {}) })
   if (!COMMODITIES[id]) return null
   if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))
   const instrument = { id, kind: 'commodity', name: COMMODITIES[id].name }
   if (end === 'exposure') return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : ok(exposure(id))
   if (end === 'related') return ok({ instrument, own: null, peers: [], pending: [] })
-  const key = asked ?? undefined, none = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
+  const key = asked ?? undefined, none = NOTHING
   if (key && !COMMODITIES[id].lines[key]) return ok({ ...study(id), ...none, missing: 'no_source', line: key, basis: undefined })
   const converted = !monthlyLine(key ?? Object.keys(COMMODITIES[id].lines)[0])
   if (converted && money === 'KRW') return ok({ ...study(id, { key }), ...none, missing: 'no_rate' })
@@ -301,4 +333,4 @@ export function instrumentCommoditiesFixture(path, query = new URLSearchParams()
 }
 
 /** Their rows in the search list. */
-export const instrumentCommoditiesRows = () => [...Object.entries(COMMODITIES).map(([id, { name }]) => [id, name]), ...Object.entries(FAILING)].map(([id, name]) => ({ id, kind: 'commodity', slug: id.split(':')[1], name, aliases: [`${name} price`] }))
+export const instrumentCommoditiesRows = () => [...Object.entries(COMMODITIES).map(([id, { name }]) => [id, name]), ...Object.entries(FAILING), ...REAL.map((id) => [id, answered(id, 'exposure').instrument.name])].map(([id, name]) => ({ id, kind: 'commodity', slug: id.split(':')[1], name, aliases: [`${name} price`] }))

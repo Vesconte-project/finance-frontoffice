@@ -184,10 +184,10 @@ export function LowerPane(props: Pane & { measure: StudyMeasure; /** The ends of
   // The value in force when the range opens is drawn too, from outside the plot.
   const first = all.findIndex((point) => point.time > from), known = all.slice(first < 0 ? all.length - 1 : Math.max(0, first - 1))
   const recounts = recountsOf(measure, known).filter(({ time }) => time <= to), points = steps ? known : evened(known, recounts)
-  const usual = !measure.usual ? null : 'low' in measure.usual
+  // Of one that begins after that day there is nothing to draw, nor a scale to draw its band on.
+  const usual = !measure.usual || !last ? null : 'low' in measure.usual
     ? [from, to].map((time) => ({ time, ...(measure.usual as { low: number; high: number }) }))
     : measure.usual.points.map((point) => ({ time: timeOf(point.date), low: point.low, high: point.high })).filter((point) => point.time >= from - 8 * 86_400_000 && point.time <= to)
-  // Of one that begins after that day there is nothing to draw.
   const [low, high] = props.scale ?? (last ? domain([...points.map((point) => point.value), ...(usual ?? []).flatMap((point) => [point.low, point.high])], 0.08) : [0, 1])
   const y = (value: number) => 5 + (1 - (value - low) / (high - low)) * (floor - 8), place = (time: number, value: number) => `${x(time).toFixed(1)} ${y(value).toFixed(1)}`
   const line = runsOf(points, measure.gaps ?? NO_GAPS, recounts, steps).map((run) => `${pathOf(thin(run, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })), steps)}${run.length > 1 ? '' : 'h0'}`).join('')

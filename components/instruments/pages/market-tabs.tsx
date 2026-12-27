@@ -19,13 +19,13 @@ export function StudyChapter({ name, page, label, study, range, money, waiting, 
   const around = (inside: ReactNode) => <ResearchChapter id="study" label={label}><div className={styles.study} data-bare={bare || undefined} data-priced={priced || undefined}>{inside}</div></ResearchChapter>
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="var(--study-height)" around={around}>
-      {({ chapter, shares, missing }) => (chapter
-        ? hero({ label: label === 'Growth' && !shares ? 'Level' : label, view: chapter.view, over: chapter.over, context: chapter.context, counted: chapter.counted, defaultRange: range, readings: chapter.over ? undefined : waiting })
+      {({ chapter, shares, missing, value }) => (chapter
+        ? hero({ label: label === 'Growth' && !shares ? 'Level' : label, view: chapter.view, over: chapter.over, context: chapter.context, about: chapter.about, counted: chapter.counted, defaultRange: range, readings: chapter.over ? undefined : waiting })
         : around(
           <InstrumentPanel minHeight="20rem">
             {missing === 'no_rate' && money
               ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</Link>} />
-              : <MissingValue variant="label" subject={label} reason="Not published" />}
+              : <MissingValue variant="label" subject={label} reason={value ? 'Only one month' : 'Not published'} />}
           </InstrumentPanel>,
         ))}
     </Answered>

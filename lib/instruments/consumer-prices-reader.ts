@@ -1,7 +1,8 @@
 import 'server-only'
 import { marketName, shopsName, type ConsumerPrices, type Goods, type InflationPart, type NoFigures } from './consumer-prices'
 import { breaksOf, day, each, flag, headOf, holesOf, maybe, month, monthly, number, object, oneOf, onlyRecounted, orNull, periodOf, points, refuse, sourcesIn, words, type Raw } from './contract'
-import { missingIn } from './market-reader'
+import { missingIn, monthIn } from './market-reader'
+import { monthTitle } from './markets'
 import type { InstrumentSeries, InstrumentUnit, SeriesGap, SeriesRange } from './view'
 
 /** The one place that knows how the backend sends what a commodity's group of goods adds to inflation and what shops charge for it (two lines of `/study`). An answer of another shape is refused whole. */
@@ -55,12 +56,12 @@ export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices
   const only = onlyRecounted(raw, 'month')
   if (only) return { ...only, sources: sourcesIn(raw.sources ?? [], FIGURES) }
   const goods = goodsOf(raw.goods), lines = linesOf(raw), sent = object(raw.market, 'market'), [shops, traded] = lines
-  const title = orNull(words)(sent.title, 'market.title'), missing = orNull(oneOf('no_price', 'no_rate'))(sent.missing, 'market.missing')
+  const basis = orNull(oneOf('month_average', 'front_contract'))(sent.basis, 'market.basis'), of = monthIn(sent, 'market', basis === 'month_average'), named = orNull(words)(sent.title, 'market.title'), title = named && monthTitle(named, of.month), missing = orNull(oneOf('no_price', 'no_rate'))(sent.missing, 'market.missing')
   if (shops?.key !== id || lines.length !== (missing ? 1 : 2) || (traded && (traded.key !== 'market' || title === null))) refuse('series')
   monthOf(raw, 'percent', 'consumer_prices_12m', shops.points)
   return {
     goods, series: [{ key: id, label: shopsName(goods), ...drawnOf(shops) }, ...(traded ? [{ key: traded.key, label: marketName(title!), ...drawnOf(traded) }] : [])],
-    market: { title, basis: orNull(oneOf('month_average', 'front_contract'))(sent.basis, 'market.basis'), currency: orNull(words)(sent.currency, 'market.currency'), countedIn: words(sent.countedIn, 'market.countedIn'), missing },
+    market: { title, basis, ...of, currency: orNull(words)(sent.currency, 'market.currency'), countedIn: words(sent.countedIn, 'market.countedIn'), missing },
     ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES),
   }
 }

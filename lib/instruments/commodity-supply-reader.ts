@@ -1,7 +1,7 @@
 import 'server-only'
 import { areaPlace } from './area-places'
 import { PRODUCERS, TRADERS, type Amount, type Area, type Ranked, type StocksOfUse, type Supply, type SupplyYear, type Usual, type WorldYear } from './commodity-supply'
-import { breaksOf, count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
+import { breaksOf, count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, updatedIn, words, type Raw, type Read } from './contract'
 import { countryNamed } from './dependence-reader'
 import { instrumentHref } from './href'
 
@@ -83,7 +83,7 @@ export function readSupply(payload: unknown, id: string): Supply | null {
     crop: oneOf('marketing', 'calendar')(raw.yearIs, 'yearIs') === 'marketing',
     world, ...(recounted ? { recounted } : {}), usual: usualOf(raw.usual, 'usual'), without: withoutOf(raw, world, recounted), countries: countriesOf(raw.countries, world[world.length - 1]),
     credit: {
-      words: words(named.attribution, 'sources.attribution'), changedOn: orNull(day)(raw.changedOn, 'changedOn'),
+      words: words(named.attribution, 'sources.attribution'), ...updatedIn(named, 'sources'), changedOn: orNull(day)(raw.changedOn, 'changedOn'),
       links: each((item, at) => { const link = object(item, at), kind = words(link.kind, `${at}.kind`), href = words(link.url, `${at}.url`); return Object.hasOwn(LINKS, kind) && /^https:\/\//.test(href) ? [{ label: LINKS[kind], href }] : [] })(raw.links, 'links').flat(),
     },
   }

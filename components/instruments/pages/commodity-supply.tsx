@@ -11,6 +11,7 @@ import credit from '@/components/instruments/SourceLines.module.css'
 import MissingValue from '@/components/ui/MissingValue'
 import { amountUnit, balanceOf, eachIs, metaOf, newest, placesOf, producerRows, stocksOf, tradeRows, withoutName, yearName, yearWords, type Supply } from '@/lib/instruments/commodity-supply'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { creditOf } from '@/lib/instruments/indicator'
 import type { RankedRow } from '@/lib/instruments/view'
 import styles from './CommoditySupply.module.css'
 
@@ -105,10 +106,10 @@ export const NetExportsBlock = ({ name, came, waiting }: { name: string; came: C
 /* ---------- Who published the figures ---------- */
 
 /** `of` names the block where others of the tab have a source of their own. */
-function Credit({ supply: { credit: { words, links, changedOn } }, ours, of }: { supply: Supply; ours: string; of?: string }) {
+function Credit({ supply: { credit: { links, changedOn, ...source } }, ours, of }: { supply: Supply; ours: string; of?: string }) {
   return (
     <p className={credit.source}>
-      <span>{of ? `${of} · ` : null}{words}</span>
+      <span>{of ? `${of} · ` : null}{creditOf(source)}</span>
       <span>{ours}: our calculation.{changedOn ? ` Last change in these figures read on ${formatInstrumentDate(changedOn)}.` : ''}</span>
       {links.length ? <span>{links.map(({ label, href }, at) => <Fragment key={href}>{at ? ' · ' : null}<a href={href} target="_blank" rel="noreferrer">{label}</a></Fragment>)}</span> : null}
     </p>

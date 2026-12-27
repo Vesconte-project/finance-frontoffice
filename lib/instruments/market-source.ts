@@ -11,7 +11,7 @@ import { readCompaniesAround, readCompaniesMoved } from './commodity-companies-r
 import { isPending } from './contract'
 import { listedInstrument } from './listed-funds'
 import { readCoinYears, readDailyMoves, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
-import type { CoinBeside, CoinLinks, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, LinkedCurrencies, MarketKind, MarketRelated, MarketStudy, QuartersBeside, WorldMarkets } from './markets'
+import type { CoinBeside, CoinLinks, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
 import { PERIODS } from './moving-reader'
 
 /** Reads what the pages of indexes, coins, commodities and company credit draw: one request for each answer, however many blocks use it. */
@@ -68,8 +68,8 @@ const partOf = async <T, K extends keyof T>(answer: Promise<Answer<T | null>>, p
 /** One answer for all that a commodity moved beside, asked for once. */
 const exposure = cache((id: string): Promise<unknown> => ask(id, 'exposure', 'backend.commodity.exposure'))
 const commodityBeside = cache((id: string): Promise<Answer<CommodityBeside | null>> => answered('commodity', () => known((async () => readCommodityBeside(await exposure(id), id))())))
-export const quartersBeside = (id: string): Promise<Answer<QuartersBeside | null>> => partOf(commodityBeside(id), 'quarters')
-export const linkedCurrencies = (id: string): Promise<Answer<LinkedCurrencies | null>> => partOf(commodityBeside(id), 'currencies')
+export const quartersBeside = (id: string): Promise<Answer<CommodityBeside['quarters']>> => partOf(commodityBeside(id), 'quarters')
+export const linkedCurrencies = (id: string): Promise<Answer<CommodityBeside['currencies']>> => partOf(commodityBeside(id), 'currencies')
 
 /** Companies still being worked out are asked for once more. None after that is no sign that there are none: the reader can ask again. */
 async function companiesFrom<T>(id: string, first: () => Promise<unknown>, again: () => Promise<unknown>, read: (payload: unknown, id: string) => T | null): Promise<Answer<T | null>> {

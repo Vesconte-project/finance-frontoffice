@@ -42,7 +42,7 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
     const day = one.points[one.points.length - 1].date
     return { ...one, ...(one.asTraded ? { name: one.asTraded, room: one.name } : {}), of: day === ends ? undefined : day }
   })
-  return <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} counted={AS_TRADED} firstLeads defaultRange="All" />
+  return <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads defaultRange="All" />
 }
 
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */
