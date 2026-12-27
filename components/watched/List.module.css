@@ -584,6 +584,7 @@
 .cell {
   position: relative;
   min-width: 0;
+  container: own-cell / inline-size;
 }
 
 .branch {
@@ -1058,9 +1059,10 @@
     grid-template-rows: auto minmax(46px, auto);
   }
 
+  /* Two lines at any width, however wide the screen draws a letter: a third would stand on the name (6.9 as in OpenCompany.module.css). */
   .wording {
     bottom: calc(100% - 26px);
-    font-size: 11.5px;
+    font-size: min(11.5px, calc((100cqi - 4px) / 6.9));
     line-height: 13px;
   }
 

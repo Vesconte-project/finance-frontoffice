@@ -264,9 +264,10 @@
   align-items: center;
 }
 
+/* The longer of two lines is 6.4 letters wide, and up to 6.7 where the screen gives a letter whole pixels: at this size they never take a third. */
 @container own-figure (max-width: 11.5rem) {
   .every dd [data-words] {
-    font-size: 12px;
+    font-size: min(12px, calc(100cqi / 6.9));
     line-height: 12px;
   }
 }
