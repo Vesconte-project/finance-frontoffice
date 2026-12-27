@@ -34,7 +34,7 @@ function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; acro
   return (
     <RankedBars
       ariaLabel="Change of the price by period" unit={PERCENT} signed="price"
-      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value, late }) => ({ key, name: SPAN[key], value, missing: 'Price below zero', basis: [late, across.includes(key) && BETWEEN].filter(Boolean).join(', ') }))}
+      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value, late, missing = 'Price below zero' }) => ({ key, name: SPAN[key], value, missing, basis: [late, across.includes(key) && BETWEEN].filter(Boolean).join(', ') }))}
     />
   )
 }
@@ -109,13 +109,15 @@ export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockA
         if (!data) return waiting
         const { title: of, falls, real, to } = data
         const zero = <p className={styles.none}>The price was zero or less in one month, so its falls have no percentage.</p>
+        // A price with falls of its own was never zero: what is missing is on the side of the price index.
+        const none = falls ? <p className={styles.none}>The falls after inflation are not calculated.</p> : zero
         return (
           <SwitchPanel
             metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
             choices={[PRICES]}
             views={{
               [TRADED]: falls ? <PriceFalls key={TRADED} falls={falls} /> : zero,
-              [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <FallsChart key={REAL} ariaLabel="Below the last high, after inflation" data={real.falls} /> : zero,
+              [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <FallsChart key={REAL} ariaLabel="Below the last high, after inflation" data={real.falls} /> : none,
             }}
           />
         )

@@ -129,7 +129,7 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')
   return {
     name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null, parts: ready(null),
-    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, below })) : ready(null),
+    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, below, traded: new Set(view.ranges.flatMap(({ key, changes }) => (changes.length ? [key] : []))) })) : ready(null),
     change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,
     chapter: { view: { ...view, ranges: view.ranges.map((range) => (across.includes(range.key) ? { ...range, changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : range)) }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
@@ -156,7 +156,7 @@ const fallsOf = (value: unknown, where: string, { since, to, below, gaps }: { si
 })
 
 /** The deepest falls, and the same price over the consumer prices of its money. */
-function byMonthOf(raw: Raw, { below, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to'> & { below: StudyMeasure | undefined }): ByMonth {
+function byMonthOf(raw: Raw, { below, traded, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to'> & { below: StudyMeasure | undefined; /** The periods that the price itself has a change over. */ traded: ReadonlySet<string> }): ByMonth {
   const after = object(raw.afterInflation, 'afterInflation'), missing = maybe(oneOf('no_price_index'))(after.missing, 'afterInflation.missing')
   const changes = missing ? [] : each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), made: each(object)(range.changes, `${where}.changes`)[0] } })(after.ranges, 'afterInflation.ranges')
   const ends = [...new Set(changes.flatMap(({ made }, index) => (made ? [month(made.to, `afterInflation.ranges[${index}].to`)] : [])))]
@@ -167,7 +167,7 @@ function byMonthOf(raw: Raw, { below, ...head }: Pick<ByMonth, 'title' | 'counte
       index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to: ends[0] ?? null, without: each(month)(after.without, 'afterInflation.without').length,
       changes: changes.map(({ key, made }, index) => {
         const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`), late = from && lateStart(key, from, ends[0])
-        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}) }
+        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}), ...(!made && traded.has(key) ? { missing: 'Not calculated' } : {}) }
       }),
       falls: after.falls === null ? null : fallsOf(after.falls, 'afterInflation.falls', { since: month(after.since, 'afterInflation.since'), to: ends[0] ?? head.to, below: [] }),
     },
