@@ -1,0 +1,107 @@
+import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
+
+/**
+ * Invented supply of invented crops, as the backend sends it (`/v1/instruments/<id>/supply`): no figure here is a real one,
+ * though the countries are, because their names, their places on a map and their pages are what the blocks draw.
+ * Every sum, share and rest is worked out here as the backend does.
+ *
+ * - `commodity:qa-maize`   25 years, 24 countries; China holds more than half of the stocks
+ * - `commodity:qa-berries` in bags of 60 kg; the European Union holds the most, and makes none
+ * - `commodity:qa-fibre`   in bales of 480 lb; its newest year is past, so nothing is an estimate; the US holds the most, and no country has more than a tenth
+ * - `commodity:qa-tubers`  a small crop in calendar years; nobody holds a third of the stocks, an area without a place on the map, and fewer countries than a list has rows
+ * - `commodity:qa-husks`   the world alone, and a year without stocks
+ * - `commodity:qa-chaff`   a source that adds up to more than the world: its output and its net exports have no share and no rest
+ * - `commodity:qa-canes`   stocks under zero: of the world in one year, and of Brazil in the newest, which then have no share and no part of use
+ * - `commodity:qa-weeds` no such lines, `qa-seeds` not read yet, `qa-roots` a backend that does not know the question, `qa-stalks` one that fails, `qa-stems` an answer of another shape
+ * - `-late` after a name    the same answer, long after the page; `-later` with its currencies later still, as many as fill the room kept for them
+ */
+const LATE_MS = 4_000
+const round = (value, digits = 3) => Number(value.toFixed(digits)) || 0
+const share = (value, of) => (value === null || !of ? null : round((value / of) * 100, 1))
+const middle = (values) => { const sorted = [...values].sort((a, b) => a - b), at = sorted.length / 2; return sorted.length % 2 ? sorted[Math.floor(at)] : (sorted[at - 1] + sorted[at]) / 2 }
+const PAGES = { AR: ['argentina', 'Argentina'], BR: ['brazil', 'Brazil'], CN: ['china', 'China'], IN: ['india', 'India'], JP: ['japan', 'Japan'], MX: ['mexico', 'Mexico'], VN: ['vietnam', 'Vietnam'] }
+const country = (area) => (PAGES[area] ? { id: `country:${PAGES[area][0]}`, kind: 'country', name: PAGES[area][1], hasPage: area !== 'VN' } : null)
+/** Output, use, exports, imports and closing stocks of the newest year. */
+const MAIZE = {
+  US: [410, 322, 82, 1, 41], CN: [296, 318, 0, 22, 158], BR: [138, 95, 44, 2, 9], EU: [57, 76, 4, 23, 7], AR: [52, 14, 38, 0, 3], IN: [41, 40, 1, 0, 4], UA: [29, 5, 24, 0, 2], MX: [24, 47, 0, 23, 3], ZA: [16, 13, 2, 0, 2], CA: [15, 16, 2, 3, 2],
+  RU: [14, 11, 3, 0, 1], TR: [8, 11, 0, 3, 1], EG: [7, 18, 0, 11, 1], VN: [4, 17, 0, 13, 1], PY: [5, 2, 3, 0, 0], IR: [1, 9, 0, 8, 1], CO: [1, 8, 0, 7, 0], KR: [0, 11, 0, 11, 2], JP: [0, 15, 0, 15, 1], TW: [0, 5, 0, 5, 0], SA: [0, 4, 0, 4, 1], DZ: [0, 5, 0, 5, 1], MY: [0, 4, 0, 4, 0], PE: [2, 6, 0, 4, 0],
+}
+const BERRIES = { BR: [66, 22, 41, 0, 3], VN: [30, 4, 26, 0, 1], CO: [13, 2, 11, 1, 1], ID: [11, 5, 7, 1, 2], ET: [11, 4, 7, 0, 1], UG: [7, 0.4, 6, 0, 0.5], IN: [6, 1.4, 5, 0, 0.3], HN: [5.5, 0.4, 5, 0, 0.2], EU: [0, 40, 1, 45, 9], US: [0.1, 25, 0, 25, 6] }
+const FIBRE = { IN: [11, 25, 1, 3, 9], CN: [10.9, 38, 0, 9, 8], BR: [10.6, 3, 12, 0, 4], US: [10.4, 2, 12, 0, 27], PK: [6, 11, 0, 5, 2], AU: [5, 0, 5.2, 0, 3], TR: [4, 7, 1, 4, 2], UZ: [3, 3, 0, 0, 1], BD: [0.2, 8, 0, 8, 2], VN: [0, 7, 0, 7, 1] }
+const TUBERS = { NG: [6.2, 6.1, 0.004, 0, 0.3], GH: [2.1, 2.2, 0, 0.1, 0.2], XK: [1.4, 1.2, 0.2, 0, 0.1] }
+
+function supply({ name, areas, rest, unit, calendar = false, seed = 1, stocks = true, under = null, states = { estimate: 1, projection: 1 }, listed = Object.keys(areas ?? {}).length, above = [], years: long = 25 }) {
+  const id = `commodity:${name.toLowerCase().replace(' ', '-')}`, last = calendar ? 2025 : 2026, MEASURES = ['output', 'use', 'exports', 'imports', 'closingStocks', 'netExports']
+  const total = Object.fromEntries(MEASURES.slice(0, 5).map((measure, at) => [measure, round(Object.values(areas).reduce((sum, row) => sum + row[at], 0) + rest[at])]))
+  const wave = (back, by) => 1 - back * 0.019 + 0.035 * Math.sin(back * 1.9 + seed * by)
+  const holder = Object.entries(areas).sort((a, b) => b[1][4] - a[1][4])[0], held = holder[1][4] / total.closingStocks
+  const state = (back) => (back < states.projection ? 'projection' : back < states.projection + states.estimate ? 'estimate' : 'past')
+  const label = (back) => (calendar ? `${last - back}` : `${last - back}/${`${last - back + 1}`.slice(2)}`), at = (back) => ({ period: `${last - back}-01-01`, label: label(back), state: state(back) })
+  const closing = (back) => (back === under ? round(total.closingStocks * -0.1) : round(back === 0 ? total.closingStocks : total.closingStocks * (1.16 + 0.16 * Math.sin(back * 0.7 + seed)) * wave(back, 3)))
+  const world = Array.from({ length: long }, (_, place) => {
+    const back = long - 1 - place, none = !stocks && back === 1, output = round(back ? total.output * wave(back, 1) : total.output), use = round(back ? total.use * wave(back, 2) : total.use)
+    const end = none ? null : closing(back), start = !stocks && back === 0 ? null : closing(back + 1)
+    return { ...at(back), output, use, exports: round(back ? total.exports * wave(back, 4) : total.exports), imports: round(back ? total.imports * wave(back, 4) : total.imports), openingStocks: start, closingStocks: end, loss: null, stocksChange: end === null || start === null ? null : round(end - start), stocksOfUse: end === null || end < 0 ? null : share(end, use) }
+  })
+  const usualOf = (list) => ({ stocksOfUse: round(middle(list.slice(-11, -1).flatMap(({ stocksOfUse }) => (stocksOfUse === null ? [] : [stocksOfUse]))), 1), years: list.slice(-11, -1).filter(({ stocksOfUse }) => stocksOfUse !== null).length })
+  const others = world.map((year, place) => { const back = long - 1 - place, output = round(year.output - holder[1][0] * wave(back, 1)), use = round(year.use - holder[1][1] * wave(back, 2)), closingStocks = year.closingStocks === null ? null : round(year.closingStocks * (1 - held * (1 - back * 0.012))); return { ...at(back), output, use, closingStocks, stocksOfUse: closingStocks === null || closingStocks < 0 ? null : share(closingStocks, use) } })
+  const figures = (row) => ({ ...Object.fromEntries(MEASURES.slice(0, 5).map((measure, place) => [measure, round(row[place])])), netExports: round(row[2] - row[3]) })
+  const whole = { ...total, netExports: round(total.exports - total.imports) }, of = (measure, value) => (above.includes(measure) ? null : share(value, measure === 'netExports' ? total.exports : whole[measure]))
+  const parts = (row) => Object.fromEntries(Object.entries(figures(row)).map(([measure, value]) => [measure, { value, share: measure === 'closingStocks' && value < 0 ? null : of(measure, value) }]))
+  const members = Object.entries(areas).slice(0, listed).map(([area, row]) => ({ ...parts(row), area, country: country(area) })), size = (measure) => (member) => (measure === 'netExports' ? Math.abs(member[measure].value) : member[measure].value)
+  const orders = MEASURES.map((measure) => {
+    // Stocks under zero come last, by their size.
+    const ordered = members.filter((member) => member[measure].value).sort((a, b) => size(measure)(b) - size(measure)(a))
+    let left = whole[measure]
+    return { measure, areas: ordered.map(({ area }) => area), rest: ordered.map((member) => { left = round(left - member[measure].value); return above.includes(measure) ? { value: null, share: null } : { value: left, share: of(measure, left) } }) }
+  })
+  const attribution = 'Source: Qa Farm Office, Crops of the World, CC BY 4.0.'
+  return {
+    instrument: { id, kind: 'commodity', name }, knownFrom: '2026-12-27', knownOn: null, missing: null, unit, yearIs: calendar ? 'calendar' : 'marketing', changedOn: '2026-12-27',
+    world, usual: usualOf(world), largestHolder: { area: holder[0], country: country(holder[0]), closingStocks: holder[1][4], share: round(held * 100, 1) },
+    withoutLargest: held >= 0.33 ? { years: others, usual: usualOf(others) } : null,
+    countries: { ...at(0), members, rest: parts(rest), world: whole, orders, above: [...above] },
+    sources: [
+      { provider: 'qa_farm', attribution, figures: ['countries', 'net_exports', 'share', 'rest', 'without_largest'], ours: ['net_exports', 'share', 'rest', 'without_largest'] },
+      { provider: 'qa_farm', attribution: `${attribution} World total: our calculation.`, figures: ['world', 'stocks_change', 'stocks_of_use'], ours: ['world', 'stocks_change', 'stocks_of_use'] },
+    ],
+    links: [{ kind: 'source', url: 'https://example.test/crops' }, { kind: 'licence', url: 'https://example.test/licence' }],
+  }
+}
+const TONNES = { name: 'million tonnes', one: null, kilograms: null, asPublished: 'thousand tonnes' }, BAGS = { name: 'million bags', one: 'bag of 60 kg', kilograms: 60, asPublished: 'thousand bags of 60 kg' }, BALES = { name: 'million bales', one: 'bale of 480 lb', kilograms: 217.7243, asPublished: 'thousand bales of 480 lb' }
+const none = (name, missing) => ({ instrument: { id: `commodity:${name.toLowerCase().replace(' ', '-')}`, kind: 'commodity', name }, knownFrom: null, knownOn: null, missing, unit: null, yearIs: null, changedOn: null, world: [], usual: null, largestHolder: null, withoutLargest: null, countries: null, sources: [], links: [] })
+const ANSWERS = {
+  'qa-maize': () => supply({ name: 'Qa maize', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES }),
+  'qa-berries': () => supply({ name: 'Qa berries', areas: BERRIES, rest: [24, 68, 32, 65, 1], unit: BAGS, seed: 2 }),
+  'qa-fibre': () => supply({ name: 'Qa fibre', areas: FIBRE, rest: [57, 13, 14, 9, 14], unit: BALES, seed: 3, states: { estimate: 0, projection: 0 } }),
+  'qa-tubers': () => supply({ name: 'Qa tubers', areas: TUBERS, rest: [0.6, 0.7, 0.01, 0.1, 0.6], unit: TONNES, calendar: true, seed: 4, years: 12 }),
+  'qa-husks': () => ({ ...supply({ name: 'Qa husks', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES, stocks: false, seed: 5 }), countries: null, largestHolder: null, withoutLargest: null }),
+  'qa-chaff': () => supply({ name: 'Qa chaff', areas: MAIZE, rest: [-20, 236, 3, 43, 24], unit: TONNES, seed: 6, above: ['output', 'netExports'] }),
+  'qa-canes': () => supply({ name: 'Qa canes', areas: { ...BERRIES, BR: [66, 22, 41, 0, -1.4] }, rest: [24, 68, 32, 65, 5.4], unit: TONNES, seed: 7, under: 4 }),
+  'qa-weeds': () => none('Qa weeds', 'no_supply'),
+  'qa-seeds': () => none('Qa seeds', 'not_collected'),
+  'qa-stems': () => ({ ...supply({ name: 'Qa stems', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES }), world: 'none' }),
+}
+const NAMES = { ...Object.fromEntries(Object.keys(ANSWERS).map((slug) => [slug, `Qa ${slug.slice(3)}`])), 'qa-roots': 'Qa roots', 'qa-stalks': 'Qa stalks' }
+const SLUGS = Object.keys(NAMES).flatMap((slug) => [slug, `${slug}-late`, `${slug}-later`])
+const nameOf = (slug) => NAMES[slug.replace(/-later?$/, '')]
+const own = (slug, body) => ({ ...body, instrument: { ...body.instrument, id: `commodity:${slug}`, name: nameOf(slug) } })
+
+/** What the backend answers on one of them, or null for an address that is not here. Their prices are those of the coal, by month alone, and of the oil for the maize. */
+export function instrumentCommoditySupplyFixture(path, query = new URLSearchParams()) {
+  const [, id = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(\w+)$/) ?? [], slug = decodeURIComponent(id).replace(/^commodity:/, '')
+  if (!SLUGS.includes(slug) || !decodeURIComponent(id).startsWith('commodity:')) return null
+  const base = slug.replace(/-later?$/, ''), late = slug !== base, all = slug.endsWith('-later')
+  if (end !== 'supply') {
+    if (end === 'study' && query.get('line')?.startsWith('positions')) return null
+    const slow = all && end === 'exposure', came = instrumentCommoditiesFixture(`/v1/instruments/commodity:${slow ? 'qa-many' : base === 'qa-maize' ? 'qa-oil' : 'qa-coal'}/${end}`, query)
+    return came && { ...came, body: own(slug, came.body), ...(slow ? { delayMs: LATE_MS + 1500 } : {}) }
+  }
+  const delay = late ? { delayMs: LATE_MS } : {}
+  if (base === 'qa-roots') return { status: 404, body: { detail: 'Not Found' }, ...delay }
+  if (base === 'qa-stalks') return { status: 500, body: { detail: 'fixture failure' }, ...delay }
+  return { status: 200, body: own(slug, ANSWERS[base]()), ...delay }
+}
+
+/** Their rows in the search list. */
+export const instrumentCommoditySupplyRows = () => SLUGS.map((slug) => ({ id: `commodity:${slug}`, kind: 'commodity', slug, name: nameOf(slug), aliases: [] }))

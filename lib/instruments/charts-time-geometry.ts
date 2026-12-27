@@ -123,9 +123,9 @@ export function namesBeside(marks: readonly NamedMark[], dots: readonly (Place &
   return kept
 }
 
-/** A curve as solid stretches, joined by dashed ones across the terms that have no value. */
-export function curveStretches(points: readonly (Place | null)[]): { points: Place[]; dashed: boolean }[] {
-  const stretches: { points: Place[]; dashed: boolean }[] = []
+/** A curve as solid stretches, joined by dashed ones across the terms that have no value (`across`) and up to each that is `open`: an estimate or a projection. */
+export function curveStretches(points: readonly (Place & { open?: boolean } | null)[]): { points: Place[]; dashed: boolean; across?: true }[] {
+  const stretches: { points: Place[]; dashed: boolean; across?: true }[] = []
   let run: Place[] = []
   let skipped = false
   for (const point of points) {
@@ -133,8 +133,8 @@ export function curveStretches(points: readonly (Place | null)[]): { points: Pla
       skipped = run.length > 0
       continue
     }
-    if (skipped) {
-      stretches.push({ points: run, dashed: false }, { points: [run[run.length - 1], point], dashed: true })
+    if (skipped || (point.open && run.length > 0)) {
+      stretches.push({ points: run, dashed: false }, { points: [run[run.length - 1], point], dashed: true, ...(skipped ? { across: true } : {}) })
       run = []
       skipped = false
     }
