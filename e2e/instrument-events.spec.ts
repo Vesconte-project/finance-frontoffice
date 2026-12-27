@@ -25,7 +25,7 @@ async function watched(page: Page) {
 /** Each page with a list, and the names of its lists. */
 const PAGES = [
   ['/countries/qa-north', ['Recent changes']], ['/countries/qa-north/calendar', ['Coming events', 'Past events']], ['/countries/qa-south/calendar', ['Coming events', 'Past events']], ['/countries/egypt/calendar', ['Past events']],
-  ['/yields/qa-land', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
+  ['/yields/qa-land', ['Events in Dec 2026']], ['/yields/qa-sold?known=2026-12-24', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
 ] as const
 for (const width of [1440, 360, 320]) for (const colorScheme of width === 320 ? ['light'] as const : ['light', 'dark'] as const) {
   test(`every list fits its page and moves nothing, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -139,4 +139,64 @@ test('a page that nothing is tied to has no place for events, and a calendar say
   await open(page, '/countries/qa-isle/calendar')
   await expect(page.getByText('No scheduled reports or rate changes for Qa Isle.')).toBeVisible()
   await without('/indices/qa-paid', 'due')
+})
+
+/* The auctions of bonds come in an answer of their own, and the reader sees one list. */
+
+for (const width of [1440, 360]) test(`auctions that come long after the page move nothing on it, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await watched(page)
+  await page.addInitScript(() => {
+    const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
+    add()
+  })
+  // The first visit warms the server: only then is the page here long before its auctions.
+  await open(page, '/yields/qa-sold-late?known=2026-12-24')
+  await page.goto('/yields/qa-sold-late?known=2026-12-24', { waitUntil: 'commit' })
+  const month = chapter(page, 'month'), rows = list(page, 'Events in Dec 2026')
+  await expect(month.locator('[data-kept] [aria-busy="true"]')).toBeVisible()
+  await expect(month.getByRole('heading', { name: '10-year yield, daily change' })).toBeVisible()
+  const before = await month.boundingBox()
+  await expect(rows).toContainText('10-year bond auction')
+  await expect(rows).toContainText('Qa Land')
+  await streamed(page)
+  expect((await month.boundingBox())!.height).toBe(before!.height)
+  await expect(month).toContainText('Policy rate or auction')
+  expect(await moved(page)).toBeLessThan(0.05)
+  // It keeps the room that it was given.
+  expect(await month.locator('[data-kept]').count()).toBe(1)
+  // Opened, the list is as tall as the reader made it.
+  await month.getByRole('button', { name: /^Show all/ }).click()
+  await expect(rows).toContainText('7-year bond auction')
+})
+
+test('auctions that are too slow or fail leave the other events, and are named', async ({ page }) => {
+  for (const slug of ['qa-sold-slow', 'qa-sold-down', 'qa-sold-limit']) {
+    await open(page, `/yields/${slug}`)
+    await expect(list(page, 'Events in Dec 2026'), slug).toContainText('Qa Land')
+    await expect(chapter(page, 'month'), slug).toContainText('Auctions didn’t load. Reload the page to see them.')
+    await expect(chapter(page, 'month'), slug).not.toContainText('rate or auction')
+  }
+  await open(page, '/yields/qa-land')
+  await expect(chapter(page, 'month')).not.toContainText(/auction/i)
+})
+
+test('who bought at an auction opens by the keyboard under its row', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(page, '/yields/qa-sold?known=2026-12-24')
+  const rows = list(page, 'Events in Dec 2026'), row = rows.getByRole('row').filter({ hasText: '10-year bond auction' }), ask = row.locator('summary')
+  await expect(row).toContainText('$2.64 bid for each $1, usually $2.58')
+  await expect(row.getByText('through others')).toBeHidden()
+  expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(24)
+  await ask.focus()
+  await page.keyboard.press('Enter')
+  await expect(row.getByText('73.4% through others, foreign central banks among them')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('the next auction stands under the chart of the maturity it is of, and only there', async ({ page }) => {
+  await open(page, '/yields/qa-sold?known=2026-12-24&maturity=2y')
+  await expect(page.getByText('Next: 2-year auction, Dec 28').filter({ visible: true })).toHaveCount(1)
+  await open(page, '/yields/qa-sold?known=2026-12-24&maturity=10y')
+  await expect(page.getByText('Next:').filter({ visible: true })).toHaveCount(0)
 })

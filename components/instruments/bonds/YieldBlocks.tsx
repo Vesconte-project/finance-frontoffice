@@ -71,7 +71,7 @@ export function MonthChoice({ months }: { months: readonly YieldMonth[] }) {
 }
 
 /** `events` names the mark over a day on which something happened. */
-export function DailyChanges({ months, line, term, events }: { months: readonly YieldMonth[]; line: string; term: string; events: string }) {
+export function DailyChanges({ months, line, term, events, more }: { months: readonly YieldMonth[]; line: string; term: string; events: string; /** What else happened on a day, from another answer. */ more?: (day: string) => readonly string[] }) {
   const { month } = useMonth(months)
   return (
     <InstrumentPanel title={`${term} yield, daily change`} meta="Points">
@@ -80,7 +80,7 @@ export function DailyChanges({ months, line, term, events }: { months: readonly 
         ariaLabel={`Daily change of the ${term} yield in ${month.label}`} unit={POINTS} signed series={['Change']} written="never" itemName="Day" eventLabel={events} height="12rem"
         items={month.days.map((day, index) => ({
           key: day, label: String(Number(day.slice(8))), name: formatDayMonth(day) ?? day, values: [month.changes[line][index]],
-          event: month.events.filter((event) => event.date === day).map((event) => event.name).join(', ') || undefined,
+          event: [...month.events.filter((event) => event.date === day).map((event) => event.name), ...(more?.(day) ?? [])].join('; ') || undefined,
         }))}
       />
     </InstrumentPanel>

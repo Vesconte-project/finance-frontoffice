@@ -180,9 +180,51 @@
   font-weight: 500;
 }
 
+/* The same lines for what a reader asks for. The word is a finger's height, part of it in the room around it. */
+.more summary {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: -0.375rem;
+  color: var(--text-body);
+  cursor: pointer;
+  font-size: 0.75rem;
+  list-style: none;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary::after {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: '';
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.more[open] summary::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+.more summary:hover {
+  color: var(--text);
+}
+
+.more summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
 /* In a narrow card they go on under the figure, which is never taller than what stands above them. */
 @container (width < 26rem) {
-  .list[data-figures] .votes span + span {
+  .list[data-figures] .votes span + span,
+  .list[data-figures] .more .votes span {
     margin-right: -3.75rem;
   }
 }

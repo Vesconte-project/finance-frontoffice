@@ -43,7 +43,7 @@ export type StudyView = {
   /** What happened, read with its day. */
   marks?: readonly SeriesMark[]
   /** What comes next for it: "Storage report". */
-  next?: { label: string; date: InstrumentDate; href?: string }
+  next?: { label: string; date: InstrumentDate; href?: string; /** It was not known as the page was laid out: these words only keep its place. */ unknown?: true }
   /** The first is shown first. */
   measures: readonly StudyMeasure[]
   /** What the shaded range of every reading is: "Usual range, 20 years". Left out when none has one. */

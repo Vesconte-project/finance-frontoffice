@@ -31,10 +31,10 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), instrumentAuctions: answer('auctions'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/probabilities-source': { rateProbabilities: () => ({ settled: { state: 'ready', data: null } }) },
-  '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, today: () => '2026-12-27', yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking'), companiesAbove: answer('above') },
   '@/lib/instruments/bond-funds-source': { bondFunds: answer('holders') },
   '@/lib/instruments/yield-gap-source': { bondsRelated: answer('near'), gapAnswer: answer('gap') },
@@ -77,6 +77,8 @@ const { tabsOf } = load('lib/instruments/page.ts')
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
 const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'from=2026-12-25&to=2027-01-22' : which === 'meetings' ? `kind=meeting&from=${on ?? '2026-12-25'}` : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
+/** Its auctions, which are asked for by name; a backend that refuses the word has none. */
+const auctions = (id, on, from) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`kind=auction&from=${from}${on ? `&known_on=${on}` : ''}`)); return status === 200 ? ready(readInstrumentEvents(body, id)) : status === 429 ? LIMIT : status === 500 ? FAILED : ready(null) }
 /** The positions the stub backend has of an instrument, or that it has none. */
 const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -91,7 +93,7 @@ const holders = (kind, id) => { const came = instrumentBondFundsFixture(`/v1/ins
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
-    events, above, holders, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
+    events, auctions, above, holders, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug === 'qa-older' ? [] : undefined)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -893,4 +895,42 @@ test('bonds that no list tells, known only once the page is laid out, say so in 
   late.settled = came
   const html = fundsIn((await curve('qa-held-away', 'stocks', '', { holders: () => late })).html)
   assert.match(html, /aria-label="Bond funds: Not known\. No public list tells which funds hold them\."/)
+})
+
+/* ---------- The auctions of its bonds ---------- */
+
+const THEN = 'known=2026-12-24'
+const monthOf = (html) => { const part = html.slice(html.indexOf('data-research-chapter="month"')); return part.slice(0, part.indexOf('</section>', part.indexOf('Events in ')) + 1) }
+const heroOf = (html) => html.slice(0, html.indexOf('data-research-chapter="pay"'))
+
+test('the auctions of a month stand among its other events, with who bought where the reader asks', async () => {
+  const { html } = await curve('qa-sold', 'overview', THEN), month = monthOf(html), text = textOf(month)
+  assert.match(text, /10-year bond auction \$2\.64 bid for each \$1, usually \$2\.58/)
+  assert.match(text, /4\.977% highest yield/)
+  assert.match(text, /Buyers , 10-year bond auction, Dec 8, 2026 Of what was sold by bidding 73\.4% through others, foreign central banks among them 22\.6% bidding for themselves 4\.0% banks that must bid/)
+  assert.ok(month.includes('<details') && !month.includes('<details open'))
+  assert.match(text, /7-year bond auction \$44B offered/)
+  assert.match(text, /Policy rate or auction/)
+  assert.match(textOf(html), /Auctions and Usual bids and buyers · Source: US Department of the Treasury[^·]* · our calculation: Usual bids and buyers/)
+  assert.ok(!/auction/i.test(textOf(monthOf((await curve('qa-land', 'overview')).html))), 'a backend that does not know them')
+})
+
+test('without auctions the rest of the block is whole, and only what is missing is said', async () => {
+  const part = async (slug, more) => textOf(monthOf((await curve(slug, 'overview', '', more)).html)), others = 'Qa Land'
+  for (const [slug, words] of [['qa-sold-down', /Auctions didn’t load\. Reload the page to see them\./], ['qa-sold-limit', /Auctions didn’t load\./], ['qa-sold-soon', /Auctions are not listed yet\./]]) {
+    const text = await part(slug)
+    assert.match(text, words, slug)
+    assert.ok(text.includes(others), slug)
+    assert.ok(!text.includes('rate or auction'), slug)
+  }
+  assert.doesNotMatch(await part('qa-sold-apart'), /auction/i)
+})
+
+test('the next auction of the bonds that are drawn is under the chart, and only one that is announced', async () => {
+  const next = async (at, more) => heroOf((await curve('qa-sold', 'overview', at, more)).html)
+  assert.match(textOf(await next(`${THEN}&maturity=2y`)), /Next: 2-year auction, Dec 28/)
+  assert.doesNotMatch(await next(`${THEN}&maturity=10y`), /Next:/)
+  // Late, its place is kept, unseen and unread, whether there will be one or not.
+  const late = await next(`${THEN}&maturity=10y`, { auctions: (...asked) => ({ ...auctions(...asked), late: true }) })
+  assert.match(late, /class="InstrumentHero\.unknown" aria-hidden="true">Next:/)
 })

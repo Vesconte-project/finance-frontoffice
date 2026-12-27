@@ -1,6 +1,6 @@
 'use client'
 
-import { use, type ReactNode } from 'react'
+import { use, useMemo, type ReactNode } from 'react'
 import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
@@ -8,10 +8,13 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MovedWith from '@/components/instruments/MovedWith'
 import { BreakEven, Implied, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
 import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldRanking } from '@/components/instruments/bonds/YieldBlocks'
+import { useWhenHere } from '@/hooks/useWhenHere'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
+import { auctionMark, auctionsIn, nextAuction } from '@/lib/instruments/auctions'
 import type { CurveKind } from '@/lib/instruments/bonds'
 import type { YieldsByCountry } from '@/lib/instruments/countries'
+import type { InstrumentEvents } from '@/lib/instruments/events'
 import type { FundMoves } from '@/lib/instruments/fund'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
 import type { RankedRow } from '@/lib/instruments/view'
@@ -29,14 +32,23 @@ type At = { name: string; /** The address the reader is at. */ page: string; /**
 type Study = At & { study: Promise<Answer<YieldStudy>>; line: string }
 type Now = At & { now: Promise<Answer<CurveNow>> }
 type Waiting = { waiting: ReactNode }
+/** The auctions of the bonds: here as the page was laid out, or on their way. */
+type Auctions = { auctions: Promise<Answer<InstrumentEvents | null>> | Answer<InstrumentEvents | null> }
 
-export function StudyChapter({ name, page, study, line, waiting }: Omit<Study, 'first'> & Waiting) {
+export function StudyChapter({ name, page, study, line, auctions, waiting }: Omit<Study, 'first'> & Auctions & Waiting) {
   const label = `${maturityName(line)} yield`
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
-      {(data) => <InstrumentHero key={line} label={label} view={data.view} level="The yield" defaultRange="10Y" readings={waiting} />}
+      {({ view }) => <Study key={line} label={label} line={line} view={view} auctions={auctions} readings={waiting} />}
     </Answered>
   )
+}
+
+/** The next auction of the bonds that are drawn stands under the chart. While it is not known whether there is one, its place is kept, and stays. */
+function Study({ line, view, auctions, ...hero }: Auctions & { line: string; label: string; view: YieldStudy['view']; readings: ReactNode }) {
+  const came = useWhenHere(auctions), next = nextAuction(auctionsIn(came), line), last = view.series[0].points.at(-1)!.date
+  const drawn = useMemo(() => { const place = next ?? ('state' in auctions ? null : { label: `${maturityName(line)} auction`, date: last, unknown: true as const }); return place ? { ...view, next: place } : view }, [view, next, auctions, line, last])
+  return <InstrumentHero {...hero} view={drawn} level="The yield" defaultRange="10Y" />
 }
 
 export function InterestBlock({ now, line, waiting, ...at }: Now & Waiting & { line: string }) {
@@ -62,8 +74,9 @@ export function MonthActions({ study, ...at }: Omit<Study, 'line'>) {
   return <Answered answer={study} ticker={at.name} {...at} first={study} limit="instrument" around={() => null}>{({ months }) => (months.length ? <MonthChoice months={months} /> : null)}</Answered>
 }
 
-export function DailyBlock({ study, line, waiting, ...at }: Study & Waiting) {
-  return <Answered answer={study} ticker={at.name} {...at} name="Daily changes" limit="instrument" minHeight="22rem">{({ months }) => (months.length ? <DailyChanges months={months} line={line} term={maturityName(line)} events="Policy rate" /> : waiting)}</Answered>
+export function DailyBlock({ study, line, auctions, waiting, ...at }: Study & Auctions & Waiting) {
+  const sold = auctionsIn(useWhenHere(auctions))
+  return <Answered answer={study} ticker={at.name} {...at} name="Daily changes" limit="instrument" minHeight="22rem">{({ months }) => (months.length ? <DailyChanges months={months} line={line} term={maturityName(line)} events={sold ? 'Policy rate or auction' : 'Policy rate'} more={sold ? (day) => sold.auctions.filter(({ date, state }) => date === day && state !== 'cancelled').map(auctionMark) : undefined} /> : waiting)}</Answered>
 }
 
 type History = { history: Promise<Answer<CurveHistory | null>> }

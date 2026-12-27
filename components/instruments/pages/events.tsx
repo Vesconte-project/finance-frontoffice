@@ -7,9 +7,11 @@ import styles from '@/components/instruments/EventList.module.css'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { useMonth } from '@/components/instruments/bonds/YieldBlocks'
 import type { Answer } from '@/lib/instruments/answer'
+import { auctionsIn, auctionsLeft, withAuctions } from '@/lib/instruments/auctions'
 import { areBuilt, comingOf, noneIn, notesOf, nothingWords, pastOf, type EventRow, type InstrumentEvents } from '@/lib/instruments/events'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { YieldStudy } from '@/lib/instruments/rates'
+import { stateCopy } from '@/lib/state-copy'
 
 /** The lists of events of every kind of page, one for each place of `being-built.ts`. Those of a central bank's own page are in `decisions.tsx`. */
 
@@ -42,8 +44,8 @@ export function Block({ title, room, events, here = null, waiting, children, ...
 export const asOf = ({ on }: InstrumentEvents) => (on ? `As of ${formatInstrumentDate(on)}` : undefined)
 export const Notes = ({ of }: { of: readonly string[] }) => (of.length ? <p className={styles.notes}>{of.join(' ')}</p> : null)
 /** A list with its notes, or the one line that stands in its place. */
-export function Listed({ events, rows, name, none, label, own, ...list }: { events: InstrumentEvents; rows: readonly EventRow[]; name: string; none: string; label: string; own?: boolean } & Pick<Parameters<typeof EventList>[0], 'heads' | 'first' | 'wide'>) {
-  return rows.length ? <><EventList label={label} rows={rows} cut={events.more} {...list} /><Notes of={notesOf(events, rows, { own })} /></> : <p className={styles.none}>{nothingWords(events, name, none)}</p>
+export function Listed({ events, rows, name, none, label, own, lacks = [], ...list }: { events: InstrumentEvents; /** What more is not among them, said under it. */ lacks?: readonly string[]; rows: readonly EventRow[]; name: string; none: string; label: string; own?: boolean } & Pick<Parameters<typeof EventList>[0], 'heads' | 'first' | 'wide'>) {
+  return rows.length ? <><EventList label={label} rows={rows} cut={events.more} {...list} /><Notes of={[...lacks, ...notesOf(events, rows, { own })]} /></> : <p className={styles.none}>{[nothingWords(events, name, none), ...lacks].join(' ')}</p>
 }
 
 /** Everything of a country, what is due beside what has been. */
@@ -82,15 +84,22 @@ export function DueEvents(at: At) {
   return <Block {...at} title="Events, next four weeks" room={{ phone: '20.5rem', wide: '20rem' }}>{(events) => <InstrumentPanel meta={asOf(events)}><Listed own events={events} rows={comingOf(events)} name={at.name} none={events.of.some(({ kind, missing }) => kind === 'meeting' && missing === null) ? 'No report or meeting is due in the next four weeks.' : 'No report is due in the next four weeks.'} label="Events, next four weeks" /></InstrumentPanel>}</Block>
 }
 
-/** Those of the month that the chart beside them shows. */
-export function MonthEvents({ study, ...at }: At & { study: Promise<Answer<YieldStudy>> }) {
-  return <Block {...at} title="Events" room={{ phone: '30rem', wide: '28rem' }}>{(events) => <OfMonth events={events} study={study} name={at.name} />}</Block>
+type Auctions = { /** The auctions of the bonds, asked for apart: here as the page was laid out, or on their way. */ auctions: Promise<Answer<InstrumentEvents | null>> | Answer<InstrumentEvents | null> }
+const AUCTIONS_FAILED = stateCopy('instrument.auctions.failed')
+/** A month with its auctions has three times the rows of one without: it opens with these. */
+const OPENS = { first: 4 }
+/** Those of the month that the chart beside them shows. The list waits for its auctions, never for long (`events-source.ts`), so that no row comes between two that are being read. */
+export function MonthEvents({ study, auctions, here, ...at }: At & Auctions & { study: Promise<Answer<YieldStudy>> }) {
+  const without = 'state' in auctions && !auctionsIn(auctions)
+  // The list takes the height it has only when both answers were here as the page was laid out.
+  return <Block {...at} here={'state' in auctions ? here : null} title="Events" room={without ? { phone: '30rem', wide: '28rem' } : { phone: '50rem', wide: '50rem' }}>{(events) => <OfMonth events={events} auctions={auctions} study={study} name={at.name} />}</Block>
 }
-function OfMonth({ events, study, name }: { events: InstrumentEvents; study: Promise<Answer<YieldStudy>>; name: string }) {
-  const came = use(study), months = came.state === 'ready' ? came.data.months : []
-  return months.length ? <Chosen events={events} months={months} name={name} /> : <InstrumentPanel title="Events" meta={asOf(events)}><Listed events={events} rows={pastOf(events).slice(0, RECENT)} name={name} none="Nothing has been." label="Events" /></InstrumentPanel>
+function OfMonth({ events: others, auctions, study, name }: Auctions & { events: InstrumentEvents; study: Promise<Answer<YieldStudy>>; name: string }) {
+  const { events, lacks } = withAuctions(others, 'state' in auctions ? auctions : use(auctions), `${AUCTIONS_FAILED.title}. ${AUCTIONS_FAILED.description}`)
+  const came = use(study), months = came.state === 'ready' ? came.data.months : [], list = { events, name, ...(events.auctions.length ? OPENS : {}) }
+  return months.length ? <Chosen {...list} lacks={lacks} months={months} /> : <InstrumentPanel title="Events" meta={asOf(events)}><Listed {...list} lacks={lacks} rows={pastOf(events).slice(0, RECENT)} none="Nothing has been." label="Events" /></InstrumentPanel>
 }
-function Chosen({ events, months, name }: { events: InstrumentEvents; months: YieldStudy['months']; name: string }) {
-  const { month } = useMonth(months)
-  return <InstrumentPanel title="Events" meta={asOf(events) ?? month.label}><Listed events={events} rows={events.rows.filter(({ date, decided }) => [date, ...(decided?.inForce ?? [])].some((one) => one.startsWith(month.key)))} name={name} none={noneIn(events, month)} label={`Events in ${month.label}`} /></InstrumentPanel>
+function Chosen({ months, lacks, ...list }: Pick<Parameters<typeof Listed>[0], 'events' | 'name' | 'first'> & { lacks: readonly string[]; months: YieldStudy['months'] }) {
+  const { month } = useMonth(months), { events } = list
+  return <InstrumentPanel title="Events" meta={asOf(events) ?? month.label}><Listed {...list} lacks={[...auctionsLeft(events, month.key), ...lacks]} rows={events.rows.filter(({ date, decided }) => [date, ...(decided?.inForce ?? [])].some((one) => one.startsWith(month.key)))} none={noneIn(events, month)} label={`Events in ${month.label}`} /></InstrumentPanel>
 }

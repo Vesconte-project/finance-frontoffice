@@ -274,6 +274,10 @@
   background: var(--accent);
 }
 
+.next .unknown {
+  visibility: hidden;
+}
+
 .next strong {
   color: var(--text);
   font-weight: 600;
