@@ -130,7 +130,7 @@ export function balanceOf(supply: Supply): { terms: CurveTerm[]; lines: UndatedL
     changes: world.map((year) => ({ key: year.label, label: year.label, ...apartAt(supply, year), values: [year.stocksChange], ...(year.stocksChange === null ? { missing: 'Not known' } : {}), ...(year.state === 'past' ? {} : { open: year.state }) })),
     note: [
       ...anewNote(supply),
-      ...notOver([open.some(({ output, use }) => output !== null || use !== null) && 'dashed lines', open.some(({ stocksChange }) => stocksChange !== null) && 'hollow columns']),
+      ...notOver([open.some(({ output, use }) => output !== null || use !== null) && 'the dashed ends of the lines', open.some(({ stocksChange }) => stocksChange !== null) && 'hollow columns']),
       'The change is stocks at the end less stocks at the start. It can differ from produced less used.',
     ].join(' '),
   }

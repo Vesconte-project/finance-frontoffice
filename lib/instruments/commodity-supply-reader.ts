@@ -66,8 +66,9 @@ export function readSupply(payload: unknown, id: string): Supply | null {
     return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), ...stocksIn(year, at) }
   })(raw.world, 'world')
   if (!world.length || new Set(world.map(({ label }) => label)).size !== world.length) refuse('world')
-  // A new way of counting begins with a year of the world, which the page knows by its label.
-  const sent = each(object)(raw.world, 'world'), { breaks } = breaksOf(raw, 'answer'), recounted = breaks?.map((date) => world[sent.findIndex(({ period }) => period === date)]?.label ?? refuse('breaks'))
+  // A new way of counting begins with the first year of the world that it has a figure for, which the page knows by its label.
+  const sent = each(object)(raw.world, 'world'), { breaks } = breaksOf(raw, 'answer'), periods = sent.map(({ period }, at) => day(period, `world[${at}].period`))
+  const recounted = breaks && [...new Set(breaks.map((date) => { const at = periods.findIndex((period) => period >= date); return at > 0 ? world[at].label : refuse('breaks') }))]
   const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), named = sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes('world')) ?? refuse('sources')
   const most = Math.max(...world.map(({ output, use }) => output ?? use ?? 0))
   return {

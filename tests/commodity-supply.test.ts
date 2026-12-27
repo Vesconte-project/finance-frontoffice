@@ -36,11 +36,11 @@ test('what the largest holder has is said of its year, and as a fact only of a y
   for (const slug of ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-canes']) for (const state of ['past', 'estimate', 'projection']) assert.ok(first(slug, state).split(' ').length <= 20, first(slug, state))
 })
 
-test('a note speaks of hollow columns and dashed lines only where some are drawn', () => {
+test('a note speaks of hollow columns and dashed ends only where some are drawn', () => {
   const none = (body: Json) => { for (const year of [...body.world, ...(body.withoutLargest?.years ?? [])]) Object.assign(year, { closingStocks: null, stocksChange: null, stocksOfUse: null }) }
   assert.doesNotMatch(stocksOf(has('qa-maize', none)).note, /[Hh]ollow|dashed/)
-  assert.match(balanceOf(has('qa-maize', none)).note, /^Dashed lines are estimates and projections\. The change/)
-  assert.match(balanceOf(has('qa-maize')).note, /^Dashed lines and hollow columns are estimates and projections\. The change/)
+  assert.match(balanceOf(has('qa-maize', none)).note, /^The dashed ends of the lines are estimates and projections\. The change/)
+  assert.match(balanceOf(has('qa-maize')).note, /^The dashed ends of the lines and hollow columns are estimates and projections\. The change/)
   assert.match(balanceOf(has('qa-fibre')).note, /^The change is/)
   assert.match(stocksOf(has('qa-tubers')).note, /Hollow columns are estimates and projections\.$/)
 })

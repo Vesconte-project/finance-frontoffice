@@ -224,9 +224,10 @@ test('the years of a crop stand apart in the bars and in the lines, by the label
   for (const list of [columns, balance.terms, balance.changes] as readonly (readonly { apart?: string }[])[]) assert.deepEqual(list.flatMap(({ apart }, place) => (apart ? [[place, apart]] : [])), [[at, 'counted in another way']])
   for (const text of [note, balance.note]) assert.match(text, /Counted in another way since 2022\/23\./)
   assert.equal(stats[0].usual, null)
-  // The first year of all is apart from nothing.
-  const first = read((body) => { body.breaks = [body.world[0].period] })
-  assert.ok(stocksOf(first).columns.every(({ apart }) => !apart) && !/another way/.test(stocksOf(first).note))
+  // Where the first year of the new way has no figures of the world, the next one that has them is the first that stands apart.
+  const without = (...places: number[]) => read((body) => { body.breaks = places.map((place) => body.world[place].period); for (const list of [body, body.withoutLargest]) for (const key of ['world', 'years']) list[key] &&= list[key].filter((_: Json, place: number) => !places.includes(place)) })
+  assert.deepEqual([without(at).recounted, without(at - 1, at).recounted], [[supply.world[at + 1].label], [supply.world[at + 1].label]])
+  // Nothing stands before the first year of all, and no figure of the new way after the last.
   assert.throws(() => read((body) => { body.breaks = ['1901-01-01'] }), AnswerError)
 })
 
