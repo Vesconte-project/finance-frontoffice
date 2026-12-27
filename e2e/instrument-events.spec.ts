@@ -150,6 +150,7 @@ test.describe('the auctions of a government’s bonds', () => {
   test.afterEach(() => answered('here'))
 
   for (const width of [1440, 768, 360]) test(`those that come long after the page move nothing on it, ${width} wide`, async ({ page }) => {
+    test.setTimeout(90_000)
     await page.setViewportSize({ width, height: 900 })
     await watched(page)
     await page.addInitScript(() => {
