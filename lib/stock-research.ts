@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { currencyForTicker, formatCompactMoney } from '@/lib/currency'
-import { isoCurrency, localizeSummary } from '@/lib/display-currency'
+import { currencyUnit, formatCompactMoney, priceLabel } from '@/lib/currency'
+import { localizeSummary } from '@/lib/display-currency'
 import {
   getTickerFundamentals,
   type TickerFinancialRow,
@@ -12,6 +12,7 @@ import {
   type LatestFundamentalsRow,
   type TickerPageSummary,
 } from '@/lib/ticker-data'
+import { amountCurrency } from '@/lib/statement-reading'
 import { resolveStockAsset, type StockAssetKind } from '@/lib/stock-asset-kind'
 
 export type ResearchAssetKind = StockAssetKind
@@ -34,13 +35,16 @@ export type StockResearchData = {
   ticker: string
   name: string
   kind: ResearchAssetKind
-  /** The currency the page's amounts are in: the display currency when the summary converts, else the listing's. */
-  currency: string
   /**
-   * The listing's own currency. Earnings estimates and actuals carry no currency
-   * in the read model, so the backend never converts them: they are always in this.
+   * The label of the listing's prices (`priceLabel`), letter for letter (GBp). It is the unit of
+   * the reported prices and of nothing else: every company amount carries its own.
    */
-  listingCurrency: string
+  listingCurrency: string | null
+  /**
+   * The label of the revenue the company reports. Revenue estimates and actuals carry no label of
+   * their own and the backend never converts them: they are written in this one.
+   */
+  revenueCurrency: string | null
   /** The display currency the page was asked for and shows, or null. */
   displayCurrency: string | null
   summary: TickerPageSummary
@@ -86,7 +90,7 @@ function repairLabel(value: string): string {
 /** A source that writes a dash for a missing figure: the figure is missing, not a value. */
 const DASH_ONLY = /^\s*[—–-]\s*$/
 
-function formatMetricValue(row: LatestFundamentalsRow, currency: string): string | null {
+function formatMetricValue(row: LatestFundamentalsRow): string | null {
   const display = row.valueDisplay?.trim()
   const value = row.valueNumber
   if (value === null || !Number.isFinite(value)) return display || null
@@ -97,19 +101,19 @@ function formatMetricValue(row: LatestFundamentalsRow, currency: string): string
     return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(scaled)}%`
   }
   if (/(market cap|revenue|sales|ebitda|cash|debt|asset|liabilit|equity|income|cash flow|free cash flow|enterprise value|profit)/.test(label)) {
-    return formatCompactMoney(value, row.currency ?? currency)
+    return formatCompactMoney(value, row.currency)
   }
   // `display` last, not first: the backend sends full precision in it, so a
   // trailing P/E rendered as 37.681973 on a page of two-decimal figures.
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
 }
 
-function latestMetrics(rows: LatestFundamentalsRow[], currency: string): ResearchMetric[] {
+function latestMetrics(rows: LatestFundamentalsRow[]): ResearchMetric[] {
   const seen = new Set<string>()
   return rows.flatMap((row) => {
     const key = normalizeLabel(row.metric || row.metricLabel)
     const identity = dedupeKey(row.metric || row.metricLabel)
-    const value = formatMetricValue(row, currency)
+    const value = formatMetricValue(row)
     if (!key || seen.has(identity) || !value || DASH_ONLY.test(value)) return []
     seen.add(identity)
     return [{
@@ -139,9 +143,8 @@ function buildThemes(
   kind: ResearchAssetKind,
   latestRows: LatestFundamentalsRow[],
   fundamentals: TickerFundamentals,
-  currency: string,
 ): ResearchTheme[] {
-  let metrics = latestMetrics(latestRows, currency)
+  let metrics = latestMetrics(latestRows)
   metrics = appendFormattedRows(metrics, fundamentals.snapshot)
   metrics = appendFormattedRows(metrics, fundamentals.portfolio)
   metrics = appendFormattedRows(metrics, fundamentals.distributions)
@@ -207,25 +210,27 @@ function splitProfileRows(rows: TickerFinancialRow[]): {
   return { profileFacts, identifiers }
 }
 
+/** Total revenue only: a growth or a margin row is not an amount. */
+const REVENUE_ROW = /^((latest|total) )?revenue( latest)?$/i
+
 /**
  * The summary in the display currency when every amount it holds converts
- * (`localizeSummary`); otherwise as reported. Earnings stay in the listing currency.
+ * (`localizeSummary`); otherwise as reported. Earnings stay as reported.
  */
-async function summaryIn(ticker: string, displayCurrency: string | null | undefined) {
-  if (!displayCurrency) {
-    const summary = await getTickerPageSummary(ticker)
-    return { summary, converted: false, listing: currencyOfListing(summary, ticker) }
-  }
-  const raw = await getTickerPageSummary(ticker, displayCurrency)
-  // Read before conversion: a converted summary's fundamentals carry the display currency.
-  const listing = currencyOfListing(raw, ticker)
-  if (listing === displayCurrency) return { summary: raw, converted: false, listing }
-  return { ...localizeSummary(raw, displayCurrency), listing }
+async function summaryIn(ticker: string, displayCurrency: string | null) {
+  const raw = displayCurrency ? await getTickerPageSummary(ticker, displayCurrency) : await getTickerPageSummary(ticker)
+  // Read before conversion: a converted summary's rows carry the display currency.
+  const listingCurrency = priceLabel(ticker, raw.asset?.currency)
+  const revenueCurrency = amountCurrency(raw, REVENUE_ROW)
+  const { summary, converted } = displayCurrency && displayCurrency !== currencyUnit(listingCurrency)?.currency
+    ? localizeSummary(raw, displayCurrency)
+    : { summary: raw, converted: false }
+  return { summary, listingCurrency, revenueCurrency, displayCurrency: converted ? displayCurrency : null }
 }
 
 export async function getStockResearchData(tickerRaw: string, displayCurrency: string | null = null): Promise<StockResearchData> {
   const ticker = tickerRaw.trim().toUpperCase()
-  const [{ summary, converted, listing: listingCurrency }, fundamentals] = await Promise.all([
+  const [{ summary, ...currencies }, fundamentals] = await Promise.all([
     summaryIn(ticker, displayCurrency),
     getTickerFundamentals(ticker),
   ])
@@ -236,7 +241,6 @@ export async function getStockResearchData(tickerRaw: string, displayCurrency: s
     name,
     latestFundamentals: summary.latestFundamentals,
   }).kind
-  const currency = converted && displayCurrency ? displayCurrency : listingCurrency
   const { profileFacts, identifiers } = splitProfileRows(fundamentals.profile)
   const hasProfileEvidence = Boolean(
     fundamentals.about ||
@@ -249,15 +253,13 @@ export async function getStockResearchData(tickerRaw: string, displayCurrency: s
     ticker,
     name,
     kind,
-    currency,
-    listingCurrency,
-    displayCurrency: converted ? displayCurrency : null,
+    ...currencies,
     summary,
     fundamentals,
     description: fundamentals.about,
     profileFacts,
     identifiers,
-    themes: buildThemes(kind, summary.latestFundamentals, fundamentals, currency),
+    themes: buildThemes(kind, summary.latestFundamentals, fundamentals),
     coverageLabel:
       summary.coverage.hasFundamentals && hasProfileEvidence && Boolean(fundamentals.about)
         ? 'Available'
@@ -266,16 +268,11 @@ export async function getStockResearchData(tickerRaw: string, displayCurrency: s
 }
 
 
-export type StockResearchIdentity = Pick<StockResearchData, 'ticker' | 'name' | 'kind' | 'currency' | 'listingCurrency' | 'displayCurrency' | 'summary'>
-
-/** The listing's currency, from the unconverted summary: the asset block, then the fundamentals, else the symbol. */
-function currencyOfListing(summary: TickerPageSummary, ticker: string): string {
-  return isoCurrency(summary.asset?.currency) ?? isoCurrency(summary.fundamentalsSummary?.currency) ?? currencyForTicker(ticker)
-}
+export type StockResearchIdentity = Pick<StockResearchData, 'ticker' | 'name' | 'kind' | 'listingCurrency' | 'revenueCurrency' | 'displayCurrency' | 'summary'>
 
 export async function getStockResearchIdentity(tickerRaw: string, displayCurrency: string | null = null): Promise<StockResearchIdentity> {
   const ticker = tickerRaw.trim().toUpperCase()
-  const { summary, converted, listing: listingCurrency } = await summaryIn(ticker, displayCurrency)
+  const { summary, ...currencies } = await summaryIn(ticker, displayCurrency)
   const name = summary.quote?.name?.trim() || ticker
   const kind = resolveStockAsset({ assetType: summary.asset?.assetType, ticker, name, latestFundamentals: summary.latestFundamentals }).kind
   return {
@@ -283,8 +280,6 @@ export async function getStockResearchIdentity(tickerRaw: string, displayCurrenc
     summary,
     name,
     kind,
-    currency: converted && displayCurrency ? displayCurrency : listingCurrency,
-    listingCurrency,
-    displayCurrency: converted ? displayCurrency : null,
+    ...currencies,
   }
 }

@@ -1,9 +1,9 @@
 import 'server-only'
 import { cache } from 'react'
 import { fetchBackendJson } from '../backend'
+import { currencyUnit } from '../currency'
 import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
-import { isoCurrency } from '../display-currency'
 import { ready, type Answer } from './answer'
 import { answered, ask, BAND_MS, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
 import { readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
@@ -138,7 +138,7 @@ export async function fundRows(symbol: string, date: string, page: number): Prom
 /** The currency an address asks for, when the backend counts in it and the fund does not trade in it. */
 export async function moneyAsked(asked: string | undefined, traded: string | null): Promise<string | null> {
   const money = await resolveDisplayCurrency(asked)
-  return money && money !== isoCurrency(traded) ? money : null
+  return money && money !== currencyUnit(traded)?.currency ? money : null
 }
 
 export type FoundFund = {
@@ -169,7 +169,7 @@ export async function findFund(symbol: string): Promise<FoundFund | null> {
     const known = () => (hadRead(read) ? had() : hadRead(read))
     return known() ?? ask().then(() => known() !== false)
   }
-  const exposure = has('exposure', () => hadPart(code, 'spread') || hadPart(code, 'moves'), () => fundMoves(code, null, isoCurrency(fund.currency)))
+  const exposure = has('exposure', () => hadPart(code, 'spread') || hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
   const income = has('income', () => hadPart(code, 'payouts'), () => fundIncome(code, null))
   const known = await Promise.race([study, soon])
   return { fund, band: known?.state === 'ready' ? known.data.band : { value: null, change: null }, has: { exposure, income } }

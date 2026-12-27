@@ -8,58 +8,61 @@
  */
 
 const FIXTURE_TICKERS = {
-  QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
   // Suspended listings whose dates move with the clock, so the review stays ahead
   // (pauseFixtureDates). FAIL's history does not load; NONE has no stored history.
-  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: 'DKK 2.1T', exchange: 'CPH', currency: 'DKK' },
-  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
-  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: '2100000000000', exchange: 'CPH', currency: 'DKK' },
+  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
+  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
   // Listings that are not tracked any more (registry inactive, removed): history only.
   // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
-  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '$310M' },
-  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '$90M' },
+  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '310000000' },
+  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '90000000' },
   // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
-  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '$2.4B' },
-  QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '2400000000' },
+  QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
   // Ten years of prices, a long gap, and trading again for the last ~100 days: it is not new.
-  QAREINST: {name:'Qa Reinstated Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
+  QAREINST: {name:'Qa Reinstated Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText: '1000000000'},
   // ENG-272: the complete history streams after the page. QASLOW's arrives late, QAFAIL's never.
-  QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
   // Its summary arrives late, and the overview's title waits for it (e2e/page-titles.spec.ts).
-  QAWAIT: {name:'Qa Late Summary Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  QAWAIT: {name:'Qa Late Summary Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
   // Fundamentals by year and by quarter: a foreign private issuer (20-F) that reports years only.
-  QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '$62B' },
+  QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '62000000000' },
   // Fundamentals by year and by quarter: fifteen fiscal years with quarters, free cash flow negative in some quarters.
-  QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
+  QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
-  QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '$3.4B' },
-  QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
-  QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
+  QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
+  QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '4980000000000' },
+  QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '1030000000000' },
   QAL: {
     name: 'Quality Assurance Northern Atlantic Semiconductor Manufacturing Company Limited',
     price: 1284.5,
     change: 12.3,
     changePercent: 0.97,
-    marketCapText: '$812.4B',
+    marketCapText: '812400000000',
     // The longest exchange label the site renders.
     exchange: 'NYQ',
   },
   // A fund on the company pages' own route, by the registry's type.
-  QAFUND: { name: 'Qa World Shares', price: 128.4, change: -0.62, changePercent: -0.48, marketCapText: '$14.2B', assetType: 'etf' },
+  QAFUND: { name: 'Qa World Shares', price: 128.4, change: -0.62, changePercent: -0.48, marketCapText: '14200000000', assetType: 'etf' },
   // A won-listed company for the display-currency checks (lib/display-currency.ts).
   QAK: {
     name: 'Qa Korea Electronics Co., Ltd.',
     price: 75000,
     change: 1200,
     changePercent: 1.63,
-    marketCapText: '₩447.7T',
+    marketCapText: '447700000000000',
     exchange: 'KSC',
     currency: 'KRW',
+    region: 'KR',
   },
+  // A London company quoted in pence that reports in dollars.
+  QAP: { name: 'Qa Pence Quoted plc', price: 7500, change: 120, changePercent: 1.63, marketCapText: '5000000000', exchange: 'LSE', currency: 'GBp', region: 'GB' },
 }
 
 // A coherent current snapshot for the long-history/model fixtures only. QANEW ends with its quote, on
@@ -116,7 +119,7 @@ function suspensionFields(ticker) {
   return { lifecycle_state: 'active', suspension_reason: null, suspended_at: null, review_by: null }
 }
 
-/** The listing currency of a fixture ticker. */
+/** The label a fixture ticker is quoted in. */
 export function fixtureCurrency(ticker) {
   return FIXTURE_TICKERS[ticker]?.currency ?? 'USD'
 }
@@ -241,7 +244,7 @@ export function tickerSummaryFixture(ticker) {
     ticker, analystConsensus,
     ...suspensionFields(ticker),
     lifecycle_revision: 'synthetic-lifecycle-revision',
-    asset: { assetType: fixture.assetType ?? 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
+    asset: { assetType: fixture.assetType ?? 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.region ?? 'US' },
     quote: {
       price_basis: 'raw',
       ticker,
@@ -949,15 +952,19 @@ export function tickerLatestFundamentalsFixture(ticker) {
     QAS: [['operating_margin', 'Operating Margin', 0.302], ['net_margin', 'Net Margin', 0.241], ['net_cash', 'Net Cash', 42e9]],
     QAM: [['operating_margin', 'Operating Margin', 0.113], ['net_cash', 'Net Cash', -12.5e9]],
     QAK: [['operating_margin', 'Operating Margin', 0.121], ['net_cash', 'Net Cash', 82e12]],
+    QAP: [['operating_margin', 'Operating Margin', 0.214], ['net_cash', 'Net Cash', 2e9]],
   }[ticker] ?? []
-  return rows.map(([metric, metricLabel, valueNumber]) => ({
+  // The quote's market cap is this row's value. A price in pence has its company worth pounds.
+  const marketCap = ['market_cap', 'Market Cap', Number(FIXTURE_TICKERS[ticker].marketCapText)]
+  const currencies = { QAM: { net_cash: 'EUR' }, QAP: { market_cap: 'GBP', operating_margin: 'USD', net_cash: 'USD' } }[ticker]
+  return [marketCap, ...rows].map(([metric, metricLabel, valueNumber]) => ({
     ticker,
     metric,
     metricLabel,
     valueNumber,
     valueDisplay: null,
     unit: null,
-    currency: ticker === 'QAM' && metric === 'net_cash' ? 'EUR' : fixtureCurrency(ticker),
+    currency: currencies?.[metric] ?? fixtureCurrency(ticker),
     periodEnd: metric === 'net_cash' ? '2026-06-30' : '2025-09-30',
     asOf: metric === 'net_cash' ? '2026-09-30' : '2025-11-01',
   }))

@@ -8,6 +8,7 @@
 import type { CorporateActionRow } from './canonical-research'
 import type { EarningsObservation } from './earnings-chart'
 import type { TimelineClose, TimelineEvent } from './event-timeline'
+import { currencyUnit, normalizeMoneyValue } from './currency'
 import { markerBarIndex } from './event-markers'
 import { formatFullDay } from './format-date'
 
@@ -40,18 +41,16 @@ function nearest<T>(rows: readonly T[], date: string, dateOf: (row: T) => string
   return best
 }
 
-export function formatAmount(value: number, currency: string | null): string {
-  const digits = Math.abs(value) < 1 ? 4 : 2
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: currency ? 'currency' : 'decimal',
-      ...(currency ? { currency } : {}),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: digits,
-    }).format(value)
-  } catch {
-    return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })}${currency ? ` ${currency}` : ''}`
-  }
+/** An amount for each share. `Intl` reads a code without its case (GBp as pounds), so the label is read first. */
+export function formatAmount(value: number, label: string | null): string {
+  const amount = normalizeMoneyValue(value, label)
+  const code = currencyUnit(label)?.currency
+  const text = new Intl.NumberFormat('en-US', {
+    ...(code ? { style: 'currency', currency: code } : {}),
+    minimumFractionDigits: 2,
+    maximumFractionDigits: Math.abs(amount.value) < 1 ? 4 : 2,
+  }).format(amount.value)
+  return code || !amount.currency ? text : `${text} ${amount.currency}`
 }
 
 function formatDay(date: string): string {
@@ -69,8 +68,9 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
   actions: readonly CorporateActionRow[]
   documents: ReadonlyArray<{ date: string; label: string; url: string }>
   closes: readonly TimelineClose[]
-  currency: string
-  /** Formats a large reported amount (revenue) in the listing currency. */
+  /** The label of the closes. */
+  closesCurrency: string | null
+  /** Formats a large amount of the accounts (revenue). */
   compactMoney: (value: number) => string
 }): Record<string, EventDetail> {
   const dates = context.closes.map((point) => point.date)
@@ -109,7 +109,7 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
     }
     if (!upcoming) {
       const bar = markerBarIndex(dates, event.date)
-      if (bar !== null) facts.push({ label: 'Close that day', value: formatAmount(context.closes[bar].close, context.currency) })
+      if (bar !== null) facts.push({ label: 'Close that day', value: formatAmount(context.closes[bar].close, context.closesCurrency) })
     }
     const documents = context.documents
       .filter((document) => document.date === event.date)

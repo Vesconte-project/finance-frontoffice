@@ -18,11 +18,10 @@ import { latestReadings, technicalBars, technicalHistory, type TechnicalTimefram
 import type { ScorecardAxis } from '@/lib/scorecard-types'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import MiniBars from '@/components/stocks/research/MiniBars'
-import { formatCompactMoney } from '@/lib/currency'
+import { currencyUnit, formatCompactMoney } from '@/lib/currency'
 import {
   currencyDecomposition,
   DISPLAY_CURRENCY_PARAM,
-  isoCurrency,
   parseConvertedCloses,
   type ConvertedClose,
 } from '@/lib/display-currency'
@@ -93,7 +92,8 @@ type OverviewEarnings = {
 type StockOverviewClientProps = {
   ticker: string
   companyName: string
-  currency: string
+  /** The label of the listing's prices, or null when they have none. Company amounts carry their own. */
+  currency: string | null
   /** From the registry's instrument type (Spec "Instrument type as the single source V1"). */
   isFund: boolean
   /** The first paint's chart state, from the last year. */
@@ -209,7 +209,7 @@ function HeroPriceChart({
   reservedCorner?: { width: number; height: number }
   state: HistoricalChartState
   className?: string
-  currency: string
+  currency: string | null
 }) {
   return (
     <TemporalLineChart
@@ -408,7 +408,7 @@ function FundamentalCard({
 }
 
 /** Revenue: the latest reported year and all reported years of bars, the last one highlighted. */
-function RevenueCard({ revenuePromise, currency }: { revenuePromise: Promise<ReportedPoint[] | null>; currency: string }) {
+function RevenueCard({ revenuePromise }: { revenuePromise: Promise<ReportedPoint[] | null> }) {
   const points = (use(revenuePromise) ?? [])
   const latest = points.at(-1) ?? null
   if (!latest) {
@@ -417,7 +417,7 @@ function RevenueCard({ revenuePromise, currency }: { revenuePromise: Promise<Rep
   return (
     <FundamentalCard
       label="Revenue"
-      figure={formatCompactMoney(latest.value, latest.currency ?? currency)}
+      figure={formatCompactMoney(latest.value, latest.currency)}
       context={`reported for FY${latest.year}`}
       bars={points.length >= 2 ? (
         <MiniBars
@@ -587,12 +587,13 @@ export default function StockOverviewClient({
     ? recentChartBars
     : barsForRange(heroRange, fullChartBars, recentChartBars, dailyResolution)
   const chartCurrency = barsConverted && displayCurrency ? displayCurrency : currency
+  const listingName = currencyUnit(currency)?.currency ?? currency
   const chartConversion: ConversionState = !displayCurrency
     ? 'none'
     : convertedState === 'error' || displaySeries === null ? 'error'
       : barsConverted ? 'loaded'
         : displaySeries === undefined ? 'loading' : 'error'
-  const currencyNotice = conversionNotice(chartConversion, displayCurrency, isoCurrency(currency) ?? currency)
+  const currencyNotice = conversionNotice(chartConversion, displayCurrency, listingName)
   // The last year is the whole history of a newly listed company: nothing more is on its way.
   const historyNotice = historicalChartState === 'loaded' && !dailyIsWholeHistory ? longRangeNotice(fullState, heroRange) : null
   const technicalNotice = dailyIsWholeHistory ? null : technicalBaseNotice(fullState, signalTimeframe)
@@ -724,7 +725,7 @@ export default function StockOverviewClient({
         )) : (
           <>
             <Suspense fallback={<FundamentalCard label="Revenue" figure={null} context="" pending="Ten years of reported revenue is being added." />}>
-              <RevenueCard revenuePromise={revenuePromise} currency={currency} />
+              <RevenueCard revenuePromise={revenuePromise} />
             </Suspense>
             <FundamentalCard
               label="Operating margin"
@@ -736,7 +737,7 @@ export default function StockOverviewClient({
             />
             <FundamentalCard
               label="Net cash"
-              figure={netCash ? formatCompactMoney(netCash.value, netCash.currency ?? currency) : null}
+              figure={netCash ? formatCompactMoney(netCash.value, netCash.currency) : null}
               tone={netCash && netCash.value < 0 ? 'down' : undefined}
               context={`cash minus debt${netCash?.asOf ? ` · as of ${formatDay(netCash.asOf)}` : ''}`}
               pending="The cash and debt history is being added."
@@ -808,7 +809,7 @@ export default function StockOverviewClient({
                     dailyResolution={dailyResolution}
                     fullResolution={fullResolution}
                     dailyListingBars={dailyOhlcData}
-                    listingCurrency={isoCurrency(currency) ?? currency}
+                    listingCurrency={listingName ?? 'Listing'}
                     listingBars={completeOhlcData}
                     displayCurrency={barsConverted ? displayCurrency : null}
                     wholeIsDaily={dailyIsWholeHistory}
@@ -907,7 +908,7 @@ export default function StockOverviewClient({
         {displayCurrency ? (
           <CurrencyStory
             ticker={ticker}
-            listing={isoCurrency(currency) ?? currency}
+            listing={listingName ?? 'the reported currency'}
             display={displayCurrency}
             range={heroRange}
             points={convertedRange}

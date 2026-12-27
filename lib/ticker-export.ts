@@ -80,14 +80,14 @@ async function boundedJson(response: Response): Promise<unknown> {
     return JSON.parse(body)
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
 }
-function prices(payload: unknown, ticker: string, start: string, end: string): (string | number | null)[][] {
+function prices(payload: unknown, ticker: string, currency: string | null, start: string, end: string): (string | number | null)[][] {
   if (!Array.isArray(payload) || payload.length > EXPORT_MAX_ROWS) return invalid()
   const seen = new Set<string>()
-  return [['symbol', 'date', 'open', 'high', 'low', 'close', 'volume', 'price_basis'], ...payload.map(value => {
+  return [['symbol', 'date', 'open', 'high', 'low', 'close', 'volume', 'price_basis', 'currency'], ...payload.map(value => {
     const r = record(value), date = day(r.date)
     if (r.price_basis !== 'adjusted' || date < start || date > end || seen.has(date) || number(r.close) === null) return invalid()
     seen.add(date)
-    return [ticker, date, number(r.open), number(r.high), number(r.low), number(r.close), number(r.volume), 'adjusted']
+    return [ticker, date, number(r.open), number(r.high), number(r.low), number(r.close), number(r.volume), 'adjusted', currency]
   })]
 }
 function financials(payload: unknown, ticker: string, options: Extract<ExportOptions, { dataset: 'fundamentals' }>): (string | number | null)[][] {
@@ -116,15 +116,17 @@ type Dependencies = {
   read: (path: string, signal: AbortSignal) => Promise<Response>
   now?: () => Date
   /**
-   * The listing's lifecycle (docs/operations/listing-lifecycle.md): a suspended
-   * listing's prices end at its suspension day, as on its page, and a listing that
-   * is not tracked any more ends at its last price. `unavailable` refuses the price
-   * export rather than risk prices after the boundary.
+   * The label the listing's prices are quoted in, letter for letter, and its lifecycle
+   * (docs/operations/listing-lifecycle.md): a suspended listing's prices end at its
+   * suspension day, as on its page, and a listing that is not tracked any more ends at
+   * its last price. `unavailable` refuses the price export rather than risk prices after
+   * the boundary.
    */
-  lifecycle?: () => Promise<
-    | { state: 'available' | 'unavailable' }
-    | { state: 'suspended'; since: string }
-    | { state: 'ended'; lastPrice: string | null }
+  listing: () => Promise<
+    | { state: 'unavailable' }
+    | { state: 'available'; currency: string | null }
+    | { state: 'suspended'; currency: string | null; since: string }
+    | { state: 'ended'; currency: string | null; lastPrice: string | null }
   >
 }
 export async function exportTicker(request: Request, rawTicker: string, deps: Dependencies): Promise<Response> {
@@ -136,12 +138,13 @@ export async function exportTicker(request: Request, rawTicker: string, deps: De
     if (!viewer.isSignedIn) throw new TickerExportError(401, 'Sign in to export data.')
     if (!viewer.isPro) return Response.json({ error: 'CSV exports are available with Pro.', upgradeUrl: '/pricing' }, { status: 403, headers: PRIVATE })
     const now = deps.now?.() ?? new Date()
-    let end = now.toISOString().slice(0, 10)
-    if (options.dataset === 'prices' && deps.lifecycle) {
-      const lifecycle = await deps.lifecycle().catch(() => ({ state: 'unavailable' as const }))
-      if (lifecycle.state === 'unavailable') throw new TickerExportError(503, 'Data is temporarily unavailable. Try again later.')
-      if (lifecycle.state === 'suspended' && lifecycle.since < end) end = lifecycle.since
-      if (lifecycle.state === 'ended' && lifecycle.lastPrice && lifecycle.lastPrice < end) end = lifecycle.lastPrice
+    let end = now.toISOString().slice(0, 10), currency: string | null = null
+    if (options.dataset === 'prices') {
+      const listing = await deps.listing().catch(() => ({ state: 'unavailable' as const }))
+      if (listing.state === 'unavailable') throw new TickerExportError(503, 'Data is temporarily unavailable. Try again later.')
+      if (listing.state === 'suspended' && listing.since < end) end = listing.since
+      if (listing.state === 'ended' && listing.lastPrice && listing.lastPrice < end) end = listing.lastPrice
+      currency = listing.currency
     }
     // A year up to the export's last day: today, a suspended listing's suspension day,
     // or the last price of a listing that is not tracked.
@@ -164,7 +167,7 @@ export async function exportTicker(request: Request, rawTicker: string, deps: De
       throw new TickerExportError(422, 'A complete daily price export is unavailable. No file was downloaded.')
     }
     const payload = await boundedJson(upstream)
-    const rows = options.dataset === 'prices' ? prices(payload, ticker, start, end) : financials(payload, ticker, options)
+    const rows = options.dataset === 'prices' ? prices(payload, ticker, currency, start, end) : financials(payload, ticker, options)
     if (rows.length === 1) throw new TickerExportError(404, 'No data is available for this export.')
     const suffix = options.dataset === 'prices' ? `adjusted-prices-daily_${start}_${end}` : `${options.statement}_${options.period}_latest_${end}`
     return new Response(csv(rows), { headers: { ...PRIVATE, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${ticker}_${suffix}.csv"` } })

@@ -427,12 +427,19 @@ export function largestAnnualChanges(series: IncomeSeries, periodEnd: string): A
   }).sort((left, right) => Math.abs(right.value) - Math.abs(left.value) || left.label.localeCompare(right.label)).slice(0, 4)
 }
 
-
-export function summaryCurrency(
-  rows: ReadonlyArray<{ metric: string; metricLabel: string; currency?: string | null }>,
+/**
+ * The currency label of a company amount in the summary: its own row's, or the summary block's when
+ * the amount has no row. Null when it is not sent. The label of the listing is for prices only.
+ */
+export function amountCurrency(
+  summary: {
+    latestFundamentals?: ReadonlyArray<{ metric: string; metricLabel: string; currency?: string | null }> | null
+    fundamentalsSummary?: { currency?: string | null } | null
+  },
   pattern: RegExp,
 ): string | null {
-  return rows.find((row) => pattern.test(row.metricLabel || row.metric.replace(/_/g, ' ')))?.currency ?? null
+  const row = summary.latestFundamentals?.find((item) => pattern.test(item.metricLabel || item.metric.replace(/_/g, ' ')))
+  return (row ?? summary.fundamentalsSummary)?.currency ?? null
 }
 
 /** Where a published value comes from, as the backend states it. Nothing is inferred. */

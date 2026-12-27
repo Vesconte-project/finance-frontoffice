@@ -61,7 +61,7 @@ type ExpandedPriceCanvasProps = {
   overlayPayload?: TechnicalChartPayload | null
   selectedIndicators?: readonly string[]
   bars: readonly OhlcPoint[]
-  currency: string
+  currency: string | null
   kind: ChartKind
   showVolume: boolean
   /** Changes whenever the parent asks for a new view, such as a range button. */

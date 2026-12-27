@@ -23,7 +23,6 @@ function relativeYear(fiscalYear: number): string {
  */
 export default function RevenueChapter({
   points,
-  currency,
   growth = [],
   origin = null,
   chart,
@@ -34,7 +33,6 @@ export default function RevenueChapter({
   points: ReportedPoint[]
   /** Served annual growth; without it the note says growth is being added. */
   growth?: ReportedPoint[]
-  currency: string
   /** Where the revenue figures come from, and the years published empty. */
   origin?: SeriesOrigin | null
   /** The period's revenue chart. */
@@ -54,7 +52,7 @@ export default function RevenueChapter({
       measure={FUNDAMENTALS_MEASURES.revenue}
       lead={latest ? (
         <LeadStat
-          value={formatCompactMoney(latest.value, latest.currency ?? currency)}
+          value={formatCompactMoney(latest.value, latest.currency)}
           context={`in sales ${relativeYear(latest.year)}`}
         />
       ) : null}
