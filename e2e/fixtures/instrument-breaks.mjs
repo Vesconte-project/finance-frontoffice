@@ -66,13 +66,13 @@ const ASKED = {
   'commodity:qa-anew': {
     ...from((path, query) => instrumentStudyLinesFixture(path, query) ?? instrumentCommoditySupplyFixture(path, query), 'commodity:qa-pods'), name: 'Qa anew',
     study: (body) => (body.line === 'consumer_prices_euro_area' ? studyAnew(studyAnew(body, ['2024-01-01'], { over: 12 }), ['2020-05-01'], { place: 1, over: 12 }) : body.line === 'inflation_part_euro_area' ? nothingLeft(body, ['2025-12-01']) : body),
-    supply: (body) => ({ ...body, breaks: [body.world.at(-5).period], usual: null }),
+    supply: (body) => ({ ...body, breaks: [body.world.at(-5).period], usual: null, withoutLargest: body.withoutLargest && { ...body.withoutLargest, usual: null } }),
   },
   // The same, long after the page, and with a new way in every line.
   'commodity:qa-anew-late': {
     ...from((path, query) => instrumentStudyLinesFixture(path, query) ?? instrumentCommoditySupplyFixture(path, query), 'commodity:qa-pods'), name: 'Qa anew late', delayMs: 3000,
     study: (body) => (/^(consumer|inflation)_/.test(body.line ?? '') ? body.series.reduce((all, _, place) => studyAnew(all, ['2018-01-01', '2020-05-01', '2024-01-01'], { place }), body) : body),
-    supply: (body) => ({ ...body, breaks: [body.world.at(-9).period, body.world.at(-7).period, body.world.at(-5).period], usual: null }),
+    supply: (body) => ({ ...body, breaks: [body.world.at(-9).period, body.world.at(-7).period, body.world.at(-5).period], usual: null, withoutLargest: body.withoutLargest && { ...body.withoutLargest, usual: null } }),
   },
 }
 const NAMES = { 'yields:qa-land': 'Qa Land government bond yields', 'central-bank:qa-reserve': 'Qa Reserve', 'macro:qa-prices': null, 'macro:qa-union': 'Qa Union jobs', 'country:qa-north': 'Qa North', 'currency:qa-mark': 'Qa mark', 'commodity:qa-pods': 'Qa pods' }
