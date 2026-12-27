@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -19,6 +20,8 @@ const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
 // Opened once by the test below; the set of the same thesis is the later run of the family.
 const WINNERS = `/lab/runs/${fixtureId('test:one-1')}`
 const WINNERS_SET_KEPT = `/lab/runs/${fixtureId('results:set-1')}?variant=v014`
+// Read only: a set of three, its middle variant kept.
+const THREE = `/lab/runs/${fixtureId('results:set-three')}`
 const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
 const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 const out = process.env.CAPTURE_DIR || 'test-results/model-lab-holdout'
@@ -95,6 +98,63 @@ test('opening the hold-out is internal-only: Pro and Free see it sealed and are 
   // The same run on internal is offered it.
   await open(page, QUIET, 'role=investor;plan=internal;holdout=kept')
   await expect(part(page).locator('[data-open-holdout]')).toBeVisible()
+})
+
+test('a hold-out without numbers says why where the button was, on every plan and at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const plan of ['internal', 'pro', 'free']) {
+    await open(page, QUIET, `role=investor;plan=${plan};holdout=missing`)
+    const h = part(page)
+    // On a phone the check is one line, which says it before it opens.
+    const line = page.getByRole('button', { name: 'Hold-out . No hold-out numbers.' })
+    await expect(line, plan).toBeVisible()
+    await line.click()
+    await expect(h, plan).toHaveAttribute('data-holdout', 'sealed')
+    await expect(h.locator('h3 [data-reason="No hold-out numbers"]'), plan).toBeVisible()
+    await expect(h.locator('[data-holdout-no-numbers]'), plan).toBeVisible()
+    await expect(h.locator('[data-holdout-no-numbers]'), plan).toHaveText('The time limit was reached before the work was done. The main results are complete. The hold-out was still charged.')
+    await expect(page.locator('[data-open-holdout], [data-holdout-kept-only]'), plan).toHaveCount(0)
+    // The dates kept apart stay; an empty record of openings that can never come does not.
+    await expect(h.locator('[data-holdout-reserved]'), plan).toBeVisible()
+    await expect(h.locator('[data-holdout-log]'), plan).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), plan).toBeLessThanOrEqual(0)
+  }
+})
+
+test('a hold-out without numbers makes Checks no longer than one with numbers (FV-35)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const plan of ['internal', 'pro', 'free']) {
+    const lengths: number[] = []
+    for (const holdout of ['kept', 'missing']) {
+      await open(page, QUIET, `role=investor;plan=${plan};detail=v2;holdout=${holdout}`)
+      lengths.push(await pageLength(page, 1440))
+    }
+    expect(lengths[1], plan).toBeLessThanOrEqual(lengths[0])
+  }
+})
+
+test('in a set, only the variant without hold-out numbers says so; the kept one keeps its button', async ({ page }) => {
+  const state = 'role=investor;plan=internal;holdout=missing'
+  await open(page, `${THREE}?variant=v001`, state)
+  await expect(part(page).locator('[data-holdout-no-numbers]')).toContainText('The server ran out of room before the work was done.')
+  await expect(part(page).locator('[data-open-holdout], [data-holdout-kept-only]')).toHaveCount(0)
+  await open(page, `${THREE}?variant=v002`, state)
+  await expect(part(page).locator('[data-open-holdout]')).toBeVisible()
+  await expect(page.locator('[data-holdout-no-numbers]')).toHaveCount(0)
+  await open(page, `${THREE}?variant=v003`, state)
+  await expect(part(page).locator('[data-holdout-kept-only]')).toBeVisible()
+  await expect(page.locator('[data-holdout-no-numbers]')).toHaveCount(0)
+})
+
+test('an opening refused for missing numbers says why, and the hold-out stays sealed', async ({ page }) => {
+  // The page was read before the platform said that the numbers are missing.
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=kept')
+  await cookies(page, 'role=investor;plan=internal;holdout=missing')
+  await part(page).locator('[data-open-holdout]').click()
+  await page.locator('[data-holdout-confirm-open]').click()
+  const refused = part(page).locator('[data-holdout-refused="holdout_results_missing"]')
+  await expect(refused).toContainText('There are no sealed numbers to open. The time limit was reached before the work was done.')
+  await expect(part(page)).toHaveAttribute('data-holdout', 'sealed')
 })
 
 test('seen before: dates already shown for the same stocks and rule are marked', async ({ page }) => {

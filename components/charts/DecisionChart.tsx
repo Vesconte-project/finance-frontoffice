@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import { Reading, stepKey, useDismiss, type ReadingRow } from '@/components/charts/chartKit'
 import { placeXLabels } from '@/components/charts/TemporalLineChart'
@@ -16,6 +16,14 @@ const YEARS = 10, RANGES = [{ key: '10Y', label: '10Y' }, { key: 'All', label: '
 type Range = (typeof RANGES)[number]['key']
 /** From one tick to the next, in pixels: a tick and twice its width of ground. */
 const TICK_ROOM = 3
+const SEVERAL = 'Meeting, or several close together'
+
+/** A tick for each meeting, or for several where there is no room for each. It tells the legend which, before anything is painted. */
+function Ticks({ points, places, foot, read, tell }: { points: readonly Decision[]; places: readonly number[]; foot: number; read: Decision | null; tell: (joined: boolean) => void }) {
+  const marks = marksApart(places, TICK_ROOM), joined = marks.length < points.length
+  useLayoutEffect(() => tell(joined), [tell, joined])
+  return marks.map((mark) => <line key={points[mark[0]].key} x1={places[mark[0]]} x2={places[mark[0]]} y1={foot - 8} y2={foot} className={styles.tick} data-lit={mark.some((at) => points[at] === read) || undefined} />)
+}
 
 const rowsOf = ({ said, rates, votes }: Decision): ReadingRow[] => [
   { key: 'did', label: 'Decision', value: said },
@@ -34,7 +42,7 @@ const rowsOf = ({ said, rates, votes }: Decision): ReadingRow[] => [
  * Usage: `<DecisionChart ariaLabel="Rate and votes of the Federal Reserve" data={decisions} />`
  */
 export default function DecisionChart({ data: { points: all, line, rate, votes }, ariaLabel }: { data: Decisions; ariaLabel: string }) {
-  const [range, setRange] = useState<Range>('10Y'), [index, setIndex] = useState<number | null>(null)
+  const [range, setRange] = useState<Range>('10Y'), [index, setIndex] = useState<number | null>(null), [joined, setJoined] = useState(false)
   const clear = useCallback(() => setIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
   const newest = all[all.length - 1].date, cut = `${Number(newest.slice(0, 4)) - YEARS}${newest.slice(4)}`, long = all[0].date < cut
@@ -51,7 +59,7 @@ export default function DecisionChart({ data: { points: all, line, rate, votes }
           {line.length ? <li><i data-mark="rate" aria-hidden="true" />{rate ?? 'Rate'}</li> : null}
           {went('raised') ? <li><i data-mark="raised" aria-hidden="true" />Raised</li> : null}
           {went('cut') ? <li><i data-mark="cut" aria-hidden="true" />Cut</li> : null}
-          {votes ? <><li><i data-mark="for" aria-hidden="true" />For, above</li><li><i data-mark="against" aria-hidden="true" />Against, below</li></> : <li><i data-mark="meeting" aria-hidden="true" />{long && range === 'All' ? 'Meeting, or several close together' : 'Meeting'}</li>}
+          {votes ? <><li><i data-mark="for" aria-hidden="true" />For, above</li><li><i data-mark="against" aria-hidden="true" />Against, below</li></> : <li><i data-mark="meeting" aria-hidden="true" /><span className={styles.either} data-longest={SEVERAL}>{joined ? SEVERAL : 'Meeting'}</span></li>}
         </ul>
         {long ? <ChoiceControl label="Years shown" options={RANGES} value={range} onChange={(next) => { setIndex(null); setRange(next) }} /> : null}
       </div>
@@ -113,7 +121,7 @@ export default function DecisionChart({ data: { points: all, line, rate, votes }
                       <text x={width - 2} y={zero - most * one + 9} textAnchor="end" className={temporal.axisValue}>{most}</text>
                       {least ? <text x={width - 2} y={zero + least * one + 2} textAnchor="end" className={temporal.axisValue}>{least}</text> : null}
                     </>
-                  ) : marksApart(times.map(x), TICK_ROOM).map((mark) => <line key={shown[mark[0]].key} x1={x(times[mark[0]])} x2={x(times[mark[0]])} y1={foot - 8} y2={foot} className={styles.tick} data-lit={mark.some((at) => shown[at] === read) || undefined} />)}
+                  ) : <Ticks points={shown} places={times.map(x)} foot={foot} read={read} tell={setJoined} />}
                   {xLabels.map(({ key, x: at, label }) => <text key={key} x={at} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{label}</text>)}
                   <rect x={box.left} y={0} width={Math.max(1, box.right - box.left)} height={height} fill="transparent" onPointerDown={point} onPointerMove={point} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }} />
                 </svg>

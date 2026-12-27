@@ -538,3 +538,9 @@ test('a commodity the backend lists has its page, and one it does not list yet k
   assert.deepEqual((await rows(instrumentCommoditiesRows())).filter(({ id, beingBuilt }) => id.includes(':qa-') && beingBuilt), [])
   assert.equal((await rows([])).find(({ id }) => id === 'commodity:crude-oil')?.beingBuilt, true)
 })
+
+test('a change in positions keeps the name of its period though the weekly report it starts from is up to six days older', () => {
+  const periods = (positions: ReturnType<typeof held>) => positions.holders.map(({ ranges }) => ranges.filter(({ key }) => key !== 'All').map(({ changes }) => changes[0].period)), usual = periods(held(OIL))
+  assert.ok(usual.length > 0 && usual.every((all) => all.length > 1 && all.every((period) => /^in \d+ (week|month|year)s?$/.test(period))), String(usual))
+  assert.deepEqual(periods(held(OIL, 'positions', (answer) => { for (const range of answer.ranges) for (const change of range.changes) change.from = new Date(Date.parse(change.from) - 6 * 86_400_000).toISOString().slice(0, 10) })), usual)
+})

@@ -74,8 +74,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   // Arrived or gone elsewhere: the choice is over, and going back to the tab it was made on is not on the way to it.
   if (chosen && !waits) setChosen(null)
   const shownKey = waits ? chosen!.key : activeKey
-  // A tab that joins the row moves those after it.
-  const row = items.map(({ key }) => key).join()
+  // A tab that joins the row, or takes another name, moves those after it.
+  const row = items.map(({ key, label }) => `${key} ${label}`).join()
   const placedOnce = useRef(false)
   // The swipe listener outlives renders: it reads the current tabs from here.
   const tabsRef = useRef({ items, keyOf })

@@ -3,6 +3,7 @@ import { formatFullDay } from '../format-date'
 import { formatParam, paramById } from './params'
 import { reasonText, reasonWord } from './results'
 import { NOT_SERVED, type RunIndexItem } from './run-index'
+import { failedRun } from './runs-view'
 import { periodLeftOut, periodNotScored, variantFailedWhy } from './test-periods'
 
 /*
@@ -406,7 +407,7 @@ export function settingGrid(results: Pick<TestResults, 'dimensions' | 'variants'
   const failed = results.failedVariants ?? []
   const empty = cells.flat().filter((c) => !c.variant)
   const filled = failed.length > 0 && empty.length === failed.length
-  const reasons = [...new Set(failed.map((f) => variantFailedWhy(f)?.text ?? null))]
+  const reasons = [...new Set(failed.map((f) => variantFailedWhy(f)))]
   const why = reasons.length === 1 ? reasons[0] : null
   return {
     rows: { dim: first, labels: first.labels },
@@ -439,16 +440,17 @@ export function bAhead(point: number | null, interval: readonly [number, number]
 
 /**
  * A run-index row's points ahead as a cell draws it: the number; "Being built" when the backend
- * does not serve the field yet (`not_served`); otherwise the served reason in its own words
- * (a set of variants has no single figure). One rule for the run rail and the compare picker.
+ * does not serve the field yet (`not_served`); why a failed run failed; otherwise the served reason
+ * in its own words (a set of variants has no single figure). One rule for the run rail and the
+ * compare picker.
  */
 export type PointsCell = Readonly<{ kind: 'value'; value: number } | { kind: 'being-built' } | { kind: 'missing'; word: string; detail: string }>
-export function pointsCell(item: Pick<RunIndexItem, 'numbers'>): PointsCell {
+export function pointsCell(item: RunIndexItem): PointsCell {
   const p = item.numbers.excessPoints
   if (p !== null) return { kind: 'value', value: p }
   const reason = item.numbers.unavailable.excessPoints
   if (reason === NOT_SERVED) return { kind: 'being-built' }
-  return { kind: 'missing', word: reasonWord(reason), detail: reasonText(reason) }
+  return { kind: 'missing', ...(failedRun(item) ?? { word: reasonWord(reason), detail: reasonText(reason) }) }
 }
 
 /* ---------- a set: every variant, points ahead against worst fall (RunSet "Every variant") ---------- */

@@ -12,8 +12,7 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { labHref } from '@/lib/model-lab/ia'
 import { NOT_SERVED, type RunIndexItem } from '@/lib/model-lab/run-index'
 import { modelShort, runValue, tickLabel, position, type Measure } from '@/lib/model-lab/run-strip'
-import { STATUS_WORD, comparable, missingReason, opens, runName, type ThesisRuns } from '@/lib/model-lab/runs-view'
-import { failedWhy } from '@/lib/model-lab/test-periods'
+import { STATUS_WORD, comparable, missingReason, opens, runMissing, runName, type ThesisRuns } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
 import { phoneFoldAttr } from '@/lib/model-lab/phone-fold'
 import { PickBox } from './ComparePick'
@@ -82,10 +81,8 @@ function Value({ item, measure }: { item: RunIndexItem; measure: Measure }) {
   const { value, reason } = runValue(item, measure)
   if (value === null) {
     if (reason === NOT_SERVED) return <BeingBuiltCell subject={measure.title} className="h-5 w-16" />
-    const why = missingReason(reason)
-    // ENG-1570: a failed training has no number for the reason it stopped, when one was served.
-    const failed = item.status === 'failed' ? failedWhy(item.failureReason, item.unavailable.failureReason)?.text : null
-    return <MissingValue variant="label" tip={!!failed} reason={why.word} detail={failed ?? why.detail ?? undefined} subject={measure.title} />
+    const why = runMissing(item, reason)
+    return <MissingValue variant="label" tip={item.status === 'failed'} reason={why.word} detail={why.detail ?? undefined} subject={measure.title} />
   }
   return <MeasureValue value={value} kind={measure.kind} />
 }
