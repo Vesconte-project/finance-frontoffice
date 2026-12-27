@@ -58,7 +58,9 @@ test('no page is wider than the screen, and no word of these blocks leaves its p
         const { over, out, read } = await page.evaluate(() => {
           const blocks = [...document.querySelectorAll('[data-research-chapter="owners"], [data-research-chapter="inflation"], [aria-label$="and consumer prices"]')]
           const cells = blocks.flatMap((block) => [...block.querySelectorAll('li > * > span, header > *, p')]).filter((cell) => cell.getClientRects().length && getComputedStyle(cell).display !== 'inline')
-          return { over: document.documentElement.scrollWidth - window.innerWidth, read: cells.length, out: cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent) }
+          // A figure and its unit stay on one line.
+          const broken = blocks.flatMap((block) => [...block.querySelectorAll('[data-chart-headline] strong')]).filter((figure) => figure.getClientRects().length > 1)
+          return { over: document.documentElement.scrollWidth - window.innerWidth, read: cells.length, out: [...cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1), ...broken].map((cell) => cell.textContent) }
         })
         expect(over, at).toBeLessThanOrEqual(0)
         expect(read, at).toBeGreaterThan(2)

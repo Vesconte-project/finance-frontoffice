@@ -42,7 +42,7 @@ export function readInflationPart(payload: unknown, id: string): InflationPart |
     if (of.id !== other.key || (newest && (month(newest.date, 'inflation.newest.date') !== at || last.date !== at || newest.value !== last.value))) refuse('inflation')
     return { series: { key: other.key, label: words(of.name, 'inflation.instrument.name'), points: other.points }, known: newest !== null, early: newest !== null && flag(newest.early, 'inflation.newest.early') }
   })()
-  return { goods, month: at, part: { key: id, label: 'Added to inflation', points: own.points, unit: rounded }, inflation, ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES) }
+  return { goods, month: at, part: { key: id, label: 'Contribution', points: own.points, unit: rounded }, inflation, ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES) }
 }
 
 export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices | null {

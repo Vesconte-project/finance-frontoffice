@@ -49,7 +49,7 @@ function Prices({ title, name, came: { series, market, ranges, gaps } }: { title
 const MONTHS = ['2000-01-01', '2001-01-01', '2002-01-01'], LAST = MONTHS[2], LINE = MONTHS.map((date, at) => ({ date, value: at - 1 }))
 const GOODS = { name: 'Goods of a long name and all the others beside those', weight: { year: '2000', value: 10 } }
 const RANGES = ['1Y', '5Y', '10Y', 'All'].map((key) => ({ key, from: MONTHS[0], changes: [] })), NOTHING = { goods: GOODS, ranges: RANGES, gaps: [], sources: [] }
-const PART: InflationPart = { ...NOTHING, month: LAST, part: { key: 'own', label: 'Added to inflation', points: LINE }, inflation: { series: { key: 'all', label: 'Inflation of the area', points: LINE }, known: true, early: true } }
+const PART: InflationPart = { ...NOTHING, month: LAST, part: { key: 'own', label: 'Contribution', points: LINE }, inflation: { series: { key: 'all', label: 'Inflation of the area', points: LINE }, known: true, early: true } }
 const PRICES: ConsumerPrices = { ...NOTHING, series: [{ key: 'shops', label: shopsName(GOODS), points: LINE }, { key: 'market', label: marketName('The price of goods of a long name, somewhere, by the average of the month'), points: LINE }], market: { title: 'A price', basis: 'front_contract', currency: 'USD', countedIn: 'EUR', missing: null } }
 
 type Block<T> = { name: string; came: Coming<T>; waiting: ReactNode }
