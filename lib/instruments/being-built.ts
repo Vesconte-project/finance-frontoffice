@@ -176,9 +176,9 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('deliveries', 'Price by delivery month', 220, 180, 'What is paid today for delivery in each month ahead, beside the same a year ago.'),
         positions('the commodity'),
         chapter('when-others-fall', '{name} and other assets', 270, 160, 'How the price did in the months when shares and bonds fell.'),
-        related('Related companies', 'Companies whose shares move with the price, nearer when the tie is stronger.', 'The companies that move most with the price, with the return of each.'),
-        // Its answer can come late and take more room than its place, so nothing stands under it.
         chapter('falls', 'Deepest falls', 280, 220, 'The largest drops from a peak, how long each lasted and how long recovery took.'),
+        // Their answers can come late and take more room than their places, so nothing stands under them, here and on the tab of companies.
+        related('Related companies', 'Companies whose shares move with the price, nearer when the tie is stronger.', 'The companies that move most with the price, with the return of each.'),
       ],
     },
     'supply-demand': {
@@ -201,8 +201,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           chapter('stated-effect', '{name} sensitivity', 260, 200, 'What companies say a move of the price does to their profit.'),
           chapter('sold-ahead', 'Output sold ahead', 260, 160, 'How much of next year’s output each producer has already sold, and at what price.'),
         ],
-        chapter('shares-moved', 'Share price reaction', 280, 160, 'How share prices moved in months when the price moved a lot.'),
         chapter('margins', 'Margins and price', 170, 220, 'Profit margins of producers and buyers, beside the price, year by year.'),
+        chapter('shares-moved', 'Share price reaction', 280, 160, 'How share prices moved in months when the price moved a lot.'),
       ],
     },
     economy: {

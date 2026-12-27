@@ -122,6 +122,8 @@ test('the choice of a country keeps the focus of the keyboard, and what then sta
   await expect(gapPlace(page).getByRole('heading')).toHaveText('Gap to the euro area')
   const said = chapter(page, 'countries').getByRole('status').filter({ hasText: /minus|Gap to/ })
   await expect(said, 'nothing as the page opens').toHaveCount(0)
+  // The list is disabled until the page answers to the reader, and a disabled one takes no focus.
+  await expect(against(page)).toBeEnabled()
   await against(page).focus()
   for (const [key, title] of [['iceland', 'Qa North minus Qa Iceland'], ['euro-area', 'Gap to the euro area'], ['qa-place-7', 'Qa North minus Qa Place 7']]) {
     await against(page).selectOption(key)

@@ -8,6 +8,7 @@ import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-funds.mjs'
+import { instrumentCommodityCompaniesFixture } from '../e2e/fixtures/instrument-commodity-companies.mjs'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
@@ -32,10 +33,10 @@ const STANDINS = {
   react: { ...React, useState: (first) => React.useState(first && typeof first === 'object' && Object.getPrototypeOf(first)?.constructor?.name === 'Object' && !Object.keys(first).length ? chosen : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
-  '@/lib/instruments/dependence-source': { companiesOf: async (id) => { const came = await answers.companies(id); return came.settled ?? came } },
+  '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
-  '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
+  '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies'), companiesAround: answer('around'), companiesMoved: answer('moved') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -64,7 +65,7 @@ const read = load('lib/instruments/market-reader.ts')
 const positions = load('lib/instruments/positions-reader.ts')
 const { readCoinBeside, readCommodityBeside } = load('lib/instruments/beside-reader.ts')
 const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
-const sent = (path, query = '') => structuredClone((instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
+const sent = (path, query = '') => structuredClone((instrumentCommodityCompaniesFixture(`/v1/instruments/${path}`) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -81,11 +82,13 @@ const studyOf = (id, kind, query, money = 'USD') => read.readMarketStudy(sent(`$
 const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
 /** The companies the stub has of an instrument: too few, or a backend that does not know the question, are none. */
 const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
+const industry = load('lib/instruments/commodity-companies-reader.ts')
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
     events, companies, positions: held,
+    around: (one) => ready(industry.readCompaniesAround(sent(`${one}/related`), one)), moved: (one) => ready(industry.readCompaniesMoved(sent(`${one}/exposure`), one)),
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
     deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
@@ -297,7 +300,7 @@ test('each block fails, or reaches a limit, by itself', async () => {
 
 test('a commodity has its price, its change by period, its months of delivery and who holds them, and the rest waits', async () => {
   const { html, content } = await draw('commodity', 'qa-oil'), text = textOf(html), changes = between(text, 'Change by period', 'Price by delivery month')
-  assert.deepEqual(headings(html), ['Price', 'Change by period', 'Price by delivery month', 'Futures positions', 'Net position by holder', 'Net position over time', 'Qa oil and other assets', 'Related companies', 'Deepest falls'])
+  assert.deepEqual(headings(html), ['Price', 'Change by period', 'Price by delivery month', 'Futures positions', 'Net position by holder', 'Net position over time', 'Qa oil and other assets', 'Deepest falls', 'Related companies'])
   assert.match(text, /in 5 years, front contract, in US dollars a barrel/)
   for (const period of ['1 week', '1 month', '6 months', '1 year', '5 years', '10 years']) assert.ok(changes.includes(period), period)
   assert.doesNotMatch(changes, /since/i)
@@ -377,9 +380,8 @@ const lateMonths = async () => (await draw('commodity', 'qa-oil', { study: ({ mo
 test('a price by month that is late holds back its own blocks only', async () => {
   const html = await lateMonths(), text = textOf(html)
   assert.match(between(text, 'Change by period', 'Price by delivery month'), /As traded After inflation 1 week/)
-  const falls = html.slice(html.indexOf('data-research-chapter="falls"'))
-  assert.match(falls, /class="InPlaceOf\.place" aria-hidden="true">.*The largest drops from a peak.*aria-busy="true"/)
-  assert.equal(falls.match(/data-research-chapter/g).length, 1, 'nothing stands under what is late')
+  const falls = html.slice(html.indexOf('data-research-chapter="falls"'), html.indexOf('data-research-chapter="related"'))
+  assert.match(falls, /class="InPlaceOf\.place" aria-hidden="true">.*Low in Jan 1967.*Low in Jan 2007.*aria-busy="true"/, 'as tall as five falls')
 })
 
 test('a price that did not load is no sign that there is none by month, and one that has none waits for it to be built', async () => {
@@ -402,7 +404,7 @@ test('a price that is late holds back only what is made of it, each in a place o
   assert.match(text, /Paid on one day, in US dollars a barrel/)
   const place = html.slice(html.indexOf('data-research-chapter="returns"'), html.indexOf('data-research-chapter="deliveries"'))
   assert.match(place, /class="InPlaceOf\.place" aria-hidden="true">.*1 week.*10 years.*nobody earns that step.*aria-busy="true"/)
-  assert.match(html.slice(html.indexOf('data-research-chapter="falls"')), /aria-hidden="true">.*The largest drops.*aria-busy="true"/)
+  assert.match(html.slice(html.indexOf('data-research-chapter="falls"')), /aria-hidden="true">.*Low in Jan 2007.*aria-busy="true"/)
   const monthly = (await draw('commodity', 'qa-oil', { late: true, at: 'grade=monthly', study: () => never })).html
   assert.doesNotMatch(between(textOf(monthly), 'Change by period', 'Price by delivery month'), /1 week|nobody earns/)
 })
@@ -459,7 +461,7 @@ test('the months of delivery are the prices of one day, with their holes counted
 })
 
 test('each quarter stands beside shares or bonds, says what each axis counts, and is given no cause', async () => {
-  const chapter = async (slug, more) => { const { html } = await draw('commodity', slug, more); return between(textOf(html), `${slug.replace('qa-', 'Qa ')} and other assets`, 'Related companies') }
+  const chapter = async (slug, more) => { const { html } = await draw('commodity', slug, more); return between(textOf(html), `${slug.replace('qa-', 'Qa ')} and other assets`, 'Deepest falls') }
   const oil = await chapter('qa-oil')
   assert.match(oil, /One dot for each quarter\. Qa light oil, average of the month\. Inflation is not known in 1 of them/)
   for (const said of ['Shares', 'Bonds', 'Qa World Shares ETF, return', 'Qa oil, price change', 'Qa inflation above 4%', 'Not above, or not known']) assert.ok(oil.includes(said), said)
@@ -508,7 +510,7 @@ test('only the currencies that stand out are drawn, with how many were compared,
 })
 
 test('the companies that sell a commodity lead their tab, those that buy it wait, and nothing else of the tab changes', async () => {
-  const REST = ['Production cost', 'Qa oil sensitivity', 'Output sold ahead', 'Share price reaction', 'Margins and price'], asked = []
+  const REST = ['Production cost', 'Qa oil sensitivity', 'Output sold ahead', 'Margins and price', 'Share price reaction'], asked = []
   const { html } = await draw('commodity', 'qa-oil', { tab: 'companies', companies: (id) => { asked.push(id); return companies(id) } })
   assert.deepEqual(asked, ['commodity:qa-oil'])
   assert.deepEqual(headings(html), ['Qa oil sellers', 'Qa oil buyers', ...REST])
@@ -524,6 +526,47 @@ test('the companies that sell a commodity lead their tab, those that buy it wait
   assert.match(late, /role="status" aria-label="Loading /)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
   await draw('commodity', 'qa-oil', { companies: () => assert.fail('only its own tab asks') })
+})
+
+test('the companies of the industry are around the price, nobody is called a producer, and one that has none waits', async () => {
+  const chapter = async (slug, more) => { const { html } = await draw('commodity', slug, more); return html.slice(html.indexOf('data-research-chapter="related"')) }
+  const html = await chapter('qa-metal'), text = textOf(html)
+  assert.match(text, /The 20 closest of the 30 largest companies we follow today under “Metal & Ore E&P”\. Qa metal may not be most of what each sells\./i)
+  assert.match(html, /href="\/stocks\/QM01"/)
+  assert.match(text, /Related companies · Source: Yahoo Finance|Related companies/)
+  assert.doesNotMatch(text, /producer|miner|because|cause|industry average|Being built/i)
+  for (const slug of ['qa-metal-few', 'qa-oil']) assert.match(textOf(await chapter(slug)), /Being built Companies whose shares move with the price/, slug)
+  assert.match(textOf(await chapter('qa-metal', { around: FAILED })), /Related companies didn.t load/)
+})
+
+test('the reaction of shares keeps rises and falls apart, names the months left out, and ends its tab', async () => {
+  const { html: whole } = await draw('commodity', 'qa-metal', { tab: 'companies' }), html = whole.slice(whole.indexOf('data-research-chapter="shares-moved"')), text = textOf(html)
+  assert.equal(headings(whole).at(-1), 'Share price reaction')
+  assert.match(text, /Points above or below Qa World Shares ETF in the typical \(median\) month, in US dollars, Dec 2011 to Nov 2026/)
+  assert.match(text, /Qa metal fell 4\.6% or more, 41 months/)
+  assert.match(text, /Qa metal rose 4\.6% or more, 45 months/)
+  assert.match(text, /The 30 largest companies we follow today under “Metal & Ore E&P”: those that failed are missing\. Qa metal may not be most of what each sells\./)
+  assert.match(text, /Not counted: Apr 2013 and Jul 2025 \(perhaps a change of contract\), Apr 2020 \(price of zero or less\)\./)
+  assert.match(html, /aria-label="Qa Northern Metals: [^"]*41 months \u22126\.1 pts, [^"]*45 months \+7\.4 pts"/)
+  assert.match(text, /Qa Late Arrival since Apr 2019/)
+  // One that came later has fewer months than the legend says, wherever its figures are read.
+  assert.match(html, /aria-label="Qa Late Arrival: Qa metal fell 4\.6% or more, 10 months \u2212[\d.]+ pts, Qa metal rose 4\.6% or more, 24 months \+[\d.]+ pts"/)
+  assert.match(text, /← Below world shares Above →/)
+  for (const why of ['Prices stopped', 'Few months', 'Being checked', 'No exchange rate']) assert.ok(text.includes(why), why)
+  assert.match(text, /Source: Yahoo Finance · our calculation/)
+  assert.doesNotMatch(text, /producer|miner|because|cause|average|\breturns?\b/i)
+  // A phone opens on five and a wide screen on twelve.
+  assert.deepEqual([html.match(/data-late="phone"/g).length, html.match(/data-late="always"/g).length], [7, 18])
+  // A limit is said once, by the first block of the tab, and by this one where it alone reached it.
+  const limits = async (more) => textOf((await draw('commodity', 'qa-metal', { tab: 'companies', moved: LIMIT, ...more })).html).split('in about 4 minutes').length - 1
+  assert.deepEqual([await limits({ companies: () => ({ settled: LIMIT.settled }) }), await limits({})], [1, 1])
+  const few = (await draw('commodity', 'qa-metal-few', { tab: 'companies' })).html
+  assert.match(textOf(few.slice(few.indexOf('data-research-chapter="shares-moved"'))), /Being built How share prices moved/)
+  assert.doesNotMatch(textOf(few), /Source:/)
+  // Known only once the page is laid out, the place is the same.
+  const late = { then: () => new Promise(() => {}), settled: { state: 'ready', data: null }, late: true }, after = (await draw('commodity', 'qa-metal', { tab: 'companies', moved: () => late })).html
+  assert.match(textOf(after.slice(after.indexOf('data-research-chapter="shares-moved"'))), /Being built How share prices moved/)
+  assert.match(textOf((await draw('commodity', 'qa-metal', { tab: 'companies', moved: FAILED })).html), /Share price reaction didn.t load/)
 })
 
 test('contracts not read yet wait in their place, and a commodity without futures has no such blocks and no other money', async () => {

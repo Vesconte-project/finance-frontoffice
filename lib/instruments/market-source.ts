@@ -3,7 +3,10 @@ import { cache } from 'react'
 import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
 import { readCoinBeside, readCommodityBeside } from './beside-reader'
-import { answered, ask, askAt, foundBy, inTime, notFound, unsupportedMoney, type Found } from './ask'
+import { answered, ask, askAt, foundBy, inTime, notFound, unlessUnknown, unsupportedMoney, withPending, type Found } from './ask'
+import type { CompaniesMoved } from './commodity-companies'
+import { readCompaniesAround, readCompaniesMoved } from './commodity-companies-reader'
+import { isPending } from './contract'
 import { listedInstrument } from './listed-funds'
 import { readCoinYears, readDailyMoves, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
 import type { CoinBeside, CoinLinks, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, LinkedCurrencies, MarketKind, MarketRelated, MarketStudy, QuartersBeside, WorldMarkets } from './markets'
@@ -55,9 +58,29 @@ export const deliveries = cache((id: string, line: string, money: string): Promi
 
 /** One of the parts of an answer that a commodity's or a coin's blocks share. Ready with null where the backend has none of it. */
 const partOf = async <T, K extends keyof T>(answer: Promise<Answer<T | null>>, part: K): Promise<Answer<T[K] | null>> => { const came = await answer; return came.state === 'ready' ? { state: 'ready', data: came.data && came.data[part] } : came }
-const commodityBeside = cache((id: string): Promise<Answer<CommodityBeside | null>> => answered('commodity', () => known((async () => readCommodityBeside(await ask(id, 'exposure', 'backend.commodity.exposure'), id))())))
+/** One answer for all that a commodity moved beside, asked for once. */
+const exposure = cache((id: string): Promise<unknown> => ask(id, 'exposure', 'backend.commodity.exposure'))
+const commodityBeside = cache((id: string): Promise<Answer<CommodityBeside | null>> => answered('commodity', () => known((async () => readCommodityBeside(await exposure(id), id))())))
 export const quartersBeside = (id: string): Promise<Answer<QuartersBeside | null>> => partOf(commodityBeside(id), 'quarters')
 export const linkedCurrencies = (id: string): Promise<Answer<LinkedCurrencies | null>> => partOf(commodityBeside(id), 'currencies')
+
+/** Companies still being worked out are asked for once more. None after that is no sign that there are none: the reader can ask again. */
+async function companiesFrom<T>(id: string, first: () => Promise<unknown>, again: () => Promise<unknown>, read: (payload: unknown, id: string) => T | null): Promise<Answer<T | null>> {
+  let still = false
+  const came = await answered('commodity', async () => {
+    const sent = await first().catch(unlessUnknown)
+    if (sent === null) return null
+    const last = await withPending(sent, again)
+    still = isPending(last)
+    return read(last, id)
+  })
+  return still && came.state === 'ready' && !came.data ? { state: 'failed' } : came
+}
+const around = (id: string) => ask(id, 'related', 'backend.commodity.related')
+/** The companies of a commodity's industry, by how closely each moved with its price. Ready with null for one that has none, or too few. */
+export const companiesAround = cache((id: string): Promise<Answer<MarketRelated | null>> => companiesFrom(id, () => around(id), () => around(id), readCompaniesAround))
+/** What their shares did in the months when the price moved a lot. The other blocks of the answer do not wait for a second one. */
+export const companiesMoved = cache((id: string): Promise<Answer<CompaniesMoved | null>> => companiesFrom(id, () => exposure(id), () => ask(id, 'exposure', 'backend.commodity.exposure'), readCompaniesMoved))
 const coinBeside = cache((id: string, money: string): Promise<Answer<CoinBeside | null>> => answered('crypto', () => known(inMoney(money, async (counted) =>
   readCoinBeside(await ask(id, `exposure${asking('crypto', counted, undefined)}`, 'backend.crypto.exposure'), id, counted)))))
 export const coinLinks = (id: string, money: string): Promise<Answer<CoinLinks | null>> => partOf(coinBeside(id, money), 'links')

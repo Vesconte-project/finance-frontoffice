@@ -1,4 +1,6 @@
+/* A table wider than its place scrolls inside it, and stretches nothing beside it. */
 .root {
+  min-width: 0;
   border-top: 1px solid var(--line-soft);
 }
 

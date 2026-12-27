@@ -1,8 +1,8 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
-import { count, day, each, holesOf, inPeriods, maybe, monthly, number, object, oneOf, orNull, PERIOD, periodOf, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
+import { count, day, each, flag, holesOf, inPeriods, maybe, monthly, number, object, oneOf, orNull, PERIOD, periodOf, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, listed } from './format'
-import { instrumentHref, type PageKind } from './href'
+import { companyHref, instrumentHref } from './href'
 import type { InstrumentKind } from './kinds'
 import type { WorldRow } from './markets'
 import type { StudyMeasure, StudyView } from './study'
@@ -142,7 +142,8 @@ export const outlinesOf = (windows: readonly LevelBins[], now: number) => window
 export const PERIODS = { change_1d: '1D', change_1w: '1W', change_1m: '1M', change_1y: '1Y', change_5y: '5Y' } as const
 export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null; /** "since Apr 12, 2001", where it does not start when its period does. */ late: string | null }
 
-export const hrefOf = (kind: PageKind, id: string) => instrumentHref(kind, id.split(':')[1] ?? refuse('instrument'))
+/** A company's id is its symbol, and has no kind before it. */
+export const hrefOf = (kind: InstrumentKind, id: string) => (kind === 'company' ? companyHref(id) : instrumentHref(kind, id.split(':')[1] ?? refuse('instrument')))
 
 /** The changes of every instrument of a kind: their names, one row for each line and period, and the last day most of them have. */
 export function changesIn(raw: Raw, kind: InstrumentKind) {
@@ -165,7 +166,7 @@ export const withChange = (row: WorldRow, period: string, newest: Newest | null)
 export const lineOf = orNull((value, where) => each(number)(object(value, where).values, `${where}.values`))
 
 /** The others of its kind around it, by how closely each moved with it. One without a tie says why. */
-export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...counting }: Counting & { kind: PageKind; group: string | ((id: string) => string); shortOf?: (id: string) => string | undefined; /** What its line under the wheel says of its change. */ said?: (change: InstrumentChange, peer: Raw, where: string) => string | null }) {
+export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...counting }: Counting & { kind: InstrumentKind; group: string | ((id: string) => string); shortOf?: (id: string) => string | undefined; /** What its line under the wheel says of its change. */ said?: (change: InstrumentChange, peer: Raw, where: string) => string | null }) {
   const until = orNull((sent, where) => day(object(sent, where).to, `${where}.to`))(own.change, 'own.change')
   return each((item, where) => {
     const peer = object(item, where), head = object(peer.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`), name = words(head.name, `${where}.instrument.name`)
@@ -173,7 +174,7 @@ export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...cou
     const tie = orNull(number)(peer.tie, `${where}.tie`), why = maybe(oneOf('held', 'own_held', 'few_weeks'))(peer.noTie, `${where}.noTie`), weeks = count(peer.weeks, `${where}.weeks`)
     const change = orNull((sent, at) => changeOf(sent, at, () => 'in 12 months', counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change, peer, where)
     const connection: Connection | null = tie === null ? null : {
-      key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, href: hrefOf(kind, key), group: typeof group === 'string' ? group : group(key), tie, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
+      key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, ...(maybe(flag)(head.hasPage, `${where}.instrument.hasPage`) === false ? {} : { href: hrefOf(kind, key) }), group: typeof group === 'string' ? group : group(key), tie, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
       basis: [`${weeks} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.by ? [counting.naming(change.by)] : [])].join(', '),
     }
     return { name, why, connection }
