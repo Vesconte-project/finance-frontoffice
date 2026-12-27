@@ -205,6 +205,12 @@ export function isHoldOutOpening(o: unknown): boolean {
     && isDay(o.from) && isDay(o.to) && isCount(o.configurationsSeen) && typeof o.seenBefore === 'boolean'
 }
 
+/** Why one variant has no hold-out numbers (ENG-1695); false when any field is off. A null reason always says why it is null. */
+export function isNotScored(row: unknown): boolean {
+  return isRecord(row) && isText(row.variantId) && textOrNull(row.failureCode) && textOrNull(row.failureStage) && textOrNull(row.failureReason)
+    && isRecord(row.unavailable) && Object.values(row.unavailable).every(isText) && (row.failureReason !== null || isText(row.unavailable.failureReason))
+}
+
 /**
  * The hold-out (B3.1, finance-backend #162): strict on what it reads, additive on the rest.
  * The fields after `applied` may be absent (older backends); present, each must fit. A known
@@ -218,6 +224,7 @@ function checkHoldOut(value: unknown): void {
   for (const key of ['from', 'to'] as const) if (value[key] !== undefined && value[key] !== null && !isDay(value[key])) fail()
   if (value.seenBefore !== undefined && value.seenBefore !== null && typeof value.seenBefore !== 'boolean') fail()
   if (value.opened !== undefined && value.opened !== null && !isHoldOutOpening(value.opened)) fail()
+  if (value.notScored !== undefined && !listOf(value.notScored, isNotScored)) fail()
   const r = value.results
   if (r !== undefined && r !== null) {
     if (!isRecord(r) || !isText(r.variantId) || !(r.tradingDays === null || isCount(r.tradingDays)) || !isRecord(r.metrics)) fail()

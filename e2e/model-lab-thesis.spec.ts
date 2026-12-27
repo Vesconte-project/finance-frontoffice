@@ -299,10 +299,26 @@ test('a failed run without a refund says so inline and never shows the backend m
   const prompt = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
   await expect(prompt).toContainText('No refund was made for this run.')
   await expect(page.locator('[data-stage-state="failed"]')).toContainText('Stopped here')
-  await expect(page.getByText('no signals were produced', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('No complete result was stored', { exact: false })).toHaveCount(0)
+  // This backend sends no code: the page says nothing about why.
+  await expect(page.locator('[data-failed-why]')).toHaveCount(0)
   await expect(prompt.getByRole('link', { name: 'Change run' })).toBeVisible()
   // No refund: the way on is support, not the thesis.
   await expect(prompt.getByRole('link', { name: 'Contact support' })).toHaveAttribute('href', /^mailto:/)
+})
+
+test('a failed run says why, under the stage that stopped', async ({ page }) => {
+  for (const [state, why] of [
+    ['run=fail-time', 'The time limit was reached before the work was done.'],
+    ['run=fail-room', 'The server ran out of room before the work was done. This is a limit of the server, not a mistake in the run.'],
+    ['run=fail;periods=missing', 'It failed during its main calculation. The reason was not recorded.'],
+    ['run=fail;periods=all', 'The chosen rules could not be applied.'],
+  ]) {
+    await preview(page, state)
+    await startRun(page)
+    await expect(page.getByRole('heading', { name: 'Run stopped', exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(page.locator('[data-stage-state="failed"] [data-failed-why]'), state).toHaveText(why)
+  }
 })
 
 test('a queued run waits, and cancelling it moves focus to the outcome', async ({ page }) => {

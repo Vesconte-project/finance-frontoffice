@@ -1,8 +1,9 @@
 import { KNOWN_JOBS, readJob, type Job } from './jobs'
-import { LAB_BASE, RUN } from './ia'
+import { LAB_BASE, RUN, labHref } from './ia'
 import { RUN_FILTER_KINDS, RUNS_PAGE, type RunFilterKind, type RunsQuery } from './read-models'
 import type { RunIndexItem, RunIndexPage } from './run-index'
 import { readRunSearch, runSearchFilter } from './run-search'
+import { failedWhy } from './test-periods'
 
 /*
  * The Runs index page (FO-5, round-3 Runs board): its address, the job it opens on, its
@@ -210,10 +211,13 @@ export const comparable = (item: Pick<RunIndexItem, 'status'>): boolean => item.
 /** A run that opens on its page. */
 export const opens = (item: Pick<RunIndexItem, 'status'>): boolean => item.status === 'completed' || item.status === 'expired'
 
+/** A run's page: by its test once that holds results, else by the run's own id, whose page says how far it got or why it failed. */
+export const runPageHref = (item: Pick<RunIndexItem, 'status' | 'testId' | 'runId'>): string => labHref.run(opens(item) ? item.testId : item.runId ?? item.testId)
+
 /** The backend's closed reasons for a missing number, in 1 to 3 words, with one line of detail. */
 const REASONS: Readonly<Record<string, readonly [string, string]>> = {
   testIsASet: ['Per variant', 'A set has one result per variant. Open it to read them.'],
-  notCompleted: ['Not finished', 'The run has not finished.'],
+  notCompleted: ['Not finished', 'This run has no complete result.'],
   durableRecordMissing: ['Not recorded', 'This run’s durable record has no figure for it.'],
   notRecorded: ['Not recorded', 'This figure was not recorded for the run.'],
   noPositionsSimulated: ['No positions', 'The run simulated no positions.'],
@@ -227,6 +231,17 @@ export function missingReason(code: string | undefined): Readonly<{ word: string
   const known = REASONS[key]
   return known ? { word: known[0], detail: known[1] } : { word: 'Not calculated', detail: null }
 }
+
+type Failure = Pick<RunIndexItem, 'status'> & Partial<Pick<RunIndexItem, 'failureCode' | 'failureReason' | 'unavailable'>>
+
+/** A failed run in the place of its number: that it failed, and why. Null for any other run. */
+export function failedRun(item: Failure): Readonly<{ word: string; detail: string }> | null {
+  const why = item.status === 'failed' ? failedWhy({ code: item.failureCode, reason: item.failureReason, unavailable: item.unavailable?.failureReason }) : null
+  return why ? { word: STATUS_WORD.failed, detail: why } : null
+}
+
+/** Why a run of the index has no number: a failed run says why it failed, whatever the number's own reason (a failed set has no variants to open). */
+export const runMissing = (item: Failure, reason: string | undefined): ReturnType<typeof missingReason> => failedRun(item) ?? missingReason(reason)
 
 /** Status words for a run that has not completed. */
 export const STATUS_WORD: Readonly<Record<RunIndexItem['status'], string>> = {

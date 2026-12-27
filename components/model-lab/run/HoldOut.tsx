@@ -3,7 +3,7 @@ import Fold from '../results/Fold'
 import MissingValue from '@/components/ui/MissingValue'
 import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, hurdleText, onScale, valueText } from '@/lib/model-lab/checks'
 import type { CheckFamily, HoldOut as HoldOutView, HoldOutOpening } from '@/lib/model-lab/contract'
-import { holdOutNone, holdOutPhase, openings, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
+import { NO_HOLDOUT_NUMBERS, holdOutNone, holdOutPhase, noNumbersWhy, openings, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
 import { formatDayRange, formatFullDay, formatFullMoment } from '@/lib/format-date'
 import { StateMark } from './Checks'
 import OpenHoldOut from './OpenHoldOut'
@@ -177,18 +177,23 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
   const opened = openings(h)
   const ownOpening = h.opened?.testId === runId
   const periods = periodsView(h.results)
+  const noNumbers = noNumbersWhy(h, variantId)
+  // A variant without numbers can never be opened: with no opening of these dates, there is no record to show.
+  const logged = (phase === 'sealed' || phase === 'opened') && (!noNumbers || opened.length > 0)
   return (
     <div className="min-w-0 space-y-3" data-part="Hold-out" data-holdout={phase}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h3 className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm font-medium text-content-primary">
           Hold-out
           <span className="text-caption font-normal">
-            <Status h={h} />
+            {noNumbers ? <MissingValue variant="label" reason={NO_HOLDOUT_NUMBERS.title} subject="Hold-out" /> : <Status h={h} />}
           </span>
         </h3>
-        {phase === 'sealed' && kept && canOpen ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
+        {!noNumbers && phase === 'sealed' && kept && canOpen ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
+        {/* Where the button was, for a variant that has no numbers to open: why, and what that leaves standing. */}
+        {noNumbers ? <p className="basis-full text-caption text-content-secondary" data-holdout-no-numbers="">{[noNumbers, NO_HOLDOUT_NUMBERS.main, NO_HOLDOUT_NUMBERS.price].join(' ')}</p> : null}
       </div>
-      {phase === 'sealed' && !kept && canOpen ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
+      {!noNumbers && phase === 'sealed' && !kept && canOpen ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
       {bar ? <Bar bar={bar} opened={opened} /> : phase === 'sealed' || phase === 'opened' ? (
         <p className="font-mono text-[12px] text-content-muted">{h.from && h.to ? formatDayRange(h.from, h.to) : null}</p>
       ) : null}
@@ -196,7 +201,7 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
         const parts = (
           <>
           {h.seenBefore ? <SeenBefore /> : null}
-          {phase === 'sealed' || phase === 'opened' ? <Log h={h} runId={runId} /> : null}
+          {logged ? <Log h={h} runId={runId} /> : null}
           {phase === 'opened' && !ownOpening ? <p className="text-caption text-content-muted" data-holdout-other-run="">{h.opened?.testId === null ? 'Opened from a run you have since deleted.' : 'Opened from another run of the same stocks and rule.'}</p> : null}
           {phase === 'opened' && ownOpening && claim ? <JudgedTwice claim={claim} h={h} /> : null}
           {phase === 'opened' && ownOpening && h.results ? (
@@ -229,8 +234,8 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
         )
         if (!foldRecord || !(phase === 'sealed' || phase === 'opened')) return parts
         // On the run report the record under the bar is one line that opens: the block keeps the board's height (FV-35).
-        const words = [h.seenBefore ? 'Seen before' : null, 'Openings', phase === 'opened' && ownOpening && claim ? 'Claims on the hold-out' : null].filter(Boolean).join(' · ')
-        return <Fold summary={words} from="never"><div className="space-y-3">{parts}</div></Fold>
+        const words = [h.seenBefore ? 'Seen before' : null, logged ? 'Openings' : null, phase === 'opened' && ownOpening && claim ? 'Claims on the hold-out' : null].filter(Boolean).join(' · ')
+        return words ? <Fold summary={words} from="never"><div className="space-y-3">{parts}</div></Fold> : null
       })()}
     </div>
   )

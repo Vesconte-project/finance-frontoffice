@@ -72,5 +72,9 @@ level; fading is a trigger; scouting is a run kind, not a check.
   were scored and why the others were left out ("Hold-out periods").
 - An opening with no sealed numbers to show is refused before anything is revealed, and
   the hold-out stays sealed.
+- A variant whose hold-out has no numbers reads "No hold-out numbers" and why, in the place
+  of "Open hold-out"; its main results stand, and the hold-out was still charged. It draws no
+  record of openings while there is none, because it can never be opened. The other variants
+  of a set keep theirs.
 - With no hold-out kept, the dashed mark says why (not built, not asked for, too short);
   it never reads as a pass.

@@ -25,7 +25,6 @@ import { KeptRing } from '../../results/marks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { baseRateView, periodsView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
-import { variantFailedWhy } from '@/lib/model-lab/test-periods'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
@@ -288,6 +287,7 @@ export default function RunReport(props: Props) {
         judgedOn={P.judgedOn}
         holdOut={r.holdOut}
         holdOutServed={props.holdOut ? P.holdOut : null}
+        variantId={v.id}
         href={dest}
         lockedWords={{ families: familiesBlock?.state === 'locked' ? familiesBlock.reason : null, luck: chanceBlock?.state === 'locked' ? chanceBlock.reason : null, guards: guardsBlock?.state === 'locked' ? guardsBlock.reason : null }}
       />
@@ -392,12 +392,10 @@ export default function RunReport(props: Props) {
     ...(tail ? [{ key: 'tail', label: 'Last sessions', value: tail.value, below: <p className="text-right text-caption text-content-secondary" data-unscored-tail="">{tail.why}</p> }] : []),
     costRow,
   ]
-  // Named only when a training stopped and the backend says why (ENG-1570); otherwise the count alone.
-  const failedTraining = r.failedVariants?.some(variantFailedWhy) ? r.failedVariants : null
   const setRows: PanelRow[] = [
     ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{dim.labels.join(' · ')}</span> })),
     ...sharedRows.filter((row) => !r.dimensions.some((dim) => dim.id === row.key)),
-    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: failedTraining ? <FailedVariants variants={failedTraining} /> : undefined },
+    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: r.failedVariants?.length ? <FailedVariants variants={r.failedVariants} /> : undefined },
     costRow,
   ]
   const panelActions = (setPage: boolean) => (
