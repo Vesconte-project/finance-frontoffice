@@ -379,12 +379,19 @@ test('a commodity has its price, its change by period, its months of delivery an
   const oil = studyOf('commodity:qa-oil', 'commodity'), { view } = oil.chapter, ranges = view.ranges.map((range) => (range.key === '1W' ? { ...range, late: 'since Dec 9, 2026' } : range))
   const since = await periods('qa-oil', { study: () => onward({ state: 'ready', data: { ...oil, chapter: { ...oil.chapter, view: { ...view, ranges } } } }) })
   assert.match(since, /1 week since Dec 9, 2026 .*1 month/)
-  const gas = studyOf('commodity:qa-gas', 'commodity'), both = gas.chapter.view.ranges.map((range) => (range.key === '1W' ? { ...range, late: 'since Dec 9, 2026' } : range))
-  assert.match(await periods('qa-gas', { study: () => onward({ state: 'ready', data: { ...gas, chapter: { ...gas.chapter, view: { ...gas.chapter.view, ranges: both } } } }) }), /1 week since Dec 9, 2026, between two contracts/)
-  assert.match(await periods('qa-gold'), /No change since the day before: which contract that price was of is not known\./)
-  assert.match(await periods('qa-partial', { deliveries: FAILED, positions: FAILED }), /No change since the day before: this contract had no price that day\./)
+  const sea = studyOf('commodity:qa-oil', 'commodity', 'line=front_brent'), both = sea.chapter.view.ranges.map((range) => (range.key === '1W' ? { ...range, late: 'since Dec 9, 2026' } : range))
+  assert.match(await periods('qa-oil', { study: () => onward({ state: 'ready', data: { ...sea, chapter: { ...sea.chapter, view: { ...sea.chapter.view, ranges: both } } } }) }), /1 week since Dec 9, 2026, between two contracts/)
+  // A week and a month of one contract, or why there is none: each reason is said once, with all that it is of.
+  assert.match(await periods('qa-gold'), /1 week Contract not known 1 month Contract not known 6 months \+.* Changes over more than a month include the step in price when the front contract changes month, and nobody earns that step\. No change since the day before, over 1 week or over 1 month: which contract that price was of is not known\. $/)
+  assert.match(await periods('qa-partial', { deliveries: FAILED, positions: FAILED }), /1 week No price that day 1 month No price that day .*No change since the day before, over 1 week or over 1 month: this contract had no price that day\./)
   assert.doesNotMatch(await periods('qa-corn'), /No change since|between two contracts/)
-  assert.match(await periods('qa-gas'), /1 week between two contracts/)
+  assert.match(await periods('qa-gas'), /1 week \+3\.6% 1 month \+0\.6% 6 months between two contracts .*nobody earns that step\. $/)
+  assert.doesNotMatch(await periods('qa-gas'), /These changes|No change/)
+  const withRanges = (id, change) => { const body = sent(`${id}/study`, 'currency=USD'); change(body); return { study: ({ line }) => onward({ state: 'ready', data: line === 'monthly' ? studyOf(id, 'commodity', 'line=monthly') : read.readMarketStudy(body, id, { kind: 'commodity', money: 'USD' }) }) } }
+  // With no change over more than a month there is no step to speak of, and a reason of its own is said on its own.
+  assert.doesNotMatch(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges = a.ranges.slice(0, 2) })), /nobody earns|No change/)
+  assert.match(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges[1] = { ...a.ranges[1], changes: [], noChange: 'no_price_before' } })), /1 month No price that day .*nobody earns that step\. No change over 1 month: this contract had no price that day\. $/)
+  assert.match(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges[1].changes = [] })), /1 month Price below zero .*nobody earns that step\. $/)
   assert.match(textOf((await draw('commodity', 'qa-gold')).html), /Daily move: which contract each day was of is not known/)
   assert.doesNotMatch(textOf((await draw('commodity', 'qa-gas')).html), /which contract/)
   assert.doesNotMatch(text.slice(0, text.indexOf('Qa oil and other assets')), /\breturns?\b/i)
@@ -461,6 +468,29 @@ test('the price after inflation is one press away, beside the price as traded, i
   assert.equal(real.slice(real.indexOf('data-chapter-aside')), traded.slice(traded.indexOf('data-chapter-aside')))
   // In another money the average of a month stays in its own.
   assert.match(textOf(await priceOf('qa-oil', 'real', { at: 'currency=EUR' })), /in Oct 2026 US\$ a barrel/)
+})
+
+test('a week of a commodity names its contract beside the change, or why there is none, and marks where the line goes to another', () => {
+  const Hero = load('components/instruments/InstrumentHero.tsx').default
+  const drawn = (slug, range) => { const { view, context } = studyOf(`commodity:${slug}`, 'commodity').chapter; return renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view, context, defaultRange: range })) }
+  const pins = (html) => (html.match(/class="InstrumentHero\.pin"/g) ?? []).length
+  assert.match(textOf(drawn('qa-gas', '1W')), /^ Price \+3\.6% in 1 week, Feb 2027 contract, in US dollars a million Btu /)
+  assert.match(textOf(drawn('qa-gas', '6M')), /in 6 months, between two contracts, front contract, in US dollars a million Btu /)
+  assert.match(textOf(drawn('qa-gold', '1M')), /^ Price \$[\d,.]+ Dec 24, 2026, front contract, in US dollars a troy ounce\. No change over 1 month: which contract that price was of is not known /)
+  assert.deepEqual(['1W', '1M', '6M', '1Y', '5Y', 'All'].map((range) => pins(drawn('qa-gas', range))), [1, 2, 7, 12, 0, 0])
+  // Each is read, and touches the line, at the price of its own day.
+  const year = drawn('qa-gas', '1Y'), touches = [...year.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="3" class="InstrumentHero\.touch"/g)]
+  assert.equal(touches.length, 12)
+  for (const [, x, y] of touches) assert.ok(year.includes(`${Number(x).toFixed(1)} ${Number(y).toFixed(1)}`), x)
+  assert.match(textOf(drawn('qa-gas', '1M')), /Contract changes 1W 1M 6M/)
+  assert.match(textOf(drawn('qa-gas', '1Y')), /Contract changes, known since Jan 15, 2026 1W 1M 6M/)
+  assert.doesNotMatch(textOf(drawn('qa-gas', '5Y')), /Contract changes|Events/)
+  // The line keeps its height where nothing is marked.
+  const top = (html) => /<svg.*?<path d="M[\d.]+ ([\d.]+)/.exec(html)[1]
+  assert.equal(top(drawn('qa-gas', '5Y')), top(renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view: (({ ranges, ...view }) => ({ ...view, ranges: ranges.map(({ marks, ...range }) => range) }))(studyOf('commodity:qa-gas', 'commodity').chapter.view), defaultRange: '5Y' }))))
+  // What happened to the whole subject stays named as it was.
+  const { view } = studyOf('commodity:qa-oil', 'commodity').chapter
+  assert.match(textOf(renderToStaticMarkup(React.createElement(Hero, { label: 'Price', view: { ...view, marks: [{ key: 'a', date: '2026-12-22', label: 'Meeting' }] }, defaultRange: '1W' }))), / Events 1W/)
 })
 
 test('without the line the page is as it was: nothing more is offered, and the falls are listed', async () => {

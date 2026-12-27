@@ -105,6 +105,12 @@ test('each of two lines has its own, and a gap beside one is still a gap', () =>
   assert.deepEqual(spans(runsOf(other.drawn, gapsOf(gaps, 'other'), other.recounts)), [['2025-01', '2025-08'], ['2025-09', '2025-12']])
 })
 
+test('a marked day stays in a line that is evened, with its own value', () => {
+  const day = (index: number) => index * 7 * 86_400_000, weeks = Array.from({ length: 40 }, (_, index) => ({ time: day(index), date: '2026-01-01', value: index % 2 })), late = [1, 2, 3].map((after) => ({ time: day(30) + after * 86_400_000, date: '2026-01-01', value: 0.5 }))
+  const points = [...weeks, ...late].sort((a, b) => a.time - b.time), daily = evened(points), marked = evened(points, [], [late[1].time])
+  assert.deepEqual([daily.includes(late[1]), marked.includes(late[1]), marked.includes(late[0]), daily.length], [false, true, false, 40])
+})
+
 test('days as close as a line can show are evened within one way of counting, never over two', () => {
   const start = Date.UTC(2000, 0, 3), points = Array.from({ length: 9000 }, (_, at) => ({ date: new Date(start + at * 86_400_000).toISOString().slice(0, 10), value: at < 4500 ? 1 : 9 })), { drawn, recounts } = line(points, [points[4500].date])
   assert.deepEqual([...new Set(evened(drawn, recounts).map(({ value }) => value))], [1, 9])

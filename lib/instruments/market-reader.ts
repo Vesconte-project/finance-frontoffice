@@ -6,13 +6,13 @@ import { ready } from './answer'
 import { apart, breaksOf, count, day, each, flag, headOf, holesOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
-import { BETWEEN, DIVIDENDS, gradeOf, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
+import { BETWEEN, DIVIDENDS, gradeOf, noChangeWords, SPAN, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type NoChange, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { RECOUNTED_ALONE } from './recounted'
 import { returnPartsIn } from './return-parts-reader'
-import type { StudyMeasure, StudyView } from './study'
+import type { StudyMeasure, StudyRange, StudyView } from './study'
 import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
-import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
+import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesMark, SeriesPoint } from './view'
 
 /**
  * The one file that knows how the backend speaks of indexes, coins, commodities and company credit: `/study` for one of them, `/values`
@@ -84,7 +84,7 @@ const partsIn = (kind: MarketKind, raw: Raw) => (kind === 'index' ? returnPartsI
 export function readMarketStudy(payload: unknown, id: string, { kind, money }: MarketIn): MarketStudy | null {
   const { raw, name } = headOf(payload, id, kind), goods = kind === 'commodity', line = INSTRUMENT_KINDS[kind].label, missing = missingIn(raw)
   const lines = (maybe(each((item, where): MarketLine => { const one = object(item, where); return { key: words(one.key, `${where}.key`), basis: one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`), title: maybe(words)(one.title, `${where}.title`) } }))(raw.lines, 'lines') ?? [])
-  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], chapter: null, levels: null, byMonth: ready(null), parts: partsIn(kind, raw), sources: [] }
+  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], noChanges: {}, ofOne: false, chapter: null, levels: null, byMonth: ready(null), parts: partsIn(kind, raw), sources: [] }
   if (goods) return readCommodity(raw, { name, lines, money })
   const basis = maybe(basisIn)(raw.basis, 'basis'), shares = basis !== null, coin = kind === 'crypto', months = maybe(oneOf('month'))(raw.every, 'every') === 'month', sent = object(raw.unit, 'unit')
   if (shares && kind !== 'index') refuse('basis')
@@ -98,13 +98,48 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
   })
   const bins = maybe(binsOf(drawn[0].date))(raw.levels, 'levels')
   return {
-    name, line, missing, money: coin ? money : null, shares, basis, title: null, lines, change, noChange: null, across: [],
+    name, line, missing, money: coin ? money : null, shares, basis, title: null, lines, change, noChange: null, across: [], noChanges: {}, ofOne: false,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
     chapter: { view, ...(coin ? { counted: `In ${moneyWords(money)}` } : {}), ...(shares || coin ? { context: counted } : kind === 'credit' ? { over: 'over US government bonds' } : { over: 'expected swings in share prices' }) },
     levels: bins && { value, date: now, unit, rows: outlinesOf(bins, value), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
     byMonth: ready(null), parts: partsIn(kind, raw), sources: sourcesIn(raw.sources, FIGURES),
   }
 }
+
+const noChangeIn = maybe(oneOf<NoChange>('contract_unknown', 'no_price_before'))
+/** The month of the contract that a change is of. The average of a month is of none. */
+function deliveryIn(change: Raw, where: string, months: boolean): string | null {
+  const delivery = maybe(words)(change.delivery, `${where}.delivery`)
+  return delivery && (months || !MONTH.test(delivery)) ? refuse(`${where}.delivery`) : delivery
+}
+/** What each period says of its contracts. Over up to a month the change is of the one now in front, which is named, or there is none and it says why; over more it is of the line. */
+const contractsIn = (months: boolean) => each((item, where) => {
+  const range = object(item, where), changes = each(object)(range.changes, `${where}.changes`), noChange = noChangeIn(range.noChange, `${where}.noChange`), at = `${where}.changes`
+  const delivery = changes.length ? deliveryIn(changes[0], at, months) : null, across = changes.some((one) => maybe(flag)(one.acrossContracts, `${at}.acrossContracts`) === true)
+  if (noChange && changes.length) refuse(`${where}.noChange`)
+  if (delivery && across) refuse(`${at}.acrossContracts`)
+  return { key: words(range.key, `${where}.key`), delivery, noChange, across }
+})
+
+const DAY = 86_400_000
+/** Whether the exchanges could trade on a day between two. */
+const daysBetween = (from: InstrumentDate, to: InstrumentDate) => { for (let at = Date.parse(from) + DAY; at < Date.parse(to); at += DAY) if (new Date(at).getUTCDay() % 6) return true; return false }
+/** The days on which the line goes to another contract, and since when they are known: all days of the line, which one of months has none of. The first day that is known of the new one is marked. */
+function turnsIn(value: unknown, line: readonly SeriesPoint[]): { since: InstrumentDate; marks: readonly SeriesMark[] } | null {
+  const where = 'frontContracts', raw = maybe(object)(value, where), drawn = new Set(line.map(({ date }) => date))
+  if (!raw) return null
+  const known = (one: unknown, at: string) => { const date = day(one, at); return drawn.has(date) ? date : refuse(at) }, since = known(raw.since, `${where}.since`)
+  let last = since
+  const marks = each((item, at): SeriesMark => {
+    const one = object(item, at), from = known(one.from, `${at}.from`), to = known(one.to, `${at}.to`), after = words(one.after, `${at}.after`)
+    if (from < last || to <= from || !MONTH.test(after)) refuse(at)
+    last = to
+    return { key: to, date: to, label: `Contract changes${daysBetween(from, to) ? ` after ${formatInstrumentDate(from)}` : ''}: ${formatInstrumentDate(after)}` }
+  })(raw.changes, `${where}.changes`)
+  return { since, marks }
+}
+/** So far back the changes of contract can be told apart: there is one a month at most. Over five years they would be a row of dots. */
+const MARKED_DAYS = 370
 
 /**
  * The price of a commodity: of its front contract, or the average of each month, which stays in its own money. The line runs from one
@@ -118,22 +153,29 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   oneOf(months ? 'monthly' : 'front')(said.says, 'value.says')
   if (months !== (basis === 'average of the month') || lines.find(({ key }) => key === line)?.basis !== basis) refuse('basis')
   if (!months && currency !== money) refuse('unit.currency')
-  const { now, value, view, change } = chapterOf(raw, {
+  const { now, value, line: drawn, view, change } = chapterOf(raw, {
     kind: 'commodity', naming: publishers(raw.sources), writes: unit, months, label: 'Price', wordsOf: wordsOf(`${months ? basis : 'across front contracts'}, ${counted}`),
     basis: (one, where) => (priceOf(one.basis, `${where}.basis`) === basis ? basis : refuse(`${where}.basis`)),
   })
-  const delivery = raw.change === null ? null : maybe(words)(object(raw.change, 'change').delivery, 'change.delivery')
-  if (delivery && (months || !MONTH.test(delivery))) refuse('change.delivery')
-  const noChange = maybe(oneOf('contract_unknown', 'no_price_before'))(raw.noChange, 'noChange')
+  const delivery = raw.change === null ? null : deliveryIn(object(raw.change, 'change'), 'change', months), noChange = noChangeIn(raw.noChange, 'noChange')
   if (noChange && change) refuse('noChange')
-  const across = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), crosses: each((one, at) => maybe(flag)(object(one, at).acrossContracts, `${at}.acrossContracts`) === true)(range.changes, `${where}.changes`).some(Boolean) } })(raw.ranges, 'ranges').flatMap(({ key, crosses }) => (crosses ? [key] : []))
+  const periods = contractsIn(months)(raw.ranges, 'ranges'), across = periods.flatMap(({ key, across }) => (across ? [key] : [])), turns = turnsIn(raw.frontContracts, drawn), named = (month: string) => `${formatInstrumentDate(month)} contract` as const
+  const ranges = view.ranges.map((range, index): StudyRange => {
+    const { key, delivery: of, noChange: why, across: crosses } = periods[index], marks = turns && Date.parse(now) - Date.parse(range.from) <= MARKED_DAYS * DAY ? turns.marks.filter(({ date }) => date > range.from) : []
+    return {
+      ...range, ...(crosses ? { changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : {}),
+      ...(of ? { context: `${named(of)}, ${counted}` } : why ? { context: `${basis}, ${counted}. ${noChangeWords([range.late ?? `over ${SPAN[key]}`], why)}` } : {}),
+      ...(turns && marks.length ? { marks: { label: `Contract changes${range.from < turns.since ? `, known since ${formatInstrumentDate(turns.since)}` : ''}`, marks } } : {}),
+    }
+  })
   const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')
   return {
     name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null, parts: ready(null),
     byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, own: view, priced: counted, below, traded: new Set(view.ranges.flatMap(({ key, changes }) => (changes.length ? [key] : []))) })) : ready(null),
-    change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
+    change: months ? change : change && delivery ? { ...change, basis: named(delivery) } : null,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,
-    chapter: { view: { ...view, ranges: view.ranges.map((range) => (across.includes(range.key) ? { ...range, changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : range)) }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
+    noChanges: Object.fromEntries(periods.flatMap(({ key, noChange: why }) => (why ? [[key, why]] : []))), ofOne: periods.some(({ delivery: of, noChange: why }) => of !== null || why !== null),
+    chapter: { view: { ...view, ranges }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
   }
 }
 

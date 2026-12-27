@@ -32,12 +32,20 @@ export type StudyMeasure = {
   place?: { low: number; high: number; usual?: readonly [low: number, high: number] }
 }
 
+/** A range of the first chapter. */
+export type StudyRange = SeriesRange & {
+  /** What its figure counts, where that is not what those of the others do: "Feb 2027 contract, in US dollars a barrel". */
+  context?: string
+  /** What happened in it, in the place of the marks of the view, and what they are: "Contract changes". Of a range where they can be told apart. */
+  marks?: { label: string; marks: readonly SeriesMark[] }
+}
+
 export type StudyView = {
   /** One to three lines on one scale. The first is the subject. */
   series: readonly InstrumentSeries[]
   unit: InstrumentUnit
   /** Shortest first. */
-  ranges: readonly SeriesRange[]
+  ranges: readonly StudyRange[]
   /** Dates without a value: the line stops there and the reading says why. One can come after the last value. */
   gaps?: readonly SeriesGap[]
   /** What happened, read with its day. */

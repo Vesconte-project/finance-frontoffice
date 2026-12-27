@@ -82,7 +82,7 @@ test('a change that can run from one contract to the next is not said in the ban
   await open(page, '/commodities/qa-gold')
   await expect(value(page)).toContainText('$')
   await expect(band(page)).not.toContainText(/since|%/)
-  await expect(chapter(page, 'returns').getByText(/No change since the day before: which contract that price was of is not known/)).toBeVisible()
+  await expect(chapter(page, 'returns').getByText(/No change since the day before, over 1 week or over 1 month: which contract that price was of is not known/)).toBeVisible()
   await expect(chapter(page, 'returns').getByText(/when the front contract changes month, and nobody earns that step/)).toBeVisible()
   await open(page, '/commodities/qa-corn?currency=ZZZ')
   await expect(value(page)).toContainText('¢')
@@ -166,6 +166,49 @@ for (const colorScheme of ['light', 'dark'] as const) test(`the price after infl
   expect(seen.filter((one) => !/500/.test(one))).toEqual([])
 })
 
+for (const colorScheme of ['light', 'dark'] as const) test(`a week and a month are of the contract in front, and the days on which the line goes to another are marked, ${colorScheme}`, async ({ page }) => {
+  test.setTimeout(90_000)
+  const seen = troubles(page), price = chapter(page, 'study'), plot = price.getByRole('slider', { name: 'Price', exact: true }), range = (key: string) => price.getByRole('radio', { name: key, exact: true })
+  const periods = chapter(page, 'returns')
+  await page.emulateMedia({ colorScheme })
+  await open(page, '/commodities/qa-gas')
+  // Over five years there would be one mark beside the other.
+  await expect(range('5Y')).toBeChecked()
+  await expect(price.getByText(/Contract changes/)).toHaveCount(0)
+  await expect(periods.getByText(/^Changes over more than a month include the step in price .* and nobody earns that step\.$/)).toBeVisible()
+  await range('1W').click()
+  await expect(price).toContainText(/in 1 week, Feb 2027 contract, in US dollars a million Btu/)
+  await expect(price.getByText('Contract changes', { exact: true })).toBeVisible()
+  await range('1M').click()
+  await plot.focus()
+  await page.keyboard.press('End')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Dec 24, 2026: .*\. Contract changes: Feb 2027$/)
+  await range('1Y').click()
+  await expect(price.getByText('Contract changes, known since Jan 15, 2026')).toBeVisible()
+  await expect(price).toContainText(/in 1 year, front contract, in US dollars a million Btu/)
+  for (const width of [1440, 1024, 768, 480, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.waitForTimeout(150)
+    for (const key of ['1Y', '1W']) {
+      await range(key).click()
+      expect(await overflow(page), `${key}, ${width} wide`).toBeLessThanOrEqual(0)
+      await expect(price.getByText(/^Contract changes/)).toBeVisible()
+    }
+  }
+  await open(page, '/commodities/qa-gold')
+  await range('1W').click()
+  await expect(price).toContainText(/Dec 24, 2026, front contract, in US dollars a troy ounce\. No change over 1 week: which contract that price was of is not known/)
+  await expect(periods.getByText('Contract not known')).toHaveCount(2)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  // One whose backend measures every period on the line stays as it was.
+  await open(page, '/commodities/qa-oil')
+  await range('1W').click()
+  await expect(price).toContainText(/in 1 week, front contract, in US dollars a barrel/)
+  await expect(price.getByText(/Contract changes/)).toHaveCount(0)
+  await expect(periods.getByText(/^These changes include the step in price/)).toBeVisible()
+  expect(seen).toEqual([])
+})
+
 for (const width of [1440, 768, 360]) test(`the price by month that comes late holds back its own blocks only, and moves nothing, ${width} wide`, async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width, height: 900 })
@@ -195,19 +238,21 @@ for (const width of [1440, 390, 360]) test(`a price that comes late holds back n
     new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
   })
   const periods = chapter(page, 'returns'), positions = chapter(page, 'positions')
-  // Read from the top, and from the block whose place the price fills.
-  for (const id of [null, 'returns']) {
-    await page.goto('/commodities/qa-tardy', { waitUntil: 'commit' })
+  // Read from the top, and from the block whose place the price fills: that of a line, and that of one contract over a week and a month.
+  for (const [id, slug] of [[null, 'qa-tardy'], ['returns', 'qa-tardy'], ['returns', 'qa-tardy-gas']] as const) {
+    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
     await expect(positions.getByText(/Long gains when the price rises/).first()).toBeVisible()
     await expect(chapter(page, 'deliveries').getByText(/Paid on one day/)).toBeVisible()
     // They are read while the price is still on its way.
     await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toHaveCount(0)
     await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
     if (id) await periods.evaluate((block) => block.scrollIntoView())
+    const tall = (await periods.boundingBox())!.height
     await expect(page.locator('main').getByText('1 week', { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 15_000 })
     await streamed(page)
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), id ?? 'from the top').toBeLessThan(0.05)
+    if (slug === 'qa-tardy-gas') expect(Math.abs((await periods.boundingBox())!.height - tall)).toBeLessThan(2)
   }
 })
 

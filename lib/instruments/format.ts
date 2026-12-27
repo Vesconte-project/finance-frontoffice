@@ -122,7 +122,7 @@ export function formatInstrumentDate(date: InstrumentDate): string {
 }
 
 /** "Slope, Inflation and Policy rate". */
-export const listed = (names: readonly string[]): string => names.join(', ').replace(/, ([^,]+)$/, ' and $1')
+export const listed = (names: readonly string[], last: 'and' | 'or' = 'and'): string => names.join(', ').replace(/, ([^,]+)$/, ` ${last} $1`)
 
 /** The direction a change is coloured by, from the text the reader sees: nothing for a neutral one, or for one written as zero. */
 export function changeTone(written: string, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {

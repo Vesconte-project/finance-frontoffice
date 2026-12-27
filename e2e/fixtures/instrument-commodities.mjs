@@ -10,8 +10,8 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  *
  * - `commodity:qa-oil`   two grades, each by its front contract and by month; a price below zero on one day of 2020; two months of delivery without a price, one contract that ended and prices of a year ago
  * - `commodity:qa-corn`  quoted in cents; its contracts are too new to have a year ago
- * - `commodity:qa-gold`  its contracts are followed, and not read yet
- * - `commodity:qa-gas`   its second grade is quoted in euros: without a money asked for, it comes in its own
+ * - `commodity:qa-gold`  its contracts are followed, and not read yet: a week and a month have no change, as the day before
+ * - `commodity:qa-gas`   a week and a month are of the contract in front, and the days are named on which the line went to another one. Its second grade, as the oil and the corn, is on a backend that measures both on the line. It is quoted in euros: without a money asked for, it comes in its own
  * - `commodity:qa-cacao` only the average of each month too, and yet it has futures somebody reports on
  * - `commodity:qa-coal`  only the average of each month: no futures and no positions
  * By month, the falls and what is left after inflation: the oil and the gas have both, and the line of it. The corn is on a backend that does not send the line. The gold is on a backend that does not know them, the cacao
@@ -21,7 +21,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
  * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
  * - `qa-recounted`       the oil, with the prices that its inflation is measured by counted in another way since Jan 2008
- * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once
+ * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
  */
@@ -48,7 +48,7 @@ const COMMODITIES = {
     front: line('Qa metal (QAX), front futures contract, daily close', per('troy ounce'), 280, '2000-08-30', 4), monthly: line('Qa metal, average of the month', per('troy ounce'), 280, '1960-01-01', 4),
   } }])),
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-recounted': 'Qa recounted ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -111,7 +111,7 @@ const recounted = (after, breaks) => ({
   ...after, since: null, falls: null, breaks, series: after.series.map((one) => ({ ...one, breaks })),
   ranges: after.ranges.map((range) => ({ ...range, changes: range.changes.filter(({ from }) => !breaks.some((date) => date > from)) })),
 })
-const thinned = (points) => points.filter(({ date }, index) => date >= '2026-11-15' || date === NEGATIVE || index === 0 || index === points.length - 1 || new Date(date).getUTCDay() === 3)
+const thinned = (points, named) => points.filter(({ date }, index) => named.includes(date) || date >= '2026-11-15' || date === NEGATIVE || index === 0 || index === points.length - 1 || new Date(date).getUTCDay() === 3)
 const YAHOO = 'Source: Yahoo Finance.', PINK = 'Source: The World Bank: Commodity Price Data (The Pink Sheet).'
 const credit = (key, figures, ours) => ({ provider: monthlyLine(key) ? 'world_bank_prices' : 'yfinance', attribution: monthlyLine(key) ? PINK : YAHOO, figures, ...(ours.length ? { ours } : {}) })
 /** No percent from or to a price of zero or less. */
@@ -122,27 +122,38 @@ const unitIn = (key, unit, money) => (monthlyLine(key) || money === unit.currenc
 /**
  * By grade: the month of the contract in front, whose own change since the day before is sent, or why there is none; whether the price of
  * a week ago was of another contract, where that is known; and of how many of the 64 daily moves the contract is not known.
+ * `short`: the backend measures a week and a month on that contract, so many points from the change of the line, or says why it cannot.
  */
 const IN_FRONT = {
   'commodity:qa-oil': { front: { delivery: '2027-02', unknown: 61 }, front_brent: { delivery: '2027-03', across: true, unknown: 46 } },
-  'commodity:qa-gas': { front: { delivery: '2027-02', across: true, unknown: 44 }, front_europe: { delivery: '2027-01', across: false, unknown: 45 } },
+  'commodity:qa-gas': { front: { delivery: '2027-02', short: 4.5, unknown: 44 }, front_europe: { delivery: '2027-01', across: false, unknown: 45 } },
   'commodity:qa-corn': { front: { delivery: '2027-03', across: false, unknown: 0 } },
-  'commodity:qa-gold': { front: { noChange: 'contract_unknown', unknown: 64 } },
-  'commodity:qa-partial': { front: { noChange: 'no_price_before', unknown: 64 } },
+  'commodity:qa-gold': { front: { noChange: 'contract_unknown', short: 'contract_unknown', unknown: 64 } },
+  'commodity:qa-partial': { front: { noChange: 'no_price_before', short: 'no_price_before', unknown: 64 } },
 }
+/** The days on which the line of the gas went to another contract, one a month since the first that is known: the last day of one, the first of the next. In August the days between are not known. */
+const TURNS = [['2026-01-28', '2026-01-29'], ['2026-02-25', '2026-02-26'], ['2026-03-27', '2026-03-30'], ['2026-04-28', '2026-04-29'], ['2026-05-27', '2026-05-28'], ['2026-06-26', '2026-06-29'], ['2026-07-29', '2026-07-30'], ['2026-08-24', '2026-08-28'], ['2026-09-28', '2026-09-29'], ['2026-10-28', '2026-10-29'], ['2026-11-25', '2026-11-27'], ['2026-12-23', '2026-12-24']]
+const monthOn = (date, months) => monthsBack(`${date.slice(0, 7)}-01`, -months).slice(0, 7)
+const FRONT_CONTRACTS = { 'commodity:qa-gas front': { since: '2026-01-15', changes: TURNS.map(([from, to]) => ({ from, to, before: monthOn(to, 1), after: monthOn(to, 2) })) } }
 
 function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
   const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), unit = unitIn(key, own, money)
-  const { delivery, noChange, across, unknown } = (monthly ? null : IN_FRONT[id]?.[key] ?? IN_FRONT['commodity:qa-corn'].front) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
+  const fronts = FRONT_CONTRACTS[`${id} ${key}`], { delivery, noChange, across, short, unknown } = (monthly ? null : IN_FRONT[id]?.[key] ?? IN_FRONT['commodity:qa-corn'].front) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
+  /** The change over a period: up to a month of the contract in front, where the backend measures it on that. */
+  const over = (range, from) => {
+    const made = change(key, from, end), brief = short !== undefined && ['1W', '1M'].includes(range)
+    if (brief && typeof short === 'string') return { changes: [], noChange: short }
+    return { changes: made ? [{ ...made, series: id, ...(brief ? { value: round(made.value + short, 4), delivery, acrossContracts: false } : range === '1W' && across !== undefined ? { acrossContracts: across } : fronts && from.date >= fronts.since ? { acrossContracts: true } : {}) }] : [] }
+  }
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
-  const more = monthly && id !== 'commodity:qa-gold' ? inflated(id, key, all) : {}, weekly = monthly ? drawnAs(all, [...ranges.map(([, from]) => from.date), ...(more.falls ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]) : thinned(all), kept = new Set(weekly.map(({ date }) => date))
+  const more = monthly && id !== 'commodity:qa-gold' ? inflated(id, key, all) : {}, weekly = monthly ? drawnAs(all, [...ranges.map(([, from]) => from.date), ...(more.falls ?? []).flatMap(({ from, low, recovered }) => [from, low, recovered])]) : thinned(all, fronts ? [fronts.since, ...fronts.changes.flatMap(({ from, to }) => [from, to])] : []), kept = new Set(weekly.map(({ date }) => date))
   const every = monthly ? { every: 'month' } : {}, usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(1.4 + 0.5 * Math.sin(index / 23 + seed), 3) }))
   const measures = [measure('below_high', PERCENT, monthly ? belowHigh(all).filter(({ date }) => kept.has(date)) : belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual, { moves: { counted: 64, unknown } })])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
   const inMore = [...(more.falls ? ['falls'] : []), ...(more.afterInflation?.index ? ['after_inflation'] : [])]
   return {
     instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, ...(noChange ? { noChange } : {}), unit, series: [{ key: id, name, points: weekly, holes: [] }],
-    ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id, ...(range === '1W' && across !== undefined ? { acrossContracts: across } : {}) }] : [] } }),
+    ranges: ranges.map(([range, from]) => ({ key: range, from: from.date, ...over(range, from) })), ...(fronts ? { frontContracts: fronts } : {}),
     measures, pending: [], ...every, ...more, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one), title: lines[one].title })), basis: basisOf(key), sources: [
       credit(key, [roleOf(key), ...measures.map((one) => one.key), ...inMore], [...ours, ...inMore]), ...(more.afterInflation?.index ? [{ provider: 'bls', attribution: 'Source: Qa Statistics, consumer prices.', figures: ['after_inflation'], ours: ['after_inflation'] }] : []),
     ],
@@ -259,7 +270,7 @@ const FAILS = {
     const { status, body } = ok(as('commodity:qa-recounted', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})))
     return { status, body: end === 'study' && key === 'monthly' ? { ...body, afterInflation: recounted(body.afterInflation, ['2008-01-01']) } : body }
   },
-  'commodity:qa-tardy': (end, key) => ok(as('commodity:qa-tardy', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})), end === 'study' && !key ? 4000 : 0),
+  ...Object.fromEntries([['commodity:qa-tardy', 'commodity:qa-oil'], ['commodity:qa-tardy-gas', 'commodity:qa-gas']].map(([id, own]) => [id, (end, key) => ok(as(id, end === 'exposure' ? exposure(own) : key?.startsWith('positions') ? positions(own, key) : study(own, key ? { key } : {})), end === 'study' && !key ? 4000 : 0)])),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }

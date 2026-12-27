@@ -91,7 +91,7 @@ test('the change since the day before is of one contract, which is named, or is 
   assert.deepEqual([read(CORN, unnamed).change, read(CORN, unnamed).noChange], [null, null])
   assert.equal(study(GAS).change!.basis, 'Feb 2027 contract')
   assert.match(study(GAS).change!.period, /^since Dec 23, 2026$/)
-  // By period it always runs over several contracts, so it is not of the one now in front.
+  // So is that of a week and of a month, where the backend measures it on the contract in front. A longer one is of the line.
   assert.ok(study(GAS).chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'front contract')))
   // Nor is there one where the backend says why it has none, in words the page does not need.
   assert.equal(read(GAS, { ...sent(`${GAS}/study`), change: null, noChange: 'contract_unknown' }).change, null)
@@ -115,11 +115,63 @@ test('a grade has the name its own title begins with', () => {
 
 test('a period that starts on another contract says so, and one of which it is not known says nothing', () => {
   const week = (id: string, search = '', change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`, search); change(answer); const one = read(id, answer); return [one.across, one.chapter!.view.ranges.map(({ changes }) => changes[0]?.period)[0]] }
-  assert.deepEqual(week(GAS), [['1W'], 'in 1 week, between two contracts'])
+  assert.deepEqual(week(OIL, 'line=front_brent'), [['1W'], 'in 1 week, between two contracts'])
   assert.deepEqual(week(CORN), [[], 'in 1 week'])
   assert.deepEqual(week(OIL), [[], 'in 1 week'])
-  assert.throws(() => week(GAS, '', (answer) => { answer.ranges[0].changes[0].acrossContracts = 'yes' }), AnswerError)
+  assert.throws(() => week(OIL, '', (answer) => { answer.ranges[0].changes[0].acrossContracts = 'yes' }), AnswerError)
   assert.deepEqual(study(COAL).across, [])
+})
+
+/** What each period of a price says: its change, what that counts, why it has none. */
+const said = ({ chapter, noChanges }: ReturnType<typeof read>) => Object.fromEntries(chapter!.view.ranges.map(({ key, changes: [one], context }) => [key, [one?.value ?? null, one?.period ?? null, context ?? null, noChanges[key] ?? null]]))
+const real = (path: string) => structuredClone(RECORDED[path])
+test('a week and a month are of the contract in front, which is named, or say why they have no change', () => {
+  const gas = read('commodity:natural-gas', real('commodity:natural-gas/study?currency=USD')), ore = read('commodity:iron-ore', real('commodity:iron-ore/study?currency=USD'))
+  const periods = said(gas), none = said(ore)
+  assert.deepEqual(periods['1W'], [-0.6359, 'in 1 week', 'Feb 2027 contract, in US dollars a million Btu', null])
+  assert.deepEqual(periods['1M'], [-2.7086, 'in 1 month', 'Feb 2027 contract, in US dollars a million Btu', null])
+  assert.deepEqual(periods['6M'], [-2.9804, 'in 6 months', null, null])
+  for (const [key, words] of [['1W', 'over 1 week'], ['1M', 'over 1 month']]) assert.deepEqual(none[key], [null, null, `front contract, in US dollars a metric ton. No change ${words}: which contract that price was of is not known`, 'contract_unknown'])
+  assert.deepEqual([none['6M'][0], none['6M'][2], ore.noChange], [-11.6494, null, 'contract_unknown'])
+  assert.deepEqual([gas, ore, study(GAS), study(OIL), study(CORN), study(OIL, 'line=front_brent'), study(COAL)].map(({ ofOne, across }) => [ofOne, across]), [[true, []], [true, []], [true, ['6M']], [false, []], [false, []], [false, ['1W']], [false, []]])
+  assert.match(said(study('commodity:qa-partial'))['1M'][2] as string, /No change over 1 month: this contract had no price that day$/)
+  // An empty change with no reason is a price of zero or less, and says nothing here.
+  const below = sent(`${GAS}/study`)
+  below.ranges[0].changes = []
+  assert.deepEqual(said(read(GAS, below))['1W'], [null, null, null, null])
+  // Of an older backend every period is of the line.
+  for (const id of [OIL, CORN]) for (const [, , context, why] of Object.values(said(study(id)))) assert.deepEqual([context, why], [null, null], id)
+  const refused: ((answer: Json) => void)[] = [(a) => { a.ranges[0].noChange = 'contract_unknown' }, (a) => { a.ranges[0].changes = []; a.ranges[0].noChange = 'holiday' }, (a) => { a.ranges[0].changes[0].delivery = 'February' }, (a) => { a.ranges[0].changes[0].acrossContracts = true }]
+  for (const change of refused) { const answer = sent(`${GAS}/study`); change(answer); assert.throws(() => read(GAS, answer), AnswerError, String(change)) }
+  const monthly = sent(`${COAL}/study`)
+  monthly.ranges[0].changes[0].delivery = '2027-02'
+  assert.throws(() => read(COAL, monthly), AnswerError)
+})
+
+test('the days on which the line goes to another contract are marked up to a year back, and nothing is said of before they are known', () => {
+  const marked = (one: ReturnType<typeof read>) => Object.fromEntries(one.chapter!.view.ranges.flatMap(({ key, marks }) => (marks ? [[key, [marks.label, ...marks.marks.map(({ date, label }) => `${date} ${label}`)]]] : [])))
+  assert.deepEqual(marked(read('commodity:natural-gas', real('commodity:natural-gas/study?currency=USD'))), {
+    '1W': ['Contract changes', '2026-12-24 Contract changes: Feb 2027'],
+    '1M': ['Contract changes, known since Nov 27, 2026', '2026-12-24 Contract changes: Feb 2027'],
+    '6M': ['Contract changes, known since Nov 27, 2026', '2026-12-24 Contract changes: Feb 2027'],
+  })
+  const gas = marked(study(GAS))
+  assert.deepEqual(Object.entries(gas).map(([key, [label, ...marks]]) => [key, label, marks.length]), [['1W', 'Contract changes', 1], ['1M', 'Contract changes', 2], ['6M', 'Contract changes', 7], ['1Y', 'Contract changes, known since Jan 15, 2026', 12]])
+  // Over a weekend it is that day. Where a day between is not known it is not.
+  assert.ok(gas['1Y'].includes('2026-03-30 Contract changes: May 2026'))
+  assert.ok(gas['1Y'].includes('2026-08-28 Contract changes after Aug 24, 2026: Oct 2026'))
+  assert.equal(study(GAS).chapter!.view.marks, undefined)
+  // A line that begins on the day of a mark does not go to another contract in what is drawn.
+  const change = (edit: (answer: Json) => void) => { const answer = sent(`${GAS}/study`); edit(answer); return () => marked(read(GAS, answer)) }
+  assert.equal(change((a) => { a.frontContracts.changes = [{ from: '2026-12-16', to: '2026-12-17', before: '2027-01', after: '2027-02' }] })()['1W'], undefined)
+  // None since they are known, or none known: nothing is marked and nothing is said.
+  for (const edit of [(a: Json) => { a.frontContracts.changes = [] }, (a: Json) => { delete a.frontContracts }]) assert.deepEqual(change(edit)(), {})
+  for (const id of [OIL, CORN, GOLD, COAL]) assert.deepEqual(marked(study(id)), {}, id)
+  const refused: ((answer: Json) => void)[] = [(a) => { a.frontContracts.since = '2026-12-19' }, (a) => { a.frontContracts.changes[0].to = '2026-02-01' }, (a) => { a.frontContracts.changes[0].from = '2026-01-14' }, (a) => { a.frontContracts.changes[0].from = a.frontContracts.changes[0].to }, (a) => { a.frontContracts.changes[0].after = 'March' }]
+  for (const edit of refused) assert.throws(change(edit), AnswerError, String(edit))
+  const monthly = sent(`${COAL}/study`)
+  monthly.frontContracts = { since: '2026-11-01', changes: [] }
+  assert.throws(() => read(COAL, monthly), AnswerError)
 })
 
 test('a daily move says that the contract is not known, when it is known of none of its days', () => {

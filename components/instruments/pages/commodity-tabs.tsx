@@ -16,14 +16,9 @@ import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { recountedNote } from '@/lib/instruments/recounted'
-import { BETWEEN, type BlockAt, type ByMonth, type Deliveries, type Falls, type LinkedCurrencies, type NoChange, type PeriodChange, type Periods, type QuartersBeside } from '@/lib/instruments/markets'
+import { BETWEEN, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type Deliveries, type Falls, type LinkedCurrencies, type NoChange, type PeriodChange, type Periods, type QuartersBeside } from '@/lib/instruments/markets'
 
 const PERCENT = { kind: 'percent' } as const
-const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
-const NO_CHANGE: Readonly<Record<NoChange, string>> = {
-  contract_unknown: 'No change since the day before: which contract that price was of is not known.',
-  no_price_before: 'No change since the day before: this contract had no price that day.',
-}
 export const TRADED = 'traded', REAL = 'real'
 /** The same block before and after inflation. What there is none of after inflation says why. */
 export const PRICES = { key: 'prices', label: 'Prices', options: [{ key: TRADED, label: 'As traded' }, { key: REAL, label: 'After inflation' }] } as const satisfies PanelChoice
@@ -31,11 +26,11 @@ const NO_INDEX = 'There is no current index of consumer prices to compare this p
 const afterWords = ({ title, counted }: Pick<ByMonth, 'title' | 'counted'>, index: string, months: string, without: number) =>
   `${title}, ${counted}, after ${index}, ${months}${without ? `. ${without} ${without === 1 ? 'month' : 'months'} without an index left out` : ''}`
 
-function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; across?: readonly string[] }) {
+function Bars({ changes, across = [], noChanges = {} }: { changes: readonly PeriodChange[] } & Partial<Pick<Periods, 'across' | 'noChanges'>>) {
   return (
     <RankedBars
       ariaLabel="Change of the price by period" unit={PERCENT} signed="price"
-      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value, late, missing = 'Price below zero' }) => ({ key, name: SPAN[key], value, missing, basis: [late, across.includes(key) && BETWEEN].filter(Boolean).join(', ') }))}
+      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value, late, missing = noChanges[key] ? noChangeShort(noChanges[key]) : 'Price below zero' }) => ({ key, name: SPAN[key], value, missing, basis: [late, across.includes(key) && BETWEEN].filter(Boolean).join(', ') }))}
     />
   )
 }
@@ -48,11 +43,21 @@ function OfReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; not
 /** The daily price and the average of a month are two prices of one thing. */
 const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
 
-const STEPS = 'These changes include the step in price when the front contract changes month, and nobody earns that step.'
+const steps = (which: string) => `${which} include the step in price when the front contract changes month, and nobody earns that step.`
+/** Over up to a month a change is of one contract, and has no such step. */
+const LONGER = steps('Changes over more than a month')
+/** What the changes on the page include, and each reason for none said once with all that it is of. */
+function noteOf({ traded, noChange, noChanges, ofOne }: Periods): string {
+  const shown = traded?.changes.filter(({ key }) => Object.hasOwn(SPAN, key)) ?? [], over = new Map<NoChange, string[]>()
+  const none = (why: NoChange | null | undefined, words: string) => { if (why) over.set(why, [...over.get(why) ?? [], words]) }
+  none(noChange, 'since the day before')
+  for (const { key, late } of shown) none(noChanges[key], late ?? `over ${SPAN[key]}`)
+  return [!ofOne ? steps('These changes') : shown.some(({ key, value }) => value !== null && !['1W', '1M'].includes(key)) ? LONGER : '', ...[...over].map(([why, words]) => `${noChangeWords(words, why)}.`)].filter(Boolean).join(' ')
+}
 /** The block with nothing in it, as tall as it will be: a price by day has every period, and one by month none under six months. */
 function PeriodsPlace({ name, daily }: { name: string; daily: boolean }) {
   const changes = Object.keys(SPAN).slice(daily ? 0 : 2).map((key) => ({ key, value: 0 }))
-  return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${name}, average of the month, to ${formatInstrumentDate('2026-12')}`} note={daily ? STEPS : undefined} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
+  return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${name}, average of the month, to ${formatInstrumentDate('2026-12')}`} note={daily ? LONGER : undefined} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
 }
 
 /** How far the price of a commodity moved over each period, and by month after inflation (`beside`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
@@ -61,13 +66,13 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
   const title = 'Change by period'
   return (
     <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<PeriodsPlace name={name} daily={daily} />}>{inside}</InPlaceOf>}>
-      {({ title: of, traded, front, noChange, across, monthly }) => {
-        const beside = monthly ? months : null
-        const own = traded ? <Bars changes={traded.changes} across={across} /> : <MissingValue variant="label" subject={title} reason="No rate" />
+      {(data) => {
+        const { title: of, traded, front, across, noChanges, monthly } = data, beside = monthly ? months : null
+        const own = traded ? <Bars changes={traded.changes} across={across} noChanges={noChanges} /> : <MissingValue variant="label" subject={title} reason="No rate" />
         return (
           <SwitchPanel
             metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
-            notes={{ [TRADED]: traded && front ? `${STEPS}${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined, [REAL]: beside && front ? <Suspense><OfReal beside={beside} note={TWO_PRICES} /></Suspense> : undefined }}
+            notes={{ [TRADED]: traded && front ? noteOf(data) || undefined : undefined, [REAL]: beside && front ? <Suspense><OfReal beside={beside} note={TWO_PRICES} /></Suspense> : undefined }}
             choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
             views={{
               [TRADED]: own,
