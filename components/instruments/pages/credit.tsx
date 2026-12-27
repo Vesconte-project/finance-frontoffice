@@ -12,10 +12,10 @@ import { lendingStandards } from '@/lib/instruments/lending-source'
 import { findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 
-/** What companies pay to borrow over the government, by month. There is one such market, so the place of the related ones waits. */
 /** What banks said of their loans stands across the page, over the new bonds that still wait. Without it the two places share a row. */
 const ACROSS: BuiltTab = { ...BEING_BUILT.credit.refinancing, chapters: BEING_BUILT.credit.refinancing.chapters.map((chapter) => ('id' in chapter && chapter.id === 'door' ? { ...chapter, place: 'column', panels: chapter.panels.toReversed() } : chapter)) }
 
+/** What companies pay to borrow over the government, by month. There is one such market, so the place of the related ones waits. */
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findMarket('credit', slug)
   if (!found) return findBeingBuilt('credit', slug)
