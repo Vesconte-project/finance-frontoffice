@@ -128,7 +128,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('earned', 'Sales by region', 220, 180, 'Where in the world the largest companies of the country make their sales.'),
         [
           chapter('concentration', 'Concentration', 210, 160, 'How much of the market its largest companies make up.'),
-          chapter('owners', 'Ownership', 210, 220, 'Who owns the companies: families, the state, funds and investors from abroad.'),
+          chapter('owners', 'Ownership', 210, 220, 'Who holds the shares of the listed companies: families, the state, funds and holders abroad.'),
         ],
         chapter('list', 'All companies', 280, 220, 'Every company with its sector, market value, dividend yield and price against profit.'),
         // Its answer can come late and take more room than its place, so nothing stands under it.
@@ -206,13 +206,13 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     economy: {
-      lead: [panel('{name} and consumer prices', 240, 220, 'The price beside inflation, and how long one takes to follow the other.')],
+      lead: [panel('{name} and consumer prices', 240, 220, 'What shops in the euro area charge for it, beside its price on the market.')],
       chapters: [
         [
           chapter('net-exports', 'Net exports by country', 280, 150, 'Which countries sell more than they buy, and what part of world trade that is.'),
           chapter('currencies', 'Linked currencies', 280, 170, 'The currencies that rise and fall with the price.'),
         ],
-        chapter('inflation', 'Contribution to inflation', 190, 140, 'How much of each month’s inflation came from this price.'),
+        chapter('inflation', 'Contribution to inflation', 190, 140, 'How many points this group of goods added to the inflation of the euro area, month by month.'),
         chapter('rules', 'Policy decisions', 130, 130, 'The meetings and rules ahead that can change supply or demand, by day.'),
       ],
     },

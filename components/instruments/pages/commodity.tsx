@@ -4,11 +4,12 @@ import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
 import { CurrenciesBlock, DeliveriesChapter, FallsBlock, PeriodsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
 import { CompaniesMovedBlock } from '@/components/instruments/pages/commodity-companies'
+import { ConsumerPricesBlock, InflationPartBlock } from '@/components/instruments/pages/consumer-prices'
 import { SellersBlock } from '@/components/instruments/pages/companies'
 import { BalanceBlock, NetExportsBlock, ProducersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/pages/commodity-supply'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
-import { mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
+import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { supplyOf } from '@/lib/instruments/commodity-supply-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
@@ -18,6 +19,7 @@ import { monthlyOf, periodsOf, pricesChoice, type ByMonth, type MarketLine, type
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
+import { consumerPricesOf, inflationPartOf } from '@/lib/instruments/study-lines-source'
 import type { PageViews } from '@/lib/view-params'
 
 const front = ({ basis }: MarketLine) => basis === 'front contract'
@@ -64,14 +66,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return { real, foot: <SupplyCredit supply={supply} /> }
   }
   const economy: OtherTab = async ({ name, page }) => {
-    // Asked for together, before either is waited for.
-    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then((supply) => ({ supply })), here = await inHand(trade)
+    // Asked for together, before any is waited for.
+    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then(ready), prices = consumerPricesOf(id), part = inflationPartOf(id)
+    const [here, pricesHere, partHere] = await Promise.all([inHand(trade), inHand(prices), inHand(part)])
     return {
       real: {
-        ...(here && !here.supply ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} trade={here ?? trade} waiting={waiting} /> } } }),
+        ...(hasNothing(pricesHere) ? {} : { lead: { blocks: { '{name} and consumer prices': (waiting) => <ConsumerPricesBlock title={`${name} and consumer prices`} name={name} came={pricesHere ?? prices} waiting={waiting} /> } } }),
+        ...(hasNothing(here) ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} came={here ?? trade} waiting={waiting} /> } } }),
         ...(currencies ? { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } } : {}),
+        ...(hasNothing(partHere) ? {} : { inflation: { blocks: { 'Contribution to inflation': (waiting) => <InflationPartBlock name={name} came={partHere ?? part} waiting={waiting} /> } } }),
       },
-      foot: <>{currencies ? <SourceLines answers={[currencies]} /> : null}<TradeCredit trade={here ?? trade} /></>,
+      foot: <><SourceLines answers={[...(currencies ? [currencies] : []), prices, part]} /><TradeCredit came={here ?? trade} /></>,
     }
   }
   const page = marketPage('commodity', slug, found, {

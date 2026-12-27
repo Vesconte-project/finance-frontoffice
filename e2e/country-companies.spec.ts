@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** The companies of a country on a backend's answers (e2e/fixtures/instrument-market-companies.mjs). */
 
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const list = (page: Page) => page.locator('[data-company-list]')
 const names = (page: Page) => list(page).getByRole('link').allTextContents()
 const TABS = ['', '/companies'] as const

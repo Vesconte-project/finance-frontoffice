@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Where a return came from (e2e/fixtures/instrument-markets.mjs, instrument-countries.mjs), and the companies above a bond (instrument-market-companies.mjs). */
 
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
+const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => anywhere(page, id).filter({ visible: true })
 const list = (page: Page) => page.locator('[data-company-list]')
 /** Each way the blocks can be: whole, a yield under zero, few companies, no yield, every note, and those of a fund. */
 const PAGES = ['/yields/qa-land/stocks', '/yields/united-states/stocks', '/yields/qa-under/stocks', '/yields/qa-few/stocks', '/yields/qa-old/stocks', '/yields/euro-area/stocks', '/countries/qa-north?currency=USD', '/countries/iceland?currency=EUR', '/countries/egypt?currency=EUR', '/countries/qa-tardy-fund?currency=EUR', '/indices/qa-paid']
@@ -93,7 +96,7 @@ test('a country or an index with nothing to tell apart has no such chapter', asy
   for (const [path, id] of [['/countries/iceland', 'sources'], ['/countries/qa-bent', 'sources'], ['/indices/qa-small', 'moved']]) {
     await page.goto(path)
     await expect(page.locator('[data-research-chapter]').first(), path).toBeVisible()
-    await expect(chapter(page, id), path).toHaveCount(0)
+    await expect(anywhere(page, id), path).toHaveCount(0)
   }
 })
 

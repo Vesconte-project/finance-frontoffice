@@ -6,6 +6,7 @@ import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapte
 import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
+import { OwnersBlock } from '@/components/instruments/pages/owners'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
@@ -19,7 +20,8 @@ import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
-import type { Answer } from '@/lib/instruments/answer'
+import { hasNothing, type Answer } from '@/lib/instruments/answer'
+import { ownersOf } from '@/lib/instruments/study-lines-source'
 import type { BandFigures } from '@/lib/instruments/view'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
 import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/view-params'
@@ -97,16 +99,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }
   }
   const companies = async (view: TabView) => {
-    const answer = companiesOf(id, view.known ?? null), firms = countryCompanies(id, view.known ?? null, moneyIn(view)), [here, firmsHere] = await Promise.all([inHand(answer), inHand(firms)])
+    const answer = companiesOf(id, view.known ?? null), firms = countryCompanies(id, view.known ?? null, moneyIn(view)), owners = ownersOf(id, view.known ?? null), [here, firmsHere, ownersHere] = await Promise.all([inHand(answer), inHand(firms), inHand(owners)])
     const page = instrumentHref('country', slug, 'companies'), at = { name, page, companies: firms, here: firmsHere }, after = { ...at, first: firms }
     return {
       real: {
         lead: { blocks: { 'Market by company': (waiting: React.ReactNode) => <MarketTilesBlock {...at} waiting={waiting} /> } },
+        ...(hasNothing(ownersHere) ? {} : { owners: { blocks: { Ownership: (waiting: React.ReactNode) => <OwnersBlock name={name} owners={ownersHere ?? owners} waiting={waiting} /> } } }),
         concentration: { blocks: { Concentration: (waiting: React.ReactNode) => <ConcentrationBlock {...after} waiting={waiting} /> } },
         list: { blocks: { 'All companies': (waiting: React.ReactNode) => <AllCompaniesBlock {...after} id={id} waiting={waiting} /> } },
         outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={page} first={firms} answer={answer} here={here} waiting={waiting} /> } },
       },
-      foot: <SourceLines answers={[firms]} />,
+      foot: <SourceLines answers={[firms, owners]} />,
     }
   }
   /** `gone`: the chapters that are known to have nothing. */

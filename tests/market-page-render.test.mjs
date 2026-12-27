@@ -12,6 +12,7 @@ import { instrumentCommodityCompaniesFixture } from '../e2e/fixtures/instrument-
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentStudyLinesFixture } from '../e2e/fixtures/instrument-study-lines.mjs'
 import { instrumentLendingFixture } from '../e2e/fixtures/instrument-lending.mjs'
 import { instrumentCommoditySupplyFixture } from '../e2e/fixtures/instrument-commodity-supply.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
@@ -38,6 +39,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
+  '@/lib/instruments/study-lines-source': { consumerPricesOf: answer('shops'), inflationPartOf: answer('part') },
   '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
@@ -90,12 +92,15 @@ const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShow
 const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
 /** What the stub has of a commodity's supply: nothing for one that no answer knows. */
 const supply = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? load('lib/instruments/commodity-supply-reader.ts').readSupply(structuredClone(came.body), id) : null }
+/** A line of `/study` that no page opens on, of one the stub has it of. */
+const lineOf = (line, reader) => (slug) => { const id = `commodity:${slug}`; return ready(load('lib/instruments/consumer-prices-reader.ts')[reader](instrumentStudyLinesFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body, id)) }
+const shopsOf = lineOf('consumer_prices_euro_area', 'readConsumerPrices'), partOf = lineOf('inflation_part_euro_area', 'readInflationPart'), NOTHING = ready(null)
 const industry = load('lib/instruments/commodity-companies-reader.ts')
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
-    events, companies, supply, positions: held,
+    events, companies, supply, positions: held, shops: () => NOTHING, part: () => NOTHING,
     around: (one) => ready(industry.readCompaniesAround(sent(`${one}/related`), one)), moved: (one) => ready(industry.readCompaniesMoved(sent(`${one}/exposure`), one)),
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
@@ -822,4 +827,62 @@ test('a world without countries says so in both places, and what adds up to more
   assert.match(husks, /Producing countries: No figures by country/)
   assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Net exports by country: No figures by country/)
   assert.match(textOf((await draw('commodity', 'qa-chaff', { tab: 'supply-demand' })).html), /410\.0 million tonnes ?Not calculated/)
+})
+
+/* ---------- Consumer prices and inflation ---------- */
+
+const placeOf = (html, id) => { const at = html.indexOf(`data-research-chapter="${id}"`), next = html.indexOf('data-research-chapter="', at + 30); return html.slice(at, next < 0 ? undefined : next) }
+const economyOf = async (slug, more = {}) => { const { html } = await draw('commodity', 'qa-maize', { tab: 'economy', shops: () => shopsOf(slug), part: () => partOf(slug), ...more }); return { html, lead: html.slice(0, html.indexOf('data-research-chapter=')), part: placeOf(html, 'inflation') } }
+
+test('what shops charge stands beside the market on one chart, each line named with its newest change', async () => {
+  const { lead, html } = await economyOf('qa-vapour'), text = textOf(lead)
+  assert.match(text, /Qa maize and consumer prices Change over 12 months, euro area/)
+  assert.match(text, /Shops: Vapour through pipes/)
+  assert.match(text, /Market: Vapour, Qa hub, front contract/)
+  assert.match(text, /in euros at each month’s average rate/)
+  assert.equal([...lead.matchAll(/data-series-chart/g)].length, 1)
+  assert.doesNotMatch(text, /follow|cause|\?/)
+  assert.match(textOf(html), /Prices in shops, Weight in the index, Contribution to inflation and Inflation · Source: Qa Statistics, prices\./)
+  assert.match(textOf(html), /Market price · Source: Qa Exchange · our calculation/)
+})
+
+test('without a market price the shops stand alone, and the block says why', async () => {
+  assert.match(textOf((await economyOf('qa-husk')).lead), /No market price is known for these months\./)
+  const { lead } = await economyOf('qa-gravel')
+  assert.match(textOf(lead), /Gravel, Qa exchange is not drawn: it has no exchange rate\./)
+  assert.match(textOf(lead), /Shops: Rings and watches/)
+  assert.doesNotMatch(textOf(lead), /Market: /)
+})
+
+test('the points and inflation are two charts on the same months, each on its own scale', async () => {
+  const { part } = await economyOf('qa-pods'), text = textOf(part)
+  assert.match(text, /Pods, husks of pods and what is used in their place: 4\.31 of every 1,000 euros that the index counts, 2026/)
+  assert.match(text, /Contribution about 0 pts Nov 2026/)
+  assert.doesNotMatch(text, /0\.00 pts/)
+  assert.equal([...part.matchAll(/data-series-chart/g)].length, 2)
+  assert.equal([...part.matchAll(/aria-label="Range"/g)].length, 1, 'one range moves both')
+  assert.match(text, /Euro area inflation/)
+  assert.match(text, /is an early estimate\./)
+  // The two lines begin and end at the same places: their first and last dates are the same.
+  const ends = [...part.matchAll(/data-series-chart[^]*?aria-valuemax="(\d+)"/g)].map((match) => match[1])
+  assert.deepEqual(ends, [ends[0], ends[0]])
+})
+
+test('a month without inflation is said, and one with none has one chart', async () => {
+  assert.match(textOf((await economyOf('qa-husk')).part), /No inflation figure for Nov 2026\./)
+  const { part } = await economyOf('qa-gravel')
+  assert.equal([...part.matchAll(/data-series-chart/g)].length, 1)
+  assert.doesNotMatch(textOf(part), /own scale|Euro area inflation|No inflation/)
+})
+
+test('without the two lines, or before they come, the tab keeps its blocks', async () => {
+  const { html } = await draw('commodity', 'qa-maize', { tab: 'economy' }), text = textOf(html)
+  assert.match(text, /What shops in the euro area charge for it, beside its price on the market\./)
+  assert.match(text, /How many points this group of goods added to the inflation of the euro area, month by month\./)
+  assert.doesNotMatch(text, /Qa Statistics/)
+  const one = await economyOf('qa-vapour', { part: () => NOTHING })
+  assert.match(textOf(one.part), /How many points this group/)
+  assert.match(textOf(one.lead), /Shops: Vapour/)
+  const late = await economyOf('qa-vapour', { shops: () => new Promise(() => {}), part: () => new Promise(() => {}) })
+  for (const block of [late.lead, late.part]) { assert.match(block, /InPlaceOf\.place" aria-hidden="true"/); assert.match(block, /aria-busy="true"/) }
 })

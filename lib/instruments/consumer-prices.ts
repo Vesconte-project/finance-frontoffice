@@ -1,0 +1,56 @@
+import { formatInstrumentDate, formatInstrumentValue } from './format'
+import type { IndicatorSources } from './indicator'
+import { moneyWords } from './money-words'
+import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesRange } from './view'
+
+/**
+ * What a group of goods added to the inflation of an area, and what shops charge for it beside the price on the market,
+ * month by month, and every word about both. Every figure arrives. Nothing here says that one price moved the other.
+ */
+
+/** The group that the index of prices counts, which is never the commodity itself. */
+export type Goods = { name: string; /** Parts of 1,000 of the spending that the index covers. */ weight: { year: string; value: number } | null }
+type Study = { goods: Goods; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[]; sources: IndicatorSources }
+
+export type InflationPart = Study & {
+  /** The month of the newest part. */
+  month: InstrumentDate
+  part: InstrumentSeries
+  /** Null where the area has no inflation to stand beside it. `known`: whether it has a figure of `month`. */
+  inflation: { series: InstrumentSeries; known: boolean; early: boolean } | null
+}
+
+export type Market = {
+  /** The market's own name for its price: it can be of another place. */
+  title: string | null
+  basis: 'month_average' | 'front_contract' | null
+  currency: string | null
+  countedIn: string
+  /** Why it is not drawn. */
+  missing: 'no_price' | 'no_rate' | null
+}
+export type ConsumerPrices = Study & { /** The shops, then the market where it is drawn. */ series: readonly InstrumentSeries[]; market: Market }
+
+/** "Coffee and coffee substitutes: 4.31 of every 1,000 euros that the index counts, 2026". A weight is of its own year. */
+export const goodsWords = ({ name, weight }: Goods) => (weight ? `${name}: ${formatInstrumentValue(weight.value, { kind: 'index', decimals: 2 })} of every 1,000 euros that the index counts, ${weight.year}` : name)
+
+export const partNote = ({ month, inflation }: InflationPart): string => [
+  `${inflation ? 'Both' : 'Figures'} are over 12 months, in the euro area.`,
+  ...(inflation ? ['Each chart has its own scale.'] : []),
+  ...(inflation && !inflation.known ? [`No inflation figure for ${formatInstrumentDate(month)}.`] : []),
+  ...(inflation?.early ? [`Inflation in ${formatInstrumentDate(month)} is an early estimate.`] : []),
+].join(' ')
+
+export const shopsName = ({ name }: Goods) => `Shops: ${name}`
+export const marketName = (title: string) => `Market: ${title}`
+
+/** What the price on the market is, or why there is none. */
+export function marketNote({ title, basis, currency, countedIn, missing }: Market): string {
+  if (missing === 'no_rate') return `${title ?? 'The market price'} is not drawn: it has no exchange rate.`
+  if (missing) return 'No market price is known for these months.'
+  const turned = currency !== null && currency !== countedIn
+  return [
+    ...(basis === 'front_contract' ? ['The market price is the average of a month, for the contract due next.', 'A year later that is another contract.'] : basis ? ['The market price is the average of each month.'] : []),
+    ...(turned ? [`It is counted in ${moneyWords(countedIn)} at each month’s average rate, so the exchange rate moves it too.`] : []),
+  ].join(' ')
+}

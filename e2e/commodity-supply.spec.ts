@@ -2,7 +2,8 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 /** What the world makes, uses, stores and trades of a commodity (e2e/fixtures/instrument-commodity-supply.mjs). */
 
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
 const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
 const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
@@ -18,10 +19,15 @@ const watched = (context: BrowserContext) => context.addInitScript(() => {
   const kept = window as unknown as Watch
   kept.tops = {}
   kept.waited = false
+  let currencies = false
   const look = () => {
+    const before = currencies
+    currencies = Boolean(document.querySelector('[data-research-chapter="currencies"] [aria-busy="true"]'))
     if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
       if (!node.offsetParent) continue
       const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
+      // In the one frame where the currencies stop waiting, what stands under them takes the place that their own room gives it (commodity-page.spec.ts).
+      if (before && !currencies && ['inflation', 'rules'].includes(id)) tops.pop()
       if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       if (id === 'net-exports' && node.querySelector('[aria-busy="true"]')) kept.waited = true
     }
@@ -66,7 +72,7 @@ for (const width of [1440, 768, 390, 320]) {
     await watched(context)
     const moved: Record<string, unknown> = {}
     const watch = (page: Page) => page.evaluate(() => { const { tops, waited } = window as unknown as Watch; return { tops, waited } })
-    // Its supply late, and its currencies later still: with figures, without, and failing. What stands under the currencies keeps the place that their own room gives it (commodity-page.spec.ts).
+    // Its supply late, and its currencies later still: with figures, without, and failing.
     const economy = async (page: Page, slug: string) => {
       const path = economyTab(slug)
       // A page slower than the answer shows nothing of what a late one does: it is opened again.
@@ -79,7 +85,7 @@ for (const width of [1440, 768, 390, 320]) {
         if (!waited && load < 4) continue
         expect(waited, `${path} was never on the screen before its answer`).toBe(true)
         expect(Object.keys(tops), path).toEqual(expect.arrayContaining(['net-exports', 'currencies', 'inflation', 'rules']))
-        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(slug.endsWith('-later') && ['inflation', 'rules'].includes(id)))
+        const away = Object.entries(tops).filter(([, seen]) => seen.length > 1)
         if (away.length) moved[path] = away
         return
       }

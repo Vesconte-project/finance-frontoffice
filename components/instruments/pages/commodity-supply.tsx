@@ -1,11 +1,11 @@
 'use client'
 
-import { Fragment, Suspense, use, type ReactNode } from 'react'
+import { Fragment, Suspense, type ReactNode } from 'react'
 import Columns from '@/components/charts/Columns'
 import CurveChart from '@/components/charts/CurveChart'
 import PlaceMap from '@/components/charts/PlaceMap'
-import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import LateBlock, { Late, type Coming } from '@/components/instruments/LateBlock'
 import RankedBars from '@/components/instruments/RankedBars'
 import credit from '@/components/instruments/SourceLines.module.css'
 import MissingValue from '@/components/ui/MissingValue'
@@ -82,10 +82,6 @@ export function BalanceBlock({ name, supply }: At) {
 
 /* ---------- Net exports, on the tab of the economy ---------- */
 
-/** What there is of its supply: here, or on its way. */
-type Trade = { supply: Supply | null } | Promise<{ supply: Supply | null }>
-const useTrade = (trade: Trade) => ('then' in trade ? use(trade) : trade).supply
-
 const Bars = ({ name, rows, unit }: { name: string; rows: readonly RankedRow[]; unit: ReturnType<typeof amountUnit> }) => (
   <RankedBars ariaLabel={`Net exports of ${name} by country`} unit={unit} signed="neutral" bothEnds ends={['Imports more', 'Exports more']} rows={rows} />
 )
@@ -101,15 +97,10 @@ function Traders({ name, supply }: At) {
 const ROWS: readonly RankedRow[] = [...[4, 3, 2, 1, -1, -2, -3, -4].map((value) => ({ key: `${value}`, name: 'Country', value, basis: '10.0% of world trade' })), { key: 'rest', name: 'Rest of the world', value: -1, basis: '10.0% of world trade', rest: true }]
 const Room = () => <InstrumentPanel meta="Million tonnes, crop year 2000/01, projection" note="Exports less imports. World trade is all that the world exports. Each is a bale of 480 lb, 217.7 kg."><Bars name="nothing" rows={ROWS} unit={{ kind: 'index', decimals: 1 }} /></InstrumentPanel>
 
-function Late({ name, trade, waiting }: { name: string; trade: Trade; waiting: ReactNode }) {
-  const supply = useTrade(trade)
-  return supply ? <Traders name={name} supply={supply} /> : waiting
-}
 /** Who sells more than it buys. Late, it keeps the room of a full list, whatever comes. */
-export function NetExportsBlock({ name, trade, waiting }: { name: string; trade: Trade; waiting: ReactNode }) {
-  const block = <Late name={name} trade={trade} waiting={waiting} />
-  return 'then' in trade ? <InPlaceOf place={<Room />}><Suspense fallback={<InstrumentPanel state="loading" />}>{block}</Suspense></InPlaceOf> : block
-}
+export const NetExportsBlock = ({ name, came, waiting }: { name: string; came: Coming<Supply>; waiting: ReactNode }) => (
+  <LateBlock came={came} room={<Room />} waiting={waiting}>{(supply) => <Traders name={name} supply={supply} />}</LateBlock>
+)
 
 /* ---------- Who published the figures ---------- */
 
@@ -124,8 +115,6 @@ function Credit({ supply: { credit: { words, links, changedOn } }, ours, of }: {
   )
 }
 export const SupplyCredit = ({ supply }: { supply: Supply }) => <Credit supply={supply} ours="Shares, the rest of the world and stocks as % of use" />
-function LateCredit({ trade }: { trade: Trade }) {
-  const supply = useTrade(trade)
-  return supply?.countries ? <Credit supply={supply} of="Net exports by country" ours="Net exports, shares and the rest of the world" /> : null
-}
-export const TradeCredit = ({ trade }: { trade: Trade }) => <Suspense><LateCredit trade={trade} /></Suspense>
+export const TradeCredit = ({ came }: { came: Coming<Supply> }) => (
+  <Suspense><Late came={came} waiting={null}>{(supply) => (supply.countries ? <Credit supply={supply} of="Net exports by country" ours="Net exports, shares and the rest of the world" /> : null)}</Late></Suspense>
+)

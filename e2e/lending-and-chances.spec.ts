@@ -6,11 +6,12 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
  */
 
 const ODDS = '/central-banks/qa-odds', LENDING = '/credit/qa-lending'
-const chances = (page: Page) => page.locator('[data-research-chapter="outcomes"]')
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chances = (page: Page) => page.locator('[data-research-chapter="outcomes"]').filter({ visible: true })
 /** The list of the dates, and the date written in it. */
 const dates = (page: Page) => chances(page).getByRole('combobox', { name: 'Date' })
 const written = (page: Page) => dates(page).locator('option:checked')
-const door = (page: Page) => page.locator('[data-research-chapter="door"]')
+const door = (page: Page) => page.locator('[data-research-chapter="door"]').filter({ visible: true })
 const waits = (page: Page) => page.locator('[data-being-built]')
 /** Each page with how many of its blocks wait. */
 const PAGES = [[`${ODDS}/path`, 1], [`${ODDS}-newer/path`, 1], [`${ODDS}-first/path`, 4], [`${ODDS}-many/path`, 1], [`${ODDS}-none/path`, 2], [`${LENDING}/refinancing`, 4], [`${LENDING}-one/refinancing`, 4], [`${LENDING}-behind/refinancing`, 4], [`${LENDING}-none/refinancing`, 5]] as const
@@ -88,7 +89,7 @@ for (const width of WIDTHS) {
       // A page slower than the answer shows nothing of what a late one does: it is opened again.
       for (let load = 1; ; load++) {
         await page.goto(path, { waitUntil: 'commit' })
-        await expect(page.locator(`[data-research-chapter="${path.startsWith(ODDS) ? 'outcomes' : 'door'}"]`), path).toBeVisible({ timeout: 20_000 })
+        await expect((path.startsWith(ODDS) ? chances : door)(page), path).toBeVisible({ timeout: 20_000 })
         await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
         await page.waitForTimeout(300)
         const { tops, waited } = await page.evaluate(() => { const { tops, waited } = window as unknown as Watch; return { tops, waited } })

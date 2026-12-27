@@ -137,7 +137,7 @@ test.describe('a tab that turns out not to be there', () => {
 
 test('the rate leads its chapter whatever period is chosen or month is read', async ({ page }) => {
   await page.goto('/economy/qa-prices')
-  const chapter = page.locator('[data-research-chapter="study"]'), lead = chapter.locator('[data-lead-stat]')
+  const chapter = page.locator('[data-research-chapter="study"]').filter({ visible: true }), lead = chapter.locator('[data-lead-stat]')
   const rate = await band(page).locator('[data-instrument-value]').textContent()
   await expect(lead).toContainText(`${rate}Nov 2026`)
   await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 10 years/)
@@ -239,7 +239,7 @@ test('figures five seconds late come to the band and the tab, and of many countr
 
 test('the page of the euro area keeps the place of its countries', async ({ page }) => {
   await page.goto('/economy/euro-area-unemployment')
-  await expect(page.locator('[data-research-chapter="countries"]')).toContainText(/Unemployment rate by country.*Being built/)
+  await expect(page.locator('[data-research-chapter="countries"]').filter({ visible: true })).toContainText(/Unemployment rate by country.*Being built/)
   await page.goto('/economy/us-unemployment')
   await expect(page.locator('[data-research-chapter="countries"]')).toHaveCount(0)
 })
@@ -251,7 +251,7 @@ for (const width of [1440, 360]) {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/economy/qa-union')
-    const chapter = page.locator('[data-research-chapter="countries"]'), rows = chapter.getByRole('table', { name: 'Unemployment rate by country' }).getByRole('rowheader')
+    const chapter = page.locator('[data-research-chapter="countries"]').filter({ visible: true }), rows = chapter.getByRole('table', { name: 'Unemployment rate by country' }).getByRole('rowheader')
     await expect(rows).toHaveCount(6, { timeout: 12_000 })
     await expect(rows.last()).toHaveText('Latvia')
     await expect(page.getByRole('heading', { name: 'Connected to' })).toHaveCount(0)

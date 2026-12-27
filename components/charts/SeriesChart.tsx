@@ -66,6 +66,7 @@ export default function SeriesChart({
   expectedFrom,
   cursor,
   onCursor,
+  dates,
   gaps = [],
   reference,
   sides,
@@ -100,6 +101,8 @@ export default function SeriesChart({
   /** The date read, when two charts share it; with `onCursor`. */
   cursor?: InstrumentDate | null
   onCursor?: (date: InstrumentDate | null) => void
+  /** The first and the last date of two charts that stand together, for the one whose own line begins later or ends sooner. */
+  dates?: { from: InstrumentDate; to: InstrumentDate }
   /** Stretches with no value: the line stops, the stretch is marked and its reason written. One that names a series stops only that line. */
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
@@ -125,8 +128,8 @@ export default function SeriesChart({
 
   const { lines, stops, from, to, shownGaps, shownSpans, areaBand } = useMemo(() => {
     const shown = series.map((item) => range?.series?.find((own) => own.key === item.key) ?? item)
-    const end = lastTime(shown)
-    const first = shown.flatMap((item) => item.points[0]?.date ?? []).sort((one, two) => timeOf(one) - timeOf(two))[0] ?? ''
+    const end = dates ? timeOf(dates.to) : lastTime(shown)
+    const first = dates?.from ?? shown.flatMap((item) => item.points[0]?.date ?? []).sort((one, two) => timeOf(one) - timeOf(two))[0] ?? ''
     const opens = range && !(timeOf(range.from) < timeOf(first)) ? range.from : first, start = timeOf(opens)
     // A figure in force was set before the range: its line opens on it.
     const drawn = shown.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), opens, gapsOf(gaps, item.key)) : timed(item.points, start)))
@@ -134,7 +137,7 @@ export default function SeriesChart({
     return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible,
       shownSpans: spans.filter((span) => timeOf(span.to) >= start && timeOf(span.from) <= end),
       areaBand: area && 'points' in area ? area.points.filter((point) => timeOf(point.date) >= start) : null }
-  }, [series, gaps, range, spans, area])
+  }, [series, gaps, range, spans, area, dates])
 
   const stopIndex = cursor === undefined ? ownStop : cursor === null || stops.length === 0 ? null : nearestStop(stops, timeOf(cursor))
   const setStopIndex = useCallback((index: number | null) => {

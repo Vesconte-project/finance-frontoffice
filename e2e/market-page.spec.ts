@@ -8,7 +8,10 @@ import { streamed } from './fixtures/streaming'
 
 const band = (page: Page) => page.locator('[data-instrument-band]')
 const value = (page: Page) => band(page).locator('[data-instrument-value]')
-const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
+const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+/** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
+const chapter = (page: Page, id: string) => anywhere(page, id).filter({ visible: true })
 const waiting = (page: Page) => page.locator('[data-being-built]')
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 async function open(page: Page, path: string) {
@@ -84,7 +87,7 @@ test('an index in points has its level and its days, and no tab or block of an i
   await open(page, '/indices/qa-swings')
   await expect(chapter(page, 'study').getByText(/(Up|Down) [\d.]+ pts in 5 years/)).toBeVisible()
   await expect(chapter(page, 'levels').getByText(/of days lower/)).toHaveCount(4)
-  for (const id of ['related', 'beside', 'map']) await expect(chapter(page, id)).toHaveCount(0)
+  for (const id of ['related', 'beside', 'map']) await expect(anywhere(page, id)).toHaveCount(0)
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
 })
 
@@ -93,7 +96,7 @@ test('the same when its figures come after the band', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow Swings')
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Level', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(chapter(page, 'levels')).toBeVisible()
-  for (const id of ['related', 'beside', 'map', 'due', 'moved']) await expect(chapter(page, id)).toBeHidden()
+  for (const id of ['related', 'beside', 'map', 'due', 'moved']) await expect(anywhere(page, id)).toBeHidden()
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
   await expect(band(page)).toContainText('pts')
 })

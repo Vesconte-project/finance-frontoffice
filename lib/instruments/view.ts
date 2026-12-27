@@ -19,7 +19,7 @@ export type InstrumentUnit =
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
   | { kind: 'percent'; decimals?: number; /** More decimals for a value that has them: a policy rate of 4.125%. */ most?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
   /** Percentage points. Two decimals, or as many as the source publishes. */
-  | { kind: 'points'; decimals?: number; most?: number }
+  | { kind: 'points'; decimals?: number; most?: number; /** Published rounded, so that a zero can be a little more or a little less: "about 0 pts". */ about?: true }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
   | { kind: 'index'; decimals?: number; after?: string; sent?: number }
   | { kind: 'count' }
@@ -194,6 +194,8 @@ export type RankedRow = {
   rest?: boolean
   /** The value through time, oldest first, drawn beside the bar. */
   mini?: readonly (number | null)[]
+  /** The shade its bar takes (`partShades`), where the list names the parts of a chart beside it. */
+  shade?: string
   /** What it was at an earlier time, a mark across the bar: `beforeLabel` names the time. */
   before?: number
 }

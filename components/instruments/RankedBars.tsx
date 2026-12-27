@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
+import shades from '@/components/charts/PartShades.module.css'
 import MiniLine from '@/components/instruments/MiniLine'
 import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { afterGap, lateRows } from '@/lib/instruments/rows'
+import { cn } from '@/lib/utils'
 import type { InstrumentUnit, RankedRow } from '@/lib/instruments/view'
 import styles from './RankedBars.module.css'
 
@@ -37,6 +39,8 @@ import styles from './RankedBars.module.css'
  *
  * `even` keeps every bar as thick as the others, for a list that stands alone and whose rows run to
  * different heights: a longer note is then no thicker bar.
+ *
+ * Rows with a `shade` take that of their part in a chart of the same whole, and are its legend.
  *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
  */
@@ -106,7 +110,8 @@ export default function RankedBars({
                 {low < 0 ? <i className={styles.zero} /> : null}
                 {bar === null ? null : (
                   <i
-                    className={styles.bar}
+                    className={cn(styles.bar, row.shade && shades.shade)}
+                    data-shade={row.shade}
                     data-side={bar < 0 ? 'below' : 'above'}
                     style={{ '--size': `${(Math.abs(bar) / span) * 100}%` } as CSSProperties}
                   />
