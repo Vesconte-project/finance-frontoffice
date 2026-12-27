@@ -248,3 +248,16 @@ test('the names over a chart find the colour of every line, on the first chart a
     assert.ok(read(file).includes(`${colour}:`), `${file} gives no ${colour}`)
   }
 })
+
+test('the quiet bars of a histogram stand apart from the page in both themes, whatever the colour of the page', () => {
+  const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8'), css = file('app/globals.css'), bars = file('components/charts/Histogram.module.css')
+  const ink = Number(/\.bar\[data-quiet='true'\] \{\s*fill: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--surface\)\);/.exec(bars)?.[1]) / 100
+  const themes = (token: string) => [...css.matchAll(new RegExp(`^\\s*--${token}: #([0-9A-F]{6});`, 'gm'))].map(([, hex]) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255))
+  const light = (rgb: number[]) => rgb.map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4)).reduce((sum, one, at) => sum + one * [0.2126, 0.7152, 0.0722][at], 0)
+  const texts = themes('text'), grounds = themes('surface')
+  assert.ok(texts.length === grounds.length && texts.length >= 2)
+  for (const [theme, text] of texts.entries()) {
+    const ground = grounds[theme], [dark, bright] = [light(ground), light(text.map((one, at) => one * ink + ground[at] * (1 - ink)))].sort((a, b) => a - b)
+    assert.ok((bright + 0.05) / (dark + 0.05) >= 3, `theme ${theme}: ${((bright + 0.05) / (dark + 0.05)).toFixed(2)}`)
+  }
+})

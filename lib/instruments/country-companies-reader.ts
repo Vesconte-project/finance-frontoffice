@@ -1,6 +1,6 @@
 import 'server-only'
 import { MISSING_CODES, type MissingCode } from '../companies/contract'
-import { count, day, each, headOf, maybe, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
+import { count, day, each, headOf, lateIn, maybe, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
 import { firstAbove, type AboveBonds, type CompaniesAbove } from './above-bonds'
 import { FIRST_PAGE, lackingOf, LIST_SETS, type CompanyAsk, type CompanyCount, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
 import { countryNamed } from './dependence-reader'
@@ -38,7 +38,7 @@ function figureOf(value: unknown, where: string, all: number, read: Read<number>
   return (figure === null) === (missing !== null) ? { value: figure, ...counted, missing } : refuse(where)
 }
 
-const returned: Read<number> = (value, where) => { const raw = object(value, where); oneOf('percent')(raw.unit, `${where}.unit`); oneOf('payouts')(raw.basis, `${where}.basis`); return number(raw.value, `${where}.value`) }
+const returned = (value: unknown, where: string): { change: number; late?: string } => { const raw = object(value, where); oneOf('percent')(raw.unit, `${where}.unit`); oneOf('payouts')(raw.basis, `${where}.basis`); return { change: number(raw.value, `${where}.value`), ...lateIn('1Y', day(raw.from, `${where}.from`), day(raw.to, `${where}.to`)) } }
 const rowOf: Read<CompanyRow> = (value, where) => {
   const raw = object(value, where), key = words(raw.symbol, `${where}.symbol`), said = object(raw.without, `${where}.without`), home = orNull(object)(raw.home, `${where}.home`)
   const figures = { value: orNull(positive)(raw.value, `${where}.value`), dividendYield: orNull(yielded)(raw.dividendYield, `${where}.dividendYield`), priceToEarnings: orNull(positive)(raw.priceToEarnings, `${where}.priceToEarnings`) }
@@ -46,7 +46,7 @@ const rowOf: Read<CompanyRow> = (value, where) => {
   // A backend can be without the returns and the days: a row then has none, and no reason of its own.
   const change = maybe(returned)(raw.change, `${where}.change`), none = change === null ? { change: said.change === undefined ? 'unavailable' as const : reasonOf(said.change, `${where}.without.change`) } : {}
   const nextResults = maybe(day)(raw.nextResults, `${where}.nextResults`), undated = nextResults === null && said.nextResults !== undefined ? { nextResults: reasonOf(said.nextResults, `${where}.without.nextResults`) } : {}
-  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: orNull(words)(raw.sector, `${where}.sector`), ...figures, change, nextResults, without: { ...without, ...none, ...undated }, based: home && countryNamed(words(home.country, `${where}.home.country`)) }
+  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: orNull(words)(raw.sector, `${where}.sector`), ...figures, change: null, ...change, nextResults, without: { ...without, ...none, ...undated }, based: home && countryNamed(words(home.country, `${where}.home.country`)) }
 }
 
 /** The head of an answer, and all that is said of the whole set. Null for what has no companies of its own. */

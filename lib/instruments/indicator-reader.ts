@@ -1,7 +1,6 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
-import { breaksOf, day, each, flag, headOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, onlyRecounted, orNull, PERIOD, periodGaps as gapsOf, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
-import { formatInstrumentDate } from './format'
+import { breaksOf, day, each, flag, headOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, onlyRecounted, orNull, overPeriod, periodGaps as gapsOf, points, readingOf, refuse, sinceDay, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
 import { EARLY, type IndicatorCountries, type IndicatorCountry, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
 import type { StudyMeasure } from './study'
@@ -40,7 +39,7 @@ const percentOf = (value: unknown, where: string) => { const unit = unitOf(value
 function changeOf(value: unknown, where: string, key?: string): InstrumentChange {
   const raw = object(value, where), from = month(raw.from, `${where}.from`)
   oneOf('points')(raw.unit, `${where}.unit`)
-  const period = key && Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : `since ${formatInstrumentDate(from)}`
+  const period = key ? overPeriod(key, from, month(raw.to, `${where}.to`)) : sinceDay(from)
   return { value: number(raw.value, `${where}.value`), unit: 'points', decimals: DECIMALS, tone: 'neutral', period }
 }
 

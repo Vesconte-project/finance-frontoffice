@@ -135,6 +135,7 @@ export type AtlasOverview = {
 
 export type AtlasCompanyRef = { symbol: string; name: string | null }
 export type AtlasTrend = 'stronger' | 'weaker'
+export type AtlasMove = { percent: number; day: string }
 export type AtlasNeighbour = AtlasCompanyRef & {
   zoneId: string | null
   correlation: number
@@ -142,8 +143,8 @@ export type AtlasNeighbour = AtlasCompanyRef & {
   total: number | null
   /** Pro only: the last six months against the six before, when the change is beyond the noise. */
   trend: AtlasTrend | null
-  /** The related company's last daily move, served with the panel (ENG-272); null when absent. */
-  changePercent: number | null
+  /** The related company's last daily move and the day it was made, served with the panel (ENG-272); null when either is absent. */
+  move: AtlasMove | null
 }
 export type AtlasThemeRef = { themeId: string; label: string }
 export type AtlasMembership = { zoneId: string; label: string | null; share: number }
@@ -229,6 +230,12 @@ function list(value: unknown): unknown[] {
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
+/** The markets of the world close on different days: a move without its day says too little to be shown. */
+function moveOf(percent: unknown, day: unknown): AtlasMove | null {
+  const value = finite(percent)
+  return value !== null && typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { percent: value, day } : null
 }
 
 function finite(value: unknown): number | null {
@@ -622,7 +629,7 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
       const value = finite(item?.correlation)
       const trend: AtlasTrend | null = item?.trend === 'stronger' || item?.trend === 'weaker' ? item.trend : null
       // signed out a tie is as served (its daily move too, ENG-272), less the total and the trend
-      return ref && value !== null ? { ...ref, zoneId: text(item?.zoneId), correlation: value, total: signedOut ? null : correlation(item?.total), trend: signedOut ? null : trend, changePercent: finite(item?.changePercent) } : null
+      return ref && value !== null ? { ...ref, zoneId: text(item?.zoneId), correlation: value, total: signedOut ? null : correlation(item?.total), trend: signedOut ? null : trend, move: moveOf(item?.changePercent, item?.changeAsOf) } : null
     })
     .filter((item): item is AtlasNeighbour => item !== null)
   const count = finite(raw.neighbourCount)

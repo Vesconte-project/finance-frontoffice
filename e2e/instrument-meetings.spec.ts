@@ -66,9 +66,34 @@ test('each meeting is read by the keyboard and by a tap, with its votes', async 
 test('a long history opens on its last ten years, and all of it is a choice', async ({ page }) => {
   await open(page, TAB('qa-council'))
   const chart = page.getByRole('slider', { name: 'Rate and meetings of Qa Council Bank' }), ticks = async () => Number(await chart.getAttribute('aria-valuemax'))
-  const short = await ticks()
+  const short = await ticks(), places = () => chart.locator('svg line[class*="tick"]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x1'))))
+  // The legend says that a tick can be several meetings where it is, whatever the range: 89 of ten years have no room on a phone.
+  const meetings = page.getByRole('list', { name: 'Marks' }).getByText(/^Meeting/), SEVERAL = 'Meeting, or several close together'
+  for (const [width, joined] of [[1440, false], [360, true], [320, true]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(meetings, `${width} wide`).toHaveText(joined ? SEVERAL : 'Meeting')
+    // As many ticks as meetings, or fewer: once the chart is drawn.
+    if (joined) await expect.poll(async () => { const { length } = await places(); return length > 0 && length <= short }, `${width} wide`).toBe(true)
+    else await expect.poll(async () => (await places()).length, `${width} wide`).toBe(short + 1)
+  }
+  // The tick that stands for the meeting being read is the one lit, whichever of its meetings that is.
+  await chart.focus()
+  await page.keyboard.press('End')
+  for (let step = 0; step < 12; step += 1) {
+    const read = Number(await chart.locator('svg line[class*="crosshair"]').getAttribute('x1')), lit = await chart.locator('svg line[data-lit]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x1'))))
+    expect(lit).toEqual([(await places()).filter((place) => place <= read).at(-1)])
+    await page.keyboard.press('ArrowLeft')
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.getByRole('button', { name: 'All', exact: true }).or(page.getByRole('radio', { name: 'All', exact: true })).first().click()
   await expect.poll(ticks).toBeGreaterThan(short * 2)
+  // On the narrowest phone the ticks of 27 years stay apart, and every meeting is still read.
+  const apart = () => chart.locator('svg line[class*="tick"]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x1')))).then((all) => Math.min(...all.slice(1).map((place, at) => place - all[at])))
+  const whole = await ticks()
+  await page.setViewportSize({ width: 320, height: 900 })
+  await expect.poll(() => chart.boundingBox().then((box) => box!.width)).toBeLessThan(320)
+  await expect.poll(apart).toBeGreaterThanOrEqual(3)
+  expect(await ticks()).toBe(whole)
   await open(page, TAB('qa-vote'))
   await expect(page.getByText('10Y', { exact: true })).toHaveCount(0)
 })
@@ -94,6 +119,17 @@ for (const width of [1440, 360]) test(`a bank whose meetings come long after its
   await expect(tab(page, 'Rate changes').first()).toBeVisible()
   await expect(tab(page, 'Decisions')).toHaveCount(0)
   expect(await moved(page)).toBeLessThan(0.05)
+  // The name that came since is there with the next tab.
+  await tab(page, 'Rate path').first().click()
+  await expect(page).toHaveURL(/\/central-banks\/qa-slow\/path$/)
+  await expect(tab(page, 'Decisions').first()).toBeVisible()
+  await expect(tab(page, 'Rate changes')).toHaveCount(0)
+  // The line stands under the open tab, whatever the names beside it became.
+  const under = () => page.locator('[data-stock-research-nav]:visible').evaluate((row) => { const [here, line] = ['[data-active="true"]', '[data-ready="true"]'].map((one) => row.querySelector(one)!.getBoundingClientRect()); return Math.max(Math.abs(here.left - line.left), Math.abs(here.width - line.width)) })
+  await expect.poll(under).toBeLessThan(1)
+  await tab(page, 'Decisions').first().click()
+  await expect(page).toHaveURL(/\/central-banks\/qa-slow\/rate-changes$/)
+  await expect.poll(under).toBeLessThan(1)
   await page.goto(TAB('qa-slow'), { waitUntil: 'commit' })
   await expect(list(page, 'Decisions of Qa Slow Bank')).toBeVisible()
   await streamed(page)

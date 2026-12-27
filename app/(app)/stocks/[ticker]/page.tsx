@@ -365,7 +365,7 @@ export default async function TickerPage({
       return Promise.resolve(neighbours.map((item) => ({
         symbol: item.symbol,
         name: item.name ?? null,
-        changePercent: item.changePercent,
+        move: item.move,
         strength: item.correlation,
       })))
     })

@@ -65,7 +65,7 @@ test('a currency without a basket says so to a reader who has it, and a money wi
 test('each reading says what it is, and a monthly one its month', () => {
   const { measures, usualLabel, ranges } = study(MARK, 'EUR').chapter!.view
   assert.deepEqual(measures.map(({ label, name, of }) => [label, name, of]), [
-    ['Daily move', 'The middle daily move of the last 3 months, up or down', undefined],
+    ['Daily move', 'Middle daily move over 3 months, up or down', undefined],
     ['After inflation', 'Trade basket after inflation, 2020 = 100', '2026-11'],
     ['Policy rate gap', 'Policy rate less that of the US dollar', undefined],
   ])

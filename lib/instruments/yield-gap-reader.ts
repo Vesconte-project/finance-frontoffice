@@ -1,5 +1,5 @@
 import 'server-only'
-import { breaksOf, count, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Read } from './contract'
+import { breaksOf, count, day, each, headOf, holesOf, inPeriods, lateIn, maybe, month, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Read } from './contract'
 import { placeOf } from './country-places'
 import { hrefOf } from './moving-reader'
 import { RECOUNTED, sinceWords } from './recounted'
@@ -46,7 +46,7 @@ export function readCountryGap(payload: unknown, id: string, against: string): C
 }
 
 const lineIn = orNull((value, where) => each(orNull(number))(object(value, where).values, `${where}.values`))
-const changeIn = orNull((value, where): InstrumentChange => { const raw = object(value, where); return { value: number(raw.value, `${where}.value`), unit: oneOf('points')(raw.unit, `${where}.unit`), decimals: 2, period: 'in 12 months', tone: 'neutral' } })
+const changeIn = orNull((value, where): InstrumentChange => { const raw = object(value, where); return { value: number(raw.value, `${where}.value`), unit: oneOf('points')(raw.unit, `${where}.unit`), decimals: 2, period: 'in 12 months', ...lateIn('1Y', month(raw.from, `${where}.from`), month(raw.to, `${where}.to`)), tone: 'neutral' } })
 
 /** Null from a backend that does not know the question: it answers on the country's stock market. */
 export function readBondsRelated(payload: unknown, id: string): BondsRelated | null {

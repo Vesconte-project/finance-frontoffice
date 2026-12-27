@@ -229,9 +229,17 @@ for (const width of [1440, 360]) {
 }
 
 test('figures five seconds late come to the band and the tab, and of many countries it leads to none', async ({ page }) => {
-  await page.goto('/economy/qa-waits', { waitUntil: 'commit' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Waits jobs')
-  await expect(band(page).locator('[data-instrument-value]')).toHaveText(/%$/, { timeout: 12_000 })
+  // The band is as tall without its figures as with them; on a phone the last words of a line longer than usual are one line more.
+  for (const [width, more] of [[1440, 0], [360, 20]]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-waits', { waitUntil: 'commit' })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Waits jobs')
+    await expect(band(page).locator('[data-instrument-value]')).toHaveCount(0)
+    const tall = async () => (await band(page).boundingBox())!.height, before = await tall()
+    await expect(band(page).locator('[data-instrument-value]')).toHaveText(/%$/, { timeout: 12_000 })
+    await expect(band(page).getByRole('button', { name: 'As of: Today' })).toBeVisible()
+    expect(Math.abs(await tall() - before), `${width} wide`).toBeLessThanOrEqual(more)
+  }
   await expect(band(page).getByText(/^Share of the labour force/)).toBeVisible()
   await expect(page.getByRole('slider', { name: 'Unemployment rate' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Connected to' })).toHaveCount(0)

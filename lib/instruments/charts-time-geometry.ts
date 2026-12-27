@@ -274,3 +274,10 @@ export function stepInGrid(at: { r: number; c: number }, key: string, exists: (r
   for (let r = at.r + by[0], c = at.c + by[1]; r >= 0 && c >= 0 && r < rows && c < columns; r += by[0], c += by[1]) if (exists(r, c)) return { r, c }
   return at
 }
+
+/** Places in their order, those less than `room` from the first of their mark on one mark with it, so that marks stay apart. */
+export function marksApart(places: readonly number[], room: number): number[][] {
+  const marks: number[][] = []
+  places.forEach((place, index) => { const mark = marks.at(-1); if (mark && place - places[mark[0]] < room) mark.push(index); else marks.push([index]) })
+  return marks
+}

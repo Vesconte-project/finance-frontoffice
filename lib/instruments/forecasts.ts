@@ -141,8 +141,9 @@ const PASSED: Readonly<Record<Every, string>> = { year: 'Years that ended since 
 /** The same where nothing is still to come, and all of it is drawn. */
 const ALL_PASSED: Readonly<Record<Every, string>> = { year: 'Every year of this edition has ended.', quarter: 'Every quarter of this edition has ended.', month: 'Every month of this edition has ended.', day: 'Every meeting of this edition has been held.' }
 export function passedWords(forecast: Forecast): string | null {
-  const { targets } = newestOf(forecast), ahead = targets.filter(isAhead).length
-  return ahead === targets.length ? null : (ahead ? PASSED : ALL_PASSED)[forecast.every]
+  const { targets } = newestOf(forecast)
+  if (!targets.some(isAhead)) return ALL_PASSED[forecast.every]
+  return stillAhead(forecast).length < targets.length ? PASSED[forecast.every] : null
 }
 export const olderEditions = ({ cut }: Forecast) => (cut.editions ? 'Older editions are left out.' : null)
 
@@ -202,10 +203,12 @@ export function newestOf({ editions, targets, longer }: Forecast): { edition: In
 }
 
 const isAhead = ({ target }: { target: Target }) => target.missing === 'not_ended'
-/** What the newest edition says of the targets still to come; all of it when none is. */
+/** One that has ended, whose figure is not there yet: the figures do not reach its last day, or did not on the past day asked for. */
+const isAwaited = ({ target }: { target: Target }) => target.missing === 'not_complete' || target.missing === 'not_known_then'
+/** What the newest edition says from the first target without its figure on, so that none leaves before the figure that takes its place; all of it when every one has ended. */
 export function stillAhead(forecast: Forecast) {
-  const { targets } = newestOf(forecast), ahead = targets.filter(isAhead)
-  return ahead.length ? ahead : targets
+  const { targets } = newestOf(forecast), settled = targets.map((one) => isAhead(one) || isAwaited(one)).lastIndexOf(false)
+  return targets.some(isAhead) ? targets.slice(settled + 1) : targets
 }
 
 const orderOf = (period: string, every: Every) => (every === 'year' ? Number(period) : Number(period.slice(0, 4)) * (every === 'quarter' ? 4 : 12) + Number(period.slice(every === 'quarter' ? 6 : 5)))

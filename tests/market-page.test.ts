@@ -2,10 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { readCoinBeside, readCommodityBeside } from '../lib/instruments/beside-reader'
-import { AnswerError } from '../lib/instruments/contract'
+import { AnswerError, lateStart } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
-import { lateStart } from '../lib/instruments/moving-reader'
 import { readCoinYears, readDailyMoves, readMarketRelated, readMarketStudy, readWorldMarkets } from '../lib/instruments/market-reader'
 import { coinLinks, coinPortfolio, coinYears, dailyMoves, findMarket, marketRelated, marketStudy, worldMarkets } from '../lib/instruments/market-source'
 import { dividendsChoice, type MarketKind } from '../lib/instruments/markets'
@@ -69,7 +68,7 @@ test('where an index has both, the reader chooses, and it opens on the one peopl
 
 test('the readings of an index have their words, and one without words here is left out', () => {
   assert.deepEqual(study(PRICES).chapter!.view.measures.map(({ label, name }) => [label, name]), [
-    ['Below high', 'Below the last high, without dividends'], ['Daily move', 'The middle daily move of the last 3 months, up or down'], ['Past year', 'Change over 12 months, without dividends'],
+    ['Below high', 'Below the last high, without dividends'], ['Daily move', 'Middle daily move over 3 months, up or down'], ['Past year', 'Change over 12 months, without dividends'],
   ])
   const answer = sent(`${PRICES}/study`), keep = console.error, said: string[] = []
   answer.measures.push({ ...answer.measures[0], key: 'next_thing' })

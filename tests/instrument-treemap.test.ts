@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { signedStep } from '../lib/instruments/parts'
-import { treemapLayout } from '../lib/instruments/treemap'
+import { returnText, treemapLayout } from '../lib/instruments/treemap'
 import { countryCompanies, marketFrame, RETURN_PERIODS } from '../lib/instruments/examples/country'
 import { SP500 } from '../lib/instruments/examples/index-fund'
 
@@ -30,4 +30,8 @@ test('sectors drawn as one have their weight and return together', () => {
 
 test('the shades of a map tell a small return from a large one', () => {
   assert.notEqual(signedStep(4, 10), signedStep(10, 10))
+})
+
+test('a return that starts early says since when, in the list, the table and the reading of a tile', () => {
+  assert.deepEqual([returnText(3.2), returnText(3.2, 'since Nov 3, 2025'), returnText(3.2, 'since Nov 3, 2025', 'in 1 year'), returnText(-1, undefined, 'in 1 year')], ['+3.2%', '+3.2%, since Nov 3, 2025', '+3.2% in 1 year, since Nov 3, 2025', '−1.0% in 1 year'])
 })
