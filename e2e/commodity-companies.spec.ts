@@ -130,6 +130,10 @@ test('both months of a company are read by keyboard, and its marks stand on thei
   await moved(page).getByText('Table', { exact: true }).click()
   await expect(moved(page).getByRole('row', { name: /^Qa Late Arrival/ })).toContainText(/since Apr 2019.*−5\.7 pts, 10 months.*\+6\.9 pts, 24 months/)
   await expect(moved(page).getByRole('row', { name: /^Qa Northern Metals/ })).not.toContainText('months')
+  // Open on a phone, it scrolls in its place and the drawing stays whole.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const drawing = moved(page).locator('[data-dot-rows]')
+  await expect.poll(() => drawing.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
   await expect(moved(page)).toContainText('Not counted: Apr 2013 and Jul 2025 (perhaps a change of contract), Apr 2020 (price of zero or less).')
 })
 
