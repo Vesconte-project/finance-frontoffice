@@ -51,8 +51,11 @@ export const points: Read<SeriesPoint[]> = (value, where) => {
   return read.length && read.every((point, index) => index === 0 || point.date > read[index - 1].date) ? read : refuse(where)
 }
 
-/** Whether some of the answer is still being worked out: it is then asked for again. One that does not say has it all. */
-export const isPending: (payload: unknown) => boolean = (payload) => Boolean(maybe(each(words))(object(payload, 'answer').pending, 'pending')?.length)
+/** Whether some of the answer, or that `part` of it, is still being worked out: it is then asked for again. One that does not say has it all. */
+export function isPending(payload: unknown, part?: string): boolean {
+  const pending = maybe(each(words))(object(payload, 'answer').pending, 'pending') ?? []
+  return part === undefined ? pending.length > 0 : pending.includes(part)
+}
 
 /** Who the answer is about: the instrument it was asked for, and its name. */
 export function headOf(payload: unknown, id: string, kind: InstrumentKind): { raw: Raw; name: string } {

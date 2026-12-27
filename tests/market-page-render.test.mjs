@@ -43,7 +43,7 @@ const STANDINS = {
   '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
-  '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies'), companiesAround: answer('around'), companiesMoved: answer('moved') },
+  '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinFunds: async (...asked) => answers.funds(...asked).settled, coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies'), companiesAround: answer('around'), companiesMoved: answer('moved') },
   '@/lib/instruments/lending-source': { lendingStandards: (id) => { const came = instrumentLendingFixture(`/v1/instruments/${id}/study`, new URLSearchParams('line=lending_standards')); return onward((lending ?? ready(came?.status === 200 ? load('lib/instruments/lending-reader.ts').readLending(structuredClone(came.body), id) : null)).settled) } },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -105,6 +105,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
     deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
+    funds: (one, money) => ready(load('lib/instruments/coin-funds-reader.ts').readCoinFunds(sent(`${one}/related`, `currency=${money}`), one, money)),
     study: ({ money, line }) => onward(ready(studyOf(id, kind, [line && `line=${line}`, asked(money)].filter(Boolean).join('&'), money)).settled),
     related: ({ money }) => ready(read.readMarketRelated(sent(`${id}/related`, asked(money)), id, { kind, money })),
     world: () => ready(read.readWorldMarkets(sent('values', 'kind=index&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25'))),
@@ -291,6 +292,59 @@ test('the tabs nobody answers wait whole, without a figure', async () => {
     assert.ok(waiting(html).length >= blocks - 1, `${tab} ${waiting(html).length}`)
     assert.ok(!/\d/.test(textOf(html)), tab)
   }
+})
+
+test('the funds of a coin stand first on their tab, each with its size and day, its cost and its year, and the rest waits', async () => {
+  const all = { tab: 'funds-companies' }, { html } = await draw('crypto', 'qa-funds', all), text = textOf(html)
+  assert.deepEqual(headings(html).slice(0, 2), ['Qa Funds funds', 'Qa Funds companies'])
+  assert.equal(waiting(html).length, 7)
+  assert.match(text, /Qa Funds funds In US dollars Fund Size beside the largest Size Yearly cost 1 year, with payouts/)
+  assert.match(text, /Whole Market Two Size \$33\.8\d*B Yahoo, Dec 23, 2026 Yearly cost .*?1 year, with payouts −12\.3%/)
+  assert.match(text, /Qa Bit Trust Size \$12\.64B Yahoo, Dec 22, 2026 Yearly cost 0\.25% after waiver/)
+  assert.match(html, /aria-label="Yearly cost of Qa New Bit ETF: Not known\. No prospectus on file says it\."/)
+  assert.match(html, /aria-label="1 year of Qa New Bit ETF: Not known\. Its prices do not cover the whole year\."/)
+  assert.match(html, /aria-label="Size of Qa Bit Fund Without a Size: Not known"/)
+  assert.match(text, /Each fund holds only the coin, and cash\. Not every such fund is listed\. Size is the net assets of every share class, as of Sep 30, 2026\. Where it says Yahoo, size is Yahoo’s figure, on each fund’s date: Dec 1, 2026 to Dec 23, 2026\. A fee waiver can end\./)
+  assert.match(text, /\$11\.02B Sep 30, 2026/)
+  assert.equal(html.match(/data-size-bar/g).length, 5)
+  assert.deepEqual([...html.matchAll(/<a href="(\/stocks\/[^"]+)"/g)].map(([, href]) => href), ['/stocks/QCLNG', '/stocks/QCWAI', '/stocks/QCNEW', '/stocks/QCNOS'])
+  // What it must not say: that these are all, that they only follow the price, or how far each is from the coin.
+  assert.doesNotMatch(text, /\ball (the )?funds\b|\bfollows?\b|\bflows?\b|nothing else|\b[Ww]e\b|\$0\b/)
+})
+
+test('one fund of a coin has no bar to be read beside, and the reader’s money is said', async () => {
+  const one = await draw('crypto', 'qa-funds-one', { tab: 'funds-companies', at: 'currency=EUR' }), text = textOf(one.html)
+  assert.match(text, /In euros/)
+  // Its only size is Yahoo's: nothing is said of net assets or a filing.
+  assert.match(text, /Size is Yahoo’s figure, as of Dec 23, 2026\./)
+  assert.doesNotMatch(text, /net assets|share class|filing/)
+  assert.match(text, /€2\d\.\d+B/)
+  assert.doesNotMatch(one.html, /data-size-bar|Size beside the largest/)
+  const none = await draw('crypto', 'qa-funds', { tab: 'funds-companies', at: 'currency=KRW' })
+  assert.match(none.html, /aria-label="Size of Qa Bit Trust: Not known\. There is no exchange rate for it\."/)
+  assert.match(none.html, /aria-label="1 year of Qa Bit Trust: Not known\. There is no exchange rate for it\."/)
+  assert.doesNotMatch(textOf(none.html), /Yahoo/)
+})
+
+test('while sizes cannot be read, a missing one is not available now, never not known', async () => {
+  const funds = (one, money) => {
+    const came = structuredClone(sent(`${one}/related`, `currency=${money}`))
+    came.pending = ['net_assets']
+    delete came.funds[1].netAssets
+    return ready(load('lib/instruments/coin-funds-reader.ts').readCoinFunds(came, one, money))
+  }
+  const { html } = await draw('crypto', 'qa-funds', { tab: 'funds-companies', funds }), text = textOf(html)
+  assert.match(html, /aria-label="Size of Qa Bit Trust: Not available now"/)
+  assert.match(text, /Qa Bit Trust Not available now Size/)
+  assert.doesNotMatch(html, /Size not known|Size of [^"]*: Not known/)
+  assert.match(html, /aria-label="Yearly cost of Qa New Bit ETF: Not known\./)
+})
+
+test('the funds of a coin that fail or reach a limit say so in their place, and without them both places wait', async () => {
+  const tab = 'funds-companies'
+  assert.match(textOf((await draw('crypto', 'qa-funds', { tab, funds: () => FAILED })).html), /Qa Funds funds didn.t load/)
+  assert.match(textOf((await draw('crypto', 'qa-funds', { tab, funds: () => LIMIT })).html), /in about 4 minutes/)
+  for (const slug of ['qa-bit', 'qa-ether']) assert.deepEqual(waiting((await draw('crypto', slug, { tab })).html).slice(0, 2), [`${slug === 'qa-bit' ? 'Qa Bit' : 'Qa Ether'} funds`, `${slug === 'qa-bit' ? 'Qa Bit' : 'Qa Ether'} companies`])
 })
 
 test('company credit has its extra yield by month and how many months were lower, and the only market has no wheel', async () => {

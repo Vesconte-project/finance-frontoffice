@@ -25,7 +25,7 @@ function yearOf(place, years) {
   const values = Array.from({ length: 40 }, (_, at) => round(100 + at * 0.09 + Math.sin(at / 5 + place / 9) * years * 0.42 - Math.sin(place / 9) * years * 0.42))
   return { change: { value: round(values.at(-1) - 100, 4), unit: 'percent', from: FROM, to: TO, basis: 'payouts' }, line: { from: FROM, to: TO, values: [100, ...values.slice(1)] } }
 }
-const sizeOf = (value, date) => ({ value, currency: 'USD', date, missing: null })
+const sizeOf = (value, date, source = 'filings') => ({ value, currency: 'USD', date, missing: null, source })
 const costOf = (value, afterWaivers = false) => ({ value, afterWaivers, prospectus: '2026-04-28' })
 const fund = (id, name, place, years, more = {}) => {
   const date = place % 3 ? '2026-09-30' : '2026-08-31'
@@ -45,12 +45,12 @@ const MANY = [
   held(fund('QHBIL', 'Qa Treasury Bill ETF', 0, [0.2, 0.1, 0.5])),
   held(fund('QHSHT', 'Qa Short Government Bond ETF', 1, [1.3, 0.9, 1.9], { cost: costOf(0.0007, true) })),
   ...LADDER.slice(0, 5), ...CLASSES.map((row) => held(row)), ...LADDER.slice(5),
-  // Young: no year of prices, and no prospectus.
-  held({ ...without(fund('QHNEW', 'Qa New Government Bond ETF', 9, [14.2, 9.6, 19.7]), 'cost'), currency: null, change: null, line: null }),
+  // Young: no year of prices, no prospectus, and no filed list that says its size.
+  held({ ...without(fund('QHNEW', 'Qa New Government Bond ETF', 9, [14.2, 9.6, 19.7], { netAssets: sizeOf(310_000_000, '2026-12-23', 'yahoo') }), 'cost'), currency: null, change: null, line: null }),
   held(fund('QHLNG', 'Qa Long Government Bond ETF', 2, [22.4, 15.3, 28.6])),
   held(fund('QHXLG', 'Qa Longest Government Bond Exchange-Traded Fund of the Whole Market', 3, [26, 22, 29.2])),
   // No day of repayment for enough of its bonds, and a size in no known currency.
-  held(fund('QHODD', 'Qa Unsorted Government Bond Fund', 5, null, { noYears: 'few_dated', netAssets: { value: null, currency: null, date: '2026-09-30', missing: 'currency_unknown' } })),
+  held(fund('QHODD', 'Qa Unsorted Government Bond Fund', 5, null, { noYears: 'few_dated', netAssets: { value: null, currency: null, date: '2026-09-30', missing: 'currency_unknown', source: 'filings' } })),
   held(fund('QHIST', 'Qa Short Inflation-Linked Bond ETF', 7, [2.6, 0.8, 4.4]), true),
   held(fund('QHIAL', 'Qa Inflation-Linked Bond ETF', 5, [7.2, 1.6, 19.4]), true),
   held(fund('QHILG', 'Qa Long Inflation-Linked Bond ETF', 11, [21.3, 15.1, 28.1]), true),

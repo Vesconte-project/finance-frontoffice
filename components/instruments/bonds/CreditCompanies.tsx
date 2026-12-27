@@ -15,7 +15,8 @@ import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '
 import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { viewOptions, type ViewChoice } from '@/lib/view-params'
-import FundRows, { QualityKey, QualityMix } from './FundRows'
+import FundRows from '@/components/instruments/FundRows'
+import { QualityKey, QualityMix } from './FundTracks'
 import styles from './Bonds.module.css'
 
 const POINTS: InstrumentUnit = { kind: 'points' }
@@ -110,7 +111,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
         <InstrumentPanel title="Bond quality">
           <QualityKey qualities={data.qualities} />
           <FundRows
-            ariaLabel="Funds that hold US corporate bonds" funds={data.funds.filter((fund) => band === 'all' || fund.band === band)} head="Quality" drawn={(fund) => <QualityMix qualities={data.qualities} mix={fund.mix ?? []} />}
+            ariaLabel="Funds that hold US corporate bonds" funds={data.funds.filter((fund) => band === 'all' || fund.band === band)} drawing={{ head: 'Quality', of: (fund) => <QualityMix qualities={data.qualities} mix={fund.mix ?? []} /> }}
             figures={[{ label: 'Yield', cell: (fund) => formatInstrumentValue(fund.yield, COST) }, { label: 'Yearly cost', cell: (fund) => formatInstrumentValue(fund.cost, COST) }, { label: 'Average years', cell: (fund) => formatInstrumentValue(fund.average ?? 0, { kind: 'index' }) }]}
           />
         </InstrumentPanel>

@@ -1,55 +1,10 @@
-import type { CSSProperties, ReactNode } from 'react'
-import Link from 'next/link'
+import type { CSSProperties } from 'react'
 import shades from '@/components/charts/PartShades.module.css'
-import ShowAll from '@/components/instruments/ShowAll'
 import { orderedShades } from '@/lib/instruments/parts'
-import { lateRows } from '@/lib/instruments/rows'
 import { cn } from '@/lib/utils'
-import styles from './FundRows.module.css'
+import styles from './FundTracks.module.css'
 
-type Row = { key: string; name: string; href?: string | null; /** What tells it apart from the others, under its name. */ says?: string | null }
-
-/**
- * Funds that hold bonds, one under the other, in the order given: each with a drawing of what is inside it, all on one
- * scale, and then its figures. Narrow, the drawing and the figures stand under the name.
- *
- * Usage: `<FundRows ariaLabel="Bond funds" funds={funds} head={<YearsScale scale={scale} />} drawn={(fund) => <YearsTrack scale={scale} … />} figures={[{ label: 'Yearly cost', cell: (fund) => … }]} />`
- */
-export default function FundRows<Fund extends Row>({ ariaLabel, funds, head, drawn, figures, wide }: {
-  ariaLabel: string
-  funds: readonly Fund[]
-  /** Over the drawings: what they are of, or their scale. */
-  head: ReactNode
-  drawn: (fund: Fund) => ReactNode
-  figures: readonly { label: string; cell: (fund: Fund) => ReactNode }[]
-  /** Rows it opens with on a wide screen; all of them without it. */
-  wide?: number
-}) {
-  const late = lateRows(funds.length, { wide })
-  return (
-    <div className={styles.root} data-figures={figures.length}>
-      <div className={styles.head} aria-hidden="true">
-        <span>Fund</span><div>{head}</div>{figures.map(({ label }) => <span key={label}>{label}</span>)}
-      </div>
-      <ShowAll late={late}>
-        <ul className={styles.list} aria-label={ariaLabel}>
-          {funds.map((fund, index) => (
-            <li key={fund.key} data-late={late[index]}>
-              <div className={styles.row}>
-                <div className={styles.fund}>
-                  {fund.href ? <Link prefetch={false} href={fund.href} className={styles.name}>{fund.name}</Link> : <span className={styles.name}>{fund.name}</span>}
-                  {fund.says ? <span className={styles.says}>{fund.says}</span> : null}
-                </div>
-                <div className={styles.drawn}>{drawn(fund)}</div>
-                {figures.map(({ label, cell }) => <div key={label} className={styles.figure}><b>{label}</b>{cell(fund)}</div>)}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </ShowAll>
-    </div>
-  )
-}
+/** What is drawn in the rows of funds that hold bonds (`FundRows`): when the bonds are repaid, or how safe they are. */
 
 /** The years over the bars, from zero. */
 export function YearsScale({ scale }: { scale: readonly number[] }) {

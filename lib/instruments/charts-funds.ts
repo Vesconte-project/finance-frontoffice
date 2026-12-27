@@ -7,7 +7,7 @@ import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
 
 /* ---------- MeasureDots ---------- */
 
-export type DotMeasure = { key: string; label: string; unit: InstrumentUnit; signed?: boolean; /** Both ends of its scale. */ from: number; to: number }
+export type DotMeasure = { key: string; label: string; unit: InstrumentUnit; signed?: boolean; /** What the place of a value that is not here says; "Not known" without it. */ missing?: string; /** Both ends of its scale. */ from: number; to: number }
 export type DotItem = { key: string; name: string; code?: string; href?: string; /** One per measure. */ values: readonly (number | null)[]; missing?: string }
 
 /* ---------- MemberChanges ---------- */

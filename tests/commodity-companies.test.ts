@@ -139,6 +139,10 @@ test('companies still being worked out are asked for once more, and none after t
     const around = await sent('related')
     answers = [{ ...around, peers: around.peers.slice(0, 5), ...pending }, around]
     assert.equal(((await companiesAround(ID)) as any).data.held, 26)
+    // The sizes of its funds are of another part: the companies do not wait for them, nor fail.
+    const without = { ...around, companies: { missing: 'few_companies' }, peers: [], pending: ['net_assets'] }, before = asked.length
+    answers = [without]
+    assert.deepEqual([await companiesAround(ID), asked.length - before], [{ state: 'ready', data: null }, 1])
     status = 404
     assert.deepEqual([await companiesAround(ID), await companiesMoved(ID)], [{ state: 'ready', data: null }, { state: 'ready', data: null }])
     assert.ok(asked.every((url) => /\/v1\/instruments\/commodity(:|%3A)qa-metal\/(related|exposure)$/.test(url)), asked.join())

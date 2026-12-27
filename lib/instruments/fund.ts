@@ -1,3 +1,4 @@
+import type { SizeSource } from './held-funds'
 import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, StreamPart, StreamPoint, TreemapGroup } from './charts'
 import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, SpanGrouping, SpanPeriod, SpanStop } from './charts-funds'
@@ -57,15 +58,15 @@ export type SizedFund = DotItem & {
   code: string
   /** Its cost is what is left after the manager waives a part. */
   waived: boolean
-  /** The day its size was counted, when its size is here. */
-  sized: InstrumentDate | null
+  /** The day of its size and whose figure it is, when its size is here. */
+  sized: { date: InstrumentDate; source: SizeSource } | null
 }
 
 /** What the fund costs a year and its size, whichever is known, beside others. */
 export type FundCost = {
   /** What the chapter is called: only what it has. */
   name: string
-  /** The measures the fund itself has a figure for. */
+  /** The measures the fund itself has a figure for, and its size while it could not be read. */
   measures: readonly Omit<DotMeasure, 'from' | 'to'>[]
   own: SizedFund
   /** Every other one with a figure for one of them, by ticker. */
