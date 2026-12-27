@@ -679,7 +679,7 @@ test('ownership has the newest year as a list and every year as one column, and 
   assert.equal([...block.matchAll(/<li /g)].length, 5)
   assert.match(block, /aria-valuetext="2025, provisional, counted in another way: Holders abroad 53\.2%, Other companies 22\.4%, Banks, insurers and funds 13\.2%, Families and non-profits 6\.5%, The state 4\.8%"/)
   // The list names the parts, so the chart has no second key of them.
-  assert.doesNotMatch(block, /ChartLegend|aria-label="Lines"/)
+  assert.equal(text.split('Banks, insurers and funds').length, 2)
   assert.match(textOf(html), /Source: Qa Statistics, balance sheets · our calculation: Shares of each holder/)
 })
 
