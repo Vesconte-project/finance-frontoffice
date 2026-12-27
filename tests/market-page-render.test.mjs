@@ -565,7 +565,7 @@ test('the lower pane ends with the line over it: its dot, its scale and its name
   // One in force is drawn to the end, and stands there.
   assert.equal(dot(pane({ draw: 'steps' }))[0], read[0])
   // One that begins after it has nothing to say.
-  assert.doesNotMatch(pane({ points: points.slice(3), usual: undefined }), /<circle|NaN|Infinity|%/)
+  for (const usual of [undefined, { low: -30, high: 5 }]) assert.doesNotMatch(pane({ points: points.slice(3), usual }), /<circle|NaN|Infinity|%|Z"/)
   // On the page: the card has the newest figure and its day, the pane the one its line ends with.
   const real = await priceOf('qa-oil', 'real'), [, named] = /role="img" aria-label="Below the last high, as traded, in US dollars a barrel: ([^"]*)"/.exec(real)
   assert.ok(!textOf(real.slice(real.indexOf('data-chapter-aside'))).includes(named), named)
