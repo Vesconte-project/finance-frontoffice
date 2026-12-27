@@ -90,6 +90,8 @@ import { createRemovals, organizationOf, REMOVAL_STATES, THINGS } from '../e2e/f
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
+/** Answers that wait for a test to let them go (`held` of a fixture). */
+const held = new Set()
 
 function send(response, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
@@ -339,6 +341,12 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
 
+  // A test that has seen the place of an answer lets it go.
+  if (path === '/__qa/held' && request.method === 'POST') {
+    const going = [...held].filter((one) => one.path.startsWith(`/v1/instruments/${url.searchParams.get('instrument')}/`))
+    for (const one of going) one.go()
+    return send(response, 200, { released: going.length })
+  }
   if (path === '/__qa/calls') {
     const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
     const calls = tickerCalls.get(ticker) ?? []
@@ -401,7 +409,10 @@ const server = createServer((request, response) => {
   const invented = instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
   if (invented) {
     for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
-    setTimeout(() => send(response, invented.status, invented.body), invented.delayMs ?? 0)
+    const answer = () => send(response, invented.status, invented.body)
+    if (!invented.held) return void setTimeout(answer, invented.delayMs ?? 0)
+    const { ms, then } = invented.held, one = { path: decodeURIComponent(path), go: () => { if (held.delete(one)) { clearTimeout(last); setTimeout(answer, then) } } }, last = setTimeout(() => one.go(), ms)
+    held.add(one)
     return
   }
 

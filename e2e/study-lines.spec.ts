@@ -14,7 +14,7 @@ const wider = (context: BrowserContext) => context.addInitScript(() => {
   add()
 })
 type Watch = { tops: Record<string, number[]>; waited: string[] }
-/** The top of every chapter each time it changes, once the fonts are here, and which blocks were still on their way by then. In the one frame where the currencies stop waiting, what stands under them takes the place that their own room gives it (commodity-page.spec.ts): that is no move of these blocks. */
+/** The top of every chapter each time it changes, once the fonts are here, and which blocks were still on their way by then. In the one frame where the currencies stop waiting, what stands under them takes the place that their own room gives it (commodity-page.spec.ts): that is no move of these blocks, and a move before it stays seen. */
 const watched = (context: BrowserContext) => context.addInitScript(() => {
   const kept = window as unknown as Watch
   kept.tops = {}
@@ -27,7 +27,7 @@ const watched = (context: BrowserContext) => context.addInitScript(() => {
       for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
         if (!node.offsetParent) continue
         const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
-        if (before && !currencies && ['inflation', 'rules'].includes(id)) tops.pop()
+        if (before && !currencies && ['inflation', 'rules'].includes(id) && tops.length === 1) tops.pop()
         if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       }
       for (const node of document.querySelectorAll<HTMLElement>('[aria-busy="true"]')) {

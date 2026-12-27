@@ -13,9 +13,11 @@ import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
  * - `commodity:qa-chaff`   a source that adds up to more than the world: its output and its net exports have no share and no rest
  * - `commodity:qa-canes`   stocks under zero: of the world in one year, and of Brazil in the newest, which then have no share and no part of use
  * - `commodity:qa-weeds` no such lines, `qa-seeds` not read yet, `qa-roots` a backend that does not know the question, `qa-stalks` one that fails, `qa-stems` an answer of another shape
- * - `-late` after a name    the same answer, long after the page; `-later` with its currencies later still, as many as fill the room kept for them
+ * - `-late` after a name    the same answer, held back until a test lets it go (`/__qa/held` of the stub) or 7 seconds have passed;
+ *   `-later` with its currencies later still, as many as fill the room kept for them
  */
-const LATE_MS = 4_000
+/** The site gives an answer 9 seconds. */
+const LATE_MS = 7_000, STILL_MS = 1_500
 const round = (value, digits = 3) => Number(value.toFixed(digits)) || 0
 const share = (value, of) => (value === null || !of ? null : round((value / of) * 100, 1))
 const middle = (values) => { const sorted = [...values].sort((a, b) => a - b), at = sorted.length / 2; return sorted.length % 2 ? sorted[Math.floor(at)] : (sorted[at - 1] + sorted[at]) / 2 }
@@ -95,9 +97,9 @@ export function instrumentCommoditySupplyFixture(path, query = new URLSearchPara
   if (end !== 'supply') {
     if (end === 'study' && query.get('line')?.startsWith('positions')) return null
     const slow = all && end === 'exposure', came = instrumentCommoditiesFixture(`/v1/instruments/commodity:${slow ? 'qa-many' : base === 'qa-maize' ? 'qa-oil' : 'qa-coal'}/${end}`, query)
-    return came && { ...came, body: own(slug, came.body), ...(slow ? { delayMs: LATE_MS + 1500 } : {}) }
+    return came && { ...came, body: own(slug, came.body), ...(slow ? { held: { ms: LATE_MS, then: STILL_MS } } : {}) }
   }
-  const delay = late ? { delayMs: LATE_MS } : {}
+  const delay = late ? { held: { ms: LATE_MS, then: 0 } } : {}
   if (base === 'qa-roots') return { status: 404, body: { detail: 'Not Found' }, ...delay }
   if (base === 'qa-stalks') return { status: 500, body: { detail: 'fixture failure' }, ...delay }
   return { status: 200, body: own(slug, ANSWERS[base]()), ...delay }
