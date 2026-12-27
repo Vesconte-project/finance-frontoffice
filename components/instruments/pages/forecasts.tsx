@@ -25,11 +25,11 @@ export function ForecastsTab({ forecasts, here, name, page }: At) {
   )
 }
 
-/** `waiting` is the place that waits, drawn where the backend has nothing for it. The first block says for all that a limit is reached. */
+/** `waiting` is the place that waits, drawn where the backend has nothing for it. An answer in hand is in the page from the start: as a promise, it could come after a lower place. The first block says for all that a limit is reached. */
 function Path({ title, room, first = false, waiting, forecasts, here, name, page, children }: At & { title: string; room: Room; first?: boolean; waiting: ReactNode; children: (came: InstrumentForecasts) => ReactNode }) {
   const around = roomed(room, here)
   return (
-    <Answered answer={forecasts} name={title} ticker={name} page={page} first={first ? undefined : forecasts} limit="instrument" minHeight="var(--notice, 12rem)" around={around}>
+    <Answered answer={here ?? forecasts} name={title} ticker={name} page={page} first={first ? undefined : forecasts} limit="instrument" minHeight="var(--notice, 12rem)" around={around}>
       {(came) => around(havePath(came) ? children(came) : waiting)}
     </Answered>
   )
