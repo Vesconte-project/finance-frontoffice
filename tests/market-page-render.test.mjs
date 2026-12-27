@@ -752,8 +752,8 @@ test('what shops charge stands beside the market on one chart, each line named w
 
 test('without a market price the shops stand alone, and the block says why', async () => {
   assert.match(textOf((await economyOf('qa-husk')).lead), /No market price is known for these months\./)
-  const { lead } = await economyOf('qa-ore')
-  assert.match(textOf(lead), /Ore, Qa exchange is not drawn: it has no exchange rate\./)
+  const { lead } = await economyOf('qa-gravel')
+  assert.match(textOf(lead), /Gravel, Qa exchange is not drawn: it has no exchange rate\./)
   assert.match(textOf(lead), /Shops: Rings and watches/)
   assert.doesNotMatch(textOf(lead), /Market: /)
 })
@@ -774,7 +774,7 @@ test('the points and inflation are two charts on the same months, each on its ow
 
 test('a month without inflation is said, and one with none has one chart', async () => {
   assert.match(textOf((await economyOf('qa-husk')).part), /No inflation figure for Nov 2026\./)
-  const { part } = await economyOf('qa-ore')
+  const { part } = await economyOf('qa-gravel')
   assert.equal([...part.matchAll(/data-series-chart/g)].length, 1)
   assert.doesNotMatch(textOf(part), /own scale|Euro area inflation|No inflation/)
 })

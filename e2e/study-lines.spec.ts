@@ -5,7 +5,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
 const companies = (slug: string) => `/countries/${slug}/companies`, economy = (slug: string) => `/commodities/${slug}/economy`
 const shops = (page: Page, name: string) => page.getByRole('region', { name: `${name} and consumer prices` })
-const COUNTRIES = ['qa-holders', 'qa-recount', 'qa-shares'], GOODS = ['qa-vapour', 'qa-pods', 'qa-husk', 'qa-ore', 'qa-rind'], WITHOUT = ['nosource', 'old', 'gone', 'down', 'bent']
+const COUNTRIES = ['qa-holders', 'qa-recount', 'qa-shares'], GOODS = ['qa-vapour', 'qa-pods', 'qa-husk', 'qa-gravel', 'qa-rind'], WITHOUT = ['nosource', 'old', 'gone', 'down', 'bent']
 const WIDTHS = [1440, 1024, 768, 390, 320]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (context: BrowserContext) => context.addInitScript(() => {
@@ -42,6 +42,7 @@ test('no page is wider than the screen, and no word of these blocks leaves its p
   await wider(context)
   for (const path of [...COUNTRIES.map(companies), ...GOODS.map(economy)]) {
     expect((await page.goto(path))!.status(), path).toBe(200)
+    await expect(chapter(page, path.startsWith('/countries') ? 'owners' : 'inflation'), path).toBeVisible()
     await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 })
@@ -70,10 +71,10 @@ for (const width of WIDTHS) {
     await wider(context)
     await watched(context)
     const moved: Record<string, unknown> = {}
-    // `-later`: the other answers of the page are late too, and the ones of these blocks come last. What stands under the currencies keeps the place that their own room gives it (commodity-page.spec.ts).
+    // `-later`: the other answers of the page are late too, and the ones of these blocks come last. Where the currencies too came after the page, what stands under them keeps the place that their own room gives it (commodity-page.spec.ts).
     const late: readonly (readonly [path: string, waits: readonly string[]])[] = [
       ...['qa-holders-late', 'qa-holders-later', 'qa-shares-late'].map((slug) => [companies(slug), ['owners']] as const),
-      ...['qa-vapour-late', 'qa-pods-late', 'qa-husk-late', 'qa-ore-late', 'qa-rind-late', 'qa-pods-later'].map((slug) => [economy(slug), ['lead', 'inflation']] as const),
+      ...['qa-vapour-late', 'qa-pods-late', 'qa-husk-late', 'qa-gravel-late', 'qa-rind-late', 'qa-pods-later'].map((slug) => [economy(slug), ['lead', 'inflation']] as const),
       [economy('qa-pods-late-shops'), ['lead']], [economy('qa-pods-late-part'), ['inflation']],
     ]
     // Nearly all the time is the wait for the answers, so every address waits at once.
@@ -90,7 +91,7 @@ for (const width of WIDTHS) {
         if (load < 4 && !waits.every((one) => waited.includes(one))) continue
         expect(waited, `${path} was never on the screen before its answer`).toEqual(expect.arrayContaining([...waits]))
         expect(Object.keys(tops).length, path).toBeGreaterThan(3)
-        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(path.includes('qa-pods-later/') && ['inflation', 'rules'].includes(id)))
+        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(waited.includes('currencies') && ['inflation', 'rules'].includes(id)))
         if (away.length) moved[path] = away
         return
       }
@@ -162,8 +163,8 @@ test('a part published as zero is a figure, and the shops stand beside the marke
   await expect(block).toContainText('Market: Pods, mild sorts of the southern hills, by the average of a month')
   await expect(block.getByRole('slider')).toHaveAttribute('aria-valuetext', /^Nov 2026: Shops: .*%, Market: .*%$/)
   await expect(page.getByText('Source: Qa Statistics, prices.')).toHaveCount(1)
-  await page.goto(economy('qa-ore'))
-  await expect(shops(page, 'Qa ore')).toContainText('Ore, Qa exchange is not drawn: it has no exchange rate.')
+  await page.goto(economy('qa-gravel'))
+  await expect(shops(page, 'Qa gravel')).toContainText('Gravel, Qa exchange is not drawn: it has no exchange rate.')
 })
 
 test('without the figures, whatever the reason, the blocks are as they were', async ({ page }) => {

@@ -108,7 +108,7 @@ test('the group is named with its weight and the year of the weight, or by its n
 })
 
 test('inflation is of the same months: early, without the newest one, or not there at all', () => {
-  const pods = part('qa-pods'), husk = part('qa-husk'), ore = part('qa-ore')
+  const pods = part('qa-pods'), husk = part('qa-husk'), ore = part('qa-gravel')
   assert.deepEqual([pods.inflation!.early, pods.inflation!.known, pods.inflation!.series.label], [true, true, 'Euro area inflation'])
   assert.match(partNote(pods), /Each chart has its own scale\. Inflation in Nov 2026 is an early estimate\.$/)
   assert.deepEqual([husk.month, husk.inflation!.known, husk.inflation!.series.points.at(-1)!.date], ['2026-11', false, '2026-10'])
@@ -146,10 +146,10 @@ test('what the market price is says its month, its contract and its money, and n
 })
 
 test('a market without a price or without a rate is one line and its reason', () => {
-  const husk = shops('qa-husk'), ore = shops('qa-ore')
+  const husk = shops('qa-husk'), ore = shops('qa-gravel')
   assert.deepEqual([husk.series.length, ore.series.length], [1, 1])
   assert.equal(marketNote(husk.market), 'No market price is known for these months.')
-  assert.equal(marketNote(ore.market), 'Ore, Qa exchange is not drawn: it has no exchange rate.')
+  assert.equal(marketNote(ore.market), 'Gravel, Qa exchange is not drawn: it has no exchange rate.')
 })
 
 test('prices of another shape are refused whole', () => {

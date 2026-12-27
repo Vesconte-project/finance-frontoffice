@@ -12,18 +12,20 @@ const wider = (context: BrowserContext) => context.addInitScript(() => {
   const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
   add()
 })
-type Watch = { tops: Record<string, number[]>; waited: boolean }
-/** The top of every chapter each time it changes, once the fonts are here, and whether the net exports were still on their way by then. */
+type Watch = { tops: Record<string, number[]>; waited: boolean; currencies: boolean }
+/** The top of every chapter each time it changes, once the fonts are here, and whether the net exports, and the currencies, were still on their way by then. */
 const watched = (context: BrowserContext) => context.addInitScript(() => {
   const kept = window as unknown as Watch
   kept.tops = {}
   kept.waited = false
+  kept.currencies = false
   const look = () => {
     if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
       if (!node.offsetParent) continue
       const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
       if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       if (id === 'net-exports' && node.querySelector('[aria-busy="true"]')) kept.waited = true
+      if (id === 'currencies' && node.querySelector('[aria-busy="true"]')) kept.currencies = true
     }
     requestAnimationFrame(look)
   }
@@ -65,8 +67,8 @@ for (const width of [1440, 768, 390, 320]) {
     await wider(context)
     await watched(context)
     const moved: Record<string, unknown> = {}
-    const watch = (page: Page) => page.evaluate(() => { const { tops, waited } = window as unknown as Watch; return { tops, waited } })
-    // Its supply late, and its currencies later still: with figures, without, and failing. What stands under the currencies keeps the place that their own room gives it (commodity-page.spec.ts).
+    const watch = (page: Page) => page.evaluate(() => { const { tops, waited, currencies } = window as unknown as Watch; return { tops, waited, currencies } })
+    // Its supply late, and its currencies later still: with figures, without, and failing. On a slow machine the currencies of any of them can come after the page: what stands under them then keeps the place that their own room gives it (commodity-page.spec.ts).
     const economy = async (page: Page, slug: string) => {
       const path = economyTab(slug)
       // A page slower than the answer shows nothing of what a late one does: it is opened again.
@@ -75,11 +77,11 @@ for (const width of [1440, 768, 390, 320]) {
         await expect(chapter(page, 'net-exports'), path).toBeVisible({ timeout: 20_000 })
         await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
         await page.waitForTimeout(300)
-        const { tops, waited } = await watch(page)
+        const { tops, waited, currencies } = await watch(page)
         if (!waited && load < 4) continue
         expect(waited, `${path} was never on the screen before its answer`).toBe(true)
         expect(Object.keys(tops), path).toEqual(expect.arrayContaining(['net-exports', 'currencies', 'inflation', 'rules']))
-        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(slug.endsWith('-later') && ['inflation', 'rules'].includes(id)))
+        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(currencies && ['inflation', 'rules'].includes(id)))
         if (away.length) moved[path] = away
         return
       }

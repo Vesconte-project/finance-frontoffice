@@ -14,7 +14,7 @@ import { instrumentMarketCompaniesFixture } from './instrument-market-companies.
  * - `commodity:qa-vapour` a large part of inflation, and a front contract in dollars
  * - `commodity:qa-pods`   a part published as zero, a month's average of a long name, an early inflation
  * - `commodity:qa-husk`   no inflation for the newest month, a group without a weight, and no market price
- * - `commodity:qa-ore`    no inflation beside it, and a price without an exchange rate
+ * - `commodity:qa-gravel`    no inflation beside it, and a price without an exchange rate
  * - `commodity:qa-rind`   a market that begins later than the shops, in euros, and a year without shops
  * - `-nosource`, `-old` (a backend that does not know the line), `-gone`, `-down`, `-bent` (an answer of another shape)
  * - `-late` its own lines long after the page; `-later` everything, and its own last; `-late-shops` and `-late-part` one of them
@@ -57,7 +57,7 @@ const GOODS = {
   'qa-vapour': { name: 'Qa vapour', from: 2018, goods: { name: 'Vapour through pipes', weight: 15.13 }, size: 0.42, now: 0.36, shops: 24, market: { title: 'Vapour, Qa hub, front contract', basis: 'front_contract', currency: 'USD' } },
   'qa-pods': { name: 'Qa pods', from: 2002, goods: { name: 'Pods, husks of pods and what is used in their place', weight: 4.31 }, size: 0.05, now: 0, early: true, shops: 9, market: { title: 'Pods, mild sorts of the southern hills, by the average of a month', basis: 'month_average', currency: 'USD' } },
   'qa-husk': { name: 'Qa husk', from: 2010, goods: { name: 'Husks', weight: null }, size: 0.12, now: -0.04, without: true, shops: 7, market: { missing: 'no_price' } },
-  'qa-ore': { name: 'Qa ore', from: 2016, goods: { name: 'Rings and watches', weight: 5.2 }, size: 0.08, now: 0.07, alone: true, shops: 8, market: { title: 'Ore, Qa exchange', basis: 'month_average', currency: 'KRW', missing: 'no_rate' } },
+  'qa-gravel': { name: 'Qa gravel', from: 2016, goods: { name: 'Rings and watches', weight: 5.2 }, size: 0.08, now: 0.07, alone: true, shops: 8, market: { title: 'Gravel, Qa exchange', basis: 'month_average', currency: 'KRW', missing: 'no_rate' } },
   'qa-rind': { name: 'Qa rind', from: 2012, goods: { name: 'Rind', weight: 1.6 }, size: 0.03, now: 0.02, shops: 5, later: 2019, hole: 2015, market: { title: 'Rind, Qa market', basis: 'month_average', currency: EUR } },
 }
 const MONTHS = (from) => Array.from({ length: (2026 - from) * 12 + 11 }, (_, at) => new Date(Date.UTC(from, at, 1)).toISOString().slice(0, 10))
