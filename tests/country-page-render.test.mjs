@@ -786,6 +786,10 @@ test('the companies of a country: tiles, how concentrated it is, and the list, e
   const heads = [...chapter(html, 'list').matchAll(/role="columnheader"[^>]*>(?:<button[^>]*>)?([^<]+)/g)].map((match) => match[1])
   assert.deepEqual(heads, ['Company', 'Sector', 'Market value', '1-year return', 'Dividend yield', 'P/E', 'Results expected'])
   assert.match(html, /data-treemap="return"/)
+  // A year that starts early says so under its change, in the row of that company alone.
+  const { settled } = firms('country:qa-north'), [first, ...others] = settled.data.list.rows, sooner = ready({ ...settled.data, list: { ...settled.data.list, rows: [{ ...first, late: 'since Nov 3, 2025' }, ...others] } })
+  assert.doesNotMatch(textOf(chapter(html, 'list')), /since/)
+  assert.deepEqual(textOf(chapter((await country('qa-north', '', { firms: sooner }, 'companies')).html, 'list')).match(/\S+ since [^%]*2025/g), ['−32.5% since Nov 3, 2025'])
   assert.match(text, /in 1 year, with dividends/)
   assert.match(text, /−30% or lower .*\+30% or higher/)
   const rest = [...html.matchAll(/data-step="([^"]*)"[^>]*data-kind="rest"/g)].map((match) => match[1])

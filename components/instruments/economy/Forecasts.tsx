@@ -24,7 +24,7 @@ const words = (forecast: Forecast) => ({ middle: forecast.middle, inner: forecas
 const columnOf = (key: string, label: string, { middle, inner, outer, corrected }: Said): RangeColumn => ({ key, label, middle, inner, outer, ...(corrected ? { note: CORRECTED } : {}) })
 
 /** Every target the newest edition has, after the figure that followed the one before, and the longer run apart. */
-function Newest({ forecast, ahead = false }: { forecast: Forecast; /** Only the targets still to come. */ ahead?: boolean }) {
+function Newest({ forecast, ahead = false }: { forecast: Forecast; /** Only the targets whose value is still to come, though the time they are of may have ended. */ ahead?: boolean }) {
   const { edition, targets: all, longer } = newestOf(forecast), targets = ahead ? stillAhead(forecast) : all, before = targets.length ? followedBefore(forecast, targets[0].target.period) : null
   return (
     <RangeColumns
