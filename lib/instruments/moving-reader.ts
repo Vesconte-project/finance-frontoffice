@@ -1,6 +1,6 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
-import { breaksOf, count, day, each, flag, holesOf, inPeriods, maybe, monthly, number, object, oneOf, orNull, PERIOD, periodOf, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
+import { breaksOf, count, day, each, flag, holesOf, inPeriods, lateIn, lateStart, maybe, monthly, number, object, oneOf, orNull, overPeriod, periodOf, points, readingOf, refuse, rhythmOf, sinceDay, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, listed } from './format'
 import { companyHref, instrumentHref } from './href'
 import type { InstrumentKind } from './kinds'
@@ -36,25 +36,11 @@ export type Counting = {
 }
 export type Dated = { change: InstrumentChange; from: InstrumentDate; to: InstrumentDate; by: readonly string[] | null }
 export const dateIn = (months: boolean | undefined) => (value: unknown, where: string): InstrumentDate => { const read = day(value, where); return !months ? read : read.endsWith('-01') ? read.slice(0, 7) : refuse(where) }
-export const sinceDay = (from: InstrumentDate) => `since ${formatInstrumentDate(from)}`
 
-/** How long each period is, in days or in months. */
-const LENGTH: Readonly<Record<string, { days: number } | { months: number }>> = { '1D': { days: 1 }, '1W': { days: 7 }, '1M': { months: 1 }, '6M': { months: 6 }, '1Y': { months: 12 }, '5Y': { months: 60 }, '10Y': { months: 120 } }
-/** A change starts on the last day with a value by its calendar date. So many days before it are a weekend with its holidays, as from Maundy Thursday to the Tuesday after; more are days without a figure. */
-const WEEKEND = 4
-const DAY = 86_400_000
-/** "since Apr 12, 2001" for a change that starts days before its period does. Null where the period says it well enough: the page then writes "1 day" or "1 week". */
-export function lateStart(period: string, from: InstrumentDate, to: InstrumentDate): string | null {
-  if (!Object.hasOwn(LENGTH, period)) return null
-  const length = LENGTH[period], [year, month, day = 1] = to.split('-').map(Number)
-  const due = 'days' in length ? Date.UTC(year, month - 1, day - length.days) : Date.UTC(year, month - 1 - length.months, Math.min(day, new Date(Date.UTC(year, month - length.months, 0)).getUTCDate()))
-  return (due - Date.parse(from)) / DAY > WEEKEND ? sinceDay(from) : null
-}
-
-export function changeOf(value: unknown, where: string, period: (from: InstrumentDate) => string, { naming, unit = 'percent', basis, months }: Counting): Dated {
+export function changeOf(value: unknown, where: string, period: (from: InstrumentDate, to: InstrumentDate) => string, { naming, unit = 'percent', basis, months }: Counting): Dated {
   const raw = object(value, where), from = dateIn(months)(raw.from, `${where}.from`), to = dateIn(months)(raw.to, `${where}.to`), by = both(raw.sources, `${where}.sources`), counts = basis?.(raw, where)
   oneOf(unit)(raw.unit, `${where}.unit`)
-  return { from, to, by, change: { value: number(raw.value, `${where}.value`), unit, tone: unit === 'percent' ? 'price' : 'neutral', period: [period(from), ...(by ? [naming(by)] : [])].join(', '), ...(counts ? { basis: counts } : {}) } }
+  return { from, to, by, change: { value: number(raw.value, `${where}.value`), unit, tone: unit === 'percent' ? 'price' : 'neutral', period: [period(from, to), ...(by ? [naming(by)] : [])].join(', '), ...(counts ? { basis: counts } : {}) } }
 }
 
 /* ---------- /study ---------- */
@@ -64,9 +50,8 @@ type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit' | 'doubt'>
 export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
 export const rangesOf = (counting: Counting, now: InstrumentDate) => each((item, where): SeriesRange => {
-  const range = object(item, where), key = words(range.key, `${where}.key`), first = dateIn(counting.months)(range.from, `${where}.from`), late = lateStart(key, first, now)
-  const period = (from: InstrumentDate) => late ?? (Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : sinceDay(from))
-  return { key, from: first, ...(late ? { late } : {}), changes: each((change, at) => ({ ...changeOf(change, at, period, counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
+  const range = object(item, where), key = words(range.key, `${where}.key`), first = dateIn(counting.months)(range.from, `${where}.from`)
+  return { key, from: first, ...lateIn(key, first, now), changes: each((change, at) => ({ ...changeOf(change, at, (from, to) => overPeriod(key, from, to), counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
 })
 
 /** The readings beside the chart, by the words the page has for each. */
@@ -165,6 +150,12 @@ export const withChange = (row: WorldRow, period: string, newest: Newest | null)
 
 export const lineOf = orNull((value, where) => each(number)(object(value, where).values, `${where}.values`))
 
+/** The change of another instrument over the last 12 months, for a place that already says how long it is. */
+export function yearOf(value: unknown, where: string, counting: Counting): Dated {
+  const dated = changeOf(value, where, () => 'in 12 months', counting)
+  return { ...dated, change: { ...dated.change, ...lateIn('1Y', dated.from, dated.to) } }
+}
+
 /** The others of its kind around it, by how closely each moved with it. One without a tie says why. */
 export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...counting }: Counting & { kind: InstrumentKind; group: string | ((id: string) => string); shortOf?: (id: string) => string | undefined; /** What its line under the wheel says of its change. */ said?: (change: InstrumentChange, peer: Raw, where: string) => string | null }) {
   const until = orNull((sent, where) => day(object(sent, where).to, `${where}.to`))(own.change, 'own.change')
@@ -172,7 +163,7 @@ export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...cou
     const peer = object(item, where), head = object(peer.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`), name = words(head.name, `${where}.instrument.name`)
     oneOf(kind)(head.kind, `${where}.instrument.kind`)
     const tie = orNull(number)(peer.tie, `${where}.tie`), why = maybe(oneOf('held', 'own_held', 'few_weeks'))(peer.noTie, `${where}.noTie`), weeks = count(peer.weeks, `${where}.weeks`)
-    const change = orNull((sent, at) => changeOf(sent, at, () => 'in 12 months', counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change, peer, where)
+    const change = orNull((sent, at) => yearOf(sent, at, counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change, peer, where)
     const connection: Connection | null = tie === null ? null : {
       key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, ...(maybe(flag)(head.hasPage, `${where}.instrument.hasPage`) === false ? {} : { href: hrefOf(kind, key) }), group: typeof group === 'string' ? group : group(key), tie, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
       basis: [`${weeks} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.by ? [counting.naming(change.by)] : [])].join(', '),

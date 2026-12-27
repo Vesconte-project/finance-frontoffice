@@ -3,7 +3,7 @@ import { maybe, object, oneOf, orNull, refuse, words, type Raw } from './contrac
 import { costAndSizeOf, SIZES } from './fund-reader'
 import { isNoMoney, type HeldFund, type NoMoney } from './held-funds'
 import type { InstrumentKind } from './kinds'
-import { changeOf, lineOf } from './moving-reader'
+import { lineOf, yearOf } from './moving-reader'
 
 /** How the backend sends a fund that holds what a page is about, in `/related`: the part of its row that is one for bonds and for coins. */
 
@@ -23,7 +23,7 @@ function noMoney(raw: Raw, where: string, kind: InstrumentKind): NoMoney | undef
 
 /** Its figures, each missing on its own. `unread`: a size that the answer does not have may exist; one that it has and cannot count says why itself. */
 export function figuresOf(raw: Raw, where: string, kind: InstrumentKind, unread: boolean): Pick<HeldFund, 'cost' | 'size' | 'change' | 'line' | 'without'> {
-  const { cost, size } = costAndSizeOf(raw, where), change = orNull((sent, at) => changeOf(sent, at, () => 'in 12 months', COUNTING).change)(raw.change, `${where}.change`)
+  const { cost, size } = costAndSizeOf(raw, where), change = orNull((sent, at) => yearOf(sent, at, COUNTING).change)(raw.change, `${where}.change`)
   const known = size?.value != null && size.currency ? { value: size.value, currency: size.currency, date: size.date, source: size.source } : null
   const whyNot = !known && size ? noMoney(object(raw.netAssets, `${where}.netAssets`), `${where}.netAssets`, kind) : undefined
   const noSize = known ? undefined : whyNot ?? (unread ? 'unread' as const : undefined), noChange = change ? undefined : noMoney(raw, where, kind)

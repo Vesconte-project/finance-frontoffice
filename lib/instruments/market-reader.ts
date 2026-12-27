@@ -3,7 +3,7 @@ import { formatMonthYearTick } from '../format-date'
 import { withViewParam } from '../view-params'
 import type { EntryExitCell, Fall } from './charts-time'
 import { ready } from './answer'
-import { apart, breaksOf, count, day, each, flag, headOf, holesOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, points, refuse, sourcesIn, words, type Raw } from './contract'
+import { apart, breaksOf, count, day, each, flag, headOf, holesOf, lateIn, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
 import { BETWEEN, DIVIDENDS, gradeOf, noChangeWords, SPAN, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type NoChange, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
@@ -11,7 +11,7 @@ import { moneyWords } from './money-words'
 import { RECOUNTED_ALONE } from './recounted'
 import { returnPartsIn } from './return-parts-reader'
 import type { StudyMeasure, StudyRange, StudyView } from './study'
-import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesMark, SeriesPoint } from './view'
 
 /**
@@ -265,8 +265,8 @@ function byMonthOf(raw: Raw, { below, traded, own, priced, ...head }: Pick<ByMon
     real: missing ? null : {
       index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to, without: each(month)(after.without, 'afterInflation.without').length, line, ...(breaks ? { breaks } : {}),
       changes: changes.map(({ key, made }, index) => {
-        const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`), late = from && lateStart(key, from, ends[0])
-        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}), ...(!made && traded.has(key) ? { missing: breaks?.some((date) => date > starts[index]) ? RECOUNTED_ALONE : 'Not calculated' } : {}) }
+        const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`)
+        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(from ? lateIn(key, from, ends[0]) : {}), ...(!made && traded.has(key) ? { missing: breaks?.some((date) => date > starts[index]) ? RECOUNTED_ALONE : 'Not calculated' } : {}) }
       }),
       falls: after.falls === null ? null : afterFalls(),
     },

@@ -1,5 +1,5 @@
 import 'server-only'
-import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, periodOf, points, refuse, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
+import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, NOT_PUBLISHED, number, object, oneOf, orNull, overPeriod, periodOf, points, refuse, sinceDay, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
 import { readCountryMarket } from './country-market-reader'
 import { FIGURES, FIGURE_KEYS, figuresOf, isFigure, SECTORS, type CountriesPair, type CountriesTable, type CountryLatest, type CountryLink, type CountryLinks, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import type { CountryRow } from './country'
@@ -44,9 +44,9 @@ function unitIn(figure: FigureKey, value: unknown, where: string): InstrumentUni
 
 /* ---------- /study ---------- */
 
-function changeOf(value: unknown, where: string, period: (from: string, to: string) => string): InstrumentChange {
-  const raw = object(value, where), size = number(raw.value, `${where}.value`), unit = oneOf('points', 'percent')(raw.unit, `${where}.unit`)
-  return { value: size, unit, tone: 'neutral', period: period(day(raw.from, `${where}.from`), day(raw.to, `${where}.to`)), ...(unit === 'points' ? { decimals: 1 } : {}) }
+function changeOf(value: unknown, where: string, every: Every, period: (from: InstrumentDate, to: InstrumentDate) => string): InstrumentChange {
+  const raw = object(value, where), [from, to] = (['from', 'to'] as const).map((end) => periodOf(day(raw[end], `${where}.${end}`), every, `${where}.${end}`)), size = number(raw.value, `${where}.value`), unit = oneOf('points', 'percent')(raw.unit, `${where}.unit`)
+  return { value: size, unit, tone: 'neutral', period: period(from, to), ...(unit === 'points' ? { decimals: 1 } : {}) }
 }
 /** A rate has the decimals its bank sets it with. */
 const asRate = (change: InstrumentChange): InstrumentChange => ({ ...change, decimals: decimalsOf(change.value) })
@@ -71,16 +71,15 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   const [one] = drawn, said = object(raw.value, 'value'), every = everyOf(raw, 'answer'), rate = asked === 'policy_rate', unit = unitIn(asked, raw.unit, 'unit')
   if (words(said.says, 'value.says') !== asked) refuse('value.says')
   if (rate !== (every === 'day')) refuse('every')
-  const written = (date: string, where: string) => formatInstrumentDate(periodOf(date, every, where)), key = words(one.key, 'series[0].key')
+  const key = words(one.key, 'series[0].key')
   // A change of a yield has the two decimals that yields are written with.
   const ofRate = (change: InstrumentChange) => (rate ? asRate(change) : asked === 'ten_year_yield' ? { ...change, decimals: 2 } : change)
   const list = inPeriods(points(one.points, 'series[0].points'), every, 'series[0].points')
   const ranges = each((item, where): SeriesRange => {
     const range = object(item, where), length = words(range.key, `${where}.key`), from = periodOf(day(range.from, `${where}.from`), every, `${where}.from`)
-    const period = (since: string) => (Object.hasOwn(PERIOD, length) ? PERIOD[length as keyof typeof PERIOD] : `since ${written(since, where)}`)
     const start = list.find((point) => point.date >= from)
     return {
-      key: length, from, changes: each((change, at) => ({ ...ofRate(changeOf(change, at, period)), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`),
+      key: length, from, changes: each((change, at) => ({ ...ofRate(changeOf(change, at, every, (from, to) => overPeriod(length, from, to))), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`),
       ...(asked === 'output' && start && start.value > 0 && list[list.length - 1].value / start.value >= MANY_TIMES ? { log: true } : {}),
     }
   })(raw.ranges, 'ranges')
@@ -90,7 +89,7 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   return {
     name, lines: known, figure: asked, title: titleOf(asked), line: FIGURES[asked].brief ?? counts, counts, note: asked === 'ten_year_yield' && countedTwice(raw) ? BONDS_PAGE : null,
     value: { value: number(said.value, 'value.value'), unit, lead: FIGURES[asked].label, dateLabel: rate ? 'As of' : 'Latest', date: periodOf(day(said.date, 'value.date'), every, 'value.date') },
-    change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `on ${formatInstrumentDate(to)}` : `since ${written(from, where)}`))))(raw.change, 'change'),
+    change: orNull((sent, where) => ofRate(changeOf(sent, where, every, (from, to) => (rate ? `on ${formatInstrumentDate(to)}` : sinceDay(from)))))(raw.change, 'change'),
     view: { series: [{ key, label: FIGURES[asked].label, points: list, ...breaksOf(one, 'series[0]', every), ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }], unit, ranges, measures: [], gaps },
     sources: sourcesIn(raw.sources, NAMES), opens: null,
   }

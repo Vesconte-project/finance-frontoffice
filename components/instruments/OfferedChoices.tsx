@@ -18,6 +18,8 @@ const Places = createContext<PageViews>(NONE)
 type TabSaid = { option: string | null; figures: BandFigures | null }
 const Told = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
 const ShownTabs = createContext<readonly ResearchTab[]>([])
+/** How many tabs the page may come to have. */
+const MostTabs = createContext(0)
 
 type Unsure = Readonly<Record<string, Promise<boolean>>>
 
@@ -30,6 +32,20 @@ function useTabs(tabs: readonly ResearchTab[], unsure: Unsure | undefined, here:
     return () => { left = true }
   }, [unsure])
   return useMemo(() => tabsInRow(tabs, (key) => (unsure && Object.hasOwn(unsure, key) ? has[key] : true), here), [tabs, unsure, here, has])
+}
+
+type Labels = Readonly<Record<string, string>>
+
+/** The tabs by the names that had come when the reader went to this one: a name does not change under their eyes. */
+function useNamed(tabs: readonly ResearchTab[], later: Promise<Labels> | undefined, here: string): readonly ResearchTab[] {
+  const [came, setCame] = useState<Labels | null>(null), [named, setNamed] = useState<{ here: string; labels: Labels | null }>({ here, labels: null })
+  useEffect(() => {
+    let left = false
+    later?.then((labels) => { if (!left) setCame(labels) }, () => undefined)
+    return () => { left = true }
+  }, [later])
+  if (named.here !== here) setNamed({ here, labels: came })
+  return useMemo(() => tabs.map((tab) => (named.labels && Object.hasOwn(named.labels, tab.key) ? { ...tab, label: named.labels[tab.key] } : tab)), [tabs, named.labels])
 }
 
 /** The choices as they are now: whole once those that come after the page are here. */
@@ -46,20 +62,23 @@ function useWhole(choices: TabChoices, later: Promise<TabChoices> | undefined): 
 /** The page's tabs, for its row and its swipe. Usage: inside `OfferedChoices`. */
 export const useShownTabs = () => useContext(ShownTabs)
 
+/** Whether the page may have more than one tab, with those that are not sure yet. Usage: the row keeps its place. */
+export const useMayHaveRow = () => useContext(MostTabs) > 1
+
 /**
  * Gives a page its tabs and its page-wide choices. The band draws the controls of the tab the reader is on.
  * What was chosen is read by the band and the blocks of every tab (`useViewParams`).
  * Usage: through `InstrumentFrame`.
  */
-export default function OfferedChoices({ choices: first, later, awaited, tabs, unsure, basePath, children }: { choices: TabChoices; /** `later` of the page's content. */ later?: Promise<TabChoices>; /** `awaited` of the page's content. */ awaited?: TabChoices; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; basePath: string; children: ReactNode }) {
-  const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useTabs(tabs, unsure, tab)
+export default function OfferedChoices({ choices: first, later, awaited, tabs, unsure, laterLabels, basePath, children }: { choices: TabChoices; /** `later` of the page's content. */ later?: Promise<TabChoices>; /** `awaited` of the page's content. */ awaited?: TabChoices; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; /** `laterLabels` of the page's content. */ laterLabels?: Promise<Labels>; basePath: string; children: ReactNode }) {
+  const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useNamed(useTabs(tabs, unsure, tab), laterLabels, tab)
   const choices = useWhole(first, later)
   const of = (given: TabChoices) => (Object.hasOwn(given, tab) ? given[tab] : NONE), drawn = of(choices)
-  const places = [...of(first), ...of(awaited ?? {})].filter(({ param }) => !drawn.some((view) => view.param === param))
+  const places = [...of(first).filter(({ param }) => !drawn.some((view) => view.param === param)), ...of(awaited ?? {})]
   const [said, say] = useState<TabSaid | null>(null), told = useMemo(() => ({ said, say }), [said])
   return (
     <PageChoices.Provider value={choices}>
-      <DrawnViews.Provider value={drawn}><ShownTabs.Provider value={shown}><Told.Provider value={told}><Places.Provider value={places}>{children}</Places.Provider></Told.Provider></ShownTabs.Provider></DrawnViews.Provider>
+      <DrawnViews.Provider value={drawn}><MostTabs.Provider value={tabs.length}><ShownTabs.Provider value={shown}><Told.Provider value={told}><Places.Provider value={places}>{children}</Places.Provider></Told.Provider></ShownTabs.Provider></MostTabs.Provider></DrawnViews.Provider>
     </PageChoices.Provider>
   )
 }

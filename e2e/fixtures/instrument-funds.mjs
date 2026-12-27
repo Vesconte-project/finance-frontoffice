@@ -184,10 +184,12 @@ function related(id, currency) {
 
 const RANGES = [['1W', 7], ['1M', 30], ['6M', 182], ['1Y', 365], ['5Y', 1826], ['10Y', 3652], ['All', 4380]]
 function study(id, currency) {
-  const days = Array.from({ length: 627 }, (_, index) => 4382 - index * 7).filter((days) => days >= 0), rate = RATE[currency]
-  const line = days.map((ago, index) => ({ date: dayBefore(LAST, ago), value: round(rate * (40 + index * 0.16 + Math.sin(index / 17) * 6), 4) }))
+  const rate = RATE[currency], weeks = Array.from({ length: 627 }, (_, index) => 4382 - index * 7).filter((days) => days >= 0)
+  const closes = (days) => days.map((ago) => { const index = (4382 - ago) / 7; return { date: dayBefore(LAST, ago), value: round(rate * (40 + index * 0.16 + Math.sin(index / 17) * 6), 4) } })
+  // One close a week, and one on the day a period starts, as a line of daily closes has.
+  const weekly = closes(weeks), line = closes([...new Set([...weeks, ...RANGES.map(([, ago]) => ago)])].sort((a, b) => b - a))
   const measure = (key, unit, value, more = {}) => {
-    const points = line.slice(52).map(({ date }, index) => ({ date, value: round(value(index), 4) })), values = points.map((point) => point.value).sort((a, b) => a - b), part = (share) => values[Math.floor((values.length - 1) * share)]
+    const points = weekly.slice(52).map(({ date }, index) => ({ date, value: round(value(index), 4) })), values = points.map((point) => point.value).sort((a, b) => a - b), part = (share) => values[Math.floor((values.length - 1) * share)]
     return { key, unit, draw: 'line', covers: null, points, place: { date: points.at(-1).date, since: points[0].date, years: 11, low: values[0], high: values.at(-1), usual: { low: part(0.1), high: part(0.9) } }, ...more }
   }
   const percent = { kind: 'percent', currency: null }, last = line.at(-1).value

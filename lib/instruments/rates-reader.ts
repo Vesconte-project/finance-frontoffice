@@ -2,7 +2,7 @@ import 'server-only'
 import { ready } from './answer'
 import type { BondRisk, ImpliedDay, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
-import { apart, breaksOf, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, PERIOD, periodGaps, periodOf, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
+import { apart, breaksOf, day, each, headOf, holesOf, inPeriods, lateStart, maybe, month, number, object, oneOf, orNull, overPeriod, periodGaps, periodOf, points, readingOf, refuse, rhythmOf, sinceDay, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
 import { DIVIDENDS } from './markets'
@@ -90,8 +90,7 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
   const series = { key, label: line ? 'Yield' : 'Rate', points: points(one.points, 'series[0].points'), ...breaksOf(one, 'series[0]'), ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }
   const ranges = each((item, where): SeriesRange => {
     const range = object(item, where), name = words(range.key, `${where}.key`)
-    const period = (from: InstrumentDate) => (Object.hasOwn(PERIOD, name) ? PERIOD[name as keyof typeof PERIOD] : `since ${formatInstrumentDate(from)}`)
-    return { key: name, from: day(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, period), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
+    return { key: name, from: day(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, (from, to) => overPeriod(name, from, to)), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
   const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = [], left = new Set<string>()
@@ -144,7 +143,7 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
   const study = studyOf(raw, line, YIELD)
   if (!study) return null
   oneOf('yield')(object(raw.value, 'value').says, 'value.says')
-  const { now, value, view, read } = study, change = orNull((sent, where) => changeOf(sent, where, (from) => `since ${formatInstrumentDate(from)}`))(raw.change, 'change')
+  const { now, value, view, read } = study, change = orNull((sent, where) => changeOf(sent, where, sinceDay))(raw.change, 'change')
   const over = read.find(({ key }) => key === 'over_euro_area'), first = over?.points[0].date ?? ''
   return {
     name, line: opening(whoseOf(raw.title, 'title')), twice: bondsOf(raw.title, 'title').counted === TWICE_A_YEAR, value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
@@ -300,6 +299,7 @@ export function readCurveNow(payload: unknown, days: YieldStudy['days']): CurveN
   const nominal = of('yield'), linked = of('real_yield').filter((row) => row.values[last] !== null), byLine = new Map(nominal.map((row) => [row.line!, row]))
   const valueOn = (line: string, date: InstrumentDate | null | undefined) => (at(date) < 0 ? null : byLine.get(line)!.values[at(date)])
   const since = (line: string, date: InstrumentDate | null | undefined) => less(valueOn(line, days.last), valueOn(line, date))
+  const late = (period: string, from: InstrumentDate | null | undefined) => (from ? lateStart(period, from, days.last) : null)
   const terms = termsOf(nominal), risks = (figure: string): BondRisk[] => { const held = of(figure); return termsOf(held).flatMap((term) => { const value = held.find((row) => row.line === term.key)!.values[last]; return value === null ? [] : [{ term: term.label, name: term.name, value }] }) }
   const fall = Object.fromEntries(PRICE_KEYS.map((size) => [size, risks(priceFigure(size)).map((item) => ({ ...item, value: round(item.value, 1) }))])), cushion = Object.fromEntries(HELD_KEYS.map((years) => [years, risks(heldFigure(years)).map((item) => ({ ...item, value: round(item.value) }))]))
   // The backend works out a price only where a yield is the interest of a bond sold at its face value.
@@ -309,6 +309,7 @@ export function readCurveNow(payload: unknown, days: YieldStudy['days']): CurveN
     pay: terms.map(({ key, label, name }) => ({ key, label, name, week: since(key, days.ranges['1W']), month: since(key, days.ranges['1M']) })), interest: interestOf(of(INTEREST), last),
     implied: impliedOf(of(IMPLIED), (key, label, place) => lineOn(of(IMPLIED), key, label, place), last, past),
     rows: terms.map(({ key, name }) => ({ key, name, yield: valueOn(key, days.last), day: since(key, days.before), month: since(key, days.ranges['1M']), year: since(key, days.ranges['1Y']) })),
+    late: { day: late('1D', days.before), week: late('1W', days.ranges['1W']), month: late('1M', days.ranges['1M']), year: late('1Y', days.ranges['1Y']) },
     fall: atFace ? fall : null, cushion: Object.values(cushion).every((list) => list.length > 0) ? cushion : null, sources: sourcesIn(raw.sources, YIELD_FIGURES),
   }
 }
@@ -365,6 +366,6 @@ export function readBankRates(payload: unknown, own: string): BankRates {
   const answer = valuesOf(payload)
   if (answer.dates.length !== 2) refuse('dates')
   return { sources: sourcesIn(answer.raw.sources, ALL_BANKS), rows: ownFirst(answer.rows, own).flatMap((row) => (row.newest ? [{
-    key: row.instrument, name: nameOf(answer, row.instrument), href: bankHref(row.instrument), rate: row.newest.value, year: less(row.values[0], row.values[1]), of: row.values[0] === null ? row.newest.date : null,
+    key: row.instrument, name: nameOf(answer, row.instrument), href: bankHref(row.instrument), rate: row.newest.value, year: less(row.values[0], row.values[1]), late: lateStart('1Y', row.days?.[1] ?? answer.dates[1], row.days?.[0] ?? answer.dates[0]), of: row.values[0] === null ? row.newest.date : null,
   }] : [])) }
 }

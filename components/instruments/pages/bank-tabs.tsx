@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Since from '@/components/instruments/Since'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import { BankMoves, CycleChoice, CycleShares, None, RateCycles, type Cycles } from '@/components/instruments/economy/BankBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -60,7 +61,7 @@ export function SharesBlock({ study, waiting, ...at }: At & { study: Promise<Ans
 const COLUMNS: readonly SortColumn<BankRate>[] = [
   { key: 'name', label: 'Central bank', value: ({ name }) => name, cell: ({ name, href }) => <Link prefetch={false} href={href} className={styles.link}>{name}</Link> },
   { key: 'rate', label: 'Policy rate', numeric: true, value: ({ rate }) => rate, cell: ({ rate, of }) => <>{of ? <small className={styles.of}>{formatInstrumentDate(of)}</small> : null}{formatInstrumentValue(rate, { kind: 'percent', decimals: 2, most: 4 })}</> },
-  { key: 'year', label: 'In 1 year', numeric: true, value: ({ year }) => year, cell: ({ year }) => (year === null ? <MissingValue reason="Not published" /> : formatSignedInstrumentValue(year, { kind: 'points', most: 4 }, true)) },
+  { key: 'year', label: 'In 1 year', numeric: true, value: ({ year }) => year, cell: ({ year, late }) => (year === null ? <MissingValue reason="Not published" /> : <>{formatSignedInstrumentValue(year, { kind: 'points', most: 4 }, true)}<Since late={late} /></>) },
 ]
 
 export function RatesBlock({ rates, own, ...at }: At & { rates: Promise<Answer<BankRates>>; /** The bank of the page, which is not beside itself. */ own: string }) {

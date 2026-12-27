@@ -3,7 +3,7 @@ import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapM
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
 import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
-import { count, day, each, flag, holesOf, isPending, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
@@ -559,7 +559,7 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
     group: shared !== null && shared >= CLOSE_FROM ? SHARING : OTHERS,
     basis: shared === null ? 'holdings not compared' : shared >= CLOSE_FROM ? `${Math.round(shared)}% in the same holdings` : `less than ${CLOSE_FROM}% in the same holdings`,
     ...(line ? { mini: line } : {}),
-    ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', tone: 'price', basis } } : {}),
+    ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', ...lateIn('1Y', moved.from, moved.to), tone: 'price', basis } } : {}),
   }))
   return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false }
 }
@@ -589,7 +589,7 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
     return { value: number(one.value, `${where}.value`), unit: unitOf(one.unit, `${where}.unit`) ?? refuse(`${where}.unit`), date: day(one.date, `${where}.date`) }
   })(raw.value, 'value')
   const moved = orNull(change)(raw.change, 'change')
-  const band: FundValue = { value: price ? { ...price, dateLabel: 'Close' } : null, change: price && moved ? said(moved, 'in 1 day') : null }
+  const band: FundValue = { value: price ? { ...price, dateLabel: 'Close' } : null, change: price && moved ? said(moved, overPeriod('1D', moved.from, moved.to)) : null }
 
   const holes = maybe((value, where) => holesOf(value, where, 'day', 'No prices'))
   const series = each((item, where) => { const one = object(item, where); return { key: words(one.key, `${where}.key`), points: points(one.points, `${where}.points`), gaps: holes(one.holes, `${where}.holes`) } })(raw.series, 'series')
@@ -598,7 +598,7 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
     return {
       key, from,
       changes: each((each, at) => ({ ...change(each, at), series: words(object(each, at).series, `${at}.series`) }))(one.changes, `${where}.changes`)
-        .map((made) => ({ ...said(made, key === 'All' ? `since ${from.slice(0, 4)}` : PERIOD[key]), series: made.series })),
+        .map((made) => ({ ...said(made, key === 'All' ? `since ${from.slice(0, 4)}` : overPeriod(key, made.from, made.to)), series: made.series })),
     }
   })(raw.ranges, 'ranges')
   const ranged: { label: string; years: number }[] = []
@@ -662,7 +662,7 @@ export function readIncome(payload: unknown, symbol: string): FundIncome | null 
     const one = object(value, where), key = oneOf('1Y', '5Y', '10Y', 'All')(one.key, `${where}.key`), from = day(one.from, `${where}.from`), changes = object(one.changes, `${where}.changes`)
     const line = each((item, at) => { const point = object(item, at); return { date: day(point.date, `${at}.date`), price: number(point.price, `${at}.price`), collected: number(point.collected, `${at}.collected`) } })(one.points, `${where}.points`)
     if (line.length < 2) refuse(`${where}.points`)
-    const period = key === 'All' ? `since ${from.slice(0, 4)}` : PERIOD[key], said = { unit: 'percent', tone: 'price', period } as const
+    const period = key === 'All' ? `since ${from.slice(0, 4)}` : overPeriod(key, from, line[line.length - 1].date), said = { unit: 'percent', tone: 'price', period } as const
     return {
       key, from,
       series: [{ key: 'both', label: 'With payouts as cash', points: line.map(({ date, collected }) => ({ date, value: collected })) }, { key: 'price', label: 'Price', points: line.map(({ date, price }) => ({ date, value: price })) }],

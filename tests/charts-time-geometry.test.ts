@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stepRuns, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { crossesBox, curveStretches, domainOf, everyNth, keepClear, marksApart, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stepRuns, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
 
@@ -164,4 +164,9 @@ test('a step runs to its own end, and one without a value leaves its years empty
   assert.deepEqual(stepRuns([step(0, 1, 5), step(1, 3, 6), step(3, 7, 7)]), [[{ x: 0, y: 5 }, { x: 1, y: 6 }, { x: 3, y: 7 }, { x: 7, y: 7 }]])
   assert.deepEqual(stepRuns([step(0, 1, 5), step(1, 3, null), step(3, 7, 7), step(7, 9, null)]), [[{ x: 0, y: 5 }, { x: 1, y: 5 }], [{ x: 3, y: 7 }, { x: 7, y: 7 }]])
   assert.deepEqual(stepRuns([step(0, 1, null)]), [])
+})
+
+test('marks that would run into each other are one, each meeting is in exactly one, and those with room keep their own', () => {
+  assert.deepEqual(marksApart([0, 1, 2, 3, 3.5, 9, 12], 3), [[0, 1, 2], [3, 4], [5], [6]])
+  assert.deepEqual([marksApart([], 3), marksApart([4, 8, 12], 3)], [[], [[0], [1], [2]]])
 })

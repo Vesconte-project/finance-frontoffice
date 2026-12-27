@@ -31,10 +31,10 @@ export function Interest({ currency, items, selected }: InterestByTerm & { selec
   )
 }
 
-export function YieldChanges({ pay, selected }: { pay: Pay; selected: string }) {
+export function YieldChanges({ pay, late, selected }: { pay: Pay; late?: CurveNow['late']; selected: string }) {
   return (
     <InstrumentPanel title="Change in yields" meta="Points, by years to repayment" measure={GAP}>
-      <Columns ariaLabel="Change of the yield in a week and in a month, by years to repayment" unit={POINTS} signed layout="grouped" series={['In 1 week', 'In 1 month']} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.week, item.month] }))} />
+      <Columns ariaLabel="Change of the yield in a week and in a month, by years to repayment" unit={POINTS} signed layout="grouped" series={[['In 1 week', late?.week], ['In 1 month', late?.month]].map((said) => said.filter(Boolean).join(', '))} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.week, item.month] }))} />
     </InstrumentPanel>
   )
 }

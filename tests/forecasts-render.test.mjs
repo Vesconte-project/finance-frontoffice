@@ -29,7 +29,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/forecasts-source': { instrumentForecasts: (id, on) => { asked.push([id, on]); return held }, hasForecasts: async () => tab },
   '@/lib/instruments/probabilities-source': { rateProbabilities: (id, on) => { asked.push([id, on, 'chances']); return likely } },
-  '@/lib/instruments/events-source': { instrumentEvents: () => null, inHand: async (answer) => (late ? null : answer?.settled ?? answer) },
+  '@/lib/instruments/events-source': { instrumentEvents: () => Promise.resolve({ state: 'ready', data: null }), inHand: async (answer) => (late ? null : answer?.settled ?? answer) },
   '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: () => null, indicatorReleases: () => null, indicatorLinks: () => null, indicatorCountries: () => null },
   '@/lib/instruments/rates-source': { findBank: async () => found, bankStudy: () => null, bankMoves: () => null, bankRates: () => null },
   '@/lib/instruments/listed-page': { listedPage: async () => null },
