@@ -83,7 +83,7 @@ export default function TechnicalsChapter({ history, readings, timeframe, onTime
   readings: TechnicalReadings
   timeframe: TechnicalTimeframe
   onTimeframe: (timeframe: TechnicalTimeframe) => void
-  currency: string
+  currency: string | null
   through: string | null
   weekly: boolean
   /** Prices older than a year came by the week. */

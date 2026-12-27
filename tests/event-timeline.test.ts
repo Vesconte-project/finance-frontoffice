@@ -122,7 +122,7 @@ test('a chosen event says what the page already knows about it, as reported', ()
     ],
     documents: [{ date: '2026-07-30', label: 'Current report', url: 'https://example.com/8k' }],
     closes: closes(400),
-    currency: 'USD',
+    closesCurrency: 'USD',
     compactMoney: (value) => `$${value}`,
   })
   const facts = (id: string) => Object.fromEntries(details[id].facts.map((fact) => [fact.label, fact.value]))

@@ -22,9 +22,9 @@ import {
 } from '@/lib/backend-request-log'
 import { BackendDataError } from '@/lib/backend'
 import { getTickerFinancialStatements } from '@/lib/canonical-research'
-import { annualSeries, summaryAmount, summaryCurrency, summaryDate, summaryFigure, summaryPercent, type ReportedPoint, type SummaryFigure } from '@/lib/statement-reading'
-import { currencyForTicker, formatCompactMoney } from '@/lib/currency'
-import { convertedAmountOf, isoCurrency, localizeSummary } from '@/lib/display-currency'
+import { annualSeries, amountCurrency, summaryAmount, summaryDate, summaryFigure, summaryPercent, type ReportedPoint, type SummaryFigure } from '@/lib/statement-reading'
+import { currencyUnit, formatCompactMoney, priceLabel } from '@/lib/currency'
+import { convertedAmountOf, localizeSummary } from '@/lib/display-currency'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 import {
   getConvertedOhlc,
@@ -46,7 +46,7 @@ import {
   type SymbolCoverageRow,
 } from '@/lib/ticker-data'
 import { scorecardFromTickerSummary } from '@/lib/ticker-page-scorecard'
-import { canonicalTickerStats, parseCompactCurrencyNumber } from '@/lib/ticker-page-stats'
+import { canonicalTickerStats, marketCapCurrency, marketCapFromText } from '@/lib/ticker-page-stats'
 import { resolveStockAsset } from '@/lib/stock-asset-kind'
 
 export const dynamic = 'force-dynamic'
@@ -288,13 +288,13 @@ export default async function TickerPage({
     return <SuspendedStockHistory ticker={ticker} summary={tickerSummary} lifecycle={lifecycle} />
   }
 
-  // The listing's currency, as the header shows it.
-  const currency = tickerSummary.asset?.currency ?? tickerSummary.fundamentalsSummary?.currency ?? currencyForTicker(ticker)
+  // The label of the listing's prices, as in the header.
+  const currency = priceLabel(ticker, tickerSummary.asset?.currency)
   // `?currency=`: the page's amounts in that currency, converted by the backend
   // at each value's own date; a code the backend does not list, or the listing's
   // own currency, is no display currency.
   const requestedCurrency = await resolveDisplayCurrency(resolvedSearchParams.currency).catch(() => null)
-  const displayCurrency = requestedCurrency && requestedCurrency !== isoCurrency(currency) ? requestedCurrency : null
+  const displayCurrency = requestedCurrency && requestedCurrency !== currencyUnit(currency)?.currency ? requestedCurrency : null
   // Once the figures are open the score is not sent at all.
   const scorecard = figuresOpen ? null : scorecardFromTickerSummary(tickerSummary)
   // Reported annual revenue for the Fundamentals card: the same series the
@@ -404,7 +404,7 @@ export default async function TickerPage({
     profileTrailingPe: tickerSummary.profile?.trailingPe,
     marketStatsVolume: marketStats?.volume,
   })
-  const marketCapNumeric = canonicalStats.marketCap ?? parseCompactCurrencyNumber(canonicalStats.marketCapText)
+  const marketCapNumeric = canonicalStats.marketCap ?? marketCapFromText(canonicalStats.marketCapText)
   // Under the chart: market cap and next earnings only (Spec PRD-78, decision 7).
   // In the display currency: the backend's conversion of the same market value it reports
   // (the profile's or the fundamentals', whichever the page shows); without one it stays as reported.
@@ -428,11 +428,12 @@ export default async function TickerPage({
     : null
   // Amounts among the latest fundamentals (net cash) in the display currency when all of them convert.
   const localizedSummary = displayCurrency && convertedSummary ? localizeSummary(convertedSummary, displayCurrency) : null
-  const amountRows = localizedSummary?.converted ? localizedSummary.summary.latestFundamentals : latestFundamentals
+  const amounts = localizedSummary?.converted ? localizedSummary.summary : tickerSummary
+  const amountRows = amounts.latestFundamentals
   const marketCapValue = marketCapConverted
     ? formatCompactMoney(marketCapConverted.value, displayCurrency)
     : marketCapNumeric !== null
-      ? formatCompactMoney(marketCapNumeric, currency)
+      ? formatCompactMoney(marketCapNumeric, marketCapCurrency(tickerSummary))
       : canonicalStats.marketCapText ?? null
   const holdings = isEtf ? fundamentals?.holdings ?? [] : []
 
@@ -480,7 +481,7 @@ export default async function TickerPage({
         scorecard={scorecard}
         revenue={revenuePromise}
         operatingMargin={overviewFigure(summaryPercent(latestFundamentals, /operating\s+margin/i), summaryDate(latestFundamentals, /operating\s+margin/i))}
-        netCash={overviewFigure(summaryAmount(amountRows, /^net\s+cash\b/i), summaryDate(amountRows, /^net\s+cash\b/i), summaryCurrency(amountRows, /^net\s+cash\b/i))}
+        netCash={overviewFigure(summaryAmount(amountRows, /^net\s+cash\b/i), summaryDate(amountRows, /^net\s+cash\b/i), amountCurrency(amounts, /^net\s+cash\b/i))}
         operatingMarginReason={emptyReasonOf(summaryFigure(latestFundamentals, /operating\s+margin/i, 'percent'))}
         netCashReason={emptyReasonOf(summaryFigure(amountRows, /^net\s+cash\b/i, 'amount'))}
       />

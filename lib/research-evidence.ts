@@ -3,7 +3,6 @@ import type { StockResearchData } from '@/lib/stock-research'
 export type CurrentResearchSnapshot = {
   marketCap: number | null
   sharesOutstanding: number | null
-  currency: string
   reportingPeriod: string | null
   trailingPe: number | null
 }
@@ -22,7 +21,6 @@ export function currentResearchSnapshot(data: StockResearchData): CurrentResearc
   return {
     marketCap: fundamentals?.marketCap ?? null,
     sharesOutstanding: sharesRow?.valueNumber ?? null,
-    currency: fundamentals?.currency || data.currency,
     reportingPeriod: fundamentals?.periodEnd ?? null,
     trailingPe: fundamentals?.trailingPe ?? null,
   }

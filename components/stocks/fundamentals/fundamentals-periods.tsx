@@ -35,7 +35,7 @@ export type PeriodInput = {
   /** Whether quarters were served: 'unknown' when a quarterly read failed or was unavailable. */
   quarters: QuarterAvailability
   ticker: string
-  currency: string
+  currency: string | null
   annual: SeriesSet
   quarterly: SeriesSet
   /** Served revenue growth per fiscal year, with its served reasons, inflation and pace word; null when none is served. */

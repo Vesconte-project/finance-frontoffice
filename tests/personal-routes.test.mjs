@@ -309,7 +309,7 @@ test('usage events are never tied to an account or sent to the backend, signed i
 const CHROME = { 'server-only': {},
   '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', { './format-date': load('lib/format-date.ts', {}), './missing-value': load('lib/missing-value.ts', {}) }),
   '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' },
-  '@/lib/currency': { currencyForTicker: () => 'USD' },
+  '@/lib/currency': { priceLabel: () => 'USD' },
   '@/lib/display-currency': { parseTrackedListings: () => null },
   '@/lib/figures-open': { figuresAreOpen: async () => false },
   '@/lib/stock-asset-kind': { resolveStockAsset: () => ({ badge: 'Equity' }) },

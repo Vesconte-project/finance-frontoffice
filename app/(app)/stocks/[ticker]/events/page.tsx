@@ -33,7 +33,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
     ? getClosesIn(ticker.toUpperCase(), TIMELINE_DAYS, data.displayCurrency).catch(() => ({ points: [], currency: null }))
     : { points: [], currency: null })
 
-  const [data, events, disclosures, actions, { points }] = await Promise.all([
+  const [data, events, disclosures, actions, { points, currency: closesConverted }] = await Promise.all([
     identity,
     getTickerEvents(ticker, {
       startDate: isoDate(start),
@@ -51,7 +51,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
   return (
     <>
       <CurrencyNotice display={displayCurrency} listing={data.listingCurrency} summaryConverted={data.displayCurrency !== null} kept={keptAsReported([{ label: 'dividend amounts', read: actions }])} />
-      <StockEventsResearch data={data} events={events} disclosures={disclosures} actions={actions} closes={closes} />
+      <StockEventsResearch data={data} events={events} disclosures={disclosures} actions={actions} closes={closes} closesCurrency={closesConverted ?? data.listingCurrency} />
     </>
   )
 }

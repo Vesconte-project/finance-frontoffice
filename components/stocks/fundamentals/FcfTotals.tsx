@@ -21,12 +21,12 @@ const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'] as const
 const yy = (year: number) => `'${String(year).slice(-2)}`
 const BAND = { wide: 78, compact: 108 } // reserved for the tag, above the tallest bar
 
-function money(value: number, currency: string): string {
+function money(value: number, currency: string | null): string {
   const text = formatChartMoney(Math.abs(value), currency) ?? ''
   return value < 0 ? `−${text}` : text
 }
 
-function QuarterTag({ row, currency }: { row: YearRow; currency: string }) {
+function QuarterTag({ row, currency }: { row: YearRow; currency: string | null }) {
   const points = QUARTERS.map((q) => row.quarters.find((p) => p.quarter === q))
   const values = points.flatMap((p) => (p ? [p.value] : []))
   const high = Math.max(0, ...values)
@@ -60,7 +60,7 @@ function QuarterTag({ row, currency }: { row: YearRow; currency: string }) {
 }
 
 function TotalsPlot({ rows, currency, box, compact, active, setActive }: {
-  rows: YearRow[]; currency: string; box: PlotBox; compact: boolean; active: number | null; setActive: (year: number | null) => void
+  rows: YearRow[]; currency: string | null; box: PlotBox; compact: boolean; active: number | null; setActive: (year: number | null) => void
 }) {
   const shown = compact ? rows.slice(-7) : rows
   const totals = shown.map((r) => r.total ?? 0)
@@ -122,7 +122,7 @@ function TotalsPlot({ rows, currency, box, compact, active, setActive }: {
   )
 }
 
-export function FcfTotals({ rows, currency }: { rows: YearRow[]; currency: string }) {
+export function FcfTotals({ rows, currency }: { rows: YearRow[]; currency: string | null }) {
   const full = rows.filter((row) => row.total !== null)
   const [active, setActive] = useState<number | null>(null)
   const years = full.map((r) => r.year)

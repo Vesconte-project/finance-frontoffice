@@ -41,8 +41,9 @@ export function canExpandHistory(state: FullHistoryState, bars: number): boolean
 export type ConversionState = 'none' | 'loading' | 'loaded' | 'error'
 
 /** The display-currency message under the chart; null when there is nothing to say. */
-export function conversionNotice(state: ConversionState, displayCurrency: string | null, listingCurrency: string): string | null {
+export function conversionNotice(state: ConversionState, displayCurrency: string | null, listingCurrency: string | null): string | null {
   if (!displayCurrency || state === 'none' || state === 'loaded') return null
-  if (state === 'loading') return `Converting the chart to ${displayCurrency}. It shows ${listingCurrency} until then.`
-  return `The price in ${displayCurrency} could not be loaded. The chart stays in ${listingCurrency}.`
+  const own = listingCurrency ?? 'the reported currency'
+  if (state === 'loading') return `Converting the chart to ${displayCurrency}. It shows ${own} until then.`
+  return `The price in ${displayCurrency} could not be loaded. The chart stays in ${own}.`
 }

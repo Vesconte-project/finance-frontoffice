@@ -1,3 +1,5 @@
+import { amountCurrency } from './statement-reading'
+
 export type CanonicalTickerStatInputs = {
   snapshotProfileMarketCap: number | null | undefined
   fundamentalsMarketCap: number | null | undefined
@@ -25,26 +27,14 @@ export function canonicalTickerStats(input: CanonicalTickerStatInputs) {
   }
 }
 
-/** A market cap written as text ("$4.98T", "812.4B kr"), as a number; null when it does not read as one. */
-export function parseCompactCurrencyNumber(value: string | null): number | null {
-  if (!value) return null
-  const normalized = value
-    .replace(/[$€£₹¥]/g, '')
-    .replace(/\b(?:USD|EUR|GBP|GBp|GBX|AUD|HKD|INR|JPY|DKK|SEK|NOK|kr)\b/gi, '')
-    .replace(/,/g, '')
-    .trim()
-  const match = normalized.match(/^(-?\d+(?:\.\d+)?)([KMBT])?$/i)
-  if (!match) return null
+/** The quote's market cap: a plain number sent as text ("4980000000000"). Null when it is not one. */
+export function marketCapFromText(value: string | null): number | null {
+  return value?.trim() ? finiteNumber(Number(value)) : null
+}
 
-  const numeric = Number(match[1])
-  if (!Number.isFinite(numeric)) return null
-
-  const suffix = match[2]?.toUpperCase()
-  if (suffix === 'T') return numeric * 1_000_000_000_000
-  if (suffix === 'B') return numeric * 1_000_000_000
-  if (suffix === 'M') return numeric * 1_000_000
-  if (suffix === 'K') return numeric * 1_000
-  return numeric
+/** The currency of the market cap: its own row's, never the listing's, which can be a part of it (pence). */
+export function marketCapCurrency(summary: Parameters<typeof amountCurrency>[0]): string | null {
+  return amountCurrency(summary, /^market\s+cap/i)
 }
 
 /**
@@ -64,5 +54,5 @@ export function tickerMarketCap(summary: {
     profileTrailingPe: null,
     marketStatsVolume: null,
   })
-  return stats.marketCap ?? parseCompactCurrencyNumber(stats.marketCapText)
+  return stats.marketCap ?? marketCapFromText(stats.marketCapText)
 }

@@ -9,7 +9,7 @@ import type { PricePeriod } from '@/lib/capital-reading'
 import { formatCompactMoney } from '@/lib/currency'
 import { currentResearchSnapshot } from '@/lib/research-evidence'
 import { parseOwnershipSnapshot } from '@/lib/ownership-snapshot'
-import { tickerMarketCap } from '@/lib/ticker-page-stats'
+import { marketCapCurrency, tickerMarketCap } from '@/lib/ticker-page-stats'
 import type { StockResearchData } from '@/lib/stock-research'
 import styles from './StockOwnershipResearch.module.css'
 import { formatFullDay } from '@/lib/format-date'
@@ -96,15 +96,16 @@ type OwnershipProps = {
   annual?: CapitalHistory
   sharesToday: number | null
   sharesTodayAsOf: string | null
+  /** The label of the closes in the price history. */
+  priceCurrency: string | null
   priceByYear: PricePeriod[]
   priceByQuarter: PricePeriod[]
   /** Shares bought back by year and whether counts are on today's basis (spec 3.7). */
   shareCounts?: ShareCounts | null
 }
 
-function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceByYear, priceByQuarter, shareCounts = null }: OwnershipProps) {
+function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurrency, priceByYear, priceByQuarter, shareCounts = null }: OwnershipProps) {
   const snapshot = currentResearchSnapshot(data)
-  const currency = snapshot.currency || data.currency
   const ownership = parseOwnershipSnapshot(data.summary.ownershipSnapshot, data.ticker)
   const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
   return (
@@ -155,9 +156,9 @@ function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceByYe
         ) : null}
       </ResearchChapter>
 
-      <PricePaysForChapter marketCap={tickerMarketCap(data.summary)} marketCapAsOf={snapshot.marketCap !== null ? snapshot.reportingPeriod : null} currency={currency} cashDebt={annual?.cashDebt.at(-1) ?? null} />
+      <PricePaysForChapter marketCap={tickerMarketCap(data.summary)} marketCapAsOf={snapshot.marketCap !== null ? snapshot.reportingPeriod : null} currency={marketCapCurrency(data.summary)} cashDebt={annual?.cashDebt.at(-1) ?? null} />
 
-      <PriceHistoryChapter byYear={priceByYear} byQuarter={priceByQuarter} currency={currency} />
+      <PriceHistoryChapter byYear={priceByYear} byQuarter={priceByQuarter} currency={priceCurrency} />
     </>
   )
 }

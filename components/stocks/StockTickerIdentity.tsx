@@ -5,7 +5,7 @@ import { BRAND_NAME } from '@/components/marketing/site-config'
 import { Hourglass } from 'lucide-react'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { AssetMetadataParts } from '@/lib/asset-metadata'
-import { formatMoney, formatSignedMoney } from '@/lib/currency'
+import { formatMoney, formatQuotedPrice, formatSignedMoney } from '@/lib/currency'
 import { formatDay } from '@/lib/format-date'
 import { listingWords, type ListingMark } from '@/lib/listing-lifecycle'
 import { cn } from '@/lib/utils'
@@ -36,7 +36,8 @@ export type ConvertedPrice = {
 type StockTickerIdentityProps = {
   ticker: string
   displayName: string
-  currency: string
+  /** The label of the listing's prices, letter for letter; null when they have none. */
+  currency: string | null
   price: number | null
   dailyMoveAmount: number | null
   dailyMovePercent: number | null
@@ -86,6 +87,7 @@ export default function StockTickerIdentity({
   const name = nameAsHeading
     ? <h1 className={styles.name} title={displayName} data-ticker-name="">{displayName}</h1>
     : <p className={styles.name} title={displayName} data-ticker-name="">{displayName}</p>
+  const quoted = formatQuotedPrice(price, currency)
 
   return (
     <div className={styles.frame}>
@@ -129,6 +131,11 @@ export default function StockTickerIdentity({
                       </span>
                     ) : null}
                   </span>
+                  {quoted ? (
+                    <span className={styles.quoted} data-ticker-price-quoted="" title="The same price as the exchange quotes it.">
+                      <span className="sr-only">, quoted as </span>{quoted}
+                    </span>
+                  ) : null}
                   {isFiniteNumber(price) && converted ? (
                     <span
                       className={styles.converted}

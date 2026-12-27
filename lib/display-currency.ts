@@ -1,3 +1,4 @@
+import { currencyUnit } from './currency'
 import { orderedPriceRows } from './full-history'
 import { withViewParam } from './view-params'
 
@@ -80,17 +81,6 @@ function text(value: unknown): string | null {
 export function displayCurrencyCode(value: unknown): string | null {
   const candidate = Array.isArray(value) ? value[0] : value
   return typeof candidate === 'string' && CODE.test(candidate.trim()) ? candidate.trim() : null
-}
-
-/** The ISO parent of a listing label, for comparing with a display currency (GBp → GBP). */
-export function isoCurrency(label: string | null | undefined): string | null {
-  const raw = text(label)
-  if (!raw) return null
-  if (raw === 'GBp' || raw.toUpperCase() === 'GBX') return 'GBP'
-  if (raw === 'ZAc' || raw.toUpperCase() === 'ZAC') return 'ZAR'
-  if (raw.toUpperCase() === 'ILA') return 'ILS'
-  const upper = raw.toUpperCase()
-  return CODE.test(upper) ? upper : null
 }
 
 function parseReason(value: unknown): BackendUnconvertedReason | null {
@@ -228,7 +218,7 @@ export function parseTrackedListings(raw: unknown): TrackedListings | null {
       exchange: text(item.exchange),
       exchangeMic: text(item.exchangeMic)?.toUpperCase() ?? null,
       country: text(item.country)?.toUpperCase() ?? null,
-      currency: isoCurrency(text(item.currency)),
+      currency: currencyUnit(text(item.currency))?.currency ?? null,
       isPrimary: item.isPrimary === true,
       isCurrent: item.isCurrent === true,
     })
