@@ -62,7 +62,8 @@ function noteOf({ traded, noChange, noChanges, ofOne }: Periods): string {
 }
 /** The line by month, or null without one: its title and what is said under its figures can take a row more. While it is not known there is room for what can be said. */
 type Placed = { line: MarketLine | null | undefined }
-const titleOf = (name: string, line: Placed['line']) => line?.title ?? `${name}${line === undefined ? ', front futures contract' : ''}, average of the month`
+/** Its title, or while that is not known one as long as they come. */
+const titleOf = (name: string, line: Placed['line']) => line?.title ?? (line === undefined ? `${name} (NYMEX), front futures contract, average of the month’s daily closes` : `${name}, average of the month`)
 /** The block with nothing in it, as tall as it will be: a price by day has every period, and one by month none under six months. */
 function PeriodsPlace({ name, daily, line }: Pick<Placed, 'line'> & { name: string; daily: boolean }) {
   const changes = Object.keys(SPAN).slice(daily ? 0 : 2).map((key) => ({ key, value: 0 }))
