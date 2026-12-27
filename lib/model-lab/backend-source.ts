@@ -1,6 +1,6 @@
 import 'server-only'
 import { camelizeKeys, platformBody } from './case'
-import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
+import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
 import { parseViewer } from './quota'
@@ -20,6 +20,7 @@ import {
   type HoldOutRefusalReason,
   type KeepOutcome,
   type KeepRecord,
+  type NotScored,
   type Quote,
   type Run,
   type TestResults,
@@ -364,11 +365,17 @@ export function keepRefusal(detail: unknown): KeepOutcome | null {
   return { outcome: 'refused', reason: d.reason as (typeof KEEP_REFUSALS)[number], guards: guards.map((g) => ({ id: g.id as string, state: g.state as 'does_not_hold' | 'not_evaluated', reason: typeof g.reason === 'string' ? g.reason : null })) }
 }
 
-/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else is not a refusal. */
+/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else, or a `not_scored` that does not fit, is not a refusal. */
 export function holdOutRefusal(detail: unknown): HoldOutOutcome | null {
   const d = camelizeKeys<unknown>(detail)
   if (!isRecord(d) || !(HOLDOUT_REFUSALS as readonly unknown[]).includes(d.reason)) return null
-  return { outcome: 'refused', reason: d.reason as HoldOutRefusalReason, opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null }
+  if (d.notScored !== undefined && d.notScored !== null && !isNotScored(d.notScored)) return null
+  return {
+    outcome: 'refused',
+    reason: d.reason as HoldOutRefusalReason,
+    opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null,
+    ...(d.notScored === undefined ? {} : { notScored: d.notScored as NotScored | null }),
+  }
 }
 
 function toResultsError(error: unknown): ModelLabError {

@@ -255,6 +255,8 @@ export type TestSummary = Readonly<{
   status: TestStatus
   /** The run's job; absent from older backends, null when unread. */
   job?: Job | null
+  /** Where a failed run stopped, as `RunFailure.code`; the reason of a failed training is not served here. */
+  failureCode?: string | null
 }>
 
 export type ThesisDetail = Readonly<{
@@ -373,10 +375,11 @@ export type Quote = Readonly<{
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 /**
- * `reason` is the one reason every test period of a failed training was left out for (ENG-1570), read
- * by `lib/model-lab/test-periods.ts`; absent from older backends, null with `unavailable.reason`.
+ * `code` says where it stopped, null when no worker reported one. `reason` is the engine's own reason for
+ * a failed training (ENG-1570, ENG-1695), null with `unavailable.reason`. Both are read and worded by
+ * `lib/model-lab/test-periods.ts`; absent from older backends.
  */
-export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean; reason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean; code?: string | null; reason?: string | null; unavailable?: Readonly<Record<string, string>> }>
 export type RunStage = Readonly<{ index: number; name: string; owner: string; detail: string; skipped: boolean }>
 export type Run = Readonly<{
   id: string
@@ -708,6 +711,17 @@ export type HoldOutOpening = Readonly<{
 /** The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test days meet the hold-out's dates. */
 export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
 /**
+ * A completed variant with no hold-out numbers to open, and why (ENG-1695): the codes of a `FailedVariant`,
+ * all null when the worker recorded none. A null reason says why in `unavailable.failureReason`.
+ */
+export type NotScored = Readonly<{
+  variantId: string
+  failureCode: string | null
+  failureStage: string | null
+  failureReason: string | null
+  unavailable: Readonly<Record<string, string>>
+}>
+/**
  * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
  * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
  * `applied` are absent from older backends.
@@ -721,13 +735,15 @@ export type HoldOut = ResultFeature & Readonly<{
   seenBefore?: boolean | null
   opened?: HoldOutOpening | null
   results?: HoldOutResults | null
+  /** Every completed variant without hold-out numbers; empty when each has them. Absent from older backends. */
+  notScored?: readonly NotScored[]
 }>
 export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing'] as const
 export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
 /** What "Open hold-out" came to: opened (or already opened from this variant), or refused with a closed reason. */
 export type HoldOutOutcome =
   | Readonly<{ outcome: 'opened'; created: boolean; holdOut: HoldOut }>
-  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null }>
+  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null; /** With `holdout_results_missing`: why the variant has no numbers. Absent from older backends. */ notScored?: NotScored | null }>
 
 export type KeptVariant = Readonly<{ variantId: string; keptAt?: string; testId?: string; thesisVersion?: number; ledger?: KeepLedger }>
 

@@ -1,4 +1,4 @@
-import type { DetailFold, FailedVariant, HoldOutResults, RunFailure, TestPeriods, TestResults, Variant } from '../contract'
+import type { DetailFold, FailedVariant, HoldOutResults, NotScored, RunFailure, TestPeriods, TestResults, Variant } from '../contract'
 import { hash } from './random'
 
 /*
@@ -60,15 +60,29 @@ export function sealedPeriods<Sealed extends Pick<HoldOutResults, 'metrics'>>(re
   return { ...results, testPeriods: blockOf(3, periods === 'all' ? [] : ['outcome_seen_once']), unavailable: {} }
 }
 
-/** A training that scored no period: it stops at its own stage, and says why unless its worker kept no reason. */
-export function trainingFailure(periods: PeriodsFixture, refunded: boolean): RunFailure | null {
-  if (periods !== 'left-out' && periods !== 'missing') return null
-  const why: Pick<RunFailure, 'reason' | 'unavailable'> = periods === 'missing' ? { reason: null, unavailable: { reason: 'not_recorded' } } : { reason: 'outcome_missing_in_learning', unavailable: {} }
-  return { stage: 'Training on past periods only', message: 'No complete result was stored.', refunded, ...why }
+/** The scenarios of a run that fails: at the end of its training or after it (`periods=` says which), out of time, or out of room on the server. */
+export type FailedRunFixture = 'fail' | 'fail-kept' | 'fail-time' | 'fail-room'
+
+type Stopped = Pick<RunFailure, 'code' | 'reason' | 'unavailable'>
+const stoppedInTraining = (reason: string | null): Stopped => ({ code: 'training_failed', reason, unavailable: reason === null ? { reason: 'not_recorded' } : {} })
+const stoppedWith = (code: string): Stopped => ({ code, reason: null, unavailable: { reason: 'not_a_training_failure' } })
+
+/** Why the run failed, as `failure` serves it, and whether it stopped at its training stage. An older backend (`periods=absent`) sends no code. */
+export function failedRun(run: FailedRunFixture, periods: PeriodsFixture): Readonly<{ inTraining: boolean; stopped: Stopped }> {
+  if (run === 'fail-time') return { inTraining: true, stopped: stoppedWith('timeout') }
+  if (run === 'fail-room') return { inTraining: true, stopped: stoppedInTraining('machine_ran_out') }
+  if (periods === 'absent') return { inTraining: false, stopped: {} }
+  if (periods === 'all') return { inTraining: false, stopped: stoppedWith('strategy_failed') }
+  return { inTraining: true, stopped: stoppedInTraining(periods === 'missing' ? null : 'outcome_missing_in_learning') }
 }
 
-/** A run that failed after its training: there is no reason of a period to give. */
-export const laterFailure = (periods: PeriodsFixture): Pick<RunFailure, 'reason' | 'unavailable'> => (periods === 'absent' ? {} : { reason: null, unavailable: { reason: 'not_a_training_failure' } })
+/** The variant of a run without hold-out numbers (`holdout=missing`): the only one, out of time, or the first of a set, out of room. */
+export function withoutHoldOutNumbers(variantIds: readonly string[]): readonly NotScored[] {
+  const [variantId] = variantIds
+  return variantIds.length === 1
+    ? [{ variantId, failureCode: 'timeout', failureStage: 'ml_run', failureReason: null, unavailable: { failureReason: 'not_a_training_failure' } }]
+    : [{ variantId, failureCode: 'training_failed', failureStage: 'ml_run', failureReason: 'machine_ran_out', unavailable: {} }]
+}
 
 /** The run index's rows with `failure_reason`, in the platform's own shape: a failed training says why, or that it was not recorded. Changed in place: a row's assets are held by the row itself. */
 export function withFailureReasons<Row extends Readonly<Record<string, unknown>>>(rows: readonly Row[], periods: PeriodsFixture): readonly Row[] {

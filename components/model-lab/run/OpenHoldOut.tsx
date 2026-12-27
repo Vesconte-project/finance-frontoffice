@@ -8,8 +8,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labFetch } from '@/lib/model-lab/client'
 import type { HoldOutOutcome } from '@/lib/model-lab/contract'
-import { HOLDOUT_REFUSED } from '@/lib/model-lab/holdout'
-import { formatFullDay } from '@/lib/format-date'
+import { holdOutRefusedText } from '@/lib/model-lab/holdout'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 import RetryDialog from '../thesis/RetryDialog'
@@ -49,7 +48,6 @@ export default function OpenHoldOut({ testId, variantId, logId }: { testId: stri
   }
 
   const copy = stateCopy('lab.run.holdout-confirm')
-  const when = refusal?.opened ? formatFullDay(refusal.opened.openedAt) : null
   return (
     <>
       <button
@@ -97,7 +95,7 @@ export default function OpenHoldOut({ testId, variantId, logId }: { testId: stri
         <div ref={refusedRef} tabIndex={-1} className="basis-full focus:outline-none" data-holdout-refused={refusal.reason}>
           <StatePrompt
             id="lab.run.holdout-refused"
-            params={{ name: when ? `${HOLDOUT_REFUSED[refusal.reason]} Opened ${when}.` : HOLDOUT_REFUSED[refusal.reason] }}
+            params={{ name: holdOutRefusedText(refusal) }}
             actions={(c) => <a href={`#${logId}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{c.primary}</a>}
           />
         </div>
