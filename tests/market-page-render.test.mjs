@@ -381,11 +381,12 @@ test('a commodity has its price, its change by period, its months of delivery an
   assert.match(since, /1 week since Dec 9, 2026 .*1 month/)
   const sea = studyOf('commodity:qa-oil', 'commodity', 'line=front_brent'), both = sea.chapter.view.ranges.map((range) => (range.key === '1W' ? { ...range, late: 'since Dec 9, 2026' } : range))
   assert.match(await periods('qa-oil', { study: () => onward({ state: 'ready', data: { ...sea, chapter: { ...sea.chapter, view: { ...sea.chapter.view, ranges: both } } } }) }), /1 week since Dec 9, 2026, between two contracts/)
+  // The note under them says it of every change over more than a month: one row that said it too would seem to be the only one.
   // A week and a month of one contract, or why there is none: each reason is said once, with all that it is of.
   assert.match(await periods('qa-gold'), /1 week Contract not known 1 month Contract not known 6 months \+.* Changes over more than a month include the step in price when the front contract changes month, and nobody earns that step\. No change since the day before, over 1 week or over 1 month: which contract that price was of is not known\. $/)
   assert.match(await periods('qa-partial', { deliveries: FAILED, positions: FAILED }), /1 week No price that day 1 month No price that day .*No change since the day before, over 1 week or over 1 month: this contract had no price that day\./)
   assert.doesNotMatch(await periods('qa-corn'), /No change since|between two contracts/)
-  assert.match(await periods('qa-gas'), /1 week \+3\.6% 1 month \+0\.6% 6 months between two contracts .*nobody earns that step\. $/)
+  assert.match(await periods('qa-gas'), /1 week \+3\.6% 1 month \+0\.6% 6 months [^b]*nobody earns that step\. $/)
   assert.doesNotMatch(await periods('qa-gas'), /These changes|No change/)
   const withRanges = (id, change) => { const body = sent(`${id}/study`, 'currency=USD'); change(body); return { study: ({ line }) => onward({ state: 'ready', data: line === 'monthly' ? studyOf(id, 'commodity', 'line=monthly') : read.readMarketStudy(body, id, { kind: 'commodity', money: 'USD' }) }) } }
   // With no change over more than a month there is no step to speak of, and a reason of its own is said on its own.

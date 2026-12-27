@@ -67,8 +67,8 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
   return (
     <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<PeriodsPlace name={name} daily={daily} />}>{inside}</InPlaceOf>}>
       {(data) => {
-        const { title: of, traded, front, across, noChanges, monthly } = data, beside = monthly ? months : null
-        const own = traded ? <Bars changes={traded.changes} across={across} noChanges={noChanges} /> : <MissingValue variant="label" subject={title} reason="No rate" />
+        const { title: of, traded, front, across, noChanges, ofOne, monthly } = data, beside = monthly ? months : null
+        const own = traded ? <Bars changes={traded.changes} across={ofOne ? [] : across} noChanges={noChanges} /> : <MissingValue variant="label" subject={title} reason="No rate" />
         return (
           <SwitchPanel
             metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
