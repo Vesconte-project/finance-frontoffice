@@ -52,8 +52,8 @@ function timeScale(width: number, from: number, to: number, room = 0): TimeScale
 
 const NO_GAPS: readonly SeriesGap[] = []
 
-/** The points of a reading as its pane draws them, and so as both panes read them: a step holds to the last day. */
-const heldIn = (measure: StudyMeasure, to: number) => { const points = timed(measure.points, -Infinity); return measure.draw === 'steps' ? heldTo(points, to, measure.gaps, recountsOf(measure)) : points }
+/** The points of a reading as its pane draws them, and so as both panes read them: none after the last day of the line over it, and a step holds to that day. */
+const heldIn = (measure: StudyMeasure, to: number) => { const points = timed(measure.points, -Infinity, to); return measure.draw === 'steps' ? heldTo(points, to, measure.gaps, recountsOf(measure)) : points }
 /** The value in force at a time: a step holds as far as its line, a line speaks for a quarter, and nothing for a date known to have none, or whose figures are counted in another way than its last one. */
 export function inForce(points: readonly TimedPoint[], time: number, steps: boolean, gaps = NO_GAPS, recounts: readonly Recount[] = []): TimedPoint | null {
   return gapAt(gaps, time) ? null : readAt(points, time, steps, gaps, recounts)
@@ -186,23 +186,24 @@ export function LowerPane(props: Pane & { measure: StudyMeasure; /** The ends of
   const recounts = recountsOf(measure, known).filter(({ time }) => time <= to), points = steps ? known : evened(known, recounts)
   const usual = !measure.usual ? null : 'low' in measure.usual
     ? [from, to].map((time) => ({ time, ...(measure.usual as { low: number; high: number }) }))
-    : measure.usual.points.map((point) => ({ time: timeOf(point.date), low: point.low, high: point.high })).filter((point) => point.time >= from - 8 * 86_400_000)
-  const [low, high] = props.scale ?? domain([...points.map((point) => point.value), ...(usual ?? []).flatMap((point) => [point.low, point.high])], 0.08)
+    : measure.usual.points.map((point) => ({ time: timeOf(point.date), low: point.low, high: point.high })).filter((point) => point.time >= from - 8 * 86_400_000 && point.time <= to)
+  // Of one that begins after that day there is nothing to draw.
+  const [low, high] = props.scale ?? (last ? domain([...points.map((point) => point.value), ...(usual ?? []).flatMap((point) => [point.low, point.high])], 0.08) : [0, 1])
   const y = (value: number) => 5 + (1 - (value - low) / (high - low)) * (floor - 8), place = (time: number, value: number) => `${x(time).toFixed(1)} ${y(value).toFixed(1)}`
   const line = runsOf(points, measure.gaps ?? NO_GAPS, recounts, steps).map((run) => `${pathOf(thin(run, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })), steps)}${run.length > 1 ? '' : 'h0'}`).join('')
   const band = usual && usual.length > 1 ? `M${usual.map((point) => place(point.time, point.high)).join('L')}L${[...usual].reverse().map((point) => place(point.time, point.low)).join('L')}Z` : null
   const read = reading ? inForce(steps ? all : points, reading.time, steps, measure.gaps, recounts) : null
   return (
-    <svg width={width} height={height} role="img" aria-label={`${measure.name}: ${formatInstrumentValue(last.value, measure.unit)}`} className={styles.svg} {...listens(props, scale)}>
+    <svg width={width} height={height} role="img" aria-label={last ? `${measure.name}: ${formatInstrumentValue(last.value, measure.unit)}` : measure.name} className={styles.svg} {...listens(props, scale)}>
       <clipPath id={clip}><rect x={0} y={0} width={end + 1} height={floor} /></clipPath>
       <rect width={width} height={height} fill="transparent" />
       {band ? <path d={band} className={styles.usual} clipPath={`url(#${clip})`} /> : null}
-      <Scale ticks={niceTicks(low, high, 2)} y={y} unit={measure.unit} end={end} />
+      <Scale ticks={last ? niceTicks(low, high, 2) : []} y={y} unit={measure.unit} end={end} />
       <RecountMarks at={recounts.filter(({ time }) => time >= from).map(({ time }) => x(time))} top={5} bottom={floor} />
       <path d={line} className={styles.line} data-line="under" clipPath={`url(#${clip})`} />
       <Dates from={from} to={to} scale={scale} y={floor + 18} />
       {reading ? <line x1={x(reading.time)} x2={x(reading.time)} y1={0} y2={floor} className={styles.crosshair} /> : null}
-      {reading ? read ? <circle cx={x(reading.time)} cy={y(read.value)} r={4} className={styles.dot} data-line="under" /> : null : <circle cx={Math.min(end, x(points[points.length - 1].time))} cy={y(last.value)} r={4} className={styles.dot} data-line="under" />}
+      {reading ? read ? <circle cx={x(reading.time)} cy={y(read.value)} r={4} className={styles.dot} data-line="under" /> : null : last ? <circle cx={Math.min(end, x(points[points.length - 1].time))} cy={y(last.value)} r={4} className={styles.dot} data-line="under" /> : null}
     </svg>
   )
 }

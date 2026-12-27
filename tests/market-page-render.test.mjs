@@ -527,6 +527,26 @@ test('a reading beside the price says its own day where the page is read by mont
   assert.doesNotMatch(read(own, 'steps'), /Below high Feb/)
 })
 
+test('the lower pane ends with the line over it: its dot, its scale and its name are of what is drawn', async () => {
+  const { LowerPane } = load('components/instruments/StudyPanes.tsx'), { timeOf } = load('lib/instruments/series.ts')
+  const from = timeOf('2026-01'), to = timeOf('2026-10'), points = [{ date: '2026-02-02', value: -10 }, { date: '2026-06-01', value: -20 }, { date: '2026-09-30', value: -25.4 }, { date: '2026-11-02', value: -90 }, { date: '2026-12-24', value: -27.4 }]
+  const usual = { points: points.map(({ date, value }) => ({ date, low: value - 5, high: value + 5 })) }, short = ({ points: list }) => list.filter(({ date }) => date <= '2026-10-01')
+  const pane = (own, reading = null) => renderToStaticMarkup(React.createElement(LowerPane, { width: 900, height: 120, from, to, reading, onRead() {}, onLeave() {}, measure: { key: 'm', label: 'Below high', name: 'Below the last high', unit: { kind: 'percent', decimals: 1 }, points, usual, ...own } }))
+  const same = (html) => html.replace(/_R_\w*|:r\w*:/g, '')
+  for (const draw of ['line', 'steps']) assert.equal(same(pane({ draw })), same(pane({ draw, points: short({ points }), usual: { points: short(usual) } })), draw)
+  const dot = (html) => /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(html).slice(1).map(Number), rest = dot(pane()), read = dot(pane({}, { time: to, date: '2026-10', gap: null }))
+  assert.equal(rest[1], read[1], 'the value that is read at the end')
+  assert.ok(rest[0] <= read[0])
+  assert.match(pane(), /aria-label="Below the last high: \u221225\.4%"/)
+  // One in force is drawn to the end, and stands there.
+  assert.equal(dot(pane({ draw: 'steps' }))[0], read[0])
+  // One that begins after it has nothing to say.
+  assert.doesNotMatch(pane({ points: points.slice(3), usual: undefined }), /<circle|NaN|Infinity|%/)
+  // On the page: the card has the newest figure and its day, the pane the one its line ends with.
+  const real = await priceOf('qa-oil', 'real'), [, named] = /role="img" aria-label="Below the last high, as traded, in US dollars a barrel: ([^"]*)"/.exec(real)
+  assert.ok(!textOf(real.slice(real.indexOf('data-chapter-aside'))).includes(named), named)
+})
+
 test('what happened to the price by day, and what comes next, are not of the line after inflation', () => {
   const { PriceChapter } = load('components/instruments/pages/commodity-price.tsx'), own = studyOf('commodity:qa-oil', 'commodity')
   own.chapter.view = { ...own.chapter.view, marks: [{ key: 'a', date: '2026-06-01', label: 'Meeting' }], next: { date: '2027-01-20', label: 'Decision' } }
