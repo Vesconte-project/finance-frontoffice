@@ -233,7 +233,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     },
     'funds-companies': {
       lead: [
-        panel('{name} funds', 240, 190, 'The funds that hold the coin, with their size, cost and flows.'),
+        panel('{name} funds', 240, 190, 'The funds that hold the coin, with their size, cost and return.'),
         panel('{name} companies', 240, 190, 'The companies that hold the coin, with how much each has.'),
       ],
       chapters: [

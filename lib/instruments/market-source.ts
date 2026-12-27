@@ -4,6 +4,8 @@ import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
 import { readCoinBeside, readCommodityBeside } from './beside-reader'
 import { answered, ask, askAt, foundBy, inTime, notFound, unlessUnknown, unsupportedMoney, withPending, type Found } from './ask'
+import type { CoinFunds } from './coin-funds'
+import { readCoinFunds } from './coin-funds-reader'
 import type { CompaniesMoved } from './commodity-companies'
 import { readCompaniesAround, readCompaniesMoved } from './commodity-companies-reader'
 import { isPending } from './contract'
@@ -41,6 +43,9 @@ export const marketStudy = ({ id, kind, money, line }: MarketAt): Promise<Answer
 /** Ready with null for one that has nothing around it. */
 export const marketRelated = ({ id, kind, money }: MarketAt): Promise<Answer<MarketRelated | null>> => answered(kind, () => inMoney(money, async (counted) =>
   readMarketRelated(await ask(id, `related${asking(kind, counted, undefined)}`, `backend.${kind}.related`), id, { kind, money: counted })))
+/** The funds that hold a coin, in the reader's money. Ready with null for one that has none, and from a backend that does not know the question. */
+export const coinFunds = cache((id: string, money: string): Promise<Answer<CoinFunds | null>> => answered('crypto', () => inMoney(money, async (counted) =>
+  readCoinFunds(await ask(id, `related${asking('crypto', counted, undefined)}`, 'backend.crypto.funds'), id, counted)).catch(unlessUnknown)))
 /** Each row has its own last day, so the day asked for only has to be a late one. */
 export const worldMarkets = cache((): Promise<Answer<WorldMarkets>> => answered('index', async () =>
   readWorldMarkets(await askAt(`/v1/instruments/values?kind=index&figures=${Object.keys(PERIODS).join(',')}&dates=${new Date().toISOString().slice(0, 10)}`, 'backend.index.values'))))

@@ -1,0 +1,35 @@
+.track {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+
+.track::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 1px;
+  background: var(--line-soft);
+}
+
+/* The smallest fund still has a bar. */
+.track i {
+  position: absolute;
+  inset-block: 2px;
+  left: 0;
+  width: var(--long);
+  min-width: 3px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 71%, var(--surface));
+}
+
+.none {
+  display: flex;
+}
+
+@media (forced-colors: active) {
+  .track i {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+}
