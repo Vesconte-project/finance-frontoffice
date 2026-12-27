@@ -128,8 +128,8 @@ for (const width of [1440, 768, 360]) test(`the price by month that comes late h
   await streamed(page)
   expect(Math.abs(await height() - before)).toBeLessThan(2)
   expect(Math.abs(await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY) - top)).toBeLessThan(2)
-  // Nothing is read under the one block that grew.
-  await expect(page.locator('[data-research-chapter]').last()).toHaveAttribute('data-research-chapter', 'falls')
+  // The companies stand under it, and move no more than it does.
+  await expect(page.locator('[data-research-chapter]').last()).toHaveAttribute('data-research-chapter', 'related')
 })
 
 for (const width of [1440, 390, 360]) test(`a price that comes late holds back no other block, and moves nothing, ${width} wide`, async ({ page }) => {

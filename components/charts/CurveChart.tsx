@@ -7,13 +7,15 @@ import ChartTable from '@/components/charts/ChartTable'
 import DateSlider from '@/components/charts/DateSlider'
 import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
-import type { CurveLine, CurveSnapshot, CurveTerm } from '@/lib/instruments/charts-time'
+import type { CurveLine, CurveSnapshot, CurveTerm, UndatedLine } from '@/lib/instruments/charts-time'
 import { curveStretches, domainOf, keepClear, nearestOf, niceTicks, pathOf, scaleOf, stepRuns } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './CurveChart.module.css'
 
 const LOOKS: readonly MarkLook[] = ['measure', 'ink', 'quiet']
+/** A line by its name, and its day when it has one. */
+const named = ({ label, date }: CurveLine | UndatedLine) => (date === undefined ? label : `${label}, ${formatInstrumentDate(date)}`)
 
 /**
  * A value by maturity or expiry: a government's yields, a commodity's delivery months. Up
@@ -22,6 +24,7 @@ const LOOKS: readonly MarkLook[] = ['measure', 'ink', 'quiet']
  *
  * With `history` a slider moves the first line through past dates on a scale that does not
  * change, so what moves is the curve. A term with no value is crossed by a dashed line, or by none (`broken`).
+ * An `open` term is an estimate or a projection, and the lines come to it dashed.
  *
  * Narrow (under 520 px): a taller plot with fewer names. The shape is the answer, so it
  * stays a curve; hover becomes a tap or a sideways drag.
@@ -33,7 +36,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
   /** Nearest first. */
   terms: readonly CurveTerm[]
   /** One to three. The first is the subject. */
-  lines: readonly CurveLine[]
+  lines: readonly (CurveLine | UndatedLine)[]
   unit: InstrumentUnit
   ariaLabel: string
   /** What the terms are: "Years to maturity", "Delivery month". */
@@ -78,21 +81,21 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
       label: line.label,
       look: LOOKS[order],
       value: value === null ? <MissingValue variant="label" reason={missing} /> : formatInstrumentValue(value, unit),
-      note: formatInstrumentDate(line.date),
+      ...(line.date === undefined ? {} : { note: formatInstrumentDate(line.date) }),
     }
   })
   const spoken = (place: number) => {
     const term = terms[place]
     return term ? `${term.name}: ${drawn.map((line) => {
       const value = line.values[term.key] ?? null
-      return `${line.label}, ${formatInstrumentDate(line.date)}, ${value === null ? missing.toLowerCase() : formatInstrumentValue(value, unit)}`
+      return `${named(line)}, ${value === null ? missing.toLowerCase() : formatInstrumentValue(value, unit)}`
     }).join('; ')}` : ''
   }
 
   return (
     <div className={styles.root}>
       <ChartLegend items={[
-        ...drawn.map((line, order) => ({ key: line.key, label: `${line.label}, ${formatInstrumentDate(line.date)}`, look: LOOKS[order] })),
+        ...drawn.map((line, order) => ({ key: line.key, label: named(line), look: LOOKS[order] })),
         ...(reference ? [{ key: 'reference', label: reference.label, look: 'reference' as const }] : []),
       ]} />
       <div
@@ -154,11 +157,11 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                   {drawn.map((line, order) => ({ line, order })).reverse().map(({ line, order }) => {
                     const points = terms.map((item) => {
                       const value = line.values[item.key] ?? null
-                      return value === null ? null : { x: x(item.at), y: y(value) }
+                      return value === null ? null : { x: x(item.at), y: y(value), open: item.open }
                     })
                     const stretches = stepped
                       ? stepRuns(terms.map((item, place) => ({ from: x(item.at), to: x(endOf(item)), y: points[place]?.y ?? null }))).map((run) => ({ points: run, dashed: false }))
-                      : curveStretches(points).filter(({ dashed }) => !(broken && dashed))
+                      : curveStretches(points).filter(({ across }) => !(broken && across))
                     return (
                       <g key={line.key} data-line={LOOKS[order]} className={styles.series}>
                         {stretches.map((stretch, place) => (
@@ -199,7 +202,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
       />
       <ChartTable
         caption={ariaLabel}
-        head={[axisLabel, ...drawn.map((line) => `${line.label}, ${formatInstrumentDate(line.date)}`)]}
+        head={[axisLabel, ...drawn.map(named)]}
         rows={() => terms.map((term) => ({ key: term.key, cells: [term.name, ...rowsAt(term).map((row) => row.value)] }))}
       />
     </div>

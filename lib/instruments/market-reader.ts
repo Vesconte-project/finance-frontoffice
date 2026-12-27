@@ -267,7 +267,7 @@ const GROUPS: Readonly<Record<MarketKind, string>> = { index: 'Share indexes', c
 const AROUND: Readonly<Record<MarketKind, string>> = { index: 'Related indexes', crypto: 'Related coins', commodity: 'Related commodities', credit: 'Related credit markets' }
 
 /** More names than this cover each other on a phone. The table of the markets of the world has every one. */
-const ON_THE_WHEEL = 20
+export const ON_THE_WHEEL = 20
 
 /** Null for one with nothing to compare: an index that is no price of shares, a money without a rate, the only one of its kind. */
 export function readMarketRelated(payload: unknown, id: string, { kind, money }: MarketIn): MarketRelated | null {

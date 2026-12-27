@@ -829,6 +829,22 @@ test('what a fund lacks is marked with its reason, in its own place', async () =
   assert.match(textOf(row('Qa Short Government')), /0\.07% after waiver/)
 })
 
+test('the note, the key and the lines of the year are of the funds that came', async () => {
+  const { readBondFunds } = load('lib/instruments/bond-funds-reader.ts'), id = 'yields:qa-held'
+  const drawn = async (change) => { const body = structuredClone(instrumentBondFundsFixture(`/v1/instruments/${id}/related`).body); change(body); return fundsIn((await curve('qa-held', 'stocks', '', { holders: () => ready(readBondFunds(body, id, 'yields')) })).html) }
+  const all = await drawn(() => {}), most = await drawn((body) => { body.peers = Array.from({ length: 60 }, (_, at) => ({ ...body.peers[0], instrument: { ...body.peers[0].instrument, id: `QX${at}` } })) })
+  assert.match(textOf(most), /At most the 60 largest are listed\./)
+  assert.doesNotMatch(textOf(all), /At most the/)
+  // No bar, and so nothing to say of one, and no scale over it.
+  const without = await drawn((body) => { for (const peer of body.peers) { delete peer.yearsFrom; delete peer.yearsTo; delete peer.years; peer.noYears = 'few_dated' } })
+  assert.match(all, /aria-label="Years until repaid"/)
+  assert.doesNotMatch(without, /aria-label="Years until repaid"|0 years/)
+  // One scale for every line: a fund that hardly moved is drawn flat beside one that did.
+  const flat = await drawn((body) => { body.peers = body.peers.slice(0, 3); body.peers[0].line.values = [100, 100.5, 100]; body.peers[1].line.values = [100, 150, 100]; body.peers[2].line.values = [100, 120, 100] })
+  const heights = [...flat.matchAll(/ d="M0\.00 ([\d.]+)L50\.00 ([\d.]+)L/g)].map(([, from, to]) => Math.round(from - to))
+  assert.deepEqual(heights.slice(0, 3), [1, 100, 40])
+})
+
 test('too few funds wait as before, bonds that no list tells have no such chapter, and what failed says so', async () => {
   const known = waiting((await curve('qa-held', 'stocks')).html).length, chapters = (html) => html.includes('data-research-chapter="funds"')
   // The place of the funds alone, or of a backend from before them.
@@ -843,5 +859,5 @@ test('bonds that no list tells, known only once the page is laid out, say so in 
   const came = holders('yields', 'yields:qa-held-away').settled
   late.settled = came
   const html = fundsIn((await curve('qa-held-away', 'stocks', '', { holders: () => late })).html)
-  assert.match(html, /aria-label="Bond funds: Not known for these bonds\. No public list tells which funds hold them\."/)
+  assert.match(html, /aria-label="Bond funds: Not known\. No public list tells which funds hold them\."/)
 })
