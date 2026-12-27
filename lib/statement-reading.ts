@@ -527,7 +527,8 @@ export function emptyReasonText(reason: string): string {
 /**
  * Why a current headline figure (a margin, a multiple, net cash) is empty, in a few words.
  * The codes are the closed vocabulary of feature-store `CURRENT_EMPTY_REASONS`
- * (docs/financial-ratios-lot3.md, "Empty reasons"), grouped into a handful of messages.
+ * (docs/financial-ratios-lot3.md, "Empty reasons") and those of a figure its source does not
+ * give now (`not_in_reply`, `replies_disagree`, `out_of_date`), grouped into a handful of messages.
  * No code: null, and the place says only that the figure is not available now. An unknown
  * code is still shown as missing, never as zero.
  */
@@ -544,6 +545,12 @@ export function currentEmptyReasonText(reason: string | null | undefined): strin
       return 'Needs four complete quarters'
     case 'missing_input':
       return 'A figure it needs is missing'
+    case 'not_in_reply':
+      return 'Our source gives no figure now'
+    case 'replies_disagree':
+      return 'Our sources do not agree on this figure'
+    case 'out_of_date':
+      return 'No figure from our source for a month'
     case 'mixed_sources':
     case 'definition_changed':
     case 'definition_unknown':

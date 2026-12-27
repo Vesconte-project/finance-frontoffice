@@ -91,7 +91,7 @@ type Auctions = { /** The auctions of the bonds, asked for apart: here as the pa
 const notHere = (came: Answer<unknown>) => { const { title, description } = stateCopy('instrument.auctions.failed'); return `${title}. ${came.state === 'limit' ? stateCopy(came.signedIn ? 'instrument.limit.plan' : 'instrument.limit.signed-out', { wait: came.wait }).description : description}` }
 /** A month with its auctions has three times the rows of one without: it opens with these. */
 const OPENS = { first: 4 }
-const LIKE = { like: <InstrumentPanel title="Events" meta="Dec 2026"><Listed {...OPENS} events={LIKE_A_MONTH} rows={LIKE_A_MONTH.rows} name="" none="" label="" /></InstrumentPanel> }
+const LIKE = { like: <InstrumentPanel title="Events" meta="May 2026"><Listed {...OPENS} events={LIKE_A_MONTH} rows={LIKE_A_MONTH.rows} name="" none="" label="" /></InstrumentPanel> }
 /** Those of the month that the chart beside them shows. The list waits for its auctions, never for long (`events-source.ts`), so that no row comes between two that are being read. */
 export function MonthEvents({ study, auctions, here, ...at }: At & Auctions & { study: Promise<Answer<YieldStudy>> }) {
   const without = 'state' in auctions && !auctionsIn(auctions)

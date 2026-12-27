@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import type { Answer } from '../lib/instruments/answer'
-import { auctionMarks, auctionsIn, auctionsLeft, nextAuction, withAuctions } from '../lib/instruments/auctions'
+import { auctionMarks, auctionsIn, auctionsLeft, LIKE_A_MONTH, nextAuction, withAuctions } from '../lib/instruments/auctions'
 import { AnswerError } from '../lib/instruments/contract'
 import { neverAny, noneIn, notesOf, type EventRow, type InstrumentEvents } from '../lib/instruments/events'
 import { readInstrumentEvents } from '../lib/instruments/events-reader'
@@ -125,6 +125,20 @@ test('a month that is over had no auction, and one that goes on has none announc
   // The dates of what is due are not kept yet: those held are there.
   const kept = auctions((body) => { body.of[0].missing = 'no_calendar' }), all = withAuctions(read(), ready(kept), '')
   assert.deepEqual([all.lacks, all.events.auctions.length, auctionsLeft(all.events, '2026-12')], [[], kept.auctions.length, ['Auctions to come are not known.']])
+})
+
+test('the month that keeps the room of a late one has the longest words of each column, and every note', () => {
+  const { events } = withAuctions(read(), ready(auctions()), 'Auctions didn’t load.'), opens = 4, longest = (lines: readonly (string | null | undefined)[]) => Math.max(...lines.map((line) => line?.length ?? 0))
+  const columns = (rows: readonly EventRow[]) => {
+    const open = rows.slice(0, opens), of = (figure: EventRow['figure']) => (!figure ? [] : 'missing' in figure ? [figure.missing] : [figure.text, figure.small])
+    return [open.flatMap(({ name }) => name), open.flatMap(({ note, also }) => [note, ...(also ?? [])]), open.flatMap(({ figure }) => of(figure)), open.flatMap(({ clock }) => [clock?.time, clock?.place])].map(longest)
+  }
+  const kept = columns(LIKE_A_MONTH.rows), said = notesOf(LIKE_A_MONTH, LIKE_A_MONTH.rows).join(' ')
+  for (const month of ['2026-09', '2026-10', '2026-11', '2026-12']) {
+    const rows = events.rows.filter(({ date }) => date.startsWith(month))
+    columns(rows).forEach((most, column) => assert.ok(most <= kept[column], `${month}, column ${column}: ${most} letters over ${kept[column]}`))
+    assert.ok(notesOf(events, rows).join(' ').length <= said.length, month)
+  }
 })
 
 test('the next one is of the bonds whose yield the page shows, and nothing is said where none is announced', () => {

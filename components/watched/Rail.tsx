@@ -1,13 +1,14 @@
 import { useMemo, type CSSProperties } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import { FigureFace, hue } from '@/components/companies/FigureTile'
+import OwnFigure from '@/components/companies/OwnFigure'
 import { useDrawing } from '@/components/companies/shared'
 import type { Size } from '@/components/companies/useSize'
 import figuresOf from '@/components/companies/Figures.module.css'
 import { MOST_FIGURES } from '@/lib/companies/choice'
 import { valueOf, type Company, type FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS, MISSING_WORD, provenance, whyMissing } from '@/lib/companies/figures'
-import { writeFigure } from '@/lib/companies/format'
+import { writeOwn } from '@/lib/companies/format'
 import { FIVE_AT_MOST } from '@/lib/companies/words'
 import { ownDots, ownRadius } from '@/lib/watched/columns'
 import type { WatchedFigure } from '@/lib/watched/figures'
@@ -125,7 +126,7 @@ function Value({ company, figure }: { company: Company; figure: FigureKey }) {
   const { name } = FIGURE_WORDS[figure]
   return (
     <span className={styles.value}>
-      {value === null ? <MissingValue variant="label" subject={name} reason={MISSING_WORD[company.values[figure]?.reason ?? 'unavailable']} /> : writeFigure(figure, value)}
+      {value === null ? <MissingValue variant="label" subject={name} reason={MISSING_WORD[company.values[figure]?.reason ?? 'unavailable']} /> : <OwnFigure written={writeOwn(figure, value)} />}
     </span>
   )
 }

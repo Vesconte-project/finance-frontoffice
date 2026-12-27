@@ -953,11 +953,13 @@ export function tickerLatestFundamentalsFixture(ticker) {
     QAM: [['operating_margin', 'Operating Margin', 0.113], ['net_cash', 'Net Cash', -12.5e9]],
     QAK: [['operating_margin', 'Operating Margin', 0.121], ['net_cash', 'Net Cash', 82e12]],
     QAP: [['operating_margin', 'Operating Margin', 0.214], ['net_cash', 'Net Cash', 2e9]],
+    // It paid nothing in the last year, and its source gives no payout ratio now.
+    QAFUND: [['dividend_rate', 'Dividend Rate', 0], ['dividend_yield', 'Dividend Yield', 0], ['payout_ratio', 'Payout Ratio', null, 'not_in_reply']],
   }[ticker] ?? []
   // The quote's market cap is this row's value. A price in pence has its company worth pounds.
   const marketCap = ['market_cap', 'Market Cap', Number(FIXTURE_TICKERS[ticker].marketCapText)]
   const currencies = { QAM: { net_cash: 'EUR' }, QAP: { market_cap: 'GBP', operating_margin: 'USD', net_cash: 'USD' } }[ticker]
-  return [marketCap, ...rows].map(([metric, metricLabel, valueNumber]) => ({
+  return [marketCap, ...rows].map(([metric, metricLabel, valueNumber, emptyReason = null]) => ({
     ticker,
     metric,
     metricLabel,
@@ -967,32 +969,35 @@ export function tickerLatestFundamentalsFixture(ticker) {
     currency: currencies?.[metric] ?? fixtureCurrency(ticker),
     periodEnd: metric === 'net_cash' ? '2026-06-30' : '2025-09-30',
     asOf: metric === 'net_cash' ? '2026-09-30' : '2025-11-01',
+    emptyReason,
   }))
 }
 
 /**
- * Valuation multiples from market metrics. Invented. QAS reports three years of
- * weekly P/E and ten weeks of P/S; QAM ten weeks of P/E; QAL none. Rows come
- * newest first, as the read model orders them, with one day revised.
+ * Reported valuation multiples (ticker-research-views-prd-78 phase 4), invented. QAS has three years of
+ * weekly P/E and ten weeks of P/S; QAL none. QAM has ten weeks of P/E; its P/FCF has no value on its
+ * newest day and its P/S stopped forty days ago, each with a past chart: P/FCF rose to its highest value
+ * (`fall` below zero) and P/S fell to its lowest. Rows come newest first, as the read model orders them,
+ * with one day revised. They end today, for a value to be one of today.
  */
 export function tickerMarketMetricsFixture(ticker, metric) {
+  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS
   const plans = {
     QAS: { trailing_pe: { weeks: 156, base: 24, swing: 6 }, price_to_sales: { weeks: 10, base: 6.4, swing: 0.6 }, price_to_free_cash_flow: { weeks:1,base:30,swing:0 }, enterprise_value_to_ebitda: { weeks:1,base:20,swing:0 } },
-    QAM: { trailing_pe: { weeks: 10, base: 31, swing: 4 } },
+    QAM: {
+      trailing_pe: { weeks: 10, base: 31, swing: 4 }, price_to_sales: { weeks: 60, base: 9, swing: 1.4, fall: 0.4, end: today - 40 * DAY_MS },
+      price_to_free_cash_flow: { weeks: 60, base: 44, swing: 1, fall: -0.5, end: today - DAY_MS, missing: 'not_in_reply' },
+    },
     // Paused and not-tracked listings: multiples that stop at the last session (2026-09-23; ENDED_LAST_SESSION).
     QASUSP: { trailing_pe: { weeks: 60, base: 22, swing: 3, end: Date.UTC(2026, 8, 23) } },
     QAENDED: { trailing_pe: { weeks: 60, base: 14, swing: 2, end: Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) } },
   }
   const plan = plans[ticker]?.[metric]
   const rows = []
-  if (ticker === 'QAM' && metric === 'price_to_free_cash_flow') {
-    rows.push({symbol:ticker,metric,value:null,currency:null,observationDate:'2026-09-30',knownAt:'2026-09-30'},
-      {symbol:ticker,metric,value:20,currency:null,observationDate:'2026-09-29',knownAt:'2026-09-29'})
-  }
   if (plan) {
     for (let week = 0; week < plan.weeks; week += 1) {
-      const date = new Date((plan.end ?? LAST_DATE) - week * 7 * DAY_MS).toISOString().slice(0, 10)
-      const value = Number((plan.base + plan.swing * Math.sin(week / 9) + (week % 5) * 0.15).toFixed(2))
+      const date = new Date((plan.end ?? today) - week * 7 * DAY_MS).toISOString().slice(0, 10)
+      const value = Number((plan.base + plan.swing * Math.sin(week / 9) + (week % 5) * 0.15 + week * (plan.fall ?? 0)).toFixed(2))
       rows.push({
         symbol: ticker, metric, value, currency: null, observationDate: date,
         knownAt: `${date}T21:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
@@ -1000,7 +1005,11 @@ export function tickerMarketMetricsFixture(ticker, metric) {
       })
     }
     // An earlier, superseded reading of the latest day: the later one must win.
-    if (rows.length) rows.push({ ...rows[0], value: rows[0].value - 3, knownAt: `${rows[0].observationDate}T12:00:00Z` })
+    rows.push({ ...rows[0], value: rows[0].value - 3, knownAt: `${rows[0].observationDate}T12:00:00Z` })
+    if (plan.missing) {
+      const date = new Date(today).toISOString().slice(0, 10)
+      rows.unshift({ ...rows[0], value: null, observationDate: date, knownAt: `${date}T21:00:00Z`, dataQualityFlags: { emptyReason: plan.missing } })
+    }
   }
   return { available: true, reason: rows.length ? null : 'no_market_metric_observations', symbol: ticker, count: rows.length, rows }
 }

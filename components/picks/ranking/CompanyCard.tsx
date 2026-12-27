@@ -3,6 +3,7 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useId } from 'react'
+import OwnFigure from '@/components/companies/OwnFigure'
 import StoppedPrice from '@/components/companies/StoppedPrice'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
@@ -148,9 +149,9 @@ export default function CompanyCard({
             <div>
               <dt>Dividend</dt>
               <dd>
-                {company.dividend
-                  ? 'none' in company.dividend ? 'None' : company.dividend.yield
-                  : <MissingValue reason={company.standings ? MISSING_REASON.notReported : MISSING_REASON.notLoaded} subject="Dividend" />}
+                {company.dividend === null
+                  ? <MissingValue reason={company.standings ? MISSING_REASON.notReported : MISSING_REASON.notLoaded} subject="Dividend" />
+                  : <OwnFigure written={company.dividend} />}
               </dd>
             </div>
           </dl>

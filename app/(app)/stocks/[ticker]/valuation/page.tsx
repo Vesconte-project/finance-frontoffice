@@ -4,7 +4,8 @@ import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerMarketMetrics } from '@/lib/canonical-research'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
-import { VALUATION_MULTIPLES, multipleSeries, type MultipleKey, type MultiplePoint } from '@/lib/valuation-reading'
+import { calendarDay, figuresDay, lifecycleView } from '@/lib/listing-lifecycle'
+import { VALUATION_MULTIPLES, multipleReading, type MultipleKey, type MultipleReading } from '@/lib/valuation-reading'
 
 export const metadata = { title: 'Valuation' }
 
@@ -24,16 +25,17 @@ export default async function ValuationPage({ params, searchParams }: { params: 
     }).catch(() => null)),
   ])
   if (!data) return <ResearchFailed ticker={ticker} />
-  const series = Object.fromEntries(
+  const on = figuresDay(lifecycleView(data.summary), calendarDay(data.summary.coverage?.lastPriceDate), new Date().toISOString().slice(0, 10))
+  const multiples = Object.fromEntries(
     VALUATION_MULTIPLES.map((multiple, index) => {
       const payload = payloads[index]
-      return [multiple.key, payload?.available ? multipleSeries(payload.rows) : []]
+      return [multiple.key, multipleReading(payload?.available ? payload.rows : [], on)]
     }),
-  ) as Record<MultipleKey, MultiplePoint[]>
+  ) as Record<MultipleKey, MultipleReading>
   return (
     <>
       <CurrencyNotice display={displayCurrency} listing={data.listingCurrency} summaryConverted={data.displayCurrency !== null} kept={keptAsReported([])} />
-      <StockValuationResearch data={data} series={series} />
+      <StockValuationResearch data={data} multiples={multiples} />
     </>
   )
 }

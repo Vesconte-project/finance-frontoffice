@@ -22,7 +22,7 @@ function company(symbol: string) {
     },
     marketCap: '$48.2B',
     trailingPe: null,
-    dividend: { none: true },
+    dividend: 'No dividend in the last year',
   }
 }
 
@@ -210,5 +210,12 @@ for (const [width, height] of VIEWPORTS) {
     await row(page, (await symbols(page))[2]!).getByRole('button').first().click()
     await expect(page.locator('[data-ranking-company] a')).toBeVisible()
     expect(await sideways()).toBeLessThanOrEqual(0)
+    // A dividend of zero is words, and they stay in the card.
+    const dividend = page.locator('[data-ranking-company] dd').filter({ hasText: 'No dividend in the last year' })
+    expect(await dividend.evaluate((fact) => {
+      const words = document.createRange()
+      words.selectNodeContents(fact)
+      return words.getBoundingClientRect().right - fact.closest('dl')!.getBoundingClientRect().right
+    })).toBeLessThanOrEqual(0)
   })
 }

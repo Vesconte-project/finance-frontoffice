@@ -150,6 +150,7 @@ test.describe('the auctions of a government’s bonds', () => {
   test.afterEach(() => answered('here'))
 
   for (const width of [1440, 768, 360]) test(`those that come long after the page move nothing on it, ${width} wide`, async ({ page }) => {
+    test.setTimeout(90_000)
     await page.setViewportSize({ width, height: 900 })
     await watched(page)
     await page.addInitScript(() => {
@@ -173,6 +174,22 @@ test.describe('the auctions of a government’s bonds', () => {
     // It keeps the room that it was given, which is that of its own rows and a few lines at most.
     const room = month.locator('[data-kept]'), spare = await room.evaluate((one) => { const card = one.lastElementChild!, end = Math.max(...[...card.children].map((part) => part.getBoundingClientRect().bottom)); return card.getBoundingClientRect().bottom - end })
     expect(spare).toBeLessThan(150)
+    // Letters are wider on some machines, and one line that wraps in the list and not in its room moves the page: whatever they are, the rows that came never need more than the room had.
+    for (const wide of { 1440: [1440, 1024], 768: [768], 360: [320, 344, 360, 375, 390, 412] }[width]!) {
+      await page.setViewportSize({ width: wide, height: 900 })
+      const short = await room.evaluate((one) => {
+        const letters = document.head.appendChild(document.createElement('style')), card = one.lastElementChild as HTMLElement
+        const tall = (display: string) => { card.style.display = display; return one.getBoundingClientRect().height }
+        const spaces = Array.from({ length: 121 }, (_, index) => index / 2000).filter((space) => {
+          letters.textContent = `* { letter-spacing: ${space}em !important }`
+          return tall('none') !== tall('')
+        })
+        letters.remove()
+        return spaces
+      })
+      expect(short, `${wide} wide`).toEqual([])
+    }
+    await page.setViewportSize({ width, height: 900 })
     // Opened, the list is as tall as the reader made it, and the chart beside it stays as it was.
     const chart = month.locator('[data-instrument-panel]').filter({ has: page.getByRole('heading', { name: '10-year yield, daily change' }) }), tall = (await chart.boundingBox())!.height
     await month.getByRole('button', { name: /^Show all/ }).click()

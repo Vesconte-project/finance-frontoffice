@@ -63,6 +63,11 @@ export function showsLastSession(view: LifecycleView): boolean {
   return view.state === 'suspended' || view.state === 'ended'
 }
 
+/** The day the figures of the page speak for: today, or for a listing that is paused or not tracked the day it stopped. */
+export function figuresDay(view: LifecycleView, lastSession: string | null, today: string): string {
+  return (view.state === 'suspended' ? view.since : view.state === 'ended' ? lastSession : null) ?? today
+}
+
 export function listingMark(view: LifecycleView, lastSession: string | null): ListingMark | null {
   if (view.state === 'suspended') return { kind: 'paused', since: view.since }
   if (view.state === 'ended') return { kind: 'ended', lastSession }

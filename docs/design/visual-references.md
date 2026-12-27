@@ -114,7 +114,7 @@ PRD-78 phase 3. Founder rule for these tabs (2026-10-04): only values the backen
 PRD-78 phase 4. Same rule as phase 3: only reported values.
 
 - `ReportedLine` draws a reported series over time, with time across and the value scale spanning the series.
-  - The highest observation and today's value are written on the line, as page text.
+  - The highest observation and today's value are written on the line, as page text. A series without a value of today ends in a hollow dot, and its last value stands with its day on a line of its own under the axis, where nothing can cover it.
   - Axis names are years when the span covers more than two years, months otherwise, thinned so they never collide.
 - "All four" is a list of row buttons, 44px tall; the chosen row is outlined.
 - The "What the price assumes" steps are round −/+ buttons, 44px. Until ENG-165 lands they answer in a status line.
