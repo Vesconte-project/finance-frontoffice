@@ -1,5 +1,7 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
+import { auctionRow, type Auction } from './auctions'
+import { auctionIn } from './auctions-reader'
 import { day, each, flag, month, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw, type Read } from './contract'
 import { standsOf, todayOf, type EventGap, type EventKind, type EventRow, type EventsOf, type InstrumentEvents } from './events'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
@@ -13,9 +15,9 @@ import { rateName } from './rates-reader'
 /** The one file that knows how the backend speaks of events (`/events`), of an instrument of any kind. */
 
 /** The names of the figures, beside who published each. */
-const FIGURE = { change_12m: 'Inflation', rate: 'Unemployment', policy_rate: 'Policy rate', meetings: 'Meetings' } as const
-const KNOWN: readonly string[] = ['release', 'rate_change', 'meeting'] satisfies EventKind[]
-const ofKind = oneOf<EventKind>('release', 'rate_change', 'meeting')
+const FIGURE = { change_12m: 'Inflation', rate: 'Unemployment', policy_rate: 'Policy rate', meetings: 'Meetings', auctions: 'Auctions', auctions_compared: 'Usual bids and buyers' } as const
+const KNOWN: readonly string[] = ['release', 'rate_change', 'meeting', 'auction'] satisfies EventKind[]
+const ofKind = oneOf<EventKind>('release', 'rate_change', 'meeting', 'auction')
 const gap = oneOf<EventGap>('nothing_tied', 'not_collected', 'no_calendar', 'no_calendar_then', 'not_known_then')
 const PAGES = Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company') as PageKind[]
 
@@ -72,7 +74,7 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
   if (object(raw.instrument, 'instrument').id !== id) refuse('instrument.id')
   const ours = <T,>(read: Read<T>): Read<T[]> => (value, where) => each((item, at) => (KNOWN.includes(words(object(item, at).kind, `${at}.kind`)) ? [read(item, at)] : []))(value, where).flat()
   const months = new Set<string>(), before = (of: string) => (period: string) => { const month = `${of} ${period}`, had = months.has(month); months.add(month); return had }
-  const today = on ?? new Date().toISOString().slice(0, 10), meetings: Meeting[] = [], changes: { date: string; before: number; after: number }[] = []
+  const today = on ?? new Date().toISOString().slice(0, 10), meetings: Meeting[] = [], auctions: Auction[] = [], changes: { date: string; before: number; after: number }[] = []
   const ofBank = new Map<string, { name: string; all: Meeting[] }>(), loose = new Map<string, NonNullable<ReturnType<typeof looseFrom>>>()
   // Which rate of a bank its changes are of, and the days on which its meetings moved that one.
   const outcomes: { bank: string; rates: readonly Moved[] }[] = [], followed = new Map<string, string>(), decided = new Set<string>()
@@ -86,6 +88,11 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
       if (mine) mine.all.push(meeting); else ofBank.set(head.id, { name: head.name, all: [meeting] })
       if (meeting.outcome) outcomes.push({ bank: head.id, rates: meeting.outcome.rates })
       return { date, bank: head.id, row: () => meetingRow(meeting, { bank: head.name, own, href, key: `${date} ${head.id} meeting`, followed: followed.get(head.id) ?? null, ...(loose.get(head.id)?.dates.has(date) ? { loose: loose.get(head.id)!.words } : {}) }) }
+    }
+    if (kind === 'auction') {
+      const auction = auctionIn(one.auction, `${where}.auction`, date, clockOf(one, date, where), today), key = `${date} ${head.id} auction ${auctions.length}`
+      auctions.push(auction)
+      return { date, bank: head.id, row: () => auctionRow(auction, key) }
     }
     const { moved, ...said } = kind === 'release' ? { ...releaseOf(one.release, `${where}.release`, on, before(head.id)), moved: null } : changeOf(one.rate, `${where}.rate`, own)
     if (own && moved) changes.push({ date, before: moved.before, after: moved.after })
@@ -106,8 +113,8 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
     const one = object(item, where), head = orNull(headIn)(one.instrument, `${where}.instrument`), left = each(words)(one.leavesOut, `${where}.leavesOut`)
     return {
       kind: ofKind(one.kind, `${where}.kind`), name: head?.name ?? null, called: head && (head.kind === 'central-bank' ? bankCalled(head.name) : head.name), from: orNull(day)(one.datesFrom, `${where}.datesFrom`), missing: orNull(gap)(one.missing, `${where}.missing`),
-      silence: left.includes('changes_in_a_silence'), recounted: left.includes('changes_over_a_break'),
+      silence: left.includes('changes_in_a_silence'), recounted: left.includes('changes_over_a_break'), bills: left.includes('bills'),
     }
   })(raw.of, 'of')
-  return { rows, of, meetings, changes, rate: followed.get(id) ?? null, more: flag(raw.more, 'more'), on, sources: sourcesIn(raw.sources, FIGURE) }
+  return { rows, of, meetings, auctions, changes, rate: followed.get(id) ?? null, more: flag(raw.more, 'more'), on, today, sources: sourcesIn(raw.sources, FIGURE) }
 }

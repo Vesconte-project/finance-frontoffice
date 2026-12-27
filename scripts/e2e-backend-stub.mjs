@@ -27,6 +27,7 @@ import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixt
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
+import { AUCTION_STATES, setAuctions } from '../e2e/fixtures/instrument-auctions.mjs'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentForecastsFixture } from '../e2e/fixtures/instrument-forecasts.mjs'
 import { instrumentRatesFixture, instrumentRatesRows } from '../e2e/fixtures/instrument-rates.mjs'
@@ -341,6 +342,14 @@ const tickerCalls = new Map()
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
+
+  // How the auctions of a government's bonds are answered from now on (e2e/fixtures/instrument-auctions.mjs).
+  if (path === '/__qa/auctions' && request.method === 'POST') {
+    const state = url.searchParams.get('state')
+    if (!AUCTION_STATES.includes(state)) return send(response, 422, { detail: 'unknown state' })
+    setAuctions(state)
+    return send(response, 200, { state })
+  }
 
   // A test that has seen the place of an answer lets it go.
   if (path === '/__qa/held' && request.method === 'POST') {
