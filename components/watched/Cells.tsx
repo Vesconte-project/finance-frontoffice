@@ -4,9 +4,10 @@ import type { Size } from '@/components/companies/useSize'
 import MissingValue from '@/components/ui/MissingValue'
 import { valueOf, type FigureKey } from '@/lib/companies/contract'
 import { MISSING_WORD } from '@/lib/companies/figures'
-import { writeFigure } from '@/lib/companies/format'
+import { writeOwn } from '@/lib/companies/format'
+import { NO_DIVIDEND } from '@/lib/dividend'
 import { branchOf, shortScaleOf } from '@/lib/watched/branch'
-import { BRANCH_Y, DOT, isFlat, isTight, numberCharacter } from '@/lib/watched/columns'
+import { BRANCH_Y, DOT, FLAT_CELL, isFlat, isTight, numberCharacter } from '@/lib/watched/columns'
 import type { WatchedFigure } from '@/lib/watched/figures'
 import type { WatchedCompany } from '@/lib/watched/order'
 import { NO_FIGURES } from '@/lib/watched/words'
@@ -57,7 +58,7 @@ const sideOfMiddle = (value: number, middle: number | null) => (middle === null 
 
 /** The branch from the falling line to the value, with the number over the dot at its end. */
 function OnBranch({ value, column: { key, cloud, width, middle, stem, nudge }, size }: Place) {
-  const text = writeFigure(key, value)
+  const text = writeOwn(key, value)
   const at = cloud.xOf(value)
   const y = BRANCH_Y[size]
   const { path, left, crosses } = branchOf({ stem, at, y, width, text: text.length * numberCharacter(size, width), side: sideOfMiddle(value, middle) })
@@ -67,22 +68,27 @@ function OnBranch({ value, column: { key, cloud, width, middle, stem, nudge }, s
         <path d={path} pathLength="1" />
         <circle cx={at.toFixed(2)} cy={y} r={DOT[size]} />
       </svg>
-      <span className={styles.value} style={{ left }} data-tight={isTight(size, width) ? '' : undefined} data-crosses={crosses ? '' : undefined}>{text}</span>
+      {text === NO_DIVIDEND
+        ? <span className={styles.wording} data-tight={isTight(size, width) ? '' : undefined}>{text}</span>
+        : <span className={styles.value} style={{ left }} data-tight={isTight(size, width) ? '' : undefined} data-crosses={crosses ? '' : undefined}>{text}</span>}
     </>
   )
 }
 
 /** With no room for a falling line: the number, and under it the company's dot on a scale of its own. */
 function OnShortScale({ value, column: { key, cloud, width, stem, nudge }, size }: Place) {
-  const y = BRANCH_Y[size]
+  const text = writeOwn(key, value)
+  const isWords = text === NO_DIVIDEND
+  // Words take the lines they need, and the scale stands at the foot of the cell.
+  const y = isWords ? FLAT_CELL - 2 * DOT[size] : BRANCH_Y[size]
   return (
     <>
-      <svg className={styles.branch} style={{ left: nudge }} width={width} aria-hidden="true">
+      <svg className={styles.branch} style={{ left: nudge, ...(isWords && { top: 'auto', bottom: 0, height: FLAT_CELL }) }} width={width} aria-hidden="true">
         <path className={styles.scale} d={shortScaleOf(cloud, value, y, width)} />
         <path className={styles.middle} d={`M${stem} ${y - 5}v10`} />
         <circle cx={cloud.xOf(value).toFixed(2)} cy={y} r={DOT[size]} />
       </svg>
-      <span className={styles.value}>{writeFigure(key, value)}</span>
+      <span className={isWords ? styles.wording : styles.value}>{text}</span>
     </>
   )
 }

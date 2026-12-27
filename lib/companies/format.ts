@@ -3,6 +3,7 @@
  * that would round to zero gets two decimals; from 100 up there are no decimals and from 1,000
  * up a comma; money goes from M to B to T.
  */
+import { dividendText } from '../dividend'
 import type { FigureKey, FigureUnit } from './contract'
 
 type Shape = { unit: FigureUnit; decimals: number; signed?: boolean }
@@ -45,6 +46,11 @@ export function writeFigure(key: FigureKey, value: number): string {
   const sign = value < 0 ? '−' : shape.signed && value > 0 ? '+' : ''
   const tiny = size > 0 && size < SMALLEST ? (value < 0 ? '>' : '<') : ''
   return `${tiny}${sign}${before}${digits(size, decimals)}${after}`
+}
+
+/** A company's own figure: as `writeFigure` prints it, and a dividend of exactly zero in words. A middle value or a scale has numbers only. */
+export function writeOwn(key: FigureKey, value: number): string {
+  return key === 'dividendYield' ? dividendText(value, (paid) => writeFigure(key, paid)) : writeFigure(key, value)
 }
 
 /** On a scale: no plus sign, and only the decimals the round number needs. */

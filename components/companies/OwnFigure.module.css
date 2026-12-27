@@ -1,0 +1,8 @@
+.words {
+  display: inline-block;
+  font-family: var(--font-body), sans-serif;
+  font-size: min(1em, 14px);
+  letter-spacing: normal;
+  line-height: 1.35;
+  white-space: normal;
+}

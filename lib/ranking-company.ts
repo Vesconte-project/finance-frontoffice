@@ -6,6 +6,7 @@
  * Pure: `app/api/stocks/[ticker]/card/route.ts` reads the pieces, this shapes them.
  */
 import { formatCompactMoney, formatMoney, priceLabel } from './currency'
+import { NO_DIVIDEND, dividendText } from './dividend'
 import { formatMonthYearTick, parseDate } from './format-date'
 import { calendarDay, lifecycleView, listingMark, type Lifecycle, type ListingMark } from './listing-lifecycle'
 import type { PickReadingKey } from './picks-content'
@@ -35,7 +36,8 @@ export type RankingCompany = CompanyYear & {
   standings: Record<PickReadingKey, CompanyStanding> | null
   marketCap: string | null
   trailingPe: string | null
-  dividend: { yield: string } | { none: true } | null
+  /** The yield, or that there was none in the last year. Null when it is not known. */
+  dividend: string | null
 }
 
 /** False when a piece failed to load, so the answer is not one to keep. */
@@ -127,6 +129,7 @@ export function rankingCompany(symbol: string, { summary, readings, history }: C
     standings,
     marketCap: formatCompactMoney(tickerMarketCap(summary), marketCapCurrency(summary)),
     trailingPe: trailingPe === null ? null : trailingPe.toFixed(1),
-    dividend: standings && paysNone ? { none: true } : typeof dividendYield === 'number' && Number.isFinite(dividendYield) ? { yield: `${dividendYield.toFixed(2)}%` } : null,
+    // The figure decides. The reading speaks only for a company whose yield is not known.
+    dividend: typeof dividendYield === 'number' && Number.isFinite(dividendYield) ? dividendText(dividendYield, (value) => `${value.toFixed(2)}%`) : standings && paysNone ? NO_DIVIDEND : null,
   }
 }

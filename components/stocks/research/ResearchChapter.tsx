@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
+import MissingValue from '@/components/ui/MissingValue'
 import { formatFullDay } from '@/lib/format-date'
+import { MISSING_REASON } from '@/lib/missing-value'
 import styles from './ResearchChapter.module.css'
 
 /**
@@ -101,6 +103,23 @@ export function LeadStat({
         <span className={styles.leadValue} data-tone={tone}>{value}</span>
         {context ? <span className={styles.leadContext}>{context}</span> : null}
       </p>
+    </div>
+  )
+}
+
+/**
+ * A headline figure the source publishes empty for now: its place keeps the label, the
+ * dashed missing mark and, when the backend says why, the reason in a few words. Never
+ * "Being built", which is for a block that does not exist yet.
+ */
+export function MissingLead({ label, subject, reason }: { label: string; subject: string; reason: string | null }) {
+  return (
+    <div data-summary-unavailable="">
+      <LeadStat
+        label={label}
+        value={<MissingValue variant="label" subject={subject} reason={MISSING_REASON.notAvailableNow} />}
+        context={reason ?? undefined}
+      />
     </div>
   )
 }

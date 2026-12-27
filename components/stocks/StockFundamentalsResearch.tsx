@@ -7,11 +7,12 @@ import type { CapitalHistory } from '@/lib/capital-statements'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import RevenueChapter from '@/components/stocks/fundamentals/RevenueChapter'
 import styles from '@/components/stocks/fundamentals/Fundamentals.module.css'
+import OwnFigure from '@/components/companies/OwnFigure'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ValueOrigin from '@/components/stocks/research/ValueOrigin'
 import MissingValue from '@/components/ui/MissingValue'
-import ResearchChapter, { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research/ResearchChapter'
+import ResearchChapter, { ChapterCard, ChapterNote, LeadStat, MissingLead } from '@/components/stocks/research/ResearchChapter'
 import { currencyUnit, formatChartMoney, formatCompactMoney, formatMoney } from '@/lib/currency'
 import {
   formatFraction,
@@ -35,23 +36,6 @@ function formatDay(value: string): string {
 function asOfNote(dates: ReadonlyArray<string | null | undefined>): string {
   const days = [...new Set(dates.filter((date): date is string => Boolean(date)).map(formatDay))]
   return days.length ? `Latest figures as of ${days.join(' and ')}. ` : ''
-}
-
-/**
- * A headline figure the source publishes empty for now: its place keeps the label, the
- * dashed missing mark and, when the backend says why, the reason in a few words. Never
- * "Being built", which is for a block that does not exist yet.
- */
-function MissingLead({ label, subject, reason }: { label: string; subject: string; reason: string | null }) {
-  return (
-    <div data-summary-unavailable="">
-      <LeadStat
-        label={label}
-        value={<MissingValue variant="label" subject={subject} reason={MISSING_REASON.notAvailableNow} />}
-        context={reason ?? undefined}
-      />
-    </div>
-  )
 }
 
 function OperatingMarginChapter({ data, history, override }: { data: StockResearchData; history: ReportedPoint[]; override?: ChapterOverride }) {
@@ -312,7 +296,12 @@ function FundChapters({ data }: { data: StockResearchData }) {
                 {metrics.map((metric) => (
                   <div key={metric.key}>
                     <dt>{metric.label}</dt>
-                    <dd>{metric.value}</dd>
+                    <dd>
+                      {metric.value === null
+                        ? <MissingValue variant="label" subject={metric.label} reason={MISSING_REASON.notAvailableNow} />
+                        : <OwnFigure written={metric.value} />}
+                      {metric.reason ? <small>{metric.reason}</small> : null}
+                    </dd>
                   </div>
                 ))}
               </dl>

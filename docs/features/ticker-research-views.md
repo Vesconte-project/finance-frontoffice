@@ -35,7 +35,8 @@ Status: Phase 2 first vertical slice implemented for visual review.
 - Revenue charts the reported annual revenue from the canonical financial statement contract. The five-year growth, the "% growth" view and the split by business are Being built (ENG-170, ENG-160).
 - Operating margin, net margin and net cash read the ticker summary's latest fundamentals, the same rows the Overview reads, so a fact has one value across the tabs. Their history, the sector median and the debt detail are Being built (ENG-90, ENG-91, ENG-88, ENG-168).
 - Dividends chart the reported dividend per share by ex-date from `/tickers/:ticker/corporate-actions`. The split-adjusted amount is used only when the source reports it for every payment in the window.
-- Funds keep Portfolio, Exposure, Distributions and Risk.
+- Funds keep Portfolio, Exposure, Distributions and Risk. The newest row of a figure decides: without a value it says "Not available now" and why, and no field of the profile takes its place.
+- A dividend rate or yield of exactly zero, of a company or a fund, reads "No dividend in the last year" (`lib/dividend.ts`) wherever it is shown as the company's or the fund's own figure. One that would be printed as zero reads as less than the smallest step, "<0.01%". The "Trailing Annual Dividend" rows of a fund come from the source as they are and keep their numbers. A middle value, a scale and a payout ratio keep their numbers.
 
 ### Financials (PRD-78, phase 3)
 
@@ -65,6 +66,7 @@ Status: Phase 2 first vertical slice implemented for visual review.
 - **Multiples:**
   - The chart draws the reported observations of the chosen multiple from `/tickers/:ticker/market-metrics`, one value per day (the latest revision wins).
   - The highest observation and today's value are written on the line.
+  - The newest day alone gives today's value (`multipleReading` in `lib/valuation-reading.ts`). When that day has no value, or is more than 30 days old, the lead and the "All four" row say "Not available now" and why, no older value takes its place, and the chart of the past stays, with its last value and that value's day under it. For a paused listing or one not tracked any more, the 30 days count to the day it stopped.
   - The "All four" card lists P/E, P/S, P/FCF and EV/EBITDA with today's value; a row switches the chart. P/B is no longer shown: the Spec's card has four multiples.
   - The usual band, the median, ten years of history and the sector are Being built (ENG-89, ENG-91). No statistic is computed in the frontend.
 - **Peers and what the price assumes** are Being built (ENG-91, ENG-165).
