@@ -47,7 +47,7 @@ export function changeOf(value: unknown, where: string, period: (from: Instrumen
 
 type Reading = Pick<StudyMeasure, 'label' | 'name' | 'asTraded' | 'unit' | 'doubt'>
 /** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
-export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
+export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `Middle daily move over 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
 export const rangesOf = (counting: Counting, now: InstrumentDate) => each((item, where): SeriesRange => {
   const range = object(item, where), key = words(range.key, `${where}.key`), first = dateIn(counting.months)(range.from, `${where}.from`)

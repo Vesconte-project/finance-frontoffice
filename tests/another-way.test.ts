@@ -109,6 +109,8 @@ test('a marked day stays in a line that is evened, with its own value', () => {
   const day = (index: number) => index * 7 * 86_400_000, weeks = Array.from({ length: 40 }, (_, index) => ({ time: day(index), date: '2026-01-01', value: index % 2 })), late = [1, 2, 3].map((after) => ({ time: day(30) + after * 86_400_000, date: '2026-01-01', value: 0.5 }))
   const points = [...weeks, ...late].sort((a, b) => a.time - b.time), daily = evened(points), marked = evened(points, [], [late[1].time])
   assert.deepEqual([daily.includes(late[1]), marked.includes(late[1]), marked.includes(late[0]), daily.length], [false, true, false, 40])
+  // Of a line that is counted in another way since a day, each part keeps its own.
+  assert.ok(evened(points, [{ time: day(20), date: '2026-01-01' }], [late[1].time]).includes(late[1]))
 })
 
 test('days as close as a line can show are evened within one way of counting, never over two', () => {

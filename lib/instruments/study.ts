@@ -13,8 +13,10 @@ export type StudyMeasure = {
   label: string
   /** What is counted, over the lower pane: "Price to expected profit". */
   name: string
-  /** The same under a line that is not the price as traded, which this is still of; no longer than `name`, so that nothing moves. */
+  /** The same under a line that is not the price as traded, which this is still of. */
   asTraded?: string
+  /** The other wording, where a choice changes `name`: the longer of the two sets the room, so that nothing moves. */
+  room?: string
   href?: string
   /** The date of its last value, where that is not the subject's own. */
   of?: InstrumentDate
@@ -38,7 +40,7 @@ export type StudyMeasure = {
 export type StudyRange = SeriesRange & {
   /** What its figure counts, where that is not what those of the others do: "Feb 2027 contract, in US dollars a barrel". */
   context?: string
-  /** What happened in it, in the place of the marks of the view, and what they are: "Contract changes". Of a range where they can be told apart. */
+  /** What happened in it, in the place of the marks of the view, and what they are: "Contract changes". Of a range where they can be told apart; without one, what is known of them. */
   marks?: { label: string; marks: readonly SeriesMark[] }
 }
 

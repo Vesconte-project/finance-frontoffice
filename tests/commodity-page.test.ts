@@ -9,13 +9,14 @@ import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
 import { deliveries, findMarket, linkedCurrencies, marketStudy, quartersBeside } from '../lib/instruments/market-source'
-import { monthlyOf, periodsOf, pricesChoice } from '../lib/instruments/markets'
+import { JOINED, monthlyOf, noChangeWords, periodsOf, pricesChoice } from '../lib/instruments/markets'
 import { longWords } from '../lib/instruments/positions'
 import { readPositions } from '../lib/instruments/positions-reader'
 import { positionsOf } from '../lib/instruments/positions-source'
 import { withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import type { InstrumentKind } from '../lib/instruments/kinds'
 import { viewOption } from '../lib/view-params'
+import { sentences, words } from './copy-scan'
 // The answers of the stub backend.
 const { instrumentCommoditiesFixture, instrumentCommoditiesRows, priceOn, CURVE } = require('../../e2e/fixtures/instrument-commodities.mjs') as { instrumentCommoditiesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentCommoditiesRows: () => Json[]; priceOn: (id: string, line: string, date: string, money?: string) => number; CURVE: Json } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -63,7 +64,7 @@ test('a price quoted in cents is written in cents, and in another money it is co
   // The words under the chart are those of the chart: no cents above dollars.
   const [high, day] = corn.chapter!.view.measures
   assert.equal(high.name, 'Below the last high, across front contracts, in US cents a bushel')
-  assert.equal(day.name, 'The middle daily move of the last 3 months, up or down, across front contracts, in US cents a bushel')
+  assert.equal(day.name, 'Middle daily move over 3 months, up or down, across front contracts, in US cents a bushel')
   assert.equal(study(COAL).chapter!.view.measures[0].name, 'Below the last high, average of the month, in US dollars a metric ton')
 })
 
@@ -128,24 +129,47 @@ const real = (path: string) => structuredClone(RECORDED[path])
 test('a week and a month are of the contract in front, which is named, or say why they have no change', () => {
   const gas = read('commodity:natural-gas', real('commodity:natural-gas/study?currency=USD')), ore = read('commodity:iron-ore', real('commodity:iron-ore/study?currency=USD'))
   const periods = said(gas), none = said(ore)
-  assert.deepEqual(periods['1W'], [-0.6359, 'in 1 week', 'Feb 2027 contract, in US dollars a million Btu', null])
-  assert.deepEqual(periods['1M'], [-2.7086, 'in 1 month', 'Feb 2027 contract, in US dollars a million Btu', null])
+  assert.deepEqual(periods['1W'], [-0.6359, 'in 1 week', `Feb 2027 contract alone, in US dollars a million Btu. ${JOINED}`, null])
+  assert.deepEqual(periods['1M'], [-2.7086, 'in 1 month', `Feb 2027 contract alone, in US dollars a million Btu. ${JOINED}`, null])
   assert.deepEqual(periods['6M'], [-2.9804, 'in 6 months', null, null])
-  for (const [key, words] of [['1W', 'over 1 week'], ['1M', 'over 1 month']]) assert.deepEqual(none[key], [null, null, `front contract, in US dollars a metric ton. No change ${words}: which contract that price was of is not known`, 'contract_unknown'])
+  for (const [key, over] of [['1W', 'over 1 week'], ['1M', 'over 1 month']]) assert.deepEqual(none[key], [null, null, `front contract, in US dollars a metric ton. No change ${over}: the front contract is unknown`, 'contract_unknown'])
   assert.deepEqual([none['6M'][0], none['6M'][2], ore.noChange], [-11.6494, null, 'contract_unknown'])
-  assert.deepEqual([gas, ore, study(GAS), study(OIL), study(CORN), study(OIL, 'line=front_brent'), study(COAL)].map(({ ofOne, across }) => [ofOne, across]), [[true, []], [true, []], [true, ['6M']], [false, []], [false, []], [false, ['1W']], [false, []]])
-  assert.match(said(study('commodity:qa-partial'))['1M'][2] as string, /No change over 1 month: this contract had no price that day$/)
+  assert.deepEqual([gas, ore, study(GAS), study(OIL), study(CORN), study(OIL, 'line=front_brent'), study(COAL)].map(({ ofOne, across }) => [ofOne, across]), [[true, []], [true, []], [true, ['6M']], [false, []], [true, []], [false, ['1W']], [false, []]])
+  assert.match(said(study('commodity:qa-partial'))['1M'][2] as string, /No change over 1 month: this contract had no price then$/)
   // An empty change with no reason is a price of zero or less, and says nothing here.
   const below = sent(`${GAS}/study`)
   below.ranges[0].changes = []
   assert.deepEqual(said(read(GAS, below))['1W'], [null, null, null, null])
   // Of an older backend every period is of the line.
-  for (const id of [OIL, CORN]) for (const [, , context, why] of Object.values(said(study(id)))) assert.deepEqual([context, why], [null, null], id)
+  for (const id of [OIL, CACAO]) for (const [, , context, why] of Object.values(said(study(id)))) assert.deepEqual([context, why], [null, null], id)
   const refused: ((answer: Json) => void)[] = [(a) => { a.ranges[0].noChange = 'contract_unknown' }, (a) => { a.ranges[0].changes = []; a.ranges[0].noChange = 'holiday' }, (a) => { a.ranges[0].changes[0].delivery = 'February' }, (a) => { a.ranges[0].changes[0].acrossContracts = true }]
   for (const change of refused) { const answer = sent(`${GAS}/study`); change(answer); assert.throws(() => read(GAS, answer), AnswerError, String(change)) }
   const monthly = sent(`${COAL}/study`)
   monthly.ranges[0].changes[0].delivery = '2027-02'
   assert.throws(() => read(COAL, monthly), AnswerError)
+})
+
+test('a week or a month of one contract says so beside a line that joins several, or may', () => {
+  const corn = read('commodity:corn', real('commodity:corn/study?currency=USD')), periods = said(corn)
+  // The line went from 434.00 to 445.75 that month.
+  assert.deepEqual(periods['1M'], [-0.9994, 'in 1 month', `Mar 2027 contract alone, in US cents a bushel. ${JOINED}`, null])
+  // Known from before the week, with no other contract in it: there is nothing to explain.
+  assert.deepEqual(periods['1W'], [0.9626, 'in 1 week', 'Mar 2027 contract, in US cents a bushel', null])
+  assert.deepEqual(corn.chapter!.view.ranges.map(({ key, marks }) => [key, marks ?? null]), [['1W', null], ['1M', { label: 'Contract known since Dec 15, 2026', marks: [] }], ['6M', { label: 'Contract known since Dec 15, 2026', marks: [] }], ['5Y', null], ['All', null]])
+  assert.equal(periods['6M'][2], null)
+  // One whose contracts are not sent may have gone to another.
+  const bare = real('commodity:corn/study?currency=USD')
+  delete bare.frontContracts
+  assert.ok(String(said(read('commodity:corn', bare))['1W'][2]).endsWith(JOINED))
+})
+
+test('no sentence that is built from an answer has more than 20 words', () => {
+  const texts = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [])
+  const answers = [...REAL.filter(([path]) => path.includes('/study') && !path.includes('positions')).map(([path, answer]) => read(kept(path).id, structuredClone(answer), kept(path).query.get('currency') ?? 'USD')), ...[OIL, CORN, GOLD, COAL, GAS, CACAO, 'commodity:qa-partial'].map((id) => study(id))]
+  for (const text of answers.flatMap(texts)) for (const sentence of sentences(text)) assert.ok(words(sentence).length <= 20, sentence)
+  // All that can have no change at once, each since a day of its own.
+  for (const why of ['contract_unknown', 'no_price_before'] as const) for (const over of [['since the day before', 'over 1 week', 'over 1 month'], ['since the day before', 'over 1 week', 'since Nov 26, 2026']]) assert.ok(words(noChangeWords(over, why)).length <= 20, noChangeWords(over, why))
+  assert.ok(sentences(JOINED).every((sentence) => words(sentence).length <= 20))
 })
 
 test('the days on which the line goes to another contract are marked up to a year back, and nothing is said of before they are known', () => {
@@ -164,9 +188,13 @@ test('the days on which the line goes to another contract are marked up to a yea
   // A line that begins on the day of a mark does not go to another contract in what is drawn.
   const change = (edit: (answer: Json) => void) => { const answer = sent(`${GAS}/study`); edit(answer); return () => marked(read(GAS, answer)) }
   assert.equal(change((a) => { a.frontContracts.changes = [{ from: '2026-12-16', to: '2026-12-17', before: '2027-01', after: '2027-02' }] })()['1W'], undefined)
-  // None since they are known, or none known: nothing is marked and nothing is said.
-  for (const edit of [(a: Json) => { a.frontContracts.changes = [] }, (a: Json) => { delete a.frontContracts }]) assert.deepEqual(change(edit)(), {})
-  for (const id of [OIL, CORN, GOLD, COAL]) assert.deepEqual(marked(study(id)), {}, id)
+  // None since they are known: nothing is marked, and since when is said of a range that begins before. Where none is known nothing is said.
+  assert.deepEqual(change((a) => { a.frontContracts.changes = [] })(), { '1Y': ['Contract known since Jan 15, 2026'] })
+  assert.deepEqual(change((a) => { delete a.frontContracts })(), {})
+  // A range that begins on the first known day is known whole.
+  const since = (day: string) => Object.entries(change((a) => { a.frontContracts = { since: day, changes: [] } })()).filter(([key]) => key === '1W')
+  assert.deepEqual([since('2026-12-17'), since('2026-12-18')], [[], [['1W', ['Contract known since Dec 18, 2026']]]])
+  for (const id of [OIL, GOLD, COAL]) assert.deepEqual(marked(study(id)), {}, id)
   const refused: ((answer: Json) => void)[] = [(a) => { a.frontContracts.since = '2026-12-19' }, (a) => { a.frontContracts.changes[0].to = '2026-02-01' }, (a) => { a.frontContracts.changes[0].from = '2026-01-14' }, (a) => { a.frontContracts.changes[0].from = a.frontContracts.changes[0].to }, (a) => { a.frontContracts.changes[0].after = 'March' }]
   for (const edit of refused) assert.throws(change(edit), AnswerError, String(edit))
   const monthly = sent(`${COAL}/study`)

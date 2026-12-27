@@ -254,9 +254,10 @@
   color: var(--accent);
 }
 
+/* Where both do not fit in a line the choice comes first: words that only some ranges have never move it. */
 .foot {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: wrap-reverse;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem 1.5rem;

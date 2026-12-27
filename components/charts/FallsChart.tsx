@@ -11,7 +11,7 @@ import type { Fall, FallsData } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { fallWords } from '@/lib/instruments/falls'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, gapName, listed } from '@/lib/instruments/format'
-import { gapAt, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop } from '@/lib/instruments/series'
+import { runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop } from '@/lib/instruments/series'
 import type { SeriesGap } from '@/lib/instruments/view'
 import styles from './FallsChart.module.css'
 
@@ -63,8 +63,6 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
     return gap ? { title: gapName(gap), value, text: gap.reason } : value ? { title: formatInstrumentDate(date), value, text: formatInstrumentValue(value.value, PERCENT) } : null
   }
   const spoken = (index: number) => { const one = stops[index] && said(stops[index]); return one ? `${one.title}: ${one.text}` : '' }
-  /** Anywhere in a blank stretch is that stretch, however near a fall is. */
-  const stopAt = (time: number) => { const gap = gapAt(gaps, time); return nearestStop(stops, gap ? Math.max(from, timeOf(gap.from)) : time) }
   const blanks = [...new Set(gaps.map(({ reason }) => `${reason[0].toLowerCase()}${reason.slice(1)}`))]
   const longest = Math.max(1, ...falls.map((fall) => fall.monthsDown + (fall.monthsBack ?? 0)))
 
@@ -134,7 +132,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
                 const read = (event: PointerEvent<SVGRectElement>) => {
                   const frame = event.currentTarget.getBoundingClientRect()
                   const share = Math.max(0, Math.min(1, (event.clientX - frame.left) / frame.width))
-                  setStopIndex(stopAt(from + share * (to - from)))
+                  setStopIndex(stopAt(stops, gaps, from, from + share * (to - from)))
                 }
                 return (
                   <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>

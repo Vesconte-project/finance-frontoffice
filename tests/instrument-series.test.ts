@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
-import { gapAt, gapsOf, heightAt, runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
+import { gapAt, gapsOf, heightAt, runsOf, stopAt, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
 
 test('a gap breaks the line and stays a place to stop on', () => {
   const points = timed(['2025-08', '2025-09', '2025-11'].map((date, value) => ({ date, value })), 0)
   const gaps = [{ from: '2025-10', to: '2025-10', reason: 'Not published' }]
   assert.deepEqual(runsOf(points, gaps).map((run) => run.length), [2, 1])
   assert.deepEqual(stopsOf([points], gaps, 0).map((stop) => stop.gap?.reason ?? stop.date), ['2025-08', '2025-09', 'Not published', '2025-11'])
+  // All of it is that place, also where the next value is nearer.
+  const read = (day: string) => stopAt(stopsOf([points], gaps, 0), gaps, 0, timeOf(day))
+  assert.deepEqual([read('2025-09-05'), read('2025-10-02'), read('2025-10-30'), read('2025-11-01')], [1, 2, 2, 3])
 })
 
 test('a gap that names a series breaks only that line', () => {
