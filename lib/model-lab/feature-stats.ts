@@ -125,12 +125,13 @@ export type Sufficiency = Readonly<{
   shortfalls: readonly string[]
 }>
 
-/** The table-wide shrinkage: the pooled value and the bound on the spread between groups. */
+/** The table-wide shrinkage: the pooled value and the bound on the spread between the groups of one family. */
 export type TableShrinkage = Readonly<{
   pooled: Readonly<{ value: number; low: number; high: number }> | null
   /** Group id to the reason it is not in the table. */
   leftOut: Readonly<Record<string, string>>
-  totalSpreadUpperBound: number | null
+  /** One bound for every family together: it is what `cannotBeToldApart` is said of. */
+  withinFamilySpreadUpperBound: number | null
   cannotBeToldApart: boolean | null
   nullReasons: NullReasons
 }>
@@ -307,12 +308,12 @@ function tableShrinkage(v: unknown, where: string): TableShrinkage {
   const raw = obj(v, where)
   const nulls = reasons(raw.null_reasons, `${where}.null_reasons`)
   const pooled = reasoned(raw, 'pooled', obj, nulls, where)
-  const spread = reasoned(raw, 'total_spread', obj, nulls, where)
-  const spreadNulls = spread === null ? {} : reasons(spread.null_reasons, `${where}.total_spread.null_reasons`)
+  const spread = reasoned(raw, 'within_family_spread', obj, nulls, where)
+  const spreadNulls = spread === null ? {} : reasons(spread.null_reasons, `${where}.within_family_spread.null_reasons`)
   return {
     pooled: pooled === null ? null : { value: num(pooled.value, `${where}.pooled.value`), low: num(pooled.low, `${where}.pooled.low`), high: num(pooled.high, `${where}.pooled.high`) },
     leftOut: reasons(raw.left_out, `${where}.left_out`),
-    totalSpreadUpperBound: spread === null ? null : reasoned(spread, 'upper_bound', num, spreadNulls, `${where}.total_spread`),
+    withinFamilySpreadUpperBound: spread === null ? null : reasoned(spread, 'upper_bound', num, spreadNulls, `${where}.within_family_spread`),
     cannotBeToldApart: reasoned(raw, 'within_family_cannot_be_told_apart', bool, nulls, where),
     nullReasons: nulls,
   }
@@ -726,6 +727,12 @@ function mapGroup(v: unknown, where: string): MapGroup {
   }
 }
 
+/**
+ * A price column that no input can be: the close and the volume. The column that sizes the stocks of a date for the
+ * liquidity cut may be an input too (the rank by money traded).
+ */
+const neverAnInput = (read: PriceRead) => read.column === 'close' || read.column === 'volume' || !read.readFor.includes('universe_liquidity')
+
 /** A column name as the engine matches a declaration (`_fold`): Python's `strip()` (no U+FEFF, but U+001C to U+001F and U+0085) and a case fold. */
 const fold = (name: string) => name.replace(/^(?:[^\S\uFEFF]|[\x1c-\x1f\x85])+|(?:[^\S\uFEFF]|[\x1c-\x1f\x85])+$/g, '').toLowerCase()
 
@@ -780,7 +787,7 @@ export function parseFeatureMap(body: unknown, exposureEventId: string | null = 
       if (!g.members.some((m) => m.feature === g.leader)) fail(`${g.group}: leader not a member`)
       for (const m of g.members) if (m.sameAs.some((s) => s === m.feature || !inputSet.has(s))) fail(`${g.group}: same as an outsider`)
     }
-    const labels = new Set([...labelColumns, ...excludedAsLabels, ...priceReads.map((p) => p.column)].map(fold))
+    const labels = new Set([...labelColumns, ...excludedAsLabels, ...priceReads.filter(neverAnInput).map((p) => p.column)].map(fold))
     if (inputs.some((f) => labels.has(fold(f)))) fail('features: a label or price column as an input')
     const trustLine: TrustLine = {
       medianStocksPerDate: reasoned(trust, 'median_stocks_per_date', num, trustNulls, 'trust_line'),

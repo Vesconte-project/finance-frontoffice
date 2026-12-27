@@ -223,7 +223,7 @@ test('the group table: one row per map group, in the map family order and A to Z
   const linked = groupRows(map, catalogueView(catalogueOn()), fixtureEvidence())
   assert.deepEqual(groupTable(map, linked, parseGroupQuery({})).flatMap((b) => b.rows.map((r) => r.id)), blocks.flatMap((b) => b.rows.map((r) => r.id)))
   // Filters and the other orders.
-  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ family: 'Liquidity' })).flatMap((b) => b.rows.map((r) => r.leader)), ['relative_volume_20'])
+  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ family: 'Liquidity' })).flatMap((b) => b.rows.map((r) => r.leader)), ['cs_rank_traded_value_20', 'relative_volume_20'])
   assert.deepEqual(groupTable(map, rows, parseGroupQuery({ q: 'RSI' })).flatMap((b) => b.rows.map((r) => r.leader)), ['rsi_14'])
   assert.deepEqual(groupTable(map, rows, parseGroupQuery({ q: 'nothing like it' })), [])
   const named = groupTable(map, rows, parseGroupQuery({ order: 'name' }))
@@ -251,6 +251,12 @@ test('a served target gives each group its measured and corrected link, range, s
     assert.deepEqual(r.link!.interval, g.shrinkage.interval)
     const at = g.evidence!.horizons!.find((h) => h.horizon === evidence.displayHorizon)!
     assert.equal(r.link!.detectable, at.smallestDetectableEffect)
+    // The rank changes too slowly for this short history: no number, no band, and the engine's reason for each.
+    if (r.leader === 'cs_rank_traded_value_20') {
+      assert.deepEqual([r.link!.measured, r.link!.corrected, r.link!.interval, r.link!.detectable, r.link!.zeroBand], [null, null, null, null, null])
+      assert.deepEqual(r.link!.reasons, { measured: 'too_few_batches', corrected: 'too_few_batches', detectable: 'too_few_batches' })
+      continue
+    }
     // The zero band is the measured interval moved to sit around zero: the same width.
     const w = at.interval90!.high - at.interval90!.low
     assert.ok(Math.abs((r.link!.zeroBand!.high - r.link!.zeroBand!.low) - w) < 1e-12, r.id)
@@ -401,7 +407,7 @@ test('the reader takes the artifact the engine wrote: no classes, every number w
   assert.deepEqual(evidence.horizons, [5, 21])
   assert.deepEqual(evidence.evidencePeriod, [{ start: '2016-01-04', end: '2018-12-14' }])
   assert.deepEqual(evidence.sufficiency.shortfalls, ['too_few_stocks', 'too_little_history'])
-  assert.deepEqual(evidence.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
+  assert.deepEqual(evidence.familyOrder, ['Momentum', 'Volatility', 'Liquidity', 'Unassigned'])
   assert.deepEqual(evidence.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
   // Group ids, family names and feature names stay as served (never camelized).
   assert.ok(evidence.groups.every((g) => g.group === `group:${g.leader}`))
@@ -419,8 +425,9 @@ test('the reader takes the artifact the engine wrote: no classes, every number w
   const link = momentum.evidence!.horizons!.find((h) => h.horizon === 21)!
   assert.ok(link.interval90 && link.interval90.low <= link.interval90.high && link.smallestDetectableEffect! > 0 && link.nBatches! >= 5)
   // A refused shift band says why instead of drawing a band.
-  const refused = evidence.features.find((f) => f.shiftBand?.band === null)!
-  assert.equal(refused.shiftBand!.nullReasons.band, 'too_few_shifts')
+  const shiftRefusal = (feature: string) => evidence.features.find((f) => f.feature === feature)!.shiftBand!.nullReasons.band
+  assert.equal(shiftRefusal('ret_10d'), 'too_few_shifts')
+  assert.equal(shiftRefusal('cs_rank_traded_value_20'), 'hardly_changes_over_time')
   // A market series has no link, ever, and the record says why.
   const vix = evidence.features.find((f) => f.feature === 'vix')!
   assert.equal(vix.role, 'market_series')
@@ -457,7 +464,7 @@ test('the reader refuses another schema, another version, a missing field or a n
   refuse((a) => { a.kind = 'map' }, 'a served artifact that says it is the map')
   refuse((a) => { delete (a.shrinkage as Json).left_out }, 'no left_out')
   refuse((a) => { (a.shrinkage as Json).within_family_cannot_be_told_apart = null }, 'the table mark null without its reason')
-  refuse((a) => { (((a.shrinkage as Json).total_spread as Json)).upper_bound = null }, 'a spread bound null without its reason')
+  refuse((a) => { (((a.shrinkage as Json).within_family_spread as Json)).upper_bound = null }, 'a spread bound null without its reason')
   refuse((a) => { delete (a.features as Json[])[0].admissibility }, 'a record without admissibility')
   refuse((a) => {
     const series = (a.features as Json[])[0].period_series as Json
@@ -585,16 +592,16 @@ test('the map reader takes the map the engine wrote: groups, units, health, trus
   assert.deepEqual(map.trustLine.shortfalls, ['too_few_stocks', 'too_little_history'])
   assert.equal(map.trustLine.medianStocksPerDate, 48)
   assert.ok(map.trustLine.nSessionsUsed > 0 && map.trustLine.nSessionsUsed <= map.universe.nSessionsWithMembers)
-  assert.deepEqual(map.features.map((f) => f.feature).sort(), ['relative_volume_20', 'ret_10d', 'ret_20d', 'rolling_vol_20', 'rsi_14', 'vix'])
+  assert.deepEqual(map.features.map((f) => f.feature).sort(), ['cs_rank_traded_value_20', 'relative_volume_20', 'ret_10d', 'ret_20d', 'rolling_vol_20', 'rsi_14', 'vix'])
   assert.ok(map.features.every((f) => f.health.shareWithValue === 1))
   assert.equal(map.features.find((f) => f.feature === 'vix')?.role, 'market_series')
   assert.deepEqual(map.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
   // Group ids, family names and feature names stay as served (never camelized); leaders are members.
   assert.ok(map.groups.every((g) => g.group === `group:${g.leader}` && g.members.some((m) => m.feature === g.leader)))
   assert.ok(map.groups.some((g) => g.leader === 'rolling_vol_20' && g.family === 'Volatility'))
-  assert.deepEqual(map.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
-  // Label-free, not price-free: the close and the volume, each with the words a page shows.
-  assert.deepEqual(map.priceReads.map((p) => p.column), ['close', 'volume'])
+  assert.deepEqual(map.familyOrder, ['Momentum', 'Volatility', 'Liquidity', 'Unassigned'])
+  // Label-free, not price-free: the close, the volume and the rank that sizes the stocks, each with the words a page shows.
+  assert.deepEqual(map.priceReads.map((p) => p.column), ['close', 'cs_rank_traded_value_20', 'volume'])
   assert.match(map.priceReads[0].caveat, /price basis/)
   assert.ok(map.units.share_with_value && map.units.stocks)
   assert.ok(map.notInMap.includes('links') && map.notInMap.includes('intervals'))
@@ -645,6 +652,18 @@ test('the map reader holds the engine contract: allowlist, no link field, nulls 
     group.leader = ' Close '
   })
   assert.equal(parseFeatureMap(priceAsInput), null, 'a price column as an input, matched as the engine folds it')
+  // The column that sizes the stocks for the liquidity cut may be an input too; a price column read for anything else may not.
+  const sizes = (m: Json) => (m.price_reads as Json[]).find((p) => p.column === 'cs_rank_traded_value_20')!
+  assert.ok(parseFeatureMap(MAP())!.features.some((f) => f.feature === 'cs_rank_traded_value_20'))
+  assert.equal(parseFeatureMap(mapWith((m) => { sizes(m).read_for = ['unit_free'] })), null, 'an input read as a price')
+  // A map from before the rank: the size was the close times the volume, and neither may be an input.
+  const before = (m: Json) => {
+    m.price_reads = (m.price_reads as Json[]).filter((p) => p !== sizes(m)).map((p) => ({ ...p, read_for: ['universe_liquidity', 'unit_free'] }))
+  }
+  assert.deepEqual(parseFeatureMap(mapWith(before))?.priceReads.map((p) => p.column), ['close', 'volume'])
+  const beforeWithPrice = structuredClone(priceAsInput)
+  before(beforeWithPrice)
+  assert.equal(parseFeatureMap(beforeWithPrice), null, 'the close sizes the stocks and is an input')
   // Python's strip() as the engine folds: U+001C and U+0085 are stripped, U+FEFF is not.
   const named = (name: string) => mapWith((m) => {
     const group = (m.groups as Json[]).find((g) => g.leader === 'relative_volume_20')!

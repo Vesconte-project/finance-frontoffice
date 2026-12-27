@@ -7,9 +7,10 @@ import { formatMonth } from '@/lib/format-date'
 import { groupModels, linkText, reasonWords, type FamilyBlock, type GroupLink, type GroupRow } from '@/lib/model-lab/feature-catalogue'
 import { familiesLeftOut, modelsText, type CatalogueView } from '@/lib/model-lab/feature-lab'
 import type { FeatureUseRead } from '@/lib/model-lab/feature-use'
-import type { FeatureMap, Interval } from '@/lib/model-lab/feature-stats'
+import type { FeatureMap, Interval, TableShrinkage } from '@/lib/model-lab/feature-stats'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
+import { priceName } from '@/lib/model-lab/input-words'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import { phoneFoldAttr } from '@/lib/model-lab/phone-fold'
@@ -27,11 +28,12 @@ export const PHONE_OPEN_GROUPS = 3
 
 /* ---------- trust line ---------- */
 
-function Tile({ label, value, sub }: { label: string; value: React.ReactNode; sub: React.ReactNode }) {
+/** `words`: the value is a list of names, not a figure. It wraps, so no name is cut. */
+function Tile({ label, value, sub, words = false }: { label: string; value: React.ReactNode; sub: React.ReactNode; words?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
       <span className="text-xs text-content-muted">{label}</span>
-      <span className="truncate font-mono text-lg tabular-nums text-content-primary">{value}</span>
+      <span className={words ? 'text-sm text-content-primary' : 'truncate font-mono text-lg tabular-nums text-content-primary'}>{value}</span>
       <span className="truncate text-xs text-content-secondary">{sub}</span>
     </div>
   )
@@ -56,7 +58,7 @@ export function TrustLine({ map }: { map: FeatureMap | null }) {
       <Tile label="Evidence" value={`${t.nMonthsUsed} months`} sub={from && to ? `${from} – ${to}` : `${t.nSessionsUsed} dates`} />
       <Tile label="Groups" value={map.groups.length} sub={`from ${inputs} inputs`} />
       <Tile label="Unseen" value={`${map.darkWindowMonths} months`} sub="kept for testing models" />
-      <Tile label="Prices read" value={map.priceReads.map((p) => p.column).join(' · ') || 'None'} sub={map.priceReads.length > 0 ? 'basis not verified' : 'label-free'} />
+      <Tile words label="Prices read" value={map.priceReads.map((p) => priceName(p.column)).join(' · ') || 'None'} sub={map.priceReads.length > 0 ? 'basis not verified' : 'label-free'} />
     </section>
   )
 }
@@ -107,17 +109,31 @@ function ScaleHead({ scale }: { scale: number }) {
   )
 }
 
-/** The key to the chart's marks, said once above the table. */
-export function LinkKey({ shifts, horizon }: { shifts: number | null; horizon: number }) {
+/** The key to the chart's marks, said once above the table. `marked`: a row carries "Stands apart". */
+export function LinkKey({ shifts, horizon, marked }: { shifts: number | null; horizon: number; marked: boolean }) {
   const item = 'inline-flex items-center gap-1.5'
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-content-secondary" aria-label="Key to the link chart" data-link-key="">
-      <span className={item}><span aria-hidden="true" className="inline-flex items-center"><span className="h-0.5 w-3 bg-[var(--text)]" /><span className="h-2 w-2 rounded-full bg-[var(--text)]" /><span className="h-0.5 w-3 bg-[var(--text)]" /></span>Corrected, range about 80–90%</span>
+      <span className={item}><span aria-hidden="true" className="inline-flex items-center"><span className="h-0.5 w-3 bg-[var(--text)]" /><span className="h-2 w-2 rounded-full bg-[var(--text)]" /><span className="h-0.5 w-3 bg-[var(--text)]" /></span>Corrected, range about 80–90%, less for the strongest and the marked groups</span>
       <span className={item}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text)]" />Measured</span>
       {shifts ? <span className={item}><span aria-hidden="true" className="h-3 w-4 rounded-sm bg-[var(--line-strong)] opacity-60" />Timing scrambled, about {shifts} shifts</span> : null}
       <span className={item}><span aria-hidden="true" className="font-mono leading-none text-content-muted">⋮ ⋮</span>Noise around zero</span>
+      {marked ? <span className={item} data-stands-apart-key=""><span className="shrink-0 rounded-sm border border-[var(--line)] px-1.5">Stands apart</span>Chance alone marks a group in at most about 1 table of 10</span> : null}
       <span className="font-mono text-content-muted">{horizon} days ahead</span>
     </div>
+  )
+}
+
+/** The one statement the engine makes of every family together: whether its groups differ from each other. */
+export function ToldApart({ table }: { table: TableShrinkage }) {
+  if (!table.cannotBeToldApart) return null
+  const bound = table.withinFamilySpreadUpperBound
+  return (
+    <p className="text-xs text-content-secondary" data-told-apart="no">
+      Groups of the same family cannot be told apart
+      {bound !== null ? <>: the spread between them is below <span className="font-mono">{size(bound)}</span> (90% bound, all families taken together)</> : null}.
+      {table.pooled ? <> All groups together <span className="font-mono">{linkText(table.pooled.value)}</span>.</> : null}
+    </p>
   )
 }
 
@@ -129,8 +145,8 @@ const NUM = 'font-mono text-sm tabular-nums text-content-primary'
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const two = (v: number) => v.toFixed(2)
-/** The smallest detectable effect is a size: no sign. */
-const blind = (v: number) => Math.abs(v).toFixed(3)
+/** The smallest detectable effect and a spread are sizes: no sign. */
+const size = (v: number) => Math.abs(v).toFixed(3)
 
 function ModelsCell({ read, row }: { read: FeatureUseRead; row: GroupRow }) {
   const subject = `${row.leader} models`
@@ -191,7 +207,7 @@ function linkCells(row: GroupRow, scale: number, color: string): React.ReactNode
     <td key="measured" className={cn(TD, 'hidden text-right md:table-cell')}><Value v={link.measured} subject={`${row.leader} measured`} reason={link.reasons.measured} /></td>,
     <td key="corrected" className={cn(TD, 'hidden text-right md:table-cell')}><Value v={link.corrected} subject={`${row.leader} corrected`} reason={link.reasons.corrected} /></td>,
     <td key="chart" className={cn(TD, 'hidden md:table-cell')}><LinkChart link={link} scale={scale} color={color} subject={row.leader} /></td>,
-    <td key="blind" className={cn(TD, 'hidden text-right md:table-cell')}>{link.detectable !== null ? <span className={NUM}>{blind(link.detectable)}</span> : <Value v={null} subject={`${row.leader} blind below`} reason={link.reasons.detectable} />}</td>,
+    <td key="blind" className={cn(TD, 'hidden text-right md:table-cell')}>{link.detectable !== null ? <span className={NUM}>{size(link.detectable)}</span> : <Value v={null} subject={`${row.leader} blind below`} reason={link.reasons.detectable} />}</td>,
   ]
 }
 
@@ -209,7 +225,7 @@ function PhoneFacts({ row, scale, color, links }: { row: GroupRow; scale: number
         <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-content-secondary">
           <span>{link.measured !== null ? linkText(link.measured) : reasonWords(link.reasons.measured)} → <span className="text-content-primary">{link.corrected !== null ? linkText(link.corrected) : reasonWords(link.reasons.corrected)}</span></span>
           <LinkChart link={link} scale={scale} color={color} subject={row.leader} width={120} />
-          <span>Blind {link.detectable !== null ? blind(link.detectable) : reasonWords(link.reasons.detectable)}</span>
+          <span>Blind {link.detectable !== null ? size(link.detectable) : reasonWords(link.reasons.detectable)}</span>
         </span>
       ) : links === 'served' && link ? <span className="text-xs text-content-primary">Not admissible · {link.notAdmissible.join(', ')}</span> : links === 'built' ? <BeingBuiltCell subject={`${row.leader} link`} width={160} height={18} /> : null}
     </span>
@@ -334,7 +350,7 @@ export function CatalogueFooter({ map, view, viewer }: { map: FeatureMap | null;
           {map.priceReads.map((p) => (
             <li key={p.column}>
               <details className="group">
-                <summary className="cursor-pointer list-none text-content-secondary"><span className="font-mono text-content-primary">{p.column}</span> read for {p.readFor.join(', ').replace(/_/g, ' ')} <span className="underline underline-offset-2">Caveat</span></summary>
+                <summary className="cursor-pointer list-none text-content-secondary"><span className="text-content-primary">{priceName(p.column)}</span> read for {p.readFor.join(', ').replace(/_/g, ' ')} <span className="underline underline-offset-2">Caveat</span></summary>
                 <p className="mt-1 max-w-3xl text-content-muted" data-price-caveat={p.column}>{p.caveat}</p>
               </details>
             </li>

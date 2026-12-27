@@ -35,6 +35,16 @@ export const inputWords = (id: string): string | null => WORDS.get(id) ?? null
 /** The input as a reader reads it: its words, or its column name. */
 export const inputName = (id: string): string => inputWords(id) ?? id
 
+/** The price columns the Feature Lab's map reads, as its "Prices read" names them. */
+const PRICE_WORDS: ReadonlyMap<string, string> = new Map([
+  ['close', 'Adjusted close'],
+  ['volume', 'Share volume'],
+  ['cs_rank_traded_value_20', 'Rank by money traded'],
+])
+
+/** A price column as a reader reads it: its words, or the column name as served. */
+export const priceName = (column: string): string => PRICE_WORDS.get(column) ?? column
+
 /** The setting key of the comparison's row for the model's inputs (finance-backend `config_diff`). */
 const INPUTS_KEY = 'inputs'
 
