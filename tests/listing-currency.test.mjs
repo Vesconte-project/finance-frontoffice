@@ -20,7 +20,10 @@ const code = (currency) => (amount) => `${amount} ${currency}`
 /** No page writes a label a reader is not meant to see, nor a figure that is not a number. */
 async function read(over, currency) {
   const { pages, ...found } = await figures(over, currency)
-  assert.doesNotMatch(Object.values(pages).join('\n'), /GBp|GBX|ZAc|ZAC|ILA|KWF|XXX|\bNaN\b|\bnull\b|\bundefined\b/)
+  assert.doesNotMatch(Object.values(pages).join('\n'), /GBp|GBX|ZAc|ZAC|ILA|KWF|XXX|validation_status|\bNaN\b|\bnull\b|\bundefined\b/)
+  // An answer from before the rows said their unit reads the same.
+  const before = await figures({ ...over, units: false }, currency)
+  assert.deepEqual({ ...before, pages }, { ...found, pages })
   return found
 }
 
@@ -113,7 +116,7 @@ test('in another currency an amount takes the new sign only when it was converte
 
 test('the yearly dividend of a fund is money, in the currency of its own row', async () => {
   for (const [dividend, written] of [[[12.5, 'GBp'], '£0.125'], [[1.2, 'USD'], '$1.20'], [[250, 'ZAc'], '2.50 ZAR'], [[12.5, null], '12.50']]) {
-    assert.equal(await fundDividend(dividend), written, String(dividend[1]))
+    for (const units of [true, false]) assert.equal(await fundDividend(dividend, units), written, `${dividend[1]} ${units}`)
   }
 })
 

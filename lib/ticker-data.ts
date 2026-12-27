@@ -82,6 +82,7 @@ export type LatestFundamentalsRow = {
   metricLabel: string
   valueNumber: number | null
   valueDisplay: string | null
+  /** What the number is, in the words of `lib/figure-unit.ts`. Null: it is not known, and the number is not written. */
   unit: string | null
   periodEnd: string | null
   asOf: string | null
