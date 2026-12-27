@@ -28,6 +28,19 @@ const LANE = 26
 /** An amount with no cents is written without them. */
 export const written = (value: number, unit: InstrumentUnit) => { const text = formatInstrumentValue(value, unit); return unit.kind === 'money' ? text.replace(/\.00$/, '') : text }
 
+/** The date a figure is of, said beside it where that is not the one that is read: a quarter, or a month or a day beside another month. One in force (`steps`) is of every day until the next. */
+const itsOwn = (date: string, read: string, steps = false) => (date.includes('Q') || (!steps && read.length === 7 && date !== read) ? ` ${formatInstrumentDate(date)}` : '')
+type Lines = { view: Pick<StudyView, 'series' | 'gaps'>; lines: readonly (readonly TimedPoint[])[]; recounts: readonly (readonly Recount[])[] }
+/**
+ * What the lines of a chart say at a stop, for who sees it and for who hears it. The backend thins each line by itself, so a line can have no point
+ * where the first has one: its value is then of another day, which stands beside its name, whether the lines are of days or of months.
+ */
+export const readLines = ({ view, lines, recounts }: Lines, { time, gap }: SeriesStop) => (gap ? [] : view.series.flatMap(({ key, label, draw }, line) => {
+  const steps = draw === 'steps', point = inForce(lines[line], time, steps, gapsOf(view.gaps ?? NO_GAPS, key), recounts[line])
+  const other = point && line && point.time !== time && (!steps || point.date.includes('Q'))
+  return point ? [{ key, label: other ? `${label} ${formatInstrumentDate(point.date)}` : label, line, value: point.value, anew: recounts[line].some((one) => one.time === time) }] : []
+}))
+
 type Mark = SeriesMark & { time: number }
 type TimeScale = { compact: boolean; end: number; x: (time: number) => number; time: (place: number) => number }
 
@@ -110,8 +123,8 @@ const listens = ({ onRead, onLeave }: Pane, scale: TimeScale) => ({
   onPointerLeave: (event: PointerEvent) => { if (event.pointerType === 'mouse') onLeave() },
 })
 
-export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit' | 'marks' | 'gaps'>; lines: readonly (readonly TimedPoint[])[]; marks: readonly Mark[]; mark: Mark | null; /** Equal steps for equal percentages: a line that rose many times over is flat at its start on a plain scale. */ log: boolean; measure?: StudyMeasure; /** The first line keeps its shade beside others. */ shaded?: boolean; /** The time from which an average drawn here counts the first line: what is before it is faded. */ counted?: number | null; /** The dates, where no pane stands under this one. */ dated?: boolean }) {
-  const { width, from, to, reading, view, lines, marks, mark, measure, counted } = props, height = props.height - (props.dated ? AXIS : 0), values = lines.flatMap((line) => line.map((point) => point.value)), log = props.log && values.every((value) => value > 0), sized = log ? Math.log : (value: number) => value, top = view.marks?.length ? LANE : 6
+export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit' | 'gaps'>; lines: readonly (readonly TimedPoint[])[]; /** Something is marked: the pins have a lane of their own over the line, whether or not one is in what is drawn. */ happened?: boolean; marks: readonly Mark[]; mark: Mark | null; /** Equal steps for equal percentages: a line that rose many times over is flat at its start on a plain scale. */ log: boolean; measure?: StudyMeasure; /** The first line keeps its shade beside others. */ shaded?: boolean; /** The time from which an average drawn here counts the first line: what is before it is faded. */ counted?: number | null; /** The dates, where no pane stands under this one. */ dated?: boolean }) {
+  const { width, from, to, reading, view, lines, marks, mark, measure, counted } = props, height = props.height - (props.dated ? AXIS : 0), values = lines.flatMap((line) => line.map((point) => point.value)), log = props.log && values.every((value) => value > 0), sized = log ? Math.log : (value: number) => value, top = props.happened ? LANE : 6
   const shade = useId()
   const [size, setSize] = useState({ width: 160, height: 80 })
   const sizeRef = useCallback((element: HTMLDivElement | null) => {
@@ -124,7 +137,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
   /** A line whole, in as many pieces as its gaps leave. One value alone is a dot. */
   const drawn = (line: readonly TimedPoint[], index: number) => runsOf(line, gapsOf(view.gaps ?? NO_GAPS, view.series[index].key), recounts[index], view.series[index].draw === 'steps').map((run) => (run.length > 1 ? placed(run, index) : `${placed(run, index)}h0`)).join('')
   const last = lines[0][lines[0].length - 1], inked = counted ? lines[0].filter((point) => point.time >= counted) : lines[0]
-  const rows = reading && !reading.gap ? view.series.flatMap((item, line) => { const point = inForce(lines[line], reading.time, stepped(line), gapsOf(view.gaps ?? NO_GAPS, item.key), recounts[line]); return point ? [{ key: item.key, label: item.label, line, value: point.value, anew: recounts[line].some(({ time }) => time === reading.time) }] : [] }) : []
+  const rows = reading ? readLines({ view, lines, recounts }, reading) : []
   const beside = useMemo(() => (measure ? heldIn(measure, to) : []), [measure, to])
   const explains = reading && measure ? inForce(beside, reading.time, measure.draw === 'steps', measure.gaps, recountsOf(measure)) : null
   const at = reading && rows[0] ? { x: x(reading.time), y: y(rows[0].value) } : reading?.gap ? { x: x(reading.time), y: height / 2 } : null
@@ -155,7 +168,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
           {rows.map((row) => <p key={row.key} className={styles.row}><span><i data-line={LINE_LOOKS[row.line]} />{row.label}</span><strong>{written(row.value, view.unit)}</strong></p>)}
           {rows.map((row) => (row.anew ? <p key={`${row.key} anew`}>{recountedOf(view.series.length > 1 ? row.label : undefined)}</p> : null))}
           {reading.gap ? <p>{reading.gap.reason}</p> : null}
-          {explains && measure ? <p className={styles.row}><span><i data-line="under" />{measure.label}{explains.date.includes('Q') ? ` ${formatInstrumentDate(explains.date)}` : ''}</span><strong>{formatInstrumentValue(explains.value, measure.unit)}</strong></p> : null}
+          {explains && measure ? <p className={styles.row}><span><i data-line="under" />{measure.label}{itsOwn(explains.date, reading.date, measure.draw === 'steps')}</span><strong>{formatInstrumentValue(explains.value, measure.unit)}</strong></p> : null}
           {explains && measure && recountsOf(measure).some(({ time }) => time === explains.time) ? <p>{recountedOf(measure.label)}</p> : null}
           {mark ? <p className={styles.mark}>{mark.label}</p> : null}
         </div>

@@ -14,10 +14,13 @@ import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
+/** The rows of the table that was drawn last, which a page builds once it is opened. */
+let table = []
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/components/charts/ChartContainer': { default: ({ children }) => children({ width: 900, height: 320 }) },
+  '@/components/charts/ChartTable': { default: ({ rows }) => { table = rows(); return null } },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
   'next/dynamic': { default: () => () => null },
@@ -52,6 +55,24 @@ const PERCENT = { kind: 'percent', decimals: 1 }, year = (first, last, step = 1)
 const series = (key, breaks, points = year(2000, 2025)) => ({ key, label: key, points, ...(breaks ? { breaks } : {}) })
 const chart = (list, props = {}) => html(SeriesChart, { ariaLabel: 'Two lines', unit: PERCENT, series: list, ...props })
 const hero = (view) => html(Hero, { id: 'study', label: 'Rate', view: { unit: PERCENT, measures: [], ranges: [{ key: 'All', from: '2000', changes: [] }], ...view }, level: true })
+
+test('the line over columns stops at a new way of its own, and the columns do not', () => {
+  const Columns = load('components/charts/Columns.tsx').default, items = Array.from({ length: 10 }, (_, at) => ({ key: `${at}`, label: `${2010 + at}`, values: [30 + at], line: 10 + at }))
+  const draw = (change = {}, at = 6) => html(Columns, { ariaLabel: 'Stocks', unit: PERCENT, series: ['World'], items: items.map((item, place) => (place === at ? { ...item, ...change } : item)), lineLabel: 'World without one' })
+  const paths = (markup) => markup.match(/<path[^>]*class="Columns\.over"/g).length, bars = (markup) => [...markup.matchAll(/<rect x="([^"]*)"/g)].map(([, x]) => x).join()
+  const plain = draw(), own = draw({ lineApart: 'counted in another way' }), both = draw({ apart: 'counted in another way' })
+  assert.deepEqual([plain, own, both].map((one) => [paths(one), marks(one)]), [[1, 0], [2, 1], [2, 1]])
+  assert.deepEqual([bars(own) === bars(plain), bars(both) === bars(plain)], [true, false])
+  // The mark stands between the year before and its own, and the table says the same word as the reading.
+  const line = (markup) => Number(/<line x1="([^"]*)"[^>]*data-apart=""/.exec(markup)[1]), centre = (markup, at) => { const [, x, wide] = [...markup.matchAll(/<rect x="([^"]*)" width="([^"]*)"/g)][at]; return Number(x) + Number(wide) / 2 }
+  assert.ok(Math.abs(line(own) - (centre(own, 5) + centre(own, 6)) / 2) < 0.01)
+  draw({ lineApart: 'counted in another way' })
+  assert.deepEqual(table.slice(5, 7).map(({ cells }) => cells.at(-1)), ['15.0%', '16.0%, counted in another way'])
+  // The last year alone on its side is a dot, and no year without a figure joins the two sides.
+  assert.match(draw({ lineApart: 'counted in another way' }, 9), /aria-valuetext="2019: World 39\.0%, World without one, counted in another way 19\.0%"/)
+  assert.equal(draw({ lineApart: 'counted in another way' }, 9).match(/<circle[^>]*class="Columns\.alone"/g).length, 1)
+  assert.equal(paths(draw({ line: null, lineMissing: 'Not known', lineApart: 'counted in another way' })), 2)
+})
 
 test('two lines on one chart each stop at their own period, and neither is a gap', () => {
   const two = chart([series('Shops', ['2010']), series('Market', ['2018'])])

@@ -82,7 +82,7 @@ test('a change that can run from one contract to the next is not said in the ban
   await open(page, '/commodities/qa-gold')
   await expect(value(page)).toContainText('$')
   await expect(band(page)).not.toContainText(/since|%/)
-  await expect(chapter(page, 'returns').getByText(/No change since the day before: which contract that price was of is not known/)).toBeVisible()
+  await expect(chapter(page, 'returns').getByText(/No change since the day before, over 1 week or over 1 month: which contract that price was of is not known/)).toBeVisible()
   await expect(chapter(page, 'returns').getByText(/when the front contract changes month, and nobody earns that step/)).toBeVisible()
   await open(page, '/commodities/qa-corn?currency=ZZZ')
   await expect(value(page)).toContainText('¢')
@@ -102,20 +102,165 @@ test('the falls and the change by period are read before and after inflation, by
   await page.keyboard.press('Enter')
   await expect(deepest).toHaveAttribute('aria-pressed', 'true')
   await falls.getByRole('radio', { name: 'After inflation' }).click()
-  // Only the ends of these falls are known: they are listed, and nothing is drawn for them.
   await expect(falls.getByText(/after Qa inflation, Jan 1990 to Oct 2026/)).toBeVisible()
-  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true })).toBeVisible()
   await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
   await expect(periods.getByText(/nobody earns that step/)).toBeVisible()
   await periods.getByRole('radio', { name: 'After inflation' }).click()
   await expect(periods.getByText(/after Qa inflation, to Oct 2026/)).toBeVisible()
   await expect(periods.getByText(/nobody earns that step/)).toHaveCount(0)
   await expect(periods.getByText('1 week', { exact: true })).toHaveCount(0)
+  // One whose backend sends no line lists them.
+  await open(page, '/commodities/qa-corn')
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('radio', { name: 'After inflation' })).toHaveCount(0)
   await open(page, '/commodities/qa-cacao')
   await falls.getByRole('radio', { name: 'After inflation' }).click()
   await expect(falls.getByText('There is no current index of consumer prices to compare this price with.')).toBeVisible()
   await open(page, '/commodities/qa-gold')
   await expect(falls.locator('[data-being-built]')).toHaveCount(1)
+})
+
+test('a blank in the falls says all its months and why, and one line says it under the drawing', async ({ page }) => {
+  await open(page, '/commodities/qa-metal')
+  const falls = chapter(page, 'falls'), plot = falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true }), tall = async () => Math.round((await falls.boundingBox())!.height)
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByText('Blank: no price index or not in the five deepest falls', { exact: true })).toBeVisible()
+  await plot.scrollIntoViewIfNeeded()
+  /** The place of a month in the drawing, whose numbers stand at its right. */
+  const from = Date.UTC(1990, 0, 1), to = Date.UTC(2026, 9, 1), box = (await plot.locator('svg rect').last().boundingBox())!
+  const over = async (year: number, month: number) => { await page.mouse.move(box.x + ((Date.UTC(year, month - 1, 15) - from) / (to - from)) * box.width, box.y + box.height / 2) }
+  const reading = plot.locator('[data-chart-reading]')
+  // In its middle, beside a fall, and before the first one.
+  for (const [year, month, months] of [[1992, 9, 'Jun 1991 to Feb 1994'], [1991, 7, 'Jun 1991 to Feb 1994'], [1990, 3, 'Jan 1990 to Jun 1990']] as const) {
+    await over(year, month)
+    await expect(reading).toHaveText(`${months}Not in the five deepest falls`)
+    await expect(plot).toHaveAttribute('aria-valuetext', `${months}: Not in the five deepest falls`)
+  }
+  await over(2000, 6)
+  await expect(reading).toContainText('%')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^(May|Jun|Jul) 2000: \u2212/)
+  // The arrow keys stop once at each.
+  await plot.focus()
+  await page.keyboard.press('Home')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Jan 1990 to Jun 1990:/)
+  await page.keyboard.press('ArrowRight')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Jul 1990: 0/)
+  // The line takes its room from the drawing.
+  for (const width of [1440, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await overflow(page), `${width} wide`).toBeLessThanOrEqual(0)
+    const real = await tall()
+    await falls.getByText('Blank:', { exact: false }).evaluate((line) => { line.style.display = 'none' })
+    expect(await tall(), `${width} wide`).toBe(real)
+    await falls.getByText('Blank:', { exact: false }).evaluate((line) => { line.style.display = '' })
+  }
+})
+
+test('the readings under a price after inflation say that they are as traded and keep their place, and one that did not load moves nothing', async ({ page }) => {
+  const price = chapter(page, 'study'), aside = price.locator('[data-chapter-aside]')
+  for (const width of [1440, 768, 480, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, '/commodities/qa-oil')
+    const under = price.getByText(/^Below the last high, /), tall = async () => [Math.round((await under.boundingBox())!.height), Math.round((await aside.boundingBox())!.height)], before = await tall()
+    await price.getByRole('radio', { name: 'After inflation' }).click()
+    await expect(under).toHaveText('Below the last high, as traded, in US dollars a barrel')
+    await expect(aside.getByText('As traded', { exact: true })).toBeVisible()
+    expect(await tall(), `${width} wide`).toEqual(before)
+    await open(page, '/commodities/qa-halved')
+    const next = async () => (await chapter(page, 'returns').boundingBox())!.y + (await page.evaluate(() => window.scrollY)), stood = await next()
+    await price.getByRole('radio', { name: 'After inflation' }).click()
+    await expect(price).toContainText(/Price after inflation didn’t load/)
+    expect(await next(), `${width} wide`).toBeCloseTo(stood, 0)
+  }
+})
+
+for (const colorScheme of ['light', 'dark'] as const) test(`the price after inflation is a line beside the price as traded, and fits at every width, ${colorScheme}`, async ({ page }) => {
+  test.setTimeout(90_000)
+  const seen = troubles(page), price = chapter(page, 'study'), real = price.getByRole('radio', { name: 'After inflation' }), plot = price.getByRole('slider', { name: 'Price', exact: true })
+  await page.emulateMedia({ colorScheme })
+  // Letters a fiftieth of their size further apart, because they are wider on some machines.
+  await page.addInitScript(() => {
+    const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
+    add()
+  })
+  for (const [slug, says] of [['qa-oil', /since Jan 1990, average of the month, in Oct 2026 US\$ a barrel/], ['qa-recounted', /After inflation: counted in another way since Jan 2008\./], ['qa-halved', /Price after inflation didn’t load/]] as const) {
+    await open(page, `/commodities/${slug}`)
+    await price.getByRole('radio', { name: 'As traded' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(real).toBeChecked()
+    // The chart changes under the choice, which keeps the keyboard.
+    await expect(real).toBeFocused()
+    await expect(price).toContainText(says)
+    if (slug === 'qa-oil') {
+      await expect(price.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
+      await expect(price.getByRole('list', { name: 'Lines' })).toHaveText('After inflationAs traded')
+      await plot.focus()
+      await page.keyboard.press('End')
+      const [, one, other] = (await plot.getAttribute('aria-valuetext'))!.match(/^Oct 2026: After inflation \$([\d.]+), As traded \$([\d.]+)$/)!
+      // What is read beside it is of a day.
+      await expect(price).toContainText(/Below high (Sep|Oct) \d+, 2026/)
+      expect(one, 'they meet in the month whose money it is').toBe(other)
+      await price.getByRole('radio', { name: '5Y', exact: true }).click()
+      await expect(price).toContainText(/in 5 years, average of the month/)
+      await price.getByRole('radio', { name: 'All', exact: true }).click()
+    }
+    for (const width of [1440, 1024, 768, 480, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(150)
+      expect(await overflow(page), `${slug}, ${width} wide`).toBeLessThanOrEqual(0)
+      const [name, choice, figures] = await Promise.all([price.getByRole('heading', { name: 'Price', exact: true }), price.getByRole('radiogroup', { name: 'Prices' }), price.locator('[data-chapter-main]')].map(async (one) => (await one.boundingBox())!))
+      expect(choice.x, `${slug}, ${width} wide`).toBeGreaterThan(name.x + name.width)
+      expect(choice.x + choice.width, `${slug}, ${width} wide`).toBeLessThanOrEqual(width)
+      expect(choice.y + choice.height, `${slug}, ${width} wide`).toBeLessThanOrEqual(figures.y)
+    }
+  }
+  expect(seen.filter((one) => !/500/.test(one))).toEqual([])
+})
+
+for (const colorScheme of ['light', 'dark'] as const) test(`a week and a month are of the contract in front, and the days on which the line goes to another are marked, ${colorScheme}`, async ({ page }) => {
+  test.setTimeout(90_000)
+  const seen = troubles(page), price = chapter(page, 'study'), plot = price.getByRole('slider', { name: 'Price', exact: true }), range = (key: string) => price.getByRole('radio', { name: key, exact: true })
+  const periods = chapter(page, 'returns')
+  await page.emulateMedia({ colorScheme })
+  await open(page, '/commodities/qa-gas')
+  // Over five years there would be one mark beside the other.
+  await expect(range('5Y')).toBeChecked()
+  await expect(price.getByText(/Contract changes/)).toHaveCount(0)
+  await expect(periods.getByText(/^Changes over more than a month include the step in price .* and nobody earns that step\.$/)).toBeVisible()
+  await range('1W').click()
+  await expect(price).toContainText(/in 1 week, Feb 2027 contract, in US dollars a million Btu/)
+  await expect(price.getByText('Contract changes', { exact: true })).toBeVisible()
+  await range('1M').click()
+  await plot.focus()
+  await page.keyboard.press('End')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Dec 24, 2026: .*\. Contract changes: Feb 2027$/)
+  await range('1Y').click()
+  await expect(price.getByText('Contract changes, known since Jan 15, 2026')).toBeVisible()
+  await expect(price).toContainText(/in 1 year, front contract, in US dollars a million Btu/)
+  for (const width of [1440, 1024, 768, 480, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.waitForTimeout(150)
+    for (const key of ['1Y', '1W']) {
+      await range(key).click()
+      expect(await overflow(page), `${key}, ${width} wide`).toBeLessThanOrEqual(0)
+      await expect(price.getByText(/^Contract changes/)).toBeVisible()
+    }
+  }
+  await open(page, '/commodities/qa-gold')
+  await range('1W').click()
+  await expect(price).toContainText(/Dec 24, 2026, front contract, in US dollars a troy ounce\. No change over 1 week: which contract that price was of is not known/)
+  await expect(periods.getByText('Contract not known')).toHaveCount(2)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  // One whose backend measures every period on the line stays as it was.
+  await open(page, '/commodities/qa-oil')
+  await range('1W').click()
+  await expect(price).toContainText(/in 1 week, front contract, in US dollars a barrel/)
+  await expect(price.getByText(/Contract changes/)).toHaveCount(0)
+  await expect(periods.getByText(/^These changes include the step in price/)).toBeVisible()
+  expect(seen).toEqual([])
 })
 
 for (const width of [1440, 768, 360]) test(`the price by month that comes late holds back its own blocks only, and moves nothing, ${width} wide`, async ({ page }) => {
@@ -127,8 +272,11 @@ for (const width of [1440, 768, 360]) test(`the price by month that comes late h
   await expect(falls.locator('[aria-busy="true"]')).toHaveCount(1)
   const panel = periods.locator('[data-instrument-panel]').first(), height = async () => (await panel.boundingBox())!.height
   const before = await height(), top = await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY)
+  await expect(chapter(page, 'study').getByRole('radio', { name: 'After inflation' })).toHaveCount(0)
   await expect(falls.getByRole('list', { name: 'Deepest falls' })).toBeVisible({ timeout: 10_000 })
   await streamed(page)
+  // The choice of the first chapter comes with it, beside the chapter's name.
+  await expect(chapter(page, 'study').getByRole('radio', { name: 'After inflation' })).toBeVisible()
   expect(Math.abs(await height() - before)).toBeLessThan(2)
   expect(Math.abs(await falls.evaluate((block) => block.getBoundingClientRect().top + scrollY) - top)).toBeLessThan(2)
   // The companies stand under it, and move no more than it does.
@@ -144,19 +292,21 @@ for (const width of [1440, 390, 360]) test(`a price that comes late holds back n
     new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
   })
   const periods = chapter(page, 'returns'), positions = chapter(page, 'positions')
-  // Read from the top, and from the block whose place the price fills.
-  for (const id of [null, 'returns']) {
-    await page.goto('/commodities/qa-tardy', { waitUntil: 'commit' })
+  // Read from the top, and from the block whose place the price fills: that of a line, and that of one contract over a week and a month.
+  for (const [id, slug] of [[null, 'qa-tardy'], ['returns', 'qa-tardy'], ['returns', 'qa-tardy-gas']] as const) {
+    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
     await expect(positions.getByText(/Long gains when the price rises/).first()).toBeVisible()
     await expect(chapter(page, 'deliveries').getByText(/Paid on one day/)).toBeVisible()
     // They are read while the price is still on its way.
     await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toHaveCount(0)
     await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
     if (id) await periods.evaluate((block) => block.scrollIntoView())
+    const tall = (await periods.boundingBox())!.height
     await expect(page.locator('main').getByText('1 week', { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 15_000 })
     await streamed(page)
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), id ?? 'from the top').toBeLessThan(0.05)
+    if (slug === 'qa-tardy-gas') expect(Math.abs((await periods.boundingBox())!.height - tall)).toBeLessThan(2)
   }
 })
 

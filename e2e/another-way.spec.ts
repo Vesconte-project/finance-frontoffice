@@ -11,7 +11,7 @@ const PAGES: [path: string, marks: number, says: RegExp[]][] = [
   ['/economy/qa-anew-lands', 0, [/Counted in another way/]],
   ['/countries/qa-anew', 1, [/Counted in another way since 2019\./]],
   ['/currencies/qa-anew', 1, [/Counted in another way since May 2, 2024\./]],
-  ['/commodities/qa-anew/supply-demand', 3, [/Counted in another way since 2022\/23\./]],
+  ['/commodities/qa-anew/supply-demand', 4, [/Counted in another way since 2022\/23\. World without .+: counted in another way since 2018\/19\./]],
   ['/commodities/qa-anew/economy', 3, [/Counted in another way since Dec 2025\.|Contribution: counted in another way since Dec 2025\./, /counted in another way since Jan 2024\./, /counted in another way since May 2020\./]],
   ['/commodities/qa-anew-only/economy', 0, [/Counted in another way since Mar 2026/]],
 ]

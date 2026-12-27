@@ -117,7 +117,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
     ...item.values.flatMap((value, part) => (value === null && !item.missing ? [] : [{ key: String(part), label: names[part], ...markOf(part), value: value === null ? item.missing! : write(value) }])),
     ...(totalLabel && item.total !== undefined ? [{ key: 'total', label: totalLabel, look: totalled ? 'inkRing' as const : undefined, value: write(item.total) }] : []),
     ...(item.tick === undefined || !tickLabel ? [] : [{ key: 'tick', label: tickLabel, look: 'ink' as const, value: write(item.tick) }]),
-    ...(lineLabel && (typeof item.line === 'number' || item.lineMissing) ? [{ key: 'line', label: lineLabel, look: 'ink' as const, value: typeof item.line === 'number' ? write(item.line) : item.lineMissing! }] : []),
+    ...(lineLabel && (typeof item.line === 'number' || item.lineMissing) ? [{ key: 'line', label: [lineLabel, item.lineApart].filter(Boolean).join(', '), look: 'ink' as const, value: typeof item.line === 'number' ? write(item.line) : item.lineMissing! }] : []),
     ...(written === 'totals' && series.length > 1 ? [{ key: 'together', label: 'Together', value: write(item.values.reduce<number>((sum, value) => sum + (value ?? 0), 0)) }] : []),
   ]
   const last = all.length - 1
@@ -194,8 +194,9 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             }
             const lit = index === null || index < from ? null : index - from
             // The line stops at a period without its value, and before one that is not of the same thing.
-            const over = items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line), open: Boolean(item.open), apart: Boolean(item.apart) } : null))
+            const over = items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line), open: Boolean(item.open), apart: Boolean(item.apart || item.lineApart) } : null))
             const stretches = curveStretches(over).filter(({ points, across }) => points.length > 1 && !across)
+            const joined = new Set(stretches.flatMap(({ points }) => points.map(({ x }) => x)))
             const each = bar / series.length
             const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
             const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each - 2))
@@ -210,7 +211,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                     </g>
                   ))}
                   {lit === null ? null : <rect x={middle(lit) - slot / 2} y={box.top} width={slot} height={box.bottom - box.top} className={styles.lit} />}
-                  <RecountMarks at={items.flatMap((item, order) => (item.apart && order > 0 ? [middle(order) - slot] : []))} top={box.top} bottom={box.bottom} />
+                  <RecountMarks at={items.flatMap((item, order) => (order > 0 && item.apart ? [middle(order) - slot] : order > 0 && item.lineApart ? [middle(order) - slot / 2] : []))} top={box.top} bottom={box.bottom} />
                   {items.map((item, order) => {
                     const { spans, low, high } = stacks[from + order]
                     return (
@@ -231,7 +232,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   {totalled ? items.map((item, order) => (item.total === undefined ? null : <circle key={item.key} cx={middle(order)} cy={y(item.total)} r={bar > 16 ? 4.5 : 3} className={styles.total} />)) : null}
                   {stretches.map(({ points }) => <path key={points[0].x} d={pathOf(points)} className={styles.halo} />)}
                   {stretches.map(({ points, dashed }) => <path key={points[0].x} d={pathOf(points)} className={styles.over} data-dashed={dashed ? 'true' : undefined} />)}
-                  {over.map((point, order) => (point && (point.open || (!over[order - 1] && !over[order + 1])) ? <circle key={point.x} cx={point.x} cy={point.y} r="3" className={styles.alone} data-open={point.open ? 'true' : undefined} /> : null))}
+                  {over.map((point) => (point && (point.open || !joined.has(point.x)) ? <circle key={point.x} cx={point.x} cy={point.y} r="3" className={styles.alone} data-open={point.open ? 'true' : undefined} /> : null))}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {writes ? items.map((item, order) => (item.values.every((value) => value === null) ? null : <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>)) : null}
                   {writesEach ? items.flatMap((item, order) => item.values.map((value, part) => (value === null ? null : (
@@ -276,7 +277,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             titleOf(item),
             ...item.values.map((value, part) => (value === null ? <MissingValue key={part} variant="label" reason={item.missing ?? 'Not known'} /> : write(value))),
             ...([[totalLabel, item.total], [tickLabel, item.tick]] as const).flatMap(([label, value]) => (label ? [typeof value === 'number' ? write(value) : ''] : [])),
-            ...(lineLabel ? [typeof item.line === 'number' ? write(item.line) : item.lineMissing ? <MissingValue key="line" variant="label" reason={item.lineMissing} /> : ''] : []),
+            ...(lineLabel ? [typeof item.line === 'number' ? [write(item.line), item.lineApart].filter(Boolean).join(', ') : item.lineMissing ? <MissingValue key="line" variant="label" reason={item.lineMissing} /> : ''] : []),
             ...(eventLabel ? [item.event ?? ''] : []),
           ],
         }))}

@@ -8,7 +8,7 @@ import { ConsumerPricesBlock, InflationPartBlock } from '@/components/instrument
 import { SellersBlock } from '@/components/instruments/pages/companies'
 import { BalanceBlock, NetExportsBlock, ProducersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/pages/commodity-supply'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
-import { StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { PriceChapter } from '@/components/instruments/pages/commodity-price'
 import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { supplyOf } from '@/lib/instruments/commodity-supply-source'
@@ -93,7 +93,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const title = study?.lines.find(({ key }) => key === monthlyOf(study.lines, grade))?.title ?? null
       return {
         real: {
-          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" priced study={answer} range="5Y" money={money} waiting={waiting} /> },
+          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} range="5Y" money={money} waiting={waiting} /> },
           returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
           ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={title} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },

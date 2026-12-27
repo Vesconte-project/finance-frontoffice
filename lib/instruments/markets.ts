@@ -3,6 +3,7 @@ import type { Answer } from './answer'
 import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-time'
+import { listed } from './format'
 import type { IndicatorSources } from './indicator'
 import type { Links } from './links'
 import type { ReturnParts } from './return-parts'
@@ -19,8 +20,18 @@ export const DIVIDENDS: Readonly<Record<string, Dividends>> = { with_dividends: 
 /** What the price of a commodity is of. Nobody who holds a contract earns its change, so neither is ever a return. */
 export type PriceOf = 'front contract' | 'average of the month'
 export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null }
-/** Why the price of a commodity has no change since the day before: which contract it was of is not known, or that contract had no price then. */
+/** The periods a change is shown over, by the backend's name of each. */
+export const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
+/** Why the price of a commodity has no change since the day before, or over a week or a month: which contract it was of is not known, or that contract had no price then. */
 export type NoChange = 'contract_unknown' | 'no_price_before'
+/** Each reason in full, and in the place of the figure. */
+const NO_CHANGE: Readonly<Record<NoChange, { why: string; short: string }>> = {
+  contract_unknown: { why: 'which contract that price was of is not known', short: 'Contract not known' },
+  no_price_before: { why: 'this contract had no price that day', short: 'No price that day' },
+}
+export const noChangeShort = (why: NoChange) => NO_CHANGE[why].short
+/** "No change since the day before or over 1 week: which contract that price was of is not known". */
+export const noChangeWords = (over: readonly string[], why: NoChange) => `No change ${listed(over, 'or')}: ${NO_CHANGE[why].why}`
 
 export type MarketStudy = {
   name: string
@@ -42,6 +53,10 @@ export type MarketStudy = {
   noChange: NoChange | null
   /** The periods, by key, that start on the price of another contract than the one now in front. One of which it is not known is not here. */
   across: readonly string[]
+  /** Why a period, by key, has no change. One without a change and without a reason starts or ends on a price of zero or less. */
+  noChanges: Readonly<Record<string, NoChange>>
+  /** Up to a month a change is of the contract now in front, on its own prices. From an older backend every one is of the line. */
+  ofOne: boolean
   chapter: { view: StudyView; context?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
@@ -62,21 +77,27 @@ export type ByMonth = {
   to: InstrumentDate
   falls: Falls | null
   /** Null where no price index of its money is known. `to`: the last month both have. `without`: how many months in between have no index. */
-  real: { index: string; to: InstrumentDate | null; without: number; changes: readonly PeriodChange[]; falls: Falls | null } | null
+  real: {
+    index: string; to: InstrumentDate | null; without: number; changes: readonly PeriodChange[]; falls: Falls | null
+    /** The first months of another way of counting the index. */
+    breaks?: readonly InstrumentDate[]
+    /** The price of each month in the money of the last one, and the price as traded in the same months. Null from a backend that does not send it. */
+    line: { view: Omit<StudyView, 'measures'>; context: string } | null
+  } | null
   sources: IndicatorSources
 }
 export type PeriodChange = { key: string; /** Null from or to a price of zero or less, or for the reason in `missing`. */ value: number | null; missing?: string; /** "since Apr 12, 2001", where it does not start when the period does. */ late?: string }
 /** The change of a commodity's price over each period, of the line on the page. */
-export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across'> & {
+export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across' | 'noChanges' | 'ofOne'> & {
   front: boolean
   /** It has a price by month too. */
   monthly: boolean
   /** Null when the reader's money has no rate. */
   traded: { to: InstrumentDate; changes: readonly PeriodChange[] } | null
 }
-export function periodsOf({ title, noChange, across, basis, chapter, value, lines }: MarketStudy, grade?: string): Periods {
+export function periodsOf({ title, noChange, across, noChanges, ofOne, basis, chapter, value, lines }: MarketStudy, grade?: string): Periods {
   return {
-    title, noChange, across, front: basis === 'front contract', monthly: monthlyOf(lines, grade) !== null,
+    title, noChange, across, noChanges, ofOne, front: basis === 'front contract', monthly: monthlyOf(lines, grade) !== null,
     traded: chapter && value ? { to: value.date, changes: chapter.view.ranges.map(({ key, late, changes: [change] }) => ({ key, value: change?.value ?? null, ...(late ? { late } : {}) })) } : null,
   }
 }
