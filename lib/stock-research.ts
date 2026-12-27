@@ -1,10 +1,12 @@
 import 'server-only'
 
-import { currencyUnit, formatCompactMoney, priceLabel } from '@/lib/currency'
+import { currencyUnit, priceLabel } from '@/lib/currency'
 import { localizeSummary } from '@/lib/display-currency'
-import { dividendText, isYearsDividend } from '@/lib/dividend'
+import { writeDay, writeByUnit } from '@/lib/figure-unit'
 import {
+  figureIdentity,
   getTickerFundamentals,
+  isGiven,
   type TickerFinancialRow,
   type TickerFundamentals,
 } from '@/lib/finance'
@@ -64,18 +66,6 @@ function normalizeLabel(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 }
 
-/**
- * Identity for de-duplication, which `normalizeLabel` cannot be: it keeps the
- * separators as spaces, so `trailing_pe` became `trailing pe` and `Trailing
- * P/E` became `trailing p e`. The same metric arrived by two paths and never
- * collided, and the page printed it twice. Dropping separators entirely makes
- * both resolve to one key. Kept separate from `normalizeLabel` because the
- * theme matchers below are written with spaces in them.
- */
-function dedupeKey(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '')
-}
-
 // Acronyms arrive as snake_case keys that have been title-cased upstream, so
 // the page showed `Eps` and `Ebitda`. Repaired word-wise rather than by
 // rewriting whole labels, so a label the backend spells properly is untouched.
@@ -94,39 +84,27 @@ function repairLabel(value: string): string {
 /** A source that writes a dash for a missing figure: the figure is missing, not a value. */
 const DASH_ONLY = /^\s*[—–-]\s*$/
 
-function formatMetricValue(row: LatestFundamentalsRow): string | null {
-  const value = row.valueNumber
-  if (value === null || !Number.isFinite(value)) return row.valueDisplay?.trim() || null
-  return isYearsDividend(row.metric || row.metricLabel) ? dividendText(value, (paid) => writeMetric(row, paid)) : writeMetric(row, value)
-}
-
-function writeMetric(row: LatestFundamentalsRow, value: number): string {
-  const label = normalizeLabel(`${row.metric} ${row.metricLabel}`)
-  if (/(yield|margin|growth|return on|\broe\b|\broa\b|payout|percent|pct)/.test(label)) {
-    const scaled = row.unit === 'fraction' ? value * 100 : Math.abs(value) <= 1.5 ? value * 100 : value
-    return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(scaled)}%`
-  }
-  if (/(market cap|revenue|sales|ebitda|cash|debt|asset|liabilit|equity|income|cash flow|free cash flow|enterprise value|profit)/.test(label)) {
-    return formatCompactMoney(value, row.currency)
-  }
-  // `display` last, not first: the backend sends full precision in it, so a
-  // trailing P/E rendered as 37.681973 on a page of two-decimal figures.
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
-}
-
-/** One metric for each row, also for a row without a figure: nothing else then speaks for that metric. */
-function latestMetrics(rows: LatestFundamentalsRow[]): ResearchMetric[] {
+/**
+ * One metric for each row, also for a row without a figure: nothing else then speaks for that metric. A
+ * number without a unit is not known to be anything, so its row says nothing and a field with a name can.
+ * The only text here that a reader can use is a day.
+ */
+function latestMetrics(rows: LatestFundamentalsRow[], priceCurrency: string | null): ResearchMetric[] {
   const seen = new Set<string>()
   return rows.flatMap((row) => {
-    const key = normalizeLabel(row.metric || row.metricLabel)
-    const identity = dedupeKey(row.metric || row.metricLabel)
+    const name = row.metric || row.metricLabel
+    const key = normalizeLabel(name)
+    const identity = figureIdentity(name)
     if (!key || seen.has(identity)) return []
+    const number = row.emptyReason || row.valueNumber === null || !Number.isFinite(row.valueNumber) ? null : row.valueNumber
+    const value = number === null ? writeDay(row.emptyReason ? null : row.valueDisplay)
+      : writeByUnit(name, number, row.unit, { amount: row.currency ?? null, price: priceCurrency })
+    if (number !== null && value === null) return []
     seen.add(identity)
-    const value = row.emptyReason ? null : formatMetricValue(row)
     return [{
       key,
       label: repairLabel(row.metricLabel || row.metric),
-      value: value && !DASH_ONLY.test(value) ? value : null,
+      value,
       reason: currentEmptyReasonText(row.emptyReason),
       period: row.periodEnd,
       unit: row.unit,
@@ -135,13 +113,12 @@ function latestMetrics(rows: LatestFundamentalsRow[]): ResearchMetric[] {
 }
 
 function appendFormattedRows(metrics: ResearchMetric[], rows: TickerFinancialRow[]): ResearchMetric[] {
-  const seen = new Set(metrics.map((row) => dedupeKey(row.key)))
+  const seen = new Set(metrics.map((row) => figureIdentity(row.key)))
   const next = [...metrics]
   for (const row of rows) {
     const key = normalizeLabel(row.label)
-    const identity = dedupeKey(row.label)
-    if (!key || seen.has(identity) || !row.value || DASH_ONLY.test(row.value)) continue
-    seen.add(identity)
+    if (!key || isGiven(row, seen) || !row.value || DASH_ONLY.test(row.value)) continue
+    seen.add(figureIdentity(row.label))
     next.push({ key, label: repairLabel(row.label), value: row.value, reason: null, period: null, unit: null })
   }
   return next
@@ -151,15 +128,14 @@ function buildThemes(
   kind: ResearchAssetKind,
   latestRows: LatestFundamentalsRow[],
   fundamentals: TickerFundamentals,
+  priceCurrency: string | null,
 ): ResearchTheme[] {
-  let metrics = latestMetrics(latestRows)
+  let metrics = latestMetrics(latestRows, priceCurrency)
   metrics = appendFormattedRows(metrics, fundamentals.snapshot)
   metrics = appendFormattedRows(metrics, fundamentals.portfolio)
   metrics = appendFormattedRows(metrics, fundamentals.distributions)
   metrics = appendFormattedRows(metrics, fundamentals.risk)
-  if (fundamentals.dividendYield) metrics = appendFormattedRows(metrics, [{ label: 'Dividend yield', value: fundamentals.dividendYield }])
-  if (fundamentals.dividendRate) metrics = appendFormattedRows(metrics, [{ label: 'Dividend rate', value: fundamentals.dividendRate }])
-  if (fundamentals.payoutRatio) metrics = appendFormattedRows(metrics, [{ label: 'Payout ratio', value: fundamentals.payoutRatio }])
+  metrics = appendFormattedRows(metrics, fundamentals.named)
   if (fundamentals.exDividendDate) metrics = appendFormattedRows(metrics, [{ label: 'Ex-dividend date', value: fundamentals.exDividendDate }])
 
   metrics = metrics.filter((metric) => {
@@ -268,7 +244,7 @@ export async function getStockResearchData(tickerRaw: string, displayCurrency: s
     description: fundamentals.about,
     profileFacts,
     identifiers,
-    themes: buildThemes(kind, summary.latestFundamentals, fundamentals),
+    themes: buildThemes(kind, summary.latestFundamentals, fundamentals, currencies.listingCurrency),
     coverageLabel:
       summary.coverage.hasFundamentals && hasProfileEvidence && Boolean(fundamentals.about)
         ? 'Available'

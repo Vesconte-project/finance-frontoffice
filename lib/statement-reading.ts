@@ -346,9 +346,8 @@ export function dividendHistory(
 
 /**
  * A latest-fundamentals figure from the ticker summary, the same source the
- * Overview reads, so a fact has one value across the tabs. Ratios arrive as
- * fractions or as percentages; the Overview's convention (≤ 1.5 is a fraction)
- * is kept so both pages print the same number.
+ * Overview reads, so a fact has one value across the tabs: a percentage, from the
+ * unit of the row. A row without a unit has no known percentage.
  */
 export function summaryPercent(
   rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null }>,
@@ -357,7 +356,7 @@ export function summaryPercent(
   const row = rows.find((candidate) => pattern.test(candidate.metricLabel || candidate.metric.replace(/_/g, ' ')))
   const value = row?.valueNumber
   if (value === null || value === undefined || !Number.isFinite(value)) return null
-  return row?.unit === 'fraction' ? value * 100 : Math.abs(value) <= 1.5 ? value * 100 : value
+  return row?.unit === 'fraction' ? value * 100 : row?.unit === 'percent' ? value : null
 }
 
 type SummaryRowLike = { metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null; emptyReason?: string | null }
@@ -380,12 +379,12 @@ export function summaryFigure(rows: ReadonlyArray<SummaryRowLike>, pattern: RegE
 }
 
 export function summaryAmount(
-  rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null }>,
+  rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null }>,
   pattern: RegExp,
 ): number | null {
   const row = rows.find((candidate) => pattern.test(candidate.metricLabel || candidate.metric.replace(/_/g, ' ')))
   const value = row?.valueNumber
-  return value === null || value === undefined || !Number.isFinite(value) ? null : value
+  return row?.unit !== 'amount' || value === null || value === undefined || !Number.isFinite(value) ? null : value
 }
 
 /**

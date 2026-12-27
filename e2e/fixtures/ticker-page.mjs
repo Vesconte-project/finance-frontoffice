@@ -50,6 +50,8 @@ const FIXTURE_TICKERS = {
   },
   // A fund on the company pages' own route, by the registry's type.
   QAFUND: { name: 'Qa World Shares', price: 128.4, change: -0.62, changePercent: -0.48, marketCapText: '14200000000', assetType: 'etf' },
+  // A fund that pays more than it earns, with every dividend figure of its source.
+  QAYIELD: { name: 'Qa High Income Fund', price: 8.67, change: 0.04, changePercent: 0.46, marketCapText: '1300000000', assetType: 'etf' },
   // A won-listed company for the display-currency checks (lib/display-currency.ts).
   QAK: {
     name: 'Qa Korea Electronics Co., Ltd.',
@@ -946,6 +948,12 @@ export function tickerCorporateActionsFixture(ticker) {
   }
 }
 
+/** The unit that finance-feature-store gives each of these figures. A figure that is not here has none, and no page writes it. */
+const FIGURE_UNITS = {
+  operating_margin: 'fraction', net_margin: 'fraction', dividend_yield: 'fraction', payout_ratio: 'fraction',
+  market_cap: 'amount', net_cash: 'amount', dividend_rate: 'amount', trailing_annual_dividend_rate: 'amount',
+}
+
 /** Latest fundamentals for the summary: the figures the Overview and Fundamentals share. */
 export function tickerLatestFundamentalsFixture(ticker) {
   const rows = {
@@ -955,6 +963,8 @@ export function tickerLatestFundamentalsFixture(ticker) {
     QAP: [['operating_margin', 'Operating Margin', 0.214], ['net_cash', 'Net Cash', 2e9]],
     // It paid nothing in the last year, and its source gives no payout ratio now.
     QAFUND: [['dividend_rate', 'Dividend Rate', 0], ['dividend_yield', 'Dividend Yield', 0], ['payout_ratio', 'Payout Ratio', null, 'not_in_reply']],
+    QAYIELD: [['dividend_rate', 'Dividend Rate', 1.04], ['dividend_yield', 'Dividend Yield', 0.12], ['payout_ratio', 'Payout Ratio', 2.5],
+      ['trailing_annual_dividend_yield', 'Trailing Annual Dividend Yield', 0.12], ['trailing_annual_dividend_rate', 'Trailing Annual Dividend Rate', 1.04]],
   }[ticker] ?? []
   // The quote's market cap is this row's value. A price in pence has its company worth pounds.
   const marketCap = ['market_cap', 'Market Cap', Number(FIXTURE_TICKERS[ticker].marketCapText)]
@@ -965,7 +975,7 @@ export function tickerLatestFundamentalsFixture(ticker) {
     metricLabel,
     valueNumber,
     valueDisplay: null,
-    unit: null,
+    unit: FIGURE_UNITS[metric] ?? null,
     currency: currencies?.[metric] ?? fixtureCurrency(ticker),
     periodEnd: metric === 'net_cash' ? '2026-06-30' : '2025-09-30',
     asOf: metric === 'net_cash' ? '2026-09-30' : '2025-11-01',

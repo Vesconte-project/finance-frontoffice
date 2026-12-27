@@ -99,15 +99,20 @@ test('dividends are reported payments by ex-date over ten years, never mixing ad
 
 test('summary figures are read as the Overview reads them', () => {
   const rows = [
-    { metric: 'operating_margin', metricLabel: 'Operating Margin', valueNumber: 0.3123 },
-    { metric: 'net_margin', metricLabel: 'Net Margin', valueNumber: 24.1 },
-    { metric: 'net_cash', metricLabel: 'Net Cash', valueNumber: -1.5e9 },
-    { metric: 'gross_margin', metricLabel: 'Gross Margin', valueNumber: null },
+    { metric: 'operating_margin', metricLabel: 'Operating Margin', valueNumber: 0.3123, unit: 'fraction' },
+    { metric: 'net_margin', metricLabel: 'Net Margin', valueNumber: 24.1, unit: 'percent' },
+    { metric: 'net_cash', metricLabel: 'Net Cash', valueNumber: -1.5e9, unit: 'amount' },
+    { metric: 'gross_margin', metricLabel: 'Gross Margin', valueNumber: null, unit: 'fraction' },
+    { metric: 'ebitda_margin', metricLabel: 'EBITDA Margin', valueNumber: 0.4, unit: null },
+    { metric: 'total_debt', metricLabel: 'Total Debt', valueNumber: 9e9, unit: null },
   ]
   assert.ok(Math.abs((summaryPercent(rows, /operating\s+margin/i) ?? 0) - 31.23) < 1e-9)
   assert.equal(summaryPercent(rows, /net\s+(profit\s+)?margin/i), 24.1)
   assert.equal(summaryPercent(rows, /gross\s+margin/i), null)
+  // Without a unit, 0.4 can be 0.4% or 40%: it is neither.
+  assert.equal(summaryPercent(rows, /ebitda\s+margin/i), null)
   assert.equal(summaryAmount(rows, /^net\s+cash\b/i), -1.5e9)
+  assert.equal(summaryAmount(rows, /^total\s+debt\b/i), null)
   assert.equal(summaryAmount(rows, /free cash flow/i), null)
 })
 
@@ -157,6 +162,7 @@ test('an explicitly null latest annual revision cannot revive an older value', (
 test('explicit fraction units handle unusually high and very small margins', () => {
   assert.equal(summaryPercent([{metric:'operating_margin',metricLabel:'Operating Margin',valueNumber:2,unit:'fraction'}],/operating/i),200)
   assert.equal(summaryPercent([{metric:'operating_margin',metricLabel:'Operating Margin',valueNumber:.008,unit:'fraction'}],/operating/i),.8)
+  assert.equal(summaryPercent([{metric:'operating_margin',metricLabel:'Operating Margin',valueNumber:.8,unit:'percent'}],/operating/i),.8)
 })
 
 
@@ -300,7 +306,7 @@ test('a headline figure shows its value, or "not available now" with the reason 
   // No row at all: the figure is built, so still "not available now".
   assert.deepEqual(summaryFigure([], /^net\s+cash\b/i, 'amount'), { state: 'unavailable', reason: null })
   // Zero is a value.
-  assert.deepEqual(summaryFigure([summary('net_cash', 0, { unit: null })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: 0 })
+  assert.deepEqual(summaryFigure([summary('net_cash', 0, { unit: 'amount' })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: 0 })
   // Net debt is a value: a negative net cash is shown, never "not available".
-  assert.deepEqual(summaryFigure([summary('net_cash', -12.5e9, { unit: null })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: -12.5e9 })
+  assert.deepEqual(summaryFigure([summary('net_cash', -12.5e9, { unit: 'amount' })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: -12.5e9 })
 })
