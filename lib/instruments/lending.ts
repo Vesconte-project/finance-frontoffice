@@ -36,7 +36,7 @@ const MORE: Readonly<Record<Balance, string>> = { tightened: 'More banks tighten
 /** Who borrows, by the answer's own word. */
 export const FIRMS: Readonly<Record<string, string>> = { 'large-and-middle-market-firms': 'Large and mid-size firms', 'small-firms': 'Small firms' }
 
-export const balanceWords = ({ balance, since }: Borrowers) => `${MORE[balance]}${since ? ` since ${formatInstrumentDate(since)}` : ''}`
+export const balanceWords = ({ balance, since }: Borrowers) => `${MORE[balance]}${since ? `, every quarter since ${formatInstrumentDate(since)}` : ''}`
 /** The bands behind the lines, of the first of them: two sets of bands would hide each other. */
 export const stretchesOf = ([{ label, stretches }]: readonly Borrowers[]): SeriesSpan[] => stretches.map((stretch) => ({ ...stretch, label: `${MORE.tightened}: ${label.toLowerCase()}` }))
 /** One name for the usual ranges, which can go back as far as each other or not. Null without any. */

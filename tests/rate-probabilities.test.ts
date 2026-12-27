@@ -41,10 +41,10 @@ test('the highest range is first, each with its chance as it came and nothing ad
 
 test('the largest chance is said with its range and its time, and equal ones are all named', () => {
   const all = chances()
-  assert.deepEqual(chanceWords(at(all, 'End of 2026')), { chance: '61%', of: 'chance of 1.26% to 1.50% at the end of 2026' })
-  assert.deepEqual(chanceWords(at(all, 'Oct 28, 2026')), { chance: '72%', of: 'chance of 1.01% to 1.25%, asked before the meeting of Oct 28, 2026' })
-  assert.deepEqual(chanceWords(at(all, 'Longer run')), { chance: '22%', of: 'chance of 0.51% to 0.75% in the longer run' })
-  assert.deepEqual(chanceWords(chances(`${ID}-first`).targets[0]), { chance: '32%', of: 'chance each of −0.24% to 0.00% and −0.49% to −0.25% at the end of 2027' })
+  assert.deepEqual(chanceWords(at(all, 'End of 2026')), { chance: '61%', of: 'chance of a policy rate of 1.26% to 1.50% at the end of 2026' })
+  assert.deepEqual(chanceWords(at(all, 'Oct 28, 2026')), { chance: '72%', of: 'chance of a policy rate of 1.01% to 1.25%, asked before the meeting of Oct 28, 2026' })
+  assert.deepEqual(chanceWords(at(all, 'Longer run')), { chance: '22%', of: 'chance of a policy rate of 0.51% to 0.75% in the longer run' })
+  assert.deepEqual(chanceWords(chances(`${ID}-first`).targets[0]), { chance: '32%', of: 'chance each of a policy rate of −0.24% to 0.00% and −0.49% to −0.25% at the end of 2027' })
   assert.match(chanceWords(chances(`${ID}-many`).targets[0])!.of, / after the meeting of Feb 17, 2027$/)
   assert.equal(chanceWords({ ...at(all, 'Longer run'), rows: at(all, 'Longer run').rows.map((row) => ({ ...row, chance: 0 })) }), null, 'no range is the likeliest when none has a chance')
 })

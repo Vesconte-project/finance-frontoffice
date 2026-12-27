@@ -39,7 +39,7 @@ const STANDINS = {
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
-  '@/lib/instruments/lending-source': { lendingStandards: (id) => { const came = instrumentLendingFixture(`/v1/instruments/${id}/study`, new URLSearchParams('line=lending_standards')); return lending ?? ready(came?.status === 200 ? load('lib/instruments/lending-reader.ts').readLending(structuredClone(came.body), id) : null) } },
+  '@/lib/instruments/lending-source': { lendingStandards: (id) => { const came = instrumentLendingFixture(`/v1/instruments/${id}/study`, new URLSearchParams('line=lending_standards')); return onward((lending ?? ready(came?.status === 200 ? load('lib/instruments/lending-reader.ts').readLending(structuredClone(came.body), id) : null)).settled) } },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -675,13 +675,22 @@ const door = (html) => html.slice(html.indexOf('data-research-chapter="door"'))
 
 test('what banks said of loans to companies: two lines with zero named, which side is harder, the bands of one of them and the newest beside its usual range', async () => {
   const { html } = await draw('credit', 'qa-lending', { tab: 'refinancing' }), text = textOf(door(html)), { standards } = sent('credit:qa-lending/study', 'line=lending_standards')
-  assert.deepEqual(waiting(html), ['-', 'Old and new rates', 'Added interest by company', 'New bonds'].map((title) => (title === '-' ? 'Debt maturities' : title)))
+  assert.deepEqual(waiting(html), ['Debt maturities', 'Old and new rates', 'Added interest by company', 'New bonds'])
+  // Across the page, over the block that waits.
+  assert.match(door(html), /data-place="column"/)
+  assert.ok(door(html).indexOf('Loans harder to get') < door(html).indexOf('New bonds'))
   assert.match(text, /Bank lending standards Share of banks that tightened, less the share that eased/)
   assert.match(text, /More banks tightened: large and mid-size firms Large and mid-size firms Small firms As many banks tightened as eased ↑ Loans harder to get .*↓ Loans easier to get/)
   assert.match(door(html), /aria-valuetext="Q4 2026: Large and mid-size firms 1\.7%, Small firms 5\.1%"/)
-  assert.match(text, /Newest quarter Usual range, 20 years Large and mid-size firms Q4 2026: More banks tightened .*\+1\.7% Small firms Q4 2026: More banks tightened since Q4 2025 .*\+5\.1%/)
+  assert.match(text, /Newest quarter Usual range, 20 years Large and mid-size firms Q4 2026: More banks tightened .*\+1\.7% Small firms Q4 2026: More banks tightened, every quarter since Q4 2025 .*\+5\.1%/)
   assert.equal([...door(html).matchAll(/class="SeriesChart\.span"/g)].length, standards[0].tightened.length)
-  assert.equal([...door(html).matchAll(/class="DotRows\.span"/g)].length, 2)
+  // Each size has its own usual range: both are on one scale, so as wide as each other as their figures are.
+  const spans = [...door(html).matchAll(/class="DotRows\.span" style="left:([\d.]+)%;width:([\d.]+)%"/g)].map(([, left, width]) => [Number(left), Number(width)]), usual = standards.map(({ place }) => place.usual)
+  assert.equal(spans.length, 2)
+  assert.notDeepEqual(usual[0], usual[1])
+  const scale = spans[0][1] / (usual[0].high - usual[0].low)
+  assert.ok(Math.abs(spans[1][1] - scale * (usual[1].high - usual[1].low)) < 0.05, `${spans}`)
+  assert.ok(Math.abs(spans[1][0] - spans[0][0] - scale * (usual[1].low - usual[0].low)) < 0.05, `${spans}`)
   assert.equal(text.split('Source: Board of Qa, survey of lending officers.').length - 1, 1)
   assert.doesNotMatch(text, /no change|months|1\.7% of banks/i)
 })

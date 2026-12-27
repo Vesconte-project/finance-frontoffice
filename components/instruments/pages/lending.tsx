@@ -1,10 +1,8 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import DotRows from '@/components/charts/DotRows'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Answered from '@/components/instruments/Answered'
-import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -36,20 +34,6 @@ function Standards({ sizes, ranges }: Lending) {
   )
 }
 
-/** The place under it, or beside it, is the end of the tab: figures that come late grow down from the top of it. */
-export function LendingBlock({ lending, here, waiting, ...at }: {
-  name: string
-  /** The address the reader is at. */
-  page: string
-  lending: Promise<Answer<Lending | null>>
-  /** The same, when it was here as the page was laid out. */
-  here: Answer<Lending | null> | null
-  /** The place that waits, where there are no figures. */
-  waiting: ReactNode
-}) {
-  return (
-    <Answered answer={here ?? lending} ticker={at.name} {...at} name={TITLE} limit="instrument" around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
-      {(came) => (came ? <Standards {...came} /> : waiting)}
-    </Answered>
-  )
+export function LendingBlock({ lending, name, page }: { name: string; /** The address the reader is at. */ page: string; lending: Answer<Lending | null> }) {
+  return <Answered answer={lending} ticker={name} page={page} name={TITLE} limit="instrument">{(came) => (came ? <Standards {...came} /> : null)}</Answered>
 }

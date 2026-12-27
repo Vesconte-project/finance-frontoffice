@@ -5,7 +5,7 @@ import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
 import { MonthsBlock } from '@/components/instruments/pages/credit-tabs'
 import { LendingBlock } from '@/components/instruments/pages/lending'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
-import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { bondFunds } from '@/lib/instruments/bond-funds-source'
 import { inHand } from '@/lib/instruments/events-source'
 import { lendingStandards } from '@/lib/instruments/lending-source'
@@ -13,6 +13,9 @@ import { findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-sou
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 
 /** What companies pay to borrow over the government, by month. There is one such market, so the place of the related ones waits. */
+/** What banks said of their loans stands across the page, over the new bonds that still wait. Without it the two places share a row. */
+const ACROSS: BuiltTab = { ...BEING_BUILT.credit.refinancing, chapters: BEING_BUILT.credit.refinancing.chapters.map((chapter) => ('id' in chapter && chapter.id === 'door' ? { ...chapter, place: 'column', panels: chapter.panels.toReversed() } : chapter)) }
+
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findMarket('credit', slug)
   if (!found) return findBeingBuilt('credit', slug)
@@ -29,9 +32,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }),
     others: {
       refinancing: async ({ name, id, page }): Promise<DrawnTab> => {
-        const lending = lendingStandards(id), here = await inHand(lending)
-        if (here?.state === 'ready' && !here.data) return { real: {}, foot: null }
-        return { real: { door: { blocks: { 'Bank lending standards': (waiting) => <LendingBlock name={name} page={page} lending={lending} here={here} waiting={waiting} /> } } }, foot: <SourceLines answers={[lending]} /> }
+        // The one block with figures decides how the tab is laid out: the tab comes whole when its answer is here.
+        const asked = lendingStandards(id), lending = await asked
+        if (lending.state === 'ready' && !lending.data) return { real: {}, foot: null }
+        return { tab: ACROSS, real: { door: { blocks: { 'Bank lending standards': () => <LendingBlock name={name} page={page} lending={lending} /> } } }, foot: <SourceLines answers={[asked]} /> }
       },
       companies: async ({ name, id, page }) => {
         const funds = bondFunds('credit', id), here = await inHand(funds)

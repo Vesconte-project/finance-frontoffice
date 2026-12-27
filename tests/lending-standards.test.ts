@@ -25,12 +25,15 @@ test('two sizes of borrower, by quarter since 1990, each with its newest figure 
   for (const { points } of sizes) assert.deepEqual([points.length, points[0].date, points.at(-1)!.date], [147, '1990-Q2', '2026-Q4'])
   assert.deepEqual(ranges.map(({ key, from }) => [key, from]), [['1Y', '2025-Q4'], ['5Y', '2021-Q4'], ['10Y', '2016-Q4'], ['All', '1990-Q2']])
   assert.equal(usualOf(sizes), 'Usual range, 20 years')
+  // Half a year is three quarters, which is no line to choose. All of them stays, however short.
+  assert.ok(sent().ranges.some(({ key }: Json) => key === '6M'))
+  assert.deepEqual(lending(ID, (body) => { body.ranges = body.ranges.map((range: Json) => ({ ...range, from: '2026-04-01' })) }).ranges.map(({ key }) => key), ['All'])
 })
 
 test('more banks tightened, eased, or as many did each: never no change, and never a share of the banks', () => {
   const { sizes: [large, small] } = lending()
   assert.equal(balanceWords(large), 'More banks tightened')
-  assert.equal(balanceWords(small), 'More banks tightened since Q4 2025')
+  assert.equal(balanceWords(small), 'More banks tightened, every quarter since Q4 2025')
   const [one] = lending(`${ID}-one`).sizes
   assert.equal(balanceWords(one), 'As many banks tightened as eased')
   assert.equal(balanceWords({ ...large, balance: 'eased', since: null }), 'More banks eased')

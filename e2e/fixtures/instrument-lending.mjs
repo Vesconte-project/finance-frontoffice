@@ -38,7 +38,7 @@ function standard(borrowers, points) {
 }
 function lending(id, name, lines) {
   const first = lines[0].points, end = first.at(-1)
-  const ranges = [['1Y', 4], ['5Y', 20], ['10Y', 40], ['All', Infinity]].flatMap(([key, back]) => (back !== Infinity && first.length <= back ? [] : [{ key, from: first[Math.max(0, first.length - 1 - back)].date, changes: [] }]))
+  const ranges = [['6M', 2], ['1Y', 4], ['5Y', 20], ['10Y', 40], ['All', Infinity]].flatMap(([key, back]) => (back !== Infinity && first.length <= back ? [] : [{ key, from: first[Math.max(0, first.length - 1 - back)].date, changes: [] }]))
   return {
     instrument: { id, kind: 'credit', name }, value: { value: end.value, unit: PERCENT, date: end.date, says: 'lending_standards' }, missing: null, change: null, unit: PERCENT, title: `Qa net percentage, ${lines[0].borrowers}`,
     series: lines.map(({ points, holes = [] }, index) => ({ key: index ? SMALL : id, name: index ? null : name, points, holes })), ranges, measures: [], pending: [], every: 'quarter',

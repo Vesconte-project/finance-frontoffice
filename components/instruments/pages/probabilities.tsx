@@ -28,7 +28,7 @@ function Likely({ came }: { came: Chances }) {
         key={shown.key} even bothEnds opens={rows.length} ariaLabel={`Chance of each range of the rate, ${choiceOf(shown)}`} unit={CHANCE} selected={held?.key} beforeLabel={moved ? `Survey of ${before.edition}` : undefined}
         rows={rows.map((row) => ({
           key: row.key, name: row.name, value: row.chance, ...(row.before === null ? {} : { before: row.before }),
-          basis: [...(rate && row === held ? [rateWords(rate)] : []), ...(before && row.before !== null && row.before !== row.chance ? [beforeWords(row.before, before.edition)] : [])].join(' · ') || undefined,
+          basis: [...(rate && row === held ? [rateWords(rate)] : []), ...(before && row.before !== null ? [beforeWords(row.before, before.edition)] : [])].join(' · ') || undefined,
         }))}
       />
     </InstrumentPanel>

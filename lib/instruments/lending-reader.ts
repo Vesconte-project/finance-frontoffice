@@ -6,6 +6,8 @@ import type { InstrumentDate } from './view'
 /** The one file that knows how the backend speaks of the standards of bank loans to companies (`/study?line=lending_standards`). */
 
 const LINE = 'lending_standards', QUARTER = 'quarter'
+/** A range of fewer quarters than a year and the one before it draws no line worth choosing. The whole of it always stays. */
+const WHOLE = 'All', FEWEST = 5
 const FIGURES = { [LINE]: 'Bank lending standards' }
 const quarter = (value: unknown, where: string): InstrumentDate => periodOf(day(value, where), QUARTER, where)
 const SIDE: Readonly<Record<Balance, (value: number) => boolean>> = { tightened: (value) => value > 0, eased: (value) => value < 0, as_many: (value) => value === 0 }
@@ -38,5 +40,5 @@ export function readLending(payload: unknown, id: string): Lending | null {
   })
   const ranges = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), from: quarter(range.from, `${where}.from`), changes: [] } })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
-  return sizes.length ? { sizes, ranges, sources: sourcesIn(raw.sources, FIGURES) } : null
+  return sizes.length ? { sizes, ranges: ranges.filter(({ key, from }) => key === WHOLE || sizes[0].points.filter(({ date }) => date >= from).length >= FEWEST), sources: sourcesIn(raw.sources, FIGURES) } : null
 }

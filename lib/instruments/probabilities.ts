@@ -67,7 +67,7 @@ function whenOf({ every, period, ended }: Target): string {
 export function chanceWords(target: Target): { chance: string; of: string } | null {
   const most = Math.max(...target.rows.map(({ chance }) => chance)), names = target.rows.flatMap(({ name, chance }) => (chance === most ? [name] : []))
   if (most <= 0) return null
-  return { chance: formatInstrumentValue(most, CHANCE), of: `chance${names.length > 1 ? ' each' : ''} of ${listed(names)}${whenOf(target)}` }
+  return { chance: formatInstrumentValue(most, CHANCE), of: `chance${names.length > 1 ? ' each' : ''} of a policy rate of ${listed(names)}${whenOf(target)}` }
 }
 export const overWords = ({ ended, every, period }: Target) => (!ended || period === null ? null : every === 'year' ? `${period} has ended.` : `The meeting of ${formatInstrumentDate(period)} is over.`)
 /** Said beside a target that a newer survey asked about, and beside every one when that is of a target with nothing to show. */
