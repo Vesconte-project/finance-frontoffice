@@ -132,6 +132,8 @@ export const shine = (p: number) => mix(1.2, 0.6, hold((p + 1) / 2))
 const begins = (wide: number) => mix(0.33, 0.36, soft((wide - 430) / 350)) * wide
 /** How many skeins it is made of, how far each goes from one of its turns to the next, and how many turn the same way round. */
 const SKEINS = 27
+/** Where the full body begins before anything has set out, as a part of the way to the screen's edge. */
+const FRONT = 0.17
 const LEG = 95
 const TURNING = 0.65
 /** How much looser the sand lies in the past than in a stream. */
@@ -140,20 +142,24 @@ const LOOSE = 0.42
 export const COARSE = 1.27
 
 /** The two tangles, chosen by eye: for the high room beside a window at 980, and for the broad one at 1440. Another screen gets the nearer one, drawn out to its size. `past`: how much sand there is in it, as a part of all. `bay`: where the dark reaches into it, how high that is, and how deep. `steep`: a broad and low room draws all ways out level, so there they rise and fall more. */
-const HIGH = { seed: 20, wide: 432, tall: 865, past: 0.33, bay: [0.56, 0.09, 0.55], steep: 0 }
-const BROAD = { seed: 26, wide: 881, tall: 620, past: 0.248, bay: [0.45, 0.1, 0.25], steep: 0.6 }
+const HIGH = { seed: 20, wide: 432, tall: 865, past: 0.33, bay: [0.56, 0.09, 0.55], steep: 0, full: 24 }
+const BROAD = { seed: 26, wide: 881, tall: 620, past: 0.248, bay: [0.45, 0.1, 0.25], steep: 0.6, full: 42 }
 
 const plan = (wide: number) => (wide < 640 ? HIGH : BROAD)
 
 /** Keeps a height under another, softly: the past stays clear of the key's words. */
 const under = (high: number, give: number, y: number) => (y > high + 9 * give ? y : high + give * Math.log(1 + Math.exp((y - high) / give)))
 
-/** The skeins of the past, the same on every day: each comes in from beyond the screen, goes round in there as it likes, and goes out again. */
-export function* tangle({ width, edge, from }: Size): Generator<void, Skein[]> {
+/**
+ * The skeins of the past, the same on every day: each comes in from beyond the screen, goes round in there as it likes, and
+ * goes out again. `full`: those in which the streams' sand lies before it sets out; they come further forward, have no bay, and their sand lies so loose that no bright arcs stand in it.
+ */
+export function* tangle({ width, edge, from }: Size, full = false): Generator<void, Skein[]> {
   if (!from) return []
   const real = width + 24 - edge
-  const { seed, wide, tall, bay, steep } = plan(real)
-  const front = begins(wide)
+  const { wide, tall, bay, steep, ...own } = plan(real)
+  const seed = full ? own.full : own.seed
+  const front = full ? FRONT * wide : begins(wide)
   const reach = Math.min(110, 0.3 * (wide - front) + 40)
   const skein = (one: number): Skein => {
     const { flat } = dice(seed * 100 + one * 7919)
@@ -161,16 +167,16 @@ export function* tangle({ width, edge, from }: Size): Generator<void, Skein[]> {
     // A thin one keeps to the inside, where it does not stand alone.
     const inside = 0.1 * tall * hold(1.4 - mass)
     const [top, foot] = [inside, tall - inside - 0.2 * tall * flat()]
-    const half = Math.sqrt(mass) * mix(8, 38, flat() ** 1.6) * (1 + 0.8 * steep)
+    const half = Math.sqrt(mass) * mix(full ? 18 : 8, full ? 46 : 38, flat() ** 1.6) * (1 + 0.8 * steep)
     // The past has no straight front: here it comes further forward, there it stays back, and some of it keeps to the depth.
     const back = flat() ** 1.5
-    const rim = (y: number) => front - 25 + (0.45 * back + 0.25 + 0.5 * noise(3.3 + seed, 1.1 + y / 130) + bay[2] * Math.exp(-(((y / tall - bay[0]) / bay[1]) ** 2))) * (wide - front)
+    const rim = (y: number) => front - 25 + (0.45 * back + (full ? 0.08 + 0.2 * noise(3.3 + seed, 1.1 + y / 200) : 0.25 + 0.5 * noise(3.3 + seed, 1.1 + y / 130) + bay[2] * Math.exp(-(((y / tall - bay[0]) / bay[1]) ** 2)))) * (wide - front)
     const round = flat() < TURNING ? 1 : -1
     let [x, y] = [wide + 60, mix(top, foot, 0.1 + (0.8 * (one + flat())) / SKEINS)]
     const lean = flat() - 0.5
     const turns: (readonly [number, number])[] = [[x + 200, y + 200 * steep * lean], [x + 100, y + 100 * steep * lean], [x, y]]
     let angle = Math.PI + (1 + steep) * lean
-    const legs = 4 + Math.floor(3 * flat())
+    const legs = (full ? 5 : 4) + Math.floor(3 * flat())
     for (let leg = 0; leg < legs; leg++) {
       for (let tries = 0; tries < 60; tries++) {
         const next = angle + round * mix(-0.5, 1.2, flat()) * (1 + 0.05 * tries)
@@ -213,7 +219,7 @@ export function* tangle({ width, edge, from }: Size): Generator<void, Skein[]> {
       return [(ax + bx) / 2, under(high, 22, (ay + by) / 2), -down * over, right * over, turn, ax + bx > 2 * real - 20 ? 0 : Math.hypot(right, down) / 4]
     })
     return {
-      mass, long, spots, bend, thin: half / mass, body: 1 + 1.6 * mass, lit: mix(0.7, 1.1, flat()),
+      mass, long, spots, bend, thin: half / mass, body: (full ? 2 : 1) * (1 + 1.6 * mass), lit: mix(0.7, 1.1, flat()),
       at(s, p) {
         const [a, b, part] = near(s)
         const turn = mix(a[4], b[4], part)

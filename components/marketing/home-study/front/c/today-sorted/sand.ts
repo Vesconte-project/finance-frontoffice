@@ -1,4 +1,6 @@
 import type { Answer } from './answers'
+import { body } from './body'
+import { gathered, neck, type Neck } from './lairs'
 import { dice } from './past'
 import { before, hold, lies, mix, nursery, openings, pull, resting, soft, STEP, streams, tangle, type Birth, type Size, type Skein, type Strand, type Stream, type Way } from './ways'
 
@@ -8,8 +10,16 @@ export const [SLOW, RUN, LAST] = [25, 34, 15]
 export const BEAT = 0.25
 /** For so many seconds before it is drawn out, a stream gathers its sand in the past. */
 const GATHER = 6
-/** New sand is behind its place: it catches up at a top speed, and at the end by so much of the rest in a second. */
-export const CATCH = 1.7
+/**
+ * A stream is drawn out of the body in so many seconds: what lies nearest sets out at once, what lies deepest by so much later, and
+ * each is at its place after so long. Told off, its sand goes the same way back.
+ */
+export const [LATER, TAKES] = [1.1, 2]
+export const SPAN = LATER + TAKES + 0.25
+/** On a change of day all of this goes so many times as fast, out of the body and back into it. */
+export const [FORTH, BACK] = [1.5, 1.9]
+/** So many seconds the body is ahead of the time when all streams are out: it is stirred before. Its skeins have turned by so much less then, so that at rest they lie as in the still picture. */
+export const AHEAD = 6
 /** So long a grain takes to come up or to go out when the day asks for more or less. */
 export const FADE = 0.45
 /** Each grain has its own end, and before it gets finer and paler over such a part of the row. */
@@ -18,16 +28,10 @@ export const GOES = 0.11
 export const MASS = 8
 /** Everything that goes round comes round after so many seconds, for the sake of the graphics card's numbers: also the noise, which repeats every 256 steps of 25 or 50 seconds. */
 export const ROUND = 12800
+/** Where a grain lies in the body is told in one number: its skein, times this, and how far on the skein's way it is, in seconds before its own way and from the middle of this on. */
+export const LANE = 1024
 /** What of the wrong colour still comes in at the edge of a screen that has no room for the past. */
 const STRAY = 0.5
-
-/** How far new sand still is behind its place, in seconds of its way, so long after it set out from `far` behind with a top speed of `top`. The same in shaders.ts. */
-export function lag(far: number, top: number, since: number) {
-  const past = (since * since) / (since + 0.12)
-  const knee = Math.min(far, top / CATCH)
-  const calm = past - (far - knee) / top
-  return calm < 0 ? far - top * past : knee * Math.exp(-CATCH * calm)
-}
 
 /** How much of a stream is still there at a place: it thins out grain by grain, and is slower and so denser towards its end. */
 const remains = ({ rich, come, long }: Way, s: number) => (1 - come(s)) ** 1.7 * (1 + 2 * rich * come(s)) * mix(1, LAST / RUN, soft(-s / (0.6 * 3.5 * long)))
@@ -75,9 +79,9 @@ function rims({ spots }: Skein, s: number) {
 
 /**
  * Grains of one colour that go one way. `flux`: how many of them come by in a second, on each day; `even`: up to this many
- * they are the sand of a thread, which has no holes; `root`: where new sand sets out on a change of day.
+ * they are the sand of a thread, which has no holes; `mouth`: where on its way the foremost of it sets out from.
  */
-type Group = { of: number; path: number; skein: number; strand: number; birth: number; won: boolean; flux: number[]; even: number; start: number; life: number; full: number; free: number; root: number; behind: boolean }
+type Group = { of: number; path: number; skein: number; strand: number; birth: number; won: boolean; flux: number[]; even: number; start: number; life: number; full: number; free: number; mouth: number; behind: boolean }
 
 export type Sand = ReturnType<typeof sand> extends Generator<unknown, infer All> ? All : never
 
@@ -92,6 +96,7 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
   const wide = width + 24 - edge
   const right = width - edge
   const skeins = yield* tangle(size)
+  const full = yield* tangle(size, true)
   yield
   const open = openings(skeins, size)
   yield
@@ -105,12 +110,14 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
   /** What the companies take from the skeins, on each day. */
   const taken: { skein: number; from: number; many: number[] }[] = []
   const past = before()
+  const necks: Neck[] = []
   const dusty = (x: number) => mix(RUN, LAST, soft(-x / (0.6 * edge)))
 
   for (let of = 0; of < each[0].length; of++) {
     const bear = nursery(of, open, size)
     const deepest = Math.max(...each.map((day) => day[of].way.deep))
     const rows = new Map<number, { row: number; births: number; strand: Strand }>()
+    const out: Parameters<typeof neck>[0][number][] = []
     // It finds its places first; another one with more sand opens new ones beside them.
     for (const day of [first, ...days.keys()]) {
       const { way, strands: those } = each[day][of]
@@ -137,7 +144,10 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
           const number = paths.push(way2) - 1
           yield
           births.push({ birth, skein, of, slim: amounts.map(({ slim }) => slim) })
-          if (birth) taken.push({ skein, from: birth.free + birth.shift, many: amounts.map(({ lines, loose }) => lines * loose) })
+          if (birth) {
+            taken.push({ skein, from: birth.free + birth.shift, many: amounts.map(({ lines, loose }) => lines * loose) })
+            out.push({ birth, strand: row.strand, lines: amounts[first].lines })
+          }
           const end = way2.places.length * BEAT
           const free = birth ? way2.when(birth.free) : 0
           const full = birth ? way2.when(birth.done) : 0
@@ -148,7 +158,7 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
               const brings = birth ? loose * mixed * SLOW : wants + STRAY * Math.max(0, mixed * RUN - wants)
               return { through: lines * Math.min(brings, wants), late: lines * Math.max(0, wants - brings), behind: lines * Math.max(0, brings - wants) }
             })
-            const group = { of, path: number, skein, strand: row.row, birth: births.length - 1, won, free, root: birth ? way2.when(mix(birth.free, birth.done, 0.5)) : 0, behind: false }
+            const group = { of, path: number, skein, strand: row.row, birth: births.length - 1, won, free, mouth: birth ? way2.when(mix(birth.free, birth.done, 1.2)) : 0, behind: false }
             const thread = (flux: number[]) => Math.max(...flux.map((one, day) => (each[day][of].way.rich < 0.5 ? one : 0)))
             const through = flows.map(({ through }) => through)
             const late = flows.map(({ late }) => late)
@@ -161,6 +171,33 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
         }
       }
     }
+    necks.push(neck(out))
+  }
+
+  const bodies = [...skeins, ...full]
+  /** The first of the skeins' own ways. */
+  const inside = paths.length
+  for (const skein of bodies) { paths.push(path(skein.long, 0, (s) => skein.at(s, 0), (s) => rims(skein, s), () => SLOW, right)); yield }
+  const lanes = paths.slice(inside)
+  // Before anything has set out, the sand of the streams lies in the full body.
+  const whole = body(skeins, size)
+  yield
+  const wants = necks.map(() => 0)
+  for (const { of, flux, path, start, free } of groups) wants[of] += flux[first] * (paths[path].places.length * BEAT - Math.max(start, free))
+  const lying = full.length ? yield* gathered(full, lanes.slice(skeins.length), necks, wants, size) : null
+  /** And from here it is drawn when another day asks for more of it: out of the body as it is at rest. */
+  const near = full.length ? yield* gathered(skeins, lanes, necks, necks.map(() => 1), size, 180) : null
+  const { flat: chance } = dice(616)
+  /** Where a grain lies that is so far on its way: what goes furthest lies nearest, and what has not left its skein yet runs on in there. `early`: as long as nothing has set out. */
+  const lair = ({ of, path, skein, birth, free }: Group, u: number, early = false) => {
+    const find = early ? lying : near
+    const { birth: born } = births[birth]
+    if (!find || !born) return 0
+    if (u < free) return LANE * (skein + 0.5) + lanes[skein].when(born.free + born.shift) - free
+    const end = paths[path].places.length * BEAT
+    const part = Math.abs((end - u) / (end - free) + 0.12 * (chance() + chance() - 1))
+    const { at, beat } = find(of, part < 1 ? part : 2 - part)
+    return LANE * ((early ? skeins.length + at : at) + 0.5) + BEAT * (beat + chance()) - u
   }
 
   /** For a grain with its two chances: from when on it can be seen on its way, and until when, on whichever day it goes furthest. The same as in shaders.ts. */
@@ -172,7 +209,7 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
     const left: number[] = []
     for (let u = 0; u < places.length; u++) {
       const s = places[u]
-      up.push(full > start ? 1.3 * (0.1 * soft((u * BEAT - start) / (free - start)) + 0.9 * (born ? pull(born, s) : 1) ** 1.6) : Infinity)
+      up.push(full > start ? 1.3 * (0.25 * soft((u * BEAT - start) / (free - start)) + 0.75 * (born ? pull(born, s) : 1) ** 1.3) : Infinity)
       left.push(Math.max(...each.map((day) => remains(day[of].way, s + 0.5 * GOES * edge))))
     }
     const first = (list: number[], is: (one: number) => boolean) => { let [low, high] = [0, list.length]; while (low < high) { const half = (low + high) >> 1; if (is(list[half])) high = half; else low = half + 1 } return low }
@@ -186,15 +223,14 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
   const stays = resting(skeins, size)
   yield
   for (const [at, all] of stays.entries()) {
-    const skein = skeins[at]
-    const way = path(skein.long, 0, (s) => skein.at(s, 0), (s) => rims(skein, s), () => SLOW, right)
-    const number = paths.push(way) - 1
+    const number = inside + at
+    const way = paths[number]
     const end = way.places.length * BEAT
     const gone = taken.filter((one) => one.skein === at).sort((a, b) => b.from - a.from)
     const rest = days.map((_, day) => gone.reduce((left, { many }) => left - many[day], all))
     const lie = () => rest.map((left) => Math.max(0.2 * all, left) * SLOW)
     const lay = (flux: number[], start: number, full: number) => {
-      for (const won of [true, false]) groups.push({ of: MASS, path: number, skein: at, strand: -1, birth: -1, won, flux: flux.map((one) => one * (won ? past : 1 - past)), even: Infinity, start, full, life: end - start, free: end, root: end, behind: false })
+      for (const won of [true, false]) groups.push({ of: MASS, path: number, skein: at, strand: -1, birth: -1, won, flux: flux.map((one) => one * (won ? past : 1 - past)), even: Infinity, start, full, life: end - start, free: end, mouth: end, behind: false })
     }
     let now = lie()
     lay(now, 0, 0)
@@ -212,7 +248,7 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
   const { flat } = dice(4242)
   const most = groups.map(({ flux }) => Math.max(...flux))
   const room = groups.reduce((sum, { life }, at) => sum + Math.round(most[at] * life), 0)
-  const [fixed, ends, seeds, run, turn] = [new Float32Array(4 * room), new Float32Array(2 * room), new Uint32Array(room), new Float32Array(4 * room), new Float32Array(3 * room)]
+  const [fixed, ends, seeds, run, turn] = [new Float32Array(4 * room), new Float32Array(2 * room), new Uint32Array(room), new Float32Array(4 * room), new Float32Array(4 * room)]
   /** `wanted`: the days on which it is there, a bit for each. */
   const [ranks, on, wanted] = [new Float32Array(room), new Uint8Array(room), new Uint8Array(room)]
   const starts = [0]
@@ -242,8 +278,10 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
       on[i] = rank < flux[day] ? 1 : 0
       for (const one of days.keys()) if (rank < flux[one]) wanted[i] |= 1 << one
       run[4 * i] = now - from
-      turn[3 * i] = turn[3 * i + 1] = on[i]
-      turn[3 * i + 2] = -FADE
+      turn[4 * i] = turn[4 * i + 1] = on[i]
+      turn[4 * i + 2] = -FADE
+      if (group.of < MASS) turn[4 * i + 3] = lair(group, now, true)
+      run[4 * i + 2] = run[4 * i + 3] = SPAN
       if (one % 4096 === 4095) yield
     }
     starts.push(many)
@@ -265,24 +303,25 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
   // ---- What the graphics card reads ----
   // Each sheet of the past turns round in a minute and a half to two and a half, some this way and some the other.
   const { flat: turns } = dice(88)
-  const spins = skeins.map(() => ((turns() < 0.5 ? -1 : 1) * 2 * Math.PI * Math.round(ROUND / mix(90, 150, turns()))) / ROUND)
-  const about = sheet(4, groups.length)
-  for (const [at, { of, path, skein, strand, birth, won, start, full, free, behind }] of groups.entries()) {
+  const spins = bodies.map(() => ((turns() < 0.5 ? -1 : 1) * 2 * Math.PI * Math.round(ROUND / mix(90, 150, turns()))) / ROUND)
+  const about = sheet(4, groups.length + bodies.length)
+  for (const [at, { of, path, skein, strand, birth, won, start, full, free, mouth, behind }] of groups.entries()) {
     const born = birth < 0 ? null : births[birth].birth
     about.data.set([
       path, skein, strand, birth,
       of, won ? 1 : 0, behind ? 1 : 0, strand < 0 ? 0 : strands[strand].late,
       born ? born.shift : 0, born ? born.done : -0.4 * edge, born ? born.free : wide, free,
-      start, full, skein < 0 ? 0 : spins[skein], 0,
+      start, full, mouth, paths[path].places.length * BEAT,
     ], 16 * at)
   }
+  for (const [at, spin] of spins.entries()) about.data.set([spin, inside + at], 16 * (groups.length + at))
   yield
   const long = Math.max(...paths.map(({ places }) => places.length))
   const places = { width: long, height: paths.length, data: new Float32Array(long * paths.length) }
   for (const [at, path] of paths.entries()) for (let u = 0; u < long; u++) places.data[at * long + u] = path.places[Math.min(u, path.places.length - 1)]
   yield
-  const folds = skeins.length ? sheet(Math.max(...skeins.map(({ spots }) => spots.length)), 2 * skeins.length) : sheet(1, 1)
-  for (const [at, skein] of skeins.entries()) {
+  const folds = bodies.length ? sheet(Math.max(...bodies.map(({ spots }) => spots.length)), 2 * bodies.length) : sheet(1, 1)
+  for (const [at, skein] of bodies.entries()) {
     const { spots } = skein
     // Where it turns round on the spot its middle hardly moves on and its sand gets crowded: there it lies looser and paler, or it would be a hard knot.
     const crowds = spots.map(([x, y], one) => {
@@ -298,6 +337,7 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
       folds.data.set([x, y, right, down], 4 * (2 * at * folds.width + one))
       folds.data.set([turn, skein.bend, skein.body * (1 + 3 * crowd), skein.lit * (1 - 0.6 * crowd)], 4 * ((2 * at + 1) * folds.width + one))
     }
+    if (at % 4 === 3) yield
   }
   yield
   // What is wider or thinner from day to day: the strands, how slim each birth is, and the companies' ways.
@@ -312,5 +352,5 @@ export function* sand(days: readonly (readonly Answer[])[], day: number, size: S
     yield
   }
   const ranked = [...each[first].keys()].sort((a, b) => each[day][b].share - each[day][a].share)
-  return { many, fixed: fixed.subarray(0, 4 * many), ends: ends.subarray(0, 2 * many), seeds: seeds.subarray(0, many), run: run.subarray(0, 4 * many), turn: turn.subarray(0, 3 * many), ranks, on, order, there, groups, starts, about, places, folds, forms, strands: strands.length, ranked, edge, deep: each.map((day) => day.map(({ way }) => way.deep)), paths }
+  return { many, fixed: fixed.subarray(0, 4 * many), ends: ends.subarray(0, 2 * many), seeds: seeds.subarray(0, many), run: run.subarray(0, 4 * many), turn: turn.subarray(0, 4 * many), ranks, on, order, there, groups, starts, about, places, folds, forms, strands: strands.length, sheets: skeins.length, ranked, edge, body: whole, lair, deep: each.map((day) => day.map(({ way }) => way.deep)), rich: each.map((day) => day.map(({ way }) => way.rich)), paths }
 }
