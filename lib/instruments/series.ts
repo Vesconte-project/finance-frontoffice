@@ -137,6 +137,12 @@ export function nearestStop(stops: readonly SeriesStop[], time: number): number 
   return low > 0 && time - stops[low - 1].time < stops[low].time - time ? low - 1 : low
 }
 
+/** The stop that a place on the axis reads: anywhere in a blank stretch is that stretch, however near a value is. */
+export function stopAt(stops: readonly SeriesStop[], gaps: readonly SeriesGap[], from: number, time: number): number {
+  const gap = gapAt(gaps, time)
+  return nearestStop(stops, gap ? Math.max(from, timeOf(gap.from)) : time)
+}
+
 /** What a series says on a date: its latest value by then, or nothing before it starts. */
 export function valueAt(points: readonly TimedPoint[], time: number): TimedPoint | null {
   let low = 0, high = points.length
