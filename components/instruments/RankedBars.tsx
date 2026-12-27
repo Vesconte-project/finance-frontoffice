@@ -23,10 +23,11 @@ import styles from './RankedBars.module.css'
  * Bars share one scale from zero. `max` fixes it, for two lists read together, and `min` its other side.
  *
  * With `onSelect` a row is chosen instead of opened, for a list that leads another chart; the
- * chosen one is marked. Rows then carry no link. Without it, `selected` marks the row the page is of.
+ * chosen one is marked. Rows then carry no link. Without it, `selected` marks the row the page is of, or the one that holds a value of today.
  *
  * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
  * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
+ * A row with a `before` has a mark across its bar at what it was, and `beforeLabel` says when. The row's own words say the figure.
  * `ends` says what a bar to the left and one to the right mean: "Euro fell", "Euro rose".
  *
  * On a wide page the rows share the height of a card that a neighbour makes taller.
@@ -51,6 +52,7 @@ export default function RankedBars({
   reference,
   miniDomain,
   miniLabel,
+  beforeLabel,
   flows = false,
   even = false,
   ends,
@@ -70,6 +72,7 @@ export default function RankedBars({
   reference?: { value: number; label: string }
   miniDomain?: readonly [number, number]
   miniLabel?: string
+  beforeLabel?: string
   /** Two columns on a wide panel. */
   flows?: boolean
   even?: boolean
@@ -80,7 +83,7 @@ export default function RankedBars({
   opens?: number
   wide?: number
 }) {
-  const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
+  const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value, ...(row.before === undefined ? [] : [row.before])]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
   const low = Math.min(0, min ?? 0, reference?.value ?? 0, ...values)
   const span = high - low || 1
@@ -108,6 +111,7 @@ export default function RankedBars({
                     style={{ '--size': `${(Math.abs(bar) / span) * 100}%` } as CSSProperties}
                   />
                 )}
+                {row.before === undefined ? null : <i className={styles.before} data-before="" style={{ left: `${((row.before - low) / span) * 100}%` }} />}
                 {reference ? <i className={styles.reference} style={{ left: `${((reference.value - low) / span) * 100}%` }} /> : null}
               </span>
               {row.mini ? <MiniLine values={row.mini} domain={miniDomain} className={styles.mini} /> : null}
@@ -124,19 +128,20 @@ export default function RankedBars({
                 ? <button type="button" className={styles.row} aria-pressed={row.key === selected} onClick={() => onSelect(row.key)}>{body}</button>
                 : row.href
                 ? <Link prefetch={false} href={row.href} className={styles.row} aria-current={row.key === selected || undefined}>{body}</Link>
-                : <div className={styles.row}>{body}</div>}
+                : <div className={styles.row} data-current={row.key === selected || undefined}>{body}</div>}
             </li>
           )
         })}
       </ol>
     </ShowAll>
   )
-  if (!reference && !miniLabel && !ends) return list
+  if (!reference && !miniLabel && !beforeLabel && !ends) return list
   return (
     <div className={styles.keyed} data-spread-path="">
-      {reference || miniLabel ? <p className={styles.key}>
+      {reference || miniLabel || beforeLabel ? <p className={styles.key}>
         {reference ? <span className={styles.referenceName}><i aria-hidden="true" />{reference.label} <strong>{signed ? formatSignedInstrumentValue(reference.value, unit) : formatInstrumentValue(reference.value, unit)}</strong></span> : null}
         {miniLabel ? <span>{miniLabel}</span> : null}
+        {beforeLabel ? <span className={styles.beforeName}><i aria-hidden="true" />{beforeLabel}</span> : null}
       </p> : null}
       {ends ? <p className={styles.ends}><span>← {ends[0]}</span><span>{ends[1]} →</span></p> : null}
       {list}

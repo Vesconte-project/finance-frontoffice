@@ -8,6 +8,7 @@ import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentForecastsFixture } from '../e2e/fixtures/instrument-forecasts.mjs'
+import { instrumentProbabilitiesFixture } from '../e2e/fixtures/instrument-probabilities.mjs'
 
 /* The forecasts of an indicator and the rate path of a central bank, drawn as the pages draw them, from the answers of a backend and in each way one can fail. */
 
@@ -21,10 +22,13 @@ let found = null, held = null, tab = false, late = false, opened = false
 /** A table as it is when the reader opens it. */
 const Table = ({ caption, head, rows }) => (opened ? React.createElement('table', null, React.createElement('caption', null, caption), rows().map(({ key, cells }) => React.createElement('tr', { key }, cells.map((cell, at) => React.createElement('td', { key: head[at], 'data-head': head[at] }, cell))))) : null)
 const asked = []
+/** The chances of a bank's rate: none, until a test has some. */
+let likely = settled({ state: 'ready', data: null })
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/forecasts-source': { instrumentForecasts: (id, on) => { asked.push([id, on]); return held }, hasForecasts: async () => tab },
+  '@/lib/instruments/probabilities-source': { rateProbabilities: (id, on) => { asked.push([id, on, 'chances']); return likely } },
   '@/lib/instruments/events-source': { instrumentEvents: () => null, inHand: async (answer) => (late ? null : answer?.settled ?? answer) },
   '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: () => null, indicatorReleases: () => null, indicatorLinks: () => null, indicatorCountries: () => null },
   '@/lib/instruments/rates-source': { findBank: async () => found, bankStudy: () => null, bankMoves: () => null, bankRates: () => null },
@@ -194,7 +198,7 @@ test('a limit is said once for the tab, and one that did not load in each place'
   for (const title of ['Expected rate path', 'Expected rate history', 'Past paths']) assert.ok(textOf(failed).includes(title), title)
   asked.length = 0
   const day = await bank('qa-reserve', settled({ state: 'unkept', day: '2010-01-01' }), { known: '2010-01-01' })
-  assert.deepEqual(asked, [['central-bank:qa-reserve', '2010-01-01']])
+  assert.deepEqual(asked, [['central-bank:qa-reserve', '2010-01-01'], ['central-bank:qa-reserve', '2010-01-01', 'chances']])
   assert.equal(textOf(day).split('Jan 1, 2010').length - 1, 1)
 })
 
@@ -424,4 +428,56 @@ test('paths with nothing that happened are read on their own dates', () => {
   assert.ok(!/NaN|Infinity|What followed/.test(html))
   // No date parts what happened from what was expected.
   assert.ok(!/>Expected<|ExpectedPath\.(divide|ahead)/.test(html))
+})
+
+/* ---------- How likely each range of the rate is ---------- */
+
+const { readProbabilities } = load('lib/instruments/probabilities-reader.ts')
+const chancesOf = (id) => readProbabilities(structuredClone(instrumentProbabilitiesFixture(`/v1/instruments/${id}/probabilities`).body), id)
+/** The tab with these chances, in front of the forecasts of a bank that has them, or of one that has none. */
+async function withChances(came, slug = 'qa-reserve', view) { likely = came; try { return await bank(slug, slug === 'qa-limit' ? LIMITED : answer(`central-bank:${slug}`), view) } finally { likely = ready(null) } }
+const LIMITED = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const block = (html) => html.slice(html.indexOf('data-research-chapter="outcomes"'))
+const rowsOf = (html) => [...html.matchAll(/<li class="RankedBars\.item"[^>]*>(.*?)<\/li>/g)].map((match) => textOf(match[1]).trim())
+
+test('the chances of the nearest date to come: the largest said, each range with its own, today\'s rate marked and what moved', async () => {
+  const html = block(await withChances(ready(chancesOf('central-bank:qa-odds')))), text = textOf(html)
+  assert.match(text, /^[^A-Z]*Rate probabilities Average answer of dealers and investors, survey of October 2026 Date Oct 28, 2026 End of 2026 End of 2027 Longer run/)
+  assert.match(html, /<span>Date<\/span><select[^>]*>.*<option value="[^"]*" selected="">End of 2026<\/option>/)
+  assert.ok(!html.includes('role="radio"'), 'the dates are a list')
+  assert.match(text, /61% chance of a policy rate of 1\.26% to 1\.50% at the end of 2026 Survey of September 2026/)
+  assert.deepEqual(rowsOf(html), ['1.76% or more 1% in September 2026 1%', '1.51% to 1.75% 17% in September 2026 19%', '1.26% to 1.50% Policy rate, 1.50% on Dec 21, 2026 · 21% in September 2026 61%', '1.01% to 1.25% 57% in September 2026 17%', '0.76% to 1.00% 4% in September 2026 1%', '0.51% to 0.75% 0% in September 2026 0%', '0.50% or less 0% in September 2026 0%'])
+  assert.equal(html.split('data-current="true"').length - 1, 1)
+  // A mark for what each was, zero among them, and no row left out on a phone.
+  assert.equal(html.split('data-before=""').length - 1, 7)
+  assert.ok(!/data-late="/.test(html) && !html.includes('Show all'))
+  assert.ok(!/100%|market|99%|101%/i.test(text.replace(/\d+% in /g, '')), text)
+  // Its credit stands once, at the foot, with the pages of the source.
+  assert.equal(text.split('Qa Exchange Office').length - 1, 1)
+  assert.match(html, /<a href="https:\/\/example\.com\/qa-terms"[^>]*>Licence<\/a>/)
+  assert.match(text, /Rate probabilities · © \d{4} Qa Exchange Office/)
+})
+
+test('without a rate, an edition before or a path, the chances stand by themselves', async () => {
+  const html = await withChances(ready(chancesOf('central-bank:qa-odds-first')), 'qa-once'), text = textOf(block(html))
+  assert.deepEqual(waiting(html), PLACES.slice(0, 4))
+  assert.match(text, /32% chance each of a policy rate of −0\.24% to 0\.00% and −0\.49% to −0\.25% at the end of 2027/)
+  assert.ok(!block(html).includes('data-current') && !block(html).includes('data-before'))
+  assert.doesNotMatch(block(html), /<select|role="radio"/, 'one date is no choice')
+  assert.match(text, /14\.25% .* 4\.5% /)
+})
+
+test('a newer survey that is not whole is said in one line, and what is known of an edition under the rows', async () => {
+  const text = textOf(block(await withChances(ready(chancesOf('central-bank:qa-odds-newer')))))
+  assert.equal(text.split('The survey of December 2026 is not complete here yet.').length - 1, 1)
+  assert.match(text, /Published Nov 5, 2026\. Corrected by its source since\./)
+})
+
+test('the place of the chances waits as it did for everything else, and a limit is said once', async () => {
+  assert.deepEqual(waiting(await withChances(ready(null))), STILL)
+  const limited = await withChances(LIMITED, 'qa-limit')
+  assert.equal(limited.split('in about 4 minutes').length - 1, 1)
+  assert.equal((await withChances(LIMITED)).split('in about 4 minutes').length - 1, 1)
+  const day = await withChances(settled({ state: 'unkept', day: '2026-11-01' }), 'qa-reserve', { known: '2026-11-01' })
+  assert.match(textOf(block(day)), /Nov 1, 2026/)
 })
