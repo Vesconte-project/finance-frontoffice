@@ -49,14 +49,12 @@ export const instrumentEvents = cache(async (id: string, on: string | null, whic
 /** How long a list waits for its auctions, once it is asked for: then it is drawn without them, and says so, and they do not come into it under the reader's eyes. */
 const AUCTIONS_MS = 2_500
 /**
- * The auctions of a government's bonds from a day on: the backend sends them only by name, as they would push the other events out of
- * an answer. Null from a backend that does not know the word.
+ * The auctions of a government's bonds, from a day on or, as the other events are asked for, the newest that one answer holds: the backend
+ * sends them only by name, as they would push the others out. Null from a backend that does not know the word.
  */
-export const instrumentAuctions = cache(async (id: string, on: string | null, from: string): Promise<Answer<InstrumentEvents | null>> => {
-  if (!ID.test(id) || !DAY.test(from) || (on !== null && !DAY.test(on))) return ready(null)
-  let unknown = false
-  const asked = reading('events', id, `events?kind=auction&from=${from}${on ? `&known_on=${on}` : ''}`, readInstrumentEvents, { none: (error) => (unknown = unsaid(error)) })
-    .then((came): Answer<InstrumentEvents | null> => (on && !unknown && came.state === 'ready' && came.data === null ? { state: 'unkept', day: on } : came))
+export const instrumentAuctions = cache(async (id: string, from: string | null): Promise<Answer<InstrumentEvents | null>> => {
+  if (!ID.test(id) || (from !== null && !DAY.test(from))) return ready(null)
+  const asked = reading('events', id, `events?kind=auction${from ? `&from=${from}` : ''}`, readInstrumentEvents, { none: unsaid })
   return Promise.race([asked, later(AUCTIONS_MS).then((): Answer<never> => ({ state: 'failed' }))])
 })
 

@@ -7,7 +7,7 @@ import styles from '@/components/instruments/EventList.module.css'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { useMonth } from '@/components/instruments/bonds/YieldBlocks'
 import type { Answer } from '@/lib/instruments/answer'
-import { auctionsIn, auctionsLeft, withAuctions } from '@/lib/instruments/auctions'
+import { auctionsIn, auctionsLeft, LIKE_A_MONTH, withAuctions } from '@/lib/instruments/auctions'
 import { areBuilt, comingOf, noneIn, notesOf, nothingWords, pastOf, type EventRow, type InstrumentEvents } from '@/lib/instruments/events'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { YieldStudy } from '@/lib/instruments/rates'
@@ -29,11 +29,13 @@ export type At = {
   waiting: ReactNode
 }
 
-type Room = { phone: string; wide: string }
-/** `room` is the height a list on its way is given and keeps, whatever it turns out to be, so that an answer that comes late moves nothing. */
+type Room = { phone: string; wide: string } | { /** Rows like those that will come, which are laid out under them unseen and wrap as they will. */ like: ReactNode }
+/** `room` is what a list on its way is given and keeps, whatever it turns out to be, so that an answer that comes late moves nothing: a height, or that of rows like its own. */
 export function Block({ title, room, events, here = null, waiting, children, ...at }: At & { title: string; room: Room; children: (events: InstrumentEvents) => ReactNode }) {
   // One that says nothing, as the limit is said once for the tab, has no room either.
-  const inRoom = (inside: ReactNode) => <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
+  const inRoom = (inside: ReactNode) => ('like' in room
+    ? <div className={styles.room} data-kept={here ? undefined : 'like'}>{here ? null : <div className={styles.like} aria-hidden="true">{room.like}</div>}{inside}</div>
+    : <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties} data-kept={!here || undefined}>{inside}</div>)
   return (
     <Answered answer={here ?? events} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={inRoom}>
       {(came) => inRoom(areBuilt(came) ? children(came) : waiting)}
@@ -85,17 +87,19 @@ export function DueEvents(at: At) {
 }
 
 type Auctions = { /** The auctions of the bonds, asked for apart: here as the page was laid out, or on their way. */ auctions: Promise<Answer<InstrumentEvents | null>> | Answer<InstrumentEvents | null> }
-const AUCTIONS_FAILED = stateCopy('instrument.auctions.failed')
+/** Over the limit a new visit does not help before its time. */
+const notHere = (came: Answer<unknown>) => { const { title, description } = stateCopy('instrument.auctions.failed'); return `${title}. ${came.state === 'limit' ? stateCopy(came.signedIn ? 'instrument.limit.plan' : 'instrument.limit.signed-out', { wait: came.wait }).description : description}` }
 /** A month with its auctions has three times the rows of one without: it opens with these. */
 const OPENS = { first: 4 }
+const LIKE = { like: <InstrumentPanel title="Events" meta="Dec 2026"><Listed {...OPENS} events={LIKE_A_MONTH} rows={LIKE_A_MONTH.rows} name="" none="" label="" /></InstrumentPanel> }
 /** Those of the month that the chart beside them shows. The list waits for its auctions, never for long (`events-source.ts`), so that no row comes between two that are being read. */
 export function MonthEvents({ study, auctions, here, ...at }: At & Auctions & { study: Promise<Answer<YieldStudy>> }) {
   const without = 'state' in auctions && !auctionsIn(auctions)
   // The list takes the height it has only when both answers were here as the page was laid out.
-  return <Block {...at} here={'state' in auctions ? here : null} title="Events" room={without ? { phone: '30rem', wide: '28rem' } : { phone: '50rem', wide: '50rem' }}>{(events) => <OfMonth events={events} auctions={auctions} study={study} name={at.name} />}</Block>
+  return <Block {...at} here={'state' in auctions ? here : null} title="Events" room={without ? { phone: '30rem', wide: '28rem' } : LIKE}>{(events) => <OfMonth events={events} auctions={auctions} study={study} name={at.name} />}</Block>
 }
 function OfMonth({ events: others, auctions, study, name }: Auctions & { events: InstrumentEvents; study: Promise<Answer<YieldStudy>>; name: string }) {
-  const { events, lacks } = withAuctions(others, 'state' in auctions ? auctions : use(auctions), `${AUCTIONS_FAILED.title}. ${AUCTIONS_FAILED.description}`)
+  const sold = 'state' in auctions ? auctions : use(auctions), { events, lacks } = withAuctions(others, sold, notHere(sold))
   const came = use(study), months = came.state === 'ready' ? came.data.months : [], list = { events, name, ...(events.auctions.length ? OPENS : {}) }
   return months.length ? <Chosen {...list} lacks={lacks} months={months} /> : <InstrumentPanel title="Events" meta={asOf(events)}><Listed {...list} lacks={lacks} rows={pastOf(events).slice(0, RECENT)} none="Nothing has been." label="Events" /></InstrumentPanel>
 }

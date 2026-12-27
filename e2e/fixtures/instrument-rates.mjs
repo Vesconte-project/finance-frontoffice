@@ -12,7 +12,6 @@
  * - `yields:qa-tardy`     the same land, whose related bonds come long after its first chapter (instrument-yield-gaps.mjs)
  * - `yields:euro-area`, `yields:qa-under`, `yields:qa-few`, `-old`, `-unplaced`, `-long`, `-long-few`, `-long-none`, `-long-down`, `-long-over`   for the companies beside them (instrument-market-companies.mjs)
  * - `yields:qa-held` and those that begin like it   for the funds that hold them (instrument-bond-funds.mjs)
- * - `yields:qa-sold` and those that begin like it   for the auctions of their bonds (instrument-auctions.mjs)
  * - `yields:qa-limit`     every read is over the reader's limit
  * - `central-bank:qa-reserve`  many moves, rounds of cuts and rises, readings beside the rate, and what world shares did in the rounds since their index starts
  * - `central-bank:qa-union`    the rate that became the main one on a day, on a backend that has no shares beside its rounds
@@ -44,7 +43,7 @@ const CURVES = {
 CURVES['yields:qa-older'] = { ...CURVES['yields:qa-land'], name: 'Qa Older government bond yields' }
 CURVES['yields:qa-gaps'] = { ...CURVES['yields:qa-land'], name: 'Qa Gaps government bond yields', without: ['7y', '2021-12-22'], none: '2016-12-21' }
 CURVES['yields:qa-partial'] = { ...CURVES['yields:qa-land'], name: 'Qa Partial government bond yields' }
-/** The one address whose bonds stand beside shares (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
+/** The one address whose bonds stand beside shares, and beside their auctions (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
 CURVES['yields:united-states'] = { ...CURVES['yields:qa-land'], name: 'Qa States government bond yields' }
 /** Beside the companies of its countries (instrument-market-companies.mjs): the euro area by its real address, a yield under zero, and each way there can be none. */
 CURVES['yields:euro-area'] = { ...CURVES['yields:qa-coast'], name: 'Qa Euro government bond yields' }
@@ -54,8 +53,6 @@ CURVES['yields:qa-slow'] = { ...CURVES['yields:qa-coast'], name: 'Qa Slow govern
 CURVES['yields:qa-tardy'] = { ...CURVES['yields:qa-land'], name: 'Qa Tardy government bond yields' }
 /** Beside the funds that hold them (instrument-bond-funds.mjs). */
 for (const way of ['', ' Few', ' Away', ' Soon', ' Stuck', ' Down', ' Long', ' Long Few', ' Long Away', ' Long Old', ' Long Down']) CURVES[`yields:qa-held${way.toLowerCase().replaceAll(' ', '-')}`] = { ...CURVES['yields:qa-land'], name: `Qa Held${way} government bond yields` }
-/** Beside the auctions of their bonds (instrument-auctions.mjs). */
-for (const way of ['', ' Late', ' Slow', ' Down', ' Limit', ' Soon', ' Apart']) CURVES[`yields:qa-sold${way.toLowerCase().replaceAll(' ', '-')}`] = { ...CURVES['yields:qa-land'], name: `Qa Sold${way} government bond yields` }
 /** The title of one line: what it is or whose bonds, the maturity, how it counts a year. */
 const titleOf = (id, line) => `${CURVES[id].title}, ${line}, ${CURVES[id].counts}`
 /** An invented yield, a figure for every working day. */

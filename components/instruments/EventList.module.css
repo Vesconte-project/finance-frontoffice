@@ -166,6 +166,27 @@
   }
 }
 
+/* Or the room of rows like those that will come: they stand under them, unseen, and wrap as they do at every width and with every letter. The names and notes of a month can take a line more. */
+.room[data-kept='like'] {
+  --notice: 0;
+  min-height: 0;
+}
+
+.room[data-kept='like'] > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.room[data-kept='like'] > :is([data-instrument-panel='loading'], [data-instrument-panel='notice']) {
+  align-content: center;
+}
+
+.like {
+  display: grid;
+  padding-bottom: 1.5rem;
+  visibility: hidden;
+}
+
 /* The votes of a meeting: the count, then who was against and in which words. */
 .votes span {
   display: block;

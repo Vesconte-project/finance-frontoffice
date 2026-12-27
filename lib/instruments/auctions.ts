@@ -1,6 +1,6 @@
 import type { Answer } from './answer'
 import type { EventRow, InstrumentEvents } from './events'
-import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from './format'
+import { formatInstrumentValue, formatSignedInstrumentValue } from './format'
 import type { InstrumentDate } from './view'
 
 /**
@@ -29,7 +29,7 @@ export type Auction = {
   cover: number | null
   /** Fractions of what was sold by bidding. */
   buyers: Buyers | null
-  /** The same as `cover`, in the middle one of the last auctions like it. */
+  /** The same as `cover`, in the middle of the last auctions like it. */
   usual: { cover: number; auctions: number } | null
 }
 
@@ -61,15 +61,20 @@ export function auctionRow(auction: Auction, key: string): EventRow {
     // The hour at which the bids of one that has been were closed says nothing.
     key, date, kind: 'auction', due, clock: due && !off ? clock : null, since: false, href: null, name: called(auction),
     note: facts ? `${facts[0].toUpperCase()}${facts.slice(1)}` : null,
-    figure: way && rate !== null ? { text: way.write(rate), small: way.rate } : due || off ? null : { missing: state === 'scheduled' || state === 'tentative' ? 'Not out yet' : 'Not known' },
+    // Bidding closed, and nobody here can tell whether its result is out.
+    figure: way && rate !== null ? { text: way.write(rate), small: way.rate } : due || off ? null : { missing: state === 'scheduled' || state === 'tentative' ? 'Not available' : 'Not known' },
     ...(off ? { none: 'Not held' } : {}),
     ...(cover === null ? {} : { also: [`${money(cover, currency)} bid for each ${money(1, currency, 0)}${usual ? `, usually ${money(usual.cover, currency)}` : ''}`] }),
     ...(shares ? { more: { ask: 'Buyers', lead: 'Of what was sold by bidding', lines: BUYERS.map(([who, words]) => ({ key: who, figure: formatInstrumentValue(shares.get(who)!, { kind: 'percent' }), words })) } } : {}),
   }
 }
 
-/** What stands over the day of the daily chart on which it was. */
-export const auctionMark = (auction: Auction) => { const note = auction.pays && PAYS[auction.pays].note; return `${called(auction)}${note ? `, ${note.toLowerCase()}` : ''}` }
+/** What stands over a day of the daily chart: the auctions that it had. */
+export const auctionMarks = ({ auctions }: Pick<InstrumentEvents, 'auctions'>, day: InstrumentDate) => auctions.flatMap((auction) => {
+  if (auction.date !== day || auction.state === 'cancelled') return []
+  const note = auction.pays && PAYS[auction.pays].note
+  return [`${called(auction)}${note ? `, ${note.toLowerCase()}` : ''}`]
+})
 
 /** The next one that is announced for the bonds whose yield the page shows, by its maturity (`10y`): those that pay a fixed rate. */
 export function nextAuction(events: InstrumentEvents | null, line: string): { label: string; date: InstrumentDate } | null {
@@ -78,19 +83,18 @@ export function nextAuction(events: InstrumentEvents | null, line: string): { la
 }
 
 const ofAuctions = ({ of }: InstrumentEvents) => of.find(({ kind }) => kind === 'auction')
-const isHeld = (events: InstrumentEvents) => { const missing = ofAuctions(events)?.missing; return missing === null || missing === 'no_calendar' || missing === 'no_calendar_then' }
+const isHeld = (events: InstrumentEvents) => { const missing = ofAuctions(events)?.missing; return missing === null || missing === 'no_calendar' }
 /** The auctions of an answer, where the bonds have any. */
 export const auctionsIn = (came: Answer<InstrumentEvents | null> | null): InstrumentEvents | null => (came?.state === 'ready' && came.data && isHeld(came.data) ? came.data : null)
 
-const NOT_THEN = 'Auctions are not known for that day.'
 /**
  * One list of the two answers of a block: `events`, and the auctions, which the backend sends only when they are asked for by name.
- * `lacks` says that they are missing, where a reader would else believe that there was none.
+ * `lacks` says that they are missing, where a reader would else believe that there was none: in the words of `failed` when their answer did not come.
  */
 export function withAuctions(events: InstrumentEvents, came: Answer<InstrumentEvents | null>, failed: string): { events: InstrumentEvents; lacks: readonly string[] } {
-  if (came.state !== 'ready') return { events, lacks: [came.state === 'unkept' ? NOT_THEN : failed] }
+  if (came.state !== 'ready') return { events, lacks: [failed] }
   const sold = auctionsIn(came), missing = came.data && ofAuctions(came.data)?.missing
-  if (!sold) return { events, lacks: missing === 'not_collected' ? ['Auctions are not listed yet.'] : missing === 'not_known_then' ? [NOT_THEN] : [] }
+  if (!sold) return { events, lacks: missing === 'not_collected' ? ['Auctions are not listed yet.'] : [] }
   const rows = [...events.rows, ...sold.rows].sort((one, other) => (one.date < other.date ? -1 : one.date > other.date ? 1 : 0))
   return { events: { ...events, rows, of: [...events.of, ...sold.of], auctions: sold.auctions }, lacks: [] }
 }
@@ -101,17 +105,26 @@ export function auctionNotes({ auctions, of }: Pick<InstrumentEvents, 'auctions'
   if (!rows.length) return []
   const days = new Set(rows.map(({ date }) => date)), counts = auctions.flatMap(({ date, cover, usual }) => (days.has(date) && cover !== null && usual ? [usual.auctions] : [])), least = Math.min(...counts), most = Math.max(...counts)
   return [
-    ...(counts.length ? [`“Usually” is the middle one of the last ${least === most ? most : `${least} to ${most}`} auctions of the same length and kind.`] : []),
+    ...(counts.length ? [`“Usually” is the middle of the last ${least === most ? most : `${least} to ${most}`} auctions of the same length and kind.`] : []),
     ...(rows.some(({ clock }) => clock) ? ['The hour of an auction is when bidding closes.'] : []),
     ...(of.some(({ kind, bills }) => kind === 'auction' && bills) ? ['Bonds repaid within a year are left out.'] : []),
   ]
 }
 
-/** What is not known of the auctions of a month (`2026-12`) that was not over on the day the page is read on. */
+/** What is not known of the auctions of a month (`2026-12`) that is not over. */
 export function auctionsLeft(events: InstrumentEvents, month: string): string[] {
-  const { on, today, rows } = events, own = ofAuctions(events)
+  const { today, rows } = events, own = ofAuctions(events)
   if (!own || month < today.slice(0, 7)) return []
-  if (on && own.missing === 'no_calendar_then') return [`Auctions due after ${formatInstrumentDate(on)} are not known.`]
   if (own.missing === 'no_calendar') return ['Auctions to come are not known.']
   return rows.some(({ kind, date }) => kind === 'auction' && date.startsWith(month)) ? [] : ['Auctions are announced about a week before.']
+}
+
+const HELD: Auction = { date: '2026-12-08', state: 'held', due: false, clock: null, pays: 'fixed', months: 120, currency: 'USD', offered: null, rate: 5, cover: 2.5, buyers: { dealers: 0.1, direct: 0.2, indirect: 0.7 }, usual: { cover: 2.5, auctions: 6 } }
+const SOLD = [HELD, HELD, HELD, { ...HELD, due: true, clock: { time: '13:00', place: 'New York time', at: '2026-12-08T18:00:00.000Z' } }]
+const TIED = { called: null, missing: null, silence: false, recounted: false } as const
+/** The shape of a month with auctions as a list opens on it, for the room of one on its way: a report and three auctions, then the rest. Nobody sees or reads it. */
+export const LIKE_A_MONTH: InstrumentEvents = {
+  rows: [{ key: 'report', date: '2026-12-04', kind: 'release', due: false, clock: null, since: false, name: 'US unemployment', note: 'Nov 2026', href: null, figure: { text: '5.0%', small: '5.0% today' } }, ...SOLD.map((one, index) => auctionRow(one, String(index)))],
+  of: [{ ...TIED, kind: 'release', name: 'US unemployment', from: '2026-12-04', bills: false }, { ...TIED, kind: 'auction', name: 'US government bond yields', from: '2026-12-04', bills: true }],
+  meetings: [], auctions: SOLD, changes: [], rate: null, more: false, on: null, today: '2026-12-08', sources: [],
 }

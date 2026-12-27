@@ -17,7 +17,6 @@ const buyersIn: Read<Buyers> = (value, where) => {
 }
 const usualIn: Read<NonNullable<Auction['usual']>> = (value, where) => { const raw = object(value, where); return { cover: above(raw.cover, `${where}.cover`), auctions: count(raw.auctions, `${where}.auctions`) } }
 
-/** `today` is the day the page is read on. */
 export function auctionIn(value: unknown, where: string, date: string, clock: EventRow['clock'], today: string): Auction {
   const raw = object(value, where), said = words(raw.state, `${where}.state`), state = STATES.includes(said) ? said as Auction['state'] : 'unknown'
   const way = orNull(words)(raw.pays, `${where}.pays`), pays = way !== null && Object.hasOwn(RATES, way) ? way as Pays : null

@@ -8,6 +8,7 @@ import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-funds.mjs'
+import { setAuctions } from '../e2e/fixtures/instrument-auctions.mjs'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
@@ -34,7 +35,7 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), instrumentAuctions: answer('auctions'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/probabilities-source': { rateProbabilities: () => ({ settled: { state: 'ready', data: null } }) },
-  '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, today: () => '2026-12-27', yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking'), companiesAbove: answer('above') },
   '@/lib/instruments/bond-funds-source': { bondFunds: answer('holders') },
   '@/lib/instruments/yield-gap-source': { bondsRelated: answer('near'), gapAnswer: answer('gap') },
@@ -77,8 +78,8 @@ const { tabsOf } = load('lib/instruments/page.ts')
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
 const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'from=2026-12-25&to=2027-01-22' : which === 'meetings' ? `kind=meeting&from=${on ?? '2026-12-25'}` : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
-/** Its auctions, which are asked for by name; a backend that refuses the word has none. */
-const auctions = (id, on, from) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`kind=auction&from=${from}${on ? `&known_on=${on}` : ''}`)); return status === 200 ? ready(readInstrumentEvents(body, id)) : status === 429 ? LIMIT : status === 500 ? FAILED : ready(null) }
+/** Its auctions, which are asked for by name, as the stub has them in one of its states. */
+const auctions = (id, from) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`kind=auction${from ? `&from=${from}` : ''}`)); return status === 200 ? ready(readInstrumentEvents(body, id)) : status === 429 ? LIMIT : status === 500 ? FAILED : ready(null) }
 /** The positions the stub backend has of an instrument, or that it has none. */
 const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -899,12 +900,16 @@ test('bonds that no list tells, known only once the page is laid out, say so in 
 
 /* ---------- The auctions of its bonds ---------- */
 
-const THEN = 'known=2026-12-24'
-const monthOf = (html) => { const part = html.slice(html.indexOf('data-research-chapter="month"')); return part.slice(0, part.indexOf('</section>', part.indexOf('Events in ')) + 1) }
+const SOLD = 'united-states'
+const monthOf = (html) => { const part = html.slice(html.indexOf('data-research-chapter="month"')); return part.slice(0, part.indexOf('data-research-chapter', 30)) }
 const heroOf = (html) => html.slice(0, html.indexOf('data-research-chapter="pay"'))
+/** On the day the rows were read, whichever day this is, and in one state of the stub. */
+const onItsDay = (t, state = 'here') => { t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T12:00:00Z') }); setAuctions(state); t.after(() => setAuctions('here')) }
+const LATE_AUCTIONS = { auctions: (...asked) => ({ settled: auctions(...asked), late: true }) }
 
-test('the auctions of a month stand among its other events, with who bought where the reader asks', async () => {
-  const { html } = await curve('qa-sold', 'overview', THEN), month = monthOf(html), text = textOf(month)
+test('the auctions of a month stand among its other events, with who bought where the reader asks', async (t) => {
+  onItsDay(t)
+  const { html } = await curve(SOLD, 'overview'), month = monthOf(html), text = textOf(month)
   assert.match(text, /10-year bond auction \$2\.64 bid for each \$1, usually \$2\.58/)
   assert.match(text, /4\.977% highest yield/)
   assert.match(text, /Buyers , 10-year bond auction, Dec 8, 2026 Of what was sold by bidding 73\.4% through others, foreign central banks among them 22\.6% bidding for themselves 4\.0% banks that must bid/)
@@ -912,25 +917,67 @@ test('the auctions of a month stand among its other events, with who bought wher
   assert.match(text, /7-year bond auction \$44B offered/)
   assert.match(text, /Policy rate or auction/)
   assert.match(textOf(html), /Auctions and Usual bids and buyers · Source: US Department of the Treasury[^·]* · our calculation: Usual bids and buyers/)
-  assert.ok(!/auction/i.test(textOf(monthOf((await curve('qa-land', 'overview')).html))), 'a backend that does not know them')
 })
 
-test('without auctions the rest of the block is whole, and only what is missing is said', async () => {
-  const part = async (slug, more) => textOf(monthOf((await curve(slug, 'overview', '', more)).html)), others = 'Qa Land'
-  for (const [slug, words] of [['qa-sold-down', /Auctions didn’t load\. Reload the page to see them\./], ['qa-sold-limit', /Auctions didn’t load\./], ['qa-sold-soon', /Auctions are not listed yet\./]]) {
-    const text = await part(slug)
-    assert.match(text, words, slug)
-    assert.ok(text.includes(others), slug)
-    assert.ok(!text.includes('rate or auction'), slug)
+test('only bonds whose auctions the backend can have are asked about, and no other page waits, keeps room or says anything for them', async () => {
+  for (const slug of ['qa-land', 'qa-coast']) {
+    const month = monthOf((await curve(slug, 'overview', '', { auctions: () => assert.fail('no auctions are asked for') })).html)
+    assert.doesNotMatch(textOf(month), /auction/i, slug)
+    // The room of its list is the one it has always had, and its chart shares the height of its row.
+    assert.match(month, /style="--room:28rem;--room-phone:30rem" data-kept="true"/, slug)
+    assert.ok(!month.includes('decisions.short'), slug)
   }
-  assert.doesNotMatch(await part('qa-sold-apart'), /auction/i)
 })
 
-test('the next auction of the bonds that are drawn is under the chart, and only one that is announced', async () => {
-  const next = async (at, more) => heroOf((await curve('qa-sold', 'overview', at, more)).html)
-  assert.match(textOf(await next(`${THEN}&maturity=2y`)), /Next: 2-year auction, Dec 28/)
-  assert.doesNotMatch(await next(`${THEN}&maturity=10y`), /Next:/)
+test('auctions are asked for from the first month that the chart has, and without a chart as the other events are', async (t) => {
+  onItsDay(t)
+  const asked = [], noting = { auctions: (id, from) => { asked.push(from); return auctions(id, from) } }
+  await curve(SOLD, 'overview', '', noting)
+  const first = read.readYieldStudy(sent(`/v1/instruments/yields:${SOLD}/study`), `yields:${SOLD}`).months[0].key
+  assert.ok(first < '2026-12')
+  const text = textOf(monthOf((await curve(SOLD, 'overview', '', { ...noting, study: () => FAILED })).html))
+  assert.deepEqual(asked, [`${first}-01`, null])
+  assert.match(text, /5-year bond auction Pays above inflation/)
+})
+
+test('without auctions the rest of the block is whole, and only what is missing is said', async (t) => {
+  onItsDay(t)
+  for (const [state, words] of [['down', /Auctions didn’t load\. Reload the page to see them\./], ['limit', /Auctions didn’t load\. More pages like this open in about 4 minutes without an account\./], ['soon', /Auctions are not listed yet\./], ['apart', null]]) {
+    setAuctions(state)
+    const month = monthOf((await curve(SOLD, 'overview')).html), text = textOf(month)
+    if (words) assert.match(text, words, state); else assert.doesNotMatch(text, /auction/i)
+    assert.equal(text.includes('Reload the page'), state === 'down')
+    assert.ok(text.includes('Qa Land'), state)
+    assert.ok(!text.includes('rate or auction'), state)
+    // Both answers were here: the list has the height it has.
+    assert.ok(!month.includes('data-kept'), state)
+  }
+  setAuctions('limit')
+  assert.match(textOf(monthOf((await curve(SOLD, 'overview', '', { auctions: () => settled({ ...LIMIT.settled, signedIn: true }) })).html)), /Auctions didn’t load\. More pages like this open in about 4 minutes\. /)
+})
+
+test('a list whose auctions are late has the room of rows like its own, and one that has all has none', async (t) => {
+  onItsDay(t)
+  const kept = async (more) => monthOf((await curve(SOLD, 'overview', '', more)).html), like = /data-kept="like"><div class="EventList\.like" aria-hidden="true">/
+  assert.match(await kept(LATE_AUCTIONS), like)
+  // Late events leave the auctions waiting for them.
+  assert.match(await kept({ events: (...asked) => ({ settled: events(...asked), late: true }) }), like)
+  assert.ok(!(await kept()).includes('data-kept'))
+  // Those that are known not to come take no room of theirs.
+  setAuctions('apart')
+  assert.match(await kept({ events: (...asked) => ({ settled: events(...asked), late: true }) }), /style="--room:28rem;--room-phone:30rem" data-kept="true"/)
+})
+
+test('the chart beside a list with auctions keeps its own height', async (t) => {
+  onItsDay(t)
+  assert.match(monthOf((await curve(SOLD, 'overview')).html), /<div class="decisions\.short">/)
+})
+
+test('the next auction of the bonds that are drawn is under the chart, and only one that is announced', async (t) => {
+  onItsDay(t)
+  const next = async (at, more) => heroOf((await curve(SOLD, 'overview', at, more)).html)
+  assert.match(textOf(await next('maturity=2y')), /Next: 2-year auction, Dec 28/)
+  assert.doesNotMatch(await next('maturity=10y'), /Next:/)
   // Late, its place is kept, unseen and unread, whether there will be one or not.
-  const late = await next(`${THEN}&maturity=10y`, { auctions: (...asked) => ({ ...auctions(...asked), late: true }) })
-  assert.match(late, /class="InstrumentHero\.unknown" aria-hidden="true">Next:/)
+  assert.match(await next('maturity=10y', LATE_AUCTIONS), /class="InstrumentHero\.unknown" aria-hidden="true">Next:/)
 })

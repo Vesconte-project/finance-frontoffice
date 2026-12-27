@@ -11,7 +11,7 @@ import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldRanking } from 
 import { useWhenHere } from '@/hooks/useWhenHere'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
-import { auctionMark, auctionsIn, nextAuction } from '@/lib/instruments/auctions'
+import { auctionMarks, auctionsIn, nextAuction } from '@/lib/instruments/auctions'
 import type { CurveKind } from '@/lib/instruments/bonds'
 import type { YieldsByCountry } from '@/lib/instruments/countries'
 import type { InstrumentEvents } from '@/lib/instruments/events'
@@ -19,6 +19,7 @@ import type { FundMoves } from '@/lib/instruments/fund'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
 import type { RankedRow } from '@/lib/instruments/view'
 import { stateCopy } from '@/lib/state-copy'
+import decisions from './decisions.module.css'
 import styles from './Yields.module.css'
 
 /** The curve is drawn all the same, so the state is a line under it and takes no place of its own. */
@@ -74,9 +75,9 @@ export function MonthActions({ study, ...at }: Omit<Study, 'line'>) {
   return <Answered answer={study} ticker={at.name} {...at} first={study} limit="instrument" around={() => null}>{({ months }) => (months.length ? <MonthChoice months={months} /> : null)}</Answered>
 }
 
-export function DailyBlock({ study, line, auctions, waiting, ...at }: Study & Auctions & Waiting) {
-  const sold = auctionsIn(useWhenHere(auctions))
-  return <Answered answer={study} ticker={at.name} {...at} name="Daily changes" limit="instrument" minHeight="22rem">{({ months }) => (months.length ? <DailyChanges months={months} line={line} term={maturityName(line)} events={sold ? 'Policy rate or auction' : 'Policy rate'} more={sold ? (day) => sold.auctions.filter(({ date, state }) => date === day && state !== 'cancelled').map(auctionMark) : undefined} /> : waiting)}</Answered>
+export function DailyBlock({ study, line, auctions, short, waiting, ...at }: Study & Auctions & Waiting & { /** It keeps its own height beside a list that can be opened to many times that. */ short: boolean }) {
+  const sold = auctionsIn(useWhenHere(auctions)), chart = <Answered answer={study} ticker={at.name} {...at} name="Daily changes" limit="instrument" minHeight="22rem">{({ months }) => (months.length ? <DailyChanges months={months} line={line} term={maturityName(line)} events={sold ? 'Policy rate or auction' : 'Policy rate'} more={sold ? (day) => auctionMarks(sold, day) : undefined} /> : waiting)}</Answered>
+  return short ? <div className={decisions.short}>{chart}</div> : chart
 }
 
 type History = { history: Promise<Answer<CurveHistory | null>> }

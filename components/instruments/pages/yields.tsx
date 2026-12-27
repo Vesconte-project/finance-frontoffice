@@ -21,10 +21,10 @@ import { placeOf } from '@/lib/instruments/country-places'
 import { maturityOf, type YieldStudy } from '@/lib/instruments/rates'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
-import { curveHistory, curveNow, findCurve, today, yieldStudy } from '@/lib/instruments/rates-source'
+import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
 import type { BondsRelated, GapCountries, YieldGaps } from '@/lib/instruments/yield-gap'
 import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
-import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
+import { SHARES_AND_BONDS, WITH_AUCTIONS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
 /** What the answer of one maturity has for other tabs than the one of the companies: of its figures only the yield is there. */
@@ -77,9 +77,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     overview: async (view) => {
       const { line, at: said, answer } = from(view), at = { ...said, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
       const ranking = rankingOf(id), related = bondsRelated(id), gaps = gapsOf(answer, ranking, related)
-      // Those of the months that the daily chart has, and what is due.
-      const sold = answer.then((came) => instrumentAuctions(id, view.known ?? null, came.state === 'ready' && came.data.months.length ? `${came.data.months[0].key}-01` : view.known ?? today()))
-      const [ranked, near, gap, dated, here] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps), inHand(events), inHand(sold)]), auctions = here ?? sold, known = !(ranked?.state === 'ready' && !ranked.data)
+      // Those of the months that the daily chart has, and what is due. Without a chart they are asked for as the other events are, from no day on.
+      const sold = WITH_AUCTIONS[id] ? answer.then((came) => instrumentAuctions(id, came.state === 'ready' && came.data.months.length ? `${came.data.months[0].key}-01` : null)) : null
+      const [ranked, near, gap, dated, here] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps), sold && inHand(events), sold && inHand(sold)]), auctions = here ?? sold ?? ready(null), known = !(ranked?.state === 'ready' && !ranked.data)
       return {
         ...(known ? { tab: ACROSS } : {}),
         real: {
@@ -92,11 +92,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             ...(known ? { '10-year, by country': (waiting) => <CountriesBlock {...at} ranking={ranked ?? ranking} twice={study?.twice ?? false} waiting={waiting} /> } : {}),
             'Gap between countries': (waiting) => <GapBlock {...at} gaps={gap ?? gaps} line={line} waiting={waiting} />,
           } },
-          month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} auctions={auctions} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} here={dated} auctions={auctions} waiting={waiting} /> } },
+          month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} auctions={auctions} short={sold !== null} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} here={dated} auctions={auctions} waiting={waiting} /> } },
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
           related: { whole: (_, waiting) => <RelatedBonds {...at} related={near ?? related} waiting={waiting} /> },
         },
-        foot: <SourceLines answers={[answer, now, events, sold, held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[answer, now, events, ...(sold ? [sold] : []), held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {
