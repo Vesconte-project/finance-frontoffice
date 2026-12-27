@@ -3,6 +3,7 @@
 import { Suspense, use, useState } from 'react'
 import Answered from '@/components/instruments/Answered'
 import { ChoiceControl } from '@/components/instruments/Choice'
+import InRoomOf from '@/components/instruments/InRoomOf'
 import InstrumentHero, { type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
 import { PRICES, REAL, TRADED } from '@/components/instruments/pages/commodity-tabs'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
@@ -19,20 +20,29 @@ function Choice({ byMonth, prices, onChange }: { byMonth: Promise<Answer<ByMonth
   return came.state === 'ready' && !came.data?.real?.line ? null : <div className={styles.prices}><ChoiceControl label={PRICES.label} options={PRICES.options} value={prices} onChange={onChange} /></div>
 }
 
+const AS_TRADED = 'As traded'
+
 /**
  * The price as it is traded, or that of each month in the money of the last one, where decades can be told apart: beside it
- * the price as traded in the same months, in the same unit. The readings are of the price as traded, stay, and say so.
+ * the price as traded in the same months, in the same unit. The readings are of the price
+ * as traded, and stay: they say so, and their day where the line has not come that far. Their words keep one room for both.
  */
-function PriceHero({ name, page, byMonth, ...own }: InstrumentHeroProps & AfterInflation) {
+function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & AfterInflation) {
   const [prices, setPrices] = useState<Prices>(TRADED)
   const actions = byMonth ? <Suspense><Choice byMonth={byMonth} prices={prices} onChange={setPrices} /></Suspense> : null
+  const own = !byMonth ? given : { ...given, counted: <InRoomOf words={AS_TRADED}>{given.counted}</InRoomOf>, view: { ...given.view, measures: given.view.measures.map((one) => ({ ...one, room: one.asTraded })) } }
   // Chosen only once its answer is here.
   const came = byMonth && prices === REAL ? use(byMonth) : null
   if (!came) return <InstrumentHero {...own} actions={actions} />
   if (came.state !== 'ready') return <InstrumentHero {...own} actions={actions} instead={<Answered answer={came} name="Price after inflation" ticker={name} page={page} limit="instrument" compact>{() => null}</Answered>} />
   const line = came.data?.real?.line
-  const measures = own.view.measures.map((one) => ({ ...one, name: one.asTraded ?? one.name }))
-  return line ? <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} counted={['As traded', own.counted].filter(Boolean).join(', ')} firstLeads defaultRange="All" /> : <InstrumentHero {...own} actions={actions} />
+  if (!line) return <InstrumentHero {...own} actions={actions} />
+  const ends = line.view.series[0].points.at(-1)?.date
+  const measures = given.view.measures.map((one) => {
+    const day = one.points[one.points.length - 1].date
+    return { ...one, ...(one.asTraded ? { name: one.asTraded, room: one.name } : {}), of: day === ends ? undefined : day }
+  })
+  return <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} counted={AS_TRADED} firstLeads defaultRange="All" />
 }
 
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */

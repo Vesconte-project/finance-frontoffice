@@ -160,15 +160,32 @@ test('a blank in the falls says all its months and why, and one line says it und
 })
 
 test('the readings under a price after inflation say that they are as traded and keep their place, and one that did not load moves nothing', async ({ page }) => {
+  test.setTimeout(90_000)
   const price = chapter(page, 'study'), aside = price.locator('[data-chapter-aside]')
-  for (const width of [1440, 768, 480, 360, 320]) {
+  // Letters a fiftieth of their size further apart, because they are wider on some machines: a wording that just fits there is where the other one does not.
+  await page.addInitScript(() => {
+    const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
+    add()
+  })
+  for (const width of [1440, 768, 480, 390, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await open(page, '/commodities/qa-oil')
-    const under = price.getByText(/^Below the last high, /), tall = async () => [Math.round((await under.boundingBox())!.height), Math.round((await aside.boundingBox())!.height)], before = await tall()
+    const under = price.getByText(/^(Below the last high|The middle daily move of the last 3 months, up or down), /)
+    /** The words over the lower pane, and the card, for each reading. */
+    const tall = async () => {
+      const heights: number[] = []
+      for (const reading of ['Daily move', 'Below high']) {
+        await aside.getByRole('button', { name: reading }).click()
+        heights.push(...await Promise.all([under, aside].map(async (one) => Math.round((await one.boundingBox())!.height))))
+      }
+      return heights
+    }
+    const before = await tall()
     await price.getByRole('radio', { name: 'After inflation' }).click()
     await expect(under).toHaveText('Below the last high, as traded, in US dollars a barrel')
-    await expect(aside.getByText('As traded', { exact: true })).toBeVisible()
     expect(await tall(), `${width} wide`).toEqual(before)
+    await expect(aside.getByText('As traded', { exact: true })).toBeVisible()
+    await expect(aside.getByText('Dec 24, 2026', { exact: true })).toHaveCount(await aside.getByRole('listitem').count())
     await open(page, '/commodities/qa-halved')
     const next = async () => (await chapter(page, 'returns').boundingBox())!.y + (await page.evaluate(() => window.scrollY)), stood = await next()
     await price.getByRole('radio', { name: 'After inflation' }).click()

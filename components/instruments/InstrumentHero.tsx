@@ -9,6 +9,7 @@ import { RecountNotes } from '@/components/charts/Recounted'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
+import InRoomOf from '@/components/instruments/InRoomOf'
 import { LowerPane, MainPane, readLines, useStudyReading, written } from '@/components/instruments/StudyPanes'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
@@ -32,7 +33,7 @@ export type InstrumentHeroProps = {
   /** What the change counts, after its period: "with dividends, in euros". Of a subject read by its value, what that is. */
   context?: string
   /** What every reading beside the chart is counted in, where the reader chooses it: "In euros". */
-  counted?: string
+  counted?: ReactNode
   /** Under the change: whose line it is, and what has to be known of it. Each in a `span`. */
   about?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
@@ -104,7 +105,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       </div>
       {measure ? (
         <>
-          <p className={styles.under}>{measure.href ? <Link prefetch={false} href={measure.href}>{measure.name}</Link> : measure.name}</p>
+          <p className={styles.under}><InRoomOf words={measure.room}>{measure.href ? <Link prefetch={false} href={measure.href}>{measure.name}</Link> : measure.name}</InRoomOf></p>
           <div ref={pane} className={styles.lower} data-swipe-ignore="">
             <ChartContainer className={styles.canvas} loadingText="">
               {({ width, height }) => <LowerPane width={width} height={height} {...panes} measure={measure} />}

@@ -467,8 +467,15 @@ test('the price after inflation is one press away, beside the price as traded, i
   assert.equal(real.match(/class="InstrumentHero\.line"/g).length - traded.match(/class="InstrumentHero\.line"/g).length, 1)
   assert.deepEqual(marksOf(real), ['measure', 'ink'])
   // The readings are those of the price as traded, in the same place, and say so: over them, and over the one that is drawn.
-  const aside = (html) => html.slice(html.indexOf('data-chapter-aside')), under = (html) => /class="InstrumentHero\.under">([^<]*)</.exec(html)[1]
-  assert.equal(aside(real).replace('<span class="ResearchChapter.cardMeta">As traded</span>', ''), aside(traded))
+  const aside = (html) => html.slice(html.indexOf('data-chapter-aside')), under = (html) => textOf(/class="InstrumentHero\.under">(.*?)<\/p>/.exec(html)[1]).trim()
+  // The words of the other choice keep their room, unread.
+  const days = /<small> Dec 24, 2026<\/small>/g
+  assert.equal(aside(real).match(days).length, aside(real).match(/<li>/g).length, 'each newer than the line says its day')
+  assert.equal(aside(real).replace('>As traded<', '><').replace(days, ''), aside(traded).replace(/<span class="InRoomOf\.root" data-room="As traded"><\/span>/, ''))
+  assert.match(aside(traded), /data-room="As traded"/)
+  assert.doesNotMatch(textOf(aside(traded)), /As traded/)
+  const rooms = (html) => /class="InstrumentHero\.under"><span class="InRoomOf\.root" data-room="([^"]*)"/.exec(html)[1]
+  assert.deepEqual([rooms(traded), rooms(real)], [under(real), under(traded)])
   assert.notEqual(aside(real), aside(traded))
   assert.deepEqual([under(traded), under(real)], ['across front contracts', 'as traded'].map((how) => `Below the last high, ${how}, in US dollars a barrel`))
   // In another money the average of a month stays in its own.
@@ -553,6 +560,10 @@ test('what happened to the price by day, and what comes next, are not of the lin
   const draw = (prices) => { chosen = prices ? { prices } : {}; try { return textOf(renderToStaticMarkup(React.createElement(PriceChapter, { name: 'Qa oil', page: '/commodities/qa-oil', study: ready(own), range: '5Y', byMonth: ready(studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data) }))) } finally { chosen = {} } }
   assert.match(draw(), / Events Next: Decision/)
   assert.doesNotMatch(draw('real'), /Events|Next:/)
+  // A reading says its day where that is not the last one of the line.
+  const said = (last) => { own.chapter.view.measures = own.chapter.view.measures.map((one) => ({ ...one, points: one.points.map((point, index, all) => (index === all.length - 1 ? { ...point, date: last } : point)) })); return draw('real') }
+  assert.match(said('2026-11'), / Below high Nov 2026 /)
+  assert.doesNotMatch(said('2026-10'), / Below high Oct 2026 /)
 })
 
 test('without the line the page is as it was: nothing more is offered, and the falls are listed', async () => {
