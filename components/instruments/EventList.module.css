@@ -166,7 +166,7 @@
   }
 }
 
-/* Or the room of rows like those that will come: they stand under them, unseen, and wrap as they do at every width and with every letter. The names and notes of a month can take a line more. */
+/* Or the room of rows like those that will come: the longest ones stand under them, unseen, and wrap at every width and with every letter no later than they do. */
 .room[data-kept='like'] {
   --notice: 0;
   min-height: 0;
@@ -183,7 +183,6 @@
 
 .like {
   display: grid;
-  padding-bottom: 1.5rem;
   visibility: hidden;
 }
 

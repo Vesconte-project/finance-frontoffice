@@ -119,12 +119,21 @@ export function auctionsLeft(events: InstrumentEvents, month: string): string[] 
   return rows.some(({ kind, date }) => kind === 'auction' && date.startsWith(month)) ? [] : ['Auctions are announced about a week before.']
 }
 
-const HELD: Auction = { date: '2026-12-08', state: 'held', due: false, clock: null, pays: 'fixed', months: 120, currency: 'USD', offered: null, rate: 5, cover: 2.5, buyers: { dealers: 0.1, direct: 0.2, indirect: 0.7 }, usual: { cover: 2.5, auctions: 6 } }
-const SOLD = [HELD, HELD, HELD, { ...HELD, due: true, clock: { time: '13:00', place: 'New York time', at: '2026-12-08T18:00:00.000Z' } }]
-const TIED = { called: null, missing: null, silence: false, recounted: false } as const
-/** The shape of a month with auctions as a list opens on it, for the room of one on its way: a report and three auctions, then the rest. Nobody sees or reads it. */
+const HELD: Auction = { date: '2026-05-28', state: 'held', due: false, clock: null, pays: 'fixed', months: 120, currency: 'USD', offered: null, rate: 5, cover: 2.5, buyers: { dealers: 0.1, direct: 0.2, indirect: 0.7 }, usual: { cover: 2.5, auctions: 6 } }
+const CLOCK = { time: '13:00', place: 'New York time', at: '2026-05-28T17:00:00.000Z' }
+const SOLD = [HELD, HELD, HELD, { ...HELD, due: true, clock: CLOCK }, HELD, HELD]
+const PLAIN = { date: HELD.date, due: false, since: false, href: null }, TIED = { called: null, missing: null, silence: false, recounted: false } as const
+/**
+ * The longest month with auctions as a list opens on it, for the room of one on its way. Nobody sees or reads it. It opens as the fullest months do, on a report and
+ * three auctions of a fixed rate, and each column has the longest words that these have there: a column takes its width from its own words and leaves the rest to the
+ * others, so that a shorter one here would let the names wrap later than those that come. The rest stays closed, and gives the button and every note of a usual month.
+ */
 export const LIKE_A_MONTH: InstrumentEvents = {
-  rows: [{ key: 'report', date: '2026-12-04', kind: 'release', due: false, clock: null, since: false, name: 'US unemployment', note: 'Nov 2026', href: null, figure: { text: '5.0%', small: '5.0% today' } }, ...SOLD.map((one, index) => auctionRow(one, String(index)))],
-  of: [{ ...TIED, kind: 'release', name: 'US unemployment', from: '2026-12-04', bills: false }, { ...TIED, kind: 'auction', name: 'US government bond yields', from: '2026-12-04', bills: true }],
-  meetings: [], auctions: SOLD, changes: [], rate: null, more: false, on: null, today: '2026-12-08', sources: [],
+  rows: [
+    { ...PLAIN, key: 'report', kind: 'release', clock: CLOCK, name: 'US industrial production', note: 'May 2026, early estimate', figure: { text: '5.0%', small: 'as it stands today', late: true } },
+    ...SOLD.map((one, index) => auctionRow(one, String(index))),
+    { ...PLAIN, key: 'meeting', kind: 'meeting', clock: null, name: 'Federal Reserve meeting', note: 'Unchanged', figure: { text: '5.0%', small: null }, decided: { rate: 'Federal Reserve policy rate, middle of the target range', inForce: [] } },
+  ],
+  of: [{ ...TIED, kind: 'release', name: 'US industrial production', from: HELD.date, bills: false }, { ...TIED, kind: 'auction', name: 'US government bond yields', from: HELD.date, bills: true }],
+  meetings: [], auctions: SOLD, changes: [], rate: null, more: false, on: null, today: HELD.date, sources: [],
 }
