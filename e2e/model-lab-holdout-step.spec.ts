@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
@@ -62,6 +62,11 @@ async function unfold(page: Page) {
   if (await block(page).isVisible()) return
   await page.getByRole('button', { name: /^Hold-out/ }).click()
   await expect(block(page)).toBeVisible()
+}
+/** Where a sign-in link brings the reader back: the page, then what its address says. The order is not ours: the development sign-in service sorts it on the first load. */
+async function backTo(link: Locator) {
+  const back = new URL(new URL((await link.getAttribute('href'))!, 'http://site').searchParams.get('redirect_url')!, 'http://site')
+  return [back.pathname, ...[...back.searchParams].sort()]
 }
 async function sound(page: Page, name: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBeLessThanOrEqual(0)
@@ -387,7 +392,7 @@ for (const width of WIDTHS) {
       await expect(ended).toContainText('Nothing was opened this time.')
       await expect(ended.getByRole('button', { name: 'Try again' })).toHaveCount(0)
       await expect(ended.locator('[data-sign-in-again]')).toBeFocused()
-      await expect(ended.locator('[data-sign-in-again]')).toHaveAttribute('href', `/sign-in?redirect_url=${encodeURIComponent(`${THREE}?variant=v002&tab=checks`)}`)
+      expect(await backTo(ended.locator('[data-sign-in-again]'))).toEqual([THREE, ['tab', 'checks'], ['variant', 'v002']])
       await sound(page, 'open, signed out')
       await shot(page, `open-signed-out-${state ? 'step' : 'today'}`, 'dialog[open] [data-prompt-panel]')
       await page.keyboard.press('Escape')
