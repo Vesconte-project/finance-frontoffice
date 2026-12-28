@@ -1389,16 +1389,36 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/runs/[id] header, right after Keep this variant fails to reach the platform',
   },
-  // Hold-out (B3.1): asked once before an act that cannot be undone; refused inline with its closed reason.
+  // Hold-out (B3.1): stored numbers, asked before they are shown; refused inline with its closed reason.
   'lab.run.holdout-confirm': {
     status: 'warning',
     surface: 'dialog',
-    statusLabel: 'Once only',
-    title: 'The hold-out opens once',
-    description: 'For these stocks, rule and dates; it cannot be closed again.',
-    primary: 'Open once',
+    statusLabel: 'Confirm',
+    title: 'Open the hold-out',
+    description: 'Its numbers are paid for; once shown, these months count as seen.',
+    primary: 'Open it',
     secondary: 'Not now',
-    where: '/lab/runs/[id], How sure block, right after Open hold-out is pressed on the kept variant',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out is pressed on the kept variant, whose numbers are stored',
+  },
+  // ENG-504: a hold-out of its own, paid apart. The facts under the sentence are `askFacts` (`lib/model-lab/holdout-step.ts`).
+  'lab.run.holdout-ask': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    title: 'Run the hold-out of {name}',
+    description: 'It costs {list}.',
+    primary: 'Run hold-out',
+    secondary: 'Not now',
+    where: '/lab/runs/[id], How sure block, right after Run hold-out is pressed on the kept variant',
+  },
+  'lab.run.holdout-cancel-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The hold-out wasn’t cancelled',
+    description: 'It may still be running.',
+    primary: 'Try again',
+    where: '/lab/runs/[id], How sure block, right after Cancel hold-out fails',
   },
   'lab.run.holdout-refused': {
     status: 'warning',

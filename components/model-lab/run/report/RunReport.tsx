@@ -33,7 +33,8 @@ import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail,
 import { labHref } from '@/lib/model-lab/ia'
 import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { guardsHold } from '@/lib/model-lab/guards'
-import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { keepMeanwhile } from '@/lib/model-lab/holdout-step'
+import { basisLabel, keptVariantId, reasonText, reasonWord, shortVariant } from '@/lib/model-lab/results'
 import { EVIDENCE_PAGES, FIRST_AND_WHEN, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
@@ -80,7 +81,7 @@ export default function RunReport(props: Props) {
   const href = (t: ReportTab) => reportHref(r.id, { tab: t, variant: variantParam })
   const internal = viewer.plan === 'internal'
   // Opening the hold-out is the internal plan's (finance-backend MINIMUM_PLAN `hold_out_open`).
-  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
+  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, unit: viewer.quota.unit, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
   // One reading for every reader: no depth modes (FV-32, FV-38). Every part is drawn.
   const { parts: P, noPositions } = runParts(common)
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
@@ -147,7 +148,7 @@ export default function RunReport(props: Props) {
   const benchSeries = d?.series?.benchmarkEquity ?? v.benchmarkSeries ?? r.benchmarkSeries
   const n = r.variants.length
   const failed = r.failedVariants?.length ?? 0
-  const short = (id: string) => id.replace(/^v0*/, 'v')
+  const short = shortVariant
 
   /* ---------- the tabs ---------- */
 
@@ -428,7 +429,7 @@ export default function RunReport(props: Props) {
         <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
       )}
       <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
-      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
+      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} meanwhile={props.holdOut ? keepMeanwhile(r.holdOut, v.id) : null} /> : null}
       {/* The whole run (a set with all its variants), after the run's own actions; a running run has no report, so no delete. */}
       <OfferDelete kind="run" id={r.id} after={labHref.thesis(r.thesisId)} models={keptId ? 1 : 0} className="self-start" />
     </>

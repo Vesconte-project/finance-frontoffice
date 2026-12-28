@@ -2,18 +2,25 @@ import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
-import type { ModelLabError, TestResults } from '@/lib/model-lab/contract'
+import type { ModelLabError, TestResults, Unit } from '@/lib/model-lab/contract'
+import { outlivesResults } from '@/lib/model-lab/holdout-step'
 import { keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
 import OfferDelete from './OfferDelete'
+import HoldOut from './run/HoldOut'
 import { labHref } from '@/lib/model-lab/ia'
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
-/** Retention removed the results: the settings that were tested stay beside the state. */
-export function ExpiredResults({ results }: { results: TestResults }) {
+/** Retention removed the results: the settings that were tested stay beside the state, and so does a hold-out that was opened, or that still waits or runs. */
+export function ExpiredResults({ results, unit, holdOut }: { results: TestResults; unit: Unit; holdOut: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {holdOut && outlivesResults(results.holdOut) ? (
+        <section className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5 lg:col-span-2" data-expired-holdout="">
+          <HoldOut h={results.holdOut} runId={results.id} variantId={null} set={results.dimensions.length > 0} unit={unit} kept={false} canOpen={false} publicStart={null} claim={null} />
+        </section>
+      ) : null}
       <StatePrompt
         id="lab.results.expired"
         actions={(copy) => (

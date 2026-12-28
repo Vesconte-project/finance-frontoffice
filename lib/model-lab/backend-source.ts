@@ -1,6 +1,6 @@
 import 'server-only'
 import { camelizeKeys, platformBody } from './case'
-import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
+import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail, readHoldOutJobStatus } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
 import { parseViewer } from './quota'
@@ -16,6 +16,8 @@ import {
   type CompareRef,
   type RunComparison,
   type Draft,
+  type HoldOut,
+  type HoldOutCancel,
   type HoldOutOpening,
   type HoldOutOutcome,
   type HoldOutRefusalReason,
@@ -223,15 +225,33 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+  async openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome> {
     try {
-      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body: { account_id: this.session.account.id } })
-      const body = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
-      if (typeof body.created !== 'boolean') throw new ModelLabError('upstream')
-      return { outcome: 'opened', created: body.created, holdOut: parseHoldOut(body.holdOut) }
+      // A backend that asks for no price refuses a field it does not know, null included (ENG-504).
+      const body = { account_id: this.session.account.id, ...(cost === undefined ? {} : { cost }) }
+      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body })
+      const answer = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
+      if (typeof answer.created !== 'boolean') throw new ModelLabError('upstream')
+      const holdOut = parseHoldOut(answer.holdOut)
+      return { outcome: holdOut.status === 'opened' ? 'opened' : 'asked', created: answer.created, holdOut }
     } catch (error) {
       const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
       if (refusal) return refusal
+      throw toModelLabError(error)
+    }
+  }
+
+  holdOut = async (testId: string): Promise<HoldOut> => parseHoldOut(await this.read(`/model-lab/tests/${testId}/holdout`))
+
+  /** A hold-out is a job of the platform, cancelled as any other: the route is not under `/model-lab`. */
+  async cancelHoldOut(jobId: string): Promise<HoldOutCancel> {
+    try {
+      const response = await this.session.request(this.scoped(`/research/jobs/${jobId}/cancel`), { method: 'POST' })
+      const answer = camelizeKeys<{ status?: unknown; cancelRequested?: unknown }>(await response.json())
+      const status = readHoldOutJobStatus(answer.status)
+      if (!status || typeof answer.cancelRequested !== 'boolean') throw new ModelLabError('upstream')
+      return { status, cancelRequested: answer.cancelRequested }
+    } catch (error) {
       throw toModelLabError(error)
     }
   }
@@ -378,6 +398,7 @@ export function holdOutRefusal(detail: unknown): HoldOutOutcome | null {
     reason: d.reason as HoldOutRefusalReason,
     opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null,
     ...(d.notScored === undefined ? {} : { notScored: d.notScored as NotScored | null }),
+    ...(typeof d.cost === 'number' && Number.isFinite(d.cost) && d.cost > 0 ? { cost: d.cost } : {}),
   }
 }
 

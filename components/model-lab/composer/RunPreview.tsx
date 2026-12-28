@@ -29,7 +29,7 @@ export default function RunPreview() {
   return (
     <div className="space-y-5 border-t border-[var(--line)] pt-4 text-left" data-run-preview="">
       <WhatRuns quote={PREVIEW_QUOTE} reuse={false} />
-      <PriceBars quote={PREVIEW_QUOTE} />
+      <PriceBars quote={PREVIEW_QUOTE} canAsk={false} />
       <div className="space-y-3 border-t border-[var(--line)] pt-4">
         <FindingStatus findings={PREVIEW_QUOTE.findings} />
         <FindingList findings={PREVIEW_QUOTE.findings} onFix={noFix} />

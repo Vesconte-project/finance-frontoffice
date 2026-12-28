@@ -5,6 +5,8 @@ import type {
   CompareRef,
   RunComparison,
   Draft,
+  HoldOut,
+  HoldOutCancel,
   HoldOutOutcome,
   KeepOutcome,
   Quote,
@@ -56,8 +58,15 @@ export interface ModelLabSource extends LabReadModels {
   shareThesis(thesisId: string): Promise<ThesisSummary>
   /** Keep one variant as the thesis's standing (B2.6). A refusal is an answer with its closed reason, not an error. */
   keepVariant(testId: string, variantId: string): Promise<KeepOutcome>
-  /** Open the kept variant's hold-out, once (B3.1). A refusal is an answer with its closed reason, not an error. */
-  openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome>
+  /**
+   * Ask for the kept variant's hold-out (B3.1, ENG-504). `cost` is the price the person saw, sent only when the platform
+   * asked for one: without it, stored numbers open at once. A refusal is an answer with its closed reason, not an error.
+   */
+  openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome>
+  /** ENG-504: the run's hold-out alone, to follow one that waits or runs. */
+  holdOut(testId: string): Promise<HoldOut>
+  /** ENG-504: cancel a hold-out that waits or runs, by its job's id. Nothing is charged. */
+  cancelHoldOut(jobId: string): Promise<HoldOutCancel>
   /** What was deleted and can come back, and what can be deleted now. The browser asks for both acts itself (`lib/removals.ts`). */
   removals(): Promise<LabRemovals>
 

@@ -454,7 +454,7 @@ export const PROPOSE_REFUSED: Readonly<Record<ProposeRefusal, string>> = {
   consent_text_outdated: 'The consent text changed. Read it again.',
   holdout_not_kept: 'This run kept no dates aside.',
   holdout_not_opened: 'Open the hold-out on this model first.',
-  holdout_results_missing: 'The sealed numbers did not arrive.',
+  holdout_results_missing: 'The hold-out numbers did not arrive.',
   check_policy_unreadable: 'The run’s check policy can’t be read.',
   holdout_claim_not_judged: 'No claim could be judged on the hold-out.',
   durable_record_missing: 'The run’s record is missing.',
@@ -468,7 +468,7 @@ export const WITHDRAW_REFUSED: Readonly<Record<WithdrawRefusal, string>> = {
 }
 
 export const HOLDOUT_STATUS_WORD: Readonly<Record<HoldOutStatus, string>> = {
-  sealed: 'Sealed',
+  sealed: 'Not opened',
   opened: 'Opened',
   opened_by_another_model: 'Opened on another model',
 }

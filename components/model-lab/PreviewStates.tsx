@@ -22,6 +22,9 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'settings', label: 'Model settings', options: [['on', 'Served'], ['absent', 'Not served']] },
   { key: 'detail', label: 'Run bundle', options: [['v1', 'As today'], ['v2', 'With engine exports']] },
   { key: 'set', label: 'Set', options: [['plain', 'Nothing kept'], ['kept', 'One kept'], ['partial', 'Kept, one failed']] },
+  // The hold-out (B3.1), and as a step of its own (ENG-504): seen on a run that keeps months apart.
+  { key: 'holdout', label: 'Months kept apart', options: [['none', 'None'], ['kept', 'Kept'], ['seen', 'Seen before'], ['other', 'No variant kept'], ['missing', 'Paid, no numbers']] },
+  { key: 'holdoutStep', label: 'Hold-out step', options: [['absent', 'Not served'], ['ask', 'Can be asked'], ['bare', 'Time not known'], ['stored', 'Numbers stored'], ['price', 'Price changes'], ['queued', 'Waits'], ['running', 'Runs'], ['cancelling', 'Being cancelled'], ['failed', 'No numbers'], ['unrecorded', 'No reason stored'], ['cancelled', 'Cancelled'], ['opened', 'Opened']] },
   { key: 'periods', label: 'Test periods', options: [['absent', 'Not served'], ['all', 'All scored'], ['left-out', 'Some left out'], ['missing', 'Not recorded']] },
   { key: 'days', label: 'Days counted', options: [['absent', 'Not served'], ['new', 'A new run'], ['old', 'An older run'], ['old-short', 'An older run, days missing'], ['unrecorded', 'Not recorded'], ['mixed', 'Old beside new']] },
   { key: 'review', label: 'Review', options: [['some', 'Served'], ['closed', 'Not served']] },

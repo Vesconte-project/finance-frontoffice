@@ -264,10 +264,10 @@ test('a refused opening says why the variant has no numbers, where the backend s
     return holdOutRefusedText(outcome)
   }
   assert.deepEqual(refusal({}), { outcome: 'refused', reason: 'holdout_results_missing', opened: null })
-  assert.equal(text({}), 'There are no sealed numbers to open.')
-  assert.equal(text({ not_scored: null }), 'There are no sealed numbers to open.')
-  assert.equal(text({ not_scored: ROW }), 'There are no sealed numbers to open. The time limit was reached before the work was done.')
-  assert.equal(text({ not_scored: OLD_ROW }), 'There are no sealed numbers to open. The reason was not recorded.')
+  assert.equal(text({}), 'There are no hold-out numbers to open.')
+  assert.equal(text({ not_scored: null }), 'There are no hold-out numbers to open.')
+  assert.equal(text({ not_scored: ROW }), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
+  assert.equal(text({ not_scored: OLD_ROW }), 'There are no hold-out numbers to open. The reason was not recorded.')
   assert.equal(text({ reason: 'holdout_already_opened', opened: OPENED.opened, not_scored: null }), 'It was already opened for these stocks, rule and dates. Opened Dec 4, 2026.')
   // A row that does not fit is not a refusal this page can word: the opening reads as failed.
   for (const row of BAD_ROWS.slice(1)) assert.equal(refusal({ not_scored: row }), null, JSON.stringify(row))
@@ -358,7 +358,7 @@ test('fixtures: a hold-out without numbers names its variant, and its opening is
   assert.equal(noNumbersWhy(single.holdOut, only.id), 'The time limit was reached before the work was done.')
   const refused = await source.openHoldOut(SINGLE, only.id)
   assert.ok(refused.outcome === 'refused')
-  assert.equal(holdOutRefusedText(refused), 'There are no sealed numbers to open. The time limit was reached before the work was done.')
+  assert.equal(holdOutRefusedText(refused), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
   const three = await source.getTestResults(fixtureId('results:set-three'))
   assert.deepEqual(three.variants.map((v) => noNumbersWhy(three.holdOut, v.id)), [periodReasonText('machine_ran_out'), null, null])
   // The older backend of the other scenarios says nothing.

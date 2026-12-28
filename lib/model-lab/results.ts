@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type UnscoredTail, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type HoldOutJob, type HoldOutJobStatus, type JointBar, type NotScored, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type UnscoredTail, type Variant, type VariantDetail } from './contract'
 import { readCheckSummary } from './check-summary'
 import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
@@ -198,7 +198,11 @@ export function keptVariantId(results: TestResults): string | null {
   return results.variants.some((v) => v.id === kept.variantId) ? kept.variantId : null
 }
 
+/** A variant as the pages name it: "v3" for `v003`. */
+export const shortVariant = (id: string): string => id.replace(/^v0*/, 'v')
+
 const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
+const HOLDOUT_JOB_STATUSES: readonly HoldOutJobStatus[] = ['queued', 'running', 'completed', 'failed', 'cancelled']
 
 /** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. The run it names is null once that run is deleted. */
 export function isHoldOutOpening(o: unknown): boolean {
@@ -236,9 +240,49 @@ function checkHoldOut(value: unknown): void {
   if (value.status === 'opened' && !isRecord(value.opened)) fail()
 }
 
-/** The hold-out as served, its sealed numbers with their test periods (ENG-1570) and their days (ENG-1723) read alone. */
+/* What can be asked and the last job (ENG-504), each read alone: absent stays absent, a shape that does not fit is null and offers nothing, never a failed page. */
+
+const isMoment = (value: unknown): value is string => isText(value) && !Number.isNaN(Date.parse(value))
+
+/** A price goes with a job of its own, and none with stored numbers, which open free. */
+function isHoldOutAsk(ask: unknown): boolean {
+  return isRecord(ask) && isText(ask.variantId) && typeof ask.stored === 'boolean' && (ask.stored ? ask.cost === null : isNumber(ask.cost) && ask.cost > 0)
+    && (ask.estimatedSeconds === null || (isNumber(ask.estimatedSeconds) && ask.estimatedSeconds >= 0)) && (ask.mayNotFinish === null || typeof ask.mayNotFinish === 'boolean') && (ask.until === null || isMoment(ask.until))
+}
+
+/** The jobs of the platform are written `canceled`, its runs and this job `cancelled`: one word here. */
+export function readHoldOutJobStatus(value: unknown): HoldOutJobStatus | null {
+  const status = value === 'canceled' ? 'cancelled' : value
+  return HOLDOUT_JOB_STATUSES.find((known) => known === status) ?? null
+}
+
+function readHoldOutJob(job: unknown): HoldOutJob | null {
+  if (!isRecord(job) || !isText(job.id) || !isText(job.variantId) || !isMoment(job.askedAt) || typeof job.cancelRequested !== 'boolean' || !isNumber(job.cost) || job.cost < 0) return null
+  const status = readHoldOutJobStatus(job.status)
+  // A reason that does not fit is one this page cannot read: the job still ended, and still cost what it says.
+  return status && { id: job.id, variantId: job.variantId, status, askedAt: job.askedAt, cancelRequested: job.cancelRequested, cost: job.cost, failure: isNotScored(job.failure) ? (job.failure as unknown as NotScored) : null }
+}
+
+function withHoldOutStep(value: Record<string, unknown>): Record<string, unknown> {
+  const { ask, askUnavailable, job, ...rest } = value
+  const misfit = ask !== undefined && ask !== null && !isHoldOutAsk(ask)
+  return {
+    ...rest,
+    ...(ask === undefined ? {} : { ask: misfit ? null : ask }),
+    ...(misfit ? { askUnavailable: 'detail_part_unreadable' } : askUnavailable === undefined ? {} : { askUnavailable: askUnavailable === null || isText(askUnavailable) ? askUnavailable : 'detail_part_unreadable' }),
+    ...(job === undefined ? {} : { job: readHoldOutJob(job) }),
+  }
+}
+
+/** Whether another program measured the hold-out (ENG-504): absent stays absent, and anything but yes or no is not known. */
+const withEnginesChanged = (results: Record<string, unknown>): Record<string, unknown> =>
+  results.enginesChanged === undefined || typeof results.enginesChanged === 'boolean' ? results : { ...results, enginesChanged: null }
+
+/** The hold-out as served, with its step read alone, and so its numbers' test periods (ENG-1570) and days (ENG-1723). */
 function withSealedParts(value: unknown): unknown {
-  return isRecord(value) && isRecord(value.results) ? { ...value, results: withHoldOutDays(withTestPeriods(value.results)) } : value
+  if (!isRecord(value)) return value
+  const step = withHoldOutStep(value)
+  return isRecord(step.results) ? { ...step, results: withEnginesChanged(withHoldOutDays(withTestPeriods(step.results))) } : step
 }
 
 /** The `hold_out` of an opening's answer, read as on the results. */
@@ -1079,13 +1123,13 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   hurdle_rose_with_trials: { word: 'Higher bar', detail: 'More variants were tried, so the bar is higher.' },
   picked_after_results: { word: 'Picked after', detail: 'The variant was picked after the results were seen.' },
   // The hold-out of a run and of a model.
-  not_opened: { word: 'Sealed', detail: 'The hold-out has not been opened.' },
+  not_opened: { word: 'Not opened', detail: 'The hold-out has not been opened.' },
   opened_once: { word: 'Opened', detail: 'The hold-out was opened.' },
   not_applied: { word: MISSING_REASON.notTested, detail: 'No dates were kept aside.' },
   not_enough_history: { word: 'Too short', detail: 'The history was too short to keep dates aside.' },
   holdout_not_kept: { word: 'No hold-out', detail: 'This run kept no dates aside.' },
-  sealed_numbers_missing: { word: MISSING_REASON.notReported, detail: 'The sealed numbers did not arrive.' },
-  not_in_sealed_numbers: { word: MISSING_REASON.notReported, detail: 'The sealed numbers do not have this figure.' },
+  sealed_numbers_missing: { word: MISSING_REASON.notReported, detail: 'The hold-out numbers did not arrive.' },
+  not_in_sealed_numbers: { word: MISSING_REASON.notReported, detail: 'The hold-out numbers do not have this figure.' },
   not_judged_on_hold_out: { word: 'Not judged here', detail: 'This claim is not judged on the hold-out.' },
   check_policy_unreadable: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run cannot be read.' },
   // The model card, a panel of models and the inputs they use (`model_lab_models`, `model_lab_panels`, `model_lab_feature_use`).

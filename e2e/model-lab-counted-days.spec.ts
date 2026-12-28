@@ -232,7 +232,7 @@ test('how it is tested: calendar days, the tests the platform makes, and final m
     await expect(chart.locator('[data-how-tested="not-kept"]')).toHaveCount(0)
     await shot(page, 'chart', '[data-board-element="composer-model.how-tested"]')
     await noOverflow(page)
-    // Twelve months asked for and three years of prices: too little is left to learn on, so the price has no sealed pass and the run keeps none.
+    // Twelve months asked for and three years of prices: too little is left to learn on, so the price has no hold-out and the run keeps none.
     await page.goto('/lab/new?step=stocks')
     await streamed(page)
     for (const symbol of ['QAS', 'QAM', 'QAL', 'QAK', 'QANEW']) {
@@ -242,9 +242,9 @@ test('how it is tested: calendar days, the tests the platform makes, and final m
     await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Model/ }).click()
     await more()
     await page.locator('[data-setting-row="holdout"]').getByRole('radio', { name: '12 mo' }).click()
-    await expect(chart.locator('[data-how-tested="not-kept"]')).toHaveText('The final 12 months are not kept apart: the history is too short.', { timeout: 30_000 })
-    await expect(chart).not.toContainText('Sealed final')
-    await expect(page.getByRole('navigation', { name: 'New thesis steps' })).not.toContainText('sealed year')
+    await expect(chart.locator('[data-how-tested="not-kept"]')).toHaveText('The last 12 months are not kept apart: the history is too short.', { timeout: 30_000 })
+    await expect(chart).not.toContainText('Last 12 months, kept apart')
+    await expect(page.getByRole('navigation', { name: 'New thesis steps' })).not.toContainText('kept apart')
     await expect(chart.locator('[data-how-tested="count"]')).toHaveText('About 9 tests, one after the other.')
     await shot(page, 'chart-not-kept', '[data-board-element="composer-model.how-tested"]')
     await noOverflow(page)

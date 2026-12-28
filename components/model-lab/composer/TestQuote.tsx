@@ -11,6 +11,7 @@ import {
   amountText,
   duplicateRefusal,
   findingCounts,
+  holdOutLater,
   priceRows,
   showsReuse,
   sortedFindings,
@@ -78,8 +79,9 @@ export function WhatRuns({ quote, reuse }: { quote: Quote; reuse: boolean }) {
   )
 }
 
-/** The quote's lines as bars on its total, the total, and the total without reuse when the quote says reuse saves. */
-export function PriceBars({ quote }: { quote: Quote }) {
+/** The quote's lines as bars on its total, the total, the total without reuse when the quote says reuse saves, and what the hold-out would cost later (`canAsk`: the reader's plan runs it). */
+export function PriceBars({ quote, canAsk }: { quote: Quote; canAsk: boolean }) {
+  const later = holdOutLater(quote, canAsk)
   const rows = priceRows(quote)
   const reuse = showsReuse(quote)
   const reuseScale = Math.max(quote.naiveTotal, quote.total)
@@ -119,6 +121,12 @@ export function PriceBars({ quote }: { quote: Quote }) {
           </div>
         ) : null}
       </dl>
+      {later ? (
+        <div className="space-y-1 text-caption text-content-secondary" data-composer-holdout="">
+          <p>{later.months}</p>
+          <p>{later.price}</p>
+        </div>
+      ) : null}
     </div>
   )
 }

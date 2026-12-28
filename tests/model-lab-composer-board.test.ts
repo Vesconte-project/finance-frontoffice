@@ -142,7 +142,7 @@ test('report chips: the served result blocks the board names, with one Checks ch
   assert.ok(rest >= 0)
 })
 
-test('walk schedule: calendar days, the gap inside the learning window, newest kept, hold-out sealed', () => {
+test('walk schedule: calendar days, the gap inside the learning window, newest kept, the hold-out apart', () => {
   const count = (historyYears: number, train: number, holdoutMonths: number | null, embargo = 5) => walkSchedule({ historyYears, train, test: 63, embargo, holdoutMonths })?.count
   // The tests the platform makes with these settings (ENG-1723).
   assert.equal(count(3, 504, null), 9)
@@ -193,7 +193,7 @@ test('how it is tested in words: calendar days for learning and tests, trading d
   assert.equal(paramById('embargo')!.hint, BOARD_WORDS.embargo.hint)
 })
 
-test('a hold-out asked for is not kept when the quote prices lines and none is its sealed pass', () => {
+test('a hold-out asked for is not kept when the quote prices lines and none is its own', () => {
   const line = (key?: string) => ({ ...(key ? { key } : {}), label: 'A line', amount: 1, note: null })
   assert.equal(holdOutNotKept({ lines: [line('training'), line('checks')] }), true)
   assert.equal(holdOutNotKept({ lines: [line('training'), line('holdout')] }), false)
@@ -272,7 +272,7 @@ test('the rail says each step in the boards\' words', () => {
   })
   assert.equal(rail.target, '10, 20 days')
   assert.equal(rail.features, '14 features')
-  assert.equal(rail.model, 'Boosting · sealed year')
+  assert.equal(rail.model, 'Boosting · 12 mo kept apart')
   assert.equal(rail.rules, 'In 55, 60% · out 50%')
   assert.equal(rail.review, 'Standard · 2.92')
   assert.match(rail.stocks ?? '', /· 2 stocks$/)

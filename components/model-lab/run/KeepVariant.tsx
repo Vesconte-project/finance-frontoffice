@@ -18,8 +18,10 @@ type Refusal = Extract<KeepOutcome, { outcome: 'refused' }>
  * "Keep this variant" (B2.6): offered only when every guard holds. Kept, it becomes the
  * thesis's standing and the button becomes the "Kept" fact. A refusal is an answer, not a
  * fault: an inline warning with its reason and the guards that block, linking to their rows.
+ * `meanwhile`: the hold-out of another variant waits or runs, and does not move with the choice
+ * (`keepMeanwhile`), which is read before the press.
  */
-export default function KeepVariant({ testId, variantId, guardsHold, kept, checksHref = '' }: { testId: string; variantId: string; guardsHold: boolean; kept: boolean; checksHref?: string }) {
+export default function KeepVariant({ testId, variantId, guardsHold, kept, checksHref = '', meanwhile = null }: { testId: string; variantId: string; guardsHold: boolean; kept: boolean; checksHref?: string; meanwhile?: string | null }) {
   const router = useRouter()
   const id = useId()
   const [busy, setBusy] = useState(false)
@@ -64,12 +66,13 @@ export default function KeepVariant({ testId, variantId, guardsHold, kept, check
           className={cn(buttonClass({ size: 'sm' }), 'disabled:cursor-not-allowed disabled:opacity-50')}
           onClick={() => void keep()}
           disabled={!guardsHold || busy}
-          aria-describedby={guardsHold ? undefined : `${id}-why`}
+          aria-describedby={[guardsHold ? null : `${id}-why`, meanwhile ? `${id}-meanwhile` : null].filter(Boolean).join(' ') || undefined}
           data-keep-variant=""
         >
           {busy ? 'Keeping…' : 'Keep this variant'}
         </button>
         {guardsHold ? null : <span id={`${id}-why`} className="text-caption text-content-muted" data-keep-needs="">Needs every guard to hold</span>}
+        {meanwhile ? <span id={`${id}-meanwhile`} className="basis-full text-caption text-content-secondary" data-keep-meanwhile="">{meanwhile}</span> : null}
       </span>
       {refusal ? (
         <div ref={refusedRef} tabIndex={-1} className="basis-full focus:outline-none" data-keep-refused={refusal.reason}>

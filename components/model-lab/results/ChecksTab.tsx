@@ -17,7 +17,7 @@ import {
 } from '@/lib/model-lab/check-summary'
 import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit, VariantDetail } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardNumbers, guardWhy } from '@/lib/model-lab/guards'
-import { NO_HOLDOUT_NUMBERS, holdOutPhase, noNumbersWhy } from '@/lib/model-lab/holdout'
+import { holdOutLine, servesStep } from '@/lib/model-lab/holdout-step'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { BOARD_CHECK_NAME, GLYPH_CHAR, GUARD_GLYPH, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
 import { EVIDENCE_TITLE, LOCKED_REASONS, type EvidencePage } from '@/lib/model-lab/run-report'
@@ -507,14 +507,14 @@ export default function ChecksTab(p: Props) {
   )
 
   /* Hold-out */
-  const phase = holdOutPhase(p.holdOut)
   const drawn = holdOutDrawn(p.holdOut, p.holdOutServed)
-  const holdOutText = !p.holdOut.applied ? 'No hold-out in this run' : noNumbersWhy(p.holdOut, p.variantId) ? NO_HOLDOUT_NUMBERS.title : phase === 'opened' ? 'Opened' : p.holdOut.months ? `Sealed ${p.holdOut.months} months · not opened` : 'Sealed · not opened'
+  const holdOutText = holdOutLine(p.holdOut, p.variantId)
   const holdOutCard = (
     <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]" block={{ id: 'honesty.hold_out', state: 'ok' }}>
       <div className="space-y-3 pt-1" data-holdout-board={drawn ? 'served' : p.holdOut.applied ? 'being-built' : 'none'}>
-        {drawn ? p.holdOutServed : p.holdOut.applied ? <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" /> : <p className="flex min-h-10 w-full items-center text-body-sm text-content-secondary" data-holdout-unused="" {...boardElement('checks.holdout-timeline')}>{holdOutText}</p>}
-        <TestWithHoldOut />
+        {drawn ? p.holdOutServed : p.holdOut.applied ? <BeingBuiltCell subject="Test periods and hold-out" height={40} element="checks.holdout-timeline" className="w-full" /> : <p className="flex min-h-10 w-full items-center text-body-sm text-content-secondary" data-holdout-unused="" {...boardElement('checks.holdout-timeline')}>{holdOutText}</p>}
+        {/* Where the platform runs it as a step of its own (ENG-504), its button is in the block. */}
+        {servesStep(p.holdOut) ? null : <TestWithHoldOut />}
       </div>
     </CheckCard>
   )

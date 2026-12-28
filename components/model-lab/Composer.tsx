@@ -589,7 +589,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       : { quick: null, standard: null, thorough: null }
 
   const chosenFeatures = selectedFeatures(capabilities.features.baseColumns, capabilities.features.families, families, capabilities.features.catalogue)
-  // Asked for and not kept apart, as the quote prices it: the run seals nothing, so no part of the page says it does.
+  // Asked for and not kept apart, as the quote prices it: the run keeps nothing apart, so no part of the page says it does.
   const notKept = holdout !== null && holdOutNotKept(shownQuote)
   const rail = railValues({
     job,
@@ -923,7 +923,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 {shownQuote ? (
                   <div id={priceId} className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && 'max-md:hidden')} data-review-quote="">
                     <WhatRuns quote={shownQuote} reuse={reuse !== null} />
-                    <PriceBars quote={shownQuote} />
+                    <PriceBars quote={shownQuote} canAsk={viewer.plan === 'internal'} />
                   </div>
                 ) : null}
                 <RunContext variants={shownQuote ? shownQuote.variants : null} newThesis={initial.thesisId === null} context={initial.context ?? null} thesisTitle={initial.thesisTitle ?? null} />

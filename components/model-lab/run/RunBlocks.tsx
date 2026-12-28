@@ -20,7 +20,7 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
-import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Unit, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import { yearsCount } from '@/lib/model-lab/counted-days'
 import { receiptEngines } from '@/lib/model-lab/engine-words'
 import { formatParam, paramById } from '@/lib/model-lab/params'
@@ -69,7 +69,7 @@ type Props = Readonly<{
   evidence: ThesisEvidence | null
   ledger: Readonly<{ at: number; of: number }> | null
   /** The hold-out surfaces (B3.1), on where the platform offers them (`holdOutShown`). */
-  holdOut?: Readonly<{ kept: boolean; canOpen: boolean; foldRecord?: boolean }> | null
+  holdOut?: Readonly<{ kept: boolean; canOpen: boolean; unit: Unit; foldRecord?: boolean }> | null
   /** Where the survivorship limit's "See stocks used" leads: the claim block here, the Checks tab in the report. */
   namedLimitHref?: string
   /** Where the guard and check rows live: the report's Checks tab (FO-4); '' when they are on this page. */
@@ -453,7 +453,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
       </dl>
     ),
     holdOut: holdOut ? (
-      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} kept={holdOut.kept} canOpen={holdOut.canOpen} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} foldRecord={holdOut.foldRecord} />
+      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} set={results.variants.length > 1 || results.dimensions.length > 0} unit={holdOut.unit} kept={holdOut.kept} canOpen={holdOut.canOpen} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} foldRecord={holdOut.foldRecord} />
     ) : null,
     ranges: iv ? (
       <Part name="Range of the outcome" note="90% of resampled paths">

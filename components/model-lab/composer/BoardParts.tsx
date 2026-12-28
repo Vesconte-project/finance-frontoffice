@@ -655,7 +655,7 @@ function SelectedFeaturesServed({ rows, held }: { rows: readonly SelectedFeature
 type TestingChartProps = { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; notKept?: boolean; expanding?: boolean }
 
 export function TestingChart(props: TestingChartProps) {
-  return <BoardSlot element="composer-model.how-tested" placeholder={{ kind: 'block', height: 90, label: 'How it is tested', text: 'Each learn-then-test step of this run, with the sealed months.' }}>{() => <TestingChartServed {...props} />}</BoardSlot>
+  return <BoardSlot element="composer-model.how-tested" placeholder={{ kind: 'block', height: 90, label: 'How it is tested', text: 'Each learn-then-test step of this run, with the months kept apart.' }}>{() => <TestingChartServed {...props} />}</BoardSlot>
 }
 
 function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths, notKept = false, expanding = false }: TestingChartProps) {
@@ -672,7 +672,7 @@ function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths,
       <SubHead aside={`${years} ${years === 1 ? 'year' : 'years'} of prices`}>How it is tested</SubHead>
       {plan && rows.length > 0 ? (
         <>
-          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={[aboutTests(plan.count), `${learnsText(plan)}.`, `${testsText(plan)}.`, ...(plan.sealed ? [`The final ${holdoutMonths} months are sealed.`] : [])].join(' ')}>
+          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={[aboutTests(plan.count), `${learnsText(plan)}.`, `${testsText(plan)}.`, ...(plan.sealed ? [`The last ${holdoutMonths} months are kept apart.`] : [])].join(' ')}>
             {rows.map((s, i) => (
               <g key={i}>
                 <rect x={x(s.learnFrom)} y={i * rowH} width={Math.max(0.1, x(s.learnTo) - x(s.learnFrom))} height={rowH - 3} fill="var(--line-strong)" />
@@ -695,9 +695,9 @@ function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths,
             <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--accent)]" />{testsText(plan)}</span>
             <span data-how-tested="count">{aboutTests(plan.count)}</span>
             <span>{gapText(plan.embargo)}</span>
-            {plan.sealed > 0 ? <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-3 w-3 border border-dashed border-[var(--line-strong)]" />Sealed final {holdoutMonths} months</span> : null}
+            {plan.sealed > 0 ? <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-3 w-3 border border-dashed border-[var(--line-strong)]" />Last {holdoutMonths} months, kept apart</span> : null}
           </p>
-          {notKept && holdoutMonths ? <p className="text-caption text-content-secondary" data-how-tested="not-kept">{`The final ${holdoutMonths} months are not kept apart: the history is too short.`}</p> : null}
+          {notKept && holdoutMonths ? <p className="text-caption text-content-secondary" data-how-tested="not-kept">{`The last ${holdoutMonths} months are not kept apart: the history is too short.`}</p> : null}
         </>
       ) : (
         <p className="rounded-md border border-dashed border-[var(--line-strong)] px-4 py-6 text-sm text-content-primary" data-how-tested="too-short">

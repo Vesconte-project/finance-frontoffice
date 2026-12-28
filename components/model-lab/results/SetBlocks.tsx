@@ -7,7 +7,7 @@ import type { SetResults, TestResults, Variant } from '@/lib/model-lab/contract'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { formatDay } from '@/lib/format-date'
-import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { reasonText, reasonWord, shortVariant } from '@/lib/model-lab/results'
 import { fallText, percentText, periodsView, type PeriodsView, pointsBySetting, pointsText, servedFall, signTone, symmetricScale, variantScatter, why, type SettingGrid } from '@/lib/model-lab/results-view'
 import { countText, periodCountText } from '@/lib/model-lab/test-periods'
 import { cn } from '@/lib/utils'
@@ -190,7 +190,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
 export function EveryVariant({ results, keptId, family, href }: { results: TestResults; keptId: string | null; family: string | null; href: (variantId: string) => string }) {
   const s = variantScatter(results)
   if (s.notServed) return <BeingBuilt size="chart" height={340} label="Every variant" headingLevel="h2" element="variants.scatter">Each variant’s points ahead against its worst fall.</BeingBuilt>
-  const short = (id: string) => id.replace(/^v0*/, 'v')
+  const short = shortVariant
   const split = results.dimensions.at(-1)
   const pair = split && split.values.length === 2 ? split : null
   const open = (v: Variant) => !!pair && v.values[pair.id] === pair.values[0]

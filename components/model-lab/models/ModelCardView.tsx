@@ -141,15 +141,15 @@ export function HoldOutLog({ h }: { h: ModelHoldOut }) {
       items={[
         ['Status', HOLDOUT_STATUS_WORD[h.status]],
         ['Dates', `${formatFullDay(h.from) ?? h.from} – ${formatFullDay(h.to) ?? h.to}`],
-        ['Opened', o?.openedAt ? formatFullMoment(o.openedAt) ?? o.openedAt : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Opened" />],
-        ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Settings seen first" />],
-        ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Seen before" />],
+        ['Opened', o?.openedAt ? formatFullMoment(o.openedAt) ?? o.openedAt : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Opened" />],
+        ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Settings seen first" />],
+        ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Seen before" />],
         ['Days counted', days?.counted ? (
           <span key="days" className="block space-y-1" data-holdout-days="">
             <span className="block">{days.counted}</span>
             {days.why ? <span className="block font-sans text-caption text-content-secondary" data-holdout-days-why="">{days.why}</span> : null}
           </span>
-        ) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : 'Sealed'} subject="Days counted" />],
+        ) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : HOLDOUT_STATUS_WORD.sealed} subject="Days counted" />],
         ...(periods ? [['Hold-out periods', <PeriodCount key="periods" view={periods} subject="Hold-out periods" />] as const] : []),
       ]}
     />

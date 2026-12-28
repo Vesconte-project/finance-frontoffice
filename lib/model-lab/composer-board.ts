@@ -225,11 +225,13 @@ export const testsText = (plan: Pick<WalkSchedule, 'test'>): string => `Tests on
 export const gapText = (embargo: number): string => (embargo ? `Gap of ${daysText(embargo, 'trading')} before each test` : 'No gap before each test')
 
 /**
- * Whether a quote says that the final months asked for are not kept apart. The platform prices the sealed
- * pass on a line of its own (`holdout`) and leaves that line out when no variant keeps a hold-out (ENG-554),
- * with the reason among its findings. A quote of an older backend names no line, so it says nothing.
+ * Whether a quote says that the final months asked for are not kept apart. The platform says so with a null
+ * `holdout` (ENG-504), unless the draft could not be worked out at all. One that runs the hold-out inside the
+ * main test prices it on a line of its own (`holdout`) and leaves that line out when no variant keeps one
+ * (ENG-554), with the reason among its findings. A quote of an older backend names no line, so it says nothing.
  */
-export function holdOutNotKept(quote: Pick<Quote, 'lines'> | null): boolean {
+export function holdOutNotKept(quote: Pick<Quote, 'lines' | 'holdout' | 'stageCountsUnavailable'> | null): boolean {
+  if (quote?.holdout !== undefined) return quote.holdout === null && !quote.stageCountsUnavailable
   return !!quote && quote.lines.some((line) => line.key) && !quote.lines.some((line) => line.key === 'holdout')
 }
 

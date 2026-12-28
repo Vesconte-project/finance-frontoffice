@@ -16,11 +16,12 @@ import RetryDialog from '../thesis/RetryDialog'
 type Refusal = Extract<HoldOutOutcome, { outcome: 'refused' }>
 
 /**
- * "Open hold-out" (B3.1), on the kept variant only. It asks first, in a PromptPanel dialog,
- * because it can be done once; opened, the page reloads with the sealed numbers. A refusal
- * is an answer, not a fault: an inline warning with its closed reason, linking to the log.
+ * "Open hold-out" (B3.1), on the kept variant only, for numbers its run already has. It asks
+ * first, in a PromptPanel dialog, because they cannot be unseen; opened, the page reloads with
+ * them. A refusal is an answer, not a fault: an inline warning with its closed reason, linking
+ * to the log. `onlyOne`: a backend that then refuses these dates to every other run.
  */
-export default function OpenHoldOut({ testId, variantId, logId }: { testId: string; variantId: string; logId: string }) {
+export default function OpenHoldOut({ testId, variantId, logId, onlyOne }: { testId: string; variantId: string; logId: string; onlyOne: boolean }) {
   const router = useRouter()
   const id = useId()
   const [asking, setAsking] = useState(false)
@@ -70,7 +71,9 @@ export default function OpenHoldOut({ testId, variantId, logId }: { testId: stri
             description={copy.description}
             descriptionId={`${id}-description`}
             actions={
-              <div className="flex flex-wrap gap-2">
+              <div className="w-full space-y-3">
+                {onlyOne ? <p className="text-body-sm text-content-primary" data-holdout-only-one="">Other runs of these stocks, rule and dates can’t open it afterwards.</p> : null}
+                <div className="flex flex-wrap gap-2">
                 <button
                   ref={openRef}
                   type="button"
@@ -86,6 +89,7 @@ export default function OpenHoldOut({ testId, variantId, logId }: { testId: stri
                 <button type="button" className={buttonClass({ variant: 'secondary', size: 'md' })} onClick={() => setAsking(false)}>
                   {copy.secondary}
                 </button>
+                </div>
               </div>
             }
           />

@@ -323,11 +323,11 @@ test('the catalog has one entry for every status on every surface, and no route 
     }
   }
   // A warning sits in a block that rendered: inline only, and it has entries. A dialog asks
-  // before an act that cannot be taken back: opening the hold-out (2026-12-04), and proposing a model to
+  // before an act that cannot be taken back: opening the hold-out (2026-12-04), running and paying for one (2026-12-28), and proposing a model to
   // Vesconte with consent or withdrawing it, which is final (F5.1, 2026-12-04).
   // So is what leaves the account: an address, a way in, the other sessions, a key (2026-12-22).
   // `REVERSIBLE_CONFIRM` names the only questions before an act that can be undone, and says why they are asked.
-  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', ...ACCOUNT_CONFIRM])
+  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.run.holdout-ask', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', ...ACCOUNT_CONFIRM])
   const warnings = entries.filter(([, entry]) => entry.status === 'warning')
   assert.ok(warnings.length > 0, 'inline/warning has no entry')
   for (const [id, entry] of warnings) assert.equal(entry.surface, ONCE.has(id) || REVERSIBLE_CONFIRM.has(id) ? 'dialog' : 'inline', `${id}: a warning is inline only`)

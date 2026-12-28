@@ -133,7 +133,7 @@ export function unscoredTailLine(tail: UnscoredTail | null | undefined): Readonl
   ].filter((p): p is string => p !== null)
   if (!parts.length) return null
   const day = formatFullDay(tail.runEndSession ?? tail.lastSession)
-  const end = tail.reason === 'hold_out_cut' ? `Hold-out sealed after ${day}` : tail.reason === 'data_end' ? `Data ends ${day}` : `Run ends ${day}`
+  const end = tail.reason === 'hold_out_cut' ? `Hold-out kept apart after ${day}` : tail.reason === 'data_end' ? `Data ends ${day}` : `Run ends ${day}`
   const past = unpredicted && tail.withoutPredictionReason === 'test_window_past_run_end' ? ' · next test window runs past it' : ''
   return { value: parts.join(' · '), why: `${end}${past}` }
 }

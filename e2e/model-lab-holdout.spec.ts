@@ -7,9 +7,10 @@ import { streamed } from './fixtures/streaming'
 
 /*
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
- * with the reserved stretch hatched, "kept, not opened", the open-once dialog, the log and the
+ * with the reserved stretch hatched, "kept, not opened", the dialog before opening, the log and the
  * mark of the opening, the claims judged a second time, a later run of the same family refused,
- * and "seen before". Opening is internal-only (backend MINIMUM_PLAN): Pro and Free see the hold-out
+ * and "seen before", with a backend that runs the hold-out inside the main test, as production
+ * does today (the step of its own is in `model-lab-holdout-step.spec.ts`). Opening is internal-only (backend MINIMUM_PLAN): Pro and Free see the hold-out
  * and are never offered the opening. PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (1440 px, light and
  * dark) to CAPTURE_DIR.
  */
@@ -66,10 +67,14 @@ test('kept, not opened: the reserved stretch is hatched and the kept variant may
   await expect(h.locator('[data-holdout-judged]')).toHaveCount(0)
   await expect(page.locator('[data-judged-on]')).toHaveText('Claims judged on the test periods.')
   await expect(h.locator('[data-open-holdout]')).toBeVisible()
+  // Nothing of the step a later backend serves is drawn, or asked for.
+  await expect(h.locator('[data-holdout-said], [data-holdout-next], [data-ask-holdout], [data-cancel-holdout]')).toHaveCount(0)
   // Asking is not opening: "Not now" leaves it sealed, and focus returns to the button.
   await h.locator('[data-open-holdout]').click()
   const dialog = page.locator('[data-holdout-confirm]')
-  await expect(dialog).toContainText('The hold-out opens once')
+  await expect(dialog).toContainText('Open the hold-out')
+  // This backend then refuses these dates to every other run, and the reader hears it before opening.
+  await expect(dialog.locator('[data-holdout-only-one]')).toHaveText('Other runs of these stocks, rule and dates can’t open it afterwards.')
   await expect(dialog.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
   await dialog.getByRole('button', { name: 'Not now' }).click()
   await expect(dialog).toBeHidden()
@@ -153,7 +158,7 @@ test('an opening refused for missing numbers says why, and the hold-out stays se
   await part(page).locator('[data-open-holdout]').click()
   await page.locator('[data-holdout-confirm-open]').click()
   const refused = part(page).locator('[data-holdout-refused="holdout_results_missing"]')
-  await expect(refused).toContainText('There are no sealed numbers to open. The time limit was reached before the work was done.')
+  await expect(refused).toContainText('There are no hold-out numbers to open. The time limit was reached before the work was done.')
   await expect(part(page)).toHaveAttribute('data-holdout', 'sealed')
 })
 
@@ -183,10 +188,10 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await expect(h.locator('[data-holdout-opening-mark]')).toHaveCount(1)
   await expect(h.locator('[data-holdout-opening]')).toHaveCount(1)
   await expect(h.locator('[data-open-holdout]')).toHaveCount(0)
-  // The record folds under the bar; its line names the claims judged on the hold-out.
-  await expect(h.locator('[data-fold="never"] [data-fold-summary]')).toContainText('Claims on the hold-out')
+  // The record folds under the bar; its line names the numbers and the claims judged on them.
+  await expect(h.locator('[data-fold="never"] [data-fold-summary]')).toContainText('Numbers and claims · Openings')
   await openRecord(page)
-  // Each claim twice: its public state beside its state on the sealed numbers.
+  // Each claim twice: its public state beside its state on the hold-out's numbers.
   const claims = h.locator('[data-holdout-claim]')
   await expect(claims).toHaveCount(3)
   await expect(h.locator('[data-holdout-claim="sharpe_above_chance"] [data-holdout-value]')).toBeVisible()

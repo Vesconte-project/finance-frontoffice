@@ -7,6 +7,8 @@ import {
   type Draft,
   type GuardCheck,
   type HoldOut,
+  type HoldOutCancel,
+  type HoldOutJob,
   type HoldOutOpening,
   type HoldOutOutcome,
   type HoldOutResults,
@@ -84,6 +86,7 @@ import { isLabKind, labRemovals, type LabKind, type LabRemovals } from '../remov
 import { parsePredictionSeries, type PredictionSeries } from '../confidence'
 import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
+import { EXPIRED_NUMBERS, EXPIRED_VARIANT, HOLDOUT_STEPS, endedAt, expiredHoldOut, newJob, scenarioJob, servedAsk, servedJob, type FixtureHoldOutJob, type HoldOutStepFixture } from './holdout-step'
 import { failedRun, sealedPeriods, withFailureReasons, withPeriodCounts, withoutHoldOutNumbers, type FailedRunFixture, type PeriodsFixture } from './test-periods'
 
 const REMOVE_FIXTURES = ['ok', 'off', 'busy', 'proposed', 'read-only', 'often', 'erasing', 'fail', 'signed-out', 'unread', 'slow'] as const
@@ -146,6 +149,8 @@ export type FixtureState = Readonly<{
    * `missing` is `kept` with one variant that has no hold-out numbers: the only one, or the first of a set.
    */
   holdout: 'none' | 'kept' | 'seen' | 'other' | 'missing'
+  /** ENG-504: the hold-out as its own step, on a run that keeps months apart: not served (production today), or one of its states (`fixtures/holdout-step.ts`). One asked for here runs a few seconds, then ends as `run` says. The composer's price then leaves it out. */
+  holdoutStep: HoldOutStepFixture
   /** FO-1: the capabilities payload as served today (`v1`), the backend's layout example (`rich`), or not served (404, an older platform). */
   capabilities: CapabilitiesFixture
   /** FO-1: the run index on this account's runs (`normal`) or on the 486-run account of the design data (`heavy`). */
@@ -198,7 +203,7 @@ export type FixtureState = Readonly<{
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', holdoutStep: 'absent', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -221,6 +226,7 @@ const CHOICES = {
   guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other', 'missing'],
+  holdoutStep: HOLDOUT_STEPS,
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
   universes: ['served', 'thin-history', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
@@ -321,6 +327,10 @@ type World = {
   keeps: Map<string, KeepRecord[]>
   /** Thesis id (the family here) to the one opening of its hold-out (B3.1). */
   holdOuts: Map<string, HoldOutOpening>
+  /** ENG-504: the last hold-out job of a run, by test id and scenario. */
+  holdOutJobs: Map<string, FixtureHoldOutJob>
+  /** The runs whose hold-out was refused because its price had changed: they show the new one. */
+  holdOutPriceMoved: Set<string>
   /** What was deleted, oldest first, with how to put it back. */
   removals: WorldRemoval[]
   /** Theses deleted with all their runs: gone from every read (a deleted run leaves its thesis's tests). */
@@ -426,6 +436,8 @@ function createWorld(): World {
     proposals: new Map(),
     keeps: new Map(),
     holdOuts: new Map(),
+    holdOutJobs: new Map(),
+    holdOutPriceMoved: new Set(),
     removals: [],
     removedTheses: new Set(),
     removedTests: new Set(),
@@ -954,7 +966,13 @@ export class FixtureSource implements ModelLabSource {
 
   /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
   private withHoldOut(results: TestResults): TestResults {
-    if (this.state.holdout === 'none' || results.status !== 'completed') return results
+    if (this.state.holdout === 'none') return results
+    const step = this.state.holdoutStep
+    if (results.status === 'expired' && step !== 'absent') {
+      const job = this.holdOutJob(results, EXPIRED_VARIANT)
+      return { ...results, holdOut: expiredHoldOut(results.id, job && servedJob(job, this.now()), fixtureId('user:viewer'), allows(this.state.plan, 'hold_out_results') ? EXPIRED_NUMBERS : null) }
+    }
+    if (results.status !== 'completed') return results
     const dates = results.dates ?? results.variants[0]?.dates ?? []
     if (dates.length < 10) return results
     // The fixture's runs cover about a year and end today: their last fifth stands for the
@@ -962,19 +980,88 @@ export class FixtureSource implements ModelLabSource {
     const to = dates[dates.length - 1].slice(0, 10)
     const from = dates[Math.floor(dates.length * 0.8)].slice(0, 10)
     const keptId = results.variants[results.variants.length > 1 ? Math.floor(results.variants.length / 2) : 0].id
-    const kept = this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' }
+    const kept = (step === 'absent' ? null : this.keptFrom(results)) ?? (this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' })
+    const job = step === 'absent' ? null : this.holdOutJob(results, keptId)
+    const served = job && servedJob(job, this.now())
+    if (served?.status === 'completed' && !this.world.holdOuts.has(results.thesisId)) {
+      this.world.holdOuts.set(results.thesisId, this.openingOf(results, served.variantId, from, to, this.state.holdout === 'seen', endedAt(job!)))
+      this.world.credits = round1(this.world.credits - served.cost)
+    }
     const opening = this.world.holdOuts.get(results.thesisId) ?? null
     const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
-    const missing = this.state.holdout === 'missing' ? { notScored: withoutHoldOutNumbers(results.variants.map((v) => v.id)) } : {}
-    const base = { applied: true, months: null, from, to, seenBefore, ...missing }
+    const missing = this.state.holdout === 'missing' ? { notScored: withoutHoldOutNumbers(results.variants.map((v) => v.id)) } : step === 'absent' ? {} : { notScored: [] }
+    const base = { applied: true, months: null, from, to, seenBefore, ...missing, ...(step === 'absent' ? {} : { job: served, ...this.askNow(step, results.id, kept?.variantId ?? null, opening, served) }) }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
-      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedDays(sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods), runDays(this.state.days, results.variants.length)) : null }
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? this.withEngines(sealedDays(sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods), runDays(this.state.days, results.variants.length))) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
     return { ...results, kept, holdOut }
   }
 
-  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+  /** The run's last hold-out job: the one asked for in this world, or the scenario's. */
+  private holdOutJob(results: TestResults, variantId: string): FixtureHoldOutJob | null {
+    const key = `${results.id}:${this.state.holdoutStep}`
+    const found = this.world.holdOutJobs.get(key) ?? scenarioJob(this.state.holdoutStep, results.id, variantId, this.now())
+    if (found) this.world.holdOutJobs.set(key, found)
+    return found
+  }
+
+  /** `ask` or `ask_unavailable`, in the order finance-backend decides them. */
+  private askNow(step: HoldOutStepFixture, testId: string, kept: string | null, opening: HoldOutOpening | null, job: HoldOutJob | null): Pick<HoldOut, 'ask' | 'askUnavailable'> {
+    const no = (askUnavailable: string | null) => ({ ask: null, askUnavailable })
+    if (job?.status === 'queued' || job?.status === 'running') return no('holdout_running')
+    if (!allows(this.state.plan, 'hold_out_open')) return no('internal_plan_required')
+    if (opening) return no(opening.testId === testId && opening.variantId === kept ? null : 'holdout_already_opened')
+    return kept === null ? no('variant_not_kept') : { ask: servedAsk(step, kept, this.world.holdOutPriceMoved.has(testId)), askUnavailable: null }
+  }
+
+  /** Whether another program measured the hold-out (`engines=`): never recorded for numbers stored by an older run. */
+  private withEngines(numbers: HoldOutResults | null): HoldOutResults | null {
+    if (!numbers || this.state.holdoutStep === 'absent') return numbers
+    if (this.state.engines === 'not-recorded' || this.state.holdoutStep === 'stored') return { ...numbers, enginesChanged: null, unavailable: { ...numbers.unavailable, enginesChanged: 'not_recorded' } }
+    return { ...numbers, enginesChanged: this.state.engines === 'differ' }
+  }
+
+  private openingOf(results: TestResults, variantId: string, from: string, to: string, seenBefore: boolean, at: number): HoldOutOpening {
+    return {
+      testId: results.id, variantId, keepIndex: 1, openedBy: fixtureId('user:viewer'), openedAt: new Date(at).toISOString(),
+      from, to, configurationsSeen: results.envelope?.ledger.family?.completed ?? results.variants.length, seenBefore,
+    }
+  }
+
+  async holdOut(testId: string): Promise<HoldOut> {
+    // Not served by the platform of today, and `stalls` answers the page, then nothing.
+    if (this.state.holdoutStep === 'absent') throw new ModelLabError('not-found')
+    if (this.state.run === 'stalls') throw new ModelLabError('upstream')
+    return (await this.getTestResults(testId)).holdOut
+  }
+
+  async cancelHoldOut(jobId: string): Promise<HoldOutCancel> {
+    const found = [...this.world.holdOutJobs].find(([, job]) => job.id === jobId)
+    if (!found) throw new ModelLabError('not-found')
+    const [key, job] = found
+    const open = ['queued', 'running'].includes(servedJob(job, this.now()).status)
+    if (open && job.cancelledAt === null) this.world.holdOutJobs.set(key, { ...job, cancelledAt: this.now() })
+    const { status, cancelRequested } = servedJob(this.world.holdOutJobs.get(key)!, this.now())
+    return { status, cancelRequested }
+  }
+
+  /** A job of its own, once nothing refuses it: at the price the page showed, and only with that much left. */
+  private askHoldOut(results: TestResults, variantId: string, cost: number | undefined): HoldOutOutcome {
+    const { ask, job } = results.holdOut
+    if (job?.status === 'queued' || job?.status === 'running') {
+      return job.variantId === variantId ? { outcome: 'asked', created: false, holdOut: results.holdOut } : { outcome: 'refused', reason: 'holdout_running', opened: null }
+    }
+    if (this.state.holdoutStep === 'price') this.world.holdOutPriceMoved.add(results.id)
+    const price = this.state.holdoutStep === 'price' ? servedAsk('price', variantId, true).cost! : ask!.cost!
+    if (cost !== price) return { outcome: 'refused', reason: 'price_not_confirmed', opened: null, cost: price }
+    if (price > this.remaining()) throw new ModelLabError('quota', null, 'quota_exhausted')
+    const failure = this.state.run === 'fail-room' ? withoutHoldOutNumbers([variantId, '']) : fails(this.state.run) ? withoutHoldOutNumbers([variantId]) : null
+    this.world.holdOutJobs.set(`${results.id}:${this.state.holdoutStep}`, newJob(results.id, variantId, price, this.now(), { failure: failure?.[0] ?? null, neverStarts: this.state.run === 'queued' }))
+    return { outcome: 'asked', created: true, holdOut: results.holdOut }
+  }
+
+  async openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome> {
     const results = await this.getTestResults(testId)
     if (results.status === 'expired') return { outcome: 'refused', reason: 'results_expired', opened: null }
     if (!results.variants.some((v) => v.id === variantId)) throw new ModelLabError('not-found')
@@ -985,16 +1072,14 @@ export class FixtureSource implements ModelLabSource {
     const standing = this.world.holdOuts.get(results.thesisId)
     if (standing && (standing.testId !== testId || standing.variantId !== variantId)) return { outcome: 'refused', reason: 'holdout_already_opened', opened: standing }
     if (!standing && results.kept?.variantId !== variantId) return { outcome: 'refused', reason: 'variant_not_kept', opened: null }
-    // Refused before anything is revealed: the hold-out stays sealed (ENG-1695).
+    if (!standing && this.state.holdoutStep !== 'absent' && this.state.holdoutStep !== 'stored') {
+      const asked = this.askHoldOut(results, variantId, cost)
+      return asked.outcome === 'asked' ? { ...asked, holdOut: (await this.getTestResults(testId)).holdOut } : asked
+    }
+    // Refused before anything is revealed: the hold-out stays unopened (ENG-1695).
     const notScored = h.notScored?.find((n) => n.variantId === variantId)
     if (notScored) return { outcome: 'refused', reason: 'holdout_results_missing', opened: null, notScored }
-    if (!standing) {
-      const configurationsSeen = results.envelope?.ledger.family?.completed ?? results.variants.length
-      this.world.holdOuts.set(results.thesisId, {
-        testId, variantId, keepIndex: 1, openedBy: fixtureId('user:viewer'), openedAt: new Date(this.now()).toISOString(),
-        from: h.from, to: h.to, configurationsSeen, seenBefore: h.seenBefore === true,
-      })
-    }
+    if (!standing) this.world.holdOuts.set(results.thesisId, this.openingOf(results, variantId, h.from, h.to, h.seenBefore === true, this.now()))
     return { outcome: 'opened', created: !standing, holdOut: (await this.getTestResults(testId)).holdOut }
   }
 
@@ -1291,7 +1376,7 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.composer === 'quote-refused') throw new ModelLabError('invalid', null, 'too_many_variants')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
     const renews = formatDay(periodEndsAt()) ?? 'the next period'
-    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
+    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews, this.state.holdoutStep !== 'absent')
     if (this.state.composer === 'duplicates' && quote.stageCounts) {
       // `alpha` does nothing for a forest: three variants differ only there (R5 D5).
       const group = Array.from({ length: Math.min(3, Math.max(2, quote.variants)) }, (_, i) => `v${String(i + 1).padStart(3, '0')}`)

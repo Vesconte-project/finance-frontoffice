@@ -764,7 +764,7 @@ test('the sessions no fold scores before the run ends are counted on the same li
   assert.equal(d.unscoredTail?.withoutPredictionReason, 'test_window_past_run_end')
   // The data ends at the run's end, not at the last scored session.
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label · 3 without a prediction', why: 'Data ends Jan 12, 2026 · next test window runs past it' })
-  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out sealed after Jan 12, 2026 · next test window runs past it' })
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out kept apart after Jan 12, 2026 · next test window runs past it' })
   // Only the fold gap: the line is still drawn, from the run's end.
   assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), { value: '3 without a prediction', why: 'Run ends Jan 12, 2026 · next test window runs past it' })
   // The line names no noun, so one session reads the same way.
@@ -799,7 +799,7 @@ test('the last sessions without a return or a label are read and said in a few w
   assert.equal(d.unscoredTail?.sessionsWithoutReturn, 2)
   assert.equal(d.unscoredTail?.lastSession, '2026-01-07')
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label', why: 'Data ends Jan 7, 2026' })
-  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out sealed after Jan 7, 2026' })
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out kept apart after Jan 7, 2026' })
   assert.deepEqual(unscoredTailLine((await read({ ...tail, sessions_without_return: 0, last_booked_session: '2026-01-07' })).unscoredTail)?.value, '1 without a label')
   // Nothing is said when no session is left out, when the block is unavailable, or on an older backend.
   assert.equal(unscoredTailLine((await read({ ...tail, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), null)

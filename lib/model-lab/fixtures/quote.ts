@@ -5,6 +5,7 @@ import { CALENDAR_DAYS_PER_YEAR } from '../composer-board'
 import { hyperCombinations } from '../settings'
 import { draftSearch, isSearchable, parseSearchCapability, type SearchDraft } from '../search'
 import { CAPABILITIES_V1 } from './capabilities-v1'
+import { daysAgoIso } from './world'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
 
@@ -59,8 +60,16 @@ function layerCount(values: Draft['values'], layer: Layer, skip?: string): numbe
   return count
 }
 
-/** The synthetic price list. A real quote comes from the platform. */
-export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string): Quote {
+/** The months kept apart, up to the last day the fixtures know. */
+function lastMonths(months: number): Readonly<{ from: string; to: string; months: number }> {
+  const to = new Date(daysAgoIso(1))
+  const from = new Date(to)
+  from.setUTCMonth(from.getUTCMonth() - months)
+  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), months }
+}
+
+/** The synthetic price list. A real quote comes from the platform. `ownStep`: the hold-out is asked for and paid later (ENG-504), so it leaves the price of the run. */
+export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string, ownStep = false): Quote {
   const v = draft.values
   const assets = assetCount(draft)
   const reuse = draft.reuseTestId !== null
@@ -91,7 +100,8 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
   // As the platform compiles it (`holdout_window`): a hold-out is never shrunk, so one that leaves too little before it is not kept, and not priced (ENG-554).
   const before = Math.max(0, hist - (draft.holdout?.months ?? 0) / 12) * CALENDAR_DAYS_PER_YEAR
   const kept = !!draft.holdout && Math.min(...trains) + Math.min(...tests) <= (before * 252) / 365
-  const sealed = kept ? HOLDOUT_FACTOR * (train + search + rules + trade) : 0
+  const inRun = kept && !ownStep
+  const sealed = inRun ? HOLDOUT_FACTOR * (train + search + rules + trade) : 0
   const total = Math.max(0.1, train + search + rules + trade + checks + sealed)
   const naive = Math.max(total, sims * ((baseSum / models.length) * rf * sf + 0.07 + chk))
 
@@ -103,7 +113,7 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
     { key: 'simulations', label: `Simulations · ${sims}`, amount: trade, note: null },
     { key: 'checks', label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
   ]
-  if (kept) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened once' })
+  if (inRun) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened once' })
 
   const findings: PreflightFinding[] = []
   const train_ = Math.max(...trains)
@@ -145,7 +155,10 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
     // finance-backend preflight blocks ridge with a gain-before-loss label: it cannot run, so no price.
     if (model === 'ridge' && (v.label ?? []).includes('barrier')) return { model, amount: null, reason: 'not_for_this_draft' }
     const one = (reuse ? 0 : MODEL_BASE[model] * rf * sf) + 0.05 + 0.02 + chk
-    return { model, amount: Math.max(0.1, one + (kept ? HOLDOUT_FACTOR * (one - chk) : 0)), reason: null }
+    return { model, amount: Math.max(0.1, one + (inRun ? HOLDOUT_FACTOR * (one - chk) : 0)), reason: null }
   })
-  return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor), stageCounts, stageCountsUnavailable: null, refusal: null, perModel, perModelUnavailable: null }
+  // The hold-out of one variant learns, decides and trades once more, without the checks.
+  const later = models.map((m) => Math.round(Math.max(0.1, (MODEL_BASE[m] ?? 2) * rf * sf + 0.07) * 1000) / 1000)
+  const ofOne = ownStep ? { holdout: kept ? { ...lastMonths(draft.holdout!.months), least: Math.min(...later), most: Math.max(...later), seconds: 1210 } : null } : {}
+  return { ...ofOne, unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor), stageCounts, stageCountsUnavailable: null, refusal: null, perModel, perModelUnavailable: null }
 }
