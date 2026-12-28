@@ -29,7 +29,7 @@ test('a report says its month, what came out that day and what the figure is tod
 
 test('a day without its figure says why, and the figure of the month when there is one', () => {
   const { rows } = read('country:qa-north')
-  assert.deepEqual(on(rows, '2026-11-12').figure, { missing: 'Not published' })
+  assert.deepEqual(on(rows, '2026-11-12').figure, { missing: 'Not calculated', detail: 'A figure that it needs was never published' })
   assert.deepEqual(on(rows, '2026-12-18').figure, { missing: 'Not published', detail: 'The day passed without a figure' })
   assert.deepEqual(on(rows, '2026-12-04').figure, { text: '4.4%', small: 'as it stands today', late: true })
   const alone = read('country:qa-north', (body) => { const row = body.events.find((one: Json) => one.date === '2026-12-04'); row.release.now = null })

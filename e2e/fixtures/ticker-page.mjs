@@ -380,9 +380,10 @@ function listingsFixture(ticker) {
 /**
  * Company events for the Events tab and the expanded chart's Events layer. Invented,
  * deterministic, and only for QAS: three years of quarterly results, on the days of
- * `earningsHistory`, with the dividends of `tickerCorporateActionsFixture` ten days
- * after them (close enough to stack), and a results date that was revised (the later
- * revision must win). QAM and QAL report no events.
+ * `earningsHistory`, with the dividends of `tickerCorporateActionsFixture` 7 to 11 days
+ * after them (close enough to stack; some fall on a weekend, which no real ex-dividend
+ * day does), and a results date that was revised (the later revision must win). QAM and
+ * QAL report no events.
  */
 export function tickerEventsFixture(ticker) {
   const rows = []

@@ -91,7 +91,7 @@ export default function StockEventsResearch({
   disclosures: DisclosurePayload | null
   /** Dividends and splits with their amounts and dates, for the chosen event's detail. */
   actions: CorporateActionsPayload | null
-  /** Reported daily closes, oldest first; empty when prices are unavailable. */
+  /** Closes, one a week, oldest first; empty when prices are unavailable. */
   closes: TimelineClose[]
 }) {
   const isFund = data.kind === 'fund'

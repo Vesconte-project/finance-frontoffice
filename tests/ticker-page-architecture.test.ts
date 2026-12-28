@@ -568,9 +568,10 @@ test('a company Signals URL leads to the overview while Signals are unpublished'
   assert.equal(companySignalsHref('BRK.B', new URLSearchParams({ family: 'trend' })), '/stocks/BRK.B')
 })
 
-test('no page works out how the price moved around an event', () => {
+test('the old move of the price beside an event does not come back', () => {
   // The site does not know the hour of an event nor the hours of its exchange, so it cannot tell which session is the reaction (ENG-1747).
-  for (const file of ['lib', 'components', 'app'].flatMap(walkRuntimeFiles)) {
-    assert.doesNotMatch(readRepoFile(file), /nextSessionChange|Next session|Next day|Close that day/, file)
+  // Only the old names are looked for here: the browser tests read the whole box of an event, so they see a move under any name.
+  for (const file of ['lib', 'components', 'app', 'hooks'].flatMap(walkRuntimeFiles)) {
+    assert.doesNotMatch(readRepoFile(file), /nextSessionChange|Next session|[Nn]ext-session|Next day|Close that day/, file)
   }
 })
