@@ -90,7 +90,7 @@ Status: closed and visually approved. `/stocks/[ticker]/signals` is the single S
 - Signal history: validated `id`, date, direction, and reported horizon from the existing `/signals/history/:ticker` helper.
 - Price timeline: existing OHLC date and close rows from `/tickers/:ticker/ohlc`.
 - Technical readings: on the Overview only, from `technicalHistory` and `latestReadings` (`lib/technical-readings.ts`) over available OHLC.
-- Equity next earnings: date, time when supplied, fiscal period, EPS estimate, revenue estimate, and as-of metadata from the existing summary.
+- Equity next earnings: the moment in the words of `lib/when.ts`, fiscal period, EPS estimate, revenue estimate, and as-of metadata from the existing summary.
 - Fund event context: existing ex-distribution/ex-dividend field only when supplied by the profile normalizer.
 - The Events view reads earnings and corporate actions from the ticker-scoped calendar and filings from the disclosure stream; no other domain is shown.
 - Earnings history is shown only when server normalization finds no duplicate date/fiscal-period keys; otherwise it is a partial-coverage state.

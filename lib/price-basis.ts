@@ -1,7 +1,14 @@
 /** The chart contract is explicit: unknown/raw series never enter an adjusted chart. */
 export const ADJUSTED_PRICE_LABEL = 'Adjusted for splits and dividends'
 export const ADJUSTED_CHART_VERSION = 'adjusted-fx-v4'
-export type AdjustedHistoryPoint = { date: string; close: number; price_basis: 'adjusted' }
+/** The first and the last session in a bar: the same day in a daily one, and several in the one of a week, whose `date` is the first. */
+export type BarDays = { firstDay?: string; lastDay?: string }
+export type AdjustedHistoryPoint = BarDays & { date: string; close: number; price_basis: 'adjusted' }
+
+/** Those days as the answer has them. An answer from before them says only the date of the bar. */
+export function barDays(row: { firstDay?: unknown; lastDay?: unknown }): BarDays {
+  return typeof row.firstDay === 'string' && typeof row.lastDay === 'string' ? { firstDay: row.firstDay, lastDay: row.lastDay } : {}
+}
 
 export function normalizeAdjustedHistory(payload: unknown): AdjustedHistoryPoint[] {
   if (!Array.isArray(payload)) throw new Error('adjusted_history_unavailable')
@@ -9,7 +16,7 @@ export function normalizeAdjustedHistory(payload: unknown): AdjustedHistoryPoint
     || typeof row.close !== 'number' || !Number.isFinite(row.close) || row.close <= 0)) {
     throw new Error('adjusted_price_input_invalid')
   }
-  return payload.map(row => ({ date: row.date, close: row.close, price_basis: 'adjusted' }))
+  return payload.map(row => ({ date: row.date, close: row.close, price_basis: 'adjusted', ...barDays(row) }))
 }
 
 export type ChartOverlay = {

@@ -3,12 +3,14 @@
 import DecisionChart from '@/components/charts/DecisionChart'
 import EventList from '@/components/instruments/EventList'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import TimeLeft from '@/components/ui/TimeLeft'
 import PanelPair from '@/components/instruments/PanelPair'
 import { asOf, Block, Listed, Notes, type At } from '@/components/instruments/pages/events'
 import { formatWeekday } from '@/lib/format-date'
-import { comingOf, looseOf, notesOf, pastOf, type InstrumentEvents } from '@/lib/instruments/events'
+import { comingOf, hourNotes, notesOf, pastOf, type InstrumentEvents } from '@/lib/instruments/events'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { bankCalled, decisionsOf, haveMeetings, nextMeeting } from '@/lib/instruments/meetings'
+import { whenWords } from '@/lib/when'
 import styles from './decisions.module.css'
 
 /** What a central bank decided, and when it next decides. A bank whose meetings the answer does not have keeps the changes of its rate alone. */
@@ -29,7 +31,7 @@ function Decided({ events, name }: { events: InstrumentEvents; name: string }) {
   return (
     <div className={styles.decided}>
       {drawn ? <InstrumentPanel title={title} meta={asOf(events)}><DecisionChart ariaLabel={`${title} of ${name}`} data={drawn} /></InstrumentPanel> : null}
-      {coming.length ? <PanelPair wide="first">{list}<div><InstrumentPanel title="Coming meetings"><EventList label={`Coming meetings of ${name}`} rows={coming} first={4} wide={8} /><Notes of={looseOf(coming)} /></InstrumentPanel></div></PanelPair> : list}
+      {coming.length ? <PanelPair wide="first">{list}<div><InstrumentPanel title="Coming meetings"><EventList label={`Coming meetings of ${name}`} rows={coming} first={4} wide={8} /><Notes of={hourNotes(coming)} /></InstrumentPanel></div></PanelPair> : list}
     </div>
   )
 }
@@ -44,16 +46,17 @@ export function NextMeeting(at: At) {
 }
 
 function Next({ events, name }: { events: InstrumentEvents; name: string }) {
-  const next = nextMeeting(events), unknown = next ? [] : notesOf(events, [], { own: true })
+  const next = nextMeeting(events), unknown = next ? [] : notesOf(events, [], { own: true }), said = next && whenWords(next.when, 'meeting')
   return (
     <div className={styles.short}><InstrumentPanel title="Next meeting" meta={asOf(events)}>
-      {next ? (
+      {next && said ? (
         <div className={styles.next}>
-          <p><time dateTime={next.clock?.at ?? next.date}><span>{formatWeekday(next.date, 'long')}</span> <strong>{formatInstrumentDate(next.date)}</strong></time></p>
-          {next.clock ? <p>{next.clock.time}, {next.clock.place}</p> : null}
+          <p><time dateTime={said.stamp}><span>{formatWeekday(next.date, 'long')}</span> <strong>{said.day}</strong></time></p>
+          {said.rest ? <p>{said.rest}</p> : null}
+          {events.on ? null : <TimeLeft when={next.when} now={events.readAt} />}
           {next.startsOn && next.startsOn !== next.date ? <p>Starts on {formatInstrumentDate(next.startsOn)}.</p> : null}
           {next.unscheduled ? <p>Called out of the calendar.</p> : null}
-          {next.state === 'tentative' ? <p>The day may still move.</p> : null}
+          {said.technical ? <p className={styles.technical}>{said.technical}</p> : null}
         </div>
       ) : <p className={styles.none}>{unknown.length ? unknown.join(' ') : `No coming meeting of ${bankCalled(name)} is published.`}</p>}
     </InstrumentPanel></div>

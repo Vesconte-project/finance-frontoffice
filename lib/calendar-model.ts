@@ -1,8 +1,10 @@
 import { formatDayMonthRange, formatDayRange, formatFullDay, formatWeekday } from './format-date'
+import type { When, WhenKind } from './when'
+
 export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'macro'
 
-/** What an event is: a calendar category, or a company event (a split) that only the company's own page shows. */
-export type EventKind = Exclude<CalendarCategory, 'all'> | 'company'
+/** Where an event is listed: a category of the calendar, or a company's own page alone (a split). */
+export type EventCategory = Exclude<CalendarCategory, 'all'> | 'company'
 
 export type CalendarEvent = {
   id: string
@@ -11,7 +13,12 @@ export type CalendarEvent = {
   category: Exclude<CalendarCategory, 'all'>
   symbol: string | null
   source: string | null
-  detail: string | null
+  kind: WhenKind
+  /** The name of its kind, as the backend serves it. */
+  kindName: string
+  when: When
+  /** The month of a release already had its first figure: this one brings the full ones. */
+  again: boolean
   /** The company's market value in USD, rounded; null when it is not known. */
   marketCapUsd?: number | null
   /** Earnings per share, as published: the source names no currency for it. */
@@ -55,13 +62,15 @@ export function monthBounds(month: string): { start: string; end: string } {
   }
 }
 
+const KIND_OF: Partial<Record<string, WhenKind>> = { earningsEvents: 'results', economicReleases: 'release', centralBankMeetings: 'meeting' }
 /** The kind of an event from the domains the site reads; null for any other domain, which is left out. */
-export function eventCategory(domain: string, type: string, title: string): EventKind | null {
-  if (domain === 'economicReleases') return 'macro'
-  if (domain === 'earningsEvents') return 'earnings'
-  if (domain === 'corporateActions') return /dividend|distribution/.test(`${type} ${title}`.toLowerCase()) ? 'dividends' : 'company'
-  return null
+export function eventKind(domain: string, type: string, title: string): WhenKind | null {
+  if (domain === 'corporateActions') return /dividend|distribution/.test(`${type} ${title}`.toLowerCase()) ? 'ex_dividend' : 'split'
+  return KIND_OF[domain] ?? null
 }
+
+/** Splits stay on the company's own page. */
+export const eventCategory = (kind: WhenKind): EventCategory => (kind === 'results' ? 'earnings' : kind === 'ex_dividend' ? 'dividends' : kind === 'release' || kind === 'meeting' ? 'macro' : 'company')
 
 /** `Nov 28, 2026`, or `Saturday, Nov 28, 2026` with the weekday. */
 export function humanDate(date: string, weekday = false): string {
@@ -158,12 +167,6 @@ export function humanWeek(monday: string, today?: string): string {
   const sunday = shiftDay(monday, 6)
   const year = today?.slice(0, 4)
   return (year === monday.slice(0, 4) && year === sunday.slice(0, 4) ? formatDayMonthRange(monday, sunday) : formatDayRange(monday, sunday)) ?? monday
-}
-
-/** Event wording from the source, readable: `cash_dividend ex-date` → `Cash dividend ex-date`. */
-export function readableTitle(title: string): string {
-  const spaced = title.replaceAll('_', ' ').replace(/\s+/g, ' ').trim()
-  return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : spaced
 }
 
 export function calendarHref({ category, view, week, month, day, focus = {} }: {

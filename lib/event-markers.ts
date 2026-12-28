@@ -1,20 +1,29 @@
 /**
- * Company events placed on the expanded price chart ("Events" layer).
- *
- * The events read model is bitemporal: it returns a row each time an event was
- * observed. A marker is one event, at the date it happened, labelled with its
- * own title. Nothing is inferred about an event's effect on the price.
+ * The events of a company that its pages place on a price: results, dividends and splits,
+ * on the Events tab and on the expanded chart. An event is on its own day, with its own
+ * title. Nothing is inferred about its effect on the price.
  */
-import { eventCategory } from './calendar-model'
+import { eventCategory, eventKind } from './calendar-model'
+import { KIND_NAME, whenOf, whenWords, type When, type WhenWords } from './when'
+import type { BarDays } from './price-basis'
 
 export type EventMarkerCategory = 'earnings' | 'dividends' | 'company'
 
 export type EventMarker = {
   id: string
-  /** Day the event happened, YYYY-MM-DD. */
+  /** The result that it is, for the figures of the same one. */
+  resultId: string | null
+  /** The day at the place of the event, YYYY-MM-DD. */
   date: string
   category: EventMarkerCategory
+  /** What it is, by the name of its kind. */
+  what: string
   title: string
+  state: When['state']
+  /** When it happens, in words. */
+  words: WhenWords
+  /** Of one that is still to come at a known hour: that hour, for how long is left. */
+  left: Pick<When, 'state' | 'at' | 'hourIs'> | null
 }
 
 export type EventRowLike = {
@@ -24,54 +33,89 @@ export type EventRowLike = {
   title: string
   occursAt: string | null
   knownAt: string | null
+  resultId?: string | null
+  kindName?: string
+  when?: unknown
 }
 
+/** The name of each kind that these pages have. */
 export const EVENT_CATEGORY_LABEL: Record<EventMarkerCategory, string> = {
-  earnings: 'Earnings',
-  dividends: 'Dividend',
-  company: 'Company event',
+  earnings: KIND_NAME.results,
+  dividends: KIND_NAME.ex_dividend,
+  company: KIND_NAME.split,
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
 
-/**
- * One marker per past company event (results, dividends and splits), newest
- * revision first, sorted by date.
- * Identity is the event's own id; without one, its domain, type and title, so a
- * revision that moved the date replaces the earlier date instead of doubling it.
- * Market-wide releases, events still in the future and domains the site does
- * not read are left out.
- */
-export function buildEventMarkers(rows: readonly EventRowLike[], today: string): EventMarker[] {
-  const latest = new Map<string, EventRowLike>()
-  for (const row of rows) {
-    if (!row.occursAt || !DAY.test(row.occursAt) || !row.title?.trim()) continue
-    const key = row.eventId?.trim() || `${row.domain}:${row.eventType}:${row.title}`
-    const current = latest.get(key)
-    if (!current || (row.knownAt ?? '') > (current.knownAt ?? '')) latest.set(key, row)
+/** An event as the pages place it, from what it is and when. */
+export function eventMarker(id: string, category: EventMarkerCategory, title: string, when: When, more: { what?: string; resultId?: string | null } = {}): EventMarker {
+  const { state, at, hourIs } = when
+  return {
+    id, resultId: more.resultId ?? null, date: when.day, category, what: more.what ?? EVENT_CATEGORY_LABEL[category], title, state,
+    words: whenWords(when, category === 'earnings' ? 'results' : category === 'dividends' ? 'ex_dividend' : 'split'),
+    left: state === 'to_come' && at ? { state, at, hourIs } : null,
   }
-  const markers: EventMarker[] = []
-  for (const [key, row] of latest) {
-    const date = row.occursAt!.slice(0, 10)
-    if (date > today) continue
-    const category = eventCategory(row.domain, row.eventType, row.title)
-    if (category === null || category === 'macro') continue
-    markers.push({ id: key, date, category, title: row.title.trim() })
+}
+
+export const resultsTitle = (period: string | null | undefined) => (period ? `Results for ${period}` : 'Results')
+
+/** The title of a row in words: `Earnings 2026Q4 estimated` is about the results of a quarter, and its last word about their figures, not their day. */
+function titleOf(category: EventMarkerCategory, raw: string): string {
+  const title = raw.replace(/[_\s]+/g, ' ')
+  if (category === 'earnings') {
+    const said = /^Earnings(?: (.+))?$/.exec(title.replace(/ (estimated|reported|scheduled)$/, ''))
+    return said ? resultsTitle(said[1]) : title
   }
-  return markers.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const name = title.replace(/ ex-date$/, '')
+  return name[0].toUpperCase() + name.slice(1)
 }
 
 /**
- * Index of the trading day an event belongs to: its own day, or the next
- * session when it fell on a closed day. `null` when it lies outside the bars.
+ * One for each event of the company, past and to come, by day. The same event told twice is
+ * the version that we knew last. Market-wide releases and domains the site does not read are
+ * left out.
  */
-export function markerBarIndex(barDates: readonly string[], date: string): number | null {
-  if (!barDates.length || date < barDates[0] || date > barDates[barDates.length - 1]) return null
+export function companyEvents(rows: readonly EventRowLike[], today: string): EventMarker[] {
+  const latest = new Map<string, EventRowLike>()
+  for (const row of rows) {
+    if (!row.occursAt || !DAY.test(row.occursAt) || !row.title?.trim()) continue
+    const key = row.resultId || row.eventId?.trim() || `${row.domain}:${row.eventType}:${row.title}:${row.occursAt}`
+    const current = latest.get(key)
+    if (!current || (row.knownAt ?? '') > (current.knownAt ?? '')) latest.set(key, row)
+  }
+  const events: EventMarker[] = []
+  for (const [key, row] of latest) {
+    const kind = eventKind(row.domain, row.eventType, row.title), category = kind && eventCategory(kind), title = row.title.trim()
+    if (!kind || !category || category === 'macro') continue
+    // An answer without the block says in the title of a result whether it is out.
+    const when = whenOf(row, kind, row.occursAt!.slice(0, 10), today, / reported$/.test(title) ? { state: 'out' } : {})
+    if (when) events.push(eventMarker(key, category, titleOf(category, title), when, { what: row.kindName, resultId: row.resultId }))
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+}
+
+/** The next event has a mark of its own only when the list does not have it. Read minutes apart, the two answers can give one result two days: it is still one. */
+export const withNext = (events: EventMarker[], next: EventMarker | null): EventMarker[] =>
+  (!next || events.some((event) => (next.resultId !== null && event.resultId === next.resultId) || (event.category === next.category && event.date === next.date)) ? events
+    : [...events, next].sort((a, b) => a.date.localeCompare(b.date)))
+
+/** Those that happened: what the price chart marks. */
+export const buildEventMarkers = (rows: readonly EventRowLike[], today: string): EventMarker[] => companyEvents(rows, today).filter(({ state }) => state === 'out')
+
+export type EventBar = BarDays & { date: string }
+
+/**
+ * Index of the bar an event belongs to: the one that holds its day, or the next one when it
+ * fell on a closed day. `null` when it lies outside the bars.
+ */
+export function markerBarIndex(bars: readonly EventBar[], date: string): number | null {
+  const lastOf = (bar: EventBar) => bar.lastDay ?? bar.date
+  if (!bars.length || date < (bars[0].firstDay ?? bars[0].date) || date > lastOf(bars[bars.length - 1])) return null
   let low = 0
-  let high = barDates.length - 1
+  let high = bars.length - 1
   while (low < high) {
     const middle = (low + high) >> 1
-    if (barDates[middle] < date) low = middle + 1
+    if (lastOf(bars[middle]) < date) low = middle + 1
     else high = middle
   }
   return low

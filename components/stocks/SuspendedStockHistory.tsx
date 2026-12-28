@@ -27,10 +27,14 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
 }) {
   const paused = lifecycle.state === 'suspended'
   let points: { date: string; value: number }[] = []
+  let lastSession: string | null = null
   let failed = false
   try {
     const rows = await getHistoricalData(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX)
-    points = (paused ? historyThrough(rows, lifecycle.since) : rows).map((point) => ({ date: point.date, value: point.close }))
+    const kept = paused ? historyThrough(rows, lifecycle.since) : rows, bar = kept.at(-1)
+    points = kept.map((point) => ({ date: point.date, value: point.close }))
+    // The last bar can hold the sessions of a week, and has the close of the last of them.
+    lastSession = bar ? bar.lastDay ?? bar.date : null
   } catch { failed = true }
 
   const currency = priceLabel(ticker, summary.asset?.currency)
@@ -39,10 +43,10 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
   const today = new Date().toISOString().slice(0, 10)
   // A history that did not load leaves the coverage's own days, when it has them.
   const events = paused
-    ? pauseEvents({ lastSession: last?.date ?? null, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
+    ? pauseEvents({ lastSession, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
     : endedEvents({
       firstSession: points[0]?.date ?? (failed ? calendarDay(summary.coverage?.firstPriceDate) : null),
-      lastSession: last?.date ?? (failed ? calendarDay(summary.coverage?.lastPriceDate) : null),
+      lastSession: lastSession ?? (failed ? calendarDay(summary.coverage?.lastPriceDate) : null),
       today,
     })
   const lastClose = last ? formatMoney(last.value, currency) : null
@@ -74,8 +78,8 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
           through={today}
           tailLabel={paused ? 'Paused' : 'Not tracked'}
           analyticsId={paused ? 'suspended_history_range' : 'ended_history_range'}
-          lead={lastClose && last ? (
-            <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
+          lead={lastClose && lastSession ? (
+            <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(lastSession)}`} />
           ) : undefined}
           note={<ChapterNote>Adjusted prices{currency ? `, in ${currencyUnit(currency)?.currency ?? currency}` : ''}.</ChapterNote>}
         >

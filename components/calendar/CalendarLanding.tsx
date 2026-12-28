@@ -83,7 +83,7 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
   const range = isMonth ? monthBounds(month) : { start: week, end: shiftDay(week, 6) }
   const [fetched, focus, watchlist] = await Promise.all([
     // The week is read whole and filtered in the browser; a month is read one type at a time.
-    isMonth ? getWholeCalendarRange(range, category) : getWholeCalendarRange(range, 'all'),
+    getWholeCalendarRange(range, isMonth ? category : 'all', frame.today),
     resolveCalendarFocus(focusQuery, signedIn),
     // Signed in, the week marks the reader's own companies whether or not it is narrowed to them.
     signedIn && focusQuery.list !== 'watchlist' ? resolveCalendarFocus({ list: 'watchlist' }, true) : null,
@@ -133,7 +133,7 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
       after={!isMonth && fetched.available && !kept && week >= thisWeek && reporting < LIGHT_WEEK ? <Suspense fallback={null}><NextReports week={week} /></Suspense> : null}
     >
       {isMonth && fetched.available ? (
-        <MonthBoard month={month} today={frame.today} category={category} focus={focusQuery} events={board} partial={missing !== null} />
+        <MonthBoard month={month} category={category} focus={focusQuery} events={board} partial={missing !== null} />
       ) : null}
     </CalendarFrame>
   )

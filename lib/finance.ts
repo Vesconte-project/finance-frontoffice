@@ -1,6 +1,6 @@
 import { collectPricePages } from './full-history'
 import { cache } from 'react'
-import { normalizeAdjustedHistory } from './price-basis'
+import { barDays, normalizeAdjustedHistory, type BarDays } from './price-basis'
 import { BackendDataError, fetchBackendJson, fetchBackendResponse } from './backend'
 import {
   normalizeOhlcPayload,
@@ -29,7 +29,7 @@ export interface StockQuote {
   marketCap: string
 }
 
-export interface PricePoint {
+export interface PricePoint extends BarDays {
   price_basis: 'adjusted'
   date: string
   close: number
@@ -546,7 +546,7 @@ export const getConvertedCloses = cache(async (
 export async function getClosesIn(ticker: string, periodDays: number, currency: string | null): Promise<{ points: PricePoint[]; currency: string | null }> {
   if (!currency) return { points: await getHistoricalData(ticker, periodDays), currency: null }
   const { points, refused } = await getConvertedCloses(ticker, currency)
-  const converted = points.flatMap((point) => (point.converted === null ? [] : [{ date: point.date, close: point.converted, price_basis: point.price_basis }]))
+  const converted = points.flatMap((point) => (point.converted === null ? [] : [{ ...barDays(point), date: point.date, close: point.converted, price_basis: point.price_basis }]))
   if (refused || converted.length < 2) return { points: await getHistoricalData(ticker, periodDays), currency: null }
   const since = new Date(Date.now() - periodDays * 86_400_000).toISOString().slice(0, 10)
   return { points: periodDays <= 0 || periodDays >= BACKEND_HISTORY_PERIOD_DAYS_MAX ? converted : converted.filter((point) => point.date >= since), currency }

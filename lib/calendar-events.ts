@@ -1,8 +1,9 @@
 import 'server-only'
 
 import { fetchBackendJson } from './backend'
-import { calendarHorizon, eventCategory, shiftDay, weekStart, type CalendarCategory, type CalendarEvent } from './calendar-model'
+import { calendarHorizon, eventCategory, eventKind, shiftDay, weekStart, type CalendarCategory, type CalendarEvent } from './calendar-model'
 import { marketLimitNotice, type MarketLimitNotice } from './market-limit'
+import { KIND_NAME, whenOf } from './when'
 
 type PublicRow = {
   domain: string
@@ -13,6 +14,9 @@ type PublicRow = {
   occursAt: string | null
   occursAtRole: string
   source: string | null
+  kindName?: string
+  when?: unknown
+  again?: boolean
   marketCapUsd?: number | null
   sector?: string | null
   epsEstimate?: number | null
@@ -44,15 +48,14 @@ export type CalendarResult = {
 /** The most events one read returns. A read this long is cut even when the API does not say so (ENG-1372). */
 export const READ_LIMIT = 500
 
-const DOMAIN_KIND: Record<string, CalendarCategory> = { earningsEvents: 'earnings', corporateActions: 'dividends', economicReleases: 'macro' }
+const DOMAIN_KIND: Record<string, CalendarCategory> = { earningsEvents: 'earnings', corporateActions: 'dividends', economicReleases: 'macro', centralBankMeetings: 'macro' }
 
 type Range = { start: string; end: string }
 
 const number = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
 
-async function readRange({ start, end }: Range, category: CalendarCategory, symbol?: string): Promise<CalendarResult> {
+async function readRange({ start, end }: Range, category: CalendarCategory, today: string): Promise<CalendarResult> {
   const params = new URLSearchParams({ startDate: start, endDate: end, category })
-  if (symbol && category !== 'macro') params.set('symbol', symbol)
   try {
     const payload = await fetchBackendJson<PublicCalendarPayload>(`/v1/calendar?${params}`, {
       context: `site.calendar.${category}`,
@@ -66,16 +69,23 @@ async function readRange({ start, end }: Range, category: CalendarCategory, symb
       events: (payload.rows ?? []).flatMap((row) => {
         if (!row.occursAt || !/^\d{4}-\d{2}-\d{2}/.test(row.occursAt)) return []
         // Splits stay on the company's own Events tab; unknown domains are left out.
-        const category = eventCategory(row.domain, row.eventType, row.title)
-        if (category === null || category === 'company') return []
+        const kind = eventKind(row.domain, row.eventType, row.title), category = kind && eventCategory(kind)
+        if (!kind || !category || category === 'company') return []
+        const day = row.occursAt.slice(0, 10)
+        // The event is not lost with a block that cannot be read: its day is known all the same.
+        const when = whenOf(row, kind, day, today) ?? whenOf({}, kind, day, today)
+        if (!when) return []
         return [{
           id: `${row.domain}:${row.eventId ?? `${row.symbol ?? 'market'}:${row.title}:${row.occursAt}`}`,
-          date: row.occursAt.slice(0, 10),
+          date: when.day,
           title: row.title,
           category,
           symbol: row.symbol,
           source: row.source,
-          detail: row.domain === 'economicReleases' ? 'Scheduled release · UTC' : null,
+          kind,
+          kindName: row.kindName ?? KIND_NAME[kind],
+          when,
+          again: row.again === true,
           marketCapUsd: number(row.marketCapUsd),
           sector: typeof row.sector === 'string' ? row.sector : null,
           epsEstimate: number(row.epsEstimate),
@@ -107,11 +117,11 @@ function parts({ start, end }: Range): Range[] {
   return weeks
 }
 
-async function readWhole(range: Range, category: CalendarCategory): Promise<CalendarResult> {
-  const read = await readRange(range, category)
+async function readWhole(range: Range, category: CalendarCategory, today: string): Promise<CalendarResult> {
+  const read = await readRange(range, category, today)
   const pieces = read.truncated ? parts(range) : []
   if (!pieces.length) return read
-  const results = await Promise.all(pieces.map((piece) => readWhole(piece, category)))
+  const results = await Promise.all(pieces.map((piece) => readWhole(piece, category, today)))
   // A part that failed leaves the first read, still marked as cut.
   if (results.some((result) => !result.available)) return read
   return {
@@ -130,5 +140,5 @@ async function readWhole(range: Range, category: CalendarCategory): Promise<Cale
  */
 export async function getWholeCalendarRange({ start, end }: Range, category: CalendarCategory, today = new Date().toISOString().slice(0, 10)): Promise<CalendarResult> {
   const { first, last } = calendarHorizon(today)
-  return readWhole({ start: start < first ? first : start, end: end > last ? last : end }, category)
+  return readWhole({ start: start < first ? first : start, end: end > last ? last : end }, category, today)
 }

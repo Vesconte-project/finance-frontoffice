@@ -8,7 +8,10 @@ import { formatDayMonth, formatMonth } from '@/lib/format-date'
 
 export type Filing = {
   key: string
+  /** The day it was public, at the place of the regulator. */
   date: string
+  /** For who wants it: the moment in UTC and the day on which we read it. */
+  technical: string | null
   label: string
   group: FilingGroup
   code: string | null
@@ -21,11 +24,6 @@ const FIRST = 12
 
 function monthLabel(date: string): string {
   return formatMonth(date.slice(0, 7)) ?? date
-}
-
-/** Inside a month's group the year is already given. */
-function dayLabel(date: string): string {
-  return formatDayMonth(date.slice(0, 10)) ?? date
 }
 
 /**
@@ -74,7 +72,8 @@ export default function FilingsList({ filings }: { filings: Filing[] }) {
             {items.map((filing) => (
               <li key={filing.key} data-group={filing.group}>
                 <a href={filing.url} target="_blank" rel="noreferrer" className={styles.row}>
-                  <time dateTime={filing.date}>{dayLabel(filing.date)}</time>
+                  {/* Inside a month's group the year is already given. The day is the one of the document, not of what it tells. */}
+                  <time dateTime={filing.date} title={filing.technical ?? undefined}>Filed {formatDayMonth(filing.date) ?? filing.date}</time>
                   <span className={styles.what}>
                     <strong>{filing.label}</strong>
                     {filing.detail ? <span className={styles.detail}>{filing.detail}</span> : null}

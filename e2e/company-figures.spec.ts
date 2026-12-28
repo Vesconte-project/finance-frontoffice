@@ -213,10 +213,10 @@ test('the page keeps its market cap under the chart where the figures have none,
       await route.fulfill(answer)
     })
     await open(page, symbol)
-    await expect(facts(page), why).toHaveText(/^Next earnings\w{3} \d+$/)
+    await expect(facts(page), why).toHaveText(/^Next earnings\w{3} \d+, \d{4} · 16:30, New York time · expected day$/)
     const before = await nextEarnings()
     letThrough()
-    await expect(facts(page), why).toHaveText(/^Next earnings\w{3} \d+Market cap\$[\d.]+[TB]$/)
+    await expect(facts(page), why).toHaveText(/^Next earnings\w{3} \d+, \d{4} · 16:30, New York time · expected dayMarket cap\$[\d.]+[TB]$/)
     expect(await nextEarnings(), why).toEqual(before)
     await page.unroute('**/api/companies/figures')
   }

@@ -1,6 +1,7 @@
 import type { EventRow, InstrumentEvents } from './events'
 import { formatInstrumentDate, formatInstrumentValue, listed } from './format'
 import type { InstrumentDate, SeriesPoint } from './view'
+import type { When } from '../when'
 
 /**
  * The meetings of central banks: what each did to the rate, who voted how, and the next. Every word about a meeting stands here;
@@ -21,10 +22,11 @@ export type Meeting = {
   startsOn: InstrumentDate | null
   /** `tentative` can still move. */
   state: 'tentative' | 'scheduled' | 'held' | 'cancelled' | 'unknown'
-  due: boolean
+  when: When
+  /** Still to come, or called off on a day that is not over. */
+  coming: boolean
   /** Called out of the calendar. */
   unscheduled: boolean
-  clock: EventRow['clock']
   votes: Votes | null
   votesMissing: Unvoted | null
   /** Those who did not vote with the others. `wanted` is in the source's words. */
@@ -62,11 +64,11 @@ function votesOf({ votes, votesMissing, against, namesMissing }: Meeting): Event
 
 /**
  * The days of a bank that can still move, where they are all of those after the last sure one: what is said of them together, under
- * the list. A day alone, or one among sure ones, says it on its row.
+ * the list, and no more on their rows. A day alone, or one among sure ones, says it on its row.
  */
 export function looseFrom(meetings: readonly Meeting[], { bank, own }: { bank: string; own: boolean }): { dates: ReadonlySet<InstrumentDate>; words: string } | null {
   const sure = meetings.filter(({ state }) => state === 'held' || state === 'scheduled').map(({ date }) => date).sort().at(-1)
-  const dates = meetings.flatMap(({ state, due, date }) => (state === 'tentative' && due && (!sure || date > sure) ? [date] : []))
+  const dates = meetings.flatMap(({ state, coming, date }) => (state === 'tentative' && coming && (!sure || date > sure) ? [date] : []))
   if (dates.length < 2) return null
   const whose = own ? 'The days' : `${bank} meetings`
   return { dates: new Set(dates), words: `${whose}${sure ? ` after ${formatInstrumentDate(sure)}` : ''} may still move.` }
@@ -77,24 +79,23 @@ export function looseFrom(meetings: readonly Meeting[], { bank, own }: { bank: s
  * whose changes the lists follow: a figure of any other is named on its row.
  */
 export function meetingRow(meeting: Meeting, { bank, own, href, key, followed, loose }: { bank: string; own: boolean; href: string | null; key: string; followed: string | null; /** From `looseFrom`: said once for the list. */ loose?: string }): EventRow {
-  const { date, state, due, unscheduled, clock, outcome, outcomeMissing } = meeting, off = state === 'cancelled', mixed = outcome?.did === 'mixed'
+  const { date, state, when, coming, unscheduled, outcome, outcomeMissing } = meeting, off = state === 'cancelled', mixed = outcome?.did === 'mixed'
   const main = outcome?.rates[0], others = outcome?.rates.slice(1) ?? [], other = main && (main.rate !== followed || mixed) ? main.rate : null
   const did = !outcome ? null : mixed || !own ? DID[mixed ? wayOf(main!) : outcome.did] : null
   const facts = [
     // Named first where it is one of two: which rate went which way.
     other && mixed ? `${other} ${did!.toLowerCase()}` : did, other && !mixed ? other : null, main?.inForce ? `in force ${formatInstrumentDate(main.inForce)}` : null,
-    unscheduled ? 'unscheduled' : null, off ? 'called off' : null, state === 'tentative' && due && !loose ? 'day may still move' : null,
+    unscheduled ? 'unscheduled' : null, off ? 'called off' : null,
   ].filter((fact) => fact !== null).join(', ')
   return {
-    // The hour of a meeting that has been says nothing.
-    key, date, kind: 'meeting', due, clock: due && !off ? clock : null, since: false, href,
+    key, date, kind: 'meeting', when: loose ? { ...when, dayIs: null } : when, coming, href,
     name: own ? outcome ? DID[outcome.did] : 'Meeting' : `${bank} meeting`, note: facts ? `${facts[0].toUpperCase()}${facts.slice(1)}` : null,
-    figure: main ? { text: level(main.after), small: main.inForce ? `from\u00a0${level(main.before)}` : null } : due || off || !outcomeMissing ? null : NO_OUTCOME[outcomeMissing],
+    figure: main ? { text: level(main.after), small: main.inForce ? `from\u00a0${level(main.before)}` : null } : coming || off || !outcomeMissing ? null : NO_OUTCOME[outcomeMissing],
     ...(off ? { none: 'No decision' } : {}),
     ...(loose ? { loose } : {}),
     ...(outcome ? { decided: { rate: other ? null : main!.rate, inForce: outcome.rates.flatMap(({ inForce }) => inForce ?? []) } } : {}),
     ...(others.length ? { also: others.map((one) => `${one.rate} ${DID[wayOf(one)].toLowerCase()} to ${level(one.after)} from ${level(one.before)}${one.inForce && one.inForce !== main?.inForce ? `, in force ${formatInstrumentDate(one.inForce)}` : ''}`) } : {}),
-    ...(own && !due && !off ? { votes: votesOf(meeting) } : {}),
+    ...(own && !coming && !off ? { votes: votesOf(meeting) } : {}),
   }
 }
 
@@ -103,7 +104,7 @@ export const haveMeetings = (events: InstrumentEvents | null): events is Instrum
   events !== null && events.of.some(({ kind, name, missing }) => kind === 'meeting' && name !== null && (missing === null || missing === 'no_calendar_then'))
 
 /** The first that is still to come and was not called off. */
-export const nextMeeting = ({ meetings }: InstrumentEvents): Meeting | null => meetings.find(({ due, state }) => due && (state === 'scheduled' || state === 'tentative')) ?? null
+export const nextMeeting = ({ meetings }: InstrumentEvents): Meeting | null => meetings.find(({ coming, state }) => coming && (state === 'scheduled' || state === 'tentative')) ?? null
 
 export type Decision = {
   key: string

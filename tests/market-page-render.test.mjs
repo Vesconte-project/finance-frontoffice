@@ -966,7 +966,7 @@ test('an index that no report is tied to has no place for them, once that is kno
 })
 
 test('a report whose day has passed is not among those that are due, and the members ask for none', async () => {
-  const passed = (...one) => { const { settled: came } = events(...one), [first, ...rest] = came.data.rows; return ready({ ...came.data, rows: [{ ...first, name: 'Qa passed', due: false }, ...rest] }) }
+  const passed = (...one) => { const { settled: came } = events(...one), [first, ...rest] = came.data.rows; return ready({ ...came.data, rows: [{ ...first, name: 'Qa passed', coming: false }, ...rest] }) }
   const { html } = await draw('index', 'qa-prices', { events: passed })
   assert.ok(!dueOf(html).includes('Qa passed') && /Jan 8, 2027/.test(dueOf(html)))
   const asked = []

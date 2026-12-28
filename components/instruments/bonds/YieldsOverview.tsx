@@ -15,6 +15,7 @@ import type { ChoiceOption } from '@/lib/choice'
 import type { YieldsOverview as Data } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { ViewChoice } from '@/lib/view-params'
+import { onDay } from '@/lib/when'
 import { DailyChanges, Interest, MonthChoice, useMonth, YieldChanges, YieldGap } from './YieldBlocks'
 import { POINTS, RATE, YIELD } from './looks'
 
@@ -69,7 +70,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
           <InstrumentPanel title="Events" meta="Change that day, points">
             <EventList
               label={`Events in ${month.label}`}
-              rows={month.events.map(({ key, date, name, href = null }) => ({ key, date, kind: 'release', due: false, clock: null, since: false, name, href, note: null, figure: { text: formatSignedInstrumentValue(month.changes[term][month.days.indexOf(date)], POINTS, true), small: null } }))}
+              rows={month.events.map(({ key, date, name, href = null }) => ({ key, date, kind: 'release', when: onDay(date), coming: false, name, href, note: null, figure: { text: formatSignedInstrumentValue(month.changes[term][month.days.indexOf(date)], POINTS, true), small: null } }))}
             />
           </InstrumentPanel>
         </PanelPair>

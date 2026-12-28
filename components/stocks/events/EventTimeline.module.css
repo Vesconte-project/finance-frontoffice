@@ -1,5 +1,5 @@
 /* The Events timeline: price as a quiet area, events as coloured markers in lanes
-   above it, the scheduled part of the window shaded after today. Category colours
+   above it, the part of the window that is still to come shaded after today. Category colours
    follow the expanded chart's events layer: earnings in the accent, dividends in
    the up colour. */
 
@@ -125,7 +125,7 @@
   opacity: 0.35;
 }
 
-.stem[data-upcoming='true'] {
+.stem:not([data-state='out']) {
   stroke-dasharray: 3 4;
 }
 
@@ -161,6 +161,10 @@
   font-weight: 600;
 }
 
+.todayLabel[data-left] {
+  margin-left: -0.3rem;
+}
+
 .marker {
   position: absolute;
   display: grid;
@@ -185,8 +189,8 @@
   transition: transform var(--motion-fast, 120ms) ease;
 }
 
-/* Scheduled: hollow, so it reads as not yet happened. */
-.marker[data-upcoming='true'] span {
+/* Hollow: we have nothing of it yet. */
+.marker:not([data-state='out']) span {
   background: var(--bg);
 }
 
@@ -235,6 +239,12 @@
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 0.8rem;
+}
+
+.technical {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
 }
 
 .badge {

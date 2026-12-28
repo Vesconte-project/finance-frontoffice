@@ -133,7 +133,7 @@ export function marketDays(market: CountryMarket | null, events: InstrumentEvent
     return from ? [{ words, from: from > cut ? from : cut }] : []
   })
   const mark = ({ from, to, value }: DayStep): LineMark => {
-    const out = [...new Set((events?.rows ?? []).filter((one) => !one.due && one.date > from && one.date <= to).map(({ name, kind, figure, since }) => (figure && 'text' in figure && !figure.late ? `${name}${kind === 'rate_change' ? ' rate to' : ''} ${figure.text}${since ? ' in force' : ''}` : name)))]
+    const out = [...new Set((events?.rows ?? []).filter((one) => one.when.state === 'out' && one.date > from && one.date <= to).map(({ name, kind, figure, when }) => (figure && 'text' in figure && !figure.late ? `${name}${kind === 'rate_change' ? ' rate to' : ''} ${figure.text}${when.hourIs === 'starts_the_day' ? ' in force' : ''}` : name)))]
     // A decision that is known only by the day it came into force can be of this one.
     const none = !events || !starts.length || !starts.every((one) => to >= one.from) ? '' : decisionsKnown(events, to) ? NONE_THEN : starts.some(({ words }) => words === 'reports') ? NO_REPORT : '', quiet = !out.length && none !== ''
     return { key: to, date: to, change: value, title: out.length ? listed(out) : none, ...(quiet ? { quiet } : {}), ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }

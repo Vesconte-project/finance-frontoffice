@@ -3,6 +3,7 @@ import StockEventsResearch from '@/components/stocks/StockEventsResearch'
 import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerCorporateActions, getTickerDisclosures, getTickerEvents } from '@/lib/canonical-research'
 import { getClosesIn } from '@/lib/finance'
+import { barDays } from '@/lib/price-basis'
 import { getStockResearchIdentity } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
@@ -19,7 +20,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
   const { ticker } = await params
   // `?currency=`: amounts in that currency, converted by the backend at each value's date (founder, 2026-11-05).
   const displayCurrency = await resolveDisplayCurrency((await searchParams).currency).catch(() => null)
-  // One window, fetched once: ten years back for the events that happened, one ahead for the scheduled.
+  // One window, fetched once: ten years back for the events that happened, one ahead for those to come.
   const today = new Date()
   const start = new Date(today)
   start.setUTCFullYear(start.getUTCFullYear() - 10)
@@ -47,7 +48,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
     prices,
   ])
   if (!data) return <ResearchFailed ticker={ticker.toUpperCase()} />
-  const closes = points.map((row) => ({ date: row.date.slice(0, 10), close: row.close }))
+  const closes = points.map((row) => ({ ...barDays(row), date: row.date.slice(0, 10), close: row.close }))
   return (
     <>
       <CurrencyNotice display={displayCurrency} listing={data.listingCurrency} summaryConverted={data.displayCurrency !== null} kept={keptAsReported([{ label: 'dividend amounts', read: actions }])} />

@@ -4,6 +4,7 @@ import type { EventRow } from '../events'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '../format'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../view'
+import { onDay } from '../../when'
 import { BANKS, decisionDays, expectedOn, expectedPath, policyMonths, stepsOf } from './banks'
 import { pageHref } from './open'
 import { TEN_YEAR, US } from './bonds'
@@ -236,7 +237,7 @@ export const FED_OVERVIEW: BankOverview = {
 const LEVEL: InstrumentUnit = { ...RATE, most: 4 }
 export const FED_CHANGES: EventRow[] = POLICY_MIDDLE.flatMap(({ date, value }, index) => {
   const before = POLICY_MIDDLE[index - 1]
-  return !before || before.value === value ? [] : [{ key: date, date, kind: 'rate_change' as const, due: false, clock: null, since: false, name: value > before.value ? 'Raised' : 'Cut', href: null, note: null, figure: { text: formatInstrumentValue(value, LEVEL), small: `from ${formatInstrumentValue(before.value, LEVEL)}` } }]
+  return !before || before.value === value ? [] : [{ key: date, date, kind: 'rate_change' as const, when: onDay(date), coming: false, name: value > before.value ? 'Raised' : 'Cut', href: null, note: null, figure: { text: formatInstrumentValue(value, LEVEL), small: `from ${formatInstrumentValue(before.value, LEVEL)}` } }]
 }).reverse()
 
 export const FED_PATH: BankPath = {

@@ -179,5 +179,13 @@ export function instantIn(day: string, clock: string, zone: string): string | nu
   } catch { return null }
 }
 
+/** The day that a calendar in a zone shows at an instant. Null for a zone that does not exist. */
+export function dayIn(instant: Date, zone: string): string | null {
+  try {
+    const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant).map(({ type, value }) => [type, value]))
+    return `${part.year}-${part.month}-${part.day}`
+  } catch { return null }
+}
+
 /** The place a zone is named after: `New York`. */
 export const timeZonePlace = (zone: string): string => zone.split('/').at(-1)!.replaceAll('_', ' ')

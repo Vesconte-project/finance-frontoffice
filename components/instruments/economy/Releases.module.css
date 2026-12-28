@@ -91,6 +91,12 @@
   font-weight: 400;
 }
 
+.technical {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
 .facts {
   display: grid;
   gap: 0;

@@ -8,9 +8,11 @@ import { readInstrumentEvents } from '../lib/instruments/events-reader'
 import { instrumentAuctions } from '../lib/instruments/events-source'
 import { OVERVIEW } from '../lib/instruments/examples/yields'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
+import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { setAuctions } = require('../../e2e/fixtures/instrument-auctions.mjs') as { setAuctions: (state: string) => void } // eslint-disable-line @typescript-eslint/no-require-imports -- the same
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown; delayMs?: number; headers?: Record<string, string> } | null } // eslint-disable-line @typescript-eslint/no-require-imports -- the stub is an ES module of its own
+const { older } = require('../../e2e/fixtures/when.mjs') as { older: <T>(answer: T) => T } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* The auctions of a government's bonds, on the real rows of their source: how they are read, in which words, and what a list is without them. */
 
@@ -22,12 +24,14 @@ const told = <T,>(state: string, of: () => T): T => { setAuctions(state); try { 
 const read = (id = SOLD, query = '', change: (body: Json) => void = () => {}) => { const body: Json = structuredClone(instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(query))!.body); change(body); return readInstrumentEvents(body, id) }
 const auctions = (change?: (body: Json) => void) => read(SOLD, 'kind=auction', change)
 const ready = (data: InstrumentEvents | null): Answer<InstrumentEvents | null> => ({ state: 'ready', data })
+/** What a row says of its moment. */
+const line = ({ when, kind }: EventRow) => whenWords(when, kind).line
 const on = (rows: readonly EventRow[], date: string) => rows.filter((row) => row.date === date)
 const december = { key: '2026-12', label: 'Dec 2026' }, november = { key: '2026-11', label: 'Nov 2026' }
 
 test('an auction says what was sold, what the buyers accepted by its own name, and what was bid beside the usual', () => {
   const { rows } = auctions(), [ten] = on(rows, '2026-12-08'), [floating, linked] = on(rows, '2026-12-23')
-  assert.deepEqual([ten.name, ten.note, ten.figure, ten.also, ten.due, ten.clock, ten.href], ['10-year bond auction', null, { text: '4.977%', small: 'highest yield' }, ['$2.64 bid for each $1, usually $2.58'], false, null, null])
+  assert.deepEqual([ten.name, ten.note, ten.figure, ten.also, ten.coming, line(ten), ten.href], ['10-year bond auction', null, { text: '4.977%', small: 'highest yield' }, ['$2.64 bid for each $1, usually $2.58'], false, 'Dec 8, 2026 · 13:00, New York time', null])
   assert.deepEqual([linked.name, linked.note, linked.figure], ['5-year bond auction', 'Pays above inflation', { text: '2.712%', small: 'yield above inflation' }])
   assert.deepEqual([floating.name, floating.note, floating.figure], ['2-year bond auction', 'Pays a floating rate', { text: '+0.075 pts', small: 'over a short rate' }])
   // A round yield has as many decimals as any other, and a margin can be nothing or less.
@@ -43,15 +47,15 @@ test('the source is said once, and what is worked out from it is named as ours',
 
 test('one to come says its day, its hour and its amount, and nothing that is not known', () => {
   const [seven] = on(auctions().rows, '2026-12-29')
-  assert.deepEqual(seven, { key: seven.key, date: '2026-12-29', kind: 'auction', due: true, clock: { time: '13:00', place: 'New York time', at: '2026-12-29T18:00:00.000Z' }, since: false, href: null, name: '7-year bond auction', note: '$44B offered', figure: null })
+  assert.deepEqual([line(seven), seven.coming, seven.name, seven.note, seven.figure, seven.href], ['Dec 29, 2026 · 13:00, New York time', true, '7-year bond auction', '$44B offered', null, null])
   // Its day went by and the result is not here: it is no longer to come.
-  const passed = on(auctions((body) => { body.events = [{ ...body.events.at(-1), date: '2026-12-26' }] }).rows, '2026-12-26')[0]
-  assert.deepEqual([passed.due, passed.figure, passed.clock, passed.note], [false, { missing: 'Not available' }, null, null])
-  // On its day it still is, until the day is over.
-  const same = on(auctions((body) => { body.events = [{ ...body.events.at(-1), date: '2026-12-27' }] }).rows, '2026-12-27')[0]
-  assert.deepEqual([same.due, same.figure, same.note], [true, null, '$44B offered'])
-  const off = on(auctions((body) => { body.events.at(-1).auction.state = 'cancelled' }).rows, '2026-12-29')[0]
-  assert.deepEqual([off.note, off.none, off.figure, off.clock], ['Called off', 'Not held', null, null])
+  const passed = on(auctions((body) => { body.events = [{ ...body.events.at(-1), date: '2026-12-26', when: { ...body.events.at(-1).when, day: '2026-12-26', state: 'due' } }] }).rows, '2026-12-26')[0]
+  assert.deepEqual([passed.coming, passed.figure, line(passed), passed.note], [false, { missing: 'Not available' }, 'Expected Dec 26, 2026 · we have no figure yet', null])
+  // In an answer without the block, on its day it still is, until the day is over.
+  const same = on(auctions((body) => { body.events = older([{ ...body.events.at(-1), date: '2026-12-27' }]) }).rows, '2026-12-27')[0]
+  assert.deepEqual([same.coming, same.figure, same.note], [true, null, '$44B offered'])
+  const off = on(auctions((body) => { body.events.at(-1).auction.state = 'cancelled'; body.events.at(-1).when.state = null }).rows, '2026-12-29')[0]
+  assert.deepEqual([off.note, off.none, off.figure, line(off)], ['Called off', 'Not held', null, 'Dec 29, 2026'])
 })
 
 test('who bought is three shares that add up to 100% as they are written', () => {
@@ -72,7 +76,7 @@ test('what the source does not have is left out, never a zero', () => {
   assert.match(change({ usual: null }).also![0], /^\$\d\.\d\d bid for each \$1$/)
   // A way of paying and a state without words here say less, and take nothing away.
   assert.deepEqual([change({ pays: 'a_new_way' }).figure, change({ pays: null, yield: null }).figure], [{ missing: 'Not known' }, { missing: 'Not known' }])
-  assert.equal(change({ state: 'a_new_state' }).due, false)
+  assert.equal(change({ state: 'a_new_state' }).coming, false)
   assert.deepEqual([357, 363, 66, 6, null].map((termMonths) => change({ termMonths, usual: null }).name), ['29-year 9-month bond auction', '30-year 3-month bond auction', '5-year 6-month bond auction', '6-month bond auction', 'Bond auction'])
   // Rounded by the backend, the shares are a little more or less than one whole.
   for (const indirect of [0.7342, 0.734]) assert.ok(change({ buyers: { dealers: 0.04, direct: 0.2259, indirect } }).more)
@@ -81,7 +85,7 @@ test('what the source does not have is left out, never a zero', () => {
   assert.equal(change({ currency: null }).also![0].split(',')[0], '2.72 bid for each 1')
   const due = (more: Json) => on(auctions((body) => Object.assign(body.events.at(-1).auction, more)).rows, '2026-12-29')[0]
   assert.deepEqual([due({ offered: null }).note, due({ currency: null }).note], [null, null])
-  assert.deepEqual([due({ state: 'tentative' }).note, due({ state: 'tentative' }).due], ['Day may still move, $44B offered', true])
+  assert.deepEqual([due({ state: 'tentative' }).note, due({ state: 'tentative' }).coming], ['$44B offered', true])
 })
 
 test('an answer that breaks the contract is refused whole', () => {
@@ -131,7 +135,7 @@ test('the month that keeps the room of a late one has the longest words of each 
   const { events } = withAuctions(read(), ready(auctions()), 'Auctions didn’t load.'), opens = 4, longest = (lines: readonly (string | null | undefined)[]) => Math.max(...lines.map((line) => line?.length ?? 0))
   const columns = (rows: readonly EventRow[]) => {
     const open = rows.slice(0, opens), of = (figure: EventRow['figure']) => (!figure ? [] : 'missing' in figure ? [figure.missing] : [figure.text, figure.small])
-    return [open.flatMap(({ name }) => name), open.flatMap(({ note, also }) => [note, ...(also ?? [])]), open.flatMap(({ figure }) => of(figure)), open.flatMap(({ clock }) => [clock?.time, clock?.place])].map(longest)
+    return [open.flatMap(({ name }) => name), open.flatMap(({ note, also }) => [note, ...(also ?? [])]), open.flatMap(({ figure }) => of(figure)), open.map((row) => whenWords(row.when, row.kind).rest)].map(longest)
   }
   const kept = columns(LIKE_A_MONTH.rows), said = notesOf(LIKE_A_MONTH, LIKE_A_MONTH.rows).join(' ')
   for (const month of ['2026-09', '2026-10', '2026-11', '2026-12']) {

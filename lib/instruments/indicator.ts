@@ -1,6 +1,7 @@
 import { formatFullDay } from '../format-date'
 import type { StudyView } from './study'
 import { RECOUNTED_ALONE, type OnlyRecounted } from './recounted'
+import type { When } from '../when'
 import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /** What the page of an indicator is drawn from: its rate over time, and what each of its releases said. */
@@ -72,12 +73,10 @@ export function lacksOf({ stopped, points, breaks = [], newest }: IndicatorCount
 export type IndicatorCountries = { title: string; label: string; unit: InstrumentUnit; month: InstrumentDate | null; /** The month its changes are since; null where none has one. */ before: InstrumentDate | null; rows: readonly IndicatorCountry[]; sources: IndicatorSources }
 
 export type NextRelease = {
-  date: InstrumentDate
+  when: When
   period: InstrumentDate
   /** A figure of that month is out already: this brings its full ones. */
   again: boolean
-  /** The hour where the agency is, and that place: "11:00", "Luxembourg time". */
-  clock: { time: string; place: string; at: string } | null
 }
 
 export type IndicatorReleases = {
@@ -90,6 +89,8 @@ export type IndicatorReleases = {
   from: InstrumentDate | null
   /** The days that brought a figure. */
   brought: readonly InstrumentDate[]
+  /** The instant at which this was read: what is left until the next one is counted from it as the page opens. */
+  readAt: number
   sources: IndicatorSources
 }
 

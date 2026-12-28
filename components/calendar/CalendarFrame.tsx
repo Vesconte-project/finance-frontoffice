@@ -7,6 +7,7 @@ import SectorKeys from '@/components/calendar/SectorKeys'
 import WeekBoard, { WeekSkeleton } from '@/components/calendar/WeekBoard'
 import Button from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { useReaderDay } from '@/hooks/useNow'
 import { boardDays, countKinds, filterDays, namedCompany, type BoardEvent, type BoardKind } from '@/lib/calendar-board'
 import { calendarFocus, calendarHorizon, calendarHref, humanWeek, shiftDay, shiftMonth, weekStart, type CalendarCategory, type CalendarView, type SectorKey } from '@/lib/calendar-model'
 import { formatMonth } from '@/lib/format-date'
@@ -17,7 +18,9 @@ export type CalendarFrameBase = {
   /** The Monday of the week shown. */
   week: string
   month: string
+  /** The week of an address that names none. */
   thisWeek: string
+  /** What the server took the reader's day to be. */
   today: string
   category: CalendarCategory
   signedIn: boolean
@@ -126,6 +129,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     else window.history.replaceState(address.day && under ? { openedFrom: under } satisfies DayEntry : null, '', href)
   }
 
+  const readerDay = useReaderDay() ?? today, currentWeek = weekStart(readerDay)
   const here: Target = { view, week, month }
   const { firstWeek, lastWeek, firstMonth, lastMonth } = calendarHorizon(today)
   /** A step the calendar has. */
@@ -133,13 +137,17 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     ? to.month >= firstMonth && to.month <= lastMonth ? to : null
     : to.week >= firstWeek && to.week <= lastWeek ? to : null
   const steps: { unit: string; previous: Target | null; next: Target | null; current: Target | null } = isMonth
-    ? { unit: 'month', previous: within({ ...shown, month: shiftMonth(shown.month, -1) }), next: within({ ...shown, month: shiftMonth(shown.month, 1) }), current: shown.month === today.slice(0, 7) ? null : { ...shown, month: today.slice(0, 7) } }
-    : { unit: 'week', previous: within({ ...shown, week: shiftDay(shown.week, -7) }), next: within({ ...shown, week: shiftDay(shown.week, 7) }), current: shown.week === thisWeek ? null : { ...shown, week: thisWeek } }
+    ? { unit: 'month', previous: within({ ...shown, month: shiftMonth(shown.month, -1) }), next: within({ ...shown, month: shiftMonth(shown.month, 1) }), current: shown.month === readerDay.slice(0, 7) ? null : { ...shown, month: readerDay.slice(0, 7) } }
+    : { unit: 'week', previous: within({ ...shown, week: shiftDay(shown.week, -7) }), next: within({ ...shown, week: shiftDay(shown.week, 7) }), current: shown.week === currentWeek ? null : { ...shown, week: currentWeek } }
 
   const link = (to: Target | null) => to ? { href: hrefTo(to), go: () => move(to) } : null
   const related = signedIn && days ? namedCompany(days, find) : null
   // Whether what the filters ask for may be incomplete: a type that did not load, or a read cut short.
   const partial = truncated || (kind === 'all' ? missingKinds.length > 0 : missingKinds.includes(kind))
+  // What pays nobody yet is not known, which is not the same as none.
+  const dividendsAhead = kind === 'dividends' && (isMonth ? shown.month >= today.slice(0, 7) : shiftDay(shown.week, 6) >= today)
+  const filtered = kind !== 'all' || ownOnly || sector !== null || find.trim() !== ''
+  const empty = (date: string) => (partial ? 'Events missing' : dividendsAhead && date >= today ? 'Not known yet' : filtered ? 'No match' : 'Nothing we know of')
   const nothing = visible !== null && !visible.some((day) => day.companies.length + day.releases.length > 0)
 
   return (
@@ -152,8 +160,8 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
             if (next === shown.view) return
             move(next === 'month'
               // The month of the day in view; a week across two months belongs to its Thursday's.
-              ? { ...shown, view: 'month', month: (openDay ?? (shown.week === thisWeek ? today : shiftDay(shown.week, 3))).slice(0, 7) }
-              : { ...shown, view: 'week', week: shown.month === today.slice(0, 7) ? thisWeek : weekStart(`${shown.month}-01`) })
+              ? { ...shown, view: 'month', month: (openDay ?? (shown.week === currentWeek ? readerDay : shiftDay(shown.week, 3))).slice(0, 7) }
+              : { ...shown, view: 'week', week: shown.month === readerDay.slice(0, 7) ? currentWeek : weekStart(`${shown.month}-01`) })
           }}
           unit={steps.unit}
           previous={link(steps.previous)}
@@ -186,10 +194,11 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
 
       <section className={styles.calendar} aria-label="Event calendar" aria-busy={loading || undefined}>
         {loading ? (
-          isMonth ? <MonthSkeleton /> : <WeekSkeleton week={shown.week} today={today} />
+          isMonth ? <MonthSkeleton /> : <WeekSkeleton week={shown.week} />
         ) : failed ?? (
           <>
             {missing ? <p className={styles.note}>{missing}</p> : null}
+            {dividendsAhead ? <p className={styles.note}>We only have dividends once they start.</p> : null}
             {emptyMonth && !missing ? (
               <StatePrompt
                 id="calendar.no-event"
@@ -207,8 +216,9 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
               <WeekBoard
                 days={visible}
                 today={today}
-                filtered={kind !== 'all' || ownOnly || sector !== null || find.trim() !== ''}
+                filtered={filtered}
                 partial={partial}
+                empty={empty}
                 day={visible.some((item) => item.date === openDay) ? openDay : null}
                 onDay={(day, step) => show({ day }, step)}
                 keys={sectors && kind !== 'macro' ? <SectorKeys sector={sector} onSector={(next) => show({ sector: next })} /> : null}

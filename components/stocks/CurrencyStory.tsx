@@ -10,7 +10,7 @@ const WIDE = { width: 1000, height: 300 }
 const COMPACT = { width: 600, height: 380 }
 
 export const RANGE_WORDS: Record<string, string> = {
-  '1D': 'today',
+  '1D': 'the latest day',
   '5D': 'the last five days',
   '1M': 'the last month',
   '3M': 'the last three months',

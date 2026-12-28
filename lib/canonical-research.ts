@@ -141,6 +141,10 @@ export type CanonicalEvent = {
   sourceMetadata: unknown
   dataQualityFlags: unknown
   confidence: string | null
+  /** What it is and when, in the answers that say it (`lib/when.ts`). */
+  kindName?: string
+  when?: unknown
+  resultId?: string | null
   documentType?: string | null
   documentUrl?: string | null
   quote?: string | null

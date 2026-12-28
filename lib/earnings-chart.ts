@@ -5,6 +5,7 @@
  * (the backend sends the surprise when its source has it).
  */
 export type EarningsObservation = {
+  resultId?: string | null
   earningsDate: string
   fiscalPeriod: string | null
   epsActual: number | null

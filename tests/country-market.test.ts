@@ -8,6 +8,7 @@ import { COUNTRY_PLACES } from '../lib/instruments/country-places'
 import { readCountryStudy } from '../lib/instruments/country-reader'
 import { countriesMarket, countryMarket, countryRelated, findCountry } from '../lib/instruments/country-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { onDay, type When } from '../lib/when'
 // The answers of the stub backend.
 const { instrumentCountriesFixture, instrumentCountriesRows, marketPoints } = require('../../e2e/fixtures/instrument-countries.mjs') as { instrumentCountriesFixture: (path: string, search?: URLSearchParams) => { status: number; body: unknown; headers?: Record<string, string> } | null; instrumentCountriesRows: () => Json[]; marketPoints: (slug: string, money?: string) => { date: string; value: number }[] } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -285,7 +286,7 @@ test('what a daily move leaves in doubt is said of a country as of any market', 
 /* ---------- The largest days ---------- */
 
 const NO_EVENTS = { rows: [], of: [], meetings: [], changes: [], rate: null, more: false, on: null, sources: [] }
-const event = (date: string, name: string, kind: 'release' | 'rate_change' = 'release', due = false): Json => ({ key: `${date} ${name}`, date, name, kind, due, figure: null })
+const event = (date: string, name: string, kind: 'release' | 'rate_change' | 'meeting' = 'release', more: Partial<When> = {}): Json => ({ key: `${date} ${name}`, date, name, kind, when: onDay(date, more), figure: null })
 const daysIn = (came: MarketDaysAnswer): Json => (came.state === 'ready' ? came.data : assert.fail(came.state))
 const daysOf = (events: Json, change: (body: Json) => void = () => {}): Json => { const body = sent(`${NORTH}/study`, 'line=market'); change(body); return daysIn(marketDays(readCountryMarket(body, NORTH, null), events)) }
 
@@ -301,7 +302,7 @@ test('the largest days are drawn as sent, ten of each, with both dates of a step
 test('beside a day is what came out after the price before it, and a day nobody knows of says nothing', () => {
   const steps = ({ largestDays }: Json) => { largestDays.best = [{ from: '2020-03-13', to: '2020-03-16', value: 4 }, { from: '2019-06-03', to: '2019-06-04', value: 3 }, { from: '2021-06-03', to: '2021-06-04', value: 2 }] }
   const of = [{ kind: 'release', from: '2020-01-10', name: 'Qa', called: null, missing: null }, { kind: 'release', from: '2020-06-10', name: 'Qb', called: null, missing: null }, { kind: 'rate_change', from: '2015-01-02', name: 'Qc', called: null, missing: null }]
-  const rows = [event('2020-03-13', 'On the day before'), event('2020-03-14', 'Qa prices'), { ...event('2020-03-16', 'Qa Reserve', 'rate_change'), figure: { text: '1.25%', small: null } }, { ...event('2020-03-16', 'Qa jobs'), figure: { text: '4.1%', small: null } }, { ...event('2020-03-16', 'Qa sales'), figure: { text: '9%', small: 'today', late: true } }, event('2020-03-16', 'Still due', 'release', true)]
+  const rows = [event('2020-03-13', 'On the day before'), event('2020-03-14', 'Qa prices'), { ...event('2020-03-16', 'Qa Reserve', 'rate_change'), figure: { text: '1.25%', small: null } }, { ...event('2020-03-16', 'Qa jobs'), figure: { text: '4.1%', small: null } }, { ...event('2020-03-16', 'Qa sales'), figure: { text: '9%', small: 'today', late: true } }, event('2020-03-16', 'Still to come', 'release', { state: 'to_come' }), event('2020-03-16', 'Never came', 'release', { state: 'due' })]
   const days = daysOf({ ...NO_EVENTS, of, rows }, steps)
   assert.deepEqual(days.up.map(({ title, quiet }: Json) => [title, quiet ?? false]), [['Qa prices, Qa Reserve rate to 1.25%, Qa jobs 4.1% and Qa sales', false], ['', false], ['No report recorded', true]])
   assert.deepEqual(days.notes, ['Beside each day, what came out: reports since Jan 10, 2020 and rate changes since Jan 2, 2015.'])
@@ -313,7 +314,7 @@ test('beside a day is what came out after the price before it, and a day nobody 
 test('a rate that is known only by the day it came into force says so, and no day before it is said to have had nothing', () => {
   const steps = ({ largestDays }: Json) => { largestDays.best = [{ from: '2008-10-07', to: '2008-10-08', value: 4 }, { from: '2008-10-14', to: '2008-10-15', value: 3 }, { from: '2009-03-02', to: '2009-03-03', value: 2 }] }
   const release = { kind: 'release', from: '2000-01-10', name: 'Qa', called: null, missing: null }, rate = { kind: 'rate_change', from: '1999-01-04', name: 'Qc', called: null, missing: null }
-  const inForce = { ...event('2008-10-15', 'Qc', 'rate_change'), since: true, figure: { text: '3.75%', small: null } }
+  const inForce = { ...event('2008-10-15', 'Qc', 'rate_change', { hourIs: 'starts_the_day' }), figure: { text: '3.75%', small: null } }
   const titles = (of: Json[], rows: Json[] = [inForce]) => daysOf({ ...NO_EVENTS, of, rows }, steps).up.map(({ title }: Json) => title)
   assert.deepEqual(titles([release, rate]), ['No report recorded', 'Qc rate to 3.75% in force', 'No report recorded'])
   assert.deepEqual(titles([rate]), ['', 'Qc rate to 3.75% in force', ''])
@@ -323,7 +324,7 @@ test('a rate that is known only by the day it came into force says so, and no da
   // With the meetings of its bank from before it, a day without any had none, unless the next change has no meeting of its own.
   const meetings = { kind: 'meeting', from: '1999-01-07', name: 'Qc', called: null, missing: null }
   assert.deepEqual(titles([release, rate, meetings]), ['No report recorded', 'Qc rate to 3.75% in force', 'None recorded'])
-  assert.deepEqual(titles([release, rate, meetings], [{ ...event('2008-10-08', 'Qc meeting'), kind: 'meeting', since: false, figure: { text: '3.75%', small: null } }]), ['Qc meeting 3.75%', 'None recorded', 'None recorded'])
+  assert.deepEqual(titles([release, rate, meetings], [{ ...event('2008-10-08', 'Qc meeting', 'meeting'), figure: { text: '3.75%', small: null } }]), ['Qc meeting 3.75%', 'None recorded', 'None recorded'])
   assert.deepEqual(titles([release, rate, { ...meetings, from: '2009-01-01' }], []), ['No report recorded', 'No report recorded', 'None recorded'])
   assert.deepEqual(titles([release, rate, { ...meetings, name: 'Qd' }], []), ['No report recorded', 'No report recorded', 'No report recorded'])
   assert.deepEqual(titles([release], []), ['None recorded', 'None recorded', 'None recorded'])

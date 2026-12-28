@@ -5,8 +5,10 @@ import { comingOf, noneIn, notesOf, pastOf, type EventRow } from '../lib/instrum
 import { readInstrumentEvents } from '../lib/instruments/events-reader'
 import { instrumentEvents } from '../lib/instruments/events-source'
 import { bankCalled, decisionsOf, haveMeetings, lineSince, nextMeeting } from '../lib/instruments/meetings'
+import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
+const { older } = require('../../e2e/fixtures/when.mjs') as { older: <T>(answer: T) => T } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* The meetings of central banks: what each did, who voted how and when the next is, and never more than the answer says. */
 
@@ -15,18 +17,20 @@ const VOTE = 'central-bank:qa-vote', COUNCIL = 'central-bank:qa-council'
 const sent = (id: string, query = ''): Json => structuredClone(instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(query))!.body)
 const read = (id: string, change: (body: Json) => void = () => {}, query = '') => { const body = sent(id, query); change(body); return readInstrumentEvents(body, id) }
 const on = (rows: readonly EventRow[], date: string) => rows.find((row) => row.date === date)!
+/** What a row says of its moment. */
+const line = ({ when, kind }: EventRow) => whenWords(when, kind).line
 const meeting = (body: Json, date: string) => body.events.find((one: Json) => one.meeting && one.date === date).meeting
 /** The same answer on the page of a country that the bank sets the rate of. */
 const country = (id: string, change: (body: Json) => void = () => {}) => { const body = sent(id); body.instrument = { id: 'country:qa-north', kind: 'country', name: 'Qa North', hasPage: true }; change(body); return readInstrumentEvents(body, 'country:qa-north') }
 
 test('a meeting says what it did to the rate, and its change is no second row', () => {
   const { rows } = read(VOTE), raised = on(rows, '2026-12-09')
-  assert.deepEqual([raised.kind, raised.name, raised.note, raised.figure, raised.due, raised.clock], ['meeting', 'Raised', 'In force Dec 10, 2026', { text: '4.125%', small: 'from\u00a03.875%' }, false, null])
+  assert.deepEqual([raised.kind, raised.name, raised.note, raised.figure, raised.coming, line(raised)], ['meeting', 'Raised', 'In force Dec 10, 2026', { text: '4.125%', small: 'from\u00a03.875%' }, false, 'Dec 9, 2026 · 14:00, New York time'])
   assert.deepEqual([on(rows, '2025-12-10').name, on(rows, '2026-11-12').name, on(rows, '2026-11-12').figure, on(rows, '2026-11-12').note], ['Cut', 'Unchanged', { text: '3.875%', small: null }, null])
   assert.equal(on(rows, '2026-12-10'), undefined)
   // The changes from before its first meeting here stay, each on the day it came into force.
   const before = rows.filter(({ kind }) => kind === 'rate_change')
-  assert.ok(before.length > 10 && before.every(({ date, since }) => date < '2021-01-27' && since))
+  assert.ok(before.length > 10 && before.every((row) => row.date < '2021-01-27' && line(row).endsWith(' · first day in force')))
   assert.deepEqual([on(rows, '2020-03-16').name, on(rows, '1995-02-07').name], ['Cut', 'Raised'])
   // One whose meeting was not sent is a row of its own.
   const alone = read(VOTE, (body) => { body.events = body.events.filter((one: Json) => one.date !== '2026-12-09') })
@@ -38,7 +42,7 @@ test('on the page of a country the meeting is under the name of its bank, and le
   assert.deepEqual([raised.name, raised.note, raised.href, raised.figure], ['Qa Council Bank meeting', 'Raised, in force Dec 22, 2026', '/central-banks/qa-council/rate-changes', { text: '2.25%', small: 'from\u00a02.00%' }])
   assert.equal(on(rows, '2026-11-19').note, 'Unchanged')
   assert.deepEqual([on(rows, '2026-12-22'), raised.votes, meetings.length], [undefined, undefined, 0])
-  assert.deepEqual([on(rows, '2027-02-04').note, on(rows, '2027-02-04').figure, on(rows, '2027-02-04').due], [null, null, true])
+  assert.deepEqual([on(rows, '2027-02-04').note, on(rows, '2027-02-04').figure, on(rows, '2027-02-04').coming], [null, null, true])
 })
 
 test('the votes are counted, and who voted against stands beside what the source says they wanted, once for all who wanted it', () => {
@@ -119,24 +123,24 @@ test('only the change of the rate that is followed is one with its meeting', () 
 
 test('a day that can still move, one called off and one out of the calendar each say so', () => {
   const { rows } = read(VOTE)
-  assert.deepEqual([on(rows, '2027-01-27').note, on(rows, '2027-03-17').note, on(rows, '2027-04-28').note], [null, 'Day may still move', 'Called off'])
-  assert.deepEqual(on(rows, '2027-01-27').clock, { time: '14:00', place: 'New York time', at: '2027-01-27T19:00:00.000Z' })
+  assert.deepEqual([on(rows, '2027-01-27').note, on(rows, '2027-03-17').note, on(rows, '2027-04-28').note], [null, null, 'Called off'])
+  assert.deepEqual([line(on(rows, '2027-01-27')), line(on(rows, '2027-03-17')), line(on(rows, '2027-04-28'))], ['Jan 27, 2027 · 14:00, New York time', 'Mar 17, 2027 · hour not known · the day may still move', 'Apr 28, 2027'])
   assert.equal(rows.filter(({ note }) => /unscheduled/i.test(note ?? '')).length, 1)
-  assert.equal(on(rows, '2027-04-28').due, true)
+  assert.equal(on(rows, '2027-04-28').coming, true)
   // One of the past that was called off is no meeting that is due.
-  const off = on(read(VOTE, (body) => { Object.assign(meeting(body, '2026-11-12'), { state: 'cancelled', votes: null, votesMissing: 'not_held', names: [], namesMissing: 'not_held', outcome: null, outcomeMissing: 'not_held' }) }).rows, '2026-11-12')
-  assert.deepEqual([off.due, off.name, off.note, off.figure, off.votes], [false, 'Meeting', 'Called off', null, undefined])
+  const off = on(read(VOTE, (body) => { body.events.find((one: Json) => one.meeting && one.date === '2026-11-12').when.state = null; Object.assign(meeting(body, '2026-11-12'), { state: 'cancelled', votes: null, votesMissing: 'not_held', names: [], namesMissing: 'not_held', outcome: null, outcomeMissing: 'not_held' }) }).rows, '2026-11-12')
+  assert.deepEqual([off.coming, off.name, off.note, off.figure, off.votes, line(off)], [false, 'Meeting', 'Called off', null, undefined, 'Nov 12, 2026'])
 })
 
 test('days that can all still move are said once under the list, and one among sure ones on its row', () => {
-  const more = (state: string) => (body: Json) => { const last = body.events.at(-1); for (const date of ['2027-06-16', '2027-07-28']) body.events.push({ ...structuredClone(last), date, meeting: { ...last.meeting, state: date === '2027-07-28' ? state : 'tentative' } }) }
+  const more = (state: string) => (body: Json) => { const last = body.events.at(-1); for (const date of ['2027-06-16', '2027-07-28']) body.events.push({ ...structuredClone(last), date, when: { ...last.when, day: date, state: 'to_come', dayIs: date === '2027-07-28' ? state : 'tentative' }, meeting: { ...last.meeting, state: date === '2027-07-28' ? state : 'tentative' } }) }
   const loose = read(VOTE, more('tentative')), abroad = country(VOTE, more('tentative')), mixed = read(VOTE, more('scheduled'))
-  assert.deepEqual(['2027-03-17', '2027-06-16', '2027-07-28'].map((date) => on(loose.rows, date).note), [null, null, null])
+  assert.deepEqual(['2027-03-17', '2027-06-16', '2027-07-28'].map((date) => line(on(loose.rows, date))), ['Mar 17, 2027 · hour not known', 'Jun 16, 2027 · hour not known', 'Jul 28, 2027 · hour not known'])
   assert.deepEqual(notesOf(loose, comingOf(loose), { own: true }), ['The days after Jan 27, 2027 may still move.'])
   assert.deepEqual(notesOf(abroad, comingOf(abroad), { own: true }), ['Qa Vote Bank meetings after Jan 27, 2027 may still move.'])
   // None of them is shown, and nothing is said.
   assert.doesNotMatch(notesOf(loose, pastOf(loose), { own: true }).join(' '), /may still move/)
-  assert.deepEqual(['2027-03-17', '2027-06-16'].map((date) => on(mixed.rows, date).note), ['Day may still move', 'Day may still move'])
+  assert.deepEqual(['2027-03-17', '2027-06-16'].map((date) => line(on(mixed.rows, date))), ['Mar 17, 2027 · hour not known · the day may still move', 'Jun 16, 2027 · hour not known · the day may still move'])
   assert.deepEqual(notesOf(mixed, comingOf(mixed), { own: true }), [])
 })
 
@@ -153,17 +157,17 @@ test('a bank has its article inside a sentence, where its name takes one', () =>
 
 test('a meeting whose day has passed is never said to be coming, though nobody has said that it was held', () => {
   // The next one was to be on Dec 23, and the page is read on Dec 25.
-  const late = (state: string) => (body: Json) => { body.knownOn = '2026-12-25'; for (const one of body.events) if (one.date === '2027-01-27') { one.date = '2026-12-23'; one.meeting.state = state } }
-  for (const state of ['scheduled', 'tentative']) for (const events of [read(VOTE, late(state)), country(VOTE, late(state))]) {
+  const late = (state: string) => (body: Json) => { body.knownOn = '2026-12-25'; for (const one of body.events) if (one.date === '2027-01-27') { one.date = '2026-12-23'; one.meeting.state = state; Object.assign(one.when, { day: '2026-12-23', at: '2026-12-23T19:00:00Z', state: 'due', dayIs: null }) } }
+  for (const state of ['scheduled', 'tentative']) for (const [events, said] of [[read(VOTE, late(state)), 'Expected Dec 23, 2026 · we have no figure yet'], [country(VOTE, late(state)), 'Expected Dec 23, 2026 · we have no figure yet'], [readInstrumentEvents((() => { const body = sent(VOTE); late(state)(body); return older(body) })(), VOTE), 'Dec 23, 2026 · 14:00, New York time']] as const) {
     const row = on(events.rows, '2026-12-23')
-    assert.deepEqual([row.due, row.note, row.clock, row.figure], [false, null, null, { missing: 'Not out yet' }], state)
+    assert.deepEqual([row.coming, row.note, line(row), row.figure], [false, null, said, { missing: 'Not out yet' }], state)
     assert.ok(!comingOf(events).includes(row) && pastOf(events)[0] === row)
   }
   assert.equal(nextMeeting(read(VOTE, late('scheduled')))!.date, '2027-03-17')
-  // On the day itself it is still to come.
-  assert.equal(on(read(VOTE, (body) => { late('scheduled')(body); body.knownOn = '2026-12-23' }).rows, '2026-12-23').due, true)
+  // In an answer without the block it is still to come on the day itself.
+  assert.equal(on(readInstrumentEvents((() => { const body = sent(VOTE); late('scheduled')(body); body.knownOn = '2026-12-23'; return older(body) })(), VOTE).rows, '2026-12-23').coming, true)
   // One that passed is not among the days that can still move.
-  assert.equal(on(read(VOTE, late('tentative')).rows, '2027-03-17').note, 'Day may still move')
+  assert.match(line(on(read(VOTE, late('tentative')).rows, '2027-03-17')), /the day may still move$/)
 })
 
 test('a day before the first meeting that is kept lacks the meetings alone, beside the changes of the rate', () => {

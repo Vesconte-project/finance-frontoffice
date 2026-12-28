@@ -666,7 +666,7 @@ test('a bank with meetings has its decisions in the place of its rate changes, d
   assert.deepEqual([headings(html), waiting(html)], [['Rate and votes', 'Decisions', 'Coming meetings'], []])
   assert.equal(tabsOf(content).find(({ key }) => key === 'rate-changes').label, 'Decisions')
   assert.match(html, /role="slider"[^>]*aria-label="Rate and votes of Qa Vote Bank"[^>]*aria-valuetext="Dec 9, 2026: Decision Raised, Qa Reserve policy rate 4\.125%, For 9, Against 0"/)
-  assert.match(text, /Dec 9, 2026 Raised In force Dec 10, 2026 9 for Names come with the minutes 4\.125% from 3\.875%/)
+  assert.match(text, /Dec 9, 2026 14:00, New York time Raised In force Dec 10, 2026 9 for Names come with the minutes 4\.125% from 3\.875%/)
   assert.match(text, /9 for, 3 against Ana Qa and Bento Qa preferred no change to the rate at this meeting Carla Qa preferred to lower/)
   // A change from before the first meeting here is in the same list.
   assert.match(text, /first day in force (Raised|Cut)/)
@@ -693,11 +693,11 @@ test('the next meeting is a day, its hour where there is one, and nothing on wha
   const vote = await seen('qa-vote')
   assert.match(vote.text, /Next meeting Wednesday Jan 27, 2027 14:00, New York time/)
   assert.ok(!waiting(vote.html).includes('Next meeting'))
-  assert.match((await seen('qa-council')).text, /Next meeting Thursday Feb 4, 2027 Starts on Feb 3, 2027\./)
+  assert.match((await seen('qa-council')).text, /Next meeting Thursday Feb 4, 2027 hour not known Starts on Feb 3, 2027\./)
   for (const none of [ready(null), events('central-bank:qa-union', null)]) assert.ok(waiting((await seen('qa-union', '', { events: none })).html).includes('Next meeting'))
   assert.match((await seen('qa-vote', '', { events: FAILED })).text, /Next meeting didn’t load/)
   const changed = (id, change) => { const { settled: came } = events(id, null, 'meetings'); return ready({ ...came.data, ...change(came.data) }) }
-  assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', ({ meetings }) => ({ meetings: meetings.slice(1) })) })).text, /Wednesday Mar 17, 2027 Starts on Mar 16, 2027\. The day may still move\./)
+  assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', ({ meetings }) => ({ meetings: meetings.slice(1) })) })).text, /Wednesday Mar 17, 2027 hour not known · the day may still move Starts on Mar 16, 2027\./)
   assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', () => ({ meetings: [] })) })).text, /No coming meeting of Qa Vote Bank is published\./)
   assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', ({ of }) => ({ meetings: [], of: of.map((one) => ({ ...one, missing: 'no_calendar_then' })) })) })).text, /What was due for Qa Vote Bank is not known for that day\./)
   const asked = []

@@ -118,11 +118,13 @@
 /* ---- Lines of companies ---- */
 .row { display: flex; width: 100%; min-height: 44px; align-items: center; gap: .5625rem; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 1rem; line-height: 1.4; text-align: left; text-decoration: none; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name[data-whole] { white-space: normal; }
 .ticker, .amount { flex: none; color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amount { color: var(--text); }
 .releases { display: grid; }
-.releases li { display: flex; min-height: 28px; padding-block: 3px; align-items: center; gap: .5625rem; color: var(--text-small); font-size: .875rem; line-height: 1.25; }
-.releases .dot { margin-inline: 3px; }
+.releases .row { min-height: 28px; padding-block: 3px; color: var(--text-small); font-size: .875rem; line-height: 1.25; cursor: pointer; }
+/* A release is known by its name alone, so it is never cut. */
+.releases .name { overflow: visible; white-space: normal; }
 .none { margin: 0; color: var(--text-muted); font-size: .875rem; }
 .calendar { display: grid; min-width: 0; gap: .875rem; }
 
@@ -160,10 +162,12 @@
 :global(html.chrome-past-fold) .heads { border-bottom: 1px solid var(--line); }
 .dayHead { position: relative; display: grid; min-width: 0; justify-items: center; gap: 6px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer; }
 .when { display: grid; justify-items: center; gap: 3px; }
-.weekday { color: var(--text-muted); font-size: .78125rem; line-height: 1.4; }
-.when time { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; font-size: 1.125rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; transition: background var(--motion-fast) ease; }
+.weekday { color: var(--today-ink, var(--text-muted)); font-size: .78125rem; line-height: 1.4; }
+.todayName { display: none; }
+/* The reader's own day: `--today` is set on it alone (lib/reader-day.ts), so on any other these three fall back. */
+.dayHead, .body, .monthDay { --today-ink: var(--today) var(--accent); --today-name: var(--today) inline; --day-name: var(--today) none; }
+.when time { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; font-size: 1.125rem; font-weight: 500; color: var(--today-ink, inherit); font-variant-numeric: tabular-nums; line-height: 1; transition: background var(--motion-fast) ease; }
 .dayHead .miniature { opacity: .6; }
-.dayHead[data-today] .weekday, .dayHead[data-today] time { color: var(--accent); }
 .dayHead[aria-pressed='true'] .miniature { opacity: 1; }
 .dayHead[aria-pressed='true'] .weekday { color: var(--text); font-weight: 500; }
 .dayHead[aria-pressed='true'] time { background: var(--text); color: var(--surface); }
@@ -173,15 +177,16 @@
 .skySide { margin: .25rem 0 .625rem; }
 .list { padding: .25rem .875rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .list > .none { padding: 1rem 0; }
-.list .releases { padding: .5rem 0 .25rem; }
 .list h3 { display: flex; align-items: center; gap: .375rem; padding: .625rem 0 .125rem; color: var(--text-muted); font-size: .8125rem; line-height: 1.4; }
 .list h3 .star { width: 12px; height: 12px; fill: currentColor; }
-.group + .group h3, .narrowOnly:has(.releases) + .group h3 { border-top: 1px solid var(--line-soft); }
+.group + .group h3 { border-top: 1px solid var(--line-soft); }
 .lines li + li { border-top: 1px solid var(--line-soft); }
-.lines .row { cursor: pointer; }
+.lines .row { padding-block: .375rem; cursor: pointer; }
 .lines li[data-open] .name { font-weight: 500; }
 .lines li { scroll-margin-block: 7rem 1rem; }
 .detail { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-left: 1.4375rem; padding-bottom: .375rem; color: var(--text-muted); font-size: .875rem; }
+.left { color: var(--text); }
+.technical { flex-basis: 100%; font-size: .8125rem; }
 .detail a { display: inline-flex; min-height: 44px; align-items: center; margin-left: auto; color: var(--accent); font-weight: 500; text-decoration: none; }
 .detail a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .list > .textButton { width: 100%; }
@@ -215,9 +220,10 @@
   .miniature[data-size='small'] { display: none; }
   .miniature[data-size='large'] { display: block; width: 116px; max-width: 100%; height: auto; justify-self: end; }
   .dayHead .miniature { opacity: 1; }
-  .dayHead[data-today], .body[data-today] { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
-  .dayHead[data-today] .weekday { color: var(--accent); font-weight: 500; }
-  .dayHead[data-today] time { color: var(--text); }
+  .dayHead, .body { --today-ground: var(--today) color-mix(in srgb, var(--accent) 5%, var(--surface)); background: var(--today-ground, none); }
+  .dayHead .weekday, .dayHead[aria-pressed='true'] .weekday { color: var(--today-ink, var(--text-muted)); }
+  .dayHead .todayName { display: var(--today-name, none); font-weight: 500; }
+  .dayHead .dayName { display: var(--day-name, inline); }
 
   .row { min-height: 34px; margin: 0 -.5rem; padding: 0 .5rem; width: calc(100% + 1rem); font-size: .9375rem; }
   a.row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -229,7 +235,6 @@
   .body > .none { padding-block: .5rem; }
   .foot { margin-top: auto; padding-top: .25rem; }
   .foot .releases { padding-top: .375rem; border-top: 1px solid var(--line-soft); }
-  .foot .releases .dot { margin-inline: 2px; }
   .textButton { min-height: 36px; }
   .textButton[data-only-short] { display: none; }
 
@@ -243,7 +248,6 @@
   .dayTitle h2 { font-size: 1.125rem; letter-spacing: -.01em; }
   .dayTitle h2:focus { outline: none; }
   .dayTitle .releases { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-  .dayTitle .releases .dot { margin-inline: 0; }
   .dayTitle .textButton { margin-left: auto; }
   .skySide { margin: 0; }
   .weekKeys { display: block; }
@@ -254,7 +258,7 @@
   .list[data-alone] { grid-column: 1 / -1; }
   .list h3 { padding: 0; margin-bottom: .1875rem; }
   .group + .group { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line-soft); }
-  .group + .group h3, .narrowOnly:has(.releases) + .group h3 { border-top: 0; }
+  .group + .group h3 { border-top: 0; }
   .columns { columns: 3; column-gap: 2.25rem; }
   .columns li { break-inside: avoid; }
   .columns .row { min-height: 32px; }
@@ -289,11 +293,10 @@
 /* ---- The month: the same days, a constellation each ---- */
 .month { display: grid; grid-template-columns: repeat(var(--days, 5), minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--line); gap: 1px; }
 .monthWeekday { padding: .375rem 0; background: var(--surface); color: var(--text-muted); font-size: .78125rem; text-align: center; }
-.monthDay { position: relative; display: grid; min-width: 0; min-height: 72px; align-content: start; justify-items: center; gap: 4px; padding: 6px 3px; background: var(--surface); color: var(--text); text-decoration: none; }
+.monthDay { position: relative; display: grid; min-width: 0; min-height: 72px; align-content: start; justify-items: center; gap: 4px; padding: 6px 3px; background: var(--today-ground, var(--surface)); color: var(--text); text-decoration: none; }
+.monthDay { --today-ground: var(--today) color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 .monthDay[data-outside] { background: var(--surface-soft); }
-.monthDay time { font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; }
-.monthDay[data-today] { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
-.monthDay[data-today] time { color: var(--accent); }
+.monthDay time { color: var(--today-ink, inherit); font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .monthDay:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .month .miniature { display: block; width: 100%; max-width: 116px; }
 .monthNames { display: none; }

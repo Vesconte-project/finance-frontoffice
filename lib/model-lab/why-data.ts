@@ -1,4 +1,5 @@
 import type { AuditMetric, VariantEnvelope, AuditTest, DetailRowFilter, DetailTiming, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingBar, TimingInput, TimingInstantField, TimingPart, TimingResolution, TimingRole, TimingStop } from './contract'
+import { placeTime } from '../when'
 
 /*
  * Run page blocks 5 (Why) and 7 (Data): how served rows are laid out, and their words.
@@ -134,7 +135,7 @@ export function timingClocks(timing: DetailTiming): readonly ClockRow[] | null {
   if (!instants) return null
   return (Object.keys(INSTANT_WORDS) as TimingInstantField[]).map((field) => {
     const c = instants[field]
-    const clock = c.localTime ? `${c.localTime}${c.timezone ? ` ${c.timezone}` : ''}` : null
+    const clock = c.localTime && c.timezone && `${c.localTime}, ${placeTime(c.timezone)}`
     const when = [c.part ? PART_WORDS[c.part] : null, clock].filter(Boolean).join(' · ')
     return { field, label: INSTANT_WORDS[field], when: when || null, resolution: RESOLUTION_WORDS[c.resolution], convention: c.resolution === 'day' && c.localTime !== null }
   })
