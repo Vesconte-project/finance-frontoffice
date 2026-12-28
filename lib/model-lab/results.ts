@@ -4,6 +4,7 @@ import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
 import { withRunContext } from './run-context'
+import { servedSettingText } from './calendar-days'
 import { withDatedBy, withHoldOutDays } from './counted-days'
 import { readReasonCode, withPeriodReason, withTestPeriods } from './test-periods'
 
@@ -410,7 +411,12 @@ export function parseTestResults(value: unknown): TestResults {
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
   // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
   if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && textOrNull(f.failureStage))) fail()
-  return withPeriods(withJobs(withSetParts(value))) as unknown as TestResults
+  return withPeriods(withJobs(withSettingWords(withSetParts(value)))) as unknown as TestResults
+}
+
+/** The compared settings, with the lengths in calendar days in the site's words (`servedSettingText`). */
+function withSettingWords(value: Json): Json {
+  return { ...value, dimensions: (value.dimensions as Json[]).map((d) => ({ ...d, labels: (d.labels as string[]).map((label) => servedSettingText(d.id as string, label)) })) }
 }
 
 /** ENG-1570: each variant's test periods, the hold-out's, and why a failed variant's training stopped. */

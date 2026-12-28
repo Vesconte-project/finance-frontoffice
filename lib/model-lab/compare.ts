@@ -9,10 +9,12 @@ import {
   type RunComparison,
   type VariantDetail,
 } from './contract'
+import { servedSettingText } from './calendar-days'
 import { readJob } from './jobs'
 import { reasonText } from './results'
 import { LOCKED_REASONS } from './run-report'
 import type { RunIndexItem } from './run-index'
+import { withTestPeriods } from './test-periods'
 
 /*
  * Compare two runs (finance-backend #156, `app/model_lab_compare.py`): the check made
@@ -121,7 +123,15 @@ export function parseComparison(value: unknown): RunComparison {
   // Comparable means every served fact `same`, and only then is there a difference figure: never re-based to fit.
   if (value.comparable !== (facts !== null && facts.every((f) => f.state === 'same'))) fail()
   if (value.difference !== null && !value.comparable) fail()
-  return { ...value, jobFact: jobFactOf(facts, separate) } as unknown as RunComparison
+  // The lengths in calendar days in the site's words, as on the run's own page.
+  const words = (row: Json, shown: unknown) => (isText(shown) ? servedSettingText(row.key as string, shown) : null)
+  return {
+    ...value,
+    a: withTestPeriods(value.a as Json),
+    b: withTestPeriods(value.b as Json),
+    configDiff: (value.configDiff as Json[] | null)?.map((row) => ({ ...row, a: words(row, row.a), b: words(row, row.b) })) ?? null,
+    jobFact: jobFactOf(facts, separate),
+  } as unknown as RunComparison
 }
 
 /** The job guard from either shape, or null while neither is served. */

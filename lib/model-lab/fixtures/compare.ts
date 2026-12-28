@@ -1,6 +1,7 @@
 import type {
   CompareFact,
   CompareFactName,
+  CompareSide,
   ConfigDifference,
   DifferenceYear,
   IntervalEstimate,
@@ -229,7 +230,12 @@ export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean):
   else if (!na || !nb) unavailable.difference = 'daily_returns_unavailable'
   else if (!internal) unavailable.difference = 'internal_plan_required'
   else difference = paired(na, nb)
-  const sideOf = (s: FixtureSide) => ({ testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const })
+  // ENG-1570: each side's test periods, the ones its own run serves; an older backend sends none.
+  const sideOf = ({ results, variant }: FixtureSide): CompareSide => {
+    const { testPeriods, unavailable } = variant
+    const why = unavailable.testPeriods
+    return { testId: results.id, thesisId: results.thesisId, variantId: variant.id, status: 'completed', ...(testPeriods === undefined ? {} : { testPeriods, unavailable: why ? { testPeriods: why } : {} }) }
+  }
   return {
     version: 1,
     a: sideOf(a),

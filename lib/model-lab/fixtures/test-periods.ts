@@ -1,4 +1,4 @@
-import type { DetailFold, FailedVariant, HoldOutResults, NotScored, RunFailure, TestPeriods, TestResults, Variant } from '../contract'
+import type { DetailFold, FailedVariant, FailureCodes, HoldOutResults, NotScored, TestPeriods, TestResults, Variant } from '../contract'
 import { hash } from './random'
 
 /*
@@ -63,12 +63,11 @@ export function sealedPeriods<Sealed extends Pick<HoldOutResults, 'metrics'>>(re
 /** The scenarios of a run that fails: at the end of its training or after it (`periods=` says which), out of time, or out of room on the server. */
 export type FailedRunFixture = 'fail' | 'fail-kept' | 'fail-time' | 'fail-room'
 
-type Stopped = Pick<RunFailure, 'code' | 'reason' | 'unavailable'>
-const stoppedInTraining = (reason: string | null): Stopped => ({ code: 'training_failed', reason, unavailable: reason === null ? { reason: 'not_recorded' } : {} })
-const stoppedWith = (code: string): Stopped => ({ code, reason: null, unavailable: { reason: 'not_a_training_failure' } })
+const stoppedInTraining = (failureReason: string | null): FailureCodes => ({ failureCode: 'training_failed', failureReason, unavailable: failureReason === null ? { failureReason: 'not_recorded' } : {} })
+const stoppedWith = (failureCode: string): FailureCodes => ({ failureCode, failureReason: null, unavailable: { failureReason: 'not_a_training_failure' } })
 
-/** Why the run failed, as `failure` serves it, and whether it stopped at its training stage. An older backend (`periods=absent`) sends no code. */
-export function failedRun(run: FailedRunFixture, periods: PeriodsFixture): Readonly<{ inTraining: boolean; stopped: Stopped }> {
+/** Why the run failed, as the site reads it, and whether it stopped at its training stage. An older backend (`periods=absent`) sends no code. */
+export function failedRun(run: FailedRunFixture, periods: PeriodsFixture): Readonly<{ inTraining: boolean; stopped: FailureCodes }> {
   if (run === 'fail-time') return { inTraining: true, stopped: stoppedWith('timeout') }
   if (run === 'fail-room') return { inTraining: true, stopped: stoppedInTraining('machine_ran_out') }
   if (periods === 'absent') return { inTraining: false, stopped: {} }

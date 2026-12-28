@@ -1342,10 +1342,11 @@ export class FixtureSource implements ModelLabSource {
     }
     const sides = await Promise.all([read(a), read(b)])
     if (sides.some((s) => !('variant' in s))) {
-      const view = (s: FixtureSide | TestResults, ref: CompareRef) => 'variant' in s
-        ? { testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const }
-        : { testId: s.id, thesisId: s.thesisId, variantId: ref.variantId, status: 'expired' as const }
       const gone = 'results_expired'
+      const periods = (why: string) => (this.state.periods === 'absent' ? {} : { testPeriods: null, unavailable: { testPeriods: why } })
+      const view = (s: FixtureSide | TestResults, ref: CompareRef) => 'variant' in s
+        ? { testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const, ...periods('other_run_expired') }
+        : { testId: s.id, thesisId: s.thesisId, variantId: ref.variantId, status: 'expired' as const, ...periods(gone) }
       return { version: 1, a: view(sides[0], a), b: view(sides[1], b), comparable: false, facts: null, factsDiffer: [], factsUnknown: [], configDiff: null, difference: null, unavailable: { facts: gone, configDiff: gone, difference: gone } }
     }
     // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).

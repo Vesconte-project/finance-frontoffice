@@ -1,7 +1,7 @@
 import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contract'
 import { PARAMS, isSetOfTests, type Layer } from '../params'
 import { POLICY_FALLBACK } from '../check-policy'
-import { CALENDAR_DAYS_PER_YEAR } from '../composer-board'
+import { CALENDAR_DAYS_PER_YEAR } from '../calendar-days'
 import { hyperCombinations } from '../settings'
 import { draftSearch, isSearchable, parseSearchCapability, type SearchDraft } from '../search'
 import { CAPABILITIES_V1 } from './capabilities-v1'

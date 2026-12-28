@@ -83,7 +83,11 @@ const RUNS = [
     why: '9 came after the last test period and 62 had no prediction. Returns into the first sessions are not counted.',
     check: { state: 'does_not_hold', numbers: /^[\d,]+ of [\d,]+ sessions covered · needs [\d,]+$/, why: new RegExp(`^${LEFT_OUT} Of the other [\\d,]+, 38 had no prediction, or no price, for any stock\\. ${NEWER}$`) },
   },
-  { days: 'unrecorded', counted: '190', year: false, card: null, why: null, check: { state: 'does_not_hold', numbers: /^[\d,]+ of [\d,]+ sessions covered · needs all$/, why: null } },
+  {
+    days: 'unrecorded', counted: '190', year: false, card: null,
+    why: 'This run did not record how many trading days its hold-out has, nor which were left out. Returns into the first sessions are not counted.',
+    check: { state: 'does_not_hold', numbers: /^[\d,]+ of [\d,]+ sessions covered · needs all$/, why: null },
+  },
   { days: 'absent', counted: '251', year: false, card: null, why: null, check: null },
 ] as const
 
@@ -129,6 +133,9 @@ for (const { days, counted, why, check, year, card: keptWith } of RUNS) {
       const box = await card.boundingBox()
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       await shot(page, `card-${days}`, 'dl:has([data-holdout-days])')
+      // The lengths in calendar days read as they do in the composer; the horizon is days, as it is there.
+      const settings = page.locator('section', { has: page.getByRole('heading', { name: 'Settings', exact: true }) }).last()
+      for (const said of ['504 calendar days, about 17 months', '21 calendar days', '10 days']) await expect(settings.getByText(said, { exact: true })).toBeVisible()
       // The check a model was kept with holds, and its days left out are said there too.
       const guard = page.locator('[data-card-guards] > li', { hasText: 'Period used matches period asked' })
       await expect(guard.locator('[data-guard-state]')).toHaveAttribute('data-guard-state', 'holds')
@@ -222,8 +229,24 @@ test('how it is tested: calendar days, the tests the platform makes, and final m
     }
     await more()
     await expect(chart.locator('[data-how-tested="count"]')).toHaveText('About 9 tests, one after the other.')
-    await expect(chart).toContainText('Learns from 504 calendar days')
-    await expect(chart).toContainText('Tests on 63 calendar days')
+    await expect(chart).toContainText('Learns from 504 calendar days, about 17 months')
+    await expect(chart).toContainText('Tests on 63 calendar days, about 9 weeks')
+    // Beside the field too, and it follows what is typed; under six weeks the days are enough.
+    const window = page.locator('[data-param="train"]')
+    await expect(window).toContainText('Calendar days each step learns on.')
+    await shot(page, 'train', '[data-param="train"]')
+    const about = window.locator('[data-value-about]')
+    await expect(about).toHaveText('about 17 months')
+    await window.locator('[data-value-box-input]').fill('252')
+    await expect(about).toHaveText('about 8 months')
+    await expect(window.getByRole('spinbutton')).toHaveAccessibleDescription('about 8 months')
+    const length = page.locator('[data-param="test"]')
+    await expect(length.locator('[data-value-about]')).toHaveText('about 9 weeks')
+    await length.locator('[data-value-box-input]').fill('21')
+    await expect(length.locator('[data-value-about]')).toHaveCount(0)
+    // The gap is trading days: no months beside it.
+    await expect(page.locator('[data-param="embargo"] [data-value-about]')).toHaveCount(0)
+    await shot(page, 'test', '[data-param="test"]')
     await expect(chart).toContainText('Gap of 5 trading days before each test')
     // The setting keeps its exact name beside the plain word.
     const gap = page.locator('[data-setting-row="embargo"]')
@@ -247,6 +270,50 @@ test('how it is tested: calendar days, the tests the platform makes, and final m
     await expect(page.getByRole('navigation', { name: 'New thesis steps' })).not.toContainText('kept apart')
     await expect(chart.locator('[data-how-tested="count"]')).toHaveText('About 9 tests, one after the other.')
     await shot(page, 'chart-not-kept', '[data-board-element="composer-model.how-tested"]')
+    await noOverflow(page)
+  }
+})
+
+test('a set that compares two learning windows says each in days and months, and still fits', async ({ page }) => {
+  test.setTimeout(90_000)
+  await go(page, '/lab/new?step=stocks', 'plan=internal;world=windows')
+  for (const symbol of ['QAS', 'QAM']) {
+    await page.getByLabel('Add a stock').fill(symbol)
+    await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
+  }
+  await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Model/ }).click()
+  const window = page.locator('[data-param="train"]')
+  await window.getByRole('button', { name: '+ Try several' }).click()
+  await window.locator('[data-value-box-input]').fill('250')
+  await window.locator('[data-value-box-input]').press('Enter')
+  // Two values are two chips, each in the same words, on the field's own steps; the box is empty again and says nothing.
+  await expect(window).toContainText('250 calendar days, about 8 months')
+  await expect(window).toContainText('500 calendar days, about 16 months')
+  await expect(window.locator('[data-value-about]')).toHaveCount(0)
+  await shot(page, 'chips', '[data-param="train"]')
+  await page.getByRole('button', { name: 'Run test', exact: true }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Run finished' })).toBeVisible({ timeout: 60_000 })
+  const run = (await page.locator('[data-open-results]').getAttribute('href'))!
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${run}?tab=variants`)
+    await streamed(page)
+    const grid = page.locator('[data-setting-grid]')
+    await expect(grid).toContainText('250 calendar days, about 8 months')
+    await expect(grid).toContainText('500 calendar days, about 16 months')
+    // Under "What each setting changed" the words are whole too, never cut at the days.
+    const labels = page.locator('[data-setting-value] > span:first-child')
+    await expect(labels).toHaveText(['250 calendar days, about 8 months', '500 calendar days, about 16 months'])
+    expect(await labels.evaluateAll((all) => all.filter((x) => x.scrollWidth > x.clientWidth).length)).toBe(0)
+    await shot(page, 'set', 'main')
+    await noOverflow(page)
+    // One variant's own list of settings.
+    await page.goto(`${run}?tab=checks&evidence=tested`)
+    await streamed(page)
+    const own = page.locator('[data-settings] > div', { hasText: 'Learning window' }).locator('dd')
+    await expect(own).toHaveText('250 calendar days, about 8 months')
+    expect(await own.evaluate((x) => x.scrollWidth > x.clientWidth)).toBe(false)
+    await shot(page, 'set-settings', '[data-settings]')
     await noOverflow(page)
   }
 })

@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
 import { comparedYears, differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam, sharedAxis } from '../lib/model-lab/compare'
-import { ModelLabError, type VariantDetail } from '../lib/model-lab/contract'
+import { ModelLabError, type CompareRef, type VariantDetail } from '../lib/model-lab/contract'
 import { changedEngines, enginesNote, receiptEngines } from '../lib/model-lab/engine-words'
-import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, type FixtureState } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { testId } from '../lib/model-lab/fixtures/theses'
 import { labHref } from '../lib/model-lab/ia'
 import { reasonText } from '../lib/model-lab/results'
+import { periodsView } from '../lib/model-lab/results-view'
+import { periodCountText, periodsDifferText } from '../lib/model-lab/test-periods'
 
 const A = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
 const B = '7a1c2d3e-4f50-4617-8899-aabbccddeeff'
@@ -67,6 +69,57 @@ test('a run on another period is not comparable and carries no difference', () =
   refused(payload({ comparable: false, facts, facts_differ: ['period'] }))
   // "comparable" must agree with the four facts.
   refused(payload({ facts }))
+})
+
+test('settings that differ: the lengths in calendar days say so, as on the run\'s own page (ENG-1522)', () => {
+  const rows = [
+    { key: 'train', label: 'Learning window', a: '252 days', b: '504 days' }, { key: 'test', label: 'Test period length', a: '21 days', b: null },
+    { key: 'embargo', label: 'Gap', a: '5 days', b: '60 days' },
+  ]
+  assert.deepEqual(parse(payload({ config_diff: rows })).configDiff?.map((r) => [r.a, r.b]), [
+    ['252 calendar days, about 8 months', '504 calendar days, about 17 months'], ['21 calendar days', null], ['5 days', '60 days'],
+  ])
+})
+
+const PERIODS = (scored: number, planned: number) => ({ version: 1, planned, scored, left_out: planned - scored, reasons: planned > scored ? [{ reason: 'outcome_seen_once', count: planned - scored }] : [] })
+
+test('each side says how many of its test periods were scored: a count, why not, or nothing from an older backend', () => {
+  const read = (a: Record<string, unknown>, b: Record<string, unknown> = {}) => parse(payload({ a: { ...payload().a, ...a }, b: { ...payload().b, ...b } }))
+  const old = read({})
+  assert.deepEqual([periodsView(old.a), periodsView(old.b), periodsDifferText(old.a.testPeriods, old.b.testPeriods)], [null, null, null])
+  const both = read({ test_periods: PERIODS(117, 120), unavailable: {} }, { test_periods: PERIODS(12, 12), unavailable: {} })
+  const count = (view: ReturnType<typeof periodsView>) => (view?.kind === 'value' ? periodCountText(view.periods) : view?.why.detail)
+  assert.deepEqual([count(periodsView(both.a)), count(periodsView(both.b))], ['117 of 120', '12 of 12'])
+  assert.equal(periodsDifferText(both.a.testPeriods, both.b.testPeriods), 'A had 117 of 120 test periods scored, and B 12 of 12.')
+  // The same share is not the same count, and the same count needs no sentence.
+  assert.equal(periodsDifferText(read({ test_periods: PERIODS(6, 6) }).a.testPeriods, both.b.testPeriods), 'A had 6 of 6 test periods scored, and B 12 of 12.')
+  assert.equal(periodsDifferText(both.b.testPeriods, both.b.testPeriods), null)
+  // Null with its reason, on one side: that side says why, and no sentence compares a count with none.
+  const one = read({ test_periods: null, unavailable: { test_periods: 'not_exported' } }, { test_periods: PERIODS(12, 12), unavailable: {} })
+  assert.equal(count(periodsView(one.a)), reasonText('not_exported'))
+  assert.equal(periodsDifferText(one.a.testPeriods, one.b.testPeriods), null)
+  // A block that does not fit fails alone.
+  const bad = read({ test_periods: { ...PERIODS(117, 120), scored: 118 } })
+  assert.deepEqual([bad.a.testPeriods, bad.a.unavailable, bad.comparable], [null, { testPeriods: 'detail_part_unreadable' }, true])
+})
+
+test('the fixtures play the periods of both sides, and of a side that expired', async () => {
+  const pair = [{ testId: testId('one-2'), variantId: null }, { testId: resultsId('set-unproven'), variantId: 'v002' }] as const
+  const read = async (periods: FixtureState['periods'], [a, b]: readonly [CompareRef, CompareRef] = pair) => {
+    resetFixtureWorld()
+    const c = parseComparison(JSON.parse(JSON.stringify(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, periods }).compareRuns(a, b))))
+    return [c.a, c.b].map((s) => (s.testPeriods ? periodCountText(s.testPeriods) : s.testPeriods === null ? s.unavailable?.testPeriods : 'absent'))
+  }
+  assert.deepEqual(await read('absent'), ['absent', 'absent'])
+  assert.deepEqual(await read('all'), ['12 of 12', '12 of 12'])
+  assert.deepEqual(await read('missing'), ['not_exported', 'not_exported'])
+  const [a, b] = await read('left-out')
+  assert.equal(a, '8 of 12')
+  assert.notEqual(a, b)
+  // A side whose results expired takes the other side's count with it, each for its own reason.
+  const gone = [pair[0], { testId: resultsId('set-expired'), variantId: 'v001' }] as const
+  assert.deepEqual(await read('left-out', gone), ['other_run_expired', 'results_expired'])
+  assert.deepEqual(await read('absent', gone), ['absent', 'absent'])
 })
 
 test('an expired side has no facts; unknown values and shapes are refused', () => {

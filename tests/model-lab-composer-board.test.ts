@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError } from '../lib/model-lab/contract'
-import { BENCH_SUB, BOARD_WORDS, CALENDAR_DAYS_PER_YEAR, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, aboutTests, gapText, holdOutNotKept, learnsText, testsText } from '../lib/model-lab/composer-board'
+import { CALENDAR_DAYS_PER_YEAR, aboutTime, calendarDaysText, servedSettingText } from '../lib/model-lab/calendar-days'
+import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, aboutTests, gapText, holdOutNotKept, learnsText, testsText } from '../lib/model-lab/composer-board'
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
@@ -10,7 +11,7 @@ import { inputWords } from '../lib/model-lab/input-words'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 import { CREDIT_UNIT, quoteDraft } from '../lib/model-lab/fixtures/quote'
-import { defaultValues, paramById } from '../lib/model-lab/params'
+import { defaultValues, formatParam, paramById } from '../lib/model-lab/params'
 import type { SearchDraft } from '../lib/model-lab/search'
 import { modelCardPrice, modelCardView } from '../lib/model-lab/model-card'
 import type { Quote } from '../lib/model-lab/contract'
@@ -176,9 +177,9 @@ test('how it is tested in words: calendar days for learning and tests, trading d
   const plan = walkSchedule({ historyYears: 3, train: 504, test: 63, embargo: 5, holdoutMonths: null })!
   assert.equal(aboutTests(plan.count), 'About 9 tests, one after the other.')
   assert.equal(aboutTests(1), 'About 1 test.')
-  assert.equal(learnsText(plan), 'Learns from 504 calendar days')
+  assert.equal(learnsText(plan), 'Learns from 504 calendar days, about 17 months')
   assert.equal(learnsText({ ...plan, expanding: true }), 'Learns from the first day')
-  assert.equal(testsText(plan), 'Tests on 63 calendar days')
+  assert.equal(testsText(plan), 'Tests on 63 calendar days, about 9 weeks')
   assert.equal(gapText(plan.embargo), 'Gap of 5 trading days before each test')
   assert.equal(gapText(1), 'Gap of 1 trading day before each test')
   assert.equal(gapText(0), 'No gap before each test')
@@ -191,6 +192,40 @@ test('how it is tested in words: calendar days for learning and tests, trading d
   // The fallback words of the same three settings: the same units.
   for (const id of ['train', 'test']) assert.match(paramById(id)!.hint, /^Calendar days /)
   assert.equal(paramById('embargo')!.hint, BOARD_WORDS.embargo.hint)
+})
+
+test('about how long a number of calendar days is: weeks, then months, then half years, and nothing under six weeks', () => {
+  const words: readonly (readonly [number, string | null])[] = [
+    [1, null], [21, null], [41, null],
+    [42, 'about 6 weeks'], [63, 'about 9 weeks'], [89, 'about 13 weeks'],
+    // 252 days are not a year: that is a year of trading days.
+    [90, 'about 3 months'], [126, 'about 4 months'], [252, 'about 8 months'], [365, 'about 12 months'], [504, 'about 17 months'], [729, 'about 24 months'],
+    [730, 'about 2 years'], [756, 'about 2 years'], [900, 'about 2.5 years'], [1260, 'about 3.5 years'], [2520, 'about 7 years'],
+  ]
+  for (const [days, about] of words) assert.equal(aboutTime(days), about, String(days))
+  // Never far from the days themselves: within a tenth in weeks, a sixth in months and an eighth in years.
+  const unit = { weeks: [7, 0.1], months: [365 / 12, 1 / 6], years: [365, 1 / 8] } as const
+  for (let days = 42; days <= 2520; days += 1) {
+    const [, n, of] = /^about ([\d.]+) (weeks|months|years)$/.exec(aboutTime(days)!)!
+    const [length, off] = unit[of as keyof typeof unit]
+    assert.ok(Math.abs(Number(n) * length - days) / days <= off, `${days}: ${aboutTime(days)}`)
+  }
+  // Nothing typed yet, or not a number.
+  for (const none of [0, -5, NaN]) assert.equal(aboutTime(none), null)
+  assert.equal(calendarDaysText(252), '252 calendar days, about 8 months')
+  assert.equal(calendarDaysText(21), '21 calendar days')
+  assert.equal(calendarDaysText(1), '1 calendar day')
+})
+
+test('the learning window and the test length are calendar days wherever they are read; the horizon and the gap are not', () => {
+  assert.equal(formatParam('train', 252), '252 calendar days, about 8 months')
+  assert.equal(formatParam('test', 21), '21 calendar days')
+  for (const id of ['horizon', 'embargo']) assert.equal(formatParam(id, 60), '60 days')
+  // The platform's label of the same value, and one it may word another way.
+  assert.equal(servedSettingText('train', '252 days'), formatParam('train', 252))
+  assert.equal(servedSettingText('test', '1 day'), '1 calendar day')
+  assert.equal(servedSettingText('train', 'All history'), 'All history')
+  for (const id of ['horizon', 'embargo', 'smooth']) assert.equal(servedSettingText(id, '60 days'), '60 days')
 })
 
 test('a hold-out asked for is not kept when the quote prices lines and none is its own', () => {

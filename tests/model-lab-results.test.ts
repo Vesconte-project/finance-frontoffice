@@ -1787,6 +1787,16 @@ test('the set grid and setting dots place each served variant, and a failed one 
   assert.deepEqual(dots[0].values.map((x) => [x.label, x.points]), [['Logistic regression', [4.6, -1.2]], ['Gradient boosting', [8.1]]])
 })
 
+test('compared learning windows and test lengths say their calendar days and about how long that is (ENG-1522)', () => {
+  const dims = [
+    { id: 'train', label: 'Learning window', values: [252, 504], labels: ['252 days', '504 days'] },
+    { id: 'horizon', label: 'Over how long', values: [60, 90], labels: ['60 days', '90 days'] },
+  ]
+  const r = parse(payload({ dimensions: dims, variants: [variant({ id: 'v001', values: { train: 252, horizon: 60 } }), variant({ id: 'v002', values: { train: 504, horizon: 90 } })] }))
+  assert.deepEqual(r.dimensions.map((d) => d.labels), [['252 calendar days, about 8 months', '504 calendar days, about 17 months'], ['60 days', '90 days']])
+  assert.deepEqual(r.dimensions.map((d) => d.values), [[252, 504], [60, 90]])
+})
+
 test('the run rail reads points ahead from the run index (BE-38), never from per-run reads', () => {
   const item = (patch: Record<string, unknown>) => ({
     test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',

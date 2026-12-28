@@ -1,3 +1,4 @@
+import { calendarDaysText, inCalendarDays } from './calendar-days'
 import type { ParamValue } from './contract'
 import type { TrackScale, TrackSpec } from './value-track'
 
@@ -152,6 +153,7 @@ export function formatValue(p: ParamDef, value: ParamValue): string {
   if (p.kind === 'choice') return p.options.find((o) => o[0] === value)?.[1] ?? String(value)
   const n = Number(value)
   if (p.unit === '%') return `${n}%`
+  if (p.unit === 'days' && inCalendarDays(p.id)) return calendarDaysText(n)
   if (p.unit === 'days') return `${n} ${n === 1 ? 'day' : 'days'}`
   if (p.unit === 'bps') return `${n} bps`
   if (p.unit === 'years') return `${n} ${n === 1 ? 'year' : 'years'}`

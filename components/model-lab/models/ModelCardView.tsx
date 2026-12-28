@@ -9,6 +9,7 @@ import { holdOutDays } from '@/lib/model-lab/counted-days'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardNumbers, guardWhy, notApplicableLine } from '@/lib/model-lab/guards'
 import { CHECK_WORDS } from '@/lib/model-lab/check-policy'
 import { labHref } from '@/lib/model-lab/ia'
+import { formatParam } from '@/lib/model-lab/params'
 import { periodsView } from '@/lib/model-lab/results-view'
 import {
   HOLDOUT_STATUS_WORD,
@@ -69,6 +70,10 @@ function plain(value: unknown): string {
 function recordFacts(value: Readonly<Record<string, unknown>>, missing: string): (readonly [string, React.ReactNode])[] {
   return Object.entries(value).map(([key, item]) => [key, item === null ? <MissingValue reason={missing} subject={key} /> : plain(item)] as const)
 }
+
+/** The variant's settings, each value as the setting says it ("504 calendar days, about 17 months"); one this site does not list stays as recorded. */
+const inWords = (settings: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(Object.entries(settings).map(([id, v]) => [id, typeof v === 'string' || typeof v === 'number' ? formatParam(id, v) : v]))
 
 const day = (value: string | null, subject: string) => (value ? formatFullDay(value) ?? value : <MissingValue reason="Not recorded" subject={subject} />)
 const fraction = (value: number | null, subject: string) => (value === null ? <MissingValue reason="Not reported" subject={subject} /> : pct(value))
@@ -144,9 +149,9 @@ export function HoldOutLog({ h }: { h: ModelHoldOut }) {
         ['Opened', o?.openedAt ? formatFullMoment(o.openedAt) ?? o.openedAt : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Opened" />],
         ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Settings seen first" />],
         ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Seen before" />],
-        ['Days counted', days?.counted ? (
+        ['Days counted', days ? (
           <span key="days" className="block space-y-1" data-holdout-days="">
-            <span className="block">{days.counted}</span>
+            <span className="block">{days.counted ?? <MissingValue reason="Not recorded" subject="Days counted" />}</span>
             {days.why ? <span className="block font-sans text-caption text-content-secondary" data-holdout-days-why="">{days.why}</span> : null}
           </span>
         ) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : HOLDOUT_STATUS_WORD.sealed} subject="Days counted" />],
@@ -187,7 +192,7 @@ export default function ModelCardView({ card }: { card: ModelCard }) {
       </Block>
 
       <Block title="Settings" source={l.settings.source} id="settings">
-        {l.settings.value ? <Facts items={recordFacts(l.settings.value, 'Not recorded')} /> : <NullLine line={l.settings} subject="Settings" />}
+        {l.settings.value ? <Facts items={recordFacts(inWords(l.settings.value), 'Not recorded')} /> : <NullLine line={l.settings} subject="Settings" />}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
           <span>Intended use</span>
           {l.intendedUse.value === null ? <NullLine line={l.intendedUse} subject="Intended use" /> : null}

@@ -159,7 +159,7 @@ export function cardOf(modelId: string, candidate: Candidate | null): ModelCard 
     unavailable: s.durable ? { 'durable.benchmarkTotal': 'not_reported' } : {},
     lines: {
       predicts: line({ statement: s.statement, assets: s.assets, label: 'outperform' }, 'model_lab_thesis_versions.statement, model_lab_tests.draft.sentence, model_lab_tests.family_*'),
-      settings: line(s.durable ? { model: 'gbm', conf: 55, horizon: 10 } : null, 'jobs.execution_json variants[].metadata.model_lab_choice', 'job_purged'),
+      settings: line(s.durable ? { model: 'gbm', conf: 55, horizon: 10, train: 504, test: 21 } : null, 'jobs.execution_json variants[].metadata.model_lab_choice', 'job_purged'),
       intendedUse: nil('none', 'not_recorded'),
       period: line(durable({ effectiveStart: '2021-01-04', effectiveEnd: '2025-09-29', tradingDays: 1190, entities: s.assets.length }), `${record}.effective_*`, why),
       snapshot: line(durable({ datasetSha256: hex(hash(`${s.key}:data`)) + hex(hash(`${s.key}:data2`)), datasetCutoff: '2026-11-11', lifecycleRevision: 'r14', eventDataCutoff: null }), `${record}.dataset_*`, why),

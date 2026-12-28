@@ -27,6 +27,7 @@ import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { baseRateView, periodsView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
+import { inCalendarDays } from '@/lib/model-lab/calendar-days'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
@@ -417,7 +418,8 @@ export default function RunReport(props: Props) {
     costRow,
   ]
   const setRows: PanelRow[] = [
-    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{dim.labels.join(' · ')}</span> })),
+    // "55% · 60%"; the lengths in calendar days are long, so each has its own line.
+    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{inCalendarDays(dim.id) ? dim.labels.map((label) => <span key={label} className="block">{label}</span>) : dim.labels.join(' · ')}</span> })),
     ...sharedRows.filter((row) => !r.dimensions.some((dim) => dim.id === row.key)),
     { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: r.failedVariants?.length ? <FailedVariants variants={r.failedVariants} /> : undefined },
     costRow,

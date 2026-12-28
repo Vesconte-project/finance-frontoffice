@@ -180,3 +180,10 @@ test('ENG-707: a platform that refuses the body answers invalid, which the compo
   const src = new Ctor({ request, account: { id: ACCOUNT }, clerkUserId: 'user_x', userId: ACCOUNT })
   await assert.rejects(src.resolveUniverse({ kind: 'etf', ref: null, cap: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
 })
+
+test('a run that failed names what stopped it one way, asked, read or cancelled (ENG-1579)', async () => {
+  const run = { id: TEST, state: 'failed', failure: { stage: 'Model', message: 'No complete result was stored.', refunded: true, code: 'training_failed', reason: 'outcome_seen_once', unavailable: {} } }
+  const { src } = source({ 'POST /v1/model-lab/runs': run, [`GET /v1/model-lab/runs/${TEST}`]: run, [`POST /v1/model-lab/runs/${TEST}/cancel`]: run })
+  const read = { stage: 'Model', message: 'No complete result was stored.', refunded: true, failureCode: 'training_failed', failureReason: 'outcome_seen_once', unavailable: {} }
+  for (const served of [await src.submitRun({} as Draft, 'one-press-of-run'), await src.getRun(TEST), await src.cancelRun(TEST)]) assert.deepEqual(served.failure, read)
+})

@@ -1,4 +1,5 @@
 import type { BenchmarkRole, CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
+import { CALENDAR_DAYS_PER_YEAR, calendarDaysText } from './calendar-days'
 import type { Quote } from './contract'
 import { inputWords } from './input-words'
 import { reasonText, reasonWord } from './results'
@@ -188,9 +189,6 @@ export type WalkSchedule = Readonly<{
   expanding: boolean
 }>
 
-/** Calendar days in a year. History, learning window, test length and hold-out are all calendar time on the platform (`train` 365 = 1 year). */
-export const CALENDAR_DAYS_PER_YEAR = 365
-
 /**
  * Composer5 "How it is tested": the walk-forward windows the served settings describe
  * (history years, learning window, test length, hold-out months), in calendar days, as the
@@ -215,14 +213,12 @@ export function walkSchedule(args: Readonly<{ historyYears: number; train: numbe
   return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo, expanding }
 }
 
-const daysText = (n: number, kind: 'calendar' | 'trading') => `${n} ${kind} ${n === 1 ? 'day' : 'days'}`
-
 /** "About 9 tests, one after the other.": the real dates can make one more or one fewer. */
 export const aboutTests = (count: number): string => (count === 1 ? 'About 1 test.' : `About ${count} tests, one after the other.`)
-export const learnsText = (plan: Pick<WalkSchedule, 'learn' | 'expanding'>): string => (plan.expanding ? 'Learns from the first day' : `Learns from ${daysText(plan.learn, 'calendar')}`)
-export const testsText = (plan: Pick<WalkSchedule, 'test'>): string => `Tests on ${daysText(plan.test, 'calendar')}`
+export const learnsText = (plan: Pick<WalkSchedule, 'learn' | 'expanding'>): string => (plan.expanding ? 'Learns from the first day' : `Learns from ${calendarDaysText(plan.learn)}`)
+export const testsText = (plan: Pick<WalkSchedule, 'test'>): string => `Tests on ${calendarDaysText(plan.test)}`
 /** The gap in its own unit: it is trading days, the rest of the drawing is calendar days. */
-export const gapText = (embargo: number): string => (embargo ? `Gap of ${daysText(embargo, 'trading')} before each test` : 'No gap before each test')
+export const gapText = (embargo: number): string => (embargo ? `Gap of ${embargo} trading ${embargo === 1 ? 'day' : 'days'} before each test` : 'No gap before each test')
 
 /**
  * Whether a quote says that the final months asked for are not kept apart. The platform says so with a null

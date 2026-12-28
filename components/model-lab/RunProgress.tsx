@@ -16,7 +16,7 @@ import type { StateId } from '@/lib/state-copy'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { pollStop, pollTab, type PollStop } from '@/lib/model-lab/run-poll'
 import { isSignalProgress } from '@/lib/model-lab/signal-view'
-import { runFailedWhy } from '@/lib/model-lab/test-periods'
+import { failedWhy } from '@/lib/model-lab/test-periods'
 import LabPath from './LabPath'
 import SessionEndedDialog from './SessionEndedDialog'
 import SignInLink from './SignInLink'
@@ -129,7 +129,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
   }
   const progress = Math.max(0, Math.min(100, Math.round(run.progress)))
   const signal = isSignalProgress(run)
-  const failedWhy = run.state === 'failed' ? runFailedWhy(run.failure) : null
+  const whyFailed = run.state === 'failed' && run.failure ? failedWhy(run.failure) : null
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -205,7 +205,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
                     <span className={cn('ml-2 text-caption font-normal', state === 'now' || state === 'failed' ? 'text-content-primary' : 'text-content-muted')}>{STAGE_WORDS[state]}</span>
                   </p>
                   {state === 'done' ? <p className="text-caption text-content-muted">{stage.detail}</p> : null}
-                  {state === 'failed' && failedWhy ? <p className="text-caption text-content-secondary" data-failed-why="">{failedWhy}</p> : null}
+                  {state === 'failed' && whyFailed ? <p className="text-caption text-content-secondary" data-failed-why="">{whyFailed}</p> : null}
                 </div>
               </li>
             )

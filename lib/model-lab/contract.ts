@@ -255,7 +255,7 @@ export type TestSummary = Readonly<{
   status: TestStatus
   /** The run's job; absent from older backends, null when unread. */
   job?: Job | null
-  /** Where a failed run stopped, as `RunFailure.code`; the reason of a failed training is not served here. */
+  /** Where a failed run stopped, as in `FailureCodes`; the reason of a failed training is not served here. */
   failureCode?: string | null
 }>
 
@@ -379,11 +379,13 @@ export type Quote = Readonly<{
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 /**
- * `code` says where it stopped, null when no worker reported one. `reason` is the engine's own reason for
- * a failed training (ENG-1570, ENG-1695), null with `unavailable.reason`. Both are read and worded by
- * `lib/model-lab/test-periods.ts`; absent from older backends.
+ * What stopped a run, a variant or a hold-out. `failureCode` says where, null when no worker reported one.
+ * `failureReason` is the engine's own reason for a failed training (ENG-1570, ENG-1695), null with
+ * `unavailable.failureReason`. Worded by `failedWhy` of `lib/model-lab/test-periods.ts`; absent from older backends.
  */
-export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean; code?: string | null; reason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+export type FailureCodes = Readonly<{ failureCode?: string | null; failureReason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+/** `failure` of a run. The platform calls the two codes `code` and `reason` there; `readRun` gives them the names above. */
+export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean }> & FailureCodes
 export type RunStage = Readonly<{ index: number; name: string; owner: string; detail: string; skipped: boolean }>
 export type Run = Readonly<{
   id: string
@@ -729,13 +731,7 @@ export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number |
  * A completed variant with no hold-out numbers to open, and why (ENG-1695): the codes of a `FailedVariant`,
  * all null when the worker recorded none. A null reason says why in `unavailable.failureReason`.
  */
-export type NotScored = Readonly<{
-  variantId: string
-  failureCode: string | null
-  failureStage: string | null
-  failureReason: string | null
-  unavailable: Readonly<Record<string, string>>
-}>
+export type NotScored = Readonly<{ variantId: string; failureStage: string | null }> & Required<FailureCodes>
 /* The hold-out as its own step (ENG-504). The three fields are absent from a backend that runs it inside the main test. */
 /**
  * What the owner can ask for now: the hold-out of the kept variant. `stored`: an older run already has its
@@ -803,14 +799,7 @@ export type KeepOutcome =
   | Readonly<{ outcome: 'refused'; reason: KeepRefusalReason; guards: readonly KeepBlockingGuard[] }>
 
 /** A set's variant whose chain failed before it had a result (finance-backend #158, B2.3). */
-export type FailedVariant = Readonly<{
-  variantId: string
-  failureCode: string
-  failureStage: string | null
-  /** As `RunFailure.reason`; absent from older backends, null with `unavailable.failureReason`. */
-  failureReason?: string | null
-  unavailable?: Readonly<Record<string, string>>
-}>
+export type FailedVariant = Readonly<{ variantId: string; failureCode: string; failureStage: string | null }> & FailureCodes
 
 /* ---------- stress (finance-backend B2.4) and check families (B2.5) ---------- */
 
@@ -1429,7 +1418,8 @@ export type PairedDifference = Readonly<{
   calendarYears: readonly DifferenceYear[]
 }>
 
-export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired' }>
+/** `testPeriods`: this side's test periods (ENG-1570), null with `unavailable.testPeriods`; absent from older backends. */
+export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired'; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
 
 /**
  * `GET /v1/model-lab/compare` (camelized). Facts first; `difference` only when all

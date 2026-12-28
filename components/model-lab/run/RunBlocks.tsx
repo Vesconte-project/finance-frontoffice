@@ -371,7 +371,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
           {Object.keys(v.values).sort().map((id) => (
             <div key={id} className="min-w-0">
               <dt className="truncate text-caption text-content-muted">{(() => { try { return paramById(id).label } catch { return id } })()}</dt>
-              <dd className="truncate font-mono text-caption text-content-primary">{setting(v.values, id)}</dd>
+              <dd className="break-words font-mono text-caption text-content-primary">{setting(v.values, id)}</dd>
             </div>
           ))}
         </dl>

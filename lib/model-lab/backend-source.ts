@@ -3,6 +3,7 @@ import { camelizeKeys, platformBody } from './case'
 import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail, readHoldOutJobStatus } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
+import { readRun } from './test-periods'
 import { parseViewer } from './quota'
 import { parseThesisSummary, parseThesisContext, parseTheses } from './theses'
 import {
@@ -282,9 +283,9 @@ export class BackendSource implements ModelLabSource {
   }
 
   quote = (draft: Draft) => this.send<Quote>('/model-lab/quotes', draft)
-  submitRun = (draft: Draft, key: string) => this.send<Run>('/model-lab/runs', draft, key)
-  getRun = (id: string) => this.read<Run>(`/model-lab/runs/${id}`)
-  cancelRun = (id: string) => this.send<Run>(`/model-lab/runs/${id}/cancel`, {})
+  submitRun = async (draft: Draft, key: string) => readRun(await this.send<Run>('/model-lab/runs', draft, key))
+  getRun = async (id: string) => readRun(await this.read<Run>(`/model-lab/runs/${id}`))
+  cancelRun = async (id: string) => readRun(await this.send<Run>(`/model-lab/runs/${id}/cancel`, {}))
 
   /**
    * BE-42 (`GET /panels/who-can-join`). Read raw and strict (`panel-join.ts`). An older

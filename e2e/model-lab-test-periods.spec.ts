@@ -171,3 +171,35 @@ test('the counts do not make the grid of a set wider', async ({ page }) => {
     expect(await width('periods=left-out'), `${viewport.width} px`).toBe(without)
   }
 })
+
+for (const width of [1280, 320]) {
+  test(`Compare counts the scored periods of both runs, and says in one sentence when they are not the same, at ${width} px`, async ({ page }) => {
+    const COMPARE = `/lab/compare?runs=${fixtureId('test:one-2')},${fixtureId('results:set-1')}:v007`
+    const side = (tag: 'A' | 'B') => page.locator(`[data-compare-side="${tag}"] [data-side-periods]`)
+    const differ = page.locator('[data-periods-differ]')
+    await page.setViewportSize({ width, height: 900 })
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await open(page, COMPARE, 'periods=left-out')
+    await expect(side('A')).toHaveText('Test periods 8 of 12')
+    await expect(side('B')).toHaveText('Test periods 12 of 12')
+    // One sentence with the numbers, on every tab.
+    for (const tab of ['', '&tab=measures', '&tab=checks']) {
+      if (tab) await open(page, `${COMPARE}${tab}`, 'periods=left-out')
+      await expect(differ).toHaveText('A had 8 of 12 test periods scored, and B 12 of 12.')
+    }
+    await fits()
+    if (process.env.PLAYWRIGHT_CAPTURE === '1' && process.env.CAPTURE_DIR) await page.screenshot({ path: `${process.env.CAPTURE_DIR}/compare-periods-${width}.png`, fullPage: true })
+    // The same count on both sides needs no sentence.
+    await open(page, COMPARE, 'periods=all')
+    for (const tag of ['A', 'B'] as const) await expect(side(tag)).toHaveText('Test periods 12 of 12')
+    await expect(differ).toHaveCount(0)
+    // A run whose periods were never recorded says so; an older backend serves none of it and nothing is said.
+    await open(page, COMPARE, 'periods=missing')
+    for (const tag of ['A', 'B'] as const) await expect(side(tag).locator('[data-missing-value]')).toContainText('Not recorded')
+    await expect(differ).toHaveCount(0)
+    await fits()
+    await open(page, COMPARE, 'periods=absent')
+    await expect(page.locator('[data-compare-side="A"]')).toBeVisible()
+    await expect(page.locator('[data-side-periods], [data-periods-differ]')).toHaveCount(0)
+  })
+}
