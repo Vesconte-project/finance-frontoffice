@@ -308,6 +308,7 @@ export default function RunReport(props: Props) {
         horizon={settingText(v.values, 'horizon')}
         baseRate={baseRateView(d ?? null)}
         judgedOn={P.judgedOn}
+        runId={r.id}
         holdOut={r.holdOut}
         holdOutServed={props.holdOut ? P.holdOut : null}
         variantId={v.id}

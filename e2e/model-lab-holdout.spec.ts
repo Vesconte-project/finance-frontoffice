@@ -138,6 +138,12 @@ test('a hold-out without numbers makes Checks no longer than one with numbers (F
   }
 })
 
+test('a run whose receipt has no hold-out line is never told that it was charged for one', async ({ page }) => {
+  // The answer of a backend put back to before the step, for a run made with it: the same row, and nothing was paid.
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=unpaid')
+  await expect(part(page).locator('[data-holdout-no-numbers]')).toHaveText('The time limit was reached before the work was done. The main results are complete.')
+})
+
 test('in a set, only the variant without hold-out numbers says so; the kept one keeps its button', async ({ page }) => {
   const state = 'role=investor;plan=internal;holdout=missing'
   await open(page, `${THREE}?variant=v001`, state)
@@ -162,11 +168,11 @@ test('an opening refused for missing numbers says why, and the hold-out stays se
   await expect(part(page)).toHaveAttribute('data-holdout', 'sealed')
 })
 
-test('seen before: dates already shown for the same stocks and rule are marked', async ({ page }) => {
+test('seen before: dates whose results the owner has already seen are marked', async ({ page }) => {
   await open(page, QUIET, 'role=investor;holdout=seen')
   await openRecord(page)
   await expect(part(page).locator('[data-holdout-seen-before]')).toBeVisible()
-  await expect(part(page).locator('[data-holdout-seen-before]')).toContainText('Seen before')
+  await expect(part(page).locator('[data-holdout-seen-before]')).toHaveText(/^\s*Seen before\s*You have already seen results on some of these dates\.\s*$/)
   await open(page, QUIET, 'role=investor;holdout=kept')
   await expect(part(page).locator('[data-holdout-seen-before]')).toHaveCount(0)
 })
@@ -211,6 +217,7 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   // Read again, it shows the opening that stands, from the other run, and the dates as seen before.
   await later.reload()
   await expect(part(later)).toHaveAttribute('data-holdout', 'opened')
+  await expect(part(later).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
   await openRecord(later)
   await expect(part(later).locator('[data-holdout-other-run]')).toBeVisible()
   await expect(part(later).locator('[data-holdout-seen-before]')).toBeVisible()

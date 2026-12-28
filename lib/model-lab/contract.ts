@@ -740,9 +740,10 @@ export type NotScored = Readonly<{
 /**
  * What the owner can ask for now: the hold-out of the kept variant. `stored`: an older run already has its
  * numbers, so it opens free and at once; else it is a job of its own, at `cost`, the price to show and to send back.
+ * `mayNotFinish`: the guess of `estimatedSeconds` is above `limitSeconds`, the longest such a job may run (null when not known; absent from older backends).
  * `until`: when the data of the main test goes, after which nothing can be asked; null is no last day.
  */
-export type HoldOutAsk = Readonly<{ variantId: string; stored: boolean; cost: number | null; estimatedSeconds: number | null; mayNotFinish: boolean | null; until: string | null }>
+export type HoldOutAsk = Readonly<{ variantId: string; stored: boolean; cost: number | null; estimatedSeconds: number | null; limitSeconds?: number | null; mayNotFinish: boolean | null; until: string | null }>
 export type HoldOutJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 /** The last hold-out job of a run. `cost`: what is reserved while it waits or runs, then what was charged (0 without numbers). `failure`: only when failed, null when no reason was stored. */
 export type HoldOutJob = Readonly<{ id: string; variantId: string; status: HoldOutJobStatus; askedAt: string; cancelRequested: boolean; cost: number; failure: NotScored | null }>
@@ -756,7 +757,7 @@ export type HoldOut = ResultFeature & Readonly<{
   months?: number | null
   from?: string | null
   to?: string | null
-  /** These dates were already shown for the same stocks and rule (another opening, or another run's period). */
+  /** The owner has already seen results on some of these dates: another run's period, an opening, or the evidence of a feature. */
   seenBefore?: boolean | null
   opened?: HoldOutOpening | null
   results?: HoldOutResults | null

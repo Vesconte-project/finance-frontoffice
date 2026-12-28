@@ -1,13 +1,14 @@
 import type { HoldOut, HoldOutAsk, HoldOutJob, HoldOutOutcome, ModelLabError, Quote, QuoteHoldOut, Unit } from './contract'
-import { HOLDOUT_REFUSED, NO_HOLDOUT_NUMBERS, noNumbersWhy, ownOpening } from './holdout'
+import { HOLDOUT_REFUSED, NO_HOLDOUT_NUMBERS, SEEN_BEFORE, firstFigures, noNumbersWhy, openedElsewhere, ownOpening } from './holdout'
+import type { PollStop } from './run-poll'
 import { shortVariant } from './results'
 import { REASON_NOT_RECORDED, variantFailedWhy } from './test-periods'
 import { formatDayRange, formatFullMoment } from '../format-date'
 
 /*
- * The hold-out as a step of its own (ENG-504; docs/features/model-lab-checks.md §5). The main test never reads the
- * months kept apart. The owner asks for them later, for the kept variant, at a price shown first; it runs as its own
- * job, and only one that gives numbers is charged. Asking is opening: the numbers show when it ends.
+ * The hold-out as a step of its own (ENG-504; docs/features/model-lab-checks.md §5). The months kept apart are left
+ * out of the results of the main test. The owner asks for them later, for the kept variant, at a price shown first; it
+ * runs as its own job, and only one that gives numbers is charged. Asking is opening: the numbers show when it ends.
  *
  * What can be asked, or why not, is the backend's answer (`ask`, `ask_unavailable`, `job`); this file only words it.
  * A backend that runs the hold-out inside the main test sends none of the three, and the block stays as it was.
@@ -40,10 +41,27 @@ export function aboutTime(seconds: number): string {
   return `about ${Math.round(seconds / 1800) / 2} hours`
 }
 
-/* ---------- the run page ---------- */
+/** A limit is exact: "90 minutes", "2 hours", "2.25 hours". */
+function exactTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 120) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  return `${Math.floor(seconds / 36) / 100} hours`
+}
 
-const SEEN_BEFORE = 'Seen before: these dates were shown for the same stocks and rule.'
-const MAY_NOT_FINISH = 'It may reach the time limit first; then it gives no numbers and costs nothing.'
+/** The time it takes beside its limit, in words that differ: "about 2 hours" against "2 hours" says nothing of a guess that is over it. */
+function takes(ask: HoldOutAsk): string | null {
+  if (ask.estimatedSeconds === null) return null
+  const about = aboutTime(ask.estimatedSeconds)
+  return ask.mayNotFinish && ask.limitSeconds && about === `about ${exactTime(ask.limitSeconds)}` ? `about ${Math.ceil(ask.estimatedSeconds / 60)} minutes` : about
+}
+
+/** A guess over the time limit: the limit, and what reaching it means. Null when it fits, or when nobody can say. */
+function overLimit(ask: HoldOutAsk): string | null {
+  if (!ask.mayNotFinish) return null
+  return `${ask.limitSeconds ? `The limit is ${exactTime(ask.limitSeconds)}.` : 'That is longer than the time limit.'} Past it there are no numbers and no charge.`
+}
+
+/* ---------- the run page ---------- */
 
 /** Why nothing can be asked now. A set names one of its variants; a run of one variant has only itself to keep. */
 function closedText(reason: string, set: boolean): string {
@@ -78,6 +96,7 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
   const job = openJob(h)
   const ask = h.ask ?? null
   const own = ask !== null && ask.variantId === variantId
+  const elsewhere = openedElsewhere(h, runId)
   // A run of one variant has nothing to tell apart, and neither has the variant on the page.
   const of = (id: string) => (set && id !== variantId ? ` of ${shortVariant(id)}` : '')
 
@@ -86,14 +105,17 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
     const other = of(job.variantId)
     const now = doing(job)
     const head = other ? `The hold-out${other} is ${now}.` : job.cancelRequested ? 'Cancelling.' : `${now[0].toUpperCase()}${now.slice(1)}.`
-    said = `${head} ${job.cancelRequested ? 'You are not charged.' : `You are charged ${exactPrice(job.cost, unit)} only if it gives numbers.`}`
+    // Until exact months can be opened more than once, the backend refuses the numbers of the second.
+    said = `${head} ${job.cancelRequested ? 'You are not charged.' : elsewhere ? 'Another run has opened these months, so it will end without numbers and you are not charged.' : `You are charged ${exactPrice(job.cost, unit)} only if it gives numbers.`}`
+  } else if (h.opened && ownOpening(h, runId, variantId)) {
+    said = openedText(h, of(h.opened.variantId ?? ''))
   } else if (h.job) {
-    said = endedText(h.job, of(h.job.variantId), unit)
+    said = endedText(h.job, of(h.job.variantId), unit, elsewhere)
   } else if (h.status === 'sealed' && !(variantId && noNumbersWhy(h, variantId))) {
     said = [
       'Kept apart.',
       own && ask.stored ? 'Its numbers on these months are stored and not shown yet.' : null,
-      h.seenBefore ? SEEN_BEFORE : own && ask.stored ? null : 'This test has shown no numbers on these months.',
+      h.seenBefore ? SEEN_BEFORE.line : own && ask.stored ? null : 'This test has shown no numbers on these months.',
     ].filter(Boolean).join(' ')
   }
 
@@ -102,8 +124,8 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
     const until = ask.until ? formatFullMoment(ask.until) : null
     next = [
       ask.stored ? 'Opening them costs nothing.' : null,
-      ask.estimatedSeconds === null ? null : `It takes ${aboutTime(ask.estimatedSeconds)}.`,
-      ask.mayNotFinish ? MAY_NOT_FINISH : null,
+      takes(ask) ? `It takes ${takes(ask)}.` : null,
+      overLimit(ask),
       until ? `You can ${ask.stored ? 'open them' : 'ask'} until ${until}.` : null,
     ].filter(Boolean).join(' ') || null
   } else if (!job && ask) {
@@ -115,12 +137,19 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
   return { said, next, job, canCancel: job !== null && !job.cancelRequested && h.askUnavailable !== 'read_only_role', ask: own && !job ? ask : null, again: h.job?.variantId === variantId && h.job.status !== 'completed', elsewhere: !job && ask && !own ? ask.variantId : null }
 }
 
-/** How the last hold-out ended, and what it cost. */
-function endedText(job: HoldOutJob, of: string, unit: Unit): string {
-  if (job.status === 'completed') return `The hold-out${of} gave its numbers. These months now count as seen.`
+/** Opened for this variant: its first figures at once, since they are what was asked for; the rest is in the record under the bar. */
+function openedText(h: HoldOut, of: string): string {
+  const figures = firstFigures(h.results)
+  return `${h.job?.status === 'completed' ? `The hold-out${of} gave its numbers` : `The hold-out${of} is open`}${figures ? `: ${figures}` : ''}. These months now count as seen.`
+}
+
+/** How the last hold-out ended, and what it cost. `elsewhere`: the opening that stands is of another run, so this one is told apart from it. */
+function endedText(job: HoldOutJob, of: string, unit: Unit, elsewhere: boolean): string {
+  const it = elsewhere ? `This run’s hold-out${of}` : `The hold-out${of}`
+  if (job.status === 'completed') return `${it} gave its numbers. These months now count as seen.`
   const charged = job.cost === 0 ? 'You were not charged' : `You were charged ${exactPrice(job.cost, unit)}`
-  if (job.status === 'cancelled') return `${of ? `The hold-out${of} was cancelled` : 'Cancelled'}. ${charged} and saw no numbers.`
-  return `The hold-out${of} gave no numbers. ${job.failure ? variantFailedWhy(job.failure) : REASON_NOT_RECORDED} ${charged}.`
+  if (job.status === 'cancelled') return `${of || elsewhere ? `${it} was cancelled` : 'Cancelled'}. ${charged} and saw no numbers.`
+  return `${it} gave no numbers. ${job.failure ? variantFailedWhy(job.failure) : REASON_NOT_RECORDED} ${charged}.`
 }
 
 /** What an opened hold-out was charged: only the one that was asked for and paid apart. */
@@ -128,12 +157,12 @@ export const openedCost = (h: HoldOut, unit: Unit): string | null =>
   h.job?.status === 'completed' && h.opened?.variantId === h.job.variantId ? exactPrice(h.job.cost, unit) : null
 
 /** The hold-out in one line, for a phone: the check before it opens. */
-export function holdOutLine(h: HoldOut, variantId: string): string {
+export function holdOutLine(h: HoldOut, runId: string, variantId: string): string {
   if (!h.applied) return 'No hold-out in this run'
   const job = openJob(h)
   if (job) return job.status === 'queued' ? 'Waiting to start' : 'Running'
   if (noNumbersWhy(h, variantId) && !h.job) return NO_HOLDOUT_NUMBERS.title
-  if (h.status === 'opened') return 'Opened'
+  if (h.status === 'opened') return openedElsewhere(h, runId) ? 'Opened by another run' : 'Opened'
   return h.months ? `${h.months} months kept apart · not opened` : 'Kept apart · not opened'
 }
 
@@ -142,7 +171,7 @@ export function keepMeanwhile(h: HoldOut, variantId: string): string | null {
   const job = openJob(h)
   if (!job || job.variantId === variantId) return null
   const name = shortVariant(job.variantId)
-  return `The hold-out of ${name} is ${doing(job)} and stays with ${name}. The variant you keep now can have its own only after it ends.`
+  return `The hold-out of ${name} is ${doing(job)} and stays with ${name}.`
 }
 
 /* ---------- asking ---------- */
@@ -150,21 +179,26 @@ export function keepMeanwhile(h: HoldOut, variantId: string): string | null {
 /** What the person reads before paying, under the price: one fact a line. */
 export function askFacts(h: HoldOut, ask: HoldOutAsk): readonly string[] {
   const days = h.from && h.to ? formatDayRange(h.from, h.to) : null
+  const until = ask.until ? formatFullMoment(ask.until) : null
   return [
     days ? `Months kept apart: ${days}.` : null,
-    h.seenBefore ? SEEN_BEFORE : null,
+    h.seenBefore ? SEEN_BEFORE.line : null,
     'The numbers show when it ends, and these months then count as seen.',
     'It uses the newest version of the program, which may not be the one your test used.',
-    ask.mayNotFinish ? MAY_NOT_FINISH : null,
-    'If it gives no numbers, you are not charged and can ask again.',
+    overLimit(ask),
+    'If it gives no numbers, you are not charged.',
+    until ? `The data of this test is kept until ${until}. After that it can’t be asked for again.` : null,
   ].filter((fact): fact is string => fact !== null)
 }
 
 /** The price and the time, for the dialog's sentence: "1.3 coins and takes about 20 minutes". */
-export const askPrice = (cost: number, seconds: number | null, unit: Unit): string => `${exactPrice(cost, unit)}${seconds === null ? '' : ` and takes ${aboutTime(seconds)}`}`
+export const askPrice = (cost: number, ask: HoldOutAsk, unit: Unit): string => `${exactPrice(cost, unit)}${takes(ask) ? ` and takes ${takes(ask)}` : ''}`
 
-/** Why the hold-out did not start, said in the dialog. `again`: the same press can still go through. `cost`: the price now. */
-export type AskProblem = Readonly<{ text: string; again: boolean; cost?: number }>
+/**
+ * Why the hold-out did not start, said in the dialog. `again`: the same press can still go through. `cost`: the price
+ * now. `lost`: no answer says whether it started, so the page reads the hold-out until it does.
+ */
+export type AskProblem = Readonly<{ text: string; again: boolean; cost?: number; lost?: true; /** Nothing goes on without signing in again: the way there is offered with it. */ signIn?: true }>
 
 export function askRefused(refusal: Extract<HoldOutOutcome, { outcome: 'refused' }>, unit: Unit): AskProblem {
   if (refusal.reason !== 'price_not_confirmed') return { text: `${HOLDOUT_REFUSED[refusal.reason]} You were not charged.`, again: false }
@@ -180,17 +214,33 @@ const NOT_ENOUGH: Readonly<Record<string, string>> = {
   run_exceeds_storage: 'It needs more storage than your plan has.',
 }
 
+const NEVER_TWICE = 'Asking again never charges twice.'
+const LOST = `This page is reading it again. ${NEVER_TWICE}`
+
 /** A refusal of every run (its allowance, its storage, its plan), or an answer that did not come. */
 export function askFailed({ code, reason }: Pick<ModelLabError, 'code' | 'reason'>): AskProblem {
   if (code === 'quota') return { text: `${reason && Object.hasOwn(NOT_ENOUGH, reason) ? NOT_ENOUGH[reason] : NOT_ENOUGH.quota_exhausted} You were not charged.`, again: false }
   if (code === 'forbidden') return { text: 'Your account can’t start it. You were not charged.', again: false }
-  if (code === 'unauthenticated') return { text: 'Your session ended. Sign in again, then ask.', again: false }
+  if (code === 'unauthenticated') return { text: 'Your session ended. Sign in again, then ask.', again: false, signIn: true }
   if (code === 'rate-limited') return { text: 'Too many requests. You were not charged; wait a little, then ask again.', again: true }
-  if (code === 'unavailable') return { text: 'It couldn’t start. You were not charged; ask again later.', again: true }
-  // The same variant answers with the job it already has, or with its numbers: never a second charge.
-  if (code === 'upstream') return { text: 'No answer came back. Asking again never charges twice.', again: true }
+  // The request may have gone through before the answer was lost, and a server in between also answers "not available":
+  // neither says that nothing started. The same variant then answers with the job it already has, or with its numbers.
+  if (code === 'unavailable') return { text: `The service is not available now, so it may or may not have started. ${LOST}`, again: true, lost: true }
+  if (code === 'upstream') return { text: `No answer came back, so it may have started. ${LOST}`, again: true, lost: true }
   return { text: 'It couldn’t start. You were not charged.', again: false }
 }
+/**
+ * After a lost answer, what the page has read since: nothing started yet, or it can no longer read. When it did start
+ * the page is read again whole, and says where the hold-out stands in the place of this.
+ */
+export function lostRead(stopped: PollStop | null): AskProblem {
+  if (stopped === 'signed-out') return { text: 'No answer came back, and your session ended. Sign in again to see whether it started.', again: false, lost: true, signIn: true }
+  if (stopped === 'gone') return { text: 'No answer came back, and this page can no longer read the run. Reload it to see whether it started.', again: false, lost: true }
+  return { text: `This page read it again, and nothing has started so far. ${NEVER_TWICE}`, again: true, lost: true }
+}
+
+/** Reads that find nothing started before the page stops asking: a request lives 35 seconds at most (`lib/platform-client.ts`), and one read comes every two. */
+export const LOST_READS = 30
 
 /* ---------- before the test: the quote ---------- */
 

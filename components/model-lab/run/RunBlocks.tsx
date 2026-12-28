@@ -23,6 +23,7 @@ import type { Loaded } from '@/lib/model-lab/context'
 import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Unit, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import { yearsCount } from '@/lib/model-lab/counted-days'
 import { receiptEngines } from '@/lib/model-lab/engine-words'
+import { paidInRun } from '@/lib/model-lab/holdout'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
@@ -453,7 +454,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
       </dl>
     ),
     holdOut: holdOut ? (
-      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} set={results.variants.length > 1 || results.dimensions.length > 0} unit={holdOut.unit} kept={holdOut.kept} canOpen={holdOut.canOpen} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} foldRecord={holdOut.foldRecord} />
+      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} set={results.variants.length > 1 || results.dimensions.length > 0} unit={holdOut.unit} kept={holdOut.kept} canOpen={holdOut.canOpen} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} foldRecord={holdOut.foldRecord} paid={paidInRun(results.receipt)} />
     ) : null,
     ranges: iv ? (
       <Part name="Range of the outcome" note="90% of resampled paths">

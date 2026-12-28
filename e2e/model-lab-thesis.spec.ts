@@ -348,6 +348,23 @@ test('a run that stops answering keeps its last progress and says when it was re
   await expect(cancel).toBeFocused()
 })
 
+test('a run followed after the session ended says so, and offers the way to sign in and back', async ({ page }) => {
+  await preview(page, 'run=queued')
+  await startRun(page)
+  await expect(page.getByRole('heading', { name: 'Waiting to start' })).toBeVisible()
+  const run = new URL(page.url()).pathname
+  await page.route(/\/api\/model-lab\/runs\/[^/]+(\/cancel)?$/, (route) => route.fulfill({ status: 401, json: { error: 'unauthenticated' } }))
+  const line = page.locator('[data-run-stalled]')
+  await expect(line).toContainText('your session ended. Sign in again to follow or cancel it.', { timeout: 20_000 })
+  await expect(line.locator('[data-sign-in-again]')).toHaveAttribute('href', new RegExp(`^/sign-in\\?redirect_url=${encodeURIComponent(run)}`))
+  await expect(line).not.toContainText('reading again')
+  const cancel = page.getByRole('button', { name: 'Cancel run' })
+  await cancel.click()
+  await expect(page.getByRole('dialog', { name: 'Sign in again to cancel' })).toContainText('Nothing was cancelled.')
+  await page.keyboard.press('Escape')
+  await expect(cancel).toBeFocused()
+})
+
 /** The page's own content, from the top of the document to the end of the frame (the footer aside). */
 const contentBottom = (page: Page) => page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
 

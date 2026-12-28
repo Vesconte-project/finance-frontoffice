@@ -101,18 +101,37 @@ it inside the run, on a line of its own, and then the two lines are not drawn.
   count ("Days counted", `lib/model-lab/counted-days.ts`): how many of how many, why the rest
   is left out, and the rule of the run. A run made under the earlier rule keeps its own words;
   one that did not record why says so, and without the block there is only the count.
+  Every figure shows its unit, and one that the worker sends twice (in percent and as a fraction)
+  shows once (`sealedMetricRows`). A name the page does not know stays as it was sent, with "unit
+  not known".
 - The hold-out is a step of its own (`lib/model-lab/holdout-step.ts`): the main test never
   runs it, and it runs only when the owner asks for it, on the kept variant. The button names
   the price; a dialog says the price, the time, the months, that the numbers show when it ends,
-  that it uses the newest program, and that no numbers cost nothing. The request carries the
-  price the reader saw: when it is not the price any more, nothing starts, and the dialog shows
-  the new one.
+  that it uses the newest program, that no numbers cost nothing, and until when the data of the
+  test is kept. A time over the limit of a job is said beside the limit, in hours or minutes, and
+  the button stays. The request carries the price the reader saw: when it is not the price any
+  more, nothing starts, and the dialog shows the new one.
+- What stops an ask stays in the dialog until the reader closes it; the page is read again then.
+  An answer that is lost does not say whether the hold-out started. The page reads it every two
+  seconds and says what it found: it started, and the page shows it; or nothing started so far.
+  The dialog can be closed meanwhile, and the same sentence stays beside the button.
 - From then on the block says one of these, and each says what it costs and what comes next:
   waiting to start, running, being cancelled, gave no numbers (with the reason), cancelled, or
   opened. The page reads the hold-out alone every two seconds while it waits or runs, and is read
   whole again when it stands elsewhere. It can be cancelled, free. Without numbers nothing is
-  charged and it can be asked for again. With numbers it is opened and charged in the same moment.
-- "Seen before" is said on the page before the ask, and again in the dialog. The record under the
+  charged. With numbers it is opened and charged in the same moment, and the sentence has the first
+  two at once: the return after costs, and the points ahead of the benchmark or behind it.
+- The page stops reading when the session ended (the second 401 in a row) or when the run is no
+  longer this account's to read (403, 404), and says so with the way to sign in and back
+  (`pollStop` in `lib/model-lab/run-poll.ts`). The progress of a run does the same. A cancel
+  refused for the same reason says that nothing was cancelled, and does not offer to try again.
+- The backend takes one opening for the same stocks, rule and dates. When another run opened them
+  while a hold-out waits or runs, the block says that it will end without numbers and without a
+  charge, and once it ended, that the other run was first (`already_opened_elsewhere`). The opening
+  then reads "Opened by another run", apart from what this run's own hold-out came to.
+- "Seen before" is said on the page before the ask, and again in the dialog. It says that the owner
+  has already seen results on some of these dates, which is true of every kind the backend counts:
+  the period of another run, an opening, the evidence of a feature. The record under the
   bar (openings, claims, numbers) is drawn only once something was opened, so that the block with
   its button and its two sentences keeps the page inside its length (FV-35).
 - What stops the ask is said in the place of the button, one sentence for each reason the
@@ -124,8 +143,9 @@ it inside the run, on a line of its own, and then the two lines are not drawn.
 - Numbers that an older run stored inside its main test open free, by "Open hold-out" and its
   own dialog. An opening with no numbers to show is refused before anything is revealed.
 - A variant whose run paid for a hold-out inside its main test and got no numbers (`not_scored`)
-  reads "No hold-out numbers" and why; its main results stand, and the hold-out was still
-  charged. No new run is ever in that state.
+  reads "No hold-out numbers" and why; its main results stand. "Still charged" is said only when
+  the receipt of the run has a `holdout` line (`paidInRun`): `not_scored` alone does not say who
+  paid, and a backend from before the step answers it for the runs made with the step too.
 - A backend that does not run the hold-out as a step sends none of its fields (`servesStep`), and
   the block then offers only the opening: on the kept variant, and not on one without numbers,
   which can never be opened there and so draws no record of openings.

@@ -240,7 +240,7 @@ test('an account whose only thesis is deleted still finds it', async ({ page }) 
 
 test('refusals are said inside the dialog, and nothing is deleted', async ({ page }) => {
   for (const [remove, kind, reason, text] of [
-    ['busy', 'run', 'run_active', 'The run is still queued or running.'],
+    ['busy', 'run', 'run_active', 'The run, or its hold-out, is still queued or running. Cancel it or wait, then delete.'],
     ['proposed', 'thesis', 'thesis_model_proposed', 'Its model is proposed. Withdraw the proposal first.'],
     ['read-only', 'thesis', 'read_only_role', 'Your role can only read.'],
     ['often', 'thesis', 'too_many_today', 'Too many deletions today. Try again tomorrow.'],
@@ -328,7 +328,7 @@ test('a refusal that comes after the dialog was put away opens it again', async 
   await page.keyboard.press('Escape')
   await expect(dialog(page, 'thesis')).toBeHidden()
   held.release()
-  await expect(dialog(page, 'thesis').locator('[data-delete-said]')).toHaveText('One of its runs is still queued or running.')
+  await expect(dialog(page, 'thesis').locator('[data-delete-said]')).toHaveText('One of its runs or hold-outs is still queued or running. Cancel it or wait, then delete.')
   await expect(dialog(page, 'thesis').getByRole('button', { name: 'Close' })).toBeFocused()
   await expect(open).toHaveText('Delete thesis')
 })
@@ -378,7 +378,7 @@ test('a refusal that comes after the reader left is said where they are, with no
   await page.waitForURL((url) => url.pathname === '/lab')
   await streamed(page)
   held.release()
-  await expect(notice(page).getByRole('status')).toHaveText('One of its runs is still queued or running.')
+  await expect(notice(page).getByRole('status')).toHaveText('One of its runs or hold-outs is still queued or running. Cancel it or wait, then delete.')
   await expect(notice(page).getByRole('button')).toHaveCount(0)
   await expect(page.locator(`a[href*="/lab/theses/${CHEAP}"]`).first()).toBeVisible()
 })
@@ -494,7 +494,7 @@ test('the period a deleted run opened reads as already opened', async ({ page })
   await remove(page, 'run', RUN, `/lab/theses/${WINNERS}`)
   await go(page, `/lab/runs/${OTHER_RUN}?tab=checks`)
   const part = page.locator('[data-result-block="honesty.hold_out"] [data-part="Hold-out"]')
-  await expect(part.locator('[data-holdout-status="opened"]')).toContainText('Opened on')
+  await expect(part.locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by a run you have since deleted on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
   await part.locator('[data-fold-summary]').click()
   await expect(part.locator('[data-holdout-other-run]')).toHaveText('Opened from a run you have since deleted.')
   await expect(part.locator('[data-holdout-opening]')).not.toContainText('variant')

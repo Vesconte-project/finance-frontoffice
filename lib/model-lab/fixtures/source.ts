@@ -86,7 +86,7 @@ import { isLabKind, labRemovals, type LabKind, type LabRemovals } from '../remov
 import { parsePredictionSeries, type PredictionSeries } from '../confidence'
 import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
-import { EXPIRED_NUMBERS, EXPIRED_VARIANT, HOLDOUT_STEPS, endedAt, expiredHoldOut, newJob, scenarioJob, servedAsk, servedJob, type FixtureHoldOutJob, type HoldOutStepFixture } from './holdout-step'
+import { EXPIRED_NUMBERS, EXPIRED_VARIANT, HOLDOUT_STEPS, OTHER_RUN, endedAt, expiredHoldOut, newJob, scenarioJob, servedAsk, servedJob, withPaidHoldOut, workerFigures, type FixtureHoldOutJob, type HoldOutStepFixture } from './holdout-step'
 import { failedRun, sealedPeriods, withFailureReasons, withPeriodCounts, withoutHoldOutNumbers, type FailedRunFixture, type PeriodsFixture } from './test-periods'
 
 const REMOVE_FIXTURES = ['ok', 'off', 'busy', 'proposed', 'read-only', 'often', 'erasing', 'fail', 'signed-out', 'unread', 'slow'] as const
@@ -146,9 +146,10 @@ export type FixtureState = Readonly<{
    * Hold-out (B3.1) on a completed run: `none` as before it was built; `kept` keeps a year apart
    * and keeps the run's variant (a set's middle one), so it can open once per thesis (the family
    * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant;
-   * `missing` is `kept` with one variant that has no hold-out numbers: the only one, or the first of a set.
+   * `missing` is `kept` with one variant that has no hold-out numbers: the only one, or the first of a set. Its run paid
+   * for them, on a line of its receipt; `unpaid` is the same answer for a run that did not.
    */
-  holdout: 'none' | 'kept' | 'seen' | 'other' | 'missing'
+  holdout: 'none' | 'kept' | 'seen' | 'other' | 'missing' | 'unpaid'
   /** ENG-504: the hold-out as its own step, on a run that keeps months apart: not served (production today), or one of its states (`fixtures/holdout-step.ts`). One asked for here runs a few seconds, then ends as `run` says. The composer's price then leaves it out. */
   holdoutStep: HoldOutStepFixture
   /** FO-1: the capabilities payload as served today (`v1`), the backend's layout example (`rich`), or not served (404, an older platform). */
@@ -225,7 +226,7 @@ const CHOICES = {
   summary: ['served', 'absent', 'malformed', 'expired', 'not-built', 'no-guards'],
   guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
-  holdout: ['none', 'kept', 'seen', 'other', 'missing'],
+  holdout: ['none', 'kept', 'seen', 'other', 'missing', 'unpaid'],
   holdoutStep: HOLDOUT_STEPS,
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
@@ -987,15 +988,18 @@ export class FixtureSource implements ModelLabSource {
       this.world.holdOuts.set(results.thesisId, this.openingOf(results, served.variantId, from, to, this.state.holdout === 'seen', endedAt(job!)))
       this.world.credits = round1(this.world.credits - served.cost)
     }
+    if (step.startsWith('overtaken') && !this.world.holdOuts.has(results.thesisId)) {
+      this.world.holdOuts.set(results.thesisId, { ...this.openingOf(results, keptId, from, to, false, this.now() - 600_000), testId: OTHER_RUN })
+    }
     const opening = this.world.holdOuts.get(results.thesisId) ?? null
     const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
-    const missing = this.state.holdout === 'missing' ? { notScored: withoutHoldOutNumbers(results.variants.map((v) => v.id)) } : step === 'absent' ? {} : { notScored: [] }
+    const missing = this.state.holdout === 'missing' || this.state.holdout === 'unpaid' ? { notScored: withoutHoldOutNumbers(results.variants.map((v) => v.id)) } : step === 'absent' ? {} : { notScored: [] }
     const base = { applied: true, months: null, from, to, seenBefore, ...missing, ...(step === 'absent' ? {} : { job: served, ...this.askNow(step, results.id, kept?.variantId ?? null, opening, served) }) }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
       ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? this.withEngines(sealedDays(sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods), runDays(this.state.days, results.variants.length))) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
-    return { ...results, kept, holdOut }
+    return { ...results, kept, holdOut, receipt: this.state.holdout === 'missing' && results.receipt ? withPaidHoldOut(results.receipt) : results.receipt }
   }
 
   /** The run's last hold-out job: the one asked for in this world, or the scenario's. */
@@ -1759,11 +1763,11 @@ function sealedNumbers(results: TestResults, variantId: string): HoldOutResults 
   return {
     variantId,
     tradingDays: 251,
-    metrics: {
-      totalReturn: v.netReturn === null ? null : r2((v.netReturn / 100) * 0.45),
+    metrics: workerFigures({
+      net: v.netReturn === null ? null : r2(v.netReturn * 0.45),
+      points: v.excessPoints === null ? null : Math.round(v.excessPoints * 0.4 * 10) / 10,
       sharpe: v.sharpe === null ? null : r2(v.sharpe * 0.55),
-      excessPoints: v.excessPoints === null ? null : Math.round(v.excessPoints * 0.4 * 10) / 10,
-    },
+    }),
   }
 }
 

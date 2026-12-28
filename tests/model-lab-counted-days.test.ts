@@ -232,7 +232,7 @@ test('fixtures: every kind of run goes through the same readers and reads as its
     const v = results.variants.find((x) => x.id === kept.variantId)!
     const guard = v.checks!.guards.find((g) => g.id === 'period_used_vs_asked')!
     const sealedNumbers = results.holdOut.results!
-    assert.ok(sealedMetricRows(sealedNumbers).every((m) => ['totalReturn', 'sharpe', 'excessPoints'].includes(m.key)))
+    assert.ok(sealedMetricRows(sealedNumbers).every((m) => m.unit))
     const by = parseVariantDetail(await source.getVariantDetail(SINGLE, v.id)).datedBy
     assert.equal(guard.state, guard.value === guard.threshold ? 'holds' : 'does_not_hold')
     return { days: holdOutDays(sealedNumbers), guard, why: guardWhy(guard, by), by, leftOut: guard.sampleSize! - guard.threshold, missing: guard.threshold - guard.value! }

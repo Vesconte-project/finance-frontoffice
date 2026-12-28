@@ -90,8 +90,9 @@ export const PLACEBO_OFFERED = true
 
 /**
  * Hold-out (B3.1, B3.2): the draft field `holdout: {months}`, taken by the backend (K
- * increment 0). The section offers the months and the quote prices the sealed pass on its
- * `holdout` line.
+ * increment 0). The section offers the months. Their hold-out is a job of its own, asked for and
+ * paid apart (ENG-504), so the price of the test does not hold it: the quote says what it would cost
+ * later (`holdout`). A backend that runs it inside the test prices it on a line of its own.
  */
 export const HOLDOUT_OFFERED = true
 export const HOLDOUT_MONTHS = [12, 24, 36] as const

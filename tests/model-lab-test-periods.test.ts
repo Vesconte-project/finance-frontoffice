@@ -97,6 +97,7 @@ test('the view: a count, or the reason it is not known', () => {
 const FAILURE_CODES = [
   'policy_rejected', 'dataset_download_failed', 'dataset_verification_failed', 'scratch_unavailable', 'disk_floor', 'features_failed', 'training_failed', 'strategy_failed',
   'backtest_failed', 'results_invalid', 'timeout', 'cancelled', 'internal_error', 'request_refused', 'evidence_time_limit', 'evidence_memory_limit', 'evidence_prices_unmatched',
+  'already_opened_elsewhere',
 ]
 /** finance-backend `app/model_lab_periods.py` `EngineReason`, whole and in its order. */
 const ENGINE_REASONS = [

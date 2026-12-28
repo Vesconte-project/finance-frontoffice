@@ -30,15 +30,15 @@ export function amountText(amount: number, unit: Unit): string {
 }
 
 /**
- * What the months kept apart mean for this price (ENG-504): the test never reads them, and their hold-out is
- * asked for and paid later, or never. Null from a backend that prices it inside the run, and with no months kept.
+ * What the months kept apart mean for this price (ENG-504): they are left out of the test's results, and their
+ * hold-out is asked for and paid later, or never. Null from a backend that prices it inside the run, and with no months kept.
  */
 export function holdOutLater(quote: Pick<Quote, 'holdout' | 'unit'>, canAsk: boolean): Readonly<{ months: string; price: string }> | null {
   const h = quoteHoldOut(quote)
   if (!h) return null
   const range = amountFigure(h.least) === amountFigure(h.most) ? amountText(h.most, quote.unit) : `${amountFigure(h.least)} to ${amountText(h.most, quote.unit)}`
   return {
-    months: `Months kept apart: ${formatDayRange(h.from, h.to)}. This test never reads them.`,
+    months: `Months kept apart: ${formatDayRange(h.from, h.to)}. They are left out of this test’s results.`,
     // Every plan can keep months apart; only the internal one runs the hold-out.
     price: canAsk ? `Hold-out, later and only if you ask: ${range} for the variant you keep${h.seconds ? `, ${aboutTime(h.seconds)}` : ''}.` : 'Their hold-out is a later step. It needs the internal plan.',
   }

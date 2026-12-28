@@ -263,12 +263,15 @@ function readHoldOutJob(job: unknown): HoldOutJob | null {
   return status && { id: job.id, variantId: job.variantId, status, askedAt: job.askedAt, cancelRequested: job.cancelRequested, cost: job.cost, failure: isNotScored(job.failure) ? (job.failure as unknown as NotScored) : null }
 }
 
+/** The longest it may run is said when it is known: absent stays absent, and anything but a length of time is not known. */
+const withLimit = (ask: unknown): unknown => (isRecord(ask) && ask.limitSeconds !== undefined && !(isNumber(ask.limitSeconds) && ask.limitSeconds > 0) ? { ...ask, limitSeconds: null } : ask)
+
 function withHoldOutStep(value: Record<string, unknown>): Record<string, unknown> {
   const { ask, askUnavailable, job, ...rest } = value
   const misfit = ask !== undefined && ask !== null && !isHoldOutAsk(ask)
   return {
     ...rest,
-    ...(ask === undefined ? {} : { ask: misfit ? null : ask }),
+    ...(ask === undefined ? {} : { ask: misfit ? null : withLimit(ask) }),
     ...(misfit ? { askUnavailable: 'detail_part_unreadable' } : askUnavailable === undefined ? {} : { askUnavailable: askUnavailable === null || isText(askUnavailable) ? askUnavailable : 'detail_part_unreadable' }),
     ...(job === undefined ? {} : { job: readHoldOutJob(job) }),
   }

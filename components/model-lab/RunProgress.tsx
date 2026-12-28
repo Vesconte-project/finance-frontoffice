@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Minus, X } from 'lucide-react'
 import { buttonClass } from '@/components/ui/Button'
@@ -13,10 +14,12 @@ import RetryDialog from '@/components/model-lab/thesis/RetryDialog'
 import { CONTACT_EMAIL } from '@/components/marketing/site-config'
 import type { StateId } from '@/lib/state-copy'
 import { RUN, labHref } from '@/lib/model-lab/ia'
-import { runPoll } from '@/lib/model-lab/run-poll'
+import { pollStop, pollTab, type PollStop } from '@/lib/model-lab/run-poll'
 import { isSignalProgress } from '@/lib/model-lab/signal-view'
 import { runFailedWhy } from '@/lib/model-lab/test-periods'
 import LabPath from './LabPath'
+import SessionEndedDialog from './SessionEndedDialog'
+import SignInLink from './SignInLink'
 
 const TERMINAL: ReadonlySet<Run['state']> = new Set(['completed', 'failed', 'cancelled'])
 const HEADINGS: Readonly<Record<Run['state'], string>> = {
@@ -57,12 +60,14 @@ function StageMark({ state }: { state: StageState }) {
 
 /** Follows one run until it ends. Progress is the platform's; this page never estimates it. `remove`: the action drawn once it failed or was cancelled. */
 export default function RunProgress({ initial, remove }: { initial: Run; remove?: ReactNode }) {
+  const router = useRouter()
   const [run, setRun] = useState<Run>(initial)
-  // When the last read succeeded, and whether the latest one failed: the page keeps reading.
+  // When the last read succeeded, whether the latest one failed, and whether the page stopped reading for it.
   const [readAt, setReadAt] = useState<string>(() => new Date().toISOString())
   const [stalled, setStalled] = useState(false)
+  const [stopped, setStopped] = useState<PollStop | null>(null)
   const [cancelling, setCancelling] = useState(false)
-  const [cancelFailed, setCancelFailed] = useState(false)
+  const [cancelFailed, setCancelFailed] = useState<'again' | 'signed-out' | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const id = initial.id
@@ -70,22 +75,23 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
 
   useEffect(() => {
     if (ended) return
-    const poll = runPoll({
+    return pollTab({
       read: () => labFetch<Run>(`runs/${id}`),
-      hidden: () => document.hidden,
       onRead: (next) => {
         setRun(next)
         setReadAt(new Date().toISOString())
         setStalled(false)
+        setStopped(null)
       },
-      onFail: () => setStalled(true),
+      onFail: (why) => {
+        setStalled(true)
+        // What stopped it stands until a read lands: the first read after the reader comes back can be refused once more.
+        setStopped((now) => why ?? now)
+        // Deleted, or no longer this account's to read: the page itself says which.
+        if (why === 'gone') router.refresh()
+      },
     })
-    document.addEventListener('visibilitychange', poll.shown)
-    return () => {
-      document.removeEventListener('visibilitychange', poll.shown)
-      poll.stop()
-    }
-  }, [id, ended])
+  }, [id, ended, router])
 
   async function cancel() {
     if (cancelling) return
@@ -95,9 +101,11 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
       setReadAt(new Date().toISOString())
       // The result of the action is the page's new heading.
       requestAnimationFrame(() => headingRef.current?.focus())
-    } catch {
+    } catch (error) {
       // The test is still running and spending: say so right after the press.
-      setCancelFailed(true)
+      const why = pollStop(error)
+      setCancelFailed(why === 'signed-out' ? why : 'again')
+      if (why === 'gone') router.refresh()
     } finally {
       setCancelling(false)
     }
@@ -179,7 +187,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
         </div>
         {stalled ? (
           <p role="status" className="mt-2 text-caption text-content-muted" data-run-stalled="">
-            Progress as of <time dateTime={readAt} className="font-mono text-content-primary">{formatTime(readAt) ?? ''}</time> · reading again
+            Progress as of <time dateTime={readAt} className="font-mono text-content-primary">{formatTime(readAt) ?? ''}</time> · {stopped === 'signed-out' ? <>your session ended. Sign in again to follow or cancel it. <SignInLink /></> : stopped === 'gone' ? 'this page can no longer read it. Reload to see where it stands.' : 'reading again'}
           </p>
         ) : null}
 
@@ -213,7 +221,8 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
           </button>
         </div>
       ) : null}
-      <RetryDialog open={cancelFailed} state="lab.run.cancel-failed" onRetry={cancel} onClose={() => setCancelFailed(false)} returnFocusRef={cancelRef} />
+      <RetryDialog open={cancelFailed === 'again'} state="lab.run.cancel-failed" onRetry={cancel} onClose={() => setCancelFailed(null)} returnFocusRef={cancelRef} />
+      <SessionEndedDialog open={cancelFailed === 'signed-out'} onClose={() => setCancelFailed(null)} returnFocusRef={cancelRef} />
     </div>
   )
 }

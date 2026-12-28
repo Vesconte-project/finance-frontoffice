@@ -197,6 +197,11 @@ test('each refusal says its own reason, and pressing again is not offered', asyn
   assert.deepEqual(await deleteThing('run', RUN, lab('often').fetcher), { state: 'refused', reason: 'too_many_today', text: 'Too many deletions today. Try again tomorrow.' })
 })
 
+test('a run that is refused can be waiting for its hold-out, which is a job of its own', () => {
+  assert.equal(REMOVAL_REFUSED.run_active, 'The run, or its hold-out, is still queued or running. Cancel it or wait, then delete.')
+  assert.equal(REMOVAL_REFUSED.thesis_run_active, 'One of its runs or hold-outs is still queued or running. Cancel it or wait, then delete.')
+})
+
 test('what is already gone reads as deleted, with nothing to press', async () => {
   const { fetcher } = lab()
   assert.deepEqual(await deleteThing('run', SET, fetcher), { state: 'done', text: 'Already deleted.', request: null })

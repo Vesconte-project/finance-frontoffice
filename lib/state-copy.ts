@@ -1444,7 +1444,8 @@ export const STATE_COPY = {
     status: 'error',
     surface: 'dialog',
     statusLabel: 'Error',
-    title: 'The hold-out didn’t open',
+    title: 'The hold-out may not have opened',
+    description: 'Trying again costs nothing.',
     primary: 'Try again',
     where: '/lab/runs/[id], How sure block, right after Open hold-out fails to reach the platform',
   },
@@ -1571,6 +1572,15 @@ export const STATE_COPY = {
     description: 'It is still running.',
     primary: 'Try again',
     where: '/lab/runs/[id], right after Cancel run fails',
+  },
+  'lab.run.cancel-signed-out': {
+    status: 'invite',
+    surface: 'dialog',
+    statusLabel: 'Signed out',
+    title: 'Sign in again to cancel',
+    description: 'Nothing was cancelled.',
+    primary: 'Sign in',
+    where: '/lab/runs/[id], right after Cancel run or Cancel hold-out is refused because the session ended (401)',
   },
   // ---- Model Lab thesis and results unit: end ----
   // ── Listing lifecycle (round 4, listing-states unit; owner of this block only) ──
