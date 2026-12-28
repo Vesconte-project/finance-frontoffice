@@ -1,12 +1,14 @@
 import type { VariantDetail } from '../contract'
+import type { DetailFixture } from './detail'
 import { gauss, hash, rng, round } from './random'
 
 /*
- * The fixture side of the four run context blocks on variant detail (FO-4), built the way
+ * The fixture side of the six run context blocks on variant detail (FO-4), built the way
  * finance-backend builds them (`app/model_lab_regimes.py`, `_episodes.py`, `_seed_variance.py`,
- * `_benchmarks.py`) and served raw in camelCase, so the page reads them through the same
- * parser (`run-context.ts`). Bundle v1 exports none of them: each is null with `not_exported`
- * (seed variance: `seed_variance_off`, the reason a run that never asked for it gets).
+ * `_benchmarks.py`, `_outcome.py`) and served raw in camelCase, so the page reads them through
+ * the same parser (`run-context.ts`). Bundle v1 exports none of them: each is null with
+ * `not_exported` (seed variance: `seed_variance_off`, the reason a run that never asked for it
+ * gets; what came first: `oof_predictions_not_exported`, for it is read from the predictions).
  * Nothing here is market data: the episode list is the backend's own fixed list; the run's
  * coverage of it is computed from the fixture's dates.
  */
@@ -129,23 +131,63 @@ function benchmarksOf(net: readonly number[], bench: readonly number[], declared
   return { version: 1, declared, basis: 'price', countedAsTrials: false, series: [line(declared, choice, bench, true), ...others] }
 }
 
+/** The most parts the backend cuts the days given in (`app/model_lab_outcome.MOST_BINS`). */
+const MOST_BINS = 10
+
+/** Made-up closes from each test day on, until the gain, the loss or the last of the days given; the last few rows still wait. */
+function outcomesOf(rows: number, seed: number, setting: (id: string, otherwise: number) => number): { winsLosses: Raw; timeToOutcome: Raw } {
+  const r = rng(seed + 13)
+  const horizon = setting('horizon', 10), gain = setting('gain', 5), loss = setting('loss', 3)
+  const waiting = Math.min(rows - 1, horizon * 3)
+  const taken: Record<'gainFirst' | 'lossFirst' | 'neither', number[]> = { gainFirst: [], lossFirst: [], neither: [] }
+  for (let i = 0; i < rows - waiting; i++) {
+    let level = 0, day = 0
+    while (day < horizon && level < gain && level > -loss) { level += 0.06 + gauss(r) * 1.5; day += 1 }
+    taken[level >= gain ? 'gainFirst' : level <= -loss ? 'lossFirst' : 'neither'].push(day)
+  }
+  const each = <T,>(of: (days: readonly number[]) => T) => ({ gainFirst: of(taken.gainFirst), lossFirst: of(taken.lossFirst), neither: of(taken.neither) })
+  const median = (days: readonly number[]) => {
+    const sorted = [...days].sort((a, b) => a - b), half = Math.floor(sorted.length / 2)
+    return sorted.length === 0 ? null : sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2
+  }
+  const width = Math.ceil(horizon / MOST_BINS)
+  const bins = Array.from({ length: Math.ceil(horizon / width) }, (_, i) => [i * width + 1, Math.min((i + 1) * width, horizon)] as const)
+  return {
+    winsLosses: { version: 1, rows, rowsWithOutcome: rows - waiting, rowsWithoutOutcome: waiting, ...each((days) => ({ rows: days.length, share: days.length / (rows - waiting) })) },
+    timeToOutcome: {
+      version: 1, horizonSessions: horizon, calendars: ['XNAS'], ...each((days) => ({ rows: days.length, medianSessions: median(days) })),
+      bins: bins.map(([from, to]) => ({ fromSessions: from, toSessions: to, ...each((days) => days.filter((day) => day >= from && day <= to).length) })),
+    },
+  }
+}
+
+/** The two blocks of a "Gain before loss" run, raw; a run of another job has neither, with why. */
+function outcomeBlocks(detail: VariantDetail, job: string | null, seed: number): { blocks: Raw; unavailable: Record<string, string> } {
+  const rows = detail.trainingRows?.testRows ?? 0
+  const why = job !== 'barrier' ? 'not_this_job' : rows < 2 ? 'oof_predictions_not_exported' : null
+  if (why) return { blocks: { winsLosses: null, timeToOutcome: null }, unavailable: { winsLosses: why, timeToOutcome: why } }
+  return { blocks: outcomesOf(rows, seed, (id, otherwise) => (typeof detail.values?.[id] === 'number' ? (detail.values[id] as number) : otherwise)), unavailable: {} }
+}
+
 /**
- * The four blocks for one variant detail, raw. `job` decides the benchmarks block: a `beat`
+ * The six blocks for one variant detail, raw. `job` decides the benchmarks block: a `beat`
  * run's benchmark is part of its question (`benchmark_is_hypothesis`); no benchmark line is cash.
  */
-export function runContextOf(detail: VariantDetail, opts: { bundle: 'v1' | 'v2' | 'audit' | 'no-lag'; job: string | null; netReturn: number | null }): { blocks: Raw; unavailable: Record<string, string> } {
+export function runContextOf(detail: VariantDetail, opts: { bundle: DetailFixture; job: string | null; netReturn: number | null }): { blocks: Raw; unavailable: Record<string, string> } {
   const dates = detail.dates
   const net = detail.series?.netEquity ?? null
   const bench = detail.series?.benchmarkEquity ?? null
   const unavailable: Record<string, string> = {}
   if (!dates || !net) {
     const why = detail.unavailable['series.netEquity'] ?? 'daily_series_not_exported'
-    for (const key of ['regimes', 'namedEpisodes', 'seedVariance', 'benchmarks']) unavailable[key] = why
-    return { blocks: { regimes: null, namedEpisodes: null, seedVariance: null, benchmarks: null }, unavailable }
+    for (const key of ['regimes', 'namedEpisodes', 'seedVariance', 'benchmarks', 'winsLosses', 'timeToOutcome']) unavailable[key] = why
+    return { blocks: { regimes: null, namedEpisodes: null, seedVariance: null, benchmarks: null, winsLosses: null, timeToOutcome: null }, unavailable }
   }
   const seed = hash(`${detail.id}:${detail.variantId}`)
   // Named episodes are sliced from the served series by the backend itself: every bundle has them.
-  const blocks: Raw = { namedEpisodes: episodesOf(dates) }
+  const outcomes = outcomeBlocks(detail, opts.job, seed)
+  const blocks: Raw = { namedEpisodes: episodesOf(dates), ...outcomes.blocks }
+  Object.assign(unavailable, outcomes.unavailable)
   if (opts.bundle === 'v1') {
     Object.assign(blocks, { regimes: null, seedVariance: null, benchmarks: null })
     Object.assign(unavailable, { regimes: 'not_exported', seedVariance: 'seed_variance_off', benchmarks: 'not_in_run' })

@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit 3c00e56 (ENG-623),
+ * finance-backend `docs/model-lab-capabilities.rich-example.json` of ENG-1061,
  * copied as served: the layout example (`"example": true`), never served; for layout tests only.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.rich-example.json, pasted after `= ` below.
@@ -1572,6 +1572,30 @@ export const CAPABILITIES_RICH: unknown = {
         "state": "available"
       },
       "fields": [
+        "wins_losses"
+      ],
+      "id": "outcome.wins_losses",
+      "plan": null,
+      "surface": "variant"
+    },
+    {
+      "availability": {
+        "reason": null,
+        "state": "available"
+      },
+      "fields": [
+        "time_to_outcome"
+      ],
+      "id": "outcome.time_to_outcome",
+      "plan": null,
+      "surface": "variant"
+    },
+    {
+      "availability": {
+        "reason": null,
+        "state": "available"
+      },
+      "fields": [
         "cost_grid"
       ],
       "id": "tradability.costs",
@@ -1785,26 +1809,6 @@ export const CAPABILITIES_RICH: unknown = {
       "id": "signal.result",
       "plan": null,
       "surface": "results"
-    },
-    {
-      "availability": {
-        "reason": "Not served yet.",
-        "state": "not_yet"
-      },
-      "fields": [],
-      "id": "outcome.wins_losses",
-      "plan": null,
-      "surface": null
-    },
-    {
-      "availability": {
-        "reason": "Not served yet.",
-        "state": "not_yet"
-      },
-      "fields": [],
-      "id": "outcome.time_to_outcome",
-      "plan": null,
-      "surface": null
     },
     {
       "availability": {

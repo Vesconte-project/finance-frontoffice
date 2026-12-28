@@ -983,6 +983,12 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   not_binary: { word: MISSING_REASON.notCalculated, detail: 'The target is not up or down.' },
   several_model_roles: { word: MISSING_REASON.notCalculated, detail: 'Predictions from more than one model.' },
   predictions_too_large: { word: MISSING_REASON.notCalculated, detail: 'Too many predictions to read here.' },
+  // The platform reads the predictions of only a few runs at a time (finance-backend app/model_lab_stored_predictions.py).
+  predictions_busy: { word: MISSING_REASON.notLoaded, detail: 'Other runs are being read right now. Open this page again in a minute.' },
+  // What came first in a "Gain before loss" run (finance-backend app/model_lab_outcome.py, ENG-1061).
+  not_this_job: { word: MISSING_REASON.notCalculated, detail: 'Only a “Gain before loss” run has a gain and a loss to reach.' },
+  outcomes_not_exported: { word: MISSING_REASON.notRecorded, detail: 'This run did not keep the day each answer came.' },
+  exchange_sessions_unavailable: { word: MISSING_REASON.notKnown, detail: 'The exchange’s trading days could not be read.' },
   deflated_sharpe_variance_undefined: { word: MISSING_REASON.notCalculated, detail: 'The daily returns give no spread to test.' },
   // Stress (finance-backend B2.4) and check families (B2.5, app/model_lab_checks.py).
   no_rows: { word: MISSING_REASON.notCalculated, detail: 'No days to simulate.' },

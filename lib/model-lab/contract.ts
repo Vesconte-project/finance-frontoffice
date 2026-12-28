@@ -1305,6 +1305,9 @@ export type VariantDetail = Readonly<{
   namedEpisodes?: NamedEpisodes | null
   seedVariance?: SeedVariance | null
   benchmarks?: BenchmarkBlock | null
+  /* ENG-1061: what came first in the job "Gain before loss", and after how long. Absent from older backends; null with their reason. */
+  winsLosses?: WinsLosses | null
+  timeToOutcome?: TimeToOutcome | null
   unavailable: Readonly<Record<string, string>>
 }>
 
@@ -1495,6 +1498,19 @@ export type SeedVariance = Readonly<{
   seeds: readonly SeedRun[]
   summary: readonly SeedMetricSpread[]
 }>
+
+/**
+ * What the price of each stock did after each test day of a "Gain before loss" run (`app/model_lab_outcome.py`):
+ * the gain first, the loss first, or neither in the days it was given. Not what the model said.
+ */
+export type OutcomeKey = 'gainFirst' | 'lossFirst' | 'neither'
+/** `share` is of the rows with an answer, 0 to 1. */
+export type OutcomeRows = Readonly<{ rows: number; share: number }>
+export type WinsLosses = Readonly<{ version: 1; rows: number; rowsWithOutcome: number; rowsWithoutOutcome: number }> & Readonly<Record<OutcomeKey, OutcomeRows>>
+/** Trading days from the test day to its answer, in equal parts of the days given; `toSessions` null reads "or more". */
+export type OutcomeBin = Readonly<{ fromSessions: number; toSessions: number | null }> & Readonly<Record<OutcomeKey, number>>
+export type OutcomeTime = Readonly<{ rows: number; medianSessions: number | null }>
+export type TimeToOutcome = Readonly<{ version: 1; horizonSessions: number; calendars: readonly string[]; bins: readonly OutcomeBin[] }> & Readonly<Record<OutcomeKey, OutcomeTime>>
 
 /** Every benchmark drawn together at read time (R5 D2, `app/model_lab_benchmarks.py`); not counted as trials. */
 export type BenchmarkLine = Readonly<{

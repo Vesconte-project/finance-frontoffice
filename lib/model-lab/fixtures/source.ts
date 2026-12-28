@@ -39,7 +39,7 @@ import { parseSettings, type SettingsCatalogue } from '../settings'
 import { SETTINGS_V1 } from './settings-v1'
 import { variantDetailOf, type DetailFixture } from './detail'
 import { signalDetail, signalResults, signalTestId } from './signal'
-import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
+import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries, withoutDailySeries } from './sets'
 import { withEnvelope } from './envelope'
 import { draftSearch } from '../search'
 import { chanceLineOf, intervalsOf } from './intervals'
@@ -122,7 +122,7 @@ export type FixtureState = Readonly<{
    * (`off`: the setting "Not yet" and a draft with `search` refused) or open (`on`).
    */
   search: 'off' | 'on'
-  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded. */
+  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded, `no-series` a run that kept no daily series. */
   detail: DetailFixture
   /** Run page, a set: `kept` keeps its middle variant (B2.6); `partial` also loses one variant, as B2.3 will publish a set with a failed member. */
   /** `honest`: `kept` plus the set's honest results, stage counts and counted trials (finance-backend #164, #173; R5 G1, G2, D6). */
@@ -207,7 +207,7 @@ const CHOICES = {
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
   settings: ['on', 'absent'],
   search: ['off', 'on'],
-  detail: ['v1', 'v2', 'audit', 'no-lag'],
+  detail: ['v1', 'v2', 'audit', 'no-lag', 'no-series'],
   set: ['plain', 'kept', 'partial', 'honest'],
   review: ['some', 'closed'],
   checks: ['served', 'trials', 'family', 'absent'],
@@ -371,7 +371,9 @@ function createWorld(): World {
     single('b-growth-2', boardSpec('b-growth'), 653, 1.1, { ...defaultValues(), model: ['gbm'] }),
   ]
   // The Models board's two jobs (`lineup=board`, models unit): each kept from its own single run.
-  const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6))
+  // The settings of "Gain before loss" are its sentence's, so its page names the gain and the loss it was asked for.
+  const barrierValues = ({ sentence: { gains, losses, horizons } }: ThesisSpec): ParamValues => ({ ...defaultValues(), label: ['barrier'], gain: gains, loss: losses, horizon: horizons })
+  const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6, spec.sentence.does === 'barrier' ? barrierValues(spec) : undefined))
   // A set of three, for one variant without hold-out numbers beside two with them (ENG-1695). Read by its id only: no thesis lists it.
   const three = quietSet('set-three', { ...defaultValues(), conf: [50, 55, 60] }, 733)
   // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
@@ -556,10 +558,14 @@ export class FixtureSource implements ModelLabSource {
 
   private spec(id: string): ThesisSpec {
     if (this.world.removedTheses.has(id)) throw new ModelLabError('not-found')
-    // The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens.
-    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === id)
+    const spec = this.specOf(id)
     if (!spec) throw new ModelLabError('not-found')
     return spec
+  }
+
+  /** The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens, with its job. */
+  private specOf(id: string): ThesisSpec | undefined {
+    return this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === id)
   }
 
   private remaining(): number {
@@ -908,13 +914,14 @@ export class FixtureSource implements ModelLabSource {
   private async ungatedResults(id: string): Promise<TestResults> {
     // The platform answers 500 for a test whose stored results fail verification.
     if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
-    const found = this.world.results.get(id)
+    const stored = this.world.results.get(id)
+    const found = stored && this.state.detail === 'no-series' ? withoutDailySeries(stored) : stored
     // The platform answers 409 for a run that is there without results.
     if (!found) throw new ModelLabError([...this.world.runs.values()].some((r) => r.testId === id) ? 'conflict' : 'not-found')
     // A signal test carries its own envelope: no guard or interval is built for the kind yet.
     if (id === signalTestId()) return found
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
-    const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
+    const spec = this.specOf(found.thesisId)
     // A bundle v2 exports when each signal was traded (finance-backend #159): the guard is evaluated.
     const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1', familyExtra: this.state.checks === 'family' ? FAMILY_EXTRA_TRIALS : 0 })
     const kept = this.keptFrom(served)
