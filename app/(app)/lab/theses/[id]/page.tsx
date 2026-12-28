@@ -67,7 +67,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const info = jobInfo(job, catalogue)
   // The index only when its counts account for every run of the thesis (review C7).
   const runsFrom = thesisRunsSource(runIndex?.ok ? runIndex.data : null, tests.length)
-  const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
+  // The latest finished run; the evidence names none once its results were removed, so the newest removed one stands for it.
+  const latest = !evidence.ok ? null : tests.find((t) => (evidence.data.testId ? t.id === evidence.data.testId : evidence.data.status === 'expired' && t.status === 'expired')) ?? null
   // The latest single run's guards live on its results (finance-backend #145); the evidence does not carry them.
   const latestTest = evidence.ok && evidence.data.status === 'available' && evidence.data.performance ? evidence.data.testId : null
   const latestResults = latestTest ? await load(() => source.getTestResults(latestTest)) : null
@@ -143,8 +144,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
           {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
-          {/* BE-41: Test again reuses every setting of the latest run and trains again (FV-37). */}
-          <Link href={latest ? labHref.testAgain(latest.id) : labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
+          {/* BE-41: Test again reuses every setting of the latest run and trains again (FV-37); with no finished run, of the newest one. */}
+          <Link href={labHref.newRun(id, { again: latest?.id })} className={buttonClass({ size: 'sm' })}>Test again</Link>
           {/* The last to be reached. It comes after the rest is drawn, so it takes the free end of the row and moves nothing: the left one from 1024 px. */}
           <OfferDelete kind="thesis" id={id} after={labHref.home()} runs={tests.length} models={kept} className="lg:order-first" />
         </div>

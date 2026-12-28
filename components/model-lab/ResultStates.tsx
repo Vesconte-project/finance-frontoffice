@@ -18,7 +18,7 @@ export function ExpiredResults({ results }: { results: TestResults }) {
         id="lab.results.expired"
         actions={(copy) => (
           <>
-            <Link href={labHref.testAgain(results.id)} className={buttonClass()} data-test-again="">{copy.primary}</Link>
+            <Link href={labHref.newRun(results.thesisId, { again: results.id })} className={buttonClass()} data-test-again="">{copy.primary}</Link>
             <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
             {/* The old runs the founder most wants gone: deleted from here, back to the thesis. */}
             <OfferDelete kind="run" id={results.id} after={labHref.thesis(results.thesisId)} models={keptVariantId(results) ? 1 : 0} />

@@ -18,6 +18,14 @@ export function digest(name: string, width: number): string {
   return out.slice(0, width)
 }
 
+/** What a worker records as having calculated a run: its three engines and itself, whatever the run used of them. */
+export const RECORDED_ENGINES: Readonly<Record<string, string>> = {
+  'finance-ml-lab': digest('engine:ml-lab', 40),
+  'finance-strategy-lab': digest('engine:strategy-lab', 40),
+  'finance-backtest': digest('engine:backtest', 40),
+  'finance-research-orchestrator': digest('engine:worker', 40),
+}
+
 /** The dataset hash of a thesis's runs; the evidence's snapshot reads the same one. */
 export function datasetShaFor(thesisId: string): string {
   return `${SNAPSHOT.hash}${digest(`dataset:${thesisId}`, 52)}`
@@ -68,11 +76,7 @@ function variantEnvelope(results: TestResults, v: Variant, entities: number | nu
       datasetSha256: datasetShaFor(results.thesisId),
       datasetCutoff: cutoff,
       lifecycleRevision: digest(`lifecycle:${cutoff}`, 64),
-      engineShas: {
-        'finance-ml-lab': digest('engine:ml-lab', 40),
-        'finance-strategy-lab': digest('engine:strategy-lab', 40),
-        'finance-backtest': digest('engine:backtest', 40),
-      },
+      engineShas: RECORDED_ENGINES,
       backendCodeSha: digest('backend', 40),
       seed: 42,
     },

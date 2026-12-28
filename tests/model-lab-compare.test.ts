@@ -3,6 +3,7 @@ import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
 import { differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam } from '../lib/model-lab/compare'
 import { ModelLabError } from '../lib/model-lab/contract'
+import { changedEngines, enginesNote, receiptEngines } from '../lib/model-lab/engine-words'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { testId } from '../lib/model-lab/fixtures/theses'
@@ -242,4 +243,46 @@ test('the picker pages through the run index: finished runs, A\'s single run nev
   assert.deepEqual(pickableRuns(rows, { aId: 'a', picking: 'b' }).map((i) => i.testId), ['s', 'x'])
   assert.deepEqual(pickableRuns(rows, { aId: 's', picking: 'b' }).map((i) => i.testId), ['a', 's', 'x'])
   assert.deepEqual(pickableRuns(rows, { aId: 'a', picking: 'both', listed: new Set(['x']) }).map((i) => i.testId), ['a', 's'])
+})
+
+test('the engines of two runs read in plain words, and any other text as served (ENG-1567)', async () => {
+  assert.deepEqual(changedEngines('engines', 'finance-backtest 8a703b6a4df0, finance-ml-lab not recorded'), [
+    { id: 'finance-backtest', name: 'Backtest engine', version: '8a703b6a4df0' },
+    { id: 'finance-ml-lab', name: 'Model engine', version: null },
+  ])
+  // Every program a worker or a test platform records today has a name of its own: the worker counts too.
+  const recorded = ['finance-backend', 'finance-backtest', 'finance-feature-store', 'finance-ml-lab', 'finance-research-orchestrator', 'finance-strategy-lab']
+  assert.deepEqual(changedEngines('engines', recorded.map((id) => `${id} 0123456789ab`).join(', '))?.map((e) => e.name), ['Lab code', 'Backtest engine', 'Feature engine', 'Model engine', 'Run engine', 'Rules engine'])
+  // An engine added after this site keeps its served name.
+  assert.deepEqual(changedEngines('engines', 'finance-new-engine 0123456789ab'), [{ id: 'finance-new-engine', name: 'finance-new-engine', version: '0123456789ab' }])
+  for (const [key, value] of [['engines', null], ['engines', 'Another text'], ['assets', 'finance-ml-lab 067f1a29f439']] as const) assert.equal(changedEngines(key, value), null)
+  assert.ok(enginesNote('engines'))
+  assert.equal(enginesNote('conf'), null)
+
+  resetFixtureWorld()
+  const rows = async (engines: 'same' | 'differ' | 'not-recorded') => {
+    const c = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, engines }).compareRuns({ testId: testId('one-1'), variantId: null }, { testId: resultsId('set-1'), variantId: 'v002' })
+    // The row warns; the difference is still served.
+    assert.ok(c.difference)
+    return parseComparison(JSON.parse(JSON.stringify(c))).configDiff!.filter((r) => r.key === 'engines')
+  }
+  // An older backend serves no row, and nothing is said in its place.
+  assert.deepEqual(await rows('same'), [])
+  const [moved] = await rows('differ')
+  assert.deepEqual([moved.a, moved.b].map((side) => changedEngines(moved.key, side)?.map((e) => e.name)), [['Backtest engine', 'Model engine', 'Run engine'], ['Backtest engine', 'Model engine', 'Run engine']])
+  const [gone] = await rows('not-recorded')
+  assert.equal(gone.a, null)
+  assert.equal(changedEngines(gone.key, gone.b)?.length, 4)
+})
+
+test('a receipt lists the engines of every run and each other one the run recorded, by the same names (ENG-1567)', () => {
+  const names = (...args: Parameters<typeof receiptEngines>) => receiptEngines(...args).map((e) => e.name)
+  const three = { 'finance-ml-lab': 'a', 'finance-strategy-lab': null, 'finance-backtest': 'c' }
+  assert.deepEqual(names(three, false), ['Model engine', 'Rules engine', 'Backtest engine'])
+  assert.deepEqual(names(null, false), ['Model engine', 'Rules engine', 'Backtest engine'])
+  const worker = { ...three, 'finance-research-orchestrator': 'd' }
+  assert.deepEqual(names(worker, false), ['Model engine', 'Rules engine', 'Backtest engine', 'Run engine'])
+  assert.deepEqual(names({ ...worker, 'finance-new-engine': 'e' }, false), ['Model engine', 'Rules engine', 'Backtest engine', 'Run engine', 'finance-new-engine'])
+  // A signal test holds no positions: its worker names every engine, and two of them calculated nothing.
+  assert.deepEqual(names(worker, true), ['Model engine', 'Run engine'])
 })

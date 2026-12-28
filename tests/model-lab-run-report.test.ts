@@ -466,15 +466,22 @@ test('a block with other served parts stays open when one part is missing (Codex
   assert.equal(probeBlock('honesty.envelope', { ...base, variant: bare, results: { ...results, receipt: null } })?.present, false)
 })
 
-test('Test again opens the composer on this run, every setting reused (BE-41), from the report and the expired state', () => {
-  const id = fixtureId('test:one-1')
-  // COMPOSER's route (BE-41): the run's id in `again`, encoded as a query value.
-  assert.equal(labHref.testAgain(id), `/lab/new?again=${encodeURIComponent(id)}`)
-  assert.equal(labHref.testAgain(id), `/lab/new?${new URLSearchParams({ again: id })}`)
-  for (const [file, call] of [['components/model-lab/run/report/RunReport.tsx', 'labHref.testAgain(r.id)'], ['components/model-lab/ResultStates.tsx', 'labHref.testAgain(results.id)']] as const) {
+test('every way into the composer from a run names that run, so its settings are the ones shown (BE-41)', () => {
+  const [thesis, run] = [fixtureId('thesis:winners'), fixtureId('test:one-1')]
+  assert.equal(labHref.newRun(thesis, { again: run }), `/lab/new?${new URLSearchParams({ thesis, again: run })}`)
+  // With no run named, the page takes the thesis's newest (`composerStart`).
+  assert.equal(labHref.newRun(thesis, { again: null }), `/lab/new?${new URLSearchParams({ thesis })}`)
+  assert.equal(labHref.newRun(thesis, { edit: true }), `/lab/new?${new URLSearchParams({ thesis, edit: '1' })}`)
+  for (const [file, calls] of [
+    ['components/model-lab/run/report/RunReport.tsx', ['labHref.newRun(r.thesisId, { again: r.id })']],
+    ['components/model-lab/ResultStates.tsx', ['labHref.newRun(results.thesisId, { again: results.id })']],
+    ['components/model-lab/RunProgress.tsx', ['labHref.newRun(run.thesisId, { again: run.testId })']],
+    ['components/model-lab/thesis/LatestRun.tsx', ['labHref.newRun(thesisId)', 'labHref.newRun(thesisId, { again: latest?.id })']],
+    ['components/model-lab/thesis/RunsBlock.tsx', ['labHref.newRun(thesisId)']],
+    ['app/(app)/lab/theses/[id]/page.tsx', ['labHref.newRun(id, { edit: true })', 'labHref.newRun(id, { again: latest?.id })']],
+  ] as const) {
     const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
-    assert.ok(source.includes(call), `${file} links Test again through ${call}`)
-    assert.ok(!/labHref\.newRun\([^)]*\)[^\n]*(Test again|data-test-again|copy\.primary)/.test(source), `${file} keeps no Test again on the thesis composer link`)
+    assert.deepEqual([...new Set(source.match(/labHref\.newRun\([^)]*\)/g))], calls, file)
   }
 })
 

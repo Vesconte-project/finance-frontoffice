@@ -31,20 +31,20 @@ import {
   type Version,
   type Viewer,
 } from '../contract'
-import { defaultValues, isSetOfTests, type ParamValues } from '../params'
+import { PARAM_IDS, defaultValues, isSetOfTests, type ParamValues } from '../params'
 import type { ModelLabSource } from '../source'
 import { describeThesis } from '../thesis-sentence'
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { parseSettings, type SettingsCatalogue } from '../settings'
 import { SETTINGS_V1 } from './settings-v1'
 import { variantDetailOf, type DetailFixture } from './detail'
-import { signalDetail, signalResults, signalTestId } from './signal'
+import { SIGNAL_THESIS_SPEC, servedSignalDraft, signalDetail, signalResults, signalSummary, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries, withoutDailySeries } from './sets'
 import { withEnvelope } from './envelope'
 import { draftSearch } from '../search'
 import { chanceLineOf, intervalsOf } from './intervals'
 import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
-import { comparisonOf, withChangedInputs, withNonfiniteYear, type FixtureSide } from './compare'
+import { comparisonOf, withChangedEngines, withChangedInputs, withNonfiniteYear, type FixtureSide } from './compare'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
@@ -53,6 +53,7 @@ import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
 import { formatDay } from '../../format-date'
 import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
+import { isSignalTest } from '../jobs'
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import { parseTheses, parseThesisContext, parseThesisSummary } from '../theses'
@@ -110,7 +111,7 @@ export type FixtureState = Readonly<{
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
-  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
+  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: the settings of every run answer 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
   composer: 'ok' | 'long-list' | 'quote-fail' | 'quote-refused' | 'refuse-quota' | 'refuse-storage' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
   /**
    * B4.8: the settings catalogue served (production), or the route not read (404 or a failed
@@ -187,12 +188,14 @@ export type FixtureState = Readonly<{
   periods: PeriodsFixture
   /** ENG-623: two runs compared had the same model inputs, one ran before the change of the input tables (`tables`), or they chose other families (`families`). */
   inputs: 'same' | 'tables' | 'families'
+  /** ENG-1567: the same engines calculated two runs compared (or an older backend serves no row), other versions did, or one run recorded none. */
+  engines: 'same' | 'differ' | 'not-recorded'
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', inputs: 'same' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', inputs: 'same', engines: 'same' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -233,6 +236,7 @@ const CHOICES = {
   warnings: ['as-run', 'none', 'survivorship', 'several'],
   periods: ['absent', 'all', 'left-out', 'missing'],
   inputs: ['same', 'tables', 'families'],
+  engines: ['same', 'differ', 'not-recorded'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -376,7 +380,7 @@ function createWorld(): World {
   const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6, spec.sentence.does === 'barrier' ? barrierValues(spec) : undefined))
   // A set of three, for one variant without hold-out numbers beside two with them (ENG-1695). Read by its id only: no thesis lists it.
   const three = quietSet('set-three', { ...defaultValues(), conf: [50, 55, 60] }, 733)
-  // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
+  // A signal test (kind K1) and the thesis it started are read by their ids only: no list has them.
   const signal = signalResults()
   const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], [three.id, three], ...[...singles, ...boardSingles, ...modelsBoardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
   const tests = new Map<string, TestSummary[]>([
@@ -394,6 +398,7 @@ function createWorld(): World {
       { id: resultsId(UNVERIFIABLE), kind: 'set', at: isoDaysAgo(14), variants: 5, cost: 4.1, status: 'completed' },
       { id: old.id, kind: 'set', at: isoDaysAgo(120), variants: 3, cost: null, status: 'expired' },
     ]],
+    [specId('signal'), [signalSummary()]],
     [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: singles[2].receipt?.total ?? null, status: 'completed' }]],
     [specId('b-quality'), [
       { id: testId('b-quality-1'), kind: 'single', at: isoDaysAgo(3), variants: 1, cost: boardSingles[0].receipt?.total ?? null, status: 'completed' },
@@ -479,7 +484,7 @@ const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | nu
 }
 
 /** FO-5: a thesis as the platform serves it since BE-2, with the job its sentence derives. */
-const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: JOB_OF_DOES[spec.sentence.does] ?? null })
+const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: jobOf(spec) })
 
 /** A thesis line as finance-backend sends it: snake_case keys (also in `unavailable`), numbers untouched. */
 const onTheWire = (summary: ThesisSummary): unknown => {
@@ -498,6 +503,8 @@ const onTheWire = (summary: ThesisSummary): unknown => {
 
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
+/** finance-backend `job_of`: a signal test's sentence says its kind in place of a verb. */
+const jobOf = ({ sentence }: ThesisSpec): string | null => ('kind' in sentence ? 'signal' : JOB_OF_DOES[sentence.does] ?? null)
 
 /** The heavy account's theses: the sentence kinds their families cycle through, and their stocks (synthetic lists of real tickers). */
 const HEAVY_WHO = ['momentum', 'lowvol', 'value', 'quality', 'growth', 'liquid'] as const
@@ -565,7 +572,7 @@ export class FixtureSource implements ModelLabSource {
 
   /** The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens, with its job. */
   private specOf(id: string): ThesisSpec | undefined {
-    return this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === id)
+    return this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS, SIGNAL_THESIS_SPEC].find((s) => specId(s.key) === id)
   }
 
   private remaining(): number {
@@ -679,7 +686,7 @@ export class FixtureSource implements ModelLabSource {
           thesis_id: thesisId,
           thesis_title: spec.statement,
           statement: spec.statement,
-          job: JOB_OF_DOES[spec.sentence.does] ?? null,
+          job: jobOf(spec),
           // finance-backend `universe_of`: one asset is `one`, more is `list`, none has no kind.
           universe: { kind: spec.assets.length === 0 ? null : spec.assets.length === 1 ? 'one' : 'list', count: spec.assets.length },
           at: test.at,
@@ -873,9 +880,9 @@ export class FixtureSource implements ModelLabSource {
   async getEvidence(id: string): Promise<ThesisEvidence> {
     const spec = this.spec(id)
     if (this.state.thesis === 'failing') throw new ModelLabError('upstream')
-    // The latest settled test, as the platform reads it; a running one has no evidence yet.
+    // The latest settled test, as the platform reads it; a running one has no evidence yet, and a signal test never has.
     const tests = (await this.getThesis(id)).tests
-    const latest = tests.find((t) => t.status === 'completed' || t.status === 'expired')
+    const latest = tests.find((t) => !isSignalTest(t) && (t.status === 'completed' || t.status === 'expired'))
     const evidence = evidenceOf(spec, latest, latest ? this.world.results.get(latest.id) : undefined, { stale: this.state.data === 'stale' ? 2 : null, partial: this.state.data === 'partial' })
     return thesisEvidenceVariant(this.state.thesis, evidence)
   }
@@ -885,23 +892,33 @@ export class FixtureSource implements ModelLabSource {
    * through the real reader (`parseRunSettings`), as `GET /tests/{id}/draft` serves them.
    */
   async runSettings(id: string): Promise<RunSettingsOutcome> {
-    const results = await this.ungatedResults(id)
-    if (this.state.composer === 'again-refused' || id === signalTestId()) return runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })!
+    // A run of this session keeps its draft in every state; the made-up ones say theirs in their results.
     const record = [...this.world.runs.values()].find((r) => r.testId === id)
+    const results = record ? null : await this.ungatedResults(id)
+    if (this.state.composer === 'again-refused') return runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })!
+    if (id === signalTestId()) return parseRunSettings(servedSignalDraft())
+    const thesisId = record ? record.thesisId : results!.thesisId
+    // A thesis starts with its first finished run here (`finalize`); the platform writes it with the run.
+    if (thesisId === null) throw new ModelLabError('not-found')
     let draft: Draft
     if (record) {
       draft = record.draft
     } else {
-      const { sentence, assets } = (await this.getThesis(results.thesisId)).summary
-      const values = { ...defaultValues(), horizon: [...sentence.horizons], label: [sentence.does], gain: [...sentence.gains], loss: [...sentence.losses], regime: [sentence.condition], bench: [sentence.benchmark] }
-      draft = { sentence, assets, rigor: 'standard', values, families: ['Momentum', 'Volatility', 'Liquidity'], diagnostics: { scout: false, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false }
+      const summary = (await this.getThesis(thesisId)).summary
+      // Every value the run's variants took, as its report shows them; the sentence's own fields say the rest.
+      const tried = (param: string) => [...new Set(results!.variants.flatMap((v) => v.values[param] ?? []))]
+      const horizons = tried('horizon').length > 1 ? tried('horizon').map(Number) : [...summary.sentence.horizons]
+      const sentence = { ...summary.sentence, horizons }
+      const own = Object.fromEntries(PARAM_IDS.map((param) => [param, tried(param)] as const).filter(([, values]) => values.length > 0))
+      const values = { ...defaultValues(), ...own, horizon: horizons, label: [sentence.does], gain: [...sentence.gains], loss: [...sentence.losses], regime: [sentence.condition], bench: [sentence.benchmark] }
+      draft = { sentence, assets: summary.assets, rigor: 'standard', values, families: ['Momentum', 'Volatility', 'Liquidity'], diagnostics: { scout: false, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false }
     }
     // A run that carried its own model settings (B4.8): Test again must send them back unchanged.
     if (this.state.composer === 'again-hyper') draft = { ...draft, hyper: { catalogue: SETTINGS_V1.version, preset: 'prudent', values: { 'gbm.max_depth': [4] } } }
-    const body = platformBody({ ...draft, thesisId: results.thesisId, reuseTestId: null })
+    const body = platformBody({ ...draft, thesisId, reuseTestId: null })
     if (this.state.composer === 'again-search') body.search = { catalogue: SETTINGS_V1.version, budget: 40, space: { 'gbm.max_depth': { min: 4, max: 6, options: null } } }
     const job = draft.sentence.does === 'outperform' ? 'beat' : draft.sentence.does === 'rise' ? 'rise' : draft.sentence.does === 'barrier' ? 'barrier' : null
-    return parseRunSettings({ test_id: id, thesis_id: results.thesisId, job, draft: body })
+    return parseRunSettings({ test_id: id, thesis_id: thesisId, job, draft: body })
   }
 
   /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
@@ -927,7 +944,7 @@ export class FixtureSource implements ModelLabSource {
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
     const set = withPeriodCounts(this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial'), this.state.periods)
-    const runResults = withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? JOB_OF_DOES[spec.sentence.does] ?? null : null), this.state.guards)
+    const runResults = withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? jobOf(spec) : null), this.state.guards)
     return this.state.search === 'on' ? withSearchTrials(runResults) : runResults
   }
 
@@ -1241,11 +1258,11 @@ export class FixtureSource implements ModelLabSource {
     // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).
     const compared = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
     const served = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
-    const comparison = this.state.inputs === 'same' ? served : withChangedInputs(served, this.state.inputs)
+    const inputs = this.state.inputs === 'same' ? served : withChangedInputs(served, this.state.inputs)
+    const comparison = this.state.engines === 'same' ? inputs : withChangedEngines(inputs, this.state.engines)
     // The job guard, as the separate `job_fact` an older backend serves with no row for it in `facts` (FO-6).
-    const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
-    const ja = jobOf(comparison.a.thesisId)
-    const jb = jobOf(comparison.b.thesisId)
+    const ja = jobOf(this.spec(comparison.a.thesisId))
+    const jb = jobOf(this.spec(comparison.b.thesisId))
     return { ...comparison, jobFact: { fact: 'job', state: ja === null || jb === null ? 'unknown' : ja === jb ? 'same' : 'differs', a: { job: ja }, b: { job: jb } } }
   }
 

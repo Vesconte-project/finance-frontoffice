@@ -1887,16 +1887,35 @@ export const STATE_COPY = {
     primary: 'Open Lab home',
     where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
   },
-  'lab.composer.again.refused': {
+  'lab.composer.signal-test': {
     status: 'error',
     surface: 'page',
     section: 'Model Lab',
-    statusLabel: 'Can’t reuse',
-    title: 'This run can’t be repeated',
-    description: 'Its settings no longer fit today’s choices.',
+    statusLabel: 'No strategy',
+    title: 'Signal tests can’t open here',
+    description: 'The form builds a strategy, and a signal test has none.',
     primary: 'Open the thesis',
     secondary: 'New thesis',
-    where: '/lab/new?again=<test> when GET /tests/{id}/draft answers 409 draft_not_resubmittable (BE-41): never a guessed draft',
+    where: '/lab/new from a signal test, or from a thesis that has only signal tests: never a strategy form in its place',
+  },
+  // The composer starts from a run's settings; these say, above it, that it could not.
+  'lab.composer.defaults.unread': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Not copied',
+    title: 'These are the default settings',
+    description: 'The run’s own settings can’t be filled in.',
+    primary: 'Open the run',
+    where: '/lab/new from a run (Test again, Change run, Edit thesis) whose settings cannot be read or no longer fit today’s choices',
+  },
+  'lab.composer.defaults.no-run': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Not tested',
+    title: 'These are the default settings',
+    description: 'This thesis has no run to take settings from.',
+    primary: 'Open the thesis',
+    where: '/lab/new?thesis=<id> for a thesis with no run to take the settings from',
   },
   // ENG-365: Composer6 "Rules on confidence" draws the reader's own last run of the job. Inline, in the chart's place.
   'lab.composer.rules.no-run': {

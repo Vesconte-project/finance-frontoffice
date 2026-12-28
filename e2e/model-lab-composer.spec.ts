@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/source'
 import { streamed } from './fixtures/streaming'
 
@@ -1180,15 +1181,93 @@ test('Test again: a run whose settings list was not read sends its own settings 
   await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeEnabled()
 })
 
-test('Test again: a run the platform will not repeat (409) says so, with the way back', async ({ page }) => {
+for (const name of ['Test again', 'Edit thesis']) {
+  test(`${name} on the thesis page prices the run's own settings, not the defaults`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await preview(page, 'role=investor')
+    // The newest run of this thesis compared three models, three confidences and three horizons.
+    const id = await againId(page)
+    const served = await servedDraft('role=investor', id)
+    expect((served.values as Record<string, unknown[]>).conf).toEqual([50, 55, 60])
+    const bodies = quoteBodies(page)
+    await page.getByRole('link', { name, exact: true }).first().click()
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+    await expect(page.locator('[data-composer-defaults]')).toHaveCount(0)
+    await priced(page)
+    expect(bodies.length).toBeGreaterThan(0)
+    for (const body of bodies) expect({ ...body, rigor: served.rigor }).toEqual(served)
+  })
+}
+
+test('Change run on a failed run opens the composer on what that run asked for', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await preview(page, 'role=investor;run=fail')
+  const id = await againId(page)
+  await page.goto(`/lab/new?again=${id}&step=review`)
+  await priced(page)
+  // One setting changed before the run: only the failed run has it.
+  await page.locator('[data-composer-step="review"]').getByRole('radio', { name: /Quick/ }).first().click()
+  await priced(page)
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/model-lab/runs'))
+  await page.getByRole('button', { name: 'Run test', exact: true }).click()
+  const failed = (await sent).postDataJSON() as Record<string, unknown>
+  expect(failed.rigor).toBe('quick')
+  await expect(page.getByRole('link', { name: 'Change run' })).toBeVisible({ timeout: 60_000 })
+  const bodies = quoteBodies(page)
+  await page.getByRole('link', { name: 'Change run' }).click()
+  await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
+  await priced(page)
+  expect(bodies.some((body) => JSON.stringify(body) === JSON.stringify(failed))).toBe(true)
+})
+
+test('Test again: a run the platform will not repeat (409) opens on the default settings and says so', async ({ page }) => {
   await preview(page, 'role=investor')
   const id = await againId(page)
   await preview(page, 'role=investor;composer=again-refused')
-  await page.goto(`/lab/new?again=${id}`)
-  await expect(page.getByText('This run can’t be repeated')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open the thesis' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toBeVisible()
-  await expect(page.locator('[data-composer-step]')).toHaveCount(0)
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/lab/new?again=${id}`)
+    const notice = page.locator('[data-composer-defaults="unread"]')
+    await expect(notice).toContainText('These are the default settings')
+    await expect(notice.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', `/lab/runs/${id}`)
+    await expect(page.locator('[data-composer-step]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0)
+  }
+})
+
+/** A signal test and the thesis it started have no strategy: every way in says so, and no strategy form opens in its place. */
+test('a signal test and its thesis open no strategy form, and say why', async ({ page }) => {
+  await preview(page, 'role=investor')
+  const [run, thesis] = [fixtureId('test:signal-1'), fixtureId('thesis:signal')]
+  await page.goto(`/lab/theses/${thesis}`)
+  const again = await page.getByRole('link', { name: 'Test again', exact: true }).first().getAttribute('href')
+  const edit = await page.getByRole('link', { name: 'Edit thesis', exact: true }).first().getAttribute('href')
+  for (const [href, title] of [[again!, 'Test again'], [edit!, 'Edit thesis'], [`/lab/new?again=${run}`, 'Test again']]) {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(href)
+      const where = `${href} at ${width}px`
+      await expect(page.getByRole('heading', { name: title, level: 1 }), where).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Signal tests can’t open here' }), where).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Open the thesis' }), where).toHaveAttribute('href', `/lab/theses/${thesis}`)
+      await expect(page.locator('[data-composer-step], [data-composer-defaults]'), where).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), where).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+test('a thesis with no run opens on the default settings and says so; a new thesis says nothing', async ({ page }) => {
+  await preview(page, 'role=investor')
+  const id = await thesisId(page)
+  await preview(page, 'role=investor;thesis=new')
+  await page.goto(`/lab/theses/${id}`)
+  await page.getByRole('link', { name: 'Test thesis' }).first().click()
+  const notice = page.locator('[data-composer-defaults="no-run"]')
+  await expect(notice).toContainText('These are the default settings')
+  await expect(notice.getByRole('link', { name: 'Open the thesis' })).toHaveAttribute('href', `/lab/theses/${id}`)
+  await open(page, 'stocks')
+  await expect(page.locator('[data-composer-defaults]')).toHaveCount(0)
 })
 
 for (const plan of ['pro', 'free'] as const) {
