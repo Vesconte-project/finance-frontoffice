@@ -3,6 +3,7 @@ import { onScale } from './checks'
 import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutOutcome, HoldOutRefusalReason, HoldOutResults } from './contract'
 import type { ModelLabMode } from './mode'
 import { reasonText, reasonWord } from './results'
+import { isDayCountName } from './counted-days'
 import { isPeriodCountName, variantFailedWhy } from './test-periods'
 import { formatFullDay } from '../format-date'
 
@@ -85,11 +86,11 @@ export function secondJudgment(check: FamilyCheck, results: HoldOutResults | nul
   return { value: found, state: passes ? 'holds' : 'does_not_hold', text: onScale(found, check.scale), why: null }
 }
 
-/** The sealed metrics shown as served, in a fixed order first, then the rest by name. The period counts an older backend leaves among them are not metrics. */
+/** The sealed metrics shown as served, in a fixed order first, then the rest by name. The counts of periods and of days an older backend leaves among them are not metrics. */
 export function sealedMetricRows(results: HoldOutResults): readonly Readonly<{ key: string; name: string; value: number | null }>[] {
   const names: Readonly<Record<string, string>> = { totalReturn: 'Return after costs', sharpe: 'Sharpe', excessPoints: 'Points ahead', maxDrawdown: 'Worst fall' }
   const order = Object.keys(names)
-  const keys = Object.keys(results.metrics).filter((key) => !isPeriodCountName(key)).sort((a, b) => {
+  const keys = Object.keys(results.metrics).filter((key) => !isPeriodCountName(key) && !isDayCountName(key)).sort((a, b) => {
     const ia = order.indexOf(a), ib = order.indexOf(b)
     return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib) || a.localeCompare(b)
   })

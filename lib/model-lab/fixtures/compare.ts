@@ -19,8 +19,9 @@ import { hash, rng } from './random'
  * `app/model_lab_compare.py`), camelized. It plays the backend: the facts are read
  * from each variant's envelope, the config diff lists only differing settings in the
  * composer's order, and the paired difference is A − B of the daily net returns on
- * shared dates, with the same block bootstrap rule (seed 259, 512 resamples, mean
- * block length the cube root of the days, 30 to 4,096 days).
+ * shared days, joined by the day of the signal whatever each detail is dated by, with
+ * the same block bootstrap rule (seed 259, 512 resamples, mean block length the cube
+ * root of the days, 30 to 4,096 days).
  */
 
 const SEED = 259
@@ -28,7 +29,8 @@ const RESAMPLES = 512
 const MIN_DAYS = 30
 const MAX_DAYS = 4096
 
-export type FixtureSide = Readonly<{ results: TestResults; variant: Variant; detail: VariantDetail; assets: readonly string[] }>
+/** `signals` is the day of each signal, one per day of the detail. */
+export type FixtureSide = Readonly<{ results: TestResults; variant: Variant; detail: VariantDetail; signals: readonly string[] | null; assets: readonly string[] }>
 
 /** The four facts the fixtures serve; the job fact is not served by them yet. */
 type Values = Readonly<Record<Exclude<CompareFactName, 'job'>, Record<string, unknown>>>
@@ -73,11 +75,11 @@ function configDiff(a: FixtureSide, b: FixtureSide): ConfigDifference[] {
 /** The composer's own label for a parameter. */
 const labelOf = (key: string): string => paramById(key).label
 
-/** {date: daily net return} from the stored equity, as the bundle keeps it. */
-function netReturns(detail: VariantDetail): Map<string, number> | null {
+/** {day of the signal: daily net return} from the stored equity, as the bundle keeps it. */
+function netReturns({ detail, signals }: FixtureSide): Map<string, number> | null {
   const equity = detail.series?.netEquity
-  if (!equity || !detail.dates) return null
-  return new Map(detail.dates.map((day, i) => [day, equity[i] / (i ? equity[i - 1] : 1) - 1]))
+  if (!equity || !signals) return null
+  return new Map(signals.map((day, i) => [day, equity[i] / (i ? equity[i - 1] : 1) - 1]))
 }
 
 const compound = (values: readonly number[]) => 100 * (values.reduce((acc, r) => acc * (1 + r), 1) - 1)
@@ -220,8 +222,8 @@ export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean):
   const factsUnknown = facts.filter((f) => f.state === 'unknown').map((f) => f.fact)
   const unavailable: Record<string, string> = {}
   let difference: PairedDifference | null = null
-  const na = netReturns(a.detail)
-  const nb = netReturns(b.detail)
+  const na = netReturns(a)
+  const nb = netReturns(b)
   if (factsDiffer.length) unavailable.difference = 'not_comparable'
   else if (factsUnknown.length) unavailable.difference = 'comparability_not_recorded'
   else if (!na || !nb) unavailable.difference = 'daily_returns_unavailable'

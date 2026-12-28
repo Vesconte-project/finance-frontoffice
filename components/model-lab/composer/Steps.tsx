@@ -510,7 +510,7 @@ function PositionsGroupServed({ settings, ctx }: { settings: readonly Capability
 }
 
 /**
- * Composer5's six testing fields, open: the served learning window, test length, embargo,
+ * Composer5's six testing fields, open: the served learning window, test length, gap,
  * feature delay and window kind, and the sealed final year (the hold-out the platform takes, as months).
  */
 export function TestingFields(props: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {

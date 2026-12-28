@@ -5,7 +5,7 @@ import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
 import ComparePrompt from '@/components/model-lab/compare/ComparePrompt'
 import { ConfigDiff, Difference, Facts, JobGuardLine, SideBySide, type CompareSideView } from '@/components/model-lab/compare/CompareView'
-import { BAheadHero, canOverlay, CompareReturn, GapEachYear, PickTwo, SideCard, type PickerSearch } from '@/components/model-lab/results/CompareBlocks'
+import { BAheadHero, CompareReturn, GapEachYear, PickTwo, SideCard, type PickerSearch } from '@/components/model-lab/results/CompareBlocks'
 import { nextView, parseRunsView, previousView, runsQueryOf, withPickerParams } from '@/lib/model-lab/runs-view'
 import { readRunSearch, searches } from '@/lib/model-lab/run-search'
 import type { RunsQuery } from '@/lib/model-lab/read-models'
@@ -19,7 +19,7 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { buttonClass } from '@/components/ui/Button'
 import { PastDataNote, Section, Tag } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
-import { differenceView, jobGuard, jobName, pickableRuns, readRunsParam } from '@/lib/model-lab/compare'
+import { comparedYears, differenceView, jobGuard, jobName, pickableRuns, readRunsParam, sharedAxis } from '@/lib/model-lab/compare'
 import MorePicks from '@/components/model-lab/results/MorePicks'
 import { jobEntry } from '@/lib/model-lab/run-report'
 import { reasonText } from '@/lib/model-lab/results'
@@ -216,6 +216,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   // reason locks it, any other reason says why it was not worked out (differenceView).
   const diff = differenceView(c)
   const planWithholds = diff.state === 'locked'
+  // Never re-based to fit: one axis only when every fact is the same and the runs share every day.
+  const axis = c.comparable ? sharedAxis(sa.detail, sb.detail, c.difference) : null
+  const yearsCount = comparedYears(sa.detail, sb.detail, c.difference)
   const heroState = diff.state
   const heroReason = diff.reason
   // The facts' durable rows are read from Pro up (MINIMUM_PLAN `compare_difference`): on Free the backend
@@ -259,7 +262,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <BAheadHero difference={c.difference} state={heroState} reason={heroReason} />
         <Fold summary="Gap each year" from="md">
           {c.difference?.calendarYears.length ? (
-            <GapEachYear years={c.difference.calendarYears} />
+            <GapEachYear years={c.difference.calendarYears} counts={yearsCount} />
           ) : planWithholds ? (
             planLocked('Gap each year', 'compare.gap-years')
           ) : !c.difference ? (
@@ -272,16 +275,15 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           )}
         </Fold>
       </div>
-      {/* Never re-based to fit: one axis only when every fact is the same. */}
       <Fold summary="Growth of 1" from="md">
-        {c.comparable && canOverlay(sa.detail, sb.detail) ? <CompareReturn a={sa.detail} b={sb.detail} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
+        {axis ? <CompareReturn a={sa.detail} b={sb.detail} axis={axis} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
       </Fold>
     </div>
   )
   const body = tab === 'measures' ? (
     <div className="space-y-4">
       {factsWithheld ? planLocked('Comparable?') : <Facts comparison={c} />}
-      {withheld || planWithholds ? null : <Difference comparison={c} />}
+      {withheld || planWithholds ? null : <Difference comparison={c} yearsCount={yearsCount} />}
     </div>
   ) : tab === 'checks' ? (
     <BeingBuilt size="block" height={420} label="Checks side by side" headingLevel="h2">Each check’s mark for A and for B, row by row.</BeingBuilt>

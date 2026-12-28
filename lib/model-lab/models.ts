@@ -1,6 +1,7 @@
 import { CLAIM_CHECKS, ModelLabError, type GuardChecks, type HoldOutResults } from './contract'
 import { isGuardChecks } from './results'
 import { readJob, type Job } from './jobs'
+import { withHoldOutDays } from './counted-days'
 import { withTestPeriods } from './test-periods'
 
 /**
@@ -185,7 +186,7 @@ export type ModelHoldOut = Readonly<{
   status: HoldOutStatus
   opened: HoldOutAccess | null
   /** Sealed numbers, present once opened on this model. */
-  results: Pick<HoldOutResults, 'tradingDays' | 'metrics' | 'testPeriods' | 'unavailable'> | null
+  results: Pick<HoldOutResults, 'tradingDays' | 'metrics' | 'testPeriods' | 'days' | 'unavailable'> | null
   /** Only when opened on this model. */
   claims: readonly SealedClaim[] | null
 }>
@@ -213,10 +214,10 @@ function sealedResults(value: unknown): ModelHoldOut['results'] {
   if (value === null) return null
   if (!isRecord(value) || !(value.tradingDays === undefined || countOrNull(value.tradingDays)) || !isRecord(value.metrics)) fail()
   if (!Object.values(value.metrics).every(numOrNull)) fail()
-  const { testPeriods, unavailable } = withTestPeriods(value) as Pick<HoldOutResults, 'testPeriods' | 'unavailable'>
-  // ENG-1570: absent from older backends.
-  const periods = testPeriods === undefined ? {} : { testPeriods, unavailable }
-  return { tradingDays: (value.tradingDays as number | null | undefined) ?? null, metrics: value.metrics as Record<string, number | null>, ...periods }
+  const { testPeriods, days, unavailable } = withHoldOutDays(withTestPeriods(value)) as Pick<HoldOutResults, 'testPeriods' | 'days' | 'unavailable'>
+  // ENG-1570, ENG-1723: absent from older backends.
+  const parts = testPeriods === undefined && days === undefined ? {} : { ...(testPeriods === undefined ? {} : { testPeriods }), ...(days === undefined ? {} : { days }), unavailable }
+  return { tradingDays: (value.tradingDays as number | null | undefined) ?? null, metrics: value.metrics as Record<string, number | null>, ...parts }
 }
 
 export function parseModelHoldOut(value: unknown): ModelHoldOut {

@@ -3,6 +3,7 @@ import Fold from '../results/Fold'
 import MissingValue from '@/components/ui/MissingValue'
 import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, hurdleText, onScale, valueText } from '@/lib/model-lab/checks'
 import type { CheckFamily, HoldOut as HoldOutView, HoldOutOpening } from '@/lib/model-lab/contract'
+import { holdOutDays } from '@/lib/model-lab/counted-days'
 import { NO_HOLDOUT_NUMBERS, holdOutNone, holdOutPhase, noNumbersWhy, openings, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
 import { formatDayRange, formatFullDay, formatFullMoment } from '@/lib/format-date'
 import { StateMark } from './Checks'
@@ -177,6 +178,7 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
   const opened = openings(h)
   const ownOpening = h.opened?.testId === runId
   const periods = periodsView(h.results)
+  const days = h.results ? holdOutDays(h.results) : null
   const noNumbers = noNumbersWhy(h, variantId)
   // A variant without numbers can never be opened: with no opening of these dates, there is no record to show.
   const logged = (phase === 'sealed' || phase === 'opened') && (!noNumbers || opened.length > 0)
@@ -215,8 +217,8 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
                 </div>
               ))}
               <div className="space-y-0.5">
-                <dt className="text-caption text-content-muted">Days</dt>
-                <dd className="font-mono text-[13px] tabular-nums text-content-primary">{h.results.tradingDays === null ? <MissingValue variant="label" reason="Not recorded" subject="Days" /> : h.results.tradingDays.toLocaleString('en-US')}</dd>
+                <dt className="text-caption text-content-muted">Days counted</dt>
+                <dd className="font-mono text-[13px] tabular-nums text-content-primary" data-holdout-days="">{days?.counted ?? <MissingValue variant="label" reason="Not recorded" subject="Days counted" />}</dd>
               </div>
               {periods ? (
                 <div className="space-y-0.5" data-holdout-periods="">
@@ -229,6 +231,7 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
           ) : phase === 'opened' && ownOpening ? (
             <p className="text-caption text-content-muted">Sealed numbers not served.</p>
           ) : null}
+          {phase === 'opened' && ownOpening && days?.why ? <p className="max-w-md text-caption text-content-secondary" data-holdout-days-why="">{days.why}</p> : null}
           {phase === 'opened' && ownOpening && periods?.kind === 'value' ? <PeriodsLeftOut periods={periods.periods} className="max-w-md" /> : null}
           </>
         )

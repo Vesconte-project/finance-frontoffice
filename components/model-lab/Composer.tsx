@@ -24,7 +24,7 @@ import { useShareResolvedDataset } from '@/components/model-lab/composer/Resolve
 import { modelCardPrice } from '@/lib/model-lab/model-card'
 import { CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
 import type { ConfidenceRead } from '@/lib/model-lab/confidence'
-import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
+import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, holdOutNotKept, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
 import {
   ChosenUniverse,
@@ -589,6 +589,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       : { quick: null, standard: null, thorough: null }
 
   const chosenFeatures = selectedFeatures(capabilities.features.baseColumns, capabilities.features.families, families, capabilities.features.catalogue)
+  // Asked for and not kept apart, as the quote prices it: the run seals nothing, so no part of the page says it does.
+  const notKept = holdout !== null && holdOutNotKept(shownQuote)
   const rail = railValues({
     job,
     kind,
@@ -599,7 +601,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     models: (draft.values.model ?? []).map((m) => MODEL_SHORT[String(m)] ?? labelOf(settingById.get('model')?.options, String(m))),
     values: draft.values,
     rigor,
-    holdout,
+    holdout: notKept ? null : holdout,
     total: shownQuote ? amountFigure(shownQuote.total) : null,
   })
   const ctx: SettingsContext = {
@@ -873,6 +875,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     test={Number(draft.values.test?.[0] ?? 0)}
                     embargo={Number(draft.values.embargo?.[0] ?? 0)}
                     holdoutMonths={holdout}
+                    notKept={notKept}
                     expanding={String(draft.values.window?.[0] ?? '') === 'expanding'}
                   />
                   <TestingFields

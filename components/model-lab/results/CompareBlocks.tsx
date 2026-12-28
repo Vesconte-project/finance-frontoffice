@@ -3,6 +3,7 @@ import BlockFrame from '@/components/model-lab/frame/BlockFrame'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { DifferenceYear, PairedDifference, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { SharedAxis } from '@/lib/model-lab/compare'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -90,8 +91,8 @@ export function BAheadHero({ difference, state, reason }: { difference: PairedDi
   )
 }
 
-/** "Gap each year": B minus A per calendar year (the served A − B, turned), bars from a centre line. */
-export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
+/** "Gap each year": B minus A per calendar year (the served A − B, turned), bars from a centre line; `counts` is what a year counts (`comparedYears`). */
+export function GapEachYear({ years, counts = null }: { years: readonly DifferenceYear[]; counts?: string | null }) {
   const rows = years.map((y) => ({ year: y.year, gap: y.differencePoints === null ? null : -y.differencePoints || 0, why: y.unavailable?.differencePoints }))
   const judged = rows.filter((r) => r.gap !== null)
   const ahead = judged.filter((r) => (r.gap ?? 0) > 0).length
@@ -119,27 +120,25 @@ export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
           </li>
         ))}
       </ul>
+      {counts ? <p className="mt-3 text-caption text-content-secondary" data-compared-years="">{counts}</p> : null}
     </section>
   )
 }
 
-/** Both runs after costs on one axis (A ink, B accent) with A's benchmark dotted; only on the same dates. */
-export function canOverlay(a: VariantDetail | null, b: VariantDetail | null): boolean {
-  const same = !!a?.dates && !!b?.dates && a.dates.length === b.dates.length && a.dates.every((d, i) => d === b.dates![i])
-  return same && !!a?.series?.netEquity && !!b?.series?.netEquity
-}
-
-export function CompareReturn({ a, b, benchmark }: { a: VariantDetail | null; b: VariantDetail | null; benchmark: string }) {
-  if (!a || !b || !a.series?.netEquity || !b.series?.netEquity || !canOverlay(a, b)) return null
+/** Both runs after costs on one axis (A ink, B accent) with A's benchmark dotted; the axis is `sharedAxis`'s, and says when it is the day of the signal. */
+export function CompareReturn({ a, b, axis, benchmark }: { a: VariantDetail | null; b: VariantDetail | null; axis: SharedAxis; benchmark: string }) {
+  if (!a?.series?.netEquity || !b?.series?.netEquity) return null
   const items: ChartItem[] = [
     { name: 'A', series: a.series.netEquity, color: SIDE_COLOR.A, tag: 'A' },
     { name: 'B', series: b.series.netEquity, color: SIDE_COLOR.B, tag: 'B' },
-    ...(a.series.benchmarkEquity ? [{ name: benchmark, series: a.series.benchmarkEquity, color: 'var(--network-node)', dash: '2 3' }] : []),
+    // On the days of the signals the two runs' returns end on other days, and so does each one's benchmark.
+    ...(a.series.benchmarkEquity ? [{ name: axis.note ? `${benchmark} (run A)` : benchmark, series: a.series.benchmarkEquity, color: 'var(--network-node)', dash: '2 3' }] : []),
   ]
   return (
     <section aria-label="Return over time" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-overlay="" {...boardElement('compare.return-chart')}>
       <h2 className="text-card-title text-content-primary">Return over time</h2>
-      <div className="mt-2.5"><EquityChart dates={a.dates!} items={items} label={`A and B after costs, and ${benchmark}, same dates`} height={250} /></div>
+      {axis.note ? <p className="mt-1 text-caption text-content-secondary" data-axis-note="">{axis.note}</p> : null}
+      <div className="mt-2.5"><EquityChart dates={axis.dates} items={items} label={`A and B after costs, and ${benchmark}, same days`} height={250} /></div>
     </section>
   )
 }

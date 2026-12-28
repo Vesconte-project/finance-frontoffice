@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam } from '../lib/model-lab/compare'
-import { ModelLabError } from '../lib/model-lab/contract'
+import { comparedYears, differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam, sharedAxis } from '../lib/model-lab/compare'
+import { ModelLabError, type VariantDetail } from '../lib/model-lab/contract'
 import { changedEngines, enginesNote, receiptEngines } from '../lib/model-lab/engine-words'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
@@ -122,6 +122,100 @@ test('the fixtures play the route: one shape the parser accepts, comparable on o
   parseComparison(JSON.parse(JSON.stringify(within)))
   // A set needs its variant.
   await assert.rejects(source.compareRuns({ testId: resultsId('set-unproven'), variantId: null }, { testId: testId('one-2'), variantId: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+})
+
+/* ---------- one axis, and the years (ENG-1723) ---------- */
+
+/** Three signals at the turn of a year, and the days their returns end at the next close and at the open after it. */
+const SIGNALS = ['2025-12-29', '2025-12-30', '2025-12-31']
+const NEXT = ['2025-12-30', '2025-12-31', '2026-01-02']
+const AFTER = ['2025-12-31', '2026-01-02', '2026-01-05']
+
+const run = (dates: readonly string[] | null, datedBy?: VariantDetail['datedBy']) =>
+  ({ dates, series: { netEquity: [1.01, 0.95, 0.96] }, ...(datedBy ? { datedBy } : {}) }) as unknown as VariantDetail
+const OLD = run(SIGNALS, 'signal_day')
+const NEW = run(AFTER, 'return_end')
+const SAME_CLOSE = run(NEXT, 'return_end')
+
+/** The difference as served for those days of signal, joined and dated by them. */
+const apart = (patch: Record<string, unknown> = {}) => {
+  const year = { year: 2025, a_return: -4.55, b_return: -4.55, difference_points: 0, days: 3, first_date: SIGNALS[0], last_date: SIGNALS[2] }
+  return parse(payload({ difference: { ...payload().difference, shared_days: 3, dates: SIGNALS, daily: [0, 0, 0], calendar_years: [year], ...patch } })).difference!
+}
+
+test('two runs that share every day are drawn on one axis, whatever each is dated by', () => {
+  // An old run beside a new one, either way round: the day of the signal is the axis, and the page says why.
+  assert.deepEqual(sharedAxis(OLD, NEW, apart()), { dates: SIGNALS, note: 'By the day of each signal: run A did not record when its returns end.' })
+  assert.deepEqual(sharedAxis(NEW, OLD, apart()), { dates: SIGNALS, note: 'By the day of each signal: run B did not record when its returns end.' })
+  // Two new runs that trade at different moments.
+  assert.deepEqual(sharedAxis(NEW, SAME_CLOSE, apart()), { dates: SIGNALS, note: 'By the day of each signal: the returns of A and B end on different days.' })
+  // The same dates served stay the axis, as each run's own page draws them, and there is nothing to say: two new runs, two old ones, an older backend.
+  assert.deepEqual(sharedAxis(NEW, run(AFTER, 'return_end'), apart()), { dates: AFTER, note: null })
+  assert.deepEqual(sharedAxis(OLD, OLD, apart()), { dates: SIGNALS, note: null })
+  assert.deepEqual(sharedAxis(run(SIGNALS), run(SIGNALS), apart()), { dates: SIGNALS, note: null })
+})
+
+test('two runs that do not share every day keep a chart each, even when the dates they serve look alike', () => {
+  const two = { shared_days: 2, dates: SIGNALS.slice(1), daily: [0, 0], calendar_years: [] }
+  assert.equal(sharedAxis(OLD, NEW, apart({ ...two, a_only_days: 1, b_only_days: 1 })), null)
+  assert.equal(sharedAxis(OLD, NEW, apart({ a_only_days: 1 })), null)
+  assert.equal(sharedAxis(OLD, NEW, apart({ b_only_days: 1 })), null)
+  // A returns by its signals, B by their ends, a session apart: the same calendar days, and not the same rows.
+  assert.equal(sharedAxis(run(NEXT, 'signal_day'), SAME_CLOSE, apart({ ...two, a_only_days: 1, b_only_days: 1 })), null)
+  // Curves of another length than the shared days have no day to stand on.
+  assert.equal(sharedAxis(OLD, run(AFTER.slice(0, 2), 'return_end'), apart()), null)
+  assert.equal(sharedAxis(run(AFTER.slice(0, 2), 'return_end'), OLD, apart()), null)
+  // Without the difference only the same dates that mean the same are known to join.
+  assert.deepEqual(sharedAxis(OLD, run(SIGNALS), null), { dates: SIGNALS, note: null })
+  assert.equal(sharedAxis(OLD, NEW, null), null)
+  assert.equal(sharedAxis(run(NEXT, 'signal_day'), SAME_CLOSE, null), null)
+  // No days, or no curve.
+  assert.equal(sharedAxis(run(null), NEW, apart()), null)
+  assert.equal(sharedAxis(OLD, null, apart()), null)
+  assert.equal(sharedAxis({ ...OLD, series: null }, NEW, apart()), null)
+})
+
+test('the years of a comparison say what they count when a run counts its own another way', () => {
+  const says = (who: string) => `Here a year counts the returns of the signals given in it. ${who} counts the returns that end in it, so there the signals of the last one or two trading days of a year count in the next one.`
+  assert.equal(comparedYears(OLD, NEW, apart()), says('The page of run B'))
+  assert.equal(comparedYears(NEW, OLD, apart()), says('The page of run A'))
+  assert.equal(comparedYears(NEW, SAME_CLOSE, apart()), says('The page of each run'))
+  // Both pages count by the signal too, or an older backend.
+  assert.equal(comparedYears(OLD, OLD, apart()), null)
+  assert.equal(comparedYears(run(SIGNALS), run(SIGNALS), apart()), null)
+  // Years that the platform dates by the end of the returns: the sentence would be false, so it goes.
+  const byEnd = { year: 2025, a_return: 1, b_return: 1, difference_points: 0, days: 1, first_date: AFTER[0], last_date: AFTER[0] }
+  assert.equal(comparedYears(NEW, NEW, apart({ calendar_years: [byEnd] })), null)
+  assert.equal(comparedYears(NEW, NEW, apart({ calendar_years: [] })), null)
+  assert.equal(comparedYears(NEW, NEW, null), null)
+})
+
+test('the fixtures play it: an old run beside a set made by the rule of today share their days and one axis', async () => {
+  resetFixtureWorld()
+  const pair = [{ testId: testId('one-2'), variantId: null }, { testId: resultsId('set-unproven'), variantId: 'v002' }] as const
+  const seen = async (days: 'mixed' | 'new' | 'old' | 'absent') => {
+    const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, days })
+    const c = parseComparison(JSON.parse(JSON.stringify(await source.compareRuns(...pair))))
+    const single = await source.getTestResults(pair[0].testId)
+    const [a, b] = [await source.getVariantDetail(pair[0].testId, single.variants[0].id), await source.getVariantDetail(pair[1].testId, 'v002')]
+    assert.equal(c.comparable, true)
+    assert.deepEqual([c.difference!.aOnlyDays, c.difference!.bOnlyDays], [0, 0])
+    return { a, b, difference: c.difference!, axis: sharedAxis(a, b, c.difference), years: comparedYears(a, b, c.difference) }
+  }
+  const mixed = await seen('mixed')
+  assert.deepEqual([mixed.a.datedBy, mixed.b.datedBy], ['signal_day', 'return_end'])
+  // Each return of the new run ends after its signal, always later than the one before.
+  assert.ok(mixed.b.dates!.every((day, i) => day > mixed.a.dates![i] && (i === 0 || day > mixed.b.dates![i - 1])))
+  assert.deepEqual(mixed.axis, { dates: mixed.difference.dates, note: 'By the day of each signal: run A did not record when its returns end.' })
+  assert.match(mixed.years!, /The page of run B counts/)
+  const fresh = await seen('new')
+  assert.deepEqual(fresh.axis, { dates: fresh.a.dates, note: null })
+  assert.notDeepEqual(fresh.axis!.dates, fresh.difference.dates)
+  assert.match(fresh.years!, /The page of each run counts/)
+  for (const days of ['old', 'absent'] as const) {
+    const before = await seen(days)
+    assert.deepEqual([before.axis, before.years], [{ dates: before.difference.dates, note: null }, null])
+  }
 })
 
 test('the address is read strictly: two good parts, or the page says how to pick', () => {

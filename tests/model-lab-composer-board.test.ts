@@ -2,14 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError } from '../lib/model-lab/contract'
-import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { BENCH_SUB, BOARD_WORDS, CALENDAR_DAYS_PER_YEAR, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, aboutTests, gapText, holdOutNotKept, learnsText, testsText } from '../lib/model-lab/composer-board'
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { inputWords } from '../lib/model-lab/input-words'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
-import { CREDIT_UNIT } from '../lib/model-lab/fixtures/quote'
+import { CREDIT_UNIT, quoteDraft } from '../lib/model-lab/fixtures/quote'
+import { defaultValues, paramById } from '../lib/model-lab/params'
+import type { SearchDraft } from '../lib/model-lab/search'
 import { modelCardPrice, modelCardView } from '../lib/model-lab/model-card'
 import type { Quote } from '../lib/model-lab/contract'
 
@@ -140,21 +142,74 @@ test('report chips: the served result blocks the board names, with one Checks ch
   assert.ok(rest >= 0)
 })
 
-test('walk schedule: rolling windows from the served settings, newest kept, hold-out sealed', () => {
+test('walk schedule: calendar days, the gap inside the learning window, newest kept, hold-out sealed', () => {
+  const count = (historyYears: number, train: number, holdoutMonths: number | null, embargo = 5) => walkSchedule({ historyYears, train, test: 63, embargo, holdoutMonths })?.count
+  // The tests the platform makes with these settings (ENG-1723).
+  assert.equal(count(3, 504, null), 9)
+  assert.equal(count(4, 504, 12), 9)
+  assert.equal(count(3, 252, 12), 7)
+  // The gap is taken from the end of the learning window, so it moves no test.
+  assert.equal(count(3, 504, null, 0), 9)
+  assert.equal(count(3, 504, null, 60), 9)
   const plan = walkSchedule({ historyYears: 5, train: 504, test: 63, embargo: 5, holdoutMonths: 12 })
   assert.ok(plan)
-  assert.equal(plan.sealed, TRADING_DAYS_PER_YEAR)
-  assert.equal(plan.days, 4 * TRADING_DAYS_PER_YEAR)
-  assert.equal(plan.count, Math.floor((plan.days - 504 - 5 - 63) / 63) + 1)
-  const last = plan.steps[plan.steps.length - 1]
-  assert.ok(last.testTo <= plan.days)
-  for (const s of plan.steps) assert.equal(s.testTo - s.learnTo, 5 + 63)
+  assert.equal(CALENDAR_DAYS_PER_YEAR, 365)
+  assert.equal(plan.sealed, 365)
+  assert.equal(plan.days, 4 * 365)
+  assert.equal(plan.count, Math.floor((plan.days - 504) / 63))
+  assert.ok(plan.steps[plan.steps.length - 1].testTo <= plan.days)
+  // One test after the other: each starts where its learning ends, and where the test before it ended.
+  plan.steps.forEach((s, i) => {
+    assert.equal(s.testTo - s.learnTo, 63)
+    assert.equal(s.learnTo - s.learnFrom, 504)
+    if (i) assert.equal(s.learnTo, plan.steps[i - 1].testTo)
+  })
   // Too short a history makes no step at all; nonsense makes no plan.
-  assert.equal(walkSchedule({ historyYears: 1, train: 1260, test: 63, embargo: 5, holdoutMonths: null })?.count, 0)
+  assert.equal(count(1, 1260, null), 0)
   assert.equal(walkSchedule({ historyYears: 3, train: 0, test: 63, embargo: 5, holdoutMonths: null }), null)
   // At most `cap` steps drawn, the newest.
   const many = walkSchedule({ historyYears: 10, train: 252, test: 21, embargo: 0, holdoutMonths: null, cap: 24 })
   assert.ok(many && many.count > 24 && many.steps.length === 24)
+})
+
+test('how it is tested in words: calendar days for learning and tests, trading days for the gap only', () => {
+  const plan = walkSchedule({ historyYears: 3, train: 504, test: 63, embargo: 5, holdoutMonths: null })!
+  assert.equal(aboutTests(plan.count), 'About 9 tests, one after the other.')
+  assert.equal(aboutTests(1), 'About 1 test.')
+  assert.equal(learnsText(plan), 'Learns from 504 calendar days')
+  assert.equal(learnsText({ ...plan, expanding: true }), 'Learns from the first day')
+  assert.equal(testsText(plan), 'Tests on 63 calendar days')
+  assert.equal(gapText(plan.embargo), 'Gap of 5 trading days before each test')
+  assert.equal(gapText(1), 'Gap of 1 trading day before each test')
+  assert.equal(gapText(0), 'No gap before each test')
+  assert.deepEqual([BOARD_WORDS.train, BOARD_WORDS.test, BOARD_WORDS.embargo], [
+    { label: 'Learns from', hint: 'Calendar days each step learns on.' },
+    { label: 'Tests on', hint: 'Calendar days each step is tested on.' },
+    // The exact name stays beside the plain word, for a reader who looks for it.
+    { label: 'Gap (embargo)', hint: 'Last trading days before each test, not used to learn.' },
+  ])
+  // The fallback words of the same three settings: the same units.
+  for (const id of ['train', 'test']) assert.match(paramById(id)!.hint, /^Calendar days /)
+  assert.equal(paramById('embargo')!.hint, BOARD_WORDS.embargo.hint)
+})
+
+test('a hold-out asked for is not kept when the quote prices lines and none is its sealed pass', () => {
+  const line = (key?: string) => ({ ...(key ? { key } : {}), label: 'A line', amount: 1, note: null })
+  assert.equal(holdOutNotKept({ lines: [line('training'), line('checks')] }), true)
+  assert.equal(holdOutNotKept({ lines: [line('training'), line('holdout')] }), false)
+  // An older backend names no line, and before a quote nothing is known.
+  assert.equal(holdOutNotKept({ lines: [line(), line()] }), false)
+  assert.equal(holdOutNotKept({ lines: [] }), false)
+  assert.equal(holdOutNotKept(null), false)
+  // The synthetic quote keeps the platform's rule: 3 years of prices cannot learn 504 days, test 63 and keep 12 months apart; 4 can.
+  const draft: SearchDraft = {
+    sentence: DEFAULT_SENTENCE, assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V'], rigor: 'standard', values: { ...defaultValues(), train: [504], test: [63] }, families: ['Momentum'],
+    diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, holdout: { months: 12 }, reuseTestId: null, thesisId: null, registerCandidate: false,
+  }
+  const quoted = (history: number) => quoteDraft({ ...draft, values: { ...draft.values, history: [history] } }, 1000, 'ok', 'Jan 1')
+  assert.equal(holdOutNotKept(quoted(3)), true)
+  assert.ok(quoted(3).findings.some((f) => /keeps no hold-out/.test(f.detail)))
+  assert.equal(holdOutNotKept(quoted(4)), false)
 })
 
 test('walk schedule: "All history" keeps the same steps, each learning from the first day (ENG-890 U3)', () => {

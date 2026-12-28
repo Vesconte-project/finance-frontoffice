@@ -4,6 +4,7 @@ import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
 import { withRunContext } from './run-context'
+import { withDatedBy, withHoldOutDays } from './counted-days'
 import { readReasonCode, withPeriodReason, withTestPeriods } from './test-periods'
 
 
@@ -235,15 +236,15 @@ function checkHoldOut(value: unknown): void {
   if (value.status === 'opened' && !isRecord(value.opened)) fail()
 }
 
-/** The hold-out as served, its sealed numbers with their test periods read alone (ENG-1570). */
-function withSealedPeriods(value: unknown): unknown {
-  return isRecord(value) && isRecord(value.results) ? { ...value, results: withTestPeriods(value.results) } : value
+/** The hold-out as served, its sealed numbers with their test periods (ENG-1570) and their days (ENG-1723) read alone. */
+function withSealedParts(value: unknown): unknown {
+  return isRecord(value) && isRecord(value.results) ? { ...value, results: withHoldOutDays(withTestPeriods(value.results)) } : value
 }
 
 /** The `hold_out` of an opening's answer, read as on the results. */
 export function parseHoldOut(value: unknown): HoldOut {
   checkHoldOut(value)
-  return withSealedPeriods(value) as HoldOut
+  return withSealedParts(value) as HoldOut
 }
 
 /* ---------- stage counts and honest set results (finance-backend #164, #173; R5 G1, G2, D6) ---------- */
@@ -371,7 +372,7 @@ function withPeriods(value: Json): Json {
   return {
     ...value,
     variants: (value.variants as Json[]).map(withTestPeriods),
-    holdOut: withSealedPeriods(value.holdOut),
+    holdOut: withSealedParts(value.holdOut),
     ...(failed ? { failedVariants: failed.map((f) => (readReasonCode(f.failureReason) === f.failureReason ? f : { ...f, failureReason: null })) } : {}),
   }
 }
@@ -461,7 +462,7 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   checkReasons(value.unavailable)
   // The Checks tally (FV-41): absent stays absent, null keeps its reason, a misfit is unavailable; never thrown.
   const summary = readCheckSummary(value.checkSummary, isRecord(value.unavailable) ? value.unavailable.checkSummary : undefined, 'checkSummary' in value)
-  return withBlocks(withRunContext(withPhase4(withPeriodReasons(withTestPeriods({ ...value, job: readJob(value.job), checkSummary: summary }))))) as unknown as VariantDetail
+  return withBlocks(withRunContext(withPhase4(withPeriodReasons(withTestPeriods(withDatedBy({ ...value, job: readJob(value.job), checkSummary: summary })))))) as unknown as VariantDetail
 }
 
 /** Each period's `reason` in the two lists that carry it (ENG-1570). */

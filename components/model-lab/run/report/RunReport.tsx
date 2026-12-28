@@ -300,6 +300,7 @@ export default function RunReport(props: Props) {
         guards={guards}
         guardsReason={guards ? null : v.unavailable.checks ?? 'not_recorded'}
         guardsLocked={guardsBlock?.state === 'locked'}
+        datedBy={d?.datedBy}
         audit={auditInfo}
         stress={stressBars(stress)}
         benchmark={benchName}
