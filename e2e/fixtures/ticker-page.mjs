@@ -378,9 +378,10 @@ function listingsFixture(ticker) {
 }
 
 /**
- * Company events for the expanded chart's Events layer. Invented, deterministic,
- * and only for QAS: quarterly results and dividends over three years, two events
- * a day apart (they must stack), and a results date that was revised (the later
+ * Company events for the Events tab and the expanded chart's Events layer. Invented,
+ * deterministic, and only for QAS: three years of quarterly results, on the days of
+ * `earningsHistory`, with the dividends of `tickerCorporateActionsFixture` ten days
+ * after them (close enough to stack), and a results date that was revised (the later
  * revision must win). QAM and QAL report no events.
  */
 export function tickerEventsFixture(ticker) {
@@ -388,17 +389,19 @@ export function tickerEventsFixture(ticker) {
   if (ticker === 'QAS') {
     const day = (offset) => new Date(LAST_DATE - offset * DAY_MS).toISOString().slice(0, 10)
     for (let quarter = 0; quarter < 12; quarter += 1) {
-      const offset = 68 + quarter * 91
+      const offset = 62 + quarter * 91
       rows.push({
         domain: 'earningsEvents', eventId: `qas-earnings-${quarter}`, symbol: 'QAS', eventType: 'earnings',
         title: `QAS quarterly results (fixture ${12 - quarter})`, classification: 'scheduled',
         occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
         source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
       })
+    }
+    for (const { eventId, exDate, knownAt } of tickerCorporateActionsFixture(ticker).rows.slice(0, 12)) {
       rows.push({
-        domain: 'corporateActions', eventId: `qas-dividend-${quarter}`, symbol: 'QAS', eventType: 'cash_dividend',
+        domain: 'corporateActions', eventId, symbol: 'QAS', eventType: 'cash_dividend',
         title: 'QAS quarterly dividend (fixture)', classification: 'declared',
-        occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
+        occursAt: exDate, occursAtRole: 'ex_date', knownAt,
         source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
       })
     }

@@ -93,15 +93,3 @@ export function stackMarkerLevels(xs: readonly number[], gap: number): number[] 
   }
   return levels
 }
-
-/**
- * The price change on the session after an event's day: that session's close
- * against the event day's close. Simple arithmetic on reported closes (Spec
- * decision 4). `null` when the event is on the last bar or a close is missing.
- */
-export function nextSessionChange(closes: readonly number[], index: number): number | null {
-  const today = closes[index]
-  const next = closes[index + 1]
-  if (!Number.isFinite(today) || !Number.isFinite(next) || today === 0 || next === undefined) return null
-  return ((next - today) / today) * 100
-}

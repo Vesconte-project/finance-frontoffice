@@ -45,13 +45,15 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     expect(kinds.length).toBeGreaterThan(0)
     expect(new Set(kinds)).toEqual(new Set(['dividends']))
 
-    // A past event reads its next session.
+    // A past event says what was reported about it, and no move of the price.
+    const reading = page.locator('[data-timeline-reading]')
     const pastMarker = plot.locator('button:not([data-upcoming])').last()
     await pastMarker.click()
     await expect(pastMarker).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('[data-timeline-reading]')).toContainText('Dividend')
-    // The chosen event says more than its title: here at least the day's close.
-    await expect(page.locator('[data-timeline-reading] [data-timeline-facts]')).toContainText('Close that day')
+    await expect(reading).toHaveText('DividendQAS quarterly dividend (fixture)Sun, Aug 9, 2026Amount per share$0.203FrequencyQuarterly')
+    await timeline.getByRole('button', { name: /^Earnings/ }).first().click()
+    await pastMarker.click()
+    await expect(reading).toHaveText('EarningsQAS quarterly results (fixture 12)Thu, Jul 30, 2026Period2026Q3EPS reported2EPS estimate1.8')
 
     // Wide: the reading sits beside the chart, not under it.
     if (viewport.width >= 900) {

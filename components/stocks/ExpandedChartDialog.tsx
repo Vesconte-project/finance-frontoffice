@@ -14,7 +14,7 @@ import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
 import { currencyUnit, formatMoney, formatSignedMoney } from '@/lib/currency'
-import { EVENT_CATEGORY_LABEL, markerBarIndex, nextSessionChange, type EventMarker } from '@/lib/event-markers'
+import { EVENT_CATEGORY_LABEL, markerBarIndex, type EventMarker } from '@/lib/event-markers'
 import { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import {
   INTRADAY_RANGES,
@@ -42,7 +42,6 @@ import ExpandedPriceCanvas, {
 } from './ExpandedPriceCanvas'
 import styles from './ExpandedChart.module.css'
 import { formatFullDay } from '@/lib/format-date'
-import { changeTone, formatSignedInstrumentValue } from '@/lib/instruments/format'
 
 type Indicator = 'moving-averages' | 'bollinger' | 'rsi'
 
@@ -201,8 +200,6 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   )
   const selectedPosition = placedEvents.findIndex((event) => event.id === selectedEvent)
   const selected = selectedPosition >= 0 ? placedEvents[selectedPosition] : null
-  // The close-to-close change on the session after the event's day (Spec: "efeito no dia seguinte").
-  const selectedNextDay = selected ? nextSessionChange(bars.map((item) => item.close), selected.index) : null
   const closes = useMemo(() => bars.map((bar) => ({ date: bar.date, value: bar.close })), [bars])
   const measurement = measure ? measureBetween(closes, measure.first, measure.second) : null
   const formatChange = (value: number) => formatSignedMoney(value, currency)
@@ -436,11 +433,6 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
                   <p className={styles.eventMeta}>
                     <span className={styles.eventCategory} data-category={selected.category}>{EVENT_CATEGORY_LABEL[selected.category]}</span>
                     <time dateTime={selected.date}>{formatDate(selected.date)}</time>
-                    <span data-event-next-day="" data-tone={selectedNextDay === null ? undefined : changeTone(formatSignedInstrumentValue(selectedNextDay, { kind: 'percent' }), 'price')}>
-                      {selectedNextDay === null
-                        ? 'Next day: not traded yet'
-                        : `Next day ${formatSignedInstrumentValue(selectedNextDay, { kind: 'percent' })}`}
-                    </span>
                   </p>
                   <p className={styles.eventTitle}>{selected.title}</p>
                   <p className={styles.eventPending} data-event-sentence=""><BeingBuiltBadge /> A sentence on what each event said is being added.</p>
