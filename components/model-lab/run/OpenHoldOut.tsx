@@ -8,9 +8,11 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labFetch } from '@/lib/model-lab/client'
 import type { HoldOutOutcome } from '@/lib/model-lab/contract'
-import { holdOutRefusedText } from '@/lib/model-lab/holdout'
+import { holdOutRefusedText, onlyOpening } from '@/lib/model-lab/holdout'
+import { pollStop } from '@/lib/model-lab/run-poll'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
+import SessionEndedDialog from '../SessionEndedDialog'
 import RetryDialog from '../thesis/RetryDialog'
 
 type Refusal = Extract<HoldOutOutcome, { outcome: 'refused' }>
@@ -19,15 +21,15 @@ type Refusal = Extract<HoldOutOutcome, { outcome: 'refused' }>
  * "Open hold-out" (B3.1), on the kept variant only, for numbers its run already has. It asks
  * first, in a PromptPanel dialog, because they cannot be unseen; opened, the page reloads with
  * them. A refusal is an answer, not a fault: an inline warning with its closed reason, linking
- * to the log. `onlyOne`: a backend that then refuses these dates to every other run.
+ * to the log. `set`: the run has other variants, which the opening also stops (`onlyOpening`).
  */
-export default function OpenHoldOut({ testId, variantId, logId, onlyOne }: { testId: string; variantId: string; logId: string; onlyOne: boolean }) {
+export default function OpenHoldOut({ testId, variantId, logId, set }: { testId: string; variantId: string; logId: string; set: boolean }) {
   const router = useRouter()
   const id = useId()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'again' | 'signed-out' | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const openRef = useRef<HTMLButtonElement>(null)
   const refusedRef = useRef<HTMLDivElement>(null)
@@ -41,8 +43,8 @@ export default function OpenHoldOut({ testId, variantId, logId, onlyOne }: { tes
       const outcome = await labFetch<HoldOutOutcome>(`tests/${testId}/variants/${variantId}/holdout/open`, { method: 'POST', body: {} })
       if (outcome.outcome === 'refused') setRefusal(outcome)
       else router.refresh()
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      setFailed(pollStop(error) === 'signed-out' ? 'signed-out' : 'again')
     } finally {
       setBusy(false)
     }
@@ -72,7 +74,7 @@ export default function OpenHoldOut({ testId, variantId, logId, onlyOne }: { tes
             descriptionId={`${id}-description`}
             actions={
               <div className="w-full space-y-3">
-                {onlyOne ? <p className="text-body-sm text-content-primary" data-holdout-only-one="">Other runs of these stocks, rule and dates can’t open it afterwards.</p> : null}
+                <p className="text-body-sm text-content-primary" data-holdout-only-one="">{onlyOpening(set)}</p>
                 <div className="flex flex-wrap gap-2">
                 <button
                   ref={openRef}
@@ -104,7 +106,8 @@ export default function OpenHoldOut({ testId, variantId, logId, onlyOne }: { tes
           />
         </div>
       ) : null}
-      <RetryDialog open={failed} state="lab.run.holdout-failed" onClose={() => setFailed(false)} onRetry={() => void open()} returnFocusRef={buttonRef} />
+      <RetryDialog open={failed === 'again'} state="lab.run.holdout-failed" onClose={() => setFailed(null)} onRetry={() => void open()} returnFocusRef={buttonRef} />
+      <SessionEndedDialog open={failed === 'signed-out'} state="lab.run.holdout-signed-out" onClose={() => setFailed(null)} returnFocusRef={buttonRef} />
     </>
   )
 }

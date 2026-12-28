@@ -903,6 +903,9 @@ function withPhase4(value: Json): Json {
   return out
 }
 
+/** The retention took it: one word for the run, its results and its receipt, whichever of them the code names. */
+const REMOVED = { word: 'Removed', detail: 'Removed after its retention period.' } as const
+
 /*
  * Why a value is missing, in two parts (FV-19): a reason of one to three words for
  * the dashed mark, and a short detail in the reader's words for its tip. The detail
@@ -924,7 +927,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   symbol_summary_invalid: { word: MISSING_REASON.notKnown, detail: 'The per-stock summary cannot be read.' },
   undefined_no_volatility: { word: MISSING_REASON.notCalculated, detail: 'Daily returns never moved, so the ratio has no value.' },
   no_activity: { word: MISSING_REASON.notCalculated, detail: 'The strategy never held a position.' },
-  test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  test_purged: REMOVED,
   not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
   not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
   // The report page names this block but has no drawing for it yet.
@@ -959,7 +962,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   internal_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Not shown on your plan.' },
   pro_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Pro plan and above.' },
   premium_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Premium plan and above.' },
-  results_expired: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  results_expired: REMOVED,
   durable_result_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run kept no durable record.' },
   not_reported: { word: MISSING_REASON.notReported, detail: 'The engine did not report it.' },
   not_completed: { word: MISSING_REASON.notRecorded, detail: 'The run did not complete this part.' },
@@ -1164,8 +1167,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   several_benchmarks_compared: { word: MISSING_REASON.notKnown, detail: 'The run compares more than one benchmark.' },
   no_runs: { word: MISSING_REASON.notTested, detail: 'No run has been started yet.' },
   no_completed_test: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
-  test_expired: { word: 'Removed', detail: 'Removed after its retention period.' },
-  other_run_expired: { word: 'Removed', detail: 'The other run was removed after its retention period.' },
+  test_expired: REMOVED,
+  // Of a run that is still there, beside one that is not (`model_lab_compare`): only the other one was removed.
+  other_run_expired: { word: 'Not compared', detail: 'The other run was removed, so nothing is compared.' },
   changed_while_read: { word: MISSING_REASON.notLoaded, detail: 'It changed while it was being read. Reload the page.' },
   results_not_configured: { word: MISSING_REASON.notAvailableNow, detail: 'The stored results cannot be reached right now.' },
   results_temporarily_unavailable: { word: MISSING_REASON.notLoaded, detail: 'The results did not load.' },

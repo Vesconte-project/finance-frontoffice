@@ -33,6 +33,8 @@ test.beforeEach(async ({ page }) => {
 
 const block = (page: Page) => page.locator('[data-part="Hold-out"]')
 const said = (page: Page) => block(page).locator('[data-holdout-said]')
+/** Both sentences: the focus lands here when a button goes. */
+const stands = (page: Page) => block(page).locator('#holdout-said')
 const next = (page: Page) => block(page).locator('[data-holdout-next]')
 const askButton = (page: Page) => block(page).locator('[data-ask-holdout]')
 const cancelButton = (page: Page) => block(page).locator('[data-cancel-holdout]')
@@ -98,6 +100,7 @@ const STATES: readonly State[] = [
   { name: 'opened', path: SINGLE, state: 'holdoutStep=opened;engines=differ', line: 'Opened', said: GAVE, next: null, button: null },
   { name: 'opened-other', path: `${THREE}?variant=v001`, state: 'holdoutStep=opened', line: 'Opened', said: 'The hold-out of v2 gave its numbers. These months now count as seen.', next: null, button: null },
   { name: 'overtaken', path: SINGLE, state: 'holdoutStep=overtaken', line: 'Running', said: 'Running. Another run has opened these months, so it will end without numbers and you are not charged.', next: null, button: null, cancel: true },
+  { name: 'opened-elsewhere', path: SINGLE, state: 'holdoutStep=elsewhere', line: 'Opened by another run', said: '', next: 'It was already opened for these stocks, rule and dates.', button: null },
   { name: 'overtaken-ended', path: SINGLE, state: 'holdoutStep=overtaken-ended', line: 'Opened by another run', said: 'This run’s hold-out gave no numbers. Another run opened these months first. You were not charged.', next: 'It was already opened for these stocks, rule and dates.', button: null },
 ]
 
@@ -109,7 +112,8 @@ for (const width of WIDTHS) {
       await test.step(s.name, async () => {
         await open(page, s.path, `${INTERNAL};${s.state}`)
         if (width === 320) await expect(page.getByRole('button', { name: `Hold-out . ${s.line}.` }), s.name).toBeVisible()
-        await expect(said(page), s.name).toHaveText(s.said)
+        if (s.said === '') await expect(said(page), s.name).toHaveCount(0)
+        else await expect(said(page), s.name).toHaveText(s.said)
         if (s.next === null) await expect(next(page), s.name).toHaveCount(0)
         else await expect(next(page), s.name).toHaveText(s.next)
         const buttons = block(page).locator('[data-ask-holdout], [data-open-holdout]')
@@ -138,6 +142,7 @@ for (const width of WIDTHS) {
     await expect(dialog.locator('[data-holdout-ask-facts] li')).toHaveText([
       /^Months kept apart: [A-Z][a-z]{2} \d{1,2}(, \d{4})? – [A-Z][a-z]{2} \d{1,2}, \d{4}\.$/,
       'The numbers show when it ends, and these months then count as seen.',
+      'After that, your other runs of these stocks, rule and dates can’t open theirs.',
       'It uses the newest version of the program, which may not be the one your test used.',
       'If it gives no numbers, you are not charged.',
       /^The data of this test is kept until [A-Z][a-z]{2} \d{1,2}, \d{4}, 09:00 UTC\. After that it can’t be asked for again\.$/,
@@ -158,7 +163,7 @@ for (const width of WIDTHS) {
     await expect(said(page)).toHaveText(/^(Waiting to start|Running)\. You are charged 1\.3 coins only if it gives numbers\.$/)
     // The button is gone: the focus is on the sentence that says where the hold-out stands.
     await expect(dialog).toBeHidden()
-    await expect(said(page)).toBeFocused()
+    await expect(stands(page)).toBeFocused()
     await expect(askButton(page)).toHaveCount(0)
     await expect(said(page)).toHaveText('Running. You are charged 1.3 coins only if it gives numbers.', { timeout: 15_000 })
     // Followed: nobody reloads the page.
@@ -234,11 +239,37 @@ for (const width of WIDTHS) {
     expect(reads).toEqual([])
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(dialog).toBeHidden()
-    await expect(said(page)).toBeFocused()
+    await expect(stands(page)).toBeFocused()
     await expect(block(page).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on /)
     expect(reads).toHaveLength(1)
     await expect(askButton(page)).toHaveCount(0)
     await sound(page, 'refused, closed')
+
+    // A run without a hold-out of its own: the first sentence goes, and the focus is on the reason, which is what is left.
+    await page.unroute('**/holdout/open')
+    const world = await open(page, SINGLE, `${INTERNAL};holdoutStep=ask`)
+    await askButton(page).click()
+    await cookie(page, `${INTERNAL};holdoutStep=elsewhere;world=${world}`)
+    await dialog.locator('[data-holdout-ask-run]').click()
+    await expect(dialog.locator('[data-holdout-ask-said]')).toHaveText('It was already opened for these stocks, rule and dates. You were not charged.')
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(block(page).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on /)
+    await expect(said(page)).toHaveCount(0)
+    await expect(stands(page)).toBeFocused()
+    await expect(stands(page)).toHaveText('It was already opened for these stocks, rule and dates.')
+    await sound(page, 'refused without a hold-out of its own')
+    await shot(page, 'refused-elsewhere')
+
+    // The data of the test went while the dialog was open: the page read again has no hold-out, and the focus is on the state in its place.
+    const gone = await open(page, SINGLE, `${INTERNAL};holdoutStep=ask`)
+    await askButton(page).click()
+    await cookie(page, `${INTERNAL};holdoutStep=gone;world=${gone}`)
+    await dialog.locator('[data-holdout-ask-run]').click()
+    await expect(dialog.locator('[data-holdout-ask-said]')).toHaveText('The data of this test no longer exists. Run the test again. You were not charged.')
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(page.locator('#results-removed')).toBeFocused()
+    await expect(page.locator('#results-removed')).toContainText('These results were removed')
+    await sound(page, 'refused, the data gone')
   })
 
   test(`an answer that is lost after it started is found by reading again (${width} px)`, async ({ page }) => {
@@ -262,7 +293,7 @@ for (const width of WIDTHS) {
     // Nobody pressed again, and nobody reloaded: the dialog gives way to the page, which has the hold-out and its cancel.
     await expect(dialog).toBeHidden({ timeout: 15_000 })
     await expect(said(page)).toHaveText(/^(Waiting to start|Running)\. You are charged 1\.3 coins only if it gives numbers\.$/)
-    await expect(said(page)).toBeFocused()
+    await expect(stands(page)).toBeFocused()
     await expect(cancelButton(page)).toBeVisible()
     await expect(block(page).locator('[data-holdout-ask-lost]')).toHaveText('')
     expect(sent).toBe(1)
@@ -339,6 +370,42 @@ for (const width of WIDTHS) {
     await expect(ask.locator('[data-holdout-ask-run]')).toHaveCount(0)
   })
 
+  // Stored numbers open with the backend of today and with the step: the same button, the same two dialogs.
+  for (const [backend, state] of [['the step', ';holdoutStep=stored'], ['a backend of today', '']] as const) {
+    test(`stored numbers, ${backend}: what the opening stops is said first, and a session that ended is said as such (${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      const button = block(page).locator('[data-open-holdout]')
+      const confirm = page.locator('[data-holdout-confirm]')
+      await open(page, `${THREE}?variant=v002`, `${INTERNAL}${state}`)
+      await button.click()
+      await expect(confirm.locator('[data-holdout-only-one]')).toHaveText('After that, your other runs of these stocks, rule and dates can’t open theirs, nor can the other variants of this run.')
+      await sound(page, 'open')
+      await shot(page, `open-${state ? 'step' : 'today'}`, 'dialog[open] [data-prompt-panel]')
+      await page.route('**/holdout/open', (route) => route.fulfill({ status: 401, json: { error: 'unauthenticated' } }))
+      await confirm.locator('[data-holdout-confirm-open]').click()
+      const ended = page.getByRole('dialog', { name: 'Sign in again to open it' })
+      await expect(ended).toContainText('Nothing was opened this time.')
+      await expect(ended.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+      await expect(ended.locator('[data-sign-in-again]')).toBeFocused()
+      await expect(ended.locator('[data-sign-in-again]')).toHaveAttribute('href', `/sign-in?redirect_url=${encodeURIComponent(`${THREE}?variant=v002&tab=checks`)}`)
+      await sound(page, 'open, signed out')
+      await shot(page, `open-signed-out-${state ? 'step' : 'today'}`, 'dialog[open] [data-prompt-panel]')
+      await page.keyboard.press('Escape')
+      await expect(button).toBeFocused()
+      await expect(block(page)).toHaveAttribute('data-holdout', 'sealed')
+      // An answer that is lost is another matter: it may have opened, and trying again is free.
+      await page.unroute('**/holdout/open')
+      await page.route('**/holdout/open', (route) => route.abort())
+      await button.click()
+      await confirm.locator('[data-holdout-confirm-open]').click()
+      const lost = page.getByRole('dialog', { name: 'The hold-out may not have opened' })
+      await expect(lost).toContainText('Trying again costs nothing.')
+      await page.unroute('**/holdout/open')
+      await lost.getByRole('button', { name: 'Try again' }).click()
+      await expect(block(page)).toHaveAttribute('data-holdout', 'opened')
+    })
+  }
+
   test(`cancelled: nothing is charged, the page says so and it can be asked again (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await open(page, SINGLE, `${INTERNAL};holdoutStep=running`)
@@ -352,7 +419,7 @@ for (const width of WIDTHS) {
     await failed.getByRole('button', { name: 'Try again' }).click()
     await expect(said(page)).toHaveText('Cancelling. You are not charged.')
     await expect(cancelButton(page)).toHaveCount(0)
-    await expect(said(page)).toBeFocused()
+    await expect(stands(page)).toBeFocused()
     await expect(said(page)).toHaveText('Cancelled. You were not charged and saw no numbers.', { timeout: 15_000 })
     await expect(askButton(page)).toHaveText('Run it again · 1.3 coins')
     await sound(page, 'cancelled')
@@ -410,7 +477,8 @@ for (const width of WIDTHS) {
   test(`a new test leaves the hold-out out of its price, and says what it would cost later (${width} px)`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })
-    const review = async (state: string) => {
+    const lines = page.locator('[data-review-quote] [data-composer-holdout]')
+    const review = async (state: string, later: boolean) => {
       await cookie(page, state)
       await page.goto('/lab/new?step=stocks')
       await streamed(page)
@@ -437,22 +505,29 @@ for (const width of WIDTHS) {
       await steps.getByRole('button', { name: /Review/ }).click()
       const price = page.locator('[data-review-quote-toggle]')
       await expect(page.locator('[data-review-quote] [data-composer-price]')).toBeAttached({ timeout: 30_000 })
-      if (await price.isVisible()) await price.click()
+      if (await price.isVisible()) {
+        // On a phone the price is closed, and what the hold-out costs later reads without opening it.
+        await expect(price).toHaveAttribute('aria-expanded', 'false')
+        await expect(page.locator('[data-review-quote] [data-composer-price]')).toBeHidden()
+        if (later) await expect(lines).toBeVisible()
+        else await expect(page.locator('[data-review-quote]')).toBeHidden()
+        await shot(page, `composer-closed-${later ? 'later' : 'today'}`, 'div:has(> [data-review-quote-toggle])')
+        await price.click()
+      }
       await expect(page.locator('[data-review-quote] [data-composer-price]')).toBeVisible({ timeout: 30_000 })
     }
-    const lines = page.locator('[data-review-quote] [data-composer-holdout]')
-    await review('role=investor;plan=internal;holdoutStep=ask')
+    await review('role=investor;plan=internal;holdoutStep=ask', true)
     await expect(lines).toContainText(/Months kept apart: [A-Z][a-z]{2} \d{1,2}, \d{4} – [A-Z][a-z]{2} \d{1,2}, \d{4}\. They are left out of this test’s results\./)
     await expect(lines).toContainText(/Hold-out, later and only if you ask: \d+(\.\d+)? (to \d+(\.\d+)? )?coins for the variant you keep, about 20 minutes\./)
     await expect(page.locator('[data-review-quote] [data-quote-line="holdout"]')).toHaveCount(0)
     await sound(page, 'composer')
-    await shot(page, 'composer-price', '[data-review-quote] [data-composer-price]')
+    await shot(page, 'composer-price', '[data-review-quote]')
     // Pro can keep the months, and hears that their hold-out is not on the plan.
-    await review('role=investor;plan=pro;holdoutStep=ask')
+    await review('role=investor;plan=pro;holdoutStep=ask', true)
     await expect(lines).toContainText('Their hold-out is a later step. It needs the internal plan.')
-    await shot(page, 'composer-price-pro', '[data-review-quote] [data-composer-price]')
+    await shot(page, 'composer-price-pro', '[data-review-quote]')
     // Today's backend prices it inside the run, on its own line, and the page says nothing more.
-    await review('role=investor;plan=internal')
+    await review('role=investor;plan=internal', false)
     await expect(page.locator('[data-review-quote] [data-quote-line="holdout"]')).toHaveCount(1)
     await expect(lines).toHaveCount(0)
   })

@@ -969,6 +969,7 @@ export class FixtureSource implements ModelLabSource {
   private withHoldOut(results: TestResults): TestResults {
     if (this.state.holdout === 'none') return results
     const step = this.state.holdoutStep
+    if (step === 'gone' && results.status === 'completed') return this.withHoldOut(expired(results, false))
     if (results.status === 'expired' && step !== 'absent') {
       const job = this.holdOutJob(results, EXPIRED_VARIANT)
       return { ...results, holdOut: expiredHoldOut(results.id, job && servedJob(job, this.now()), fixtureId('user:viewer'), allows(this.state.plan, 'hold_out_results') ? EXPIRED_NUMBERS : null) }
@@ -988,7 +989,7 @@ export class FixtureSource implements ModelLabSource {
       this.world.holdOuts.set(results.thesisId, this.openingOf(results, served.variantId, from, to, this.state.holdout === 'seen', endedAt(job!)))
       this.world.credits = round1(this.world.credits - served.cost)
     }
-    if (step.startsWith('overtaken') && !this.world.holdOuts.has(results.thesisId)) {
+    if ((step.startsWith('overtaken') || step === 'elsewhere') && !this.world.holdOuts.has(results.thesisId)) {
       this.world.holdOuts.set(results.thesisId, { ...this.openingOf(results, keptId, from, to, false, this.now() - 600_000), testId: OTHER_RUN })
     }
     const opening = this.world.holdOuts.get(results.thesisId) ?? null

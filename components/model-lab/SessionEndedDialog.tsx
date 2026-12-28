@@ -4,14 +4,14 @@ import { useId, useRef, type RefObject } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
-import { stateCopy } from '@/lib/state-copy'
+import { stateCopy, type StateId } from '@/lib/state-copy'
 import SignInLink from './SignInLink'
 
-/** A cancel refused because the session ended: the same press can only be refused again, so it offers the way to sign in. */
-export default function SessionEndedDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
+/** A press refused because the session ended (`state` says what it did not do): the same press can only be refused again, so it offers the way to sign in. */
+export default function SessionEndedDialog({ open, state, onClose, returnFocusRef }: { open: boolean; state: StateId; onClose: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
   const id = useId()
   const linkRef = useRef<HTMLAnchorElement>(null)
-  const copy = stateCopy('lab.run.cancel-signed-out')
+  const copy = stateCopy(state)
   return (
     <Dialog open={open} onClose={onClose} labelledBy={`${id}-title`} describedBy={`${id}-description`} initialFocusRef={linkRef} returnFocusRef={returnFocusRef}>
       <PromptPanel

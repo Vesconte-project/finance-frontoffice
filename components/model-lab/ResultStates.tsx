@@ -7,7 +7,7 @@ import { outlivesResults } from '@/lib/model-lab/holdout-step'
 import { keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
 import OfferDelete from './OfferDelete'
-import HoldOut from './run/HoldOut'
+import HoldOut, { RESULTS_REMOVED_ID } from './run/HoldOut'
 import { labHref } from '@/lib/model-lab/ia'
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
@@ -21,17 +21,19 @@ export function ExpiredResults({ results, unit, holdOut }: { results: TestResult
           <HoldOut h={results.holdOut} runId={results.id} variantId={null} set={results.dimensions.length > 0} unit={unit} kept={false} canOpen={false} publicStart={null} claim={null} />
         </section>
       ) : null}
-      <StatePrompt
-        id="lab.results.expired"
-        actions={(copy) => (
-          <>
-            <Link href={labHref.newRun(results.thesisId, { again: results.id })} className={buttonClass()} data-test-again="">{copy.primary}</Link>
-            <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
-            {/* The old runs the founder most wants gone: deleted from here, back to the thesis. */}
-            <OfferDelete kind="run" id={results.id} after={labHref.thesis(results.thesisId)} models={keptVariantId(results) ? 1 : 0} />
-          </>
-        )}
-      />
+      <div id={RESULTS_REMOVED_ID} tabIndex={-1} className="grid min-w-0 focus:outline-none">
+        <StatePrompt
+          id="lab.results.expired"
+          actions={(copy) => (
+            <>
+              <Link href={labHref.newRun(results.thesisId, { again: results.id })} className={buttonClass()} data-test-again="">{copy.primary}</Link>
+              <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
+              {/* The old runs the founder most wants gone: deleted from here, back to the thesis. */}
+              <OfferDelete kind="run" id={results.id} after={labHref.thesis(results.thesisId)} models={keptVariantId(results) ? 1 : 0} />
+            </>
+          )}
+        />
+      </div>
       <section aria-labelledby="tested-settings" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 id="tested-settings" className="text-card-title text-content-primary">Settings tested</h2>
         {results.dimensions.length ? (

@@ -95,7 +95,7 @@ export default function HoldOutRunning({ testId, jobId, mark, canCancel, saidId 
         ) : null}
       </p>
       <RetryDialog open={failed === 'again'} state="lab.run.holdout-cancel-failed" onClose={() => setFailed(null)} onRetry={() => void cancel()} returnFocusRef={cancelRef} />
-      <SessionEndedDialog open={failed === 'signed-out'} onClose={() => setFailed(null)} returnFocusRef={cancelRef} />
+      <SessionEndedDialog open={failed === 'signed-out'} state="lab.run.cancel-signed-out" onClose={() => setFailed(null)} returnFocusRef={cancelRef} />
     </>
   )
 }

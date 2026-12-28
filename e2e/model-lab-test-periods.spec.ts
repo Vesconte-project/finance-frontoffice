@@ -173,6 +173,26 @@ test('the counts do not make the grid of a set wider', async ({ page }) => {
 })
 
 for (const width of [1280, 320]) {
+  test(`Compare with a run that was removed says so on its own card, and never on the other one, at ${width} px`, async ({ page }) => {
+    const [kept, gone] = [fixtureId('test:one-2'), `${fixtureId('results:set-expired')}:v001`]
+    const card = (tag: 'A' | 'B') => page.locator(`[data-compare-side="${tag}"]`)
+    await page.setViewportSize({ width, height: 900 })
+    for (const [runs, there, removed] of [[`${kept},${gone}`, 'A', 'B'], [`${gone},${kept}`, 'B', 'A']] as const) {
+      await open(page, `/lab/compare?runs=${runs}`, 'periods=left-out')
+      const [says, left] = [card(removed).locator('[data-side-periods]'), card(there).locator('[data-side-periods]')]
+      // The word that is seen, not only the name a screen reader hears.
+      await expect(says.getByText('Removed', { exact: true })).toBeVisible()
+      await expect(left.getByText('Not compared', { exact: true })).toBeVisible()
+      await expect(card(there)).not.toContainText('Removed')
+      await expect(left.getByRole('button')).toHaveAccessibleName(`${there}, test periods: Not compared. The other run was removed, so nothing is compared.`)
+      // Its points went with it: they were recorded, and are said as removed too.
+      await expect(card(removed)).not.toContainText('Not recorded')
+      await expect(page.locator('[data-periods-differ]')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      if (process.env.PLAYWRIGHT_CAPTURE === '1' && process.env.CAPTURE_DIR) await page.locator('ol[aria-label="Runs compared"]').screenshot({ path: `${process.env.CAPTURE_DIR}/compare-removed-${removed}-${width}.png` })
+    }
+  })
+
   test(`Compare counts the scored periods of both runs, and says in one sentence when they are not the same, at ${width} px`, async ({ page }) => {
     const COMPARE = `/lab/compare?runs=${fixtureId('test:one-2')},${fixtureId('results:set-1')}:v007`
     const side = (tag: 'A' | 'B') => page.locator(`[data-compare-side="${tag}"] [data-side-periods]`)

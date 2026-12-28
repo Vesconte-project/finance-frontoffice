@@ -11,7 +11,7 @@ import { HOLDOUT_PRICE, HOLDOUT_STEPS, workerFigures, type HoldOutStepFixture } 
 import { quoteDraft } from '../lib/model-lab/fixtures/quote'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
 import { specId } from '../lib/model-lab/fixtures/theses'
-import { firstFigures, noNumbersText, openedElsewhere, ownOpening, paidInRun, sealedMetricRows } from '../lib/model-lab/holdout'
+import { firstFigures, noNumbersText, onlyOpening, openedElsewhere, ownOpening, paidInRun, sealedMetricRows } from '../lib/model-lab/holdout'
 import { aboutTime, askFacts, askFailed, askPrice, askRefused, exactPrice, holdOutLine, holdOutStep, keepMeanwhile, lostRead, openedCost, outlivesResults, quoteHoldOut, servesStep, stepMark } from '../lib/model-lab/holdout-step'
 import { defaultValues } from '../lib/model-lab/params'
 import { parseHoldOut, parseTestResults } from '../lib/model-lab/results'
@@ -119,7 +119,7 @@ test('before it is asked: the months, what it costs and until when, and no line 
 
 test('a time over the limit is said with both figures, on the page and before paying', () => {
   const long = (patch: Record<string, unknown>) => ({ ...STEP, ask: { ...ASK, until: null, estimated_seconds: 9000, may_not_finish: true, ...patch } })
-  const facts = (body: unknown) => askFacts(read(body), read(body).ask!)
+  const facts = (body: unknown) => askFacts(read(body), read(body).ask!, true)
   const price = (body: unknown) => askPrice(1.3, read(body).ask!, COINS)
   const over = 'The limit is 2 hours. Past it there are no numbers and no charge.'
   assert.equal(step(long({}))!.next, `It takes about 2.5 hours. ${over}`)
@@ -302,14 +302,18 @@ test('the price is shown to its last decimal, since it is the one sent back', ()
 })
 
 test('before paying, the person reads the months, that numbers show at the end, the newest program and that none cost nothing', () => {
-  const facts = (body: unknown) => askFacts(read(body), read(body).ask!)
+  const facts = (body: unknown, set = true) => askFacts(read(body), read(body).ask!, set)
   assert.deepEqual(facts(STEP), [
     'Months kept apart: Dec 25, 2025 – Dec 24, 2026.',
     'The numbers show when it ends, and these months then count as seen.',
+    'After that, your other runs of these stocks, rule and dates can’t open theirs, nor can the other variants of this run.',
     'It uses the newest version of the program, which may not be the one your test used.',
     'If it gives no numbers, you are not charged.',
     'The data of this test is kept until Jan 3, 2027, 10:00 UTC. After that it can’t be asked for again.',
   ])
+  // The choice of run is made before paying: the sentence is the one read before stored numbers open, and a run of one variant has no other.
+  assert.equal(facts(STEP)[2], onlyOpening(true))
+  assert.equal(facts(STEP, false)[2], 'After that, your other runs of these stocks, rule and dates can’t open theirs.')
   // Another run can open the months meanwhile, or the data can go: that it can be asked again is never promised.
   assert.doesNotMatch(facts(STEP).join(' '), /can ask again/)
   assert.equal(facts({ ...STEP, ask: { ...ASK, until: null } }).at(-1), 'If it gives no numbers, you are not charged.')
@@ -326,7 +330,7 @@ test('every refusal says that nothing was charged, and only a changed price can 
     assert.match(said.text, /You were not charged\.$/, reason)
     assert.equal(said.again, reason === 'price_not_confirmed', reason)
   }
-  assert.equal(refused('holdout_running').text, 'Another hold-out of this test is running. You were not charged.')
+  assert.equal(refused('holdout_running').text, 'Another hold-out of this test is waiting or running. You were not charged.')
   assert.deepEqual(askFailed({ code: 'quota', reason: 'quota_exhausted' }), { text: 'Not enough allowance left. You were not charged.', again: false })
   assert.equal(askFailed({ code: 'quota', reason: 'storage_held_by_runs' }).text, 'Runs in progress hold the storage. You were not charged.')
   assert.equal(askFailed({ code: 'quota', reason: null }).text, 'Not enough allowance left. You were not charged.')
@@ -562,6 +566,20 @@ test('fixtures: another run opened the months while this one ran, and it ends wi
     const id = await single(source)
     const h = (await source.getTestResults(id)).holdOut
     assert.deepEqual([h.status, h.job?.status, h.job?.failure?.failureCode, h.results, openedElsewhere(h, id)], ['opened', status, why, null, true])
+  }
+})
+
+test('fixtures: a run that never asked, and another opened its months or its results went: only the reason is left to say', async () => {
+  for (const [holdoutStep, reason, next] of [['elsewhere', 'holdout_already_opened', 'It was already opened for these stocks, rule and dates.'], ['gone', 'results_expired', 'The data of this test no longer exists. Run the test again.']] as const) {
+    const { source } = fixture({ holdoutStep })
+    const id = await single(source)
+    const refused = await source.openHoldOut(id, 'v001', HOLDOUT_PRICE)
+    assert.ok(refused.outcome === 'refused' && refused.reason === reason, holdoutStep)
+    const results = await source.getTestResults(id)
+    assert.deepEqual([results.status, results.holdOut.job, results.holdOut.askUnavailable], [holdoutStep === 'gone' ? 'expired' : 'completed', null, reason])
+    const s = holdOutStep(results.holdOut, { runId: id, variantId: 'v001', set: false, unit: COINS })!
+    assert.equal(s.next, next)
+    if (holdoutStep === 'elsewhere') assert.equal(s.said, null)
   }
 })
 

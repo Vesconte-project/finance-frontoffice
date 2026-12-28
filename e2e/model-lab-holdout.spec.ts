@@ -73,8 +73,8 @@ test('kept, not opened: the reserved stretch is hatched and the kept variant may
   await h.locator('[data-open-holdout]').click()
   const dialog = page.locator('[data-holdout-confirm]')
   await expect(dialog).toContainText('Open the hold-out')
-  // This backend then refuses these dates to every other run, and the reader hears it before opening.
-  await expect(dialog.locator('[data-holdout-only-one]')).toHaveText('Other runs of these stocks, rule and dates can’t open it afterwards.')
+  // The platform then refuses these dates to every other run, and the reader hears it before opening.
+  await expect(dialog.locator('[data-holdout-only-one]')).toHaveText('After that, your other runs of these stocks, rule and dates can’t open theirs.')
   await expect(dialog.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
   await dialog.getByRole('button', { name: 'Not now' }).click()
   await expect(dialog).toBeHidden()

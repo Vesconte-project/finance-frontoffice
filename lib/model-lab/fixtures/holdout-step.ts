@@ -13,9 +13,10 @@ import { daysAgoIso } from './world'
  * `stored`: an older run, whose numbers open free. `queued`, `running`, `cancelling`: a job that stays so.
  * `failed`, `unrecorded` (no reason stored), `cancelled`: how the last one ended. `opened`: it gave its numbers.
  * `price`: the price changes between the page and the press. `overtaken`, `overtaken-ended`: another run opened the same
- * months while this one ran, and the platform then takes no numbers of it.
+ * months while this one ran, and the platform then takes no numbers of it. `elsewhere`: another run opened them, and none was
+ * asked for here. `gone`: the results of the run expired, with nothing asked.
  */
-export const HOLDOUT_STEPS = ['absent', 'ask', 'bare', 'long', 'stored', 'queued', 'running', 'cancelling', 'failed', 'unrecorded', 'cancelled', 'opened', 'price', 'overtaken', 'overtaken-ended'] as const
+export const HOLDOUT_STEPS = ['absent', 'ask', 'bare', 'long', 'stored', 'queued', 'running', 'cancelling', 'failed', 'unrecorded', 'cancelled', 'opened', 'price', 'overtaken', 'overtaken-ended', 'elsewhere', 'gone'] as const
 export type HoldOutStepFixture = (typeof HOLDOUT_STEPS)[number]
 
 /** Seconds after it was asked: a worker takes it, and it ends. A cancel takes the worker two seconds. */

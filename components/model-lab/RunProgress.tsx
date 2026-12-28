@@ -222,7 +222,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
         </div>
       ) : null}
       <RetryDialog open={cancelFailed === 'again'} state="lab.run.cancel-failed" onRetry={cancel} onClose={() => setCancelFailed(null)} returnFocusRef={cancelRef} />
-      <SessionEndedDialog open={cancelFailed === 'signed-out'} onClose={() => setCancelFailed(null)} returnFocusRef={cancelRef} />
+      <SessionEndedDialog open={cancelFailed === 'signed-out'} state="lab.run.cancel-signed-out" onClose={() => setCancelFailed(null)} returnFocusRef={cancelRef} />
     </div>
   )
 }

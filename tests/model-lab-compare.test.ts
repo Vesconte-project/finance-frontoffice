@@ -8,7 +8,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, type FixtureSt
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { testId } from '../lib/model-lab/fixtures/theses'
 import { labHref } from '../lib/model-lab/ia'
-import { reasonText } from '../lib/model-lab/results'
+import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { periodsView } from '../lib/model-lab/results-view'
 import { periodCountText, periodsDifferText } from '../lib/model-lab/test-periods'
 
@@ -120,6 +120,18 @@ test('the fixtures play the periods of both sides, and of a side that expired', 
   const gone = [pair[0], { testId: resultsId('set-expired'), variantId: 'v001' }] as const
   assert.deepEqual(await read('left-out', gone), ['other_run_expired', 'results_expired'])
   assert.deepEqual(await read('absent', gone), ['absent', 'absent'])
+})
+
+test('one side expired: "Removed" is said of the run that was, and never of the one that is still there', () => {
+  const side = (reason: string) => {
+    const c = parse(payload({ a: { ...payload().a, test_periods: null, unavailable: { test_periods: reason } } }))
+    const view = periodsView(c.a)
+    return view?.kind === 'missing' ? view.why : null
+  }
+  assert.deepEqual(side('results_expired'), { word: 'Removed', detail: 'Removed after its retention period.' })
+  assert.deepEqual(side('other_run_expired'), { word: 'Not compared', detail: 'The other run was removed, so nothing is compared.' })
+  // The run, its results and its receipt went the same way: one word, whichever of them the code names.
+  for (const code of ['test_expired', 'test_purged']) assert.deepEqual([reasonWord(code), reasonText(code)], [reasonWord('results_expired'), reasonText('results_expired')], code)
 })
 
 test('an expired side has no facts; unknown values and shapes are refused', () => {

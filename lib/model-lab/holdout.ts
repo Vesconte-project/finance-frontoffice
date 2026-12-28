@@ -46,9 +46,16 @@ export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
   holdout_results_missing: 'There are no hold-out numbers to open.',
   read_only_role: 'Your role can only read.',
   price_not_confirmed: 'The price changed.',
-  holdout_running: 'Another hold-out of this test is running.',
+  holdout_running: 'Another hold-out of this test is waiting or running.',
   run_not_repeatable: 'This test can no longer be repeated as it was. Run the test again.',
 }
+
+/**
+ * Read before a hold-out is opened, and before one is paid for: the platform takes one opening for the same stocks, rule
+ * and dates (`holdout_already_opened`), so the choice of run, and of variant in a set, is made here.
+ */
+export const onlyOpening = (set: boolean): string =>
+  `After that, your other runs of these stocks, rule and dates can’t open theirs${set ? ', nor can the other variants of this run' : ''}.`
 
 /** A refused opening in words: the refusal, why the variant has no numbers where that is the refusal, and the day of the opening that stands. */
 export function holdOutRefusedText(refusal: Extract<HoldOutOutcome, { outcome: 'refused' }>): string {

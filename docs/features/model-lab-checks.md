@@ -84,8 +84,9 @@ the rest and the chart says that they are not kept apart.
 
 The price of a run does not hold the hold-out. Under the price, two lines say which months are
 kept apart, and what their hold-out would cost later, only if it is asked for (`holdOutLater`).
-On a plan that does not open a hold-out the second line says so. An older backend still prices
-it inside the run, on a line of its own, and then the two lines are not drawn.
+On a plan that does not open a hold-out the second line says so. On a phone the price is folded
+and the two lines are not. An older backend still prices it inside the run, on a line of its own,
+and then the two lines are not drawn.
 
 ## §5 Trials and the hold-out
 
@@ -107,7 +108,7 @@ it inside the run, on a line of its own, and then the two lines are not drawn.
 - The hold-out is a step of its own (`lib/model-lab/holdout-step.ts`): the main test never
   runs it, and it runs only when the owner asks for it, on the kept variant. The button names
   the price; a dialog says the price, the time, the months, that the numbers show when it ends,
-  that it uses the newest program, that no numbers cost nothing, and until when the data of the
+  what that stops for the other runs and variants (`onlyOpening`), that it uses the newest program, that no numbers cost nothing, and until when the data of the
   test is kept. A time over the limit of a job is said beside the limit, in hours or minutes, and
   the button stays. The request carries the price the reader saw: when it is not the price any
   more, nothing starts, and the dialog shows the new one.
@@ -115,6 +116,8 @@ it inside the run, on a line of its own, and then the two lines are not drawn.
   An answer that is lost does not say whether the hold-out started. The page reads it every two
   seconds and says what it found: it started, and the page shows it; or nothing started so far.
   The dialog can be closed meanwhile, and the same sentence stays beside the button.
+  Once the button is gone the focus is on the words that say where the hold-out stands or why it
+  cannot be asked for, and on the state in their place when the results of the run are gone.
 - From then on the block says one of these, and each says what it costs and what comes next:
   waiting to start, running, being cancelled, gave no numbers (with the reason), cancelled, or
   opened. The page reads the hold-out alone every two seconds while it waits or runs, and is read
@@ -124,11 +127,14 @@ it inside the run, on a line of its own, and then the two lines are not drawn.
 - The page stops reading when the session ended (the second 401 in a row) or when the run is no
   longer this account's to read (403, 404), and says so with the way to sign in and back
   (`pollStop` in `lib/model-lab/run-poll.ts`). The progress of a run does the same. A cancel
-  refused for the same reason says that nothing was cancelled, and does not offer to try again.
-- The backend takes one opening for the same stocks, rule and dates. When another run opened them
-  while a hold-out waits or runs, the block says that it will end without numbers and without a
-  charge, and once it ended, that the other run was first (`already_opened_elsewhere`). The opening
-  then reads "Opened by another run", apart from what this run's own hold-out came to.
+  refused for the same reason says that nothing was cancelled, and does not offer to try again;
+  an opening of stored numbers says that nothing was opened.
+- The backend takes one opening for the same stocks, rule and dates. The dialog says so before it is
+  paid for, and before stored numbers open (`onlyOpening`), since the choice of run is made there.
+  When another run opened them while a hold-out waits or runs, the block says that it will end
+  without numbers and without a charge, and once it ended, that the other run was first
+  (`already_opened_elsewhere`). The opening then reads "Opened by another run", apart from what
+  this run's own hold-out came to.
 - "Seen before" is said on the page before the ask, and again in the dialog. It says that the owner
   has already seen results on some of these dates, which is true of every kind the backend counts:
   the period of another run, an opening, the evidence of a feature. The record under the

@@ -25,18 +25,19 @@ import { buttonClass } from '@/components/ui/Button'
  */
 
 
-/** One side: its run's name, model, how many of its test periods were scored (none from an older backend) and its served points ahead. */
-export function SideCard({ tag, name, model, job = null, periods, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; periods: PeriodsView | null; variant: Variant | null; benchmark: string; href: string }) {
+/** One side: its run's name, model, how many of its test periods were scored (none from an older backend) and its served points ahead. `removed`: the retention took its results. */
+export function SideCard({ tag, name, model, job = null, periods, variant, removed = false, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; periods: PeriodsView | null; variant: Variant | null; removed?: boolean; benchmark: string; href: string }) {
   const p = variant?.excessPoints ?? null
-  // The variant's served reason in its own words; "Not recorded" only when no variant was read at all.
-  const missing = variant ? { word: reasonWord(variant.unavailable.excessPoints), detail: reasonText(variant.unavailable.excessPoints, variant) } : { word: MISSING_REASON.notRecorded, detail: undefined }
+  // The variant's served reason in its own words, or that its run was removed; "Not recorded" only when no variant was read at all.
+  const why = variant ? variant.unavailable.excessPoints : removed ? 'results_expired' : null
+  const missing = why === null ? { word: MISSING_REASON.notRecorded, detail: undefined } : { word: reasonWord(why), detail: reasonText(why, variant ?? undefined) }
   return (
     <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-3 md:py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
       <SideBadge tag={tag} />
       <span className="min-w-0 flex-1">
         <Link href={href} className="block truncate text-body-md text-content-primary underline-offset-2 hover:underline">{name}</Link>
         <span className="block truncate text-caption text-content-secondary">
-          {model ?? 'Model not recorded'}
+          {model ?? (removed ? 'Model not shown' : 'Model not recorded')}
           {job ? <span data-side-job-text="">{` · Job ${job}`}</span> : null}
         </span>
         {periods ? <span className="block text-caption text-content-secondary" data-side-periods="">Test periods <PeriodCount view={periods} subject={`${tag}, test periods`} /></span> : null}

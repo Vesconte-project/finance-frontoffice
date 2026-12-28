@@ -1449,6 +1449,16 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/runs/[id], How sure block, right after Open hold-out fails to reach the platform',
   },
+  // "This time": an answer lost before it can have opened them.
+  'lab.run.holdout-signed-out': {
+    status: 'invite',
+    surface: 'dialog',
+    statusLabel: 'Signed out',
+    title: 'Sign in again to open it',
+    description: 'Nothing was opened this time.',
+    primary: 'Sign in',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out is refused because the session ended (401)',
+  },
   'lab.run.guards-fail': {
     status: 'warning',
     surface: 'inline',

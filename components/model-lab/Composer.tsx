@@ -11,7 +11,7 @@ import SentenceBuilder, { benchmarkWord, orText, type SentenceOptionTag } from '
 import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import Skeleton from '@/components/ui/Skeleton'
-import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
+import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, HoldOutLater, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import WaitOver from '@/components/model-lab/composer/WaitOver'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
@@ -51,7 +51,7 @@ import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountFigure, amountText, keepsIdempotencyKey, listedFindings, quoteStateId, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { amountFigure, amountText, holdOutLater, keepsIdempotencyKey, listedFindings, quoteStateId, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
 import { readStageCounts } from '@/lib/model-lab/results'
 import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import { formatDay } from '@/lib/format-date'
@@ -571,6 +571,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
   const shownQuote = quoteNeeded && quoteFresh && quoteState !== 'failed' ? quote : null
+  const later = shownQuote ? holdOutLater(shownQuote, viewer.plan === 'internal') : null
   useEffect(() => {
     if (!focusStatusOnQuote.current) return
     if (shownState === 'failed' || !quoteNeeded) focusStatusOnQuote.current = false
@@ -921,9 +922,13 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   </button>
                 ) : null}
                 {shownQuote ? (
-                  <div id={priceId} className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && 'max-md:hidden')} data-review-quote="">
-                    <WhatRuns quote={shownQuote} reuse={reuse !== null} />
-                    <PriceBars quote={shownQuote} canAsk={viewer.plan === 'internal'} />
+                  <div className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && !later && 'max-md:hidden')} data-review-quote="">
+                    <div id={priceId} className={cn('grid gap-6 md:contents', !priceOpen && 'max-md:hidden')}>
+                      <WhatRuns quote={shownQuote} reuse={reuse !== null} />
+                      <PriceBars quote={shownQuote} />
+                    </div>
+                    {/* Under the price on a wide screen; on a phone it reads without opening the price. */}
+                    {later ? <HoldOutLater later={later} className="-mt-4 md:col-start-2 xl:col-start-1" /> : null}
                   </div>
                 ) : null}
                 <RunContext variants={shownQuote ? shownQuote.variants : null} newThesis={initial.thesisId === null} context={initial.context ?? null} thesisTitle={initial.thesisTitle ?? null} />

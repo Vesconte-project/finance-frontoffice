@@ -25,8 +25,11 @@ import FocusKept from './FocusKept'
  * never taken away with its button. A lost answer does not say whether it started: the hold-out is
  * then followed, here and in the page after the dialog is closed, until it stands elsewhere than where
  * the page was drawn (`mark`).
+ *
+ * Focus never lands on nothing: it goes to the words that say where the hold-out stands (`saidId`), and to the state
+ * that a page with its results removed has in their place (`removedId`).
  */
-export default function AskHoldOut({ testId, ask, mark, name, facts, unit, again, saidId }: { testId: string; ask: HoldOutAsk | null; mark: string; name: string; facts: readonly string[]; unit: Unit; again: boolean; saidId: string }) {
+export default function AskHoldOut({ testId, ask, mark, name, facts, unit, again, saidId, removedId }: { testId: string; ask: HoldOutAsk | null; mark: string; name: string; facts: readonly string[]; unit: Unit; again: boolean; saidId: string; removedId: string }) {
   const router = useRouter()
   const id = useId()
   const [asking, setAsking] = useState(false)
@@ -45,7 +48,7 @@ export default function AskHoldOut({ testId, ask, mark, name, facts, unit, again
   const sent = useRef(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const notNowRef = useRef<HTMLButtonElement>(null)
-  /** The button, or once it is to go, the sentence that says where the hold-out stands. */
+  /** The button, or once it is to go, the words that say where the hold-out stands. */
   const backRef = useRef<HTMLElement | null>(null)
   /** A refusal says something the page was not drawn with: it is read again when the reader has closed the dialog. */
   const outdated = useRef(false)
@@ -73,11 +76,22 @@ export default function AskHoldOut({ testId, ask, mark, name, facts, unit, again
     return stop
   }, [lost, lostAt, testId, router])
 
+  // Closed on a refusal, the page read again can have no hold-out at all, and the words that had the focus go with it.
+  // This runs once the new page stands in its place.
+  const refusedHere = useRef(false)
+  useEffect(
+    () => () => {
+      if (refusedHere.current && document.activeElement === document.body) document.getElementById(removedId)?.focus()
+    },
+    [removedId]
+  )
+
   function close() {
     setAsking(false)
     if (found || !backRef.current?.isConnected) backRef.current = document.getElementById(saidId)
     if (!outdated.current) return
     outdated.current = false
+    refusedHere.current = true
     router.refresh()
   }
 

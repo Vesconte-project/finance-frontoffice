@@ -1,5 +1,5 @@
 import type { HoldOut, HoldOutAsk, HoldOutJob, HoldOutOutcome, ModelLabError, Quote, QuoteHoldOut, Unit } from './contract'
-import { HOLDOUT_REFUSED, NO_HOLDOUT_NUMBERS, SEEN_BEFORE, firstFigures, noNumbersWhy, openedElsewhere, ownOpening } from './holdout'
+import { HOLDOUT_REFUSED, NO_HOLDOUT_NUMBERS, SEEN_BEFORE, firstFigures, noNumbersWhy, onlyOpening, openedElsewhere, ownOpening } from './holdout'
 import type { PollStop } from './run-poll'
 import { shortVariant } from './results'
 import { REASON_NOT_RECORDED, variantFailedWhy } from './test-periods'
@@ -176,14 +176,15 @@ export function keepMeanwhile(h: HoldOut, variantId: string): string | null {
 
 /* ---------- asking ---------- */
 
-/** What the person reads before paying, under the price: one fact a line. */
-export function askFacts(h: HoldOut, ask: HoldOutAsk): readonly string[] {
+/** What the person reads before paying, under the price: one fact a line. `set`: the run has other variants, which the opening also stops. */
+export function askFacts(h: HoldOut, ask: HoldOutAsk, set: boolean): readonly string[] {
   const days = h.from && h.to ? formatDayRange(h.from, h.to) : null
   const until = ask.until ? formatFullMoment(ask.until) : null
   return [
     days ? `Months kept apart: ${days}.` : null,
     h.seenBefore ? SEEN_BEFORE.line : null,
     'The numbers show when it ends, and these months then count as seen.',
+    onlyOpening(set),
     'It uses the newest version of the program, which may not be the one your test used.',
     overLimit(ask),
     'If it gives no numbers, you are not charged.',

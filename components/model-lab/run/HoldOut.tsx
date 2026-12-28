@@ -32,8 +32,10 @@ import { PeriodCount, PeriodsLeftOut } from './TestPeriods'
  */
 
 const LOG_ID = 'holdout-log'
-/** Where the hold-out stands, in a sentence: focus lands here when the button that was pressed goes. */
+/** Where the hold-out stands and what comes next: focus lands here when the button that was pressed goes. */
 const SAID_ID = 'holdout-said'
+/** The state a page with its results removed has in the place of this block: focus lands there when it held none. */
+export const RESULTS_REMOVED_ID = 'results-removed'
 
 const HATCH = 'repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparent 1.5px 5px)'
 
@@ -222,20 +224,25 @@ export default function HoldOut({ h, runId, variantId, set, unit, kept, canOpen,
           </span>
         </h3>
         {/* A backend without the step has the numbers already: the same button opens those an older run stored. */}
-        {variantId && (step ? step.ask?.stored : !noNumbers && phase === 'sealed' && kept && canOpen) ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} onlyOne={!step} /> : null}
+        {variantId && (step ? step.ask?.stored : !noNumbers && phase === 'sealed' && kept && canOpen) ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} set={set} /> : null}
         {/* Also while nothing can be asked: its dialog says what stopped the last ask, or that no answer came. */}
         {step && variantId ? (
-          <AskHoldOut key={variantId} testId={runId} ask={step.ask?.stored ? null : step.ask} mark={stepMark(h)} name={set ? shortVariant(variantId) : 'this run'} facts={step.ask ? askFacts(h, step.ask) : []} unit={unit} again={step.again} saidId={SAID_ID} />
+          <AskHoldOut key={variantId} testId={runId} ask={step.ask?.stored ? null : step.ask} mark={stepMark(h)} name={set ? shortVariant(variantId) : 'this run'} facts={step.ask ? askFacts(h, step.ask, set) : []} unit={unit} again={step.again} saidId={SAID_ID} removedId={RESULTS_REMOVED_ID} />
         ) : null}
         {step?.job ? <HoldOutRunning testId={runId} jobId={step.job.id} mark={stepMark(h)} canCancel={step.canCancel} saidId={SAID_ID} /> : null}
         {/* Why a variant has no numbers, though its run paid for them, and what that leaves standing. */}
         {noNumbers ? <p className="basis-full text-caption text-content-secondary" data-holdout-no-numbers="">{noNumbers}</p> : null}
-        {/* Always there with the step, so that a change of it is announced. */}
-        {step ? <p id={SAID_ID} role="status" tabIndex={-1} className="basis-full text-body-sm text-content-primary empty:absolute focus:outline-none" data-holdout-said="">{step.said}</p> : null}
-        {step?.next ? (
-          <p className="-mt-1.5 basis-full text-caption text-content-secondary" data-holdout-next="">
-            {step.next}{step.elsewhere ? <> <ToVariant runId={runId} id={step.elsewhere} /></> : null}
-          </p>
+        {/* Always there with the step, so that a change of it is announced. One element for both sentences: the first can
+            go while the focus is here, and the second then says why nothing can be asked. */}
+        {step ? (
+          <div id={SAID_ID} role="status" tabIndex={-1} className={cn('basis-full space-y-0.5 empty:absolute focus:outline-none', step.said ? null : '-mt-1.5')}>
+            {step.said ? <p className="text-body-sm text-content-primary" data-holdout-said="">{step.said}</p> : null}
+            {step.next ? (
+              <p className="text-caption text-content-secondary" data-holdout-next="">
+                {step.next}{step.elsewhere ? <> <ToVariant runId={runId} id={step.elsewhere} /></> : null}
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {sibling ? (
           <p className="basis-full text-caption text-content-secondary" data-holdout-other-variant="">
