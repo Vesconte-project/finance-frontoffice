@@ -49,18 +49,19 @@ test('production today: nothing served, so the trust line and the groups are Bei
 test('stage A, the map alone: groups in family order, trust line, health and checks; links Being built', async ({ page }) => {
   await preview(page, MAP)
   await page.goto('/lab/features')
-  await expect(page.locator('[data-board-element="catalogue.count"]')).toHaveText('5 groups · 5 inputs')
+  await expect(page.locator('[data-board-element="catalogue.count"]')).toHaveText('6 groups · 6 inputs')
   const trust = page.locator('[data-board-element="catalogue.trust"]')
   await expect(trust).toContainText('Stocks per date')
   await expect(trust).toContainText('25 months')
-  await expect(trust).toContainText('close · volume')
+  await expect(trust).toContainText('Adjusted close · Rank by money traded · Share volume')
   await expect(page.locator('[data-family-row]')).toHaveText([/Momentum/, /Volatility/, /Liquidity/])
   await expect(page.locator('[data-feature-row]').first()).toHaveAttribute('data-feature-row', 'group:ret_10d')
   await expect(page.locator('[data-catalogue-table]')).toHaveAttribute('data-links', 'built')
   await expect(page.locator('[data-catalogue-table] [data-being-built][data-size="block"]')).toContainText('Link to returns')
   await expect(page.locator('[data-market-series]')).toContainText('vix')
   await expect(page.getByText('Thin sample')).toBeVisible()
-  // The price caveat opens under its column.
+  // The footer has the same names, each with the engine's caveat, which opens under its column.
+  await expect(page.locator('[aria-label="Prices read"] > li')).toContainText(['Adjusted close read for', 'Rank by money traded read for', 'Share volume read for'])
   await page.locator('[aria-label="Prices read"] summary').first().click()
   await expect(page.locator('[data-price-caveat="close"]')).toBeVisible()
 })
@@ -70,9 +71,9 @@ test('evidence served: measured beside corrected, a range per row, blind below a
   await page.goto('/lab/features?basis=total')
   await expect(page.locator('[data-catalogue-table]')).toHaveAttribute('data-links', 'served')
   for (const name of ['Measured', 'Corrected', 'Blind below']) await expect(page.getByRole('columnheader', { name })).toBeVisible()
-  await expect(page.locator('[data-feature-row] [data-link-chart]:visible')).toHaveCount(5)
-  await expect(page.locator('[data-feature-row="group:ret_10d"]')).toContainText('−0.030')
-  await expect(page.locator('[data-feature-row="group:ret_10d"]')).toContainText('−0.007')
+  await expect(page.locator('[data-feature-row] [data-link-chart]:visible')).toHaveCount(6)
+  await expect(page.locator('[data-feature-row="group:ret_10d"]')).toContainText('−0.033')
+  await expect(page.locator('[data-feature-row="group:ret_10d"]')).toContainText('−0.009')
   await expect(page.locator('[data-link-key]')).toContainText('Noise around zero')
   // The default basis (market removed) and Risk are not served by the fixture: Being built.
   await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Risk' }).click()
@@ -97,7 +98,7 @@ test('the filters narrow the table and keep the address; nothing matching shows 
   await page.goto('/lab/features?q=no_such_feature')
   await expect(page.getByText('No groups match')).toBeVisible()
   await page.getByRole('link', { name: 'Clear filters' }).click()
-  await expect(page.locator('[data-feature-row]')).toHaveCount(5)
+  await expect(page.locator('[data-feature-row]')).toHaveCount(6)
 })
 
 test('the search keeps focus and what is typed while the address follows; Clear filters empties it', async ({ page }) => {
@@ -113,7 +114,7 @@ test('the search keeps focus and what is typed while the address follows; Clear 
   await box.pressSequentially('zzz')
   await expect(page.getByText('No groups match')).toBeVisible()
   await page.getByRole('link', { name: 'Clear filters' }).click()
-  await expect(page.locator('[data-feature-row]')).toHaveCount(5)
+  await expect(page.locator('[data-feature-row]')).toHaveCount(6)
   await expect(box).toHaveValue('')
 })
 
@@ -252,8 +253,8 @@ test('on a phone the first three groups open, the rest from one line; each row k
   await page.goto('/lab/features?basis=total')
   await expect(page.locator('[data-feature-row]:visible')).toHaveCount(3)
   await expect(page.locator('[data-feature-row]:visible [data-phone-facts]').first()).toContainText('→')
-  await page.getByRole('button', { name: 'Show 2 more' }).click()
-  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(5)
+  await page.getByRole('button', { name: 'Show 3 more' }).click()
+  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(6)
 })
 
 test('page lengths stay within FV-35: 1800 px at 1440, 1700 px on a phone', async ({ page }) => {
