@@ -15,8 +15,8 @@ import {
   blockingGuards, groupLine, guardsUnreported, onlyNotRun, placeboGroup, tallyOf, PICKED_AFTER_LINE,
   type CheckSummaryRead, type StateCount, type TallyStat,
 } from '@/lib/model-lab/check-summary'
-import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
+import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit, VariantDetail } from '@/lib/model-lab/contract'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardNumbers, guardWhy } from '@/lib/model-lab/guards'
 import { NO_HOLDOUT_NUMBERS, holdOutPhase, noNumbersWhy } from '@/lib/model-lab/holdout'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { BOARD_CHECK_NAME, GLYPH_CHAR, GUARD_GLYPH, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
@@ -73,6 +73,8 @@ type Props = Readonly<{
   guards: readonly GuardCheck[] | null
   guardsReason: string | null
   guardsLocked: boolean
+  /** What the run's detail dates its returns by: what the period check can say of a day in cash. */
+  datedBy: VariantDetail['datedBy']
   audit: Readonly<{ served: LeakageAudit | null | undefined; reason: string | null; locked: boolean }>
   stress: readonly StressBar[] | null
   benchmark: string
@@ -264,6 +266,21 @@ function Rows({ lines, href, label, tight }: { lines: readonly CheckLine[]; href
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * Under a guard's row, what it counted and what it asks for, and why where that is known: for a guard that does not
+ * hold, never the bare state, and for one that holds while days are left out of the numbers (ENG-1723).
+ */
+function GuardNumbers({ g, datedBy }: { g: GuardCheck; datedBy: Props['datedBy'] }) {
+  const why = guardWhy(g, datedBy)
+  if (!why && g.state !== 'does_not_hold') return null
+  return (
+    <div className="space-y-0.5 pb-2 pl-[26px] pr-6 text-caption text-content-secondary">
+      <p className="font-mono tabular-nums" data-check-numbers="">{guardNumbers(g)}</p>
+      {why ? <p data-check-why={g.evidence}>{why}</p> : null}
+    </div>
   )
 }
 
@@ -526,6 +543,7 @@ export default function ChecksTab(p: Props) {
                   <span className="min-w-0 flex-1">{GUARD_WORDS[g.id].question}</span>
                   <span className="shrink-0 font-mono text-[13px] text-content-secondary" data-guard-state-word="">{g.state === 'not_evaluated' ? 'Not run' : GUARD_STATE_WORD[g.state]}</span>
                 </RowLink>
+                <GuardNumbers g={g} datedBy={p.datedBy} />
               </li>
             ))}
           </ul>

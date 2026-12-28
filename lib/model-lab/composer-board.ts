@@ -1,4 +1,5 @@
 import type { BenchmarkRole, CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
+import type { Quote } from './contract'
 import { inputWords } from './input-words'
 import { reasonText, reasonWord } from './results'
 import { REPORT_BLOCKS } from './run-report'
@@ -171,43 +172,65 @@ export function selectedFeatures(baseColumns: readonly string[], families: reado
 export type WalkStep = Readonly<{ learnFrom: number; learnTo: number; testTo: number }>
 
 export type WalkSchedule = Readonly<{
-  /** Trading days on the axis: the history asked for, less the sealed months when kept apart. */
+  /** Calendar days on the axis: the history asked for, less the sealed months when kept apart. */
   days: number
-  /** Trading days sealed at the end (the hold-out), 0 when none. */
+  /** Calendar days sealed at the end (the hold-out), 0 when none. */
   sealed: number
   steps: readonly WalkStep[]
   /** Every step the settings make; `steps` keeps the newest `cap` of them. */
   count: number
+  /** Calendar days each step learns on, and is tested on. */
   learn: number
   test: number
+  /** The last trading days of the learning window, not used to learn. */
   embargo: number
   /** Each step learns from the first day ("All history"), not only its last `learn` days. */
   expanding: boolean
 }>
 
-/** Trading days in a year, as the platform counts its windows (`train` 1260 = 5 years). */
-export const TRADING_DAYS_PER_YEAR = 252
+/** Calendar days in a year. History, learning window, test length and hold-out are all calendar time on the platform (`train` 365 = 1 year). */
+export const CALENDAR_DAYS_PER_YEAR = 365
 
 /**
  * Composer5 "How it is tested": the walk-forward windows the served settings describe
- * (history years, learning window, test length, embargo, hold-out months). This is the
- * schedule those settings define, drawn before the run; the run's own folds are served after
- * it (`data.folds`). `expanding` (served `window`): the same steps, each learning from the first
- * day, as finance-backend compiles it. At most `cap` steps drawn.
+ * (history years, learning window, test length, hold-out months), in calendar days, as the
+ * platform counts them. This is the schedule those settings define, drawn before the run; the
+ * run's own folds are served after it (`data.folds`). Each test starts where its learning window
+ * ends: the gap (`embargo`, in trading days) is taken from the end of that window, so it moves no
+ * test. `expanding` (served `window`): the same steps, each learning from the first day, as
+ * finance-backend compiles it. At most `cap` steps drawn.
  */
 export function walkSchedule(args: Readonly<{ historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean; cap?: number }>): WalkSchedule | null {
   const { historyYears, train, test, embargo, holdoutMonths, expanding = false, cap = 24 } = args
   if (![historyYears, train, test, embargo].every((n) => Number.isFinite(n) && n >= 0) || test <= 0 || train <= 0) return null
-  const total = Math.round(historyYears * TRADING_DAYS_PER_YEAR)
-  const sealed = holdoutMonths ? Math.round((holdoutMonths / 12) * TRADING_DAYS_PER_YEAR) : 0
+  const total = Math.round(historyYears * CALENDAR_DAYS_PER_YEAR)
+  const sealed = holdoutMonths ? Math.round((holdoutMonths / 12) * CALENDAR_DAYS_PER_YEAR) : 0
   const days = total - sealed
   const steps: WalkStep[] = []
-  for (let start = 0; start + train + embargo + test <= days; start += test) {
-    steps.push({ learnFrom: expanding ? 0 : start, learnTo: start + train, testTo: start + train + embargo + test })
+  for (let start = 0; start + train + test <= days; start += test) {
+    steps.push({ learnFrom: expanding ? 0 : start, learnTo: start + train, testTo: start + train + test })
   }
   if (steps.length === 0) return { days, sealed, steps, count: 0, learn: train, test, embargo, expanding }
   // Too many to read: keep the last `cap`, which end at the newest data.
   return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo, expanding }
+}
+
+const daysText = (n: number, kind: 'calendar' | 'trading') => `${n} ${kind} ${n === 1 ? 'day' : 'days'}`
+
+/** "About 9 tests, one after the other.": the real dates can make one more or one fewer. */
+export const aboutTests = (count: number): string => (count === 1 ? 'About 1 test.' : `About ${count} tests, one after the other.`)
+export const learnsText = (plan: Pick<WalkSchedule, 'learn' | 'expanding'>): string => (plan.expanding ? 'Learns from the first day' : `Learns from ${daysText(plan.learn, 'calendar')}`)
+export const testsText = (plan: Pick<WalkSchedule, 'test'>): string => `Tests on ${daysText(plan.test, 'calendar')}`
+/** The gap in its own unit: it is trading days, the rest of the drawing is calendar days. */
+export const gapText = (embargo: number): string => (embargo ? `Gap of ${daysText(embargo, 'trading')} before each test` : 'No gap before each test')
+
+/**
+ * Whether a quote says that the final months asked for are not kept apart. The platform prices the sealed
+ * pass on a line of its own (`holdout`) and leaves that line out when no variant keeps a hold-out (ENG-554),
+ * with the reason among its findings. A quote of an older backend names no line, so it says nothing.
+ */
+export function holdOutNotKept(quote: Pick<Quote, 'lines'> | null): boolean {
+  return !!quote && quote.lines.some((line) => line.key) && !quote.lines.some((line) => line.key === 'holdout')
 }
 
 /* ---------- the boards' words for served settings (Composer5..7) ---------- */
@@ -226,9 +249,9 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   margin: { label: 'Beats by at least', hint: 'Smaller wins count as misses.' },
   lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
   // Composer5 · Model
-  train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
-  test: { label: 'Tests on', hint: 'Unseen days per step.' },
-  embargo: { label: 'Embargo', hint: 'Days skipped after learning.' },
+  train: { label: 'Learns from', hint: 'Calendar days each step learns on.' },
+  test: { label: 'Tests on', hint: 'Calendar days each step is tested on.' },
+  embargo: { label: 'Gap (embargo)', hint: 'Last trading days before each test, not used to learn.' },
   window: { label: 'Window', hint: 'Rolling forgets old years.' },
   // Composer6 · Rules
   conf: { label: 'Buy at', hint: 'Enters when at least this sure.' },

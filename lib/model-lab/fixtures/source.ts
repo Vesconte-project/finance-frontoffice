@@ -37,6 +37,7 @@ import { describeThesis } from '../thesis-sentence'
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { parseSettings, type SettingsCatalogue } from '../settings'
 import { SETTINGS_V1 } from './settings-v1'
+import { keptPeriodDays, runDays, sealedDays, withPeriodDays, type DaysScenario } from './counted-days'
 import { variantDetailOf, type DetailFixture } from './detail'
 import { SIGNAL_THESIS_SPEC, servedSignalDraft, signalDetail, signalResults, signalSummary, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries, withoutDailySeries } from './sets'
@@ -186,6 +187,8 @@ export type FixtureState = Readonly<{
   warnings: WarningsFixture
   /** ENG-1570: the count of test periods and its reasons on results, detail, hold-out and failed runs: not served (an older backend), all scored, some left out, or null with a reason. */
   periods: PeriodsFixture
+  /** ENG-1723: which days a run's numbers count, on the opened hold-out, the period check and the detail's months: not served (an older backend), a new run, a run made before the change (with every day its rule asked for, or short of some), one that did not record them, or a single run of before beside sets of today (`mixed`). */
+  days: DaysScenario
   /** ENG-623: two runs compared had the same model inputs, one ran before the change of the input tables (`tables`), or they chose other families (`families`). */
   inputs: 'same' | 'tables' | 'families'
   /** ENG-1567: the same engines calculated two runs compared (or an older backend serves no row), other versions did, or one run recorded none. */
@@ -195,7 +198,7 @@ export type FixtureState = Readonly<{
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', inputs: 'same', engines: 'same' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -235,6 +238,7 @@ const CHOICES = {
   remove: REMOVE_FIXTURES,
   warnings: ['as-run', 'none', 'survivorship', 'several'],
   periods: ['absent', 'all', 'left-out', 'missing'],
+  days: ['absent', 'new', 'old', 'old-short', 'unrecorded', 'mixed'],
   inputs: ['same', 'tables', 'families'],
   engines: ['same', 'differ', 'not-recorded'],
 } as const
@@ -944,7 +948,7 @@ export class FixtureSource implements ModelLabSource {
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
     const set = withPeriodCounts(this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial'), this.state.periods)
-    const runResults = withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? jobOf(spec) : null), this.state.guards)
+    const runResults = withPeriodDays(withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? jobOf(spec) : null), this.state.guards), this.state.days)
     return this.state.search === 'on' ? withSearchTrials(runResults) : runResults
   }
 
@@ -965,7 +969,7 @@ export class FixtureSource implements ModelLabSource {
     const base = { applied: true, months: null, from, to, seenBefore, ...missing }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
-      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods) : null }
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedDays(sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods), runDays(this.state.days, results.variants.length)) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
     return { ...results, kept, holdOut }
   }
@@ -1215,7 +1219,7 @@ export class FixtureSource implements ModelLabSource {
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
     if (id === signalTestId()) return signalDetail(results, variant.id)
-    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail, periods: this.state.periods }), results.job ?? null, variant.netReturn)
+    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail, periods: this.state.periods, days: runDays(this.state.days, results.variants.length) }), results.job ?? null, variant.netReturn)
     if (this.state.checks === 'absent') return detail
     // Stress members come with bundle v2 (B2.4); the plan gate (`plan-gate.ts`) withholds the checks below Pro.
     const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
@@ -1245,7 +1249,7 @@ export class FixtureSource implements ModelLabSource {
       if (!ref.variantId && results.variants.length !== 1) throw new ModelLabError('invalid')
       const variant = ref.variantId ? results.variants.find((v) => v.id === ref.variantId) : results.variants[0]
       if (!variant) throw new ModelLabError('not-found')
-      return { results, variant, detail: await this.getVariantDetail(results.id, variant.id), assets: this.spec(results.thesisId).assets }
+      return { results, variant, detail: await this.getVariantDetail(results.id, variant.id), signals: variant.dates ?? results.dates, assets: this.spec(results.thesisId).assets }
     }
     const sides = await Promise.all([read(a), read(b)])
     if (sides.some((s) => !('variant' in s))) {
@@ -1526,8 +1530,16 @@ export class FixtureSource implements ModelLabSource {
     if (this.modelGone({ testId: spec.test, thesisId: spec.thesis })) throw new ModelLabError('not-found')
     const card = cardOf(modelId, spec.owner === 'viewer' ? this.proposalOf(modelId) : othersCandidates().find((c) => c.modelId === modelId) ?? null)
     if (!card) throw new ModelLabError('not-found')
-    const line = card.lines.holdOut
-    return line.value ? { ...card, lines: { ...card.lines, holdOut: { value: { ...line.value, results: sealedPeriods(line.value.results, this.state.periods) }, source: line.source, reason: null } } } : card
+    const days = runDays(this.state.days, this.world.results.get(spec.test)?.variants.length ?? 1)
+    const { guards, holdOut } = card.lines
+    return {
+      ...card,
+      lines: {
+        ...card.lines,
+        ...(guards.value ? { guards: { value: keptPeriodDays(guards.value, days), source: guards.source, reason: null } } : {}),
+        ...(holdOut.value ? { holdOut: { value: { ...holdOut.value, results: sealedDays(sealedPeriods(holdOut.value.results, this.state.periods), days) }, source: holdOut.source, reason: null } } : {}),
+      },
+    }
   }
 
   async proposeConsent(): Promise<ConsentText> {
@@ -1765,7 +1777,9 @@ function withGuards(results: TestResults, mode: FixtureState['guards']): TestRes
       ...v,
       checks: { ...v.checks, guards: v.checks.guards.map((g) => {
         const to = judged[g.id] ?? (mode === 'sample' || mode === 'not-run' ? { state: 'holds' as const, reason: null } : null)
-        return to ? { ...g, state: to.state, reason: to.reason, value: to.state === 'not_evaluated' ? null : g.value } : g
+        // A period judged in sessions that does not hold is short of some: its number says how many.
+        const short = to?.state === 'does_not_hold' && g.scale === 'sessions' && g.value !== null ? 45 : 0
+        return to ? { ...g, state: to.state, reason: to.reason, value: to.state === 'not_evaluated' ? null : g.value === null ? null : g.value - short } : g
       }) },
     } : v)),
   }

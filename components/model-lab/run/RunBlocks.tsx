@@ -21,6 +21,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import { yearsCount } from '@/lib/model-lab/counted-days'
 import { receiptEngines } from '@/lib/model-lab/engine-words'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
@@ -593,6 +594,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
     costYears: d?.calendarYears && d.calendarYears.some((y) => y.grossReturn !== null) ? (
       <Part name="Before and after costs, each year">
         <CostYears years={d.calendarYears} />
+        {yearsCount(d) ? <p className="text-caption text-content-muted" data-years-count="">{yearsCount(d)}</p> : null}
       </Part>
     ) : (
       <Part name="Before and after costs, each year" absent={why('calendarYears.grossReturn') ?? why('calendarYears') ?? 'not_recorded'} />

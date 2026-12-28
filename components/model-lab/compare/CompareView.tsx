@@ -127,8 +127,6 @@ export function Facts({ comparison }: { comparison: RunComparison }) {
 
 /* ---------- 2. lines ---------- */
 
-const sameDates = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((d, i) => d === b[i])
-
 function sideLines(side: CompareSideView): { dates: readonly string[]; items: ChartItem[] } | null {
   const d = side.detail
   if (!d?.dates || !d.series?.netEquity) return null
@@ -140,24 +138,6 @@ function sideLines(side: CompareSideView): { dates: readonly string[]; items: Ch
 function NoLine({ side }: { side: CompareSideView }) {
   const why = side.detail === null ? 'detail_unread' : side.detail.unavailable.series ?? side.detail.unavailable.netEquity
   return <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={`${side.tag}, growth of 1`} />
-}
-
-/** Both runs on one axis: only when they cover the same dates. */
-export function Overlay({ a, b }: { a: CompareSideView; b: CompareSideView }) {
-  const la = sideLines(a)
-  const lb = sideLines(b)
-  if (!la || !lb || !sameDates(la.dates, lb.dates)) return <SideBySide a={a} b={b} />
-  const items: ChartItem[] = [
-    { name: `${a.tag} · after costs`, series: la.items[0].series, color: 'var(--text)', tag: 'A' },
-    { name: `${b.tag} · after costs`, series: lb.items[0].series, color: 'var(--text-muted)', tag: 'B' },
-  ]
-  return (
-    <Section title="Growth of 1">
-      <div data-overlay="">
-        <EquityChart dates={la.dates} items={items} label="A and B after costs, growth of 1, same dates" />
-      </div>
-    </Section>
-  )
 }
 
 /** Each run with its own axis and benchmark, side by side. */
@@ -313,7 +293,8 @@ function PairedYears({ years }: { years: readonly DifferenceYear[] }) {
   )
 }
 
-export function Difference({ comparison }: { comparison: RunComparison }) {
+/** `yearsCount` is what a calendar year counts, when the runs' own pages count theirs another way (`comparedYears`). */
+export function Difference({ comparison, yearsCount = null }: { comparison: RunComparison; yearsCount?: string | null }) {
   const d = comparison.difference
   if (!d) {
     const why = comparison.unavailable.difference
@@ -344,6 +325,7 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
           <div className="space-y-3">
             <h3 className="text-label-sm font-medium text-content-primary">By calendar year</h3>
             <PairedYears years={d.calendarYears} />
+            {yearsCount ? <p className="text-caption text-content-muted" data-compared-years="">{yearsCount}</p> : null}
           </div>
         ) : null}
         {d.aOnlyDays || d.bOnlyDays ? (

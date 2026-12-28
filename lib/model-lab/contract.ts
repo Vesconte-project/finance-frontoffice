@@ -596,6 +596,8 @@ export type GuardCheck = Readonly<{
   evidence: string
   /** Why it is `not_evaluated` or `not_applicable`; null otherwise. */
   reason: string | null
+  /** The rule that judged it; a check kept with a model keeps the rule of its day. Absent from older backends. */
+  definitionVersion?: number
 }>
 export type GuardChecks = Readonly<{ version: 1; guards: readonly GuardCheck[] }>
 /** `completed` and `failed` count variant slots; the counted trials (R5 G1, #173) are absent from older backends. */
@@ -708,8 +710,17 @@ export type HoldOutOpening = Readonly<{
   configurationsSeen: number
   seenBefore: boolean
 }>
-/** The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test days meet the hold-out's dates. */
-export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
+/**
+ * Which trading days the hold-out's numbers count (finance-backend `days`, ENG-1723). `version` is the rule of the
+ * run: 2 counts the returns that end in its dates, 1 is every run before it. `sessions` is `counted` plus the two
+ * parts left out, and `countedWithoutPrediction` is part of `counted`; what was not recorded is null.
+ */
+export type HoldOutDays = Readonly<{ version: 1 | 2; sessions: number | null; counted: number | null; countedWithoutPrediction: number | null; afterLastPeriod: number | null; noPrediction: number | null }>
+/**
+ * The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test
+ * days meet the hold-out's dates; `days` says which days `tradingDays` is out of. Both absent from older backends.
+ */
+export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; days?: HoldOutDays | null; unavailable?: Readonly<Record<string, string>> }>
 /**
  * A completed variant with no hold-out numbers to open, and why (ENG-1695): the codes of a `FailedVariant`,
  * all null when the worker recorded none. A null reason says why in `unavailable.failureReason`.
@@ -1266,6 +1277,8 @@ export type VariantDetail = Readonly<{
   benchmarkSymbol: string | null
   dates: readonly string[] | null
   series: DetailSeries | null
+  /** What puts a return in a month or a year: the day it ends, or the day of its signal in a run that did not record its ends. Absent from older backends. */
+  datedBy?: 'return_end' | 'signal_day'
   monthly: readonly DetailMonth[] | null
   calendarYears: readonly DetailYear[] | null
   /** The ten deepest, deepest first; `drawdownEpisodeCount` says how many there were. */

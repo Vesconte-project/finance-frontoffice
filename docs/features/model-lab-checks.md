@@ -47,7 +47,23 @@ Marks are ink shapes: no green and no red, so nothing reads as advice.
 - **Counts never cross families:** "Guards 6 of 6 · Claim 1 of 3, 2 unclear". Never a
   total across families (`guardCount`, `familyCount`).
 - **A failed guard** is an inline PromptPanel warning (`lab.run.guard-fails`) above the
-  rows of the block whose evidence answers it; its action jumps to the row.
+  rows of the block whose evidence answers it; its action jumps to the row. On the Checks
+  tab a guard that does not hold also shows its numbers under the row: what it counted and
+  what it needs.
+- **The period check in numbers and words** (`guardNumbers`, `guardWhy`): it
+  serves every trading day inside the test periods that can have a return (`sample_size`: the
+  last one or two days of the prices have none yet), the days that the way the run was tested
+  left to use (`threshold`) and the days used (`value`). So it says two counts apart, each only
+  when it is not 0: the days left out (`sample_size` − `threshold`) and the
+  days asked for and missing (`threshold` − `value`). Only the second makes it fail. A run that
+  holds and left days out shows its numbers and its words too, on the Checks tab and on the
+  model card, with no warning, and it can be kept.
+- What the missing days lacked is said only under the `evidence` that says it, and from
+  definition 4 when no day was left out: earlier definitions send the same evidence for other
+  causes. The check counts a day without a prediction and one without a price alike, so the words
+  do not say which. That the run held cash on a day without a prediction is said only of a run
+  whose detail has `dated_by: return_end`: an older one has no row for such a day. A check stored
+  under an earlier definition keeps its numbers as they were stored.
 
 ## §4 What the composer sends
 
@@ -59,6 +75,12 @@ are fixed at quote time and kept at admission. The old "Extra checks" toggles ar
 in the draft: the look-ahead check is a guard, always on; robustness is the stress
 level; fading is a trigger; scouting is a run kind, not a check.
 
+The Model step draws how the run is tested (`walkSchedule`). Learning window and test length
+are calendar days, 365 a year, and the gap is trading days taken from the end of the learning
+window, so it moves no test. The number of tests is "about": the prices on file and the real
+dates can change it. When the quote prices no sealed pass for a hold-out that was asked for,
+the final months are drawn with the rest and the chart says that they are not kept apart.
+
 ## §5 Trials and the hold-out
 
 - Every variant computed is a trial. A claim's hurdle can rise with the number of
@@ -69,7 +91,10 @@ level; fading is a trigger; scouting is a run kind, not a check.
   hold-out" is offered on the kept variant only, to the run's owner; each opening is
   logged. Once opened, each claim is judged a second time on the sealed numbers, beside
   its public row. The sealed numbers also say how many of the hold-out's own periods
-  were scored and why the others were left out ("Hold-out periods").
+  were scored and why the others were left out ("Hold-out periods"), and which days they
+  count ("Days counted", `lib/model-lab/counted-days.ts`): how many of how many, why the rest
+  is left out, and the rule of the run. A run made under the earlier rule keeps its own words;
+  one that did not record why says so, and without the block there is only the count.
 - An opening with no sealed numbers to show is refused before anything is revealed, and
   the hold-out stays sealed.
 - A variant whose hold-out has no numbers reads "No hold-out numbers" and why, in the place

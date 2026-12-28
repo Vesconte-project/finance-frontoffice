@@ -102,7 +102,7 @@ const GUARDS: GuardChecks = {
     { id: 'traded_after_signal', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'trades', sampleSize: 412, evidence: 'signal and trade times', reason: null },
     { id: 'costs_charged', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'days', sampleSize: 1190, evidence: 'daily costs', reason: null },
     { id: 'benchmark_priced_every_day', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'days', sampleSize: 1190, evidence: 'benchmark prices', reason: null },
-    { id: 'period_used_vs_asked', family: 'guard', state: 'holds', value: 1190, threshold: 1190, comparison: 'gte', scale: 'sessions', sampleSize: 1190, evidence: 'period asked and used', reason: null },
+    { id: 'period_used_vs_asked', family: 'guard', state: 'holds', value: 1190, threshold: 1190, comparison: 'eq', scale: 'sessions', sampleSize: 1190, evidence: 'period asked and used', reason: null },
     { id: 'snapshot_by_content_hash', family: 'guard', state: 'holds', value: 1, threshold: 1, comparison: 'gte', scale: 'hashes', sampleSize: null, evidence: 'dataset hash', reason: null },
   ],
 }

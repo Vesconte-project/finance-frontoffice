@@ -8,7 +8,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { capabilityTag, type CapabilityBlock, type CapabilityJob, type CapabilityOption, type FeatureEntry } from '@/lib/model-lab/capabilities'
-import { catalogueRows, classesGloss, jobFactCell, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
+import { aboutTests, catalogueRows, classesGloss, gapText, jobFactCell, learnsText, reportChips, testsText, walkSchedule, CALENDAR_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
 import { UNSERVED_PARTS, boardElement, servedPayload } from '@/lib/model-lab/board-elements'
 import { parseStep } from '@/lib/model-lab/composer-steps'
 import type { Plan } from '@/lib/model-lab/contract'
@@ -648,14 +648,18 @@ function SelectedFeaturesServed({ rows, held }: { rows: readonly SelectedFeature
 /**
  * Composer5 "How it is tested": the walk-forward windows the settings on screen describe,
  * learn then test, step by step, with the sealed final months hatched. Drawn from the served
- * settings (history, learning window, test length, embargo, hold-out), before any run.
+ * settings (history, learning window, test length, gap, hold-out), before any run. When the quote
+ * says that the final months asked for are not kept apart (`notKept`), they are drawn as the run
+ * will use them, with the rest of the history, and the chart says so.
  */
-export function TestingChart(props: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean }) {
+type TestingChartProps = { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; notKept?: boolean; expanding?: boolean }
+
+export function TestingChart(props: TestingChartProps) {
   return <BoardSlot element="composer-model.how-tested" placeholder={{ kind: 'block', height: 90, label: 'How it is tested', text: 'Each learn-then-test step of this run, with the sealed months.' }}>{() => <TestingChartServed {...props} />}</BoardSlot>
 }
 
-function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths, expanding = false }: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean }) {
-  const plan = walkSchedule({ historyYears, train, test, embargo, holdoutMonths, expanding })
+function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths, notKept = false, expanding = false }: TestingChartProps) {
+  const plan = walkSchedule({ historyYears, train, test, embargo, holdoutMonths: notKept ? null : holdoutMonths, expanding })
   const rowH = 8
   const total = plan ? plan.days + plan.sealed : 1
   // Drawn in percent of the width (the SVG stretches; labels are HTML, so text stays 12 px at every width).
@@ -668,7 +672,7 @@ function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths,
       <SubHead aside={`${years} ${years === 1 ? 'year' : 'years'} of prices`}>How it is tested</SubHead>
       {plan && rows.length > 0 ? (
         <>
-          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={`${plan.count} steps: learns ${plan.expanding ? 'from the first day' : `${plan.learn} trading days`}, tests ${plan.test}, embargo ${plan.embargo}${plan.sealed ? `, final ${holdoutMonths} months sealed` : ''}`}>
+          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={[aboutTests(plan.count), `${learnsText(plan)}.`, `${testsText(plan)}.`, ...(plan.sealed ? [`The final ${holdoutMonths} months are sealed.`] : [])].join(' ')}>
             {rows.map((s, i) => (
               <g key={i}>
                 <rect x={x(s.learnFrom)} y={i * rowH} width={Math.max(0.1, x(s.learnTo) - x(s.learnFrom))} height={rowH - 3} fill="var(--line-strong)" />
@@ -681,17 +685,19 @@ function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths,
           </svg>
           <div aria-hidden="true" className="relative h-4 font-mono text-caption text-content-muted">
             {Array.from({ length: years + 1 }, (_, i) => (
-              <span key={i} className="absolute top-0 -translate-x-1/2 first:translate-x-0 last:-translate-x-full" style={{ left: `${x(i * TRADING_DAYS_PER_YEAR)}%` }}>
+              <span key={i} className="absolute top-0 -translate-x-1/2 first:translate-x-0 last:-translate-x-full" style={{ left: `${x(i * CALENDAR_DAYS_PER_YEAR)}%` }}>
                 {i === 0 ? `−${years}y` : i === years ? 'now' : `−${years - i}y`}
               </span>
             ))}
           </div>
           <p className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-content-muted">
-            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--line-strong)]" />{plan.expanding ? 'Learns from the first day' : `Learns ${plan.learn} trading days`}</span>
-            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--accent)]" />Tests {plan.test}, unseen</span>
-            <span>{plan.count} steps · embargo of {plan.embargo} trading days</span>
+            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--line-strong)]" />{learnsText(plan)}</span>
+            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--accent)]" />{testsText(plan)}</span>
+            <span data-how-tested="count">{aboutTests(plan.count)}</span>
+            <span>{gapText(plan.embargo)}</span>
             {plan.sealed > 0 ? <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-3 w-3 border border-dashed border-[var(--line-strong)]" />Sealed final {holdoutMonths} months</span> : null}
           </p>
+          {notKept && holdoutMonths ? <p className="text-caption text-content-secondary" data-how-tested="not-kept">{`The final ${holdoutMonths} months are not kept apart: the history is too short.`}</p> : null}
         </>
       ) : (
         <p className="rounded-md border border-dashed border-[var(--line-strong)] px-4 py-6 text-sm text-content-primary" data-how-tested="too-short">

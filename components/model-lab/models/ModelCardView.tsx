@@ -5,7 +5,8 @@ import { StateMark } from '@/components/model-lab/run/Checks'
 import { PeriodCount } from '@/components/model-lab/run/TestPeriods'
 import { formatFullDay, formatFullMoment } from '@/lib/format-date'
 import type { GuardCheck } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardThreshold, guardValue, notApplicableLine } from '@/lib/model-lab/guards'
+import { holdOutDays } from '@/lib/model-lab/counted-days'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardNumbers, guardWhy, notApplicableLine } from '@/lib/model-lab/guards'
 import { CHECK_WORDS } from '@/lib/model-lab/check-policy'
 import { labHref } from '@/lib/model-lab/ia'
 import { periodsView } from '@/lib/model-lab/results-view'
@@ -34,7 +35,7 @@ export function NullLine({ line, subject }: { line: Extract<CardLine<unknown>, {
 
 function Block({ title, source, children, id }: { title: string; source?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="scroll-mt-24 rounded-md border border-[var(--line)] bg-[var(--surface)]">
+    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="min-w-0 scroll-mt-24 rounded-md border border-[var(--line)] bg-[var(--surface)]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] px-4 py-3">
         <h2 id={id ? `${id}-title` : undefined} className="text-card-title text-content-primary">{title}</h2>
         {source ? <p className="max-w-full truncate font-mono text-xs text-content-muted" title={source}>{source}</p> : null}
@@ -103,12 +104,13 @@ function CostTrack({ o }: { o: OutOfSample }) {
 }
 
 function GuardRow({ g }: { g: GuardCheck }) {
-  const value = guardValue(g)
+  const why = guardWhy(g)
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       {g.state === 'not_evaluated' ? <MissingValue reason={GUARD_STATE_WORD.not_evaluated} subject={GUARD_WORDS[g.id].question} detail={g.reason} /> : g.state === 'not_applicable' ? <StateMark state="not_applicable" /> : <CheckMark state={g.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
       <span className="text-[14px] text-content-primary">{GUARD_WORDS[g.id].question}</span>
-      <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto" data-guard-state={g.state}>{g.state === 'not_applicable' ? notApplicableLine(g) : value ? `${value} · ${guardThreshold(g)}` : guardThreshold(g)}</span>
+      <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto" data-guard-state={g.state}>{g.state === 'not_applicable' ? notApplicableLine(g) : guardNumbers(g)}</span>
+      {why ? <span className="col-start-2 text-caption text-content-secondary sm:col-end-[-1]" data-check-why={g.evidence}>{why}</span> : null}
     </li>
   )
 }
@@ -133,6 +135,7 @@ export function ClaimRow({ c }: { c: SealedClaim }) {
 export function HoldOutLog({ h }: { h: ModelHoldOut }) {
   const o = h.opened
   const periods = periodsView(h.results)
+  const days = h.results ? holdOutDays(h.results) : null
   return (
     <Facts
       items={[
@@ -141,7 +144,12 @@ export function HoldOutLog({ h }: { h: ModelHoldOut }) {
         ['Opened', o?.openedAt ? formatFullMoment(o.openedAt) ?? o.openedAt : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Opened" />],
         ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Settings seen first" />],
         ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Seen before" />],
-        ['Sealed days', h.results?.tradingDays != null ? n(h.results.tradingDays) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : 'Sealed'} subject="Sealed days" />],
+        ['Days counted', days?.counted ? (
+          <span key="days" className="block space-y-1" data-holdout-days="">
+            <span className="block">{days.counted}</span>
+            {days.why ? <span className="block font-sans text-caption text-content-secondary" data-holdout-days-why="">{days.why}</span> : null}
+          </span>
+        ) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : 'Sealed'} subject="Days counted" />],
         ...(periods ? [['Hold-out periods', <PeriodCount key="periods" view={periods} subject="Hold-out periods" />] as const] : []),
       ]}
     />

@@ -1,4 +1,4 @@
-import type { GuardCheck, GuardId, GuardState, KeepRefusalReason } from './contract'
+import type { GuardCheck, GuardId, GuardState, KeepRefusalReason, VariantDetail } from './contract'
 
 /*
  * Guard checks v1 in the reader's words (docs/features/model-lab-checks.md).
@@ -40,18 +40,58 @@ const n = (x: number) => x.toLocaleString('en-US')
 /** "0 of 252 days unpriced", "1 hash"; null when not evaluated. */
 export function guardValue(g: GuardCheck): string | null {
   if (g.value === null) return null
-  // Period guard v2: sessions of the period asked that the run covered.
+  // Period guard v2: sessions of the period that the run covered.
   if (g.scale === 'sessions' && g.sampleSize !== null) return `${n(g.value)} of ${n(g.sampleSize)} sessions covered`
   const w = GUARD_WORDS[g.id]
   if (g.sampleSize !== null && w.of) return `${n(g.value)} of ${n(g.sampleSize)} ${w.of} ${w.tail}`
   return `${n(g.value)} ${g.value === 1 ? w.one : w.many}`
 }
 
-/** "needs 0", "needs 1 or more" */
+/** The first definition of the period check that says what its missing days lacked (ENG-1723); an earlier one sends the same evidence for other causes too. */
+const PERIOD_IN_WORDS = 4
+/** Under these the missing days lacked one of two things, which the check counts alike: the words do not say which. A shortened history has its own evidence. */
+const LACKED_UNDER: ReadonlySet<string> = new Set(['requested_oos_sessions', 'tests_left_days_out'])
+const LACKED = 'had no prediction, or no price, for any stock.'
+
+/**
+ * The days that are not in the numbers, by the period check (ENG-1723), in words and each with its count; null when
+ * there is none, or when the check does not say why. It serves every trading day inside the test periods that can
+ * have a return (`sampleSize`: the last one or two days of the prices have none yet), the days that the way the run was
+ * tested left to use (`threshold`) and the days used (`value`). So the days left out and the days asked for and missing
+ * are two counts. Only the second makes the check fail: a run can hold and still leave days out. `datedBy` is the run's
+ * own (`VariantDetail`): only a run that recorded when its returns end has a row for each day it held cash, so without
+ * it nothing is said about cash.
+ */
+export function guardWhy(g: GuardCheck, datedBy?: VariantDetail['datedBy']): string | null {
+  if (g.id !== 'period_used_vs_asked' || g.scale !== 'sessions' || g.value === null || g.sampleSize === null) return null
+  const leftOut = g.sampleSize - g.threshold
+  const missing = g.threshold - g.value
+  const lacked = LACKED_UNDER.has(g.evidence) ? LACKED : null
+  if (leftOut > 0) {
+    return [
+      `The way this run was tested left out ${n(leftOut)} of the ${n(g.sampleSize)} trading days in its test periods that can have a return.`,
+      `The return, the benchmark and the worst fall do not include ${leftOut === 1 ? 'it' : 'them'}.`,
+      ...(missing > 0 ? [`Of the other ${n(g.threshold)}, ${n(missing)} ${lacked ?? (missing === 1 ? 'is missing.' : 'are missing.')}`] : []),
+      'Newer engines do not leave days out this way.',
+    ].join(' ')
+  }
+  if (missing <= 0 || !lacked || typeof g.definitionVersion !== 'number' || g.definitionVersion < PERIOD_IN_WORDS) return null
+  return [
+    `${n(missing)} of ${n(g.sampleSize)} trading days ${lacked}`,
+    ...(datedBy === 'return_end' ? ['On a day without a prediction the run holds cash and the benchmark goes on.'] : []),
+    'Before the first prediction and after the last one nothing is counted.',
+    'Running it again can give the same.',
+  ].join(' ')
+}
+
+/** "needs 0", "needs 1 or more"; for the period "needs all", or the days its tests asked for ("needs 342") when they left some out. */
 export function guardThreshold(g: GuardCheck): string {
   if (g.scale === 'sessions' && g.sampleSize !== null && g.threshold === g.sampleSize) return 'needs all'
   return g.comparison === 'gte' ? `needs ${n(g.threshold)} or more` : `needs ${n(g.threshold)}`
 }
+
+/** What a guard counted and what it needs, on one line: "342 of 387 sessions covered · needs 342". */
+export const guardNumbers = (g: GuardCheck): string => [guardValue(g), guardThreshold(g)].filter(Boolean).join(' · ')
 
 /** The guards of one block, in the platform's order. */
 export function guardsIn(guards: readonly GuardCheck[] | null | undefined, block: string): GuardCheck[] {
