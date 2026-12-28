@@ -40,7 +40,7 @@ const n = (x: number) => x.toLocaleString('en-US')
 /** "0 of 252 days unpriced", "1 hash"; null when not evaluated. */
 export function guardValue(g: GuardCheck): string | null {
   if (g.value === null) return null
-  // Period guard v2: sessions of the period that the run covered.
+  // The period check: the trading days the run used, of all in its test periods that can have a return. `guardWhy` says what the others lacked.
   if (g.scale === 'sessions' && g.sampleSize !== null) return `${n(g.value)} of ${n(g.sampleSize)} sessions covered`
   const w = GUARD_WORDS[g.id]
   if (g.sampleSize !== null && w.of) return `${n(g.value)} of ${n(g.sampleSize)} ${w.of} ${w.tail}`

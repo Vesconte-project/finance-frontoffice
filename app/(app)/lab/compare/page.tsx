@@ -23,7 +23,8 @@ import { comparedYears, differenceView, jobGuard, jobName, pickableRuns, readRun
 import MorePicks from '@/components/model-lab/results/MorePicks'
 import { jobEntry } from '@/lib/model-lab/run-report'
 import { reasonText } from '@/lib/model-lab/results'
-import { settingText } from '@/lib/model-lab/results-view'
+import { periodsView, settingText } from '@/lib/model-lab/results-view'
+import { periodsDifferText } from '@/lib/model-lab/test-periods'
 import type { Job } from '@/lib/model-lab/jobs'
 import { type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
@@ -229,6 +230,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <BlockFrame title={title} state="locked" reason={diff.state === 'locked' ? diff.reason : reasonText('internal_plan_required')} plan="pro" structure={{ chartHeight: 150 }} level={2} className="h-full" />
     </div>
   )
+  const periodsDiffer = periodsDifferText(c.a.testPeriods, c.b.testPeriods)
   const here = labHref.compare(a, b)
   const tabs = COMPARE_TABS.map((t) => ({ key: t, label: TAB_LABEL[t], href: withTab(here, t) }))
   const sentence = (
@@ -300,11 +302,14 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <PageFrame title={TITLE} path={{ steps: [{ label: ra.statement, href: labHref.thesis(ra.thesisId) }, { label: 'Compare' }] }} sentence={sentence}>
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18.75rem] xl:items-start">
           <div className="min-w-0 space-y-4">
-            <ol className="flex flex-col items-stretch gap-3 md:flex-row md:items-center" aria-label="Runs compared">
-              <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} job={sa.job} variant={va} benchmark={benchmark} href={sa.href} /></li>
-              <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
-              <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} job={sb.job} variant={vb} benchmark={benchmark} href={sb.href} /></li>
-            </ol>
+            <div className="space-y-2">
+              <ol className="flex flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-3" aria-label="Runs compared">
+                <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} job={sa.job} periods={periodsView(c.a)} variant={va} removed={c.a.status === 'expired'} benchmark={benchmark} href={sa.href} /></li>
+                <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
+                <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} job={sb.job} periods={periodsView(c.b)} variant={vb} removed={c.b.status === 'expired'} benchmark={benchmark} href={sb.href} /></li>
+              </ol>
+              {periodsDiffer ? <p className="text-caption text-content-secondary md:text-body-sm" data-periods-differ="">{periodsDiffer}</p> : null}
+            </div>
             {!withheld && !planWithholds && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
             <LabTabs items={tabs} activeKey={tab} label="Compare" />
             {body}

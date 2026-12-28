@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import type { ParamValue } from '@/lib/model-lab/contract'
 import type { Availability } from '@/lib/model-lab/availability'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
+import { aboutTime, inCalendarDays } from '@/lib/model-lab/calendar-days'
 import { formatValue, trackSpecOf, type ParamDef } from '@/lib/model-lab/params'
 
 const SHORT_UNIT = { '': '', '%': '%', days: 'd', years: 'y', bps: '' } as const
@@ -156,6 +157,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           unit={param.unit || 'value'}
           help="described"
           density={density === 'track' ? 'compact' : density === 'box' ? 'box' : 'full'}
+          about={inCalendarDays(param.id) ? aboutTime : undefined}
         />
       ) : !multi && !optionChild && segmentedOptions(param, optionTag) ? (
         <SegmentedChoice param={param} value={String(values[0] ?? '')} onChange={(key) => onChange([key])} optionTag={optionTag} optionLabel={optionLabel} />

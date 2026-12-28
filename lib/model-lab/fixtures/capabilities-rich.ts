@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit 44c2edd (`vocabulary.reasons`: every reason code),
+ * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit d05c13d (`vocabulary.reasons`: every reason code),
  * copied as served: the layout example (`"example": true`), never served; for layout tests only.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.rich-example.json, pasted after `= ` below.
@@ -4286,10 +4286,13 @@ export const CAPABILITIES_RICH: unknown = {
         "holdout_already_opened",
         "holdout_not_kept",
         "holdout_results_missing",
+        "holdout_running",
         "internal_plan_required",
+        "price_not_confirmed",
         "read_only_role",
         "results_expired",
         "run_not_completed",
+        "run_not_repeatable",
         "variant_not_kept"
       ],
       "refused_keep": [
@@ -4327,6 +4330,7 @@ export const CAPABILITIES_RICH: unknown = {
         "too_many_variants"
       ],
       "stopped": [
+        "already_opened_elsewhere",
         "backtest_failed",
         "cancelled",
         "dataset_download_failed",

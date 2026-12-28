@@ -1,5 +1,5 @@
 import { MISSING_REASON } from '../missing-value'
-import type { DetailFold, FailedVariant, NotScored, RunFailure, TestPeriods } from './contract'
+import type { DetailFold, FailedVariant, FailureCodes, NotScored, Run, TestPeriods } from './contract'
 
 /*
  * Why a run, a variant, a test period or a hold-out has no numbers, and how many test periods were
@@ -43,6 +43,8 @@ export const WHY: Readonly<Record<string, string>> = {
   evidence_time_limit: 'The step that gathers the evidence reached its time limit.',
   evidence_memory_limit: 'The step that gathers the evidence reached its memory limit.',
   evidence_prices_unmatched: 'Too many rows of the data had no matching price.',
+  // Only a hold-out: another run of the same stocks, outcome and rule opened its months while it waited or ran.
+  already_opened_elsewhere: 'Another run opened these months first.',
   // Why a test period was left out, or a whole training failed (`EngineReason`).
   no_learning_days: 'No learning day was left to use.',
   no_test_days: 'No test day was left to score.',
@@ -104,6 +106,26 @@ export function withPeriodReason(row: Json): Json {
   return readReasonCode(row.reason) === row.reason ? row : { ...row, reason: undefined }
 }
 
+/**
+ * A run as `GET /runs/{id}` serves it, with what stopped it under the one name of each code (`FailureCodes`): its
+ * `failure` calls them `code` and `reason`, every other answer `failure_code` and `failure_reason`. Both are read. One
+ * that is not a code is null, like one that was not recorded; absent stays absent.
+ */
+export function readRun(run: Run): Run {
+  const failure: unknown = isRecord(run) ? run.failure : null
+  if (!isRecord(failure)) return run
+  const { code, reason, unavailable, failureCode = code, failureReason = reason, ...rest } = failure
+  const why = isRecord(unavailable) ? unavailable.failureReason ?? unavailable.reason : undefined
+  return {
+    ...run,
+    failure: {
+      ...rest,
+      ...(failureCode === undefined ? {} : { failureCode: readReasonCode(failureCode) ?? null }),
+      ...(failureReason === undefined ? {} : { failureReason: readReasonCode(failureReason) ?? null, unavailable: isText(why) ? { failureReason: why } : {} }),
+    } as Run['failure'],
+  }
+}
+
 /* ---------- the words ---------- */
 
 export const countText = (n: number): string => n.toLocaleString('en-US')
@@ -128,6 +150,12 @@ export function periodNotScored(fold: Pick<DetailFold, 'status' | 'reason'>): Re
 /** "117 of 120". */
 export const periodCountText = (p: TestPeriods): string => `${countText(p.scored)} of ${countText(p.planned)}`
 
+/** Two compared runs whose counts differ, in one sentence; null when they are the same, or when one is not known. */
+export function periodsDifferText(a: TestPeriods | null | undefined, b: TestPeriods | null | undefined): string | null {
+  if (!a || !b || (a.scored === b.scored && a.planned === b.planned)) return null
+  return `A had ${periodCountText(a)} test periods scored, and B ${periodCountText(b)}.`
+}
+
 /** The periods left out for each reason in words, the most common first; reasons that read the same are one line. */
 export function leftOutLines(p: TestPeriods): readonly Readonly<{ text: string; count: number }>[] {
   const lines = new Map<string, number>()
@@ -137,27 +165,21 @@ export function leftOutLines(p: TestPeriods): readonly Readonly<{ text: string; 
 
 /* ---------- a run, a variant or a hold-out that failed ---------- */
 
-/** The codes of a failure, as served: where it stopped, the training's own reason, and why that reason is null. */
-type FailureCodes = Readonly<{ code?: unknown; reason?: unknown; unavailable?: unknown }>
-
 /**
  * Why it failed, in the reader's words: the training's own reason where there is one, else where it
  * stopped. A training that stopped without a reason says that too, and a run whose code or reason the
  * retention removed says so. Null only when the backend sent neither code, as an older one does.
  */
-export function failedWhy({ code, reason, unavailable }: FailureCodes): string | null {
+export function failedWhy({ failureCode: code, failureReason: reason, unavailable }: FailureCodes): string | null {
   if (code === undefined && reason === undefined) return null
   const text = known(reason) ?? known(code)
-  const without = unavailable === 'results_expired' ? DETAILS_REMOVED : REASON_NOT_RECORDED
+  const without = unavailable?.failureReason === 'results_expired' ? DETAILS_REMOVED : REASON_NOT_RECORDED
   if (!text) return without
   return code !== 'training_failed' || known(reason) || reason === undefined ? text : `${text} ${without}`
 }
 
-/** `failure` of `GET /runs/{id}`, which reaches the page as served: every field is read here. */
-export const runFailedWhy = (failure: RunFailure | null): string | null => (failure ? failedWhy({ code: failure.code, reason: failure.reason, unavailable: isRecord(failure.unavailable) ? failure.unavailable.reason : undefined }) : null)
-
 /** A set's variant that failed, or a variant whose hold-out has no numbers: both name what stopped them the same way, and always. */
-export const variantFailedWhy = (failed: FailedVariant | NotScored): string => failedWhy({ code: failed.failureCode, reason: failed.failureReason, unavailable: failed.unavailable?.failureReason }) ?? REASON_NOT_RECORDED
+export const variantFailedWhy = (failed: FailedVariant | NotScored): string => failedWhy(failed) ?? REASON_NOT_RECORDED
 
 /* ---------- the opened hold-out ---------- */
 

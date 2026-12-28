@@ -340,3 +340,27 @@ test('the trust line names the prices the map reads in words, and one without wo
   const other = read((m) => { m.price_reads[0].column = 'open_price' })
   assert.ok(words(render(catalogue.TrustLine, { map: other })).includes('open_price'))
 })
+
+/* ---------- the days of a hold-out on a model's card (ENG-1514) ---------- */
+
+const { HoldOutLog } = load('components/model-lab/models/ModelCardView.tsx', {
+  ...react, 'next/link': { default: Link, __esModule: true }, '@/components/ui/MissingValue': { default: Missing, __esModule: true },
+  '@/components/model-lab/ui': {}, '@/components/model-lab/run/Checks': {}, '@/components/model-lab/run/TestPeriods': {}, '@/lib/format-date': load('lib/format-date.ts', {}),
+  '@/lib/model-lab/counted-days': load('lib/model-lab/counted-days.ts', { './test-periods': load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue }) }),
+  '@/lib/model-lab/guards': {}, '@/lib/model-lab/check-policy': {}, '@/lib/model-lab/ia': {}, '@/lib/model-lab/params': {}, '@/lib/model-lab/results-view': { periodsView: () => null },
+  '@/lib/model-lab/models': { HOLDOUT_STATUS_WORD: { sealed: 'Sealed', opened: 'Opened' } }, '@/lib/model-lab/results': {},
+})
+
+test('a model whose hold-out did not record its days says so, with a count or without one', () => {
+  const daysOf = (results, status = 'opened') => {
+    const html = render(HoldOutLog, { h: { status, from: '2025-12-01', to: '2026-11-30', opened: null, results } })
+    return html.slice(html.indexOf('Days counted</dt>')).replace(/^.*?<dd[^>]*>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  }
+  const unrecorded = { version: 1, sessions: null, counted: null, countedWithoutPrediction: null, afterLastPeriod: null, noPrediction: null }
+  const why = 'This run did not record how many trading days its hold-out has, nor which were left out. Returns into the first sessions are not counted.'
+  assert.equal(daysOf({ tradingDays: 243, days: unrecorded }), `243 ${why}`)
+  assert.equal(daysOf({ tradingDays: null, days: unrecorded }), `Not recorded. ${why}`)
+  // An older backend does not say whether the run recorded them: the count alone.
+  assert.equal(daysOf({ tradingDays: 243 }), '243')
+  assert.match(daysOf(null, 'sealed'), /^Sealed\./)
+})

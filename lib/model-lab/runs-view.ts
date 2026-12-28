@@ -233,7 +233,7 @@ type Failure = Pick<RunIndexItem, 'status'> & Partial<Pick<RunIndexItem, 'failur
 
 /** A failed run in the place of its number: that it failed, and why. Null for any other run. */
 export function failedRun(item: Failure): Readonly<{ word: string; detail: string }> | null {
-  const why = item.status === 'failed' ? failedWhy({ code: item.failureCode, reason: item.failureReason, unavailable: item.unavailable?.failureReason }) : null
+  const why = item.status === 'failed' ? failedWhy(item) : null
   return why ? { word: STATUS_WORD.failed, detail: why } : null
 }
 

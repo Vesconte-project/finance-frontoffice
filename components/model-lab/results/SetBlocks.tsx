@@ -5,9 +5,10 @@ import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import type { SetResults, TestResults, Variant } from '@/lib/model-lab/contract'
 import { boardElement } from '@/lib/model-lab/board-elements'
+import { inCalendarDays } from '@/lib/model-lab/calendar-days'
 import { familyColor } from '@/lib/model-lab/frame'
 import { formatDay } from '@/lib/format-date'
-import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { reasonText, reasonWord, shortVariant } from '@/lib/model-lab/results'
 import { fallText, percentText, periodsView, type PeriodsView, pointsBySetting, pointsText, servedFall, signTone, symmetricScale, variantScatter, why, type SettingGrid } from '@/lib/model-lab/results-view'
 import { countText, periodCountText } from '@/lib/model-lab/test-periods'
 import { cn } from '@/lib/utils'
@@ -135,7 +136,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
               <th scope="col" className="text-left align-bottom text-caption font-normal text-content-secondary">{compact ? grid.rows.dim.label : <span className="sr-only">{grid.rows.dim.label}</span>}</th>
               {grid.columns.map((c) => (
                 <th key={c.key} scope="col" className="text-left align-bottom text-caption font-normal text-content-secondary">
-                  {compact ? valueLines(c.values).map((l, i) => <span key={i} className="block whitespace-nowrap font-mono text-[12px]">{l}</span>) : c.lines.map((l) => <span key={l} className="block">{l}</span>)}
+                  {compact ? valueLines(c.values).map((l, i) => <span key={i} className="block w-max max-w-[9rem] font-mono text-[12px]">{l}</span>) : c.lines.map((l) => <span key={l} className="block">{l}</span>)}
                 </th>
               ))}
             </tr>
@@ -143,7 +144,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
           <tbody>
             {grid.cells.map((row, i) => (
               <tr key={grid.rows.labels[i] ?? i}>
-                <th scope="row" className="pr-2 text-left font-normal text-content-primary">{compact ? grid.rows.labels[i] : `${grid.rows.dim.label} ${grid.rows.labels[i] ?? ''}`}</th>
+                <th scope="row" className={cn('pr-2 text-left font-normal text-content-primary', compact && inCalendarDays(grid.rows.dim.id) && 'min-w-[7rem]')}>{compact ? grid.rows.labels[i] : `${grid.rows.dim.label} ${grid.rows.labels[i] ?? ''}`}</th>
                 {row.map((cell) => {
                   const v = cell.variant
                   if (!v) {
@@ -190,7 +191,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
 export function EveryVariant({ results, keptId, family, href }: { results: TestResults; keptId: string | null; family: string | null; href: (variantId: string) => string }) {
   const s = variantScatter(results)
   if (s.notServed) return <BeingBuilt size="chart" height={340} label="Every variant" headingLevel="h2" element="variants.scatter">Each variant’s points ahead against its worst fall.</BeingBuilt>
-  const short = (id: string) => id.replace(/^v0*/, 'v')
+  const short = shortVariant
   const split = results.dimensions.at(-1)
   const pair = split && split.values.length === 2 ? split : null
   const open = (v: Variant) => !!pair && v.values[pair.id] === pair.values[0]
@@ -277,8 +278,8 @@ export function SettingDots({ results, family }: { results: TestResults; family:
             <p className="text-body-sm text-content-primary">{g.dim.label}</p>
             <ul className="mt-1 space-y-1">
               {g.values.map((x) => (
-                <li key={x.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 text-caption text-content-secondary" data-setting-value={x.label}>
-                  <span className="truncate">{x.label}</span>
+                <li key={x.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] md:grid-cols-[8rem_minmax(0,1fr)] items-center gap-3 text-caption text-content-secondary" data-setting-value={x.label}>
+                  <span className="min-w-0 break-words">{x.label}</span>
                   <span aria-label={`${x.points.length} variants: ${x.points.map((p) => pointsText(p)).join(', ')}`} role="img" className="relative block h-3">
                     <span aria-hidden="true" className="absolute inset-y-0 left-1/2 border-l border-[var(--line-strong)]" />
                     <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line)]" />

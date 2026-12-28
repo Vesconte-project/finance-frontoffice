@@ -62,7 +62,7 @@ function leftOutOld(after: number, without: number): string[] {
   return parts.length ? [`${parts.join(' and ')}.`] : []
 }
 
-/** "243 of 250" and why the rest is left out, or the count alone; `counted` is null when no count was recorded. */
+/** "243 of 250" and why the rest is left out, or the count alone and what is not known of the rest; `counted` is null when no count was recorded. */
 export type CountedDays = Readonly<{ counted: string | null; why: string | null }>
 
 /** Left out, and the run did not record where they are (its engine did not say which days no test period reaches). */
@@ -80,15 +80,28 @@ function leftOut({ version, afterLastPeriod: after, noPrediction: without }: Hol
 /** Counted, with no prediction for any stock: the run held cash, and those returns are in the numbers. */
 const inCash = (days: number | null): string[] => (days ? [`On ${countText(days)} of the days counted no stock had a prediction, and the run held cash.`] : [])
 
+/** Why there is no block: the backend found that the stored counts contradict one another, or this page cannot read them. */
+const noBlock = (reason: string | undefined): string =>
+  reason === 'counts_inconsistent' ? 'The day counts this run recorded do not add up, so which days were left out is not known.' : 'The counts of the days left out cannot be read here.'
+
+/** What the run did not record of its hold-out: how many days it has, or how many of them its numbers count. */
+const unrecorded = (sessions: number | null): string =>
+  sessions === null ? 'This run did not record how many trading days its hold-out has, nor which were left out.' : `This run did not record how many of the ${countText(sessions)} trading days of its hold-out are counted.`
+
 /**
- * The days the hold-out's numbers count. Without what they are out of (an older backend, or a run that did not
- * record it) there is only the count, and nothing is said about the rest.
+ * The days the hold-out's numbers count, the same words wherever they are shown. A run that did not record what they
+ * are out of has the count, and says that it did not. An older backend serves no block and does not say whether the
+ * run recorded one, so nothing is said about the rest.
  */
-export function holdOutDays(results: Pick<HoldOutResults, 'tradingDays' | 'days'>): CountedDays {
+export function holdOutDays(results: Pick<HoldOutResults, 'tradingDays' | 'days' | 'unavailable'>): CountedDays {
   const d = results.days
   const counted = d?.counted ?? results.tradingDays
-  if (!d || d.sessions === null || d.counted === null) return { counted: counted === null ? null : countText(counted), why: null }
-  return { counted: `${countText(d.counted)} of ${countText(d.sessions)}`, why: [...leftOut(d, d.sessions - d.counted), ...inCash(d.countedWithoutPrediction), HOLD_OUT_RULE[d.version]].join(' ') }
+  const alone = counted === null ? null : countText(counted)
+  if (d === undefined) return { counted: alone, why: null }
+  if (d === null) return { counted: alone, why: noBlock(results.unavailable?.days) }
+  const known = d.sessions !== null && counted !== null
+  const rest = known ? leftOut(d, d.sessions - counted) : [unrecorded(d.sessions)]
+  return { counted: known ? `${alone} of ${countText(d.sessions)}` : alone, why: [...rest, ...inCash(d.countedWithoutPrediction), HOLD_OUT_RULE[d.version]].join(' ') }
 }
 
 /* ---------- years ---------- */

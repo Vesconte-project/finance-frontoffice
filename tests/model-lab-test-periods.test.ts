@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { ModelLabError, type DetailFold, type TestPeriods } from '../lib/model-lab/contract'
+import { ModelLabError, type DetailFold, type FailureCodes, type Run, type TestPeriods } from '../lib/model-lab/contract'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, type FixtureState } from '../lib/model-lab/fixtures/source'
 import { parseHoldOut, parseTestResults, parseVariantDetail, reasonText } from '../lib/model-lab/results'
@@ -10,7 +10,7 @@ import { holdOutRefusedText, noNumbersWhy, sealedMetricRows } from '../lib/model
 import { baseRateView, periodsView, settingGrid } from '../lib/model-lab/results-view'
 import { parseRunIndex } from '../lib/model-lab/run-index'
 import { runMissing } from '../lib/model-lab/runs-view'
-import { REASON_NOT_RECORDED, WHY, failedWhy, leftOutLines, periodCountText, periodNotScored, periodReasonText, readTestPeriods, runFailedWhy, variantFailedWhy } from '../lib/model-lab/test-periods'
+import { REASON_NOT_RECORDED, WHY, failedWhy, leftOutLines, periodCountText, periodNotScored, periodReasonText, readRun, readTestPeriods, variantFailedWhy } from '../lib/model-lab/test-periods'
 
 /*
  * ENG-1570, ENG-1695: the count of a run's test periods, and why a period, a variant, a run or a
@@ -97,6 +97,7 @@ test('the view: a count, or the reason it is not known', () => {
 const FAILURE_CODES = [
   'policy_rejected', 'dataset_download_failed', 'dataset_verification_failed', 'scratch_unavailable', 'disk_floor', 'features_failed', 'training_failed', 'strategy_failed',
   'backtest_failed', 'results_invalid', 'timeout', 'cancelled', 'internal_error', 'request_refused', 'evidence_time_limit', 'evidence_memory_limit', 'evidence_prices_unmatched',
+  'already_opened_elsewhere',
 ]
 /** finance-backend `app/model_lab_periods.py` `EngineReason`, whole and in its order. */
 const ENGINE_REASONS = [
@@ -113,8 +114,8 @@ const READS = (text: string) => {
 }
 
 test('every failure code and every reason of the closed lists has its own words', () => {
-  const codes = FAILURE_CODES.map((code) => failedWhy({ code })!)
-  const reasons = ENGINE_REASONS.map((reason) => failedWhy({ code: 'training_failed', reason })!)
+  const codes = FAILURE_CODES.map((code) => failedWhy({ failureCode: code })!)
+  const reasons = ENGINE_REASONS.map((reason) => failedWhy({ failureCode: 'training_failed', failureReason: reason })!)
   assert.equal(new Set([...codes, ...reasons]).size, FAILURE_CODES.length + ENGINE_REASONS.length)
   for (const text of [...codes, ...reasons]) {
     assert.notEqual(text, REASON_NOT_RECORDED)
@@ -132,7 +133,7 @@ test('the words claim no more than the code does', () => {
   // Memory, disk or database room: the code does not say which.
   assert.equal(periodReasonText('machine_ran_out'), 'The server ran out of room before the work was done. This is a limit of the server, not a mistake in the run.')
   // A signal test's own step carries this code and trains no model.
-  assert.doesNotMatch(failedWhy({ code: 'training_failed' })!, /model|train/i)
+  assert.doesNotMatch(failedWhy({ failureCode: 'training_failed' })!, /model|train/i)
   // The search also ends here when it tried every setting and none got a score.
   assert.equal(periodReasonText('settings_search_failed'), 'No settings could be scored on the learning days.')
   // It words a whole run as well as one period.
@@ -142,7 +143,7 @@ test('the words claim no more than the code does', () => {
 test('a code this site does not know reads as not recorded, never as the code', () => {
   for (const code of NOT_CODES) {
     assert.equal(periodReasonText(code), REASON_NOT_RECORDED, String(code))
-    assert.equal(failedWhy({ code }), REASON_NOT_RECORDED, String(code))
+    assert.equal(failedWhy({ failureCode: code } as FailureCodes), REASON_NOT_RECORDED, String(code))
   }
   // Codes that read the same are one line, and the lines stay the most common first.
   assert.deepEqual(leftOutLines({ version: 1, planned: 9, scored: 2, leftOut: 7, reasons: [{ reason: 'no_test_days', count: 3 }, { reason: 'unknown', count: 2 }, { reason: 'a_newer_reason', count: 2 }] }), [
@@ -187,8 +188,7 @@ test('the status decides: a period that failed after it was scored keeps no numb
 
 test('a failed run says why it failed, or that it is not recorded; without a code or a reason it says nothing', () => {
   const base = { stage: 'Model', message: 'No complete result was stored.', refunded: true }
-  const why = (served: Record<string, unknown>) => runFailedWhy({ ...base, ...served } as never)
-  assert.equal(runFailedWhy(null), null)
+  const why = (served: Record<string, unknown>) => failedWhy(readRun({ failure: { ...base, ...served } } as unknown as Run).failure!)
   assert.equal(why({}), null)
   // The training's own reason, then where it stopped.
   assert.equal(why({ code: 'training_failed', reason: 'outcome_seen_once', unavailable: {} }), periodReasonText('outcome_seen_once'))
@@ -202,10 +202,25 @@ test('a failed run says why it failed, or that it is not recorded; without a cod
   assert.equal(why({ code: null, reason: null, unavailable: { reason: 'results_expired' } }), 'Its details were removed after the retention period.')
   // An older worker reported no code.
   assert.equal(why({ code: null, reason: null, unavailable: { reason: 'not_a_training_failure' } }), REASON_NOT_RECORDED)
-  // `Run` reaches the page as served, so every malformed shape is read here.
+  // Every malformed shape is read where the run enters the site.
   for (const served of [{ reason: 3 }, { reason: 'a_newer_reason' }, { reason: null }, { reason: null, unavailable: 'x' }, { code: ['timeout'] }, { code: 'toString', reason: null, unavailable: { reason: 'toString' } }]) {
     assert.equal(why(served), REASON_NOT_RECORDED, JSON.stringify(served))
   }
+})
+
+test('what stopped a run has one name in the site, whichever of the two the platform sends', () => {
+  const run = (failure: unknown) => readRun({ id: 'r', state: 'failed', failure } as unknown as Run)
+  const base = { stage: 'Model', message: 'No complete result was stored.', refunded: true }
+  const read = { ...base, failureCode: 'training_failed', failureReason: null, unavailable: { failureReason: 'not_recorded' } }
+  // `GET /runs/{id}` names them apart from every other answer; the page sees one.
+  assert.deepEqual(run({ ...base, code: 'training_failed', reason: null, unavailable: { reason: 'not_recorded' } }), { id: 'r', state: 'failed', failure: read })
+  assert.deepEqual(run(camelizeKeys({ ...base, failure_code: 'training_failed', failure_reason: null, unavailable: { failure_reason: 'not_recorded' } })).failure, read)
+  assert.deepEqual(run({ ...base, code: 'timeout', reason: 'outcome_seen_once', unavailable: {} }).failure, { ...base, failureCode: 'timeout', failureReason: 'outcome_seen_once', unavailable: {} })
+  // An older backend sends neither, and a run that did not fail has nothing to read.
+  assert.deepEqual(run(base).failure, base)
+  assert.equal(run(null).failure, null)
+  // Read again, it is the same: the browser gets what the server read.
+  assert.deepEqual(run(read).failure, read)
 })
 
 test('failed variants: each says why, the reason is optional, a stage may be null, and a malformed reason keeps the variant', () => {
@@ -264,10 +279,10 @@ test('a refused opening says why the variant has no numbers, where the backend s
     return holdOutRefusedText(outcome)
   }
   assert.deepEqual(refusal({}), { outcome: 'refused', reason: 'holdout_results_missing', opened: null })
-  assert.equal(text({}), 'There are no sealed numbers to open.')
-  assert.equal(text({ not_scored: null }), 'There are no sealed numbers to open.')
-  assert.equal(text({ not_scored: ROW }), 'There are no sealed numbers to open. The time limit was reached before the work was done.')
-  assert.equal(text({ not_scored: OLD_ROW }), 'There are no sealed numbers to open. The reason was not recorded.')
+  assert.equal(text({}), 'There are no hold-out numbers to open.')
+  assert.equal(text({ not_scored: null }), 'There are no hold-out numbers to open.')
+  assert.equal(text({ not_scored: ROW }), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
+  assert.equal(text({ not_scored: OLD_ROW }), 'There are no hold-out numbers to open. The reason was not recorded.')
   assert.equal(text({ reason: 'holdout_already_opened', opened: OPENED.opened, not_scored: null }), 'It was already opened for these stocks, rule and dates. Opened Dec 4, 2026.')
   // A row that does not fit is not a refusal this page can word: the opening reads as failed.
   for (const row of BAD_ROWS.slice(1)) assert.equal(refusal({ not_scored: row }), null, JSON.stringify(row))
@@ -358,7 +373,7 @@ test('fixtures: a hold-out without numbers names its variant, and its opening is
   assert.equal(noNumbersWhy(single.holdOut, only.id), 'The time limit was reached before the work was done.')
   const refused = await source.openHoldOut(SINGLE, only.id)
   assert.ok(refused.outcome === 'refused')
-  assert.equal(holdOutRefusedText(refused), 'There are no sealed numbers to open. The time limit was reached before the work was done.')
+  assert.equal(holdOutRefusedText(refused), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
   const three = await source.getTestResults(fixtureId('results:set-three'))
   assert.deepEqual(three.variants.map((v) => noNumbersWhy(three.holdOut, v.id)), [periodReasonText('machine_ran_out'), null, null])
   // The older backend of the other scenarios says nothing.

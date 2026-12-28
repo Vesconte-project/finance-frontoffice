@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import BlockFrame from '@/components/model-lab/frame/BlockFrame'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
+import { PeriodCount } from '@/components/model-lab/run/TestPeriods'
 import MissingValue from '@/components/ui/MissingValue'
 import type { DifferenceYear, PairedDifference, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import type { SharedAxis } from '@/lib/model-lab/compare'
@@ -8,7 +9,7 @@ import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { bAhead, pointsText, rangeHoldsZero, signTone, symmetricScale } from '@/lib/model-lab/results-view'
+import { bAhead, pointsText, rangeHoldsZero, signTone, symmetricScale, type PeriodsView } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
 import { PickRow, SIDE_COLOR, SideBadge } from './PickRow'
@@ -24,20 +25,22 @@ import { buttonClass } from '@/components/ui/Button'
  */
 
 
-/** One side: its run's name, model and served points ahead. */
-export function SideCard({ tag, name, model, job = null, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; variant: Variant | null; benchmark: string; href: string }) {
+/** One side: its run's name, model, how many of its test periods were scored (none from an older backend) and its served points ahead. `removed`: the retention took its results. */
+export function SideCard({ tag, name, model, job = null, periods, variant, removed = false, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; periods: PeriodsView | null; variant: Variant | null; removed?: boolean; benchmark: string; href: string }) {
   const p = variant?.excessPoints ?? null
-  // The variant's served reason in its own words; "Not recorded" only when no variant was read at all.
-  const missing = variant ? { word: reasonWord(variant.unavailable.excessPoints), detail: reasonText(variant.unavailable.excessPoints, variant) } : { word: MISSING_REASON.notRecorded, detail: undefined }
+  // The variant's served reason in its own words, or that its run was removed; "Not recorded" only when no variant was read at all.
+  const why = variant ? variant.unavailable.excessPoints : removed ? 'results_expired' : null
+  const missing = why === null ? { word: MISSING_REASON.notRecorded, detail: undefined } : { word: reasonWord(why), detail: reasonText(why, variant ?? undefined) }
   return (
-    <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
+    <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-3 md:py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
       <SideBadge tag={tag} />
       <span className="min-w-0 flex-1">
         <Link href={href} className="block truncate text-body-md text-content-primary underline-offset-2 hover:underline">{name}</Link>
         <span className="block truncate text-caption text-content-secondary">
-          {model ?? 'Model not recorded'}
+          {model ?? (removed ? 'Model not shown' : 'Model not recorded')}
           {job ? <span data-side-job-text="">{` · Job ${job}`}</span> : null}
         </span>
+        {periods ? <span className="block text-caption text-content-secondary" data-side-periods="">Test periods <PeriodCount view={periods} subject={`${tag}, test periods`} /></span> : null}
       </span>
       <span className="shrink-0 text-right">
         <span className={cn('block font-mono text-xl tabular-nums', toneClass(signTone(p)))}>{p === null ? <MissingValue variant="label" reason={missing.word} detail={missing.detail} subject={`${tag} points ahead`} /> : pointsText(p)}</span>

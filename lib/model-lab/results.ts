@@ -1,9 +1,10 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type UnscoredTail, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type HoldOutJob, type HoldOutJobStatus, type JointBar, type NotScored, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type UnscoredTail, type Variant, type VariantDetail } from './contract'
 import { readCheckSummary } from './check-summary'
 import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
 import { withRunContext } from './run-context'
+import { servedSettingText } from './calendar-days'
 import { withDatedBy, withHoldOutDays } from './counted-days'
 import { readReasonCode, withPeriodReason, withTestPeriods } from './test-periods'
 
@@ -198,7 +199,11 @@ export function keptVariantId(results: TestResults): string | null {
   return results.variants.some((v) => v.id === kept.variantId) ? kept.variantId : null
 }
 
+/** A variant as the pages name it: "v3" for `v003`. */
+export const shortVariant = (id: string): string => id.replace(/^v0*/, 'v')
+
 const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
+const HOLDOUT_JOB_STATUSES: readonly HoldOutJobStatus[] = ['queued', 'running', 'completed', 'failed', 'cancelled']
 
 /** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. The run it names is null once that run is deleted. */
 export function isHoldOutOpening(o: unknown): boolean {
@@ -236,9 +241,52 @@ function checkHoldOut(value: unknown): void {
   if (value.status === 'opened' && !isRecord(value.opened)) fail()
 }
 
-/** The hold-out as served, its sealed numbers with their test periods (ENG-1570) and their days (ENG-1723) read alone. */
+/* What can be asked and the last job (ENG-504), each read alone: absent stays absent, a shape that does not fit is null and offers nothing, never a failed page. */
+
+const isMoment = (value: unknown): value is string => isText(value) && !Number.isNaN(Date.parse(value))
+
+/** A price goes with a job of its own, and none with stored numbers, which open free. */
+function isHoldOutAsk(ask: unknown): boolean {
+  return isRecord(ask) && isText(ask.variantId) && typeof ask.stored === 'boolean' && (ask.stored ? ask.cost === null : isNumber(ask.cost) && ask.cost > 0)
+    && (ask.estimatedSeconds === null || (isNumber(ask.estimatedSeconds) && ask.estimatedSeconds >= 0)) && (ask.mayNotFinish === null || typeof ask.mayNotFinish === 'boolean') && (ask.until === null || isMoment(ask.until))
+}
+
+/** The jobs of the platform are written `canceled`, its runs and this job `cancelled`: one word here. */
+export function readHoldOutJobStatus(value: unknown): HoldOutJobStatus | null {
+  const status = value === 'canceled' ? 'cancelled' : value
+  return HOLDOUT_JOB_STATUSES.find((known) => known === status) ?? null
+}
+
+function readHoldOutJob(job: unknown): HoldOutJob | null {
+  if (!isRecord(job) || !isText(job.id) || !isText(job.variantId) || !isMoment(job.askedAt) || typeof job.cancelRequested !== 'boolean' || !isNumber(job.cost) || job.cost < 0) return null
+  const status = readHoldOutJobStatus(job.status)
+  // A reason that does not fit is one this page cannot read: the job still ended, and still cost what it says.
+  return status && { id: job.id, variantId: job.variantId, status, askedAt: job.askedAt, cancelRequested: job.cancelRequested, cost: job.cost, failure: isNotScored(job.failure) ? (job.failure as unknown as NotScored) : null }
+}
+
+/** The longest it may run is said when it is known: absent stays absent, and anything but a length of time is not known. */
+const withLimit = (ask: unknown): unknown => (isRecord(ask) && ask.limitSeconds !== undefined && !(isNumber(ask.limitSeconds) && ask.limitSeconds > 0) ? { ...ask, limitSeconds: null } : ask)
+
+function withHoldOutStep(value: Record<string, unknown>): Record<string, unknown> {
+  const { ask, askUnavailable, job, ...rest } = value
+  const misfit = ask !== undefined && ask !== null && !isHoldOutAsk(ask)
+  return {
+    ...rest,
+    ...(ask === undefined ? {} : { ask: misfit ? null : withLimit(ask) }),
+    ...(misfit ? { askUnavailable: 'detail_part_unreadable' } : askUnavailable === undefined ? {} : { askUnavailable: askUnavailable === null || isText(askUnavailable) ? askUnavailable : 'detail_part_unreadable' }),
+    ...(job === undefined ? {} : { job: readHoldOutJob(job) }),
+  }
+}
+
+/** Whether another program measured the hold-out (ENG-504): absent stays absent, and anything but yes or no is not known. */
+const withEnginesChanged = (results: Record<string, unknown>): Record<string, unknown> =>
+  results.enginesChanged === undefined || typeof results.enginesChanged === 'boolean' ? results : { ...results, enginesChanged: null }
+
+/** The hold-out as served, with its step read alone, and so its numbers' test periods (ENG-1570) and days (ENG-1723). */
 function withSealedParts(value: unknown): unknown {
-  return isRecord(value) && isRecord(value.results) ? { ...value, results: withHoldOutDays(withTestPeriods(value.results)) } : value
+  if (!isRecord(value)) return value
+  const step = withHoldOutStep(value)
+  return isRecord(step.results) ? { ...step, results: withEnginesChanged(withHoldOutDays(withTestPeriods(step.results))) } : step
 }
 
 /** The `hold_out` of an opening's answer, read as on the results. */
@@ -363,7 +411,12 @@ export function parseTestResults(value: unknown): TestResults {
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
   // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
   if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && textOrNull(f.failureStage))) fail()
-  return withPeriods(withJobs(withSetParts(value))) as unknown as TestResults
+  return withPeriods(withJobs(withSettingWords(withSetParts(value)))) as unknown as TestResults
+}
+
+/** The compared settings, with the lengths in calendar days in the site's words (`servedSettingText`). */
+function withSettingWords(value: Json): Json {
+  return { ...value, dimensions: (value.dimensions as Json[]).map((d) => ({ ...d, labels: (d.labels as string[]).map((label) => servedSettingText(d.id as string, label)) })) }
 }
 
 /** ENG-1570: each variant's test periods, the hold-out's, and why a failed variant's training stopped. */
@@ -850,6 +903,9 @@ function withPhase4(value: Json): Json {
   return out
 }
 
+/** The retention took it: one word for the run, its results and its receipt, whichever of them the code names. */
+const REMOVED = { word: 'Removed', detail: 'Removed after its retention period.' } as const
+
 /*
  * Why a value is missing, in two parts (FV-19): a reason of one to three words for
  * the dashed mark, and a short detail in the reader's words for its tip. The detail
@@ -871,7 +927,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   symbol_summary_invalid: { word: MISSING_REASON.notKnown, detail: 'The per-stock summary cannot be read.' },
   undefined_no_volatility: { word: MISSING_REASON.notCalculated, detail: 'Daily returns never moved, so the ratio has no value.' },
   no_activity: { word: MISSING_REASON.notCalculated, detail: 'The strategy never held a position.' },
-  test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  test_purged: REMOVED,
   not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
   not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
   // The report page names this block but has no drawing for it yet.
@@ -906,7 +962,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   internal_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Not shown on your plan.' },
   pro_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Pro plan and above.' },
   premium_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Premium plan and above.' },
-  results_expired: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  results_expired: REMOVED,
   durable_result_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run kept no durable record.' },
   not_reported: { word: MISSING_REASON.notReported, detail: 'The engine did not report it.' },
   not_completed: { word: MISSING_REASON.notRecorded, detail: 'The run did not complete this part.' },
@@ -1079,13 +1135,13 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   hurdle_rose_with_trials: { word: 'Higher bar', detail: 'More variants were tried, so the bar is higher.' },
   picked_after_results: { word: 'Picked after', detail: 'The variant was picked after the results were seen.' },
   // The hold-out of a run and of a model.
-  not_opened: { word: 'Sealed', detail: 'The hold-out has not been opened.' },
+  not_opened: { word: 'Not opened', detail: 'The hold-out has not been opened.' },
   opened_once: { word: 'Opened', detail: 'The hold-out was opened.' },
   not_applied: { word: MISSING_REASON.notTested, detail: 'No dates were kept aside.' },
   not_enough_history: { word: 'Too short', detail: 'The history was too short to keep dates aside.' },
   holdout_not_kept: { word: 'No hold-out', detail: 'This run kept no dates aside.' },
-  sealed_numbers_missing: { word: MISSING_REASON.notReported, detail: 'The sealed numbers did not arrive.' },
-  not_in_sealed_numbers: { word: MISSING_REASON.notReported, detail: 'The sealed numbers do not have this figure.' },
+  sealed_numbers_missing: { word: MISSING_REASON.notReported, detail: 'The hold-out numbers did not arrive.' },
+  not_in_sealed_numbers: { word: MISSING_REASON.notReported, detail: 'The hold-out numbers do not have this figure.' },
   not_judged_on_hold_out: { word: 'Not judged here', detail: 'This claim is not judged on the hold-out.' },
   check_policy_unreadable: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run cannot be read.' },
   // The model card, a panel of models and the inputs they use (`model_lab_models`, `model_lab_panels`, `model_lab_feature_use`).
@@ -1111,8 +1167,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   several_benchmarks_compared: { word: MISSING_REASON.notKnown, detail: 'The run compares more than one benchmark.' },
   no_runs: { word: MISSING_REASON.notTested, detail: 'No run has been started yet.' },
   no_completed_test: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
-  test_expired: { word: 'Removed', detail: 'Removed after its retention period.' },
-  other_run_expired: { word: 'Removed', detail: 'The other run was removed after its retention period.' },
+  test_expired: REMOVED,
+  // Of a run that is still there, beside one that is not (`model_lab_compare`): only the other one was removed.
+  other_run_expired: { word: 'Not compared', detail: 'The other run was removed, so nothing is compared.' },
   changed_while_read: { word: MISSING_REASON.notLoaded, detail: 'It changed while it was being read. Reload the page.' },
   results_not_configured: { word: MISSING_REASON.notAvailableNow, detail: 'The stored results cannot be reached right now.' },
   results_temporarily_unavailable: { word: MISSING_REASON.notLoaded, detail: 'The results did not load.' },

@@ -237,19 +237,23 @@ test('the picker reads further run-index pages through the local route, with the
   await expect(rows.last().getByRole('link', { name: /as B$/ })).toHaveAttribute('href', new RegExp(`^/lab/compare\\?runs=${runA}`))
 })
 
-// FV-35: the compare page keeps one fold of length on every plan, at the board's two widths.
+// FV-35: the compare page keeps one fold of length on every plan, at the board's two widths, with the lines on the test periods (ENG-1579).
 for (const plan of ['free', 'pro', 'internal'] as const) {
-  test(`compare on ${plan} stays within 1800 px at 1440 and 1700 px at 390`, async ({ page }) => {
-    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;plan=${plan};detail=v2`), url: BASE }])
-    const set = fixtureId('results:set-1')
-    for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
-      await streamed(page)
-      await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
-      expect(await pageLength(page, width), `${plan} at ${width}`).toBeLessThanOrEqual(max)
-    }
-  })
+  for (const periods of ['left-out', 'missing'] as const) {
+    test(`compare on ${plan} stays within 1800 px at 1440 and 1700 px at 390 (periods=${periods})`, async ({ page }) => {
+      await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;plan=${plan};detail=v2;periods=${periods}`), url: BASE }])
+      const set = fixtureId('results:set-1')
+      for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
+        await streamed(page)
+        await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
+        await expect(page.locator('[data-side-periods]')).toHaveCount(2)
+        await expect(page.locator('[data-periods-differ]')).toHaveCount(periods === 'left-out' ? 1 : 0)
+        expect(await pageLength(page, width), `${plan} at ${width}`).toBeLessThanOrEqual(max)
+      }
+    })
+  }
 }
 
 test('a side card with no points ahead says the variant\'s served reason, as the variants grid does', async ({ page }) => {

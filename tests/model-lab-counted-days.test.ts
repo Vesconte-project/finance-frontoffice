@@ -80,12 +80,25 @@ test('a hold-out that did not record which days it leaves out says how many, and
   assert.deepEqual(unsaid({ ...NEW, counted: 250 }, 250), { counted: '250 of 250', why: 'Counts returns that end in these dates.' })
 })
 
-test('a hold-out with no number of days to be out of, or from an older backend, is the count alone', () => {
-  assert.deepEqual(holdOutDays(sealed({ version: 1, sessions: null, counted: 190, after_last_period: null, no_prediction: null }, 190)), { counted: '190', why: null })
+test('a hold-out that did not record how many days it has says so, beside the count and with no other number', () => {
+  const without = (patch: object, tradingDays: number | null) => holdOutDays(sealed({ version: 1, sessions: null, counted: tradingDays, after_last_period: null, no_prediction: null, ...patch }, tradingDays))
+  const UNRECORDED = 'This run did not record how many trading days its hold-out has, nor which were left out.'
+  assert.deepEqual(without({}, 190), { counted: '190', why: `${UNRECORDED} Returns into the first sessions are not counted.` })
+  assert.deepEqual(without({ version: 2 }, 190), { counted: '190', why: `${UNRECORDED} Counts returns that end in these dates.` })
+  // What the run did record is still said.
+  assert.equal(without({ version: 2, counted_without_prediction: 21 }, 190).why, `${UNRECORDED} On 21 of the days counted no stock had a prediction, and the run held cash. Counts returns that end in these dates.`)
+  // Not even the count: no number at all is written.
+  const nothing = without({}, null)
+  assert.equal(nothing.counted, null)
+  assert.doesNotMatch(nothing.why!, /\d/)
+  // It recorded how many days there are, and not how many are counted.
+  assert.deepEqual(without({ sessions: 1250 }, null), { counted: null, why: 'This run did not record how many of the 1,250 trading days of its hold-out are counted. Returns into the first sessions are not counted.' })
+})
+
+test('an older backend does not say whether the run recorded its days, so the count stands alone', () => {
   const before = sealed(undefined, 190)
   assert.equal('days' in before, false)
   assert.deepEqual(holdOutDays(before), { counted: '190', why: null })
-  assert.deepEqual(holdOutDays(sealed(null, 190)), { counted: '190', why: null })
   assert.deepEqual(holdOutDays(sealed(undefined, null)), { counted: null, why: null })
 })
 
@@ -100,7 +113,7 @@ test('days that do not fit fail alone: the rest of the hold-out stays, with the 
     assert.equal(r.days, null, JSON.stringify(days))
     assert.equal(r.unavailable?.days, 'detail_part_unreadable')
     assert.equal(r.metrics.sharpe, 0.8)
-    assert.deepEqual(holdOutDays(r), { counted: '243', why: null })
+    assert.deepEqual(holdOutDays(r), { counted: '243', why: 'The counts of the days left out cannot be read here.' })
   }
   // The test periods beside them keep their own answer, on the run and on the card.
   const both = read({ trading_days: 243, metrics: {}, days: 'all', test_periods: { version: 1, planned: 3, scored: 3, left_out: 0, reasons: [] } })
@@ -109,6 +122,7 @@ test('days that do not fit fail alone: the rest of the hold-out stays, with the 
   // A backend whose stored counts contradict one another sends no block and its own reason.
   const told = read({ trading_days: 243, metrics: {}, days: null, test_periods: null, unavailable: { days: 'counts_inconsistent', test_periods: 'not_exported' } })
   assert.deepEqual([told.days, told.unavailable], [null, { days: 'counts_inconsistent', testPeriods: 'not_exported' }])
+  assert.deepEqual(holdOutDays(told), { counted: '243', why: 'The day counts this run recorded do not add up, so which days were left out is not known.' })
   // Two parts that do not fit: each keeps its reason.
   assert.deepEqual(read({ trading_days: 243, metrics: {}, days: 'all', test_periods: 'all' }).unavailable, { days: 'detail_part_unreadable', testPeriods: 'detail_part_unreadable' })
 })
@@ -232,7 +246,7 @@ test('fixtures: every kind of run goes through the same readers and reads as its
     const v = results.variants.find((x) => x.id === kept.variantId)!
     const guard = v.checks!.guards.find((g) => g.id === 'period_used_vs_asked')!
     const sealedNumbers = results.holdOut.results!
-    assert.ok(sealedMetricRows(sealedNumbers).every((m) => ['totalReturn', 'sharpe', 'excessPoints'].includes(m.key)))
+    assert.ok(sealedMetricRows(sealedNumbers).every((m) => m.unit))
     const by = parseVariantDetail(await source.getVariantDetail(SINGLE, v.id)).datedBy
     assert.equal(guard.state, guard.value === guard.threshold ? 'holds' : 'does_not_hold')
     return { days: holdOutDays(sealedNumbers), guard, why: guardWhy(guard, by), by, leftOut: guard.sampleSize! - guard.threshold, missing: guard.threshold - guard.value! }
@@ -250,7 +264,7 @@ test('fixtures: every kind of run goes through the same readers and reads as its
   assert.match(short.why!, / Of the other \d+, 38 had no prediction, or no price, for any stock\. /)
   assert.deepEqual([short.by, short.guard.state, short.leftOut, short.missing], ['signal_day', 'does_not_hold', 45, 38])
   const unrecorded = await said('unrecorded')
-  assert.deepEqual(unrecorded.days, { counted: '190', why: null })
+  assert.deepEqual(unrecorded.days, { counted: '190', why: 'This run did not record how many trading days its hold-out has, nor which were left out. Returns into the first sessions are not counted.' })
   assert.equal(unrecorded.why, null)
   assert.deepEqual([unrecorded.guard.definitionVersion, unrecorded.leftOut, unrecorded.missing], [3, 0, 45])
   const absent = await said('absent')

@@ -255,7 +255,7 @@ export type TestSummary = Readonly<{
   status: TestStatus
   /** The run's job; absent from older backends, null when unread. */
   job?: Job | null
-  /** Where a failed run stopped, as `RunFailure.code`; the reason of a failed training is not served here. */
+  /** Where a failed run stopped, as in `FailureCodes`; the reason of a failed training is not served here. */
   failureCode?: string | null
 }>
 
@@ -351,6 +351,8 @@ export type StageCounts = Readonly<{
 export type QuoteRefusal = Readonly<{ reason: string; groups: readonly (readonly string[])[] }>
 /** ENG-892: what one variant of `model` costs for this draft; `amount` null with its closed `reason`. */
 export type ModelVariantPrice = Readonly<{ model: string; amount: number | null; reason: string | null }>
+/** What a hold-out would cost later, if the owner asks: the cheapest and the dearest variant, and how long the longest takes. */
+export type QuoteHoldOut = Readonly<{ from: string; to: string; months: number; least: number; most: number; seconds: number | null }>
 export type Quote = Readonly<{
   unit: Unit
   lines: readonly QuoteLine[]
@@ -371,15 +373,19 @@ export type Quote = Readonly<{
   perModelUnavailable?: string | null
   /** B2.5: served raw and read with `parseCheckPolicy`; older quotes omit it. Never fails the quote. */
   checkPolicy?: unknown
+  /** ENG-504: the hold-out of one variant, priced apart and never in `total`; null when no months are kept, or with `stageCountsUnavailable`. Absent from a backend that prices it inside the run (a line `holdout`). Served raw and read by `lib/model-lab/holdout-step.ts`. */
+  holdout?: QuoteHoldOut | null
 }>
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 /**
- * `code` says where it stopped, null when no worker reported one. `reason` is the engine's own reason for
- * a failed training (ENG-1570, ENG-1695), null with `unavailable.reason`. Both are read and worded by
- * `lib/model-lab/test-periods.ts`; absent from older backends.
+ * What stopped a run, a variant or a hold-out. `failureCode` says where, null when no worker reported one.
+ * `failureReason` is the engine's own reason for a failed training (ENG-1570, ENG-1695), null with
+ * `unavailable.failureReason`. Worded by `failedWhy` of `lib/model-lab/test-periods.ts`; absent from older backends.
  */
-export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean; code?: string | null; reason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+export type FailureCodes = Readonly<{ failureCode?: string | null; failureReason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+/** `failure` of a run. The platform calls the two codes `code` and `reason` there; `readRun` gives them the names above. */
+export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean }> & FailureCodes
 export type RunStage = Readonly<{ index: number; name: string; owner: string; detail: string; skipped: boolean }>
 export type Run = Readonly<{
   id: string
@@ -720,18 +726,23 @@ export type HoldOutDays = Readonly<{ version: 1 | 2; sessions: number | null; co
  * The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test
  * days meet the hold-out's dates; `days` says which days `tradingDays` is out of. Both absent from older backends.
  */
-export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; days?: HoldOutDays | null; unavailable?: Readonly<Record<string, string>> }>
+export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; days?: HoldOutDays | null; /** The program that measured them is not the one of the main test (ENG-504); null when one of the two was not recorded. */ enginesChanged?: boolean | null; unavailable?: Readonly<Record<string, string>> }>
 /**
  * A completed variant with no hold-out numbers to open, and why (ENG-1695): the codes of a `FailedVariant`,
  * all null when the worker recorded none. A null reason says why in `unavailable.failureReason`.
  */
-export type NotScored = Readonly<{
-  variantId: string
-  failureCode: string | null
-  failureStage: string | null
-  failureReason: string | null
-  unavailable: Readonly<Record<string, string>>
-}>
+export type NotScored = Readonly<{ variantId: string; failureStage: string | null }> & Required<FailureCodes>
+/* The hold-out as its own step (ENG-504). The three fields are absent from a backend that runs it inside the main test. */
+/**
+ * What the owner can ask for now: the hold-out of the kept variant. `stored`: an older run already has its
+ * numbers, so it opens free and at once; else it is a job of its own, at `cost`, the price to show and to send back.
+ * `mayNotFinish`: the guess of `estimatedSeconds` is above `limitSeconds`, the longest such a job may run (null when not known; absent from older backends).
+ * `until`: when the data of the main test goes, after which nothing can be asked; null is no last day.
+ */
+export type HoldOutAsk = Readonly<{ variantId: string; stored: boolean; cost: number | null; estimatedSeconds: number | null; limitSeconds?: number | null; mayNotFinish: boolean | null; until: string | null }>
+export type HoldOutJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+/** The last hold-out job of a run. `cost`: what is reserved while it waits or runs, then what was charged (0 without numbers). `failure`: only when failed, null when no reason was stored. */
+export type HoldOutJob = Readonly<{ id: string; variantId: string; status: HoldOutJobStatus; askedAt: string; cancelRequested: boolean; cost: number; failure: NotScored | null }>
 /**
  * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
  * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
@@ -742,19 +753,25 @@ export type HoldOut = ResultFeature & Readonly<{
   months?: number | null
   from?: string | null
   to?: string | null
-  /** These dates were already shown for the same stocks and rule (another opening, or another run's period). */
+  /** The owner has already seen results on some of these dates: another run's period, an opening, or the evidence of a feature. */
   seenBefore?: boolean | null
   opened?: HoldOutOpening | null
   results?: HoldOutResults | null
   /** Every completed variant without hold-out numbers; empty when each has them. Absent from older backends. */
   notScored?: readonly NotScored[]
+  /** Null when nothing can be asked now; `askUnavailable` then says why, unless there is nothing to ask. */
+  ask?: HoldOutAsk | null
+  askUnavailable?: string | null
+  job?: HoldOutJob | null
 }>
-export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing', 'read_only_role'] as const
+export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing', 'read_only_role', 'price_not_confirmed', 'holdout_running', 'run_not_repeatable'] as const
 export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
-/** What "Open hold-out" came to: opened (or already opened from this variant), or refused with a closed reason. */
+/** What asking came to: the numbers (stored ones open at once), a job that runs apart (`asked`; `created` false when it already ran), or a closed reason. */
 export type HoldOutOutcome =
-  | Readonly<{ outcome: 'opened'; created: boolean; holdOut: HoldOut }>
-  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null; /** With `holdout_results_missing`: why the variant has no numbers. Absent from older backends. */ notScored?: NotScored | null }>
+  | Readonly<{ outcome: 'opened' | 'asked'; created: boolean; holdOut: HoldOut }>
+  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null; /** With `holdout_results_missing`: why the variant has no numbers. Absent from older backends. */ notScored?: NotScored | null; /** With `price_not_confirmed`: the price now. */ cost?: number | null }>
+/** What a cancel came to: a job that waits ends at once, one that runs ends when the worker stops. */
+export type HoldOutCancel = Readonly<{ status: HoldOutJobStatus; cancelRequested: boolean }>
 
 export type KeptVariant = Readonly<{ variantId: string; keptAt?: string; testId?: string; thesisVersion?: number; ledger?: KeepLedger }>
 
@@ -782,14 +799,7 @@ export type KeepOutcome =
   | Readonly<{ outcome: 'refused'; reason: KeepRefusalReason; guards: readonly KeepBlockingGuard[] }>
 
 /** A set's variant whose chain failed before it had a result (finance-backend #158, B2.3). */
-export type FailedVariant = Readonly<{
-  variantId: string
-  failureCode: string
-  failureStage: string | null
-  /** As `RunFailure.reason`; absent from older backends, null with `unavailable.failureReason`. */
-  failureReason?: string | null
-  unavailable?: Readonly<Record<string, string>>
-}>
+export type FailedVariant = Readonly<{ variantId: string; failureCode: string; failureStage: string | null }> & FailureCodes
 
 /* ---------- stress (finance-backend B2.4) and check families (B2.5) ---------- */
 
@@ -1408,7 +1418,8 @@ export type PairedDifference = Readonly<{
   calendarYears: readonly DifferenceYear[]
 }>
 
-export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired' }>
+/** `testPeriods`: this side's test periods (ENG-1570), null with `unavailable.testPeriods`; absent from older backends. */
+export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired'; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
 
 /**
  * `GET /v1/model-lab/compare` (camelized). Facts first; `difference` only when all

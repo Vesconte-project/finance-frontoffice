@@ -112,7 +112,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <div className="space-y-5">
         <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
         <h1 className="text-page-title text-content-primary">{title}</h1>
-        <ExpiredResults results={r} />
+        <ExpiredResults results={r} unit={viewer.quota.unit} holdOut={holdOutShown(mode)} />
         <PastDataNote />
       </div>
     )
@@ -153,7 +153,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
+          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal', unit: viewer.quota.unit } : null} />
         </div>
         <PastDataNote />
       </div>

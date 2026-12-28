@@ -26,6 +26,14 @@ function modelId(part: string | undefined): string {
   return part
 }
 
+/** The price the person saw, or none: only a hold-out that is paid for has one. */
+function askedCost(body: unknown): number | undefined {
+  const cost = body && typeof body === 'object' ? (body as { cost?: unknown }).cost : undefined
+  if (cost === undefined) return undefined
+  if (typeof cost !== 'number' || !Number.isFinite(cost) || cost <= 0) throw new ModelLabError('invalid')
+  return cost
+}
+
 async function get(source: BffSource, p: readonly string[], query: URLSearchParams | null): Promise<unknown> {
   const [a, b, c] = p
   if (p.length === 1) {
@@ -45,6 +53,8 @@ async function get(source: BffSource, p: readonly string[], query: URLSearchPara
   if (a === 'theses' && p.length === 2) return source.getThesis(id(b))
   if (a === 'theses' && p.length === 3 && c === 'evidence') return source.getEvidence(id(b))
   if (a === 'tests' && p.length === 3 && c === 'results') return source.getTestResults(id(b))
+  // ENG-504: the hold-out alone, read while it waits or runs.
+  if (a === 'tests' && p.length === 3 && c === 'holdout') return source.holdOut(id(b))
   if (a === 'runs' && p.length === 2) return source.getRun(id(b))
   // BE-42: which kept models can join a panel together.
   if (a === 'panels' && b === 'who-can-join' && p.length === 2) {
@@ -91,8 +101,9 @@ async function post(source: BffSource, p: readonly string[], body: unknown, key:
   }
   if (a === 'tests' && p.length === 6 && c === 'variants' && p[4] === 'holdout' && p[5] === 'open') {
     if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
-    return source.openHoldOut(id(b), p[3]!)
+    return source.openHoldOut(id(b), p[3]!, askedCost(body))
   }
+  if (a === 'holdouts' && p.length === 3 && c === 'cancel') return source.cancelHoldOut(id(b))
   if (a === 'models' && p.length === 3 && c === 'propose') return source.proposeModel(modelId(b), parseProposeBody(body))
   if (a === 'models' && p.length === 3 && c === 'withdraw') return source.withdrawModel(modelId(b))
   throw new ModelLabError('not-found')

@@ -764,7 +764,7 @@ test('the sessions no fold scores before the run ends are counted on the same li
   assert.equal(d.unscoredTail?.withoutPredictionReason, 'test_window_past_run_end')
   // The data ends at the run's end, not at the last scored session.
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label · 3 without a prediction', why: 'Data ends Jan 12, 2026 · next test window runs past it' })
-  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out sealed after Jan 12, 2026 · next test window runs past it' })
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out kept apart after Jan 12, 2026 · next test window runs past it' })
   // Only the fold gap: the line is still drawn, from the run's end.
   assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), { value: '3 without a prediction', why: 'Run ends Jan 12, 2026 · next test window runs past it' })
   // The line names no noun, so one session reads the same way.
@@ -799,7 +799,7 @@ test('the last sessions without a return or a label are read and said in a few w
   assert.equal(d.unscoredTail?.sessionsWithoutReturn, 2)
   assert.equal(d.unscoredTail?.lastSession, '2026-01-07')
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label', why: 'Data ends Jan 7, 2026' })
-  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out sealed after Jan 7, 2026' })
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out kept apart after Jan 7, 2026' })
   assert.deepEqual(unscoredTailLine((await read({ ...tail, sessions_without_return: 0, last_booked_session: '2026-01-07' })).unscoredTail)?.value, '1 without a label')
   // Nothing is said when no session is left out, when the block is unavailable, or on an older backend.
   assert.equal(unscoredTailLine((await read({ ...tail, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), null)
@@ -1785,6 +1785,16 @@ test('the set grid and setting dots place each served variant, and a failed one 
   assert.deepEqual(grid.cells.map((row) => row.map((c) => c.variant?.id ?? (c.failed ? 'failed' : 'none'))), [['v001', 'v002'], ['v003', 'failed']])
   const dots = pointsBySetting(r)
   assert.deepEqual(dots[0].values.map((x) => [x.label, x.points]), [['Logistic regression', [4.6, -1.2]], ['Gradient boosting', [8.1]]])
+})
+
+test('compared learning windows and test lengths say their calendar days and about how long that is (ENG-1522)', () => {
+  const dims = [
+    { id: 'train', label: 'Learning window', values: [252, 504], labels: ['252 days', '504 days'] },
+    { id: 'horizon', label: 'Over how long', values: [60, 90], labels: ['60 days', '90 days'] },
+  ]
+  const r = parse(payload({ dimensions: dims, variants: [variant({ id: 'v001', values: { train: 252, horizon: 60 } }), variant({ id: 'v002', values: { train: 504, horizon: 90 } })] }))
+  assert.deepEqual(r.dimensions.map((d) => d.labels), [['252 calendar days, about 8 months', '504 calendar days, about 17 months'], ['60 days', '90 days']])
+  assert.deepEqual(r.dimensions.map((d) => d.values), [[252, 504], [60, 90]])
 })
 
 test('the run rail reads points ahead from the run index (BE-38), never from per-run reads', () => {
