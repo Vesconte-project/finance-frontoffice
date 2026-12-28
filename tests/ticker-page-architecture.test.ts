@@ -476,9 +476,7 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.doesNotMatch(overview, /fetch\([^)]*take/i)
   // The hero chart opens on 1Y.
   assert.match(overview, /useState<ChartTimeframe>\('1Y'\)/)
-  // Events layer: the next day's move on the card, insiders being built; no guidance (ENG-121).
-  assert.match(dialog, /nextSessionChange/)
-  assert.match(dialog, /data-event-next-day/)
+  // Events layer: insiders being built; no guidance (ENG-121).
   assert.match(dialog, /Insider trades are being added/)
   assert.doesNotMatch(readRepoFile('lib/chart-events.ts'), /guidance|getTickerDisclosures/)
   // Screens: 1400px maximum, 20px phone margins (14px below 340px).
@@ -568,4 +566,12 @@ test('a company Signals URL leads to the overview while Signals are unpublished'
   assert.equal(SIGNALS_PUBLISHED, false)
   assert.equal(companySignalsHref('qas'), '/stocks/QAS')
   assert.equal(companySignalsHref('BRK.B', new URLSearchParams({ family: 'trend' })), '/stocks/BRK.B')
+})
+
+test('the old move of the price beside an event does not come back', () => {
+  // The site does not know the hour of an event nor the hours of its exchange, so it cannot tell which session is the reaction (ENG-1747).
+  // Only the old names are looked for here: the browser tests read the whole box of an event, so they see a move under any name.
+  for (const file of ['lib', 'components', 'app', 'hooks'].flatMap(walkRuntimeFiles)) {
+    assert.doesNotMatch(readRepoFile(file), /nextSessionChange|Next session|[Nn]ext-session|Next day|Close that day/, file)
+  }
 })

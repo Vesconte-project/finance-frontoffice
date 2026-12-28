@@ -85,17 +85,14 @@ export default function StockEventsResearch({
   disclosures,
   actions,
   closes,
-  closesCurrency,
 }: {
   data: StockResearchIdentity
   events: EventCalendarPayload | null
   disclosures: DisclosurePayload | null
   /** Dividends and splits with their amounts and dates, for the chosen event's detail. */
   actions: CorporateActionsPayload | null
-  /** Reported daily closes, oldest first; empty when prices are unavailable. */
+  /** Closes, one a week, oldest first; empty when prices are unavailable. */
   closes: TimelineClose[]
-  /** The label of those closes. */
-  closesCurrency: string | null
 }) {
   const isFund = data.kind === 'fund'
   // Only the kinds the page reads: results, dividends and splits, and filed documents.
@@ -156,8 +153,6 @@ export default function StockEventsResearch({
     } : null,
     actions: actions?.available !== false ? actions?.rows ?? [] : [],
     documents: filings.map((filing) => ({ date: filing.date, label: filing.label, url: filing.url })),
-    closes,
-    closesCurrency,
     // Earnings figures carry no label of their own: they are in the currency of the revenue the company reports.
     compactMoney: (value) => formatCompactMoney(value, data.revenueCurrency),
   })

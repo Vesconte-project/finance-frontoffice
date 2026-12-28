@@ -3,10 +3,9 @@
  * events on the days they happened, and the scheduled ones after today.
  *
  * Everything placed comes from the backend: reported closes, and events at
- * their own dates. The only arithmetic is the next session's move, the same
- * reported-close change the expanded chart's events layer shows.
+ * their own dates.
  */
-import { markerBarIndex, nextSessionChange, stackMarkerLevels, type EventMarkerCategory } from './event-markers'
+import { markerBarIndex, stackMarkerLevels, type EventMarkerCategory } from './event-markers'
 
 export type TimelineRange = '1Y' | '2Y' | '5Y'
 export const TIMELINE_RANGES: readonly TimelineRange[] = ['1Y', '2Y', '5Y']
@@ -24,8 +23,6 @@ export type PlacedEvent = TimelineEvent & {
   /** The close the stem points at; null for a scheduled event. */
   y: number | null
   upcoming: boolean
-  /** Next session's close against the event day's, in percent; null when unknown or scheduled. */
-  nextSession: number | null
   /** Whole days from today to a scheduled event. */
   daysAway: number | null
 }
@@ -123,7 +120,6 @@ export function timelineGeometry(input: {
       level: Math.min(lanes - 1, levels[index]),
       y: bar === null ? null : round(yOf(prices[bar])),
       upcoming,
-      nextSession: bar === null ? null : nextSessionChange(prices, bar),
       daysAway: upcoming ? daysBetween(today, event.date) : null,
     }
   })

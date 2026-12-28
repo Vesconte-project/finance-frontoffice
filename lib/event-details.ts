@@ -1,15 +1,13 @@
 /**
  * What a chosen event on the Events timeline can say beyond its kind, date and
  * title, from reads the page already has: the quarter's reported results for an
- * earnings date, the dividend's amount and dates, a split's ratio, the day's
- * close, and documents filed that day. Values are shown as reported; nothing is
- * computed except the next session's move, which the timeline already gives.
+ * earnings date, the dividend's amount and dates, a split's ratio, and documents
+ * filed that day. Values are shown as reported; nothing is computed.
  */
 import type { CorporateActionRow } from './canonical-research'
 import type { EarningsObservation } from './earnings-chart'
-import type { TimelineClose, TimelineEvent } from './event-timeline'
+import type { TimelineEvent } from './event-timeline'
 import { currencyUnit, normalizeMoneyValue } from './currency'
-import { markerBarIndex } from './event-markers'
 import { formatFullDay } from './format-date'
 
 export type EventFact = { label: string; value: string }
@@ -67,13 +65,9 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
   next: NextEarningsFacts | null
   actions: readonly CorporateActionRow[]
   documents: ReadonlyArray<{ date: string; label: string; url: string }>
-  closes: readonly TimelineClose[]
-  /** The label of the closes. */
-  closesCurrency: string | null
   /** Formats a large amount of the accounts (revenue). */
   compactMoney: (value: number) => string
 }): Record<string, EventDetail> {
-  const dates = context.closes.map((point) => point.date)
   const details: Record<string, EventDetail> = {}
   for (const event of events) {
     const facts: EventFact[] = []
@@ -106,10 +100,6 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
     if (event.category === 'company') {
       const split = nearest(context.actions.filter((row) => (row.actionType ?? '').toLowerCase().includes('split')), event.date, (row) => row.exDate, 1)
       if (split?.splitRatioText) facts.push({ label: 'Split ratio', value: split.splitRatioText })
-    }
-    if (!upcoming) {
-      const bar = markerBarIndex(dates, event.date)
-      if (bar !== null) facts.push({ label: 'Close that day', value: formatAmount(context.closes[bar].close, context.closesCurrency) })
     }
     const documents = context.documents
       .filter((document) => document.date === event.date)

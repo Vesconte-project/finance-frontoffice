@@ -39,7 +39,8 @@ function clockOf(raw: Raw, date: string, where: string): EventRow['clock'] {
 const MISSING = {
   not_out: { missing: 'Not published', detail: 'The day passed without a figure' },
   not_kept: { missing: 'Not recorded', detail: 'The figure of that day was not seen as it came out' },
-  no_rate: { missing: 'Not published' },
+  // The report came out, but the rate it is quoted by also needs a month that never did.
+  no_rate: { missing: 'Not calculated', detail: 'A figure that it needs was never published' },
   not_collected: { missing: 'Not available', detail: 'The figures of this report are being built', unread: true },
 } as const
 
