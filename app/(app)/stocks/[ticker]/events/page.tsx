@@ -30,10 +30,10 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
   // Prices only draw the line under the events; without them the events still show. They follow the page's
   // currency, so they wait for the identity alone, not for the other reads (one backend round fewer).
   const prices = identity.then((data) => data
-    ? getClosesIn(ticker.toUpperCase(), TIMELINE_DAYS, data.displayCurrency).catch(() => ({ points: [], currency: null }))
-    : { points: [], currency: null })
+    ? getClosesIn(ticker.toUpperCase(), TIMELINE_DAYS, data.displayCurrency).catch(() => ({ points: [] }))
+    : { points: [] })
 
-  const [data, events, disclosures, actions, { points, currency: closesConverted }] = await Promise.all([
+  const [data, events, disclosures, actions, { points }] = await Promise.all([
     identity,
     getTickerEvents(ticker, {
       startDate: isoDate(start),
@@ -51,7 +51,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
   return (
     <>
       <CurrencyNotice display={displayCurrency} listing={data.listingCurrency} summaryConverted={data.displayCurrency !== null} kept={keptAsReported([{ label: 'dividend amounts', read: actions }])} />
-      <StockEventsResearch data={data} events={events} disclosures={disclosures} actions={actions} closes={closes} closesCurrency={closesConverted ?? data.listingCurrency} />
+      <StockEventsResearch data={data} events={events} disclosures={disclosures} actions={actions} closes={closes} />
     </>
   )
 }

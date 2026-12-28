@@ -184,7 +184,6 @@ export async function figures(over = {}, currency) {
       header: price, move: move.trim(), card: card.price,
       overview: only(overview, /Last close, \|[^|]+\|([^|]+)/g),
       history: only(ownership, /→\|to\|([^|]+)/g),
-      close: only(events, /\[Close that day: ([^\]]+)\]/g),
     },
     quoted: header.match(/, quoted as \|([^|]+)/)?.[1] ?? null,
     market: { overview: only(overview, /Market cap\|([^|]+)/g), card: card.marketCap, shares: only(ownership, /Shares\|([^|]*\d[^|]*)/g) },

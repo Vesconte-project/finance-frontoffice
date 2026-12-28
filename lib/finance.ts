@@ -518,7 +518,7 @@ export const getOhlcData = cache(async (
 export const getTickerFundamentals = cache(async (ticker: string): Promise<TickerFundamentals> => loadTickerFundamentals(ticker))
 
 /**
- * The full daily history as reported, each close beside the backend's
+ * The full history as reported, each close beside the backend's
  * conversion into `currency` (null for a day without a rate). For the price
  * chart's "Show in {currency}" view; nothing is converted here. `refused` when
  * the backend no longer lists the currency.
@@ -538,9 +538,10 @@ export const getConvertedCloses = cache(async (
 })
 
 /**
- * Daily closes for a research tab: in the display currency when one is chosen
- * (the backend's value of each day; days without a rate are left out), else as
- * reported. A currency the backend stopped listing falls back to reported closes.
+ * Closes for a research tab, one a week when it asks for more than a year: in the
+ * display currency when one is chosen (the backend's value on the day of each close;
+ * a close without a rate is left out), else as reported. A currency the backend
+ * stopped listing falls back to reported closes.
  */
 export async function getClosesIn(ticker: string, periodDays: number, currency: string | null): Promise<{ points: PricePoint[]; currency: string | null }> {
   if (!currency) return { points: await getHistoricalData(ticker, periodDays), currency: null }
