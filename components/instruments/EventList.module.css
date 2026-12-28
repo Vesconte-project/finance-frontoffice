@@ -63,7 +63,8 @@
   }
 
   .list tbody th {
-    width: 5.375rem;
+    width: 5rem;
+    padding-right: 0;
   }
 }
 
