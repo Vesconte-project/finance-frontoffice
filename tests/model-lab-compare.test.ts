@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { differenceReasonText, differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam } from '../lib/model-lab/compare'
+import { differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam } from '../lib/model-lab/compare'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { testId } from '../lib/model-lab/fixtures/theses'
 import { labHref } from '../lib/model-lab/ia'
+import { reasonText } from '../lib/model-lab/results'
 
 const A = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
 const B = '7a1c2d3e-4f50-4617-8899-aabbccddeeff'
@@ -213,7 +214,7 @@ test('the fixture serves the difference on Pro; on Free its served reason is rea
   const free = await at('free')
   assert.equal(free.difference, null)
   assert.equal(free.unavailable.difference, 'comparability_not_recorded')
-  assert.deepEqual(differenceView(free), { state: 'not_evaluated', reason: differenceReasonText('comparability_not_recorded') })
+  assert.deepEqual(differenceView(free), { state: 'not_evaluated', reason: reasonText('comparability_not_recorded') })
 })
 
 test('the picker pages through the run index: finished runs, A\'s single run never as B, no run listed twice', async () => {

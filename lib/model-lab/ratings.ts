@@ -3,8 +3,8 @@
  *
  * Nothing here is served yet. finance-backend ranks three readings today
  * (`/v1/screener/rankings`, `longTerm`, `income`, `shortTerm`) with no weights in any schema,
- * and the `rating` job is `needs_data`: "Our scores are not in the research data with their
- * dated history." (`app/model_lab_capabilities.py`). A model's call for today is not served
+ * and the `rating` job is `needs_data`: "It will test our scores as one signal, once they are in the
+ * research data with their dates." (`app/model_lab_capabilities.py`). A model's call for today is not served
  * either (BE-42 `daily_inference_not_available`). So the real source returns every part null
  * (`RATINGS_NOT_SERVED`, no request) and the pages draw each chart as "Being built" at its
  * final size. The fixture source fills the same shape with made-up facts so the whole design

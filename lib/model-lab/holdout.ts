@@ -2,6 +2,7 @@ import { HOLDOUT_OFFERED } from './check-policy'
 import { onScale } from './checks'
 import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutOutcome, HoldOutRefusalReason, HoldOutResults } from './contract'
 import type { ModelLabMode } from './mode'
+import { reasonText, reasonWord } from './results'
 import { isPeriodCountName, variantFailedWhy } from './test-periods'
 import { formatFullDay } from '../format-date'
 
@@ -28,13 +29,9 @@ export function holdOutPhase(h: HoldOut): HoldOutPhase {
   return 'unread'
 }
 
-/** Why no hold-out shows, in the dashed mark's words. */
-export const HOLDOUT_NONE: Readonly<Record<string, { word: string; detail: string }>> = {
-  not_built: { word: 'Not built yet', detail: 'No dates were kept aside.' },
-  not_requested: { word: 'Not asked for', detail: 'No dates were kept aside.' },
-  not_enough_history: { word: 'Too short', detail: 'The history was too short to keep dates aside.' },
-}
-export const holdOutNone = (reason: string) => HOLDOUT_NONE[reason] ?? { word: 'Not known', detail: 'No dates were kept aside.' }
+/** Why no hold-out shows, in the dashed mark's words. `not_requested` is the hold-out's own: elsewhere it is an audit nobody asked for. */
+export const holdOutNone = (reason: string): Readonly<{ word: string; detail: string }> =>
+  reason === 'not_requested' ? { word: 'Not asked for', detail: 'No dates were kept aside.' } : { word: reasonWord(reason), detail: reasonText(reason) }
 
 /** Each closed refusal (finance-backend `HoldoutRefusal`) in one short sentence. */
 export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
@@ -46,6 +43,7 @@ export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
   holdout_already_opened: 'It was already opened for these stocks, rule and dates.',
   // No sealed numbers arrived, or none of the hold-out's days could be scored: it stays sealed.
   holdout_results_missing: 'There are no sealed numbers to open.',
+  read_only_role: 'Your role can only read.',
 }
 
 /** A refused opening in words: the refusal, why the variant has no numbers where that is the refusal, and the day of the opening that stands. */

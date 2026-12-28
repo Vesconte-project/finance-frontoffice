@@ -3,7 +3,7 @@ import test, { beforeEach } from 'node:test'
 import { availability, AVAILABILITY_TAGS } from '../lib/model-lab/availability'
 import { handleModelLabRequest, type BffRequest, type BffSource } from '../lib/model-lab/bff'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { FACTS, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName, parseComparison } from '../lib/model-lab/compare'
+import { FACTS, factRows, factsClaim, jobName, parseComparison } from '../lib/model-lab/compare'
 import { ModelLabError, type GuardCheck, type ThesisDetail, type ThesisSummary } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { GUARD_STATE_WORD, guardCount, guardsHold, notApplicableLine } from '../lib/model-lab/guards'
@@ -199,12 +199,12 @@ test('an older backend: four facts comparable, the job in job_fact, and the diff
   assert.equal(c.facts?.length, 4)
   assert.equal(c.difference, null)
   assert.deepEqual(c.jobFact, { fact: 'job', state: 'differs', a: { job: 'rise' }, b: { job: 'barrier' } })
-  assert.equal(differenceReasonText(c.unavailable.difference), 'These runs do different jobs, so their results are not compared.')
-  assert.equal(differenceReasonWord(c.unavailable.difference), 'Not calculated')
+  assert.equal(reasonText(c.unavailable.difference), 'These runs do different jobs, so their results are not compared.')
+  assert.equal(reasonWord(c.unavailable.difference), 'Not calculated')
   const unknown = parseCompare(comparison({ difference: null, unavailable: { difference: 'job_not_recorded' }, job_fact: { fact: 'job', state: 'unknown', a: { job: null }, b: { job: 'beat' } } }))
   assert.equal(unknown.jobFact?.state, 'unknown')
   assert.equal(unknown.jobFact?.a.job, null)
-  assert.equal(differenceReasonText(unknown.unavailable.difference), 'One run has no recorded job, so results are not compared.')
+  assert.equal(reasonText(unknown.unavailable.difference), 'One run has no recorded job, so results are not compared.')
   upstream(() => parseCompare(comparison({ job_fact: { fact: 'job', state: 'maybe', a: { job: 'beat' }, b: { job: 'beat' } } })))
 })
 

@@ -174,7 +174,7 @@ export function auditTestWords(t: AuditTest): string {
 }
 
 /* The engine's reasons today (finance-backend PLACEBO_REASONS). The field is open text: another code is shown as written. */
-const AUDIT_REASON_WORDS: Readonly<Record<string, string>> = {
+export const AUDIT_REASON_WORDS: Readonly<Record<string, string>> = {
   not_walk_forward: 'Needs test windows',
   no_prediction_rows: 'No predictions to score',
   too_few_rows: 'Too few rows',

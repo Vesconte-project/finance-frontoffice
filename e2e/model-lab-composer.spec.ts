@@ -717,8 +717,23 @@ test('a price that fails is an inline error with a retry, and Run stays off', as
   await expect(summary(page).getByRole('heading', { name: 'The price didn’t load' })).toBeVisible({ timeout: 30_000 })
 })
 
+test('a draft refused for its own values says which, and its button leads to them, never to a second try', async ({ page }) => {
+  await preview(page, 'composer=quote-refused')
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await page.getByRole('button', { name: '10 trading days' }).click()
+  await page.getByLabel('Compare several values').check()
+  await page.getByRole('button', { name: '5 trading days', exact: true }).click()
+  await expect(summary(page).getByRole('heading', { name: 'Too many variants' })).toBeVisible({ timeout: 30_000 })
+  await expect(summary(page).getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
+  await summary(page).getByRole('button', { name: 'Change values' }).click()
+  await expect(page.locator('button[data-param-compared]')).toBeFocused()
+})
+
 for (const [state, title, action] of [
-  ['refuse-quota', 'Run allowance used up', 'See plans'],
+  ['refuse-quota', 'Not enough allowance left', 'See plans'],
+  ['refuse-storage', 'Not enough free storage', 'Open your runs'],
   ['refuse-forbidden', 'Your account can’t start this run', 'Open your plan'],
   ['refuse-unavailable', 'The run couldn’t start', 'Try again'],
 ] as const) {
@@ -1001,7 +1016,7 @@ test('Rules keep the rules on confidence and the Positions group open, in the bo
   const short = direction.locator('[data-option="long_short"]')
   await expect(short).toBeDisabled()
   await expect(short).toContainText('Not yet')
-  await expect(short).toContainText('The research worker does not run this setting yet.')
+  await expect(short).toContainText('Long and short is built, but not open yet.')
   await expect(step.locator('[data-every-setting] [data-param="direction"], [data-every-setting] [data-param="portfolio"], [data-every-setting] [data-param="topn"]')).toHaveCount(0)
   await expect(positions.getByRole('radiogroup', { name: 'Position size' }).getByRole('radio', { name: 'Same each time' })).toBeChecked()
   // A number drawn as a box takes a typed value.

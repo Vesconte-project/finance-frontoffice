@@ -75,32 +75,14 @@ export function parseModels(value: unknown): readonly ModelSummary[] {
 
 /* ---------- card lines ---------- */
 
-/**
- * Why a card line is null, in the backend's closed words. The reader's word for each is
- * in `LINE_REASON_WORD`; a new reason refuses the card until it is added there.
- */
-export const LINE_REASONS = [
-  'not_recorded',
-  'served_by_run_route',
-  'durable_record_missing',
-  'holdout_not_kept',
-  'not_put_forward',
-  'submit_to_live_not_built',
-  'not_built',
-  'no_active_model',
-  'job_purged',
-  'choice_not_recorded',
-] as const
-export type LineReason = (typeof LINE_REASONS)[number]
-
-/** One card line: a value with the source it was read from, or null with a closed reason. */
-export type CardLine<T> = Readonly<{ value: T; source: string; reason: null }> | Readonly<{ value: null; source: string; reason: LineReason }>
+/** One card line: a value with the source it was read from, or null with the backend's reason code (`reasonWord` has the words). */
+export type CardLine<T> = Readonly<{ value: T; source: string; reason: null }> | Readonly<{ value: null; source: string; reason: string }>
 
 function cardLine<T>(value: unknown, read: (value: unknown) => T): CardLine<T> {
   if (!isRecord(value) || !isText(value.source)) fail()
   if (value.value === null) {
-    if (!isText(value.reason) || !(LINE_REASONS as readonly string[]).includes(value.reason)) fail()
-    return { value: null, source: value.source, reason: value.reason as LineReason }
+    if (!isText(value.reason) || !value.reason) fail()
+    return { value: null, source: value.source, reason: value.reason }
   }
   if (value.reason !== null) fail()
   return { value: read(value.value), source: value.source, reason: null }
@@ -184,8 +166,6 @@ function report(value: unknown): Report {
 
 export const HOLDOUT_STATUSES = ['sealed', 'opened', 'opened_by_another_model'] as const
 export type HoldOutStatus = (typeof HOLDOUT_STATUSES)[number]
-export const CLAIM_REASONS = ['sealed_numbers_missing', 'not_judged_on_hold_out', 'check_policy_unreadable', 'not_in_sealed_numbers'] as const
-export type ClaimReason = (typeof CLAIM_REASONS)[number]
 export type ClaimId = (typeof CLAIM_CHECKS)[number]
 /** One claim judged a second time on the sealed numbers: one point against the plain threshold. */
 export type SealedClaim = Readonly<{
@@ -195,7 +175,7 @@ export type SealedClaim = Readonly<{
   threshold: number | null
   comparison: 'gt'
   state: 'holds' | 'does_not_hold' | 'not_evaluated'
-  reason: ClaimReason | null
+  reason: string | null
 }>
 /** Who opened the hold-out and what they had seen first; only the fields the review reads. */
 export type HoldOutAccess = Readonly<{ openedBy: string | null; openedAt: string | null; configurationsSeen: number | null; seenBefore: boolean | null }>
@@ -214,10 +194,10 @@ function claim(value: unknown): SealedClaim {
   if (!isRecord(value) || !isText(value.id) || !(CLAIM_CHECKS as readonly string[]).includes(value.id)) fail()
   if (!textOrNull(value.metric) || !numOrNull(value.value) || !numOrNull(value.threshold) || value.comparison !== 'gt') fail()
   if (value.state !== 'holds' && value.state !== 'does_not_hold' && value.state !== 'not_evaluated') fail()
-  if (value.reason !== null && !(isText(value.reason) && (CLAIM_REASONS as readonly string[]).includes(value.reason))) fail()
+  if (!textOrNull(value.reason) || value.reason === '') fail()
   // A judged claim carries its value and no reason; one not evaluated says why.
   if (value.state === 'not_evaluated' ? value.reason === null : value.value === null || value.reason !== null) fail()
-  return { id: value.id as ClaimId, metric: value.metric, value: value.value, threshold: value.threshold, comparison: 'gt', state: value.state, reason: value.reason as ClaimReason | null }
+  return { id: value.id as ClaimId, metric: value.metric, value: value.value, threshold: value.threshold, comparison: 'gt', state: value.state, reason: value.reason }
 }
 
 function access(value: unknown): HoldOutAccess | null {
@@ -432,14 +412,17 @@ export const PROPOSE_REFUSALS = [
   'holdout_claim_not_judged',
   'durable_record_missing',
   'proposal_withdrawn',
+  'read_only_role',
 ] as const
 export type ProposeRefusal = (typeof PROPOSE_REFUSALS)[number]
 export type ProposeOutcome =
   | Readonly<{ outcome: 'proposed'; created: boolean; candidate: Candidate }>
   | Readonly<{ outcome: 'refused'; reason: ProposeRefusal }>
+export const WITHDRAW_REFUSALS = ['not_proposed', 'read_only_role'] as const
+export type WithdrawRefusal = (typeof WITHDRAW_REFUSALS)[number]
 export type WithdrawOutcome =
   | Readonly<{ outcome: 'withdrawn'; created: boolean; candidate: Candidate }>
-  | Readonly<{ outcome: 'refused'; reason: 'not_proposed' }>
+  | Readonly<{ outcome: 'refused'; reason: WithdrawRefusal }>
 
 /** A 201 or 200 answer to propose or withdraw: `created` false when nothing new was recorded. */
 export function parseProposal(value: unknown): Readonly<{ created: boolean; candidate: Candidate }> {
@@ -447,12 +430,12 @@ export function parseProposal(value: unknown): Readonly<{ created: boolean; cand
   return { created: value.created, candidate: parseCandidate(value.candidate) }
 }
 
-/** A 409's `detail`: one of the closed reasons, or not a refusal at all. */
+/** The `detail` of a refused proposal (409) or role (403): one of the closed reasons, or not a refusal at all. */
 export function proposeRefusal(detail: unknown): ProposeRefusal | null {
   return isRecord(detail) && isText(detail.reason) && (PROPOSE_REFUSALS as readonly string[]).includes(detail.reason) ? (detail.reason as ProposeRefusal) : null
 }
-export function withdrawRefusal(detail: unknown): 'not_proposed' | null {
-  return isRecord(detail) && detail.reason === 'not_proposed' ? 'not_proposed' : null
+export function withdrawRefusal(detail: unknown): WithdrawRefusal | null {
+  return isRecord(detail) && isText(detail.reason) && (WITHDRAW_REFUSALS as readonly string[]).includes(detail.reason) ? (detail.reason as WithdrawRefusal) : null
 }
 
 /** The body the browser sends to propose: the consent version and SHA-256 it showed. */
@@ -465,20 +448,6 @@ export function parseProposeBody(body: unknown): ProposeBody {
 
 /* ---------- the reader's words ---------- */
 
-/** One short reason per null line, for the dashed missing mark (FV-19). */
-export const LINE_REASON_WORD: Readonly<Record<LineReason, string>> = {
-  not_recorded: 'Not recorded',
-  served_by_run_route: 'On the run page',
-  durable_record_missing: 'Not recorded',
-  holdout_not_kept: 'No hold-out',
-  not_put_forward: 'Not proposed',
-  submit_to_live_not_built: 'Not built yet',
-  not_built: 'Not built yet',
-  no_active_model: 'No active model',
-  job_purged: 'Run removed',
-  choice_not_recorded: 'Not recorded',
-}
-
 /** One sentence per refusal of a proposal, shown in its PromptPanel. */
 export const PROPOSE_REFUSED: Readonly<Record<ProposeRefusal, string>> = {
   consent_text_outdated: 'The consent text changed. Read it again.',
@@ -489,19 +458,18 @@ export const PROPOSE_REFUSED: Readonly<Record<ProposeRefusal, string>> = {
   holdout_claim_not_judged: 'No claim could be judged on the hold-out.',
   durable_record_missing: 'The run’s record is missing.',
   proposal_withdrawn: 'You withdrew it. It can’t be proposed again.',
+  read_only_role: 'Your role can only read.',
+}
+/** One sentence per refusal of a withdrawal. */
+export const WITHDRAW_REFUSED: Readonly<Record<WithdrawRefusal, string>> = {
+  not_proposed: 'It is not proposed.',
+  read_only_role: 'Your role can only read.',
 }
 
 export const HOLDOUT_STATUS_WORD: Readonly<Record<HoldOutStatus, string>> = {
   sealed: 'Sealed',
   opened: 'Opened',
   opened_by_another_model: 'Opened on another model',
-}
-
-export const CLAIM_REASON_WORD: Readonly<Record<ClaimReason, string>> = {
-  sealed_numbers_missing: 'Not reported',
-  not_judged_on_hold_out: 'Not judged here',
-  check_policy_unreadable: 'Not known',
-  not_in_sealed_numbers: 'Not reported',
 }
 
 /** What the owner can do with a model now: propose it, withdraw it, or nothing. */

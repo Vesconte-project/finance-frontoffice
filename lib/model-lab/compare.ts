@@ -8,8 +8,7 @@ import {
   type RunComparison,
 } from './contract'
 import { readJob } from './jobs'
-import { MISSING_REASON } from '../missing-value'
-import { reasonText, reasonWord } from './results'
+import { reasonText } from './results'
 import { LOCKED_REASONS } from './run-report'
 import type { RunIndexItem } from './run-index'
 
@@ -228,19 +227,6 @@ export function jobGuard(comparison: RunComparison): JobGuard {
 export const FACT_LABEL: Readonly<Record<CompareFactName, string>> = { period: 'Period', snapshot: 'Data snapshot', benchmark: 'Benchmark', costs: 'Costs', job: 'Job' }
 export const STATE_LABEL: Readonly<Record<CompareFact['state'], string>> = { same: 'Same', differs: 'Differs', unknown: 'Not recorded' }
 
-/** Why no difference figure is shown, short. Other codes fall back to the shared reason words. */
-const DIFFERENCE_REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }>>> = {
-  not_comparable: { word: MISSING_REASON.notCalculated, detail: 'The runs differ on a fact above.' },
-  comparability_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'A fact above was not recorded for one run.' },
-  no_shared_dates: { word: MISSING_REASON.notCalculated, detail: 'The runs share no dates.' },
-  // The job guard (finance-backend BE-2): served while `comparable` stays on the four facts.
-  jobs_differ: { word: MISSING_REASON.notCalculated, detail: 'These runs do different jobs, so their results are not compared.' },
-  job_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'One run has no recorded job, so results are not compared.' },
-}
-
-export const differenceReasonWord = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.word) || reasonWord(code)
-export const differenceReasonText = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.detail) || reasonText(code)
-
 /**
  * How the page draws the difference, read from what the backend served (finance-backend
  * `compare` and the plan gate `compare_difference`): served, it is drawn; withheld with a plan
@@ -253,7 +239,7 @@ export function differenceView(c: Pick<RunComparison, 'difference' | 'unavailabl
   if (c.difference) return { state: 'ok', reason: null }
   const code = c.unavailable.difference
   if (code && LOCKED_REASONS.has(code)) return { state: 'locked', reason: reasonText(code) }
-  return { state: 'not_evaluated', reason: differenceReasonText(code) }
+  return { state: 'not_evaluated', reason: reasonText(code) }
 }
 
 /**

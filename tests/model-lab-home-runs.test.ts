@@ -4,7 +4,7 @@ import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
-import { MISSING_BENCHMARK, benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, lineBenchmark, measureFor, modelShort, position, rangeKey, rangeRows, runsByBenchmark, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
+import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, lineBenchmark, measureFor, modelShort, position, rangeKey, rangeRows, runsByBenchmark, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
 import { readDatasetStamp, readResolvedDataset } from '../lib/model-lab/dataset'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
@@ -123,7 +123,11 @@ test('runs group by thesis in served order; rows read the served words and reaso
   assert.equal(missingReason('test_is_a_set').word, 'Per variant')
   assert.equal(missingReason('testIsASet').word, 'Per variant')
   assert.equal(missingReason('durableRecordMissing').word, 'Not recorded')
-  assert.deepEqual(missingReason('something_new'), { word: 'Not calculated', detail: null })
+  // Any other code has the words every page has for it, and none is ever shown as a code.
+  assert.deepEqual(missingReason('cutoffNotRecorded'), { word: reasonWord('cutoff_not_recorded'), detail: reasonText('cutoff_not_recorded') })
+  assert.notEqual(missingReason('cutoff_not_recorded').word, 'Not calculated')
+  assert.deepEqual(missingReason('something_new'), { word: 'Not known', detail: 'No reason given.' })
+  assert.deepEqual(missingReason(undefined), { word: 'Not calculated', detail: null })
   for (const code of ['notCompleted', 'notRecorded', 'noPositionsSimulated', 'jobPurged']) assert.ok(missingReason(code).word.split(' ').length <= 3)
 })
 
@@ -654,8 +658,7 @@ test('ENG-966: the Runs page splits one job\'s runs by served benchmark, each pa
   ], () => undefined)
   assert.deepEqual(why.map((p) => [p.missing, p.items.length, p.scaled]), [['No positions', 1, false], ['Not known', 2, false]])
   // The words are the site's (one term per reason, FV-19).
-  assert.deepEqual([MISSING_BENCHMARK.not_recorded, MISSING_BENCHMARK.several_benchmarks_compared], [MISSING_REASON.notRecorded, MISSING_REASON.notKnown])
-  assert.equal(MISSING_BENCHMARK.no_positions_simulated, missingReason('no_positions_simulated').word)
+  assert.deepEqual(['not_recorded', 'several_benchmarks_compared', 'no_positions_simulated'].map(reasonWord), [MISSING_REASON.notRecorded, MISSING_REASON.notKnown, 'No positions'])
   // Two lists of a mixed thesis, or of a thesis not read, are two benchmarks; one thesis's own list otherwise.
   assert.deepEqual(runsByBenchmark([points({ testId: 'p1', thesisId: 'z', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'z', ...served('peers', null) }, 1)], () => undefined).map((p) => p.key), ['peers:p1', 'peers:p2'])
   const peers = runsByBenchmark([points({ testId: 'p1', thesisId: 'm', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'm', ...served('peers', null) }, 1)], thesisOf)

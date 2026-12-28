@@ -75,6 +75,11 @@ function row(id: string, family: string | null, base: boolean, caps: Capabilitie
   return { id, family, base, inRuns: caps.features.runnableColumns.includes(id), availability: entry ? entry.availability : fallback, entry, entryIndex }
 }
 
+/** The served families that cannot be used yet and that the table (its `drawn` families) does not show: what the catalogue leaves out, each with its served availability. */
+export function familiesLeftOut(view: CatalogueView, drawn: ReadonlySet<string>): readonly FeatureGroup[] {
+  return view.groups.filter((g) => g.kind === 'family' && g.availability.state !== 'available' && !drawn.has(g.id))
+}
+
 /** The catalogue, grouped: the always-in returns first, then each family in served order, then any catalogue entry outside them. */
 export function catalogueView(caps: Capabilities): CatalogueView {
   const { features } = caps

@@ -1,4 +1,4 @@
-import type { GuardCheck, GuardId, GuardState } from './contract'
+import type { GuardCheck, GuardId, GuardState, KeepRefusalReason } from './contract'
 
 /*
  * Guard checks v1 in the reader's words (docs/features/model-lab-checks.md).
@@ -79,4 +79,15 @@ export function guardsHold(guards: readonly GuardCheck[] | null | undefined): bo
   if (!guards?.length) return false
   const applicable = guards.filter((g) => g.state !== 'not_applicable')
   return applicable.length > 0 && applicable.every((g) => g.state === 'holds')
+}
+
+/** Each closed refusal (finance-backend #155) in one short sentence. */
+export const KEEP_REFUSED: Readonly<Record<KeepRefusalReason, string>> = {
+  guard_does_not_hold: 'A guard does not hold.',
+  guard_not_evaluated: 'A guard was not evaluated; that is never a pass.',
+  guards_incomplete: 'Its guards were not served.',
+  run_not_completed: 'The run has not finished.',
+  results_expired: 'Its results were removed after the retention period.',
+  internal_plan_required: 'Keeping needs the internal plan.',
+  read_only_role: 'Your role can only read.',
 }

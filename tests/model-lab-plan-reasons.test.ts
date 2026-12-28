@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { differenceReasonText, differenceReasonWord, parseComparison } from '../lib/model-lab/compare'
+import { parseComparison } from '../lib/model-lab/compare'
 import type { TestResults, Variant, VariantDetail } from '../lib/model-lab/contract'
 import { parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
 import { LOCKED_REASONS, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
@@ -37,8 +37,8 @@ test('every plan reason the backend can send is a locked reason with its own lin
     assert.ok(LOCKED_REASONS.has(code), code)
     assert.equal(reasonWord(code), LOCKED, code)
     assert.equal(reasonText(code), line, code)
-    assert.equal(differenceReasonWord(code), LOCKED, code)
-    assert.equal(differenceReasonText(code), line, code)
+    assert.equal(reasonWord(code), LOCKED, code)
+    assert.equal(reasonText(code), line, code)
   }
 })
 
@@ -116,8 +116,8 @@ test('compare, Free viewer: the difference is withheld with pro_plan_required, l
   assert.equal(c.difference, null)
   assert.equal(c.unavailable.difference, 'pro_plan_required')
   assert.ok(LOCKED_REASONS.has(c.unavailable.difference))
-  assert.equal(differenceReasonWord(c.unavailable.difference), LOCKED)
-  assert.equal(differenceReasonText(c.unavailable.difference), PRO)
+  assert.equal(reasonWord(c.unavailable.difference), LOCKED)
+  assert.equal(reasonText(c.unavailable.difference), PRO)
   const pro = parseComparison(camelizeKeys(body('compare.pro')))
   assert.ok(pro.difference)
   assert.equal(pro.unavailable.difference, undefined)

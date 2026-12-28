@@ -5,7 +5,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatMonth } from '@/lib/format-date'
 import { groupModels, linkText, reasonWords, type FamilyBlock, type GroupLink, type GroupRow } from '@/lib/model-lab/feature-catalogue'
-import { modelsText } from '@/lib/model-lab/feature-lab'
+import { familiesLeftOut, modelsText, type CatalogueView } from '@/lib/model-lab/feature-lab'
 import type { FeatureUseRead } from '@/lib/model-lab/feature-use'
 import type { FeatureMap, Interval } from '@/lib/model-lab/feature-stats'
 import type { FamilyHue } from '@/lib/model-lab/frame'
@@ -13,7 +13,7 @@ import { labHref } from '@/lib/model-lab/ia'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import { phoneFoldAttr } from '@/lib/model-lab/phone-fold'
-import { FamilyGlyph, hueOf } from './FeatureLabParts'
+import { FamilyGlyph, ServedTag, hueOf, type Viewer } from './FeatureLabParts'
 
 /** Groups a phone opens; the rest sit behind "Show N more" (FV-35). */
 export const PHONE_OPEN_GROUPS = 3
@@ -307,9 +307,11 @@ export function GroupTable({ blocks, links, use, held, target }: { blocks: reado
 
 /* ---------- footer ---------- */
 
-/** Market series, what the catalogue leaves out, and the price columns the map reads with their caveat. */
-export function CatalogueFooter({ map }: { map: FeatureMap | null }) {
+/** Market series, the served families the catalogue leaves out, and the price columns the map reads with their caveat. */
+export function CatalogueFooter({ map, view, viewer }: { map: FeatureMap | null; view: CatalogueView; viewer: Viewer }) {
   const market = map ? map.features.filter((f) => f.role === 'market_series').map((f) => f.feature) : []
+  const leftOut = familiesLeftOut(view, new Set(map?.groups.map((g) => g.family)))
+  if (market.length + leftOut.length + (map?.priceReads.length ?? 0) === 0) return null
   return (
     <div className="space-y-2 border-t border-[var(--line-soft)] pt-3 text-xs text-content-secondary" {...boardElement('catalogue.footer')}>
       {market.length > 0 ? (
@@ -319,10 +321,14 @@ export function CatalogueFooter({ map }: { map: FeatureMap | null }) {
           <span>Same for every stock: no link to measure</span>
         </p>
       ) : null}
-      <p className="flex flex-wrap items-center gap-2">
-        Left out: estimates, ownership
-        <span className="rounded-md border border-dashed border-[var(--line-strong)] px-2 py-0.5 text-content-muted">Not point-in-time</span>
-      </p>
+      {leftOut.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1" data-left-out="">
+          Left out
+          {leftOut.map((g) => (
+            <span key={g.id} className="inline-flex items-center gap-1.5"><span className="text-content-primary">{g.id}</span><ServedTag availability={g.availability} viewer={viewer} /></span>
+          ))}
+        </p>
+      ) : null}
       {map && map.priceReads.length > 0 ? (
         <ul className="space-y-1" aria-label="Prices read">
           {map.priceReads.map((p) => (

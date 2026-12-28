@@ -2,7 +2,7 @@ import { Equal, EqualNot, Minus } from 'lucide-react'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
-import { type JobGuard, FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { type JobGuard, FACT_LABEL, STATE_LABEL, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
 import { changedInputs, inputName } from '@/lib/model-lab/input-words'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
@@ -187,7 +187,7 @@ function RangeRow({ label, estimate }: { label: string; estimate: IntervalEstima
     return (
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2">
         <span className="text-body-sm text-content-primary">{label}</span>
-        <MissingValue variant="label" reason={differenceReasonWord(why)} detail={differenceReasonText(why)} subject={label} />
+        <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={label} />
       </div>
     )
   }
@@ -217,7 +217,7 @@ function RangeRow({ label, estimate }: { label: string; estimate: IntervalEstima
         {range ? (
           <span className="text-content-muted"><span className="font-sans">90%</span> {signed(range[0])} to {signed(range[1])}</span>
         ) : (
-          <MissingValue variant="label" reason={differenceReasonWord(estimate.intervalUnavailable ?? undefined)} detail={differenceReasonText(estimate.intervalUnavailable ?? undefined)} subject={`${label}, 90% range`} />
+          <MissingValue variant="label" reason={reasonWord(estimate.intervalUnavailable ?? undefined)} detail={reasonText(estimate.intervalUnavailable ?? undefined)} subject={`${label}, 90% range`} />
         )}
       </span>
     </div>
@@ -323,7 +323,7 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
     return (
       <Section title="A − B">
         <div className="space-y-2" data-no-difference={why ?? ''}>
-          <MissingValue variant="label" reason={differenceReasonWord(why)} detail={differenceReasonText(why)} subject="Difference" />
+          <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject="Difference" />
           {named ? <p className="text-body-sm text-content-secondary">{named}</p> : null}
         </div>
       </Section>

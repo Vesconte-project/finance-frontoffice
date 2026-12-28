@@ -10,7 +10,7 @@ import { BE40_CATALOGUE } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withBe40Catalogue, withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import {
-  ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
+  ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, compareSets, familiesLeftOut, findFeature, isFeatureId, lagText, modelsText,
   pickedSets, sourceWord, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
 import { changedInputs, inputName, inputWords } from '../lib/model-lab/input-words'
@@ -84,6 +84,14 @@ function backend(routes: Record<string, [number, unknown]>) {
 test('the served export carries the catalogue: the same payload as the BE-40 body', () => {
   assert.deepEqual(v1(), catalogueOn())
   assert.equal(v1().features.catalogue?.length, DEFINITIONS)
+})
+
+test('what the catalogue leaves out is the served families that cannot be used yet, less the ones the table draws', () => {
+  const view = catalogueView(v1())
+  const out = familiesLeftOut(view, new Set())
+  assert.deepEqual(out.map((g) => [g.id, g.availability.state]), [['Quality', 'not_yet'], ['Value', 'needs_data'], ['Growth', 'needs_data']])
+  for (const g of out) assert.ok(g.availability.reason, g.id)
+  assert.deepEqual(familiesLeftOut(view, new Set(['Momentum', 'Value'])).map((g) => g.id), ['Quality', 'Growth'])
 })
 
 test('no catalogue (an older backend): the families’ columns, 14 in runs, no definition invented', () => {

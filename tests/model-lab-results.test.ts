@@ -1190,7 +1190,7 @@ test('every reason slice 4 serves, or keeps on the durable row, has words', () =
   const served = ['not_exported', 'not_built', 'not_recorded', 'durable_result_not_recorded', 'internal_plan_required', 'not_reported', 'entities_not_recorded', 'no_observations', 'results_expired', 'detail_part_unreadable', 'bundle_unavailable', 'bundle_unreadable', 'bundle_read_deadline', 'bundle_not_published', 'engine_default_not_recorded']
   const durable = ['no_model_trained', 'no_model_audit', 'no_positions_simulated', 'distinct_dates_not_exported']
   for (const reason of [...served, ...durable]) assert.notEqual(reasonText(reason), 'No reason given.', reason)
-  assert.equal(reasonWord('no_positions_simulated'), 'Not calculated')
+  assert.equal(reasonWord('no_positions_simulated'), 'No positions')
   assert.equal(reasonText('no_model_trained'), 'No model was trained in this run.')
 })
 

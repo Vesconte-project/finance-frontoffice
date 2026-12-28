@@ -11,6 +11,7 @@ import {
   ModelLabError,
   errorFromResultsStatus,
   errorFromStatus,
+  refusalReason,
   type AlertItem,
   type CompareRef,
   type RunComparison,
@@ -301,7 +302,7 @@ export class BackendSource implements ModelLabSource {
       })
       return { outcome: 'proposed', ...parseProposal(camelizeKeys(await response.json())) }
     } catch (error) {
-      const reason = error instanceof PlatformError && error.status === 409 ? proposeRefusal(error.detail) : null
+      const reason = error instanceof PlatformError ? proposeRefusal(error.detail) : null
       if (reason) return { outcome: 'refused', reason }
       throw toModelLabError(error)
     }
@@ -311,7 +312,7 @@ export class BackendSource implements ModelLabSource {
       const response = await this.session.request(`/model-lab/models/${modelId}/withdraw`, { method: 'POST', body: { account_id: this.session.account.id } })
       return { outcome: 'withdrawn', ...parseProposal(camelizeKeys(await response.json())) }
     } catch (error) {
-      const reason = error instanceof PlatformError && error.status === 409 ? withdrawRefusal(error.detail) : null
+      const reason = error instanceof PlatformError ? withdrawRefusal(error.detail) : null
       if (reason) return { outcome: 'refused', reason }
       throw toModelLabError(error)
     }
@@ -360,8 +361,10 @@ export class BackendSource implements ModelLabSource {
 /** A keep refused with one of its closed reasons (finance-backend `KeepRefusal`); anything else is not a refusal. */
 export function keepRefusal(detail: unknown): KeepOutcome | null {
   const d = camelizeKeys<unknown>(detail)
-  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason) || !Array.isArray(d.guards)) return null
-  const guards = d.guards.filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
+  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason)) return null
+  // A role that only reads is refused before any guard is looked at: that answer carries none.
+  if (!Array.isArray(d.guards) && d.reason !== 'read_only_role') return null
+  const guards = (Array.isArray(d.guards) ? d.guards : []).filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
   return { outcome: 'refused', reason: d.reason as (typeof KEEP_REFUSALS)[number], guards: guards.map((g) => ({ id: g.id as string, state: g.state as 'does_not_hold' | 'not_evaluated', reason: typeof g.reason === 'string' ? g.reason : null })) }
 }
 
@@ -384,6 +387,6 @@ function toResultsError(error: unknown): ModelLabError {
 
 export function toModelLabError(error: unknown): ModelLabError {
   if (error instanceof ModelLabError) return error
-  if (error instanceof PlatformError) return errorFromStatus(error.status, error.retryAfter)
+  if (error instanceof PlatformError) return errorFromStatus(error.status, error.retryAfter, refusalReason(error.detail))
   return new ModelLabError('upstream')
 }
