@@ -18,7 +18,7 @@ export default function Says({ ask, act, onAdd, onChoice, busy, heading }: Reado
     const change = part.change === null ? null : ask.changes[part.change]
     const thing = part.line === null ? null : ask.parts.find((one) => one.line === part.line)
     const look = change ? styles.changed : styles.open
-    const inside = thing ? <PartMenu part={thing} ask={ask} act={act} onAdd={onAdd} busy={busy} className={look}>{part.text}</PartMenu>
+    const inside = thing ? <PartMenu part={thing} ask={ask} act={act} onAdd={onAdd} busy={busy} className={look} words={part.text}>{part.text}</PartMenu>
       : part.choice !== null ? <button type="button" className={look} onClick={() => onChoice(part.choice as number)}>{part.text}</button>
       : change ? <span className={look}>{part.text}</span> : part.text
     const was = change ? <><del className={styles.was}>{change.was}</del>{' '}</> : null

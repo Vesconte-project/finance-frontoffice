@@ -16,7 +16,7 @@ export type Adding = Readonly<{ role: Role; line: string | null; as: 'add' | 'me
 type Acts = Readonly<{ ask: Ask; act: (moves: readonly Move[]) => void; onAdd: (adding: Adding) => void; busy: boolean }>
 
 /** The menu of a thing in the question. The chip opens it, and so does its name in "This will run". */
-export function PartMenu({ part, ask, act, onAdd, busy, className, children }: Acts & Readonly<{ part: Part; className: string; children: ReactNode }>) {
+export function PartMenu({ part, ask, act, onAdd, busy, className, words, children }: Acts & Readonly<{ part: Part; /** The words of the sentence that open it, when it is not the chip. */ words?: string; className: string; children: ReactNode }>) {
   const { line, name, role, settings } = part
   const others = ask.found.filter((found) => found.line === line).flatMap((found) => found.others)
   const list = (as: Adding['as'], query: string) => () => onAdd({ role, line, as, query })
@@ -28,7 +28,7 @@ export function PartMenu({ part, ask, act, onAdd, busy, className, children }: A
     { id: 'remove', label: ASK.remove, onSelect: () => act([{ do: 'remove', line }]) },
   ]
   const foot = settings.length ? (close: () => void) => <div className={styles.menuFoot}>{settings.map((setting) => <SettingField key={setting.path} setting={setting} busy={busy} onMove={(moves) => { close(); act(moves) }} />)}</div> : undefined
-  return <Menu label={`${name}${part.how ? `, ${part.how}` : ''}, ${ASK.inThisQuestion}`} items={items} foot={foot} className={className}>{children}</Menu>
+  return <Menu label={`${words ?? `${name}${part.how ? ` ${part.how}` : ''}`}, ${ASK.inThisQuestion}`} items={items} foot={foot} className={className}>{children}</Menu>
 }
 
 /** The things that were found, by what they are in the question, and the words that were not. */

@@ -51,11 +51,12 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
       close()
       return onAsk(q)
     }
-    const next = markedAfter(event.key, shown ? marked : -1, items.length)
-    if (next === null) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
-    setOpen(true)
-    if (!shown) return
+    // The first arrow after Escape opens the list again.
+    if (!shown) return setOpen(true)
+    const next = markedAfter(event.key, marked, items.length)
+    if (next === null) return
     setMarked(next)
     list.current?.children[next]?.scrollIntoView({ block: 'nearest' })
   }
