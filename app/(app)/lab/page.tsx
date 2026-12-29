@@ -24,6 +24,8 @@ import { THESES_SHOWN, modelsByJob, thesesByJob, thesisFamily } from '@/lib/mode
 import type { Viewer } from '@/lib/model-lab/contract'
 import { deletedRow } from '@/lib/model-lab/removals'
 import { cn } from '@/lib/utils'
+import HomeAsk from '@/components/model-lab/question/list/HomeAsk'
+import { questionContext } from '@/lib/model-lab/question/server'
 import { surfaceMetadata } from '@/lib/surface-access'
 
 export async function generateMetadata() {
@@ -79,6 +81,7 @@ async function HomeBody() {
     return (
       <LabStage>
         <HomeTitle viewer={viewer} />
+        <Suspense fallback={null}><AskHere /></Suspense>
         <FirstUse />
         <PastDataNote />
         {catalogue ? <StartByJob jobs={startJobs!} startable={startable} viewer={viewer} /> : null}
@@ -135,7 +138,7 @@ async function HomeBody() {
         follows them in their column. Narrower than 1200 px (`xl`) the rail stacks under the theses.
         The universe turns behind the opening line; each job and each rail block is a solid panel.
       */}
-      <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_1fr]">
+      <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_auto_1fr]">
         {/* The heading stays for screen readers and the compact header; the Lab's name is written in the opening line. */}
         <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
         {/* One line opens the page: the Lab’s name, then New, then the chance range key when there is one; the coins ring ends it on the right. Both columns start level under it. */}
@@ -150,8 +153,10 @@ async function HomeBody() {
             <Allowance viewer={viewer} />
           </div>
         </div>
+        {/* A question about anything, first: the box opens the Ask page with what was written. */}
+        <Suspense fallback={null}><AskHere className="xl:col-span-2" /></Suspense>
         {/* From 1200 px (`xl`) one column beside the rail; narrower, its two parts are the page's own, with the rail between them. */}
-        <div className="max-xl:contents xl:col-start-1 xl:row-span-2 xl:row-start-2 xl:min-w-0 xl:space-y-6">
+        <div className="max-xl:contents xl:col-start-1 xl:row-span-2 xl:row-start-3 xl:min-w-0 xl:space-y-6">
           <section aria-label="Theses" className="min-w-0 space-y-2 sm:space-y-5" data-home-theses="">
             <h2 className="sr-only">By job</h2>
             {first.map(block)}
@@ -167,7 +172,7 @@ async function HomeBody() {
           {catalogue ? <div className="min-w-0 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} /></div> : null}
         </div>
         {/* Beside the theses from 1200 px (`xl`); under them, where there is room (640 px up), Recent runs and Kept models stand side by side, not one long panel over another. */}
-        <div className="flex min-w-0 flex-col gap-2 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-start-2">
+        <div className="flex min-w-0 flex-col gap-2 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-start-3">
           <RailSwitch
             kept={kept !== null ? (
               <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} reads={readOf} measures={measures} />
@@ -186,10 +191,17 @@ async function HomeBody() {
           <ThesisLight />
         </div>
         {/* What was thrown away never stands before the way to start something new: the page's last part, or the rail's. */}
-        <Suspense fallback={null}><Deleted className="max-xl:order-last xl:col-start-2 xl:row-start-3 xl:-mt-2 xl:self-start" /></Suspense>
+        <Suspense fallback={null}><Deleted className="max-xl:order-last xl:col-start-2 xl:row-start-4 xl:-mt-2 xl:self-start" /></Suspense>
       </div>
     </LabStage>
   )
+}
+
+/** The box and the last questions. A failed read draws nothing here: the Ask page, one press away, says why. */
+async function AskHere({ className }: { className?: string }) {
+  const { api } = await questionContext()
+  const start = await load(() => api.start())
+  return start.ok ? <div className={cn('min-w-0', className)}><HomeAsk start={start.data} /></div> : null
 }
 
 /** The way back to what was deleted, for as long as there is one. An empty list draws nothing, nor one that cannot be read. */

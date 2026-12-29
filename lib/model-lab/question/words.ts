@@ -313,3 +313,27 @@ export const ASK_ERRORS: Readonly<Record<string, string>> = {
 export const priceText = (price: Pick<Price, 'amount' | 'unit'>): string => `${written(price.amount, 'ratio', { places: Number.isInteger(price.amount) ? 0 : 1 })} ${price.amount === 1 ? price.unit.one : price.unit.many}`
 export const timeText = (seconds: number): string => (seconds <= 60 ? 'under 1 minute' : `up to ${count(Math.ceil(seconds / 60))} minutes`)
 export const kindOf = (type: AnswerType): Kind => ({ link: 'together', after: 'after', number: 'forecast', yes_no: 'forecast', order: 'forecast', money: 'money' } as const)[type]
+
+/* ---------- tries, side by side ---------- */
+
+/** The head of the column with what a try gave. */
+export const missWord = (unit: Unit | null): string => (unit === 'link' ? 'Link' : unit === 'percent' ? 'Difference, in %' : unit === 'points of chance' ? 'Miss, in points of chance' : unit === 'points' ? 'Miss, in points' : 'Result')
+export const countedHead = (tries: number): string => `Luck, ${tries === 2 ? 'both' : `all ${count(tries)}`} counted`
+export const triesNote = (unit: Unit | null, tries: number): string => {
+  const what = unit === 'link' ? 'how often two things with no link end at least this far from zero' : 'how often luck alone does at least as well'
+  return `Luck, in 100: ${what}, in one try${tries > 1 ? `, and in the best of ${small(tries)}` : ''}.${tries > 1 ? ' Each earlier try is counted again too.' : ''}`
+}
+/** What stands beside the number furthest from zero in one run with several tries. */
+export const furthestText = (says: string, unit: Unit): string => (unit === 'link' ? `is the link furthest from zero, ${says}.` : `is the result furthest from zero, ${says}.`)
+export const furthestLuck = (tries: number, in100: number, unit: Unit): string =>
+  unit === 'link' ? `Among ${count(tries)} tries with no link at all, the furthest is this far or farther ${inHundred(in100)} ${timesInHundred(in100)}.` : `Among ${count(tries)} tries that know nothing, the furthest is this far or farther ${inHundred(in100)} ${timesInHundred(in100)}.`
+/** How many of a long list luck gives by itself. */
+export const underOneText = (list: NonNullable<Answer['list']>): string | null => {
+  const { under_one: u, ran } = list
+  if (!u) return null
+  return `Luck alone gives 1 time in 100 or less to ${count(u.seen)} of the ${count(ran)}, each by itself. In a list like this with nothing true in it, luck gives ${count(u.by_luck_low)} to ${count(u.by_luck_high)}, 90 times in 100.`
+}
+export const furthestByLuckText = (list: NonNullable<Answer['list']>): string | null => {
+  const f = list.furthest_by_luck
+  return f ? `With nothing true in it, the furthest lands ${drawn(f.usual, f.unit)} from zero most often, and ${drawn(f.one_in_twenty, f.unit)} or farther 1 time in 20.` : null
+}
