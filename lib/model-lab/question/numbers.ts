@@ -32,6 +32,7 @@ export function written(value: number, unit: WrittenUnit, options: Readonly<{ si
   const text = drawn(value, unit, options)
   if (unit === 'percent') return `${text}%`
   if (unit === 'points' || unit === 'points of chance' || unit === 'working days') return `${text} ${unit}`
+  if (unit === 'month') return `${text} ${text === '1' ? 'month' : 'months'}`
   if (unit in SYMBOL) return /^[+−]/.test(text) ? `${text[0]}${SYMBOL[unit]}${text.slice(1)}` : `${SYMBOL[unit]}${text}`
   if (/^[A-Z]{3}$/.test(unit)) return `${text} ${unit}`
   return text

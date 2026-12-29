@@ -1,0 +1,102 @@
+import type { ReactNode } from 'react'
+import MissingValue from '@/components/ui/MissingValue'
+import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
+import { afterBig, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
+import type { Answer } from '@/lib/model-lab/question/types'
+import Said from './Said'
+import styles from './answer.module.css'
+
+type Card = Readonly<{ big: ReactNode; lead: ReactNode; facts: readonly Fact[]; over?: string }>
+type Fact = Readonly<{ id: string; value: ReactNode; label: ReactNode }>
+const Of = ({ times, of, what }: { times: number; of: number; what: string }) => <>{count(times)} <small>of {count(of)} {what}</small></>
+
+function linkFacts(answer: Answer): Card | null {
+  const { shown, period, unavailable } = answer
+  if (!shown || !('same_side' in shown)) return null
+  const { value, unit, same_side: same, size, says } = shown
+  const before = answer.changed ? answer.tries?.rows.find((row) => row.test_id === answer.changed!.from) : null
+  const said = before?.shown ? linkThen(before.number, before.shown.value, before.shown.unit) : RESULT.link
+  const link: Fact = { id: 'link', value: gainText(value, unit), label: said }
+  const sized: Fact | null = size
+    ? { id: 'size', value: gainText(size.moves, size.unit), label: <>{size.says}{size.low !== null && size.high !== null ? ` Range ${gainText(size.low, size.unit)} to ${gainText(size.high, size.unit)}.` : ''}</> }
+    : unavailable['shown.size'] ? { id: 'size', value: <MissingValue reason={unavailableWord(answer, 'shown.size')} variant="label" />, label: 'How much one did for a move of the other.' } : null
+  const rest = says.length ? <> <Said pieces={says} /></> : null
+  if (!same) return { big: link.value, lead: <>{said}{rest}</>, facts: sized ? [sized] : [] }
+  return {
+    big: <Of times={same.times} of={same.of} what={rowWord(period?.row_is ?? 'month', same.of)} />,
+    lead: <>{RESULT.wentSame}{same.if_no_link === null ? null : <> Two things with no link do that in <b className={styles.strong}>{count(same.if_no_link)}</b>.</>}{rest}</>,
+    facts: sized ? [link, sized] : [link],
+  }
+}
+
+function afterFacts(answer: Answer): Card | null {
+  const { shown } = answer
+  if (!shown || !('usual_median' in shown)) return null
+  const { value, usual, unit, median, usual_median, above_usual: above, says } = shown
+  return {
+    big: gainText(value, unit), lead: <Said pieces={says} />,
+    facts: [
+      { id: 'usual', value: gainText(usual, unit), label: RESULT.usualAfter },
+      { id: 'median', value: gainText(median, unit), label: medianText(usual_median, unit) },
+      { id: 'above', value: <Of times={above.times} of={above.of} what="events" />, label: RESULT.aboveUsual },
+    ],
+  }
+}
+
+function forecastFacts(answer: Answer): Card | null {
+  const { shown, now, period, against, type } = answer
+  if (!shown || !('miss' in shown)) return null
+  const rowIs = period?.row_is ?? 'month'
+  let big: ReactNode = <MissingValue reason={unavailableWord(answer, 'now')} variant="label" />
+  let lead: ReactNode = null
+  if (now && 'value' in now) {
+    if (now.unit === 'in_100') {
+      const { unit, rest } = afterBig(now.says)
+      big = <>{inHundred(now.value)}{unit ? <small> {unit}</small> : null}</>
+      lead = <><Said pieces={rest} />{now.usual === null ? null : <> {`${simpleWord('usual', type).replace(/^t/, 'T')} is `}<b className={styles.strong}>{inHundred(now.usual)} in 100</b>.</>}</>
+    } else {
+      big = written(now.value, now.unit)
+      lead = <>on {rowDay(now.until, 'day')}. <Said pieces={now.says} /></>
+    }
+  }
+  const facts: readonly Fact[] = 'over' in shown
+    ? shown.over.map((over) => ({ id: `over-${over.from}`, value: <Of times={over.came} of={over.rows} what={rowWord(rowIs, over.rows)} />, label: <Said pieces={over.says} /> }))
+    : [
+        { id: 'miss', value: written(shown.miss, shown.unit), label: farOff(shown.rows, rowIs) },
+        ...(against ? [{ id: 'against', value: written(shown.against, shown.unit), label: farOffRival(against.hardest, type, rowIs) }] : []),
+      ]
+  return { big, lead, facts, over: RESULT.forecastSays }
+}
+
+/** The answer itself, by its kind: what opens the page. */
+export default function MainCard({ answer, alone }: { answer: Answer; alone: boolean }) {
+  const card = linkFacts(answer) ?? afterFacts(answer) ?? forecastFacts(answer)
+  const { now, final_test: apart } = answer
+  const over = card?.over ?? null
+  const learnedAll = now && 'value' in now && apart?.from !== undefined
+  return (
+    <section aria-label="The answer" className={`${styles.panel} ${styles.answer} ${alone ? styles.alone : ''}`} data-answer={answer.type}>
+      {card ? (
+        <>
+          <div className={styles.now}>
+            {over ? <p className={styles.over}>{over}</p> : null}
+            <p className={styles.big} data-big="">{card.big}</p>
+            {card.lead ? <p className={styles.lead}>{card.lead}</p> : null}
+          </div>
+          {card.facts.length ? (
+            <div className={styles.facts}>
+              {card.facts.map(({ id, value, label }) => (
+                <div key={id} data-fact={id}>
+                  <p className={styles.value}>{value}</p>
+                  <p className={styles.label}>{label}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {now && 'happening' in now ? <p className={`${styles.fine} ${styles.note}`}><Said pieces={now.says} />{now.happening.length ? ` ${now.happening.join(', ')}.` : ''}</p> : null}
+          {learnedAll ? <p className={`${styles.fine} ${styles.note}`} data-live="">{RESULT.liveReadsAll}</p> : null}
+        </>
+      ) : <MissingValue reason={unavailableWord(answer, 'shown')} variant="label" />}
+    </section>
+  )
+}

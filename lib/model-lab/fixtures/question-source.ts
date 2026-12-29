@@ -37,6 +37,11 @@ const TESTS: Readonly<Record<string, Readonly<{ answer: string; drawing?: string
   'd16ab051-fff7-5da8-a5d0-1099026b51d8': { answer: 'answer.old-run' },
 }
 
+/** The test with months kept apart, and the last month that it judged, of `answer.number.months-kept-apart`. */
+const KEPT_APART = '3aec0bcd-85e0-593e-b6e0-73a9d5746a8d'
+const LAST_JUDGED = '2020-08-31'
+const JUDGED = 308
+
 /** The run of a test that has ended: the page goes from it to the answer. */
 const RUNS: ReadonlySet<string> = new Set(['f962852e-f861-5eea-aab8-fc32ac1fe382'])
 
@@ -100,6 +105,11 @@ export function exampleSend(cookie: string | undefined): Send {
     const { status } = examples()[name]
     const answer = example(name)
     if (status >= 400) throw new QuestionError(status, status === 429 ? 30 : null, (answer as { detail: Record<string, unknown> }).detail)
+    // The example of the cases is of the run that kept nothing apart: a run that keeps months apart never sends one of them.
+    if (name === 'cases.number' && path.includes(KEPT_APART) && query?.part !== 'apart') {
+      const cases = answer as { rows: readonly { at: string }[] }
+      return { ...cases, rows: cases.rows.filter((row) => row.at <= LAST_JUDGED), of: JUDGED, written: JUDGED, next_cursor: null }
+    }
     return answer
   }
 }
