@@ -1,0 +1,502 @@
+/*
+ * One picture: the window at the left, the hill in the middle, the report at the right, on one laser survey. The plan is
+ * drawn in units from the middle of the page (Loop.tsx, drawn/loop.json); `--run` is the height of the button in the
+ * window, and the plan hangs from it, so that the line always leaves the button where the railway begins.
+ */
+.section {
+  --bed: #1A3E9C;
+  --crown: #2557D6;
+  --rail: #B4C8F6;
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.board {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --run: 320.5px;
+  position: relative;
+  height: max(var(--run) + 509 * var(--u), 780px);
+}
+
+/* Every piece of the line that is not on the plan: two sides of a box at most, so that it can turn a corner. */
+.lead, .enters { position: absolute; border: 0 solid var(--accent); }
+
+.tall { display: none; }
+
+/* ---- The ground and the railway ---- */
+
+.ground { position: absolute; inset: 0; overflow: hidden; }
+
+.plate, .plan {
+  position: absolute;
+  top: calc(var(--run) - 478 * var(--u));
+  left: calc(50% - 960 * var(--u));
+  width: calc(1920 * var(--u));
+  max-width: none;
+  height: calc(1040 * var(--u));
+}
+
+.plan { pointer-events: none; }
+.rest { stroke: var(--bed); opacity: 0.42; }
+.fade { fill: var(--bed); opacity: 0.42; }
+.tick { stroke: var(--text-muted); stroke-width: 1.5; }
+.tick[data-past] { stroke: var(--accent); stroke-width: 2.5; }
+.line { stroke: var(--accent); }
+.line, .thin { stroke-width: 2.5; }
+.bed { stroke: var(--bed); }
+.crown { stroke: var(--crown); }
+.rail { stroke: var(--rail); }
+.joins { stroke: none; }
+.joins.bed { fill: var(--bed); }
+.joins.crown { fill: var(--crown); }
+.joins.rail { fill: var(--rail); }
+
+/* ---- The title ---- */
+
+.board h2 {
+  position: absolute;
+  z-index: 1;
+  top: 56px;
+  left: var(--left);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(46 * var(--u));
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 48px;
+}
+
+/* ---- The window ---- */
+
+.window {
+  position: absolute;
+  z-index: 2;
+  top: 122px;
+  left: var(--left);
+  width: calc(50% - 228 * var(--u) - var(--left));
+}
+
+.window > a { margin-top: 16px; background: var(--bg); }
+
+.page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  padding: 14px 20px 18px;
+}
+
+.page > * { grid-column: 1 / -1; min-width: 0; }
+.page p { margin: 0; }
+
+.sentence {
+  height: 126px;
+  padding: 11px 16px 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--surface);
+  font-size: clamp(14px, 3.7cqi, 20px);
+  line-height: 28px;
+  text-wrap: pretty;
+}
+
+/* What can be chosen stands on the lab's own line. */
+.sentence span { white-space: nowrap; }
+.sentence button { margin: 0; padding: 0; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 0; background: none; color: inherit; font: inherit; line-height: 24px; cursor: pointer; transition: border-color 160ms; }
+.sentence button:hover { border-color: var(--accent); }
+.sentence button:focus-visible, .stocks button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A row lights up for a moment when a word of the sentence leads to it. */
+.page > [data-at] { border-radius: 6px; outline: 2px solid transparent; outline-offset: 5px; }
+
+/* The button stands under the sentence it runs. In the source it comes after the choices, as it does on a narrow screen. */
+.run {
+  order: 1;
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  height: 58px;
+  margin-top: -12px;
+  padding: 0 16px 14px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  background: var(--surface);
+}
+
+.sentence { order: 0; }
+.stocks { order: 2; }
+.models { order: 3; }
+.page > .days { order: 4; grid-column: 1; }
+.page > .sure { order: 4; grid-column: 2; }
+
+.run button { min-width: 104px; transition: transform 120ms, background-color 120ms, border-color 120ms; }
+.run button[data-pressed] { transform: scale(0.95); transition-delay: 300ms; }
+.run span { color: var(--text-muted); font-size: 13px; line-height: 18px; }
+/* From the button to the window's edge. It stands on the window, not in it: in there `cqw` would be the window's own. */
+.lead { z-index: 1; top: calc(var(--run) - 122px - 1.25px); right: 0; width: 38px; height: 2.5px; border-top-width: 2.5px; }
+.lead[data-runs='wait'] { opacity: 0; }
+
+.page :is(.stocks, .days, .sure) > p, .models legend { width: 100%; margin: 0 0 6px; padding: 0; font-size: 13px; font-weight: 500; line-height: 20px; }
+.stocks p span { float: right; color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; font-weight: 400; }
+
+.stocks ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.stocks button {
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 26px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms, border-color 140ms;
+}
+
+.stocks button:hover { border-color: var(--text-muted); color: var(--text); }
+.stocks button[aria-pressed='true'] { border-style: solid; background: var(--surface); color: var(--text); }
+.stocks button[aria-disabled] { cursor: default; }
+
+.models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }
+
+.models label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms;
+}
+
+.models label:hover { border-color: var(--line-strong); }
+.models label:has(:checked) { border-color: var(--accent); }
+.models label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.models input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  outline: none;
+  appearance: none;
+}
+
+.models input:checked { border-color: var(--accent); padding: 2.5px; background: var(--accent) content-box; }
+
+.pointer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  opacity: 0;
+  fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  transform: translate(200px, 330px);
+  pointer-events: none;
+  transition: opacity 160ms;
+}
+
+.pointer[data-on] { opacity: 1; transition: transform 330ms cubic-bezier(0.3, 0, 0.2, 1), opacity 120ms; }
+
+/* A finger leaves no arrow. */
+@media (pointer: coarse) {
+  .pointer { display: none; }
+}
+
+/* ---- The hill: which of the ten years the line is in, and what each of them brought ---- */
+
+.hill { position: absolute; inset: 0; pointer-events: none; }
+
+.year {
+  position: absolute;
+  top: calc(var(--run) - 77 * var(--u));
+  left: calc(50% + 61 * var(--u));
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.year[data-wait] { visibility: hidden; }
+
+/*
+ * A year's points stand past the end of its tick, upright, clear of it and of the rails: `--out` is half of the word as seen
+ * from the hill, and a little air.
+ */
+.years {
+  --size: 13px;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--size);
+  line-height: 1;
+  list-style: none;
+}
+
+.years li {
+  --long: calc(var(--says) * 0.6);
+  --right: var(--wide-right);
+  --down: var(--wide-down);
+  --out: calc(max(var(--right), -1 * var(--right)) * var(--long) * var(--size) / 2 + max(var(--down), -1 * var(--down)) * var(--size) * 0.36 + 4px);
+  position: absolute;
+  top: calc(var(--run) + (var(--wide-y) - 378) * var(--u) + var(--down) * var(--out));
+  left: calc(50% + var(--wide-x) * var(--u) + var(--right) * var(--out));
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.years li[data-above] { color: var(--accent); }
+.years b { display: none; font-weight: inherit; }
+
+/* ---- The report, where the line arrives: the box stands there from the beginning, the line brings what is in it ---- */
+
+.report {
+  --tall: calc(186 * var(--u));
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - var(--run) - 425.4 * var(--u) - (1 - var(--home)) * var(--tall) - 7px);
+  left: calc(50% + 336 * var(--u));
+  width: calc(50% - var(--left) - 336 * var(--u));
+  padding: 16px 20px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.report h3 { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 18px; font-weight: 500; line-height: 24px; }
+.report h3 span { padding: 1px 7px; border: 1px solid var(--text); border-radius: 4px; font-family: var(--font-mono); font-size: 12px; font-weight: 400; line-height: 18px; }
+.report h3 [data-wait] { visibility: hidden; }
+.report .of { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; letter-spacing: -0.005em; line-height: 20px; }
+
+.report .of span { white-space: nowrap; }
+
+.report dl { margin: 12px 0 0; }
+.report dl div { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; }
+.report dt { color: var(--text-muted); }
+.report dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
+/* A value that is still to come has the site's mark of an empty value, never a dash. */
+.report dd span { display: block; width: 28px; height: 12px; margin: 4px 0; border: 1px dashed var(--line-strong); border-radius: 3px; background: var(--surface-soft); }
+
+.chart { --level: calc(var(--at-level) * var(--tall)); --beside: 28px; position: relative; height: var(--tall); border-top: 1px solid var(--line); }
+.chart p { position: absolute; top: 7px; left: 0; margin: 0; color: var(--text-muted); font-size: 12px; line-height: 16px; }
+.chart svg { display: block; width: calc(100% - var(--beside)); height: var(--tall); overflow: visible; }
+.result { position: absolute; inset: 0; }
+.flat { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
+.curve { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.enters { top: calc(var(--level) - 1.25px); left: -20px; width: 20px; height: 2.5px; border-top-width: 2.5px; }
+.chart > .enters { border-color: color-mix(in srgb, var(--bed) 42%, var(--bg)); }
+.mine, .spy { position: absolute; font-size: 12px; line-height: 16px; }
+.mine { top: calc(var(--at-name) * var(--tall) - 25px); right: var(--beside); color: var(--accent); font-weight: 500; }
+.mine[data-under] { top: calc(var(--at-name) * var(--tall) + 8px); }
+/* At the end of its own line, where no curve comes. */
+.spy { top: calc(var(--level) - 8px); right: 0; color: var(--text-muted); }
+
+/* Where the box is too narrow for one line of choices, it always has room for two. */
+@media (min-width: 1200px) and (max-width: 1279px) {
+  .report .of { min-height: 40px; text-wrap: balance; }
+}
+
+/* ---- Dark ---- */
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; }
+}
+
+/* ---- The motion ---- */
+
+.ran[data-gone] { opacity: 0; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .ran, .lead { transition: opacity 200ms; }
+  .ran[data-runs] .pen { stroke-dasharray: 1 2; animation: draw var(--for) linear var(--at) both; }
+  .ran[data-runs] .comes { animation: appear 80ms linear var(--at) both; }
+  .years[data-runs] .comes { animation-duration: 160ms; }
+  .lead:is([data-runs='leaves'], [data-runs='goes']) { animation: along 90ms linear both; }
+  .result[data-comes] .enters { animation: along 60ms linear both; }
+  .result[data-comes] .curve { animation: uncover 360ms linear 60ms both; }
+  .result[data-comes] .mine { animation: appear 120ms linear 360ms both; }
+}
+
+@keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes along { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes uncover { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
+
+/*
+ * ---- Narrow and high screens: one under the other. The line leaves the window for the page's edge, as in the ring of Apple,
+ * goes down it to the hill, comes back to it from the hill, and goes into the report at the level of the benchmark ----
+ */
+
+@media (max-width: 1199px) {
+  .board {
+    /* `--s`: one unit of the tall plan. `--pad`: a box's own margin. `--gap`: from the way to the lab to the hill. `--lip`: how far over the hill's top its ground begins. */
+    --s: calc(100cqw / 980);
+    --pad: 24px;
+    --gap: 40px;
+    --lip: min(80px, 147 * var(--s) - var(--gap));
+    height: auto;
+    padding: 56px 0 40px;
+  }
+
+  .wide { display: none; }
+  .tall { display: block; }
+
+  .board h2 { position: static; margin: 0 var(--left) 22px; font-size: 40px; }
+
+  .window { position: relative; top: 0; left: 0; width: var(--column); margin: 0 var(--left); }
+  .page { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.5fr) minmax(0, 0.5fr); gap: 16px 20px; padding: 20px var(--pad) var(--pad); }
+  .page > * { grid-column: 1; }
+  .sentence { grid-row: 1 / 3; height: auto; padding: 14px 18px; border-bottom: 1px solid var(--line); border-radius: 6px; font-size: clamp(16px, 2.15cqi, 21px); line-height: 1.8; }
+  .page > .models { grid-column: 2 / 4; grid-row: 1; }
+  .page > .days { grid-column: 2; grid-row: 2; }
+  .page > .sure { grid-column: 3; grid-row: 2; }
+  .page > .stocks { grid-row: 3; grid-column: 1 / 4; }
+  .stocks ul { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .stocks button { height: 32px; font-size: 13px; line-height: 30px; }
+
+  .page > .run { order: 5; grid-column: 1 / 4; flex-direction: row; gap: 16px; justify-content: flex-start; height: 44px; margin: 0; padding: 0; border: 0; background: none; }
+
+  /* From the button's middle to the page's edge, and down past the way to the lab, 60px high. */
+  .lead {
+    top: auto;
+    right: auto;
+    bottom: calc(-1 * var(--gap));
+    left: calc(var(--margin) / -2 - 1.25px);
+    width: calc(var(--margin) / 2 + var(--pad) + 2.25px);
+    height: calc(var(--gap) + 60px + var(--pad) + 24.25px);
+    border-width: 2.5px 0 0 2.5px;
+    border-top-left-radius: 14px;
+  }
+
+  /* The hill's own room in the column. Its ground goes on a little under the window and under the report. */
+  .hill { position: relative; inset: auto; height: calc(var(--gap) + 592 * var(--s)); }
+  .ground { inset: calc(-1 * var(--lip)) 0 calc(-120 * var(--s)); border-block: 1px solid var(--line-strong); }
+  .plate, .plan { top: calc(var(--lip) + var(--gap) - 147 * var(--s) - 1px); left: calc(var(--margin) / 2 - 65 * var(--s)); width: calc(1050 * var(--s)); height: calc(870 * var(--s)); }
+  .year { top: calc(var(--gap) + 254 * var(--s)); left: calc(var(--margin) / 2 + 449 * var(--s)); }
+  .years { --size: 14px; }
+  .years li { --right: var(--tall-right); --down: var(--tall-down); top: calc(var(--gap) + (var(--tall-y) + 243) * var(--s) + var(--down) * var(--out)); left: calc(var(--margin) / 2 + (var(--tall-x) + 465) * var(--s) + var(--right) * var(--out)); }
+
+  .report { --tall: 240px; position: relative; bottom: 0; left: 0; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); column-gap: 40px; width: var(--column); margin: 0 var(--left); padding: 18px var(--pad) 8px; }
+  .report :is(h3, .of) { grid-column: 1; }
+  .report dl { grid-column: 2; grid-row: 1 / 4; margin: 0; }
+  .report dl div { padding: 36px 0; font-size: 15px; }
+  .report dl div:first-child { padding-top: 2px; border-top: 0; }
+  .chart { grid-column: 1; border: 0; }
+  /* Down the page's edge from the box's upper one, 67px over the chart, and in. */
+  .enters {
+    --head: 67px;
+    top: calc(-1 * var(--head));
+    left: calc(var(--margin) / -2 - var(--pad) - 2.25px);
+    width: calc(var(--margin) / 2 + var(--pad) + 2.25px);
+    height: calc(var(--head) + var(--level) + 1.25px);
+    border-width: 0 0 2.5px 2.5px;
+    border-bottom-left-radius: 14px;
+  }
+}
+
+@media screen and (max-width: 1199px) and (prefers-reduced-motion: no-preference) {
+  .lead:is([data-runs='leaves'], [data-runs='goes']) { animation-name: down; }
+  .result[data-comes] .enters { animation: down 110ms linear both; }
+  .result[data-comes] .curve { animation-delay: 110ms; }
+}
+
+/* A narrow tablet: the choices take half the window, and the stocks stand in two rows. */
+@media (max-width: 899px) {
+  .page { grid-template-columns: minmax(0, 1fr) minmax(0, 0.5fr) minmax(0, 0.5fr); gap: 16px 14px; }
+  .stocks ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .report { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 28px; }
+  .report dl div { font-size: 14px; }
+}
+
+@media (max-width: 767px) {
+  .board { --pad: 14px; --gap: 44px; --lip: -14px; }
+  .page { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; padding: var(--pad); }
+  .page > :is(.sentence, .models, .stocks, .run) { grid-column: 1 / -1; grid-row: auto; }
+  .page > .days { grid-column: 1; grid-row: auto; }
+  .page > .sure { grid-column: 2; grid-row: auto; }
+  .sentence { min-height: 118px; padding: 9px 14px 11px; font-size: 15px; line-height: 25px; }
+  .stocks ul { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .models label { padding: 0 8px; font-size: 12.5px; gap: 7px; }
+  .line, .thin { stroke-width: 3.2; }
+  .report { --tall: 158px; grid-template-columns: 100%; padding: 14px var(--pad) 8px; }
+  .report dl { order: 1; grid-column: 1; grid-row: auto; }
+  .report dl div, .report dl div:first-child { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .report .of { font-size: min(13px, 3.4cqw); white-space: nowrap; }
+  .enters { --head: 63px; }
+}
+
+@media (max-width: 599px) {
+  /* The plate, 795 units from its anchor to its edge, and not more, so that the hill's right side has room for its number. */
+  .board { --s: calc((100cqw - 9px) / 795); padding: 40px 0 24px; }
+  .board h2 { margin-bottom: 16px; font-size: min(36px, 9.4cqw); }
+  .plate { width: calc(860 * var(--s)); }
+  .line, .thin { stroke-width: 5; }
+  /* Only which year it was. */
+  .years { --size: 12px; }
+  .years li { --long: calc(var(--digits) * 0.6); }
+  .years b { display: inline; }
+  .years span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .models label { padding: 0 6px; gap: 5px; }
+}
+
+/* The narrowest telephones: one model a line. */
+@media (max-width: 359px) {
+  .models { grid-template-columns: 100%; }
+  .report .of { font-size: 12px; letter-spacing: -0.01em; }
+  .report dl div, .report dl div:first-child { gap: 8px; font-size: 13px; }
+}
+
+/* And two lines for what was chosen. */
+@media (max-width: 319px) {
+  .report .of { min-height: 40px; white-space: normal; text-wrap: balance; }
+  .enters { --head: 83px; }
+}
+
+/* On paper the colours stay, the report stands whole, and the chosen option has a border: the control's own mark was measured on the screen. */
+@media print {
+  .board { print-color-adjust: exact; }
+  .report { break-inside: avoid; }
+  .page [data-segmented-drop] { display: none; }
+  .page > :is(.days, .sure) [data-active='true'] { outline: 1.5px solid var(--text); outline-offset: -1.5px; color: var(--text); }
+}
+
+@media (forced-colors: active) {
+  .plan, .chart svg, .lead, .enters { forced-color-adjust: none; }
+}

@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { mount, serveComponent } from './fixtures/mount'
 
 /*
- * The site search's own state (components/search/TickerSearchCombobox.tsx): which row is marked, the typed
- * examples in the empty homepage field, this browser's recent picks, and how often the index is asked for.
+ * The site search's own state (components/search/TickerSearchCombobox.tsx): which row is marked, the
+ * placeholder of the homepage field, this browser's recent picks, and how often the index is asked for.
  */
 
 const items = [
@@ -11,7 +11,7 @@ const items = [
   { id: 'AMZN', kind: 'company', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
   { id: 'AMD', kind: 'company', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: true },
 ]
-const PLACEHOLDER = 'Search a ticker or company…'
+const PLACEHOLDER = 'Search a company'
 
 /** Answers the ticker index and counts how often it is asked for; `fail` refuses it. */
 async function serveIndex(page: Page) {
@@ -49,28 +49,6 @@ test('other results drop the marked row; the same results keep it', async ({ pag
   await expect(page.getByRole('option')).toHaveCount(2)
   await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(0)
   await expect(input).not.toHaveAttribute('aria-activedescendant', /.+/)
-})
-
-test('the typed examples stop when the field is used, and come back from its real placeholder', async ({ page }) => {
-  await serveIndex(page)
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.clock.install()
-  await page.goto('/')
-  const input = field(page)
-  await expect(input).toHaveAttribute('placeholder', PLACEHOLDER)
-  await page.waitForLoadState('networkidle')
-  // seven seconds after it is ready, the placeholder is erased letter by letter
-  await page.clock.fastForward(7_100)
-  await expect(input).not.toHaveAttribute('placeholder', PLACEHOLDER)
-  await openField(page)
-  await expect(input).toHaveAttribute('placeholder', PLACEHOLDER)
-  await input.press('Escape')
-  // closed again, it holds the real placeholder for the same wait, then starts over from it
-  await page.clock.fastForward(6_000)
-  await expect(input).toHaveAttribute('placeholder', PLACEHOLDER)
-  await page.clock.fastForward(1_100)
-  await expect(input).toHaveAttribute('placeholder', new RegExp(`^${PLACEHOLDER.slice(0, 20)}`))
-  await expect(input).not.toHaveAttribute('placeholder', PLACEHOLDER)
 })
 
 test('reduced motion: the placeholder holds still', async ({ page }) => {
