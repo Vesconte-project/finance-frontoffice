@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
-import { count, drawn, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
+import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
 import { afterBig, farOff, farOffRival, gainText, linkThen, medianText, rangeText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer } from '@/lib/model-lab/question/types'
 import Said from './Said'
 import styles from './answer.module.css'
 
+type Card = Readonly<{ big: ReactNode; lead: ReactNode; facts: readonly Fact[]; over?: string }>
 type Fact = Readonly<{ id: string; value: ReactNode; label: ReactNode }>
 const Of = ({ times, of, what }: { times: number; of: number; what: string }) => <>{count(times)} <small>of {count(of)} {what}</small></>
 
-function linkFacts(answer: Answer): Readonly<{ big: ReactNode; lead: ReactNode; facts: readonly Fact[] }> | null {
+function linkFacts(answer: Answer): Card | null {
   const { shown, period, unavailable } = answer
   if (!shown || !('same_side' in shown)) return null
   const { value, unit, same_side: same, size, says } = shown
@@ -28,7 +29,7 @@ function linkFacts(answer: Answer): Readonly<{ big: ReactNode; lead: ReactNode; 
   }
 }
 
-function afterFacts(answer: Answer) {
+function afterFacts(answer: Answer): Card | null {
   const { shown } = answer
   if (!shown || !('usual_median' in shown)) return null
   const { value, usual, unit, median, usual_median, above_usual: above, says } = shown
@@ -38,11 +39,11 @@ function afterFacts(answer: Answer) {
       { id: 'usual', value: gainText(usual, unit), label: RESULT.usualAfter },
       { id: 'median', value: gainText(median, unit), label: medianText(usual_median, unit) },
       { id: 'above', value: <Of times={above.times} of={above.of} what="events" />, label: RESULT.aboveUsual },
-    ] as readonly Fact[],
+    ],
   }
 }
 
-function forecastFacts(answer: Answer) {
+function forecastFacts(answer: Answer): Card | null {
   const { shown, now, period, against, type } = answer
   if (!shown || !('miss' in shown)) return null
   const rowIs = period?.row_is ?? 'month'
@@ -71,7 +72,7 @@ function forecastFacts(answer: Answer) {
 export default function MainCard({ answer, alone }: { answer: Answer; alone: boolean }) {
   const card = linkFacts(answer) ?? afterFacts(answer) ?? forecastFacts(answer)
   const { now, final_test: apart } = answer
-  const over = card && 'over' in card ? card.over : null
+  const over = card?.over ?? null
   const learnedAll = now && 'value' in now && apart?.from !== undefined
   return (
     <section aria-label="The answer" className={`${styles.panel} ${styles.answer} ${alone ? styles.alone : ''}`} data-answer={answer.type}>

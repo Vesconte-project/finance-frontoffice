@@ -68,7 +68,7 @@ export default function EveryCase({ answer }: { answer: Answer }) {
   return (
     <div className={styles.stack} data-every-case="">
       {!there ? <MissingValue reason={unavailableWord(answer, 'cases')} variant="label" /> : failed ? (
-        <PromptPanel surface="inline" status="error" statusLabel={RESULT.failedLabel} title={PART_TEXT.casesFailed} headingLevel="h4" actions={<button type="button" className={buttonClass({ variant: 'secondary', size: 'sm' })} onClick={again}>{RESULT.tryAgain}</button>} />
+        <PromptPanel surface="inline" status="error" statusLabel={RESULT.failedLabel} title={PART_TEXT.casesFailed} actions={<button type="button" className={buttonClass({ variant: 'secondary', size: 'sm' })} onClick={again}>{RESULT.tryAgain}</button>} />
       ) : !read ? <p>{PART_TEXT.casesReading}</p> : (
         <>
           <p>{PART_TEXT.newest}{cases.written < cases.rows ? ` ${casesWritten(cases.written, cases.rows)}` : ''}</p>
