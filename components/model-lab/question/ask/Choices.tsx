@@ -28,7 +28,7 @@ export default function Choices({ choices, facts, open, onOpen, onMove, busy }: 
           const shown = open.has(choice.number), changes = choice.settings.length > 0
           const hold = choice.key === 'apart' && choice.note ? ` (${choice.note.toLowerCase()})` : ''
           return (
-            <li key={choice.key} data-choice={choice.number} data-open={shown || undefined} data-more={(i >= FIRST && !shown && !unfolded) || undefined}>
+            <li key={choice.key} data-ask-choice={choice.number} data-open={shown || undefined} data-more={(i >= FIRST && !shown && !unfolded) || undefined}>
               <span className={styles.number} aria-hidden="true">{choice.number}</span>
               <span className={styles.name} id={`ask-choice-${choice.number}`}>{choice.name}{shown ? hold : ''}</span>
               {shown ? null : <span className={styles.value}>{choice.says}{choice.note ? <span className={styles.note}>{choice.note}</span> : null}</span>}

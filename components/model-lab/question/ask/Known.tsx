@@ -23,7 +23,7 @@ export default function Known({ ask, facts, price, coins, canRun, short, childre
   const rowIs = judged?.row_is ?? 'month'
   const one = short ? facts.estimated.measures.find((measure) => measure.estimated > 0) : undefined
   return (
-    <section className={styles.panel} aria-labelledby="ask-known" data-known={state}>
+    <section className={styles.panel} aria-labelledby="ask-known" data-ask-known={state}>
       <h2 id="ask-known" className={styles.h2}>{LAB.known}</h2>
       <dl className={styles.known}>
         <Row name={judged ? judgedWord(judged.row_is, learns) : ASK.cases} value={judged ? count(judged.rows) : missing} under={judged ? daysText(judged.first, judged.last, judged.row_is) : null} />

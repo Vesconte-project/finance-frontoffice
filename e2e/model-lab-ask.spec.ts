@@ -40,18 +40,18 @@ test('a change sends its move with the question as it came, and the draft stays 
 test('a word of the sentence opens its choice, and the months kept apart change every count', async ({ page }) => {
   await openQuestion(page, START)
   await page.getByRole('button', { name: 'every month', exact: true }).click()
-  await expect(page.locator('[data-choice="2"]')).toHaveAttribute('data-open', 'true')
-  await expect(page.locator('[data-choice="2"] button').first()).toBeFocused()
-  await page.locator('[data-choice="7"]').getByRole('button', { name: 'Change' }).click()
+  await expect(page.locator('[data-ask-choice="2"]')).toHaveAttribute('data-open', 'true')
+  await expect(page.locator('[data-ask-choice="2"] button').first()).toBeFocused()
+  await page.locator('[data-ask-choice="7"]').getByRole('button', { name: 'Change' }).click()
   const body = next(page)
-  await page.locator('[data-choice="7"]').getByRole('radio', { name: '24 months' }).click()
+  await page.locator('[data-ask-choice="7"]').getByRole('radio', { name: '24 months' }).click()
   expect((await body).moves).toEqual([{ do: 'set', path: 'apart', value: '24 months' }])
-  await expect(page.locator('[data-choice="7"]')).toContainText('The newest 24 months stay out of the run, from Dec 29, 2020. The run judges 308 months, to Aug 2020. The final test can judge 21 today.')
-  await expect(page.locator('[data-known]')).toContainText('Final test, later')
-  await expect(page.locator('[data-choice="7"]').getByRole('radio', { name: '24 months' })).toBeFocused()
+  await expect(page.locator('[data-ask-choice="7"]')).toContainText('The newest 24 months stay out of the run, from Dec 29, 2020. The run judges 308 months, to Aug 2020. The final test can judge 21 today.')
+  await expect(page.locator('[data-ask-known]')).toContainText('Final test, later')
+  await expect(page.locator('[data-ask-choice="7"]').getByRole('radio', { name: '24 months' })).toBeFocused()
 
   // Two values are two tries, sent as one list.
-  const learner = page.locator('[data-choice="6"]')
+  const learner = page.locator('[data-ask-choice="6"]')
   await learner.getByRole('button', { name: 'Change' }).click()
   await learner.getByRole('button', { name: 'Model: Try several' }).click()
   const tries = next(page)
@@ -92,9 +92,9 @@ test('a stop takes the place of Run, and says what can be done', async ({ page }
 
 test('the count comes by itself, and a stop that it finds takes the place of Run', async ({ page }) => {
   await openQuestion(page, START, 'ask.forecast.counting')
-  await expect(page.locator('[data-known=counting]')).toContainText('Counting')
+  await expect(page.locator('[data-ask-known=counting]')).toContainText('Counting')
   await expect(run(page)).toBeVisible()
-  await expect(page.locator('[data-known=counted]')).toContainText('332')
+  await expect(page.locator('[data-ask-known=counted]')).toContainText('332')
 
   await openQuestion(page, START, 'ask.forecast.counting,count.stop')
   await expect(page.locator('[data-stop=too_few_cases]')).toContainText('Cases: 1. Needed: 2.')
@@ -117,7 +117,7 @@ test('one submission has one key: the same again after a failure, a new one for 
   await expect(page.getByText('It did not run')).toBeVisible()
   await run(page).click()
   await expect(page.getByText('The price changed. Look at the new one and press Run again.')).toBeVisible()
-  await expect(page.locator('[data-known]')).toContainText('1.1 coins')
+  await expect(page.locator('[data-ask-known]')).toContainText('1.1 coins')
   await run(page).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   expect(seen.map(({ cost }) => cost)).toEqual([0.9, 0.9, 1.1])
@@ -157,8 +157,8 @@ test('on a phone the bar with Run hides nothing that has the focus, and leaves m
     expect(under).toBeNull()
   }
   await page.getByRole('button', { name: /more choices/ }).click()
-  await expect(page.locator('[data-choice]')).toHaveCount(8)
-  await expect(page.locator('[data-choice="8"]')).toBeVisible()
+  await expect(page.locator('[data-ask-choice]')).toHaveCount(8)
+  await expect(page.locator('[data-ask-choice="8"]')).toBeVisible()
 })
 
 for (const [state, path] of [

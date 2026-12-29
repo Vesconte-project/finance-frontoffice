@@ -55,7 +55,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
     setWanted(true)
     setOpen((now) => new Set(now).add(number))
     requestAnimationFrame(() => {
-      const row = main.current?.querySelector<HTMLElement>(`[data-choice="${number}"]`)
+      const row = main.current?.querySelector<HTMLElement>(`[data-ask-choice="${number}"]`)
       row?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
       row?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
     })
