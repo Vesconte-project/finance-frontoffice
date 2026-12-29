@@ -26,6 +26,7 @@ export type Tries = NonNullable<Answer['tries']>
 export type Choices = NonNullable<Ask['choices']>
 export type Choice = Choices['list'][number]
 export type Setting = Choice['settings'][number]
+export type Part = Ask['parts'][number]
 export type Estimated = Facts['estimated']
 export type Stop = Of<typeof read.stop>
 export type Price = NonNullable<Ask['price']>

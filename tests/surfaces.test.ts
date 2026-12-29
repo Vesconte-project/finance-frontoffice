@@ -84,6 +84,22 @@ test('every link written in the home, the marketing pages, the header and the fo
   }
 })
 
+test('"Explore this" is on pages written for everybody, so it asks for the right before it reads or draws anything', () => {
+  // The pages have only the empty place. The words, the links and the readers of the Lab come after the answer about the reader.
+  for (const file of ['components/instruments/InstrumentFrame.tsx', 'components/instruments/InstrumentBand.tsx', 'components/stocks/StockTickerChrome.tsx', 'app/(app)/stocks/[ticker]/layout.tsx']) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(source, /model-lab\/(?:ia|question\/(?:words|client|api|draft))|labHref|Model Lab<|ExploreParts/, file)
+  }
+  const folder = 'components/model-lab/question/measures'
+  const place = readFileSync(`${folder}/ExploreThis.tsx`, 'utf8')
+  assert.doesNotMatch(place, /labHref|question\/words|^import .*ExploreParts/m)
+  assert.match(place, /if \(!explore\) return null/)
+  const asks = readFileSync(`${folder}/use-explore.ts`, 'utf8')
+  assert.match(asks, /const open = Boolean\(userId\) && links\.some\(\(\{ href \}\) => href === LAB_BASE\)/)
+  assert.match(asks, /if \(!open\) return\n/)
+  assert.doesNotMatch(asks, /^import \{[^}]*\} from '@\/lib\/model-lab\/question\/client'/m)
+})
+
 test('the Model Lab, its API and the alerts inbox follow one feature, and so do their links', () => {
   const lab = Object.entries({ ...PAGE_SURFACES, ...API_SURFACES })
     .filter(([path]) => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`) || path === ALERTS_PATH || path.startsWith('/api/model-lab/'))

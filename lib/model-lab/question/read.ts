@@ -200,12 +200,13 @@ const nowAfter = obj({ said: moment, happening: list(str), how_many: num, of: nu
 
 /** Why a thing gave nothing to the answer. */
 export const UNUSED = ['no_case', 'no_value', 'never_together', 'one_case', 'does_not_vary', 'already_so', 'not_held', 'no_rate_of_exchange'] as const
-const NOT_USED = { count: num, written: num, because: mapOf(num) }
-const notUsed: Read<Of<ReturnType<typeof obj<typeof NOT_USED>>>> = (v, at) => {
-  const read = obj(NOT_USED)(v, at)
-  for (const why of Object.keys(read.because)) oneOf(UNUSED)(why, `${at}.because`)
+const reasons: Read<Readonly<Record<string, number>>> = (v, at) => {
+  const read = mapOf(num)(v, at)
+  for (const why of Object.keys(read)) oneOf(UNUSED)(why, at)
   return read
 }
+const NOT_USED = { count: num, written: num, because: reasons }
+const notUsed = obj(NOT_USED)
 /** `GET /tests/{test_id}/things-not-used`: their names, a page at a time. */
 export const readThingsNotUsed = obj({ ...NOT_USED, items: list(obj({ thing: str, name: str, because: oneOf(UNUSED) })), next_cursor: orNull(str) })
 

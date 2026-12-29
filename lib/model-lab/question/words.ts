@@ -1,7 +1,7 @@
 import { MISSING_REASON } from '../../missing-value'
 import { count, drawn, inHundred, rowDay, scaleEnd, timesInHundred, written, type WrittenUnit } from './numbers'
 import type * as read from './read'
-import type { Answer, AnswerType, FiveNumber, FiveNumbers, FinalTestRead, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
+import type { Answer, AnswerType, Facts, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
 
 /**
  * Every word of the Lab's question pages that the site writes: fixed words with the server's numbers in
@@ -483,6 +483,51 @@ export const furthestByLuckText = (list: NonNullable<Answer['list']>): string | 
   const f = list.furthest_by_luck
   return f ? `With nothing true in it, the furthest lands ${drawn(f.usual, f.unit)} from zero most often, and ${drawn(f.one_in_twenty, f.unit)} or farther 1 time in 20.` : null
 }
+/* ---------- the page to ask (part of the Ask side) ---------- */
+
+export const ASK = {
+  again: 'Test again', result: 'Its answer', changeOrRun: 'Change something, or run the same again.', startOver: 'Start over', title: 'Ask', coins: 'You have',
+  inQuestion: 'In your question', foundInIt: 'Found in it', notFound: 'Not found', fromExample: 'From the example. Change them.', kinds: 'What you want to know', pickKind: 'Pick a kind of question to see what will run.', answerIs: 'The answer is',
+  anotherMeasure: 'Another measure of', anotherThing: 'Another thing', remove: 'Remove', inThisQuestion: 'in this question', closeList: 'Close the list',
+  undo: 'Undo the change', leftOut: 'Left out', notInIt: 'What was not found is not in it. The rest stays as you wrote it.', dataChanged: 'The data changed since that run',
+  separate: 'Separate periods of', events: 'Events', separateEvents: 'separate', yourTry: 'This will be your try', onThis: 'on this question', triesCounted: 'Tries the luck will count', triesInRun: 'Tries in this run', finalLater: 'Final test, later',
+  time: 'Time', price: 'Price', examplePrice: 'Price, an example', anExamplePrice: 'An example price.', estimated: 'Days of publication estimated', cases: 'Cases', notCounted: 'Not counted',
+  yourTries: 'Your tries on this question', tryNumber: 'Try', link: 'Link', resultColumn: 'Result', luckColumn: 'Luck, in 100',
+  chosen: 'Chosen by us', seeAll: 'See all', closeAll: 'Close all', close: 'Close', severalTries: 'Try several', oneValue: 'Use one', otherLength: 'Another length', set: 'Set', noEnd: 'No limit', numbers: 'Two or more, with commas, are tries.',
+  finalStep: 'The final test is a step of its own, after you see the result. Run it when you want, as often as you want. Each look is counted.',
+  asked: 'Asked', askedOn: 'You asked for it on', source: 'Source', retry: 'Try again', waiting: 'Working', starting: 'Starting the run',
+  money: 'Where money runs', moneyWhy: 'Money still runs on its own page and only takes shares.', moneyAgain: 'Choose these again there', moneyShares: 'Shares', moneyDays: 'Days', moneyBehind: 'What stays behind', openMoney: 'Open money page',
+  allRuns: 'All runs', judged: 'judged', opening: 'Opening your question',
+  enterAsks: 'Enter asks what you wrote', nothingFound: 'Nothing with that name', searching: 'Looking', addPlaceholder: 'Add a thing: a price, a rate, a country, a company', anything: 'Anything can stand beside anything.', found: 'found', toPick: 'What there is', more: 'Show more',
+} as const
+/** The rows of "Known before it runs" that count the cases. A question that learns judges some and learns from others. */
+export const judgedWord = (rowIs: RowIs, learns: boolean): string => `${capital(rowWord(rowIs, 2))}${learns ? ' judged' : ''}`
+export const learnWord = (rowIs: RowIs): string => `${capital(rowWord(rowIs, 2))} only to learn from`
+export const apartWord = (rowIs: RowIs): string => `${capital(rowWord(rowIs, 2))} kept apart`
+export const daysText = (first: string, last: string, rowIs: RowIs): string => (first === last ? rowDay(first, rowIs) : `${rowDay(first, rowIs)} to ${rowDay(last, rowIs)}`)
+export const secondsText = (seconds: number): string => capital(timeText(seconds))
+
+/** What the months kept apart do to the run, in the counts of the server. */
+export function apartSays(facts: Pick<Facts, 'apart' | 'judged'>): readonly string[] {
+  const { apart, judged } = facts
+  if (!apart) return []
+  const rowIs = judged?.row_is ?? 'month'
+  const says = [`The newest ${rowsText(apart.rows, rowIs)} stay out of the run, from ${rowDay(apart.from, 'day')}.`]
+  if (judged) says.push(`The run judges ${rowsText(judged.rows, rowIs)}, to ${rowDay(judged.last, rowIs)}.`)
+  if (apart.can_be_judged !== undefined) says.push(`The final test can judge ${count(apart.can_be_judged)} today.`)
+  if (apart.in_neither && apart.in_neither_first && apart.in_neither_last) says.push(`${rowsText(apart.in_neither, rowIs)}, ${daysText(apart.in_neither_first, apart.in_neither_last, rowIs)}, ${apart.in_neither === 1 ? 'is' : 'are'} in neither: the answer came after the cut.`)
+  return says
+}
+/** With one more try, luck has one more chance. */
+export const triesSay = (tries: number): string => `With ${small(tries)} tries, luck has ${small(tries)} chances to land this far. The luck number of this try counts ${tries === 2 ? 'both' : `all ${small(tries)}`}.`
+/** The cause of a stop, with what it is about first when that is one word that was not found. */
+export function stopSays(stop: Stop): string {
+  const says = STOP_WORDS[stop.code](stop)
+  const about = stop.text && stop.kind === 'not_held' ? `${capital(stop.text)}: ${says.charAt(0).toLowerCase()}${says.slice(1)}` : says
+  return stop.source ? `${about} ${ASK.source}: ${stop.source.name}.` : about
+}
+/** The luck of a try in a table: with every try counted when that is known. */
+export const inHundredOf = (luck: Readonly<{ alone_in_100: number; counted_in_100: number | null }>): string => inHundred(luck.counted_in_100 ?? luck.alone_in_100)
 
 /* ---------- the drawings ---------- */
 

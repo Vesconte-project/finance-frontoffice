@@ -28,11 +28,14 @@ export default function InstrumentBand({
   identity,
   basePath,
   mark,
+  actions,
 }: {
   identity: InstrumentIdentity
   basePath: string
   /** What it says in the place of figures (`InstrumentContent.mark`). */
   mark?: ReactNode
+  /** At the end of the band, where it is wide: what can be done with the instrument. */
+  actions?: ReactNode
 }) {
   const { name, code, lineEnd, value, through, follows } = identity
   return (
@@ -63,6 +66,7 @@ export default function InstrumentBand({
                         <BandDates identity={identity} />
                       </p>
                       <BandChoices />
+                      {actions}
                     </div>
                   </div>
                 </div>
