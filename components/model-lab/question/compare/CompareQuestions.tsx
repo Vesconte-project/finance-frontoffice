@@ -39,7 +39,7 @@ export default function CompareQuestions({ a, b, others }: CompareQuestionsProps
   return (
     <div className="min-w-0 space-y-6" data-compare-questions="">
       <header className="space-y-2">
-        <LabPath steps={[{ label: LAB.runs, href: labHref.questions() }, { label: 'Compare' }]} />
+        <LabPath steps={[{ label: LAB.runs, href: labHref.runs() }, { label: 'Compare' }]} />
         <h1 className="text-[26px] font-medium leading-tight text-content-primary sm:text-[30px]">Compare two answers</h1>
       </header>
       {!b ? (

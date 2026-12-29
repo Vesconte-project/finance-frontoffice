@@ -26,6 +26,9 @@ import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import { stampOfRead } from '@/lib/model-lab/dataset'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { latestPair, totalRuns } from '@/lib/model-lab/run-strip'
+import QuestionList from '@/components/model-lab/question/list/QuestionList'
+import { questionContext } from '@/lib/model-lab/question/server'
+import { TYPE_WORDS } from '@/lib/model-lab/question/words'
 import { requireSurface, surfaceMetadata } from '@/lib/surface-access'
 
 export async function generateMetadata() {
@@ -47,20 +50,37 @@ const OTHER_KIND_WORD: Readonly<Record<string, string>> = {
 }
 const OTHER_KIND_REASON = 'Runs don’t store this rule yet.'
 
+type Query = Record<string, string | string[] | undefined>
+/** What only the runs with money are narrowed by. An address with one of them shows those runs. */
+const OF_MONEY = ['job', 'kept', 'universe_kind', 'thesis', 'group', 'cursor', 'trail', 'q']
+
 /**
- * Runs: one job's runs at a time, grouped by thesis, searched, filtered and paged
+ * Every run in one list, of a question or with money, each opening its own page. Narrowed to
+ * money (`?kind=money`) the same page has the columns that only those runs have.
+ */
+export default async function RunsPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const query = await searchParams
+  // The frame below is drawn before the runs are read, so the page asks for itself first.
+  await requireSurface('/lab/runs')
+  if (query.kind === 'money' || OF_MONEY.some((key) => query[key] !== undefined)) return <MoneyRuns query={query} />
+  const { api } = await questionContext()
+  const first = await load(() => api.questions())
+  if (!first.ok) return <LabErrorPrompt error={first.error} back={{ href: labHref.home(), label: 'Model Lab' }} />
+  return <QuestionList first={first.data} />
+}
+
+/**
+ * The runs with money: one job's runs at a time, grouped by thesis, searched, filtered and paged
  * (`RUNS_PER_PAGE` at a time) (round-3 Runs board; N-decisions §1, §10.3 FO-5). It opens on the job with the most
  * runs; the switcher lists only jobs that have runs, from the served `counts.by_job`.
  * Nothing lists every run, and two runs of the one job shown can be compared.
  */
-export default async function RunsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const view = parseRunsView(await searchParams)
-  // The frame below is drawn before the runs are read, so the page asks for itself first.
-  await requireSurface('/lab/runs')
+async function MoneyRuns({ query }: { query: Query }) {
+  const view = parseRunsView(query)
   return (
     <PageFrame
       title={LAB_NAV.runs}
-      path={{ steps: [{ label: LAB_NAV.runs }] }}
+      path={{ steps: [{ label: LAB_NAV.runs, href: labHref.runs() }, { label: TYPE_WORDS.money }] }}
       actions={
         <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>
           New thesis
@@ -340,6 +360,7 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          <FilterChip label={TYPE_WORDS.money} active href={labHref.runs()} title="Show every kind" analyticsId="model_lab_runs_kind" />
           {view.thesisId ? (
             <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
           ) : null}

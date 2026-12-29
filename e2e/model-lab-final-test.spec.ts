@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test'
+import { TEST, openQuestion } from './support/question'
+
+const PART = `/lab/runs/${TEST.apart}#part-final-test`
+const final = '[data-final-test]'
+
+test('before: the months kept, the price on the button, and one press is one final test', async ({ page }) => {
+  await openQuestion(page, PART)
+  await expect(page.locator(final)).toHaveAttribute('data-final-test', 'not_run')
+  await expect(page.locator(final)).toContainText('24 months it has not been judged on')
+  await expect(page.locator(final)).toContainText('The first look counts as 1.')
+  const sent: { key: string; body: unknown }[] = []
+  await page.route('**/final-test', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    sent.push({ key: route.request().headers()['idempotency-key'], body: route.request().postDataJSON() })
+    return sent.length === 1 ? route.abort() : route.fallback()
+  })
+  const run = page.locator('[data-final-test-run]')
+  await run.click()
+  await expect(page.locator(`${final} [role="alert"]`)).toBeVisible()
+  await run.click()
+  await expect(page.locator(final)).toHaveAttribute('data-final-test', 'running')
+  expect(sent).toHaveLength(2)
+  expect(sent[1].key).toBe(sent[0].key)
+  expect(sent[0].body).toEqual({ version: 1, cost: 0.9 })
+})
+
+test('a price that changed is shown and asked again', async ({ page }) => {
+  await openQuestion(page, PART, 'error.price-changed')
+  await page.locator('[data-final-test-run]').click()
+  await expect(page.locator(`${final} [role="alert"]`)).toContainText('The price changed')
+})
+
+test('after: three results with their luck, and each month said and came', async ({ page }) => {
+  await openQuestion(page, PART, 'answer.number.final-test-run,final-test.after')
+  const part = page.locator(final)
+  await expect(part).toContainText('0.76 points')
+  await expect(part).toContainText('Luck alone does as well 84 times in 100, 1 look counted')
+  await expect(part).toContainText('0.24 points further off')
+  await expect(part.locator('figure')).toBeVisible()
+  await expect(part).toContainText('The next look counts as 2.')
+})
+
+for (const [state, words] of [['failed', 'It is not a look'], ['stopped', 'Cases: 1. Needed: 2.'], ['running', 'The final test']] as const) {
+  test(`${state}: it says so`, async ({ page }) => {
+    await openQuestion(page, PART, `final-test.${state}`)
+    await expect(page.locator(final)).toHaveAttribute('data-final-test', state)
+    await expect(page.locator(final)).toContainText(words)
+  })
+}
+
+test('one run with seven tries: each opens its own page', async ({ page }) => {
+  await openQuestion(page, `/lab/runs/${TEST.several}`)
+  const table = page.locator('[data-several-tries] table')
+  await expect(table.locator('tbody tr')).toHaveCount(7)
+  await expect(page.locator('[data-several-tries]')).toContainText('99 times in 100')
+  await expect(table.getByRole('link').first()).toHaveAttribute('href', `/lab/runs/${TEST.several}?version=1`)
+})

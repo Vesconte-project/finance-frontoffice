@@ -122,7 +122,6 @@ export const PAGE_SURFACES = {
   '/lab/new/money': 'research.ai',
   '/lab/measures': 'research.ai',
   '/lab/measures/[concept]': 'research.ai',
-  '/lab/questions': 'research.ai',
   '/lab/questions/[id]': 'research.ai',
   '/lab/review': 'research.ai',
   '/lab/review/[id]': 'research.ai',
