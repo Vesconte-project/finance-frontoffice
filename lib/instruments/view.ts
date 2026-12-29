@@ -1,4 +1,4 @@
-import type { ViewParam } from '../view-params'
+import type { PageView, PageViews, ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -8,29 +8,31 @@ import type { InstrumentKind } from './kinds'
  */
 
 /** How a number is written. Changes of yields and rates of inflation are `points`, never `percent`. */
+/** `sent`: the points of a line come rounded to this many digits that count, and none past them is written. */
 export type InstrumentUnit =
-  /** The currency's own decimals, or as many as a low price needs. */
-  | { kind: 'money'; currency: string; decimals?: number }
+  /** The currency's own decimals, or as many as a low price needs. `cents`: the number is of hundredths of it, as grain is quoted: 445.75¢. */
+  | { kind: 'money'; currency: string; decimals?: number; cents?: true; sent?: number }
   /** A large amount: $1.2T. */
   | { kind: 'money-compact'; currency: string }
-  /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
-  | { kind: 'rate'; currency?: string }
+  /** An exchange rate, four decimals, two from 50 up or as many as a low one needs, with the currency it is quoted in: 1.0690 USD. */
+  | { kind: 'rate'; currency?: string; sent?: number }
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
-  | { kind: 'percent'; decimals?: number }
+  | { kind: 'percent'; decimals?: number; /** More decimals for a value that has them: a policy rate of 4.125%. */ most?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
   /** Percentage points. Two decimals, or as many as the source publishes. */
-  | { kind: 'points'; decimals?: number }
+  | { kind: 'points'; decimals?: number; most?: number; /** Published rounded, so that a zero can be a little more or a little less: "about 0 pts". */ about?: true }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
-  | { kind: 'index'; decimals?: number; after?: string }
+  | { kind: 'index'; decimals?: number; after?: string; sent?: number }
   | { kind: 'count' }
 
-/** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */
+/** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), a year (`2025`). In one series all are alike, so they sort as text. */
 export type InstrumentDate = string
 
 /**
  * What a change of a price counts. A holder's return is never shown beside a price's without both being named;
- * a price turned into the reader's money says which: `price, in euros`.
+ * a price turned into the reader's money says which: `price, in euros`. The price of a commodity is of its front
+ * contract or the average of a month, and nobody who holds a contract earns its change. One of a single contract names its month: `Feb 2027 contract`.
  */
-export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'with payouts' | 'with interest'
+export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'without dividends' | `with dividends, in ${string}` | `without dividends, in ${string}` | 'with payouts' | 'with payouts as cash' | `with payouts, in ${string}` | 'with interest' | `${string} contract` | 'average of the month'
 
 export type InstrumentChange = {
   value: number
@@ -38,6 +40,8 @@ export type InstrumentChange = {
   unit: 'percent' | 'points' | 'number'
   /** The period it covers, as it reads after the number: "in 1 day", "in 5 years". */
   period: string
+  /** "since Apr 12, 2001", where it does not start when its period does, for a place that has the name of the period already. */
+  late?: string
   /** `price` takes the up and down colours. Inflation, unemployment and yields are `neutral`. */
   tone: 'price' | 'neutral'
   /** For points: the decimals the source publishes, when not two (inflation has one). */
@@ -93,7 +97,18 @@ export type InstrumentIdentity = {
    * currency, on a past date, or both at once. The first one is `identity` itself.
    */
   views?: readonly InstrumentView[]
+  /**
+   * The choice, or the choices, whose figures come with the tab: the tab tells the band what they are (`BandSays`), and
+   * the band has no value until it does. `value` and `change` are those of the default. `'tab'`: the tab
+   * tells it with no choice to follow, when the figures came too late for the band.
+   */
+  follows?: PageView | PageViews | 'tab'
+  /** The default's figures came too late for the band: it keeps their place. Without it, no value means there is none. */
+  late?: boolean
 }
+
+/** What the figures of one option read as in the band. */
+export type BandFigures = Pick<InstrumentIdentity, 'line' | 'value' | 'change'>
 
 export type InstrumentRange = {
   low: number
@@ -106,6 +121,8 @@ export type InstrumentRange = {
 export type SeriesPoint = {
   date: InstrumentDate
   value: number
+  /** Where it stands on a chart, when that is not the start of its date: a quarter read at its last month. */
+  at?: InstrumentDate
   /** The upper end, when the source publishes a range for the date. */
   to?: number
   /** The day the figure came out, for one published after the period it measures. A page read as known on a date leaves out what came later. */
@@ -116,6 +133,8 @@ export type SeriesPoint = {
 export type SeriesGap = {
   from: InstrumentDate
   to: InstrumentDate
+  /** Where it ends beside other dates, when that is not the first day of `to`: the last month of a quarter. */
+  until?: InstrumentDate
   /** "Not published" */
   reason: string
   /** The key of the one series it belongs to; without it, every line stops there. */
@@ -128,6 +147,8 @@ export type InstrumentSeries = {
   label: string
   /** Oldest first. A date with no value is left out and named in the chart's `gaps`. */
   points: readonly SeriesPoint[]
+  /** The first periods of another way of counting, oldest first (`recounted.ts`): the line stops before each and starts again on it. One can come after the last point. Left out when there is none. */
+  breaks?: readonly InstrumentDate[]
   /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
   draw?: 'line' | 'steps' | 'dots'
   /** How its own figures are written, when the source publishes fewer decimals than the line beside it. */
@@ -139,6 +160,8 @@ export type SeriesRange = {
   key: string
   /** First date shown. */
   from: InstrumentDate
+  /** "since Apr 12, 2001", where the change does not start when the range's name says. */
+  late?: string
   /** The change over the range, one per series that has one. */
   changes: readonly (InstrumentChange & { series: string })[]
   /**
@@ -171,10 +194,14 @@ export type RankedRow = {
   missing?: string
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
-  /** "Everything else": its value is written, with no bar, and does not set the scale. Never a link. */
+  /** "Everything else": its value is written, with no bar, and does not set the scale. */
   rest?: boolean
   /** The value through time, oldest first, drawn beside the bar. */
   mini?: readonly (number | null)[]
+  /** The shade its bar takes (`partShades`), where the list names the parts of a chart beside it. */
+  shade?: string
+  /** What it was at an earlier time, a mark across the bar: `beforeLabel` names the time. */
+  before?: number
 }
 
 export type Connection = {

@@ -1,7 +1,7 @@
 import type { CostBlock, MapPlace, MarginPanel, PriceLane } from './charts-market'
 import type { ColumnItem, DotRow } from './charts-rows'
 import type { EventLane, FallsData, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterItem } from './charts-time'
-import type { Exposure, SharesWhenMoved } from './currency'
+import type { SharesWhenMoved } from './currency'
 import type { Connection, InstrumentDate, InstrumentSeries, RankedRow, SeriesArea, SeriesMark, SeriesRange } from './view'
 
 /**
@@ -95,7 +95,8 @@ export type CropSupply = {
 
 export type CommodityCompanies = {
   moved: SharesWhenMoved
-  exposures: readonly Exposure[]
+  /** By the share of its costs that each pays for it, the largest first. */
+  buyers: readonly RankedRow[]
   stated: Readonly<Record<string, readonly DotRow[]>>
   /** By measure of cost, cheapest first. */
   costs: Readonly<Record<'cash' | 'allIn', readonly CostBlock[]>>

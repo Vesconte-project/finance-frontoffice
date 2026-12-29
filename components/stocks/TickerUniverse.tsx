@@ -106,7 +106,8 @@ export default function TickerUniverse({ node }: { node?: string }) {
     }
 
     const anchorOf = () => document.querySelector<HTMLElement>('[data-stock-ticker-layout] [data-selected-ticker-anchor]')
-    const bandOf = () => document.querySelector<HTMLElement>('[data-stock-ticker-layout] [data-ticker-hero]')
+    // The tabs end the band. Its section is taller than what it draws while it is folded on a phone.
+    const bandOf = () => document.querySelector<HTMLElement>('[data-stock-ticker-layout] [data-ticker-hero] [data-ticker-navigation]')
     // The flying node hands over to the identity node only once the identity
     // has finished rising: a page that loaded late is still fading in when the
     // camera lands, and swapping then would show the node half-transparent.

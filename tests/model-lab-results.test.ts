@@ -7,7 +7,7 @@ import { FAMILY_EXTRA_TRIALS } from '../lib/model-lab/fixtures/checks'
 import { CHANCE_HURDLE_CHECKS, hurdleScopeOf, markedHurdleScope, servedHurdleScope, whyLine } from '../lib/model-lab/checks'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId, testId } from '../lib/model-lab/fixtures/theses'
-import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, sameExposureWithheld, storedWarnings } from '../lib/model-lab/results'
+import { parseTestResults, parseVariantDetail, reasonText, reasonWord, sameExposureWithheld, storedWarnings } from '../lib/model-lab/results'
 import { SEVERAL_WARNINGS, SURVIVORSHIP_WARNING } from '../lib/model-lab/fixtures/warnings'
 import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
@@ -107,44 +107,6 @@ test('an answer that does not fit the contract is refused instead of drawn', () 
   refused(payload({ benchmark_series: [1] }))
 })
 
-test('variants over different periods are drawn apart, each against its own benchmark', () => {
-  const results = parse(payload({
-    dates: null, benchmark_series: null,
-    unavailable: { dates: 'variants_use_different_periods', benchmark_series: 'variants_use_different_benchmarks_or_periods' },
-    variants: [
-      variant({ dates: ['2026-01-02', '2026-01-05'], benchmark_series: [1, 1.1] }),
-      variant({ id: 'v002', dates: ['2026-02-02', '2026-02-03'], benchmark_series: [1, 1.2] }),
-      variant({ id: 'v003', dates: ['2026-01-02', '2026-01-05'], benchmark_series: [1, 1.3], benchmark_symbol: 'QQQ' }),
-      variant({ id: 'v004', series: null, dates: null, benchmark_symbol: null, unavailable: { series: 'daily_series_not_exported' } }),
-    ],
-  }))
-  const groups = chartGroups(results, results.variants, (v) => v.id)
-  assert.deepEqual(groups.map((g) => g.variants.map((line) => line.variantId)), [['v001', 'v003'], ['v002']])
-  assert.deepEqual(groups[0].benchmarks.map((line) => line.name), ['Benchmark (SPY)', 'Benchmark (QQQ)'])
-  assert.deepEqual(groups[1].benchmarks[0].series, [1, 1.2])
-})
-
-test('variants on a shared axis share one chart and one benchmark line', () => {
-  const results = parse(payload({ variants: [variant(), variant({ id: 'v002' })] }))
-  const groups = chartGroups(results, results.variants, (v) => v.id)
-  assert.equal(groups.length, 1)
-  assert.equal(groups[0].variants.length, 2)
-  assert.deepEqual(groups[0].benchmarks.map((line) => line.series), [[1.005, 1.025]])
-})
-
-test('a result with no benchmark series anywhere says why and keeps its points against it', () => {
-  const missing = { benchmark_series: null, unavailable: { benchmark_series: 'benchmark_series_invalid' } }
-  const results = parse(payload({
-    benchmark_series: null,
-    unavailable: { benchmark_series: 'benchmark_incomplete' },
-    variants: [variant(missing), variant({ ...missing, id: 'v002' })],
-  }))
-  assert.equal(noBenchmarkAtAll(results), reasonText('benchmark_series_invalid'))
-  assert.equal(results.variants[0].excessPoints, 7.5)
-  assert.deepEqual(chartGroups(results, results.variants, (v) => v.id)[0].benchmarks, [])
-  assert.equal(noBenchmarkAtAll(parse(payload())), null)
-})
-
 test('every reason code of the platform has words, and an unknown code is not printed', () => {
   // The reason table of finance-backend docs/model-lab-api.md at the head above.
   const codes = [
@@ -163,14 +125,6 @@ test('missing benchmark days are said with their count', () => {
   assert.match(reasonText('benchmark_days_missing', days), /no price on 3 of 250 days/)
   assert.equal(reasonText('benchmark_days_missing', { benchmarkDaysMissing: null, benchmarkDaysTotal: null }), reasonText('benchmark_days_missing'))
   assert.equal(reasonText('not_recorded', days), reasonText('not_recorded'))
-
-  const gone = (id: string, missing: number) => variant({
-    id, excess_points: null, benchmark_days_missing: missing, benchmark_days_total: 250,
-    unavailable: { benchmark_series: 'benchmark_days_missing', excess_points: 'benchmark_days_missing' },
-  })
-  const none = (...variants: unknown[]) => noBenchmarkAtAll(parse(payload({ benchmark_series: null, unavailable: { benchmark_series: 'benchmark_incomplete' }, variants })))
-  assert.match(none(gone('v001', 3), gone('v002', 3))!, /3 of 250 days/)
-  assert.equal(none(gone('v001', 3), gone('v002', 4)), reasonText('benchmark_days_missing'))
 })
 
 test('a 500 on results is permanent, while a 503 and other failures can be tried again', () => {
@@ -197,14 +151,14 @@ test('the fixtures cover the real cases and satisfy the same check as the platfo
   assert.equal(gaps.benchmarkSeries, null)
   for (const reason of ['benchmark_is_cash', 'daily_series_not_exported', 'not_recorded', 'no_active_positions', 'no_activity', 'undefined_no_volatility', 'benchmark_days_missing', 'symbol_summary_invalid'])
     assert.ok(gaps.variants.some((v) => Object.values(v.unavailable).includes(reason)), reason)
-  assert.equal(chartGroups(gaps, gaps.variants, (v) => v.id).length, 2)
+  assert.equal(new Set(gaps.variants.flatMap((v) => (v.dates ? [v.dates.join()] : []))).size, 2, 'two periods')
 
   const plain = await read('set-no-benchmark')
-  assert.ok(plain.dates && noBenchmarkAtAll(plain))
+  assert.ok(plain.dates && plain.benchmarkSeries === null && plain.variants.every((v) => v.benchmarkSeries === null))
 
   const unproven = await read('set-unproven')
   assert.ok(unproven.variants.every((v) => v.excessPoints === null && v.netReturn !== null))
-  assert.equal(noBenchmarkAtAll(unproven), reasonText('benchmark_completeness_unknown'))
+  assert.ok(unproven.variants.every((v) => v.unavailable.benchmarkSeries === 'benchmark_completeness_unknown'))
 
   await assert.rejects(source.getTestResults(resultsId('set-unverifiable')), (error: unknown) => error instanceof ModelLabError && error.code === 'failed-verification')
 
@@ -575,12 +529,19 @@ test('the benchmark bar reads stress, then benchmarks.series total_return, then 
 })
 
 test('the fixture bundles satisfy the same check, and the audit sits on one scale per score', async () => {
-  for (const detail of ['v1', 'v2', 'audit', 'no-lag'] as const) {
+  for (const detail of ['v1', 'v2', 'audit', 'no-lag', 'no-series'] as const) {
     const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail })
     const results = await source.getTestResults(resultsId('set-1'))
     const d = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id))
     assert.ok(d.timing && d.timing.inputs?.length, detail)
-    assert.equal(d.rowsByFilter === null, detail === 'v1' || detail === 'no-lag', detail)
+    assert.equal(d.rowsByFilter === null, ['v1', 'no-lag', 'no-series'].includes(detail), detail)
+    if (detail === 'no-series') {
+      // No daily series in the results or in the detail: the totals stand, each absence with its reason.
+      const { netReturn, series, unavailable } = results.variants[0]
+      assert.deepEqual([netReturn !== null, series, d.series, d.dates], [true, null, null, null])
+      assert.deepEqual([unavailable.series, d.unavailable['series.netEquity'], d.unavailable.leakageAudit], Array(3).fill('daily_series_not_exported'))
+      continue
+    }
     if (detail === 'no-lag') {
       // No recorded lag: used and traded stay off the axis, each with its reason.
       const [group] = timingGroups(d.timing!.inputs!)
@@ -755,7 +716,7 @@ test('the prediction block is read as served, with its reasons under prediction.
   assert.equal(d.prediction?.importanceRanges?.[0].feature, 'vol_20d')
   assert.equal(d.prediction?.reliability?.bins[1].meanPredicted, null)
   assert.equal(d.unavailable['prediction.importanceSign'], 'importance_unsigned')
-  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
+  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'predictions_busy', 'bundle_read_deadline', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
     assert.notEqual(reasonText(reason), 'No reason given.', reason)
   // An older backend has no field at all; a v1 bundle has no folds or weights, each with its reason.
   const older = (await detailWith(undefined, {})) as Record<string, unknown>
@@ -768,6 +729,9 @@ test('the prediction block is read as served, with its reasons under prediction.
   assert.equal(reasonText('labels_not_matured'), 'No prediction has a label yet.')
   assert.equal(reasonWord('labels_not_matured'), 'Not calculated')
   assert.equal(reasonText('probabilities_not_reported'), 'The model gave no probabilities.')
+  // Too many runs read at once: it did not load now, and the page says to open it again.
+  assert.equal(reasonWord('predictions_busy'), 'Not loaded')
+  assert.equal(reasonText('predictions_busy'), 'Other runs are being read right now. Open this page again in a minute.')
 })
 
 test('rows without a probability and rows without a label yet are read and named apart (ENG-664)', async () => {
@@ -800,7 +764,7 @@ test('the sessions no fold scores before the run ends are counted on the same li
   assert.equal(d.unscoredTail?.withoutPredictionReason, 'test_window_past_run_end')
   // The data ends at the run's end, not at the last scored session.
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label · 3 without a prediction', why: 'Data ends Jan 12, 2026 · next test window runs past it' })
-  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out sealed after Jan 12, 2026 · next test window runs past it' })
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out kept apart after Jan 12, 2026 · next test window runs past it' })
   // Only the fold gap: the line is still drawn, from the run's end.
   assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), { value: '3 without a prediction', why: 'Run ends Jan 12, 2026 · next test window runs past it' })
   // The line names no noun, so one session reads the same way.
@@ -835,7 +799,7 @@ test('the last sessions without a return or a label are read and said in a few w
   assert.equal(d.unscoredTail?.sessionsWithoutReturn, 2)
   assert.equal(d.unscoredTail?.lastSession, '2026-01-07')
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label', why: 'Data ends Jan 7, 2026' })
-  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out sealed after Jan 7, 2026' })
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out kept apart after Jan 7, 2026' })
   assert.deepEqual(unscoredTailLine((await read({ ...tail, sessions_without_return: 0, last_booked_session: '2026-01-07' })).unscoredTail)?.value, '1 without a label')
   // Nothing is said when no session is left out, when the block is unavailable, or on an older backend.
   assert.equal(unscoredTailLine((await read({ ...tail, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), null)
@@ -1226,7 +1190,7 @@ test('every reason slice 4 serves, or keeps on the durable row, has words', () =
   const served = ['not_exported', 'not_built', 'not_recorded', 'durable_result_not_recorded', 'internal_plan_required', 'not_reported', 'entities_not_recorded', 'no_observations', 'results_expired', 'detail_part_unreadable', 'bundle_unavailable', 'bundle_unreadable', 'bundle_read_deadline', 'bundle_not_published', 'engine_default_not_recorded']
   const durable = ['no_model_trained', 'no_model_audit', 'no_positions_simulated', 'distinct_dates_not_exported']
   for (const reason of [...served, ...durable]) assert.notEqual(reasonText(reason), 'No reason given.', reason)
-  assert.equal(reasonWord('no_positions_simulated'), 'Not calculated')
+  assert.equal(reasonWord('no_positions_simulated'), 'No positions')
   assert.equal(reasonText('no_model_trained'), 'No model was trained in this run.')
 })
 
@@ -1480,6 +1444,22 @@ test('the hold-out reads strictly what it serves and stays additive for older an
   refused(payload({ hold_out: { ...SEALED, results: { variant_id: 'v001', trading_days: 1, metrics: { sharpe: 'high' } } } }))
 })
 
+test('a hold-out opened by a run deleted since stays opened, and names no run', async () => {
+  const { holdOutRefusal } = await import('../lib/model-lab/backend-source')
+  const { holdOutPhase, openings } = await import('../lib/model-lab/holdout')
+  const nobody = { ...OPENING, test_id: null, variant_id: null, keep_index: null }
+  const holdOut = parse(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: nobody } })).holdOut
+  assert.equal(holdOutPhase(holdOut), 'opened')
+  assert.deepEqual(openings(holdOut).map((o) => [o.testId, o.variantId, o.keepIndex, o.openedAt]), [[null, null, null, OPENING.opened_at]])
+  // Asking to open it again says the day it was opened, as it does for a run that is still there.
+  const again = holdOutRefusal({ reason: 'holdout_already_opened', opened: nobody })
+  assert.ok(again?.outcome === 'refused' && again.opened?.openedAt === OPENING.opened_at && again.opened.testId === null)
+  for (const odd of [{ test_id: 7 }, { variant_id: 7 }, { keep_index: -1 }, { opened_at: null }, { configurations_seen: null }]) refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: { ...nobody, ...odd } } }))
+  const { keep_index, ...absent } = OPENING
+  assert.equal(keep_index, 1)
+  refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: absent } }))
+})
+
 test('a claim is judged a second time on the sealed numbers, one point against the plain threshold', async () => {
   const { secondJudgment, holdOutPhase, periodBar, holdOutShown } = await import('../lib/model-lab/holdout')
   const check = { id: 'sharpe_above_chance', family: 'claim', state: 'unclear', value: 0.9, interval90: [0.1, 1.6], threshold: 0, hurdle: 1.1, hurdleSource: 'best_of_n_by_chance', comparison: 'gt', scale: 'sharpe', basis: 'interval', sampleSize: 500, trials: 9, evidence: 'intervals.sharpe', reason: null, why: 'hurdle_rose_with_trials' } as const
@@ -1498,7 +1478,7 @@ test('a claim is judged a second time on the sealed numbers, one point against t
   assert.ok(bar.holdShare > 0.13 && bar.holdShare < 0.15 && Math.abs(bar.publicShare + bar.holdShare - 1) < 1e-9)
   assert.equal(periodBar(h, '2026-01-01'), null)
   assert.equal(holdOutShown('fixtures'), true)
-  // On in the backend (HOLDOUT_ENABLED, K increment 0): the run page shows it on the platform too.
+  // The backend takes a hold-out (K increment 0): the run page shows it on the platform too.
   assert.equal(holdOutShown('backend'), true)
 })
 
@@ -1805,6 +1785,16 @@ test('the set grid and setting dots place each served variant, and a failed one 
   assert.deepEqual(grid.cells.map((row) => row.map((c) => c.variant?.id ?? (c.failed ? 'failed' : 'none'))), [['v001', 'v002'], ['v003', 'failed']])
   const dots = pointsBySetting(r)
   assert.deepEqual(dots[0].values.map((x) => [x.label, x.points]), [['Logistic regression', [4.6, -1.2]], ['Gradient boosting', [8.1]]])
+})
+
+test('compared learning windows and test lengths say their calendar days and about how long that is (ENG-1522)', () => {
+  const dims = [
+    { id: 'train', label: 'Learning window', values: [252, 504], labels: ['252 days', '504 days'] },
+    { id: 'horizon', label: 'Over how long', values: [60, 90], labels: ['60 days', '90 days'] },
+  ]
+  const r = parse(payload({ dimensions: dims, variants: [variant({ id: 'v001', values: { train: 252, horizon: 60 } }), variant({ id: 'v002', values: { train: 504, horizon: 90 } })] }))
+  assert.deepEqual(r.dimensions.map((d) => d.labels), [['252 calendar days, about 8 months', '504 calendar days, about 17 months'], ['60 days', '90 days']])
+  assert.deepEqual(r.dimensions.map((d) => d.values), [[252, 504], [60, 90]])
 })
 
 test('the run rail reads points ahead from the run index (BE-38), never from per-run reads', () => {

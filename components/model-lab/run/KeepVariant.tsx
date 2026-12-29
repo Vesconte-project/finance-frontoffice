@@ -6,21 +6,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labFetch } from '@/lib/model-lab/client'
-import type { GuardId, KeepOutcome, KeepRefusalReason } from '@/lib/model-lab/contract'
-import { GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
+import type { GuardId, KeepOutcome } from '@/lib/model-lab/contract'
+import { GUARD_WORDS, KEEP_REFUSED, guardAnchor } from '@/lib/model-lab/guards'
 import { cn } from '@/lib/utils'
 import RetryDialog from '../thesis/RetryDialog'
 import { StateMark } from './Checks'
-
-/** Each closed refusal (finance-backend #155) in one short sentence. */
-const REFUSED: Readonly<Record<KeepRefusalReason, string>> = {
-  guard_does_not_hold: 'A guard does not hold.',
-  guard_not_evaluated: 'A guard was not evaluated; that is never a pass.',
-  guards_incomplete: 'Its guards were not served.',
-  run_not_completed: 'The run has not finished.',
-  results_expired: 'Its results were removed after the retention period.',
-  internal_plan_required: 'Keeping needs the internal plan.',
-}
 
 type Refusal = Extract<KeepOutcome, { outcome: 'refused' }>
 
@@ -28,8 +18,10 @@ type Refusal = Extract<KeepOutcome, { outcome: 'refused' }>
  * "Keep this variant" (B2.6): offered only when every guard holds. Kept, it becomes the
  * thesis's standing and the button becomes the "Kept" fact. A refusal is an answer, not a
  * fault: an inline warning with its reason and the guards that block, linking to their rows.
+ * `meanwhile`: the hold-out of another variant waits or runs, and does not move with the choice
+ * (`keepMeanwhile`), which is read before the press.
  */
-export default function KeepVariant({ testId, variantId, guardsHold, kept, checksHref = '' }: { testId: string; variantId: string; guardsHold: boolean; kept: boolean; checksHref?: string }) {
+export default function KeepVariant({ testId, variantId, guardsHold, kept, checksHref = '', meanwhile = null }: { testId: string; variantId: string; guardsHold: boolean; kept: boolean; checksHref?: string; meanwhile?: string | null }) {
   const router = useRouter()
   const id = useId()
   const [busy, setBusy] = useState(false)
@@ -74,18 +66,19 @@ export default function KeepVariant({ testId, variantId, guardsHold, kept, check
           className={cn(buttonClass({ size: 'sm' }), 'disabled:cursor-not-allowed disabled:opacity-50')}
           onClick={() => void keep()}
           disabled={!guardsHold || busy}
-          aria-describedby={guardsHold ? undefined : `${id}-why`}
+          aria-describedby={[guardsHold ? null : `${id}-why`, meanwhile ? `${id}-meanwhile` : null].filter(Boolean).join(' ') || undefined}
           data-keep-variant=""
         >
           {busy ? 'Keeping…' : 'Keep this variant'}
         </button>
         {guardsHold ? null : <span id={`${id}-why`} className="text-caption text-content-muted" data-keep-needs="">Needs every guard to hold</span>}
+        {meanwhile ? <span id={`${id}-meanwhile`} className="basis-full text-caption text-content-secondary" data-keep-meanwhile="">{meanwhile}</span> : null}
       </span>
       {refusal ? (
         <div ref={refusedRef} tabIndex={-1} className="basis-full focus:outline-none" data-keep-refused={refusal.reason}>
           <StatePrompt
             id="lab.run.keep-refused"
-            params={{ name: REFUSED[refusal.reason] }}
+            params={{ name: KEEP_REFUSED[refusal.reason] }}
             actions={(copy) => (
               <div className="w-full space-y-3">
                 {named.length ? (

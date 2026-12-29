@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import ResearchViewShell from '@/components/stocks/ResearchViewShell'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { researchDisclosure } from '@/lib/legal/research'
 import type { StockResearchData } from '@/lib/stock-research'
 import styles from './AiMethodologyResearch.module.css'
 
@@ -11,6 +12,7 @@ import styles from './AiMethodologyResearch.module.css'
  */
 export default function StockMethodologyResearch({ data }: { data: StockResearchData }) {
   const isFund = data.kind === 'fund'
+  const disclosures = researchDisclosure().href
   return (
     <ResearchViewShell data={data} title="Methodology" showHeader={false}>
       <div className={styles.methodology}>
@@ -68,7 +70,7 @@ export default function StockMethodologyResearch({ data }: { data: StockResearch
         </ResearchChapter>
 
         <ResearchChapter id="disclosures" label="Disclosures">
-          <div className={styles.linkRow}><Link href="/product#limits">Product limits</Link><Link href="/faq">FAQ</Link></div>
+          <div className={styles.linkRow}>{disclosures ? <Link href={disclosures}>Research disclosures</Link> : null}<Link href="/product#limits">Product limits</Link><Link href="/faq">FAQ</Link></div>
         </ResearchChapter>
       </div>
     </ResearchViewShell>

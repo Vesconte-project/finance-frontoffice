@@ -201,7 +201,7 @@ test('Phase 2 research views preserve local state and do not simulate statement 
   assert.match(tabs, /Suspense/)
   assert.doesNotMatch(shell, /Research breadcrumb|assetContext/)
   assert.match(business, /label="How the business works"/)
-  assert.match(business, /label="What it depends on"/)
+  assert.match(readRepoFile('components/stocks/WhatItDependsOn.tsx'), /label="What it depends on"/)
   assert.match(business, /label="What the fund holds"/)
   assert.match(fundamentals, /FundChapters/)
   assert.doesNotMatch(fundamentals, /Math\.random|mock|fake/i)
@@ -378,7 +378,7 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   assert.doesNotMatch(reading, /\.value\s*[-/]\s*[\w.]+\.value|growth\s*=/i)
 })
 
-test('Valuation preserves chapter order and uses owned current analyst consensus', () => {
+test('Valuation preserves chapter order and shows no rating or price target', () => {
   const valuation = readRepoFile('components/stocks/StockValuationResearch.tsx')
   const multiples = readRepoFile('components/stocks/valuation/MultiplesChapter.tsx')
   const assumes = readRepoFile('components/stocks/valuation/PriceAssumesChapter.tsx')
@@ -386,17 +386,14 @@ test('Valuation preserves chapter order and uses owned current analyst consensus
   const page = readRepoFile('app/(app)/stocks/[ticker]/valuation/page.tsx')
 
   // Chapters in the Spec's order.
-  const analysts = readRepoFile('components/stocks/valuation/AnalystsChapter.tsx')
-  const order = ['<MultiplesChapter', 'id="peers"', '<PriceAssumesChapter', '<AnalystsChapter'].map((token) => valuation.indexOf(token))
+  const order = ['<MultiplesChapter', 'id="peers"', '<PriceAssumesChapter'].map((token) => valuation.indexOf(token))
   assert.ok(order.every((index) => index > 0), 'every Valuation chapter is rendered')
   assert.deepEqual([...order].sort((a, b) => a - b), order)
   assert.match(multiples, /label="Multiples over time"/)
   assert.match(multiples, /title="All four"/)
   assert.match(assumes, /label="What the price assumes"/)
   assert.match(valuation, /label="Against its peers"/)
-  assert.match(analysts, /label="What analysts expect"/)
-  assert.match(analysts, /id="analysts"/)
-  assert.match(analysts, /data.summary.analystConsensus/)
+  assert.doesNotMatch(valuation, /AnalystsChapter|analystConsensus/)
   // The four multiples of "All four", from market metrics.
   for (const metric of ['trailing_pe', 'price_to_sales', 'price_to_free_cash_flow', 'enterprise_value_to_ebitda']) assert.match(reading, new RegExp(metric))
   assert.doesNotMatch(reading, /price_to_book/)
@@ -422,7 +419,7 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
   assert.doesNotMatch(nav, /label: 'Profile'/)
 
   // Business: how the business works, then what it depends on.
-  assert.ok(business.indexOf('label="How the business works"') < business.indexOf('label="What it depends on"'))
+  assert.ok(business.indexOf('label="How the business works"') > 0 && business.indexOf('label="How the business works"') < business.indexOf('<WhatItDependsOn'))
 
   // Ownership chapters in the Spec's order, with the buybacks the cash-flow statements report.
   const chapters = ['id="who-owns"', 'id="insiders"', '<BuybacksChapter', '<PricePaysForChapter', '<PriceHistoryChapter'].map((token) => ownership.indexOf(token))
@@ -479,9 +476,7 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.doesNotMatch(overview, /fetch\([^)]*take/i)
   // The hero chart opens on 1Y.
   assert.match(overview, /useState<ChartTimeframe>\('1Y'\)/)
-  // Events layer: the next day's move on the card, insiders being built; no guidance (ENG-121).
-  assert.match(dialog, /nextSessionChange/)
-  assert.match(dialog, /data-event-next-day/)
+  // Events layer: insiders being built; no guidance (ENG-121).
   assert.match(dialog, /Insider trades are being added/)
   assert.doesNotMatch(readRepoFile('lib/chart-events.ts'), /guidance|getTickerDisclosures/)
   // Screens: 1400px maximum, 20px phone margins (14px below 340px).
@@ -571,4 +566,12 @@ test('a company Signals URL leads to the overview while Signals are unpublished'
   assert.equal(SIGNALS_PUBLISHED, false)
   assert.equal(companySignalsHref('qas'), '/stocks/QAS')
   assert.equal(companySignalsHref('BRK.B', new URLSearchParams({ family: 'trend' })), '/stocks/BRK.B')
+})
+
+test('the old move of the price beside an event does not come back', () => {
+  // The site does not know the hour of an event nor the hours of its exchange, so it cannot tell which session is the reaction (ENG-1747).
+  // Only the old names are looked for here: the browser tests read the whole box of an event, so they see a move under any name.
+  for (const file of ['lib', 'components', 'app', 'hooks'].flatMap(walkRuntimeFiles)) {
+    assert.doesNotMatch(readRepoFile(file), /nextSessionChange|Next session|[Nn]ext-session|Next day|Close that day/, file)
+  }
 })

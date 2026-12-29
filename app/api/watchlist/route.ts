@@ -12,6 +12,10 @@ function parseTickerFromBody(body: unknown): string | null {
   return normalized || null
 }
 
+/** `madeAt` tells a list that was read before the change from one that has it: both times are the server's. */
+const changed = (ticker: string) =>
+  NextResponse.json({ ok: true, ticker, madeAt: new Date().toISOString() }, { headers: { 'Cache-Control': 'private, no-store' } })
+
 export async function POST(request: Request) {
   const userId = await getViewerUserId()
   if (!userId) {
@@ -40,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Failed to add ticker.' }, { status: 500 })
   }
 
-  return NextResponse.json({ ok: true, ticker }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return changed(ticker)
 }
 
 export async function DELETE(request: Request) {
@@ -71,5 +75,5 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Failed to remove ticker.' }, { status: 500 })
   }
 
-  return NextResponse.json({ ok: true, ticker }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return changed(ticker)
 }

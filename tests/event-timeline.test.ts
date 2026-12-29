@@ -41,9 +41,6 @@ test('events sit on their own day, past ones on the price, scheduled ones after 
   assert.ok(a.y !== null && n.y === null)
   assert.equal(n.upcoming, true)
   assert.equal(n.daysAway, 84)
-  // Rising closes back in time means each session falls: the next-session move is negative.
-  assert.ok(a.nextSession !== null && a.nextSession < 0)
-  assert.equal(n.nextSession, null)
   // Markers stay in the lanes above the price.
   for (const event of geometry.events) assert.ok(laneY(geometry, event.level) < geometry.plotTop)
   assert.ok(geometry.line.startsWith('M '))
@@ -121,8 +118,6 @@ test('a chosen event says what the page already knows about it, as reported', ()
         cashAmount: null, adjustedCashAmount: null, frequency: null, currency: null, knownAt: null, source: null, methodologyVersion: null },
     ],
     documents: [{ date: '2026-07-30', label: 'Current report', url: 'https://example.com/8k' }],
-    closes: closes(400),
-    currency: 'USD',
     compactMoney: (value) => `$${value}`,
   })
   const facts = (id: string) => Object.fromEntries(details[id].facts.map((fact) => [fact.label, fact.value]))
@@ -136,9 +131,8 @@ test('a chosen event says what the page already knows about it, as reported', ()
   assert.equal(facts('d').Paid, 'Aug 14, 2026')
   assert.equal(facts('d')['Record date'], 'Aug 11, 2026')
   assert.equal(facts('d').Frequency, 'Quarterly')
-  assert.equal(facts('s')['Split ratio'], '4-for-1')
-  assert.ok(facts('d')['Close that day'])
-  // Scheduled: the estimates, and no close that has not happened.
+  assert.deepEqual(facts('s'), { 'Split ratio': '4-for-1' })
+  // Scheduled: the estimates.
   assert.deepEqual(facts('n'), { Period: '2027Q1', 'EPS estimate': '2.9' })
   assert.equal(formatAmount(1234.5, 'EUR'), '€1,234.50')
 })

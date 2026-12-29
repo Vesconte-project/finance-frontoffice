@@ -172,7 +172,7 @@ function formatRangeChange(value: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
 }
 
-function formatChartValue(value: number, valueFormat: TemporalValueFormat, currency: string): string {
+function formatChartValue(value: number, valueFormat: TemporalValueFormat, currency: string | null): string {
   if (valueFormat === 'currency') return formatMoney(value, currency)
   const formatted = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
   return valueFormat === 'multiple' ? `${formatted}x` : formatted
@@ -184,7 +184,7 @@ export default function TemporalLineChart({
   className,
   emptyState,
   valueFormat = 'number',
-  currency = 'USD',
+  currency = null,
   showRangeChange = false,
   mode = 'line',
   measurable = false,
@@ -197,7 +197,8 @@ export default function TemporalLineChart({
   className?: string
   emptyState?: ReactNode
   valueFormat?: TemporalValueFormat
-  currency?: string
+  /** The label of the values; without one they carry no sign. */
+  currency?: string | null
   showRangeChange?: boolean
   /** Candles read open, high and low from each point. */
   mode?: TemporalChartMode

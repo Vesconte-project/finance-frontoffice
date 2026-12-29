@@ -46,7 +46,7 @@ function formatDateShort(date: string): string {
   return formatDayMonth(date) ?? date
 }
 
-function formatPrice(value: number, currency: string): string {
+function formatPrice(value: number, currency: string | null): string {
   return formatMoney(value, currency)
 }
 
@@ -154,13 +154,13 @@ function buildSmoothLinePath(points: Point[]): string {
 
 export default function StockChart({
   data,
-  currency = 'USD',
+  currency,
   signalMarkers = [],
   showRegimes = true,
   showSignalMarkers = true,
 }: {
   data: PricePoint[]
-  currency?: string
+  currency: string | null
   signalMarkers?: StockChartSignalMarker[]
   showRegimes?: boolean
   showSignalMarkers?: boolean

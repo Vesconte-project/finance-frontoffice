@@ -33,3 +33,9 @@ export function spreadBubbles(wanted: readonly Bubble[], width: number, height: 
   }
   return placed
 }
+
+/** How far from its middle a bubble is pressed: a small one from around it too, up to half of the way to the next. */
+export function reachOf(bubble: Bubble, all: readonly Bubble[], reach = 22): number {
+  const free = Math.min(...all.filter((other) => other.key !== bubble.key).map((other) => Math.hypot(other.x - bubble.x, other.y - bubble.y) - other.r - bubble.r))
+  return Math.max(bubble.r, Math.min(reach, bubble.r + free / 2))
+}

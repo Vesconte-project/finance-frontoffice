@@ -2,23 +2,23 @@ import type { SplitPart, TreemapGroup } from '../charts'
 import type { EventLane, LaneEvent } from '../charts-time'
 import type {
   BigDays, CompanyList, CompanySet, CompanySort, CountryCalendar, CountryCompanies, CountryOverview, CountryLead, LineMark, ListedCompany, MarketFrame,
-  OutsideCompany, OutsideEarners, PastRelease, ReleaseHistory, ReleaseMoves, ReturnWindow, SectorPair, SplitRow,
+  PastRelease, ReleaseHistory, ReleaseMoves, ReturnWindow, SectorPair, SplitRow,
 } from '../country'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '../format'
 import type { MapIndustry } from '../market-map'
+import { SHARES_IN_A_YEAR } from '../parts'
 import type { StudyMeasure, StudyView } from '../study'
 import { asKnownOn, released } from '../known'
 import { timeOf } from '../series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../view'
 import { bankOf, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { SHORT_NAMES, countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
 import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
-import { inMoney as ofMoney } from './fund-views'
+import { inMoney as ofMoney } from './reader-money'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
-import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
-import { inflationAsOf, RELEASES } from './macro'
+import { expectedInflation, INFLATION_12M, inflationOutOn } from './economy'
 import { addDays, BESIDE, besideMarket, datesOf, DAY, inMoney, localMarket, marketIn, MARKETS, rateOf, remember, RULES, upTo, weekdayAfter, weekdayOn, type CountrySlug, type ReleaseRule } from './markets'
 import { rateBetween } from './prices'
 import { LAST_DAY, monthlySeries, seeded, withPayouts } from './seed'
@@ -252,8 +252,8 @@ const sizes = remember((slug: CountrySlug): Valued[] => {
 })
 
 
-/** `strong` is where the full shade begins: about the upper third of the companies' returns over that long. */
-export const RETURN_PERIODS = [{ key: '1Y', years: 1, period: 'in 1 year', strong: 20 }, { key: '5Y', years: 5, period: 'in 5 years', strong: 150 }, { key: '10Y', years: 10, period: 'in 10 years', strong: 300 }] as const
+/** `strong` is where the full shade begins. Over more than a year, about the upper third of the companies' returns. */
+export const RETURN_PERIODS = [{ key: '1Y', years: 1, period: 'in 1 year', strong: SHARES_IN_A_YEAR }, { key: '5Y', years: 5, period: 'in 5 years', strong: 150 }, { key: '10Y', years: 10, period: 'in 10 years', strong: 300 }] as const
 
 /** The market by sector and company at a year's end, shaded by the return that led there. */
 export const marketFrame = remember((slug: CountrySlug, currency: string, date: string, periodKey: string): MarketFrame => {
@@ -278,7 +278,7 @@ export const marketFrame = remember((slug: CountrySlug, currency: string, date: 
     const members = alive.filter((item) => item.sector === sector).map((item) => ({
       key: item.code, name: item.name, weight: round(share(item), 2),
       change: gain([item]),
-      ...(item.kind ? { kind: item.kind, count: item.count } : { code: item.code, href: item.until ? undefined : stockHref(item.code) }),
+      ...(item.kind ? { kind: item.kind, count: item.count } : { code: item.code }),
     })).sort((a, b) => b.weight - a.weight)
     return { key: sector, name: sector, weight: round(members.reduce((sum, member) => sum + member.weight, 0), 2), change: gain(alive.filter((item) => item.sector === sector)), members }
   }).sort((a, b) => b.weight - a.weight)
@@ -347,37 +347,25 @@ function resultsDay(slug: CountrySlug, code: string, today: string): string {
 }
 
 /** Foreign companies by what they sell in the country. */
-const OUTSIDE: Record<CountrySlug, readonly (readonly [code: string, name: string, sector: string, based: string, share: number, money: number, value: number, paid: number])[]> = {
-  // Sales here in US$ billions, market value in US$ billions.
+const OUTSIDE: Record<CountrySlug, readonly (readonly [code: string, name: string, sector: string, based: string, share: number, value: number, paid: number])[]> = {
+  // Market value in US$ billions.
   portugal: [
-    ['QAIB', 'Qa Banco Ibérico', BANKS, 'Spain', 21.4, 2.9, 38, 5.2], ['QAGI', 'Qa Gas Ibérica', 'Energy', 'Spain', 14.8, 4.1, 29, 5.6], ['QASU', 'Qa Supermercados Iberia', FOOD, 'Spain', 12.2, 3.6, 17, 3.9],
-    ['QAFO', 'Qa Fibre Networks', MEDIA, 'France', 9.6, 1.2, 9.4, 7.1], ['QAAR', 'Qa Aeroports', 'Industry', 'France', 8.9, 1.9, 62, 3.5], ['QAPR', 'Qa Parking', 'Industry', 'Germany', 7.1, 0.3, 3.1, 1.2],
-    ['QAWX', 'Qa Wood Panels', 'Materials', 'Austria', 6.8, 0.4, 2.4, 2.8], ['QATC', 'Qa Tyre and Cable', 'Industry', 'Germany', 5.9, 2.2, 14, 3.4], ['QAHE', 'Qa Hotels Ibéricos', 'Shops and leisure', 'Spain', 5.2, 0.2, 2.2, 1.6],
-    ['QAKL', 'Qa Kliniken Rhein', HEALTH, 'Germany', 4.4, 0.9, 11, 2.9], ['QAMR', 'Qa Motoren Rhein', 'Shops and leisure', 'Germany', 3.7, 5.2, 57, 6.4], ['QACN', 'Qa Card Network', BANKS, 'United States', 0.4, 0.1, 480, 0.6],
+    ['QAIB', 'Qa Banco Ibérico', BANKS, 'Spain', 21.4, 38, 5.2], ['QAGI', 'Qa Gas Ibérica', 'Energy', 'Spain', 14.8, 29, 5.6], ['QASU', 'Qa Supermercados Iberia', FOOD, 'Spain', 12.2, 17, 3.9],
+    ['QAFO', 'Qa Fibre Networks', MEDIA, 'France', 9.6, 9.4, 7.1], ['QAAR', 'Qa Aeroports', 'Industry', 'France', 8.9, 62, 3.5], ['QAPR', 'Qa Parking', 'Industry', 'Germany', 7.1, 3.1, 1.2],
+    ['QAWX', 'Qa Wood Panels', 'Materials', 'Austria', 6.8, 2.4, 2.8], ['QATC', 'Qa Tyre and Cable', 'Industry', 'Germany', 5.9, 14, 3.4], ['QAHE', 'Qa Hotels Ibéricos', 'Shops and leisure', 'Spain', 5.2, 2.2, 1.6],
+    ['QAKL', 'Qa Kliniken Rhein', HEALTH, 'Germany', 4.4, 11, 2.9], ['QAMR', 'Qa Motoren Rhein', 'Shops and leisure', 'Germany', 3.7, 57, 6.4], ['QACN', 'Qa Card Network', BANKS, 'United States', 0.4, 480, 0.6],
   ],
   japan: [
-    ['QALG', 'Qa Leather Goods', 'Cars and leisure', 'France', 9.4, 8.1, 341, 2.3], ['QASG', 'Qa Slot Games', 'Cars and leisure', 'United States', 26.1, 2.2, 7.8, 1.2], ['QALI', 'Qa Life Insurance', BANKS, 'United States', 51.6, 9.8, 58, 2.2],
-    ['QACE', 'Qa Chip Etching', TECH, 'United States', 9.8, 1.9, 212, 0.7], ['QAGC', 'Qa Coffee Shops', FOOD, 'United States', 7.2, 2.6, 96, 2.7], ['QAMT', 'Qa Medical Tools', HEALTH, 'United States', 6.1, 1.4, 138, 1],
-    ['QAWC', 'Qa Watches', 'Cars and leisure', 'Switzerland', 8.3, 0.7, 11, 3.2], ['QAJW', 'Qa Jewellery', 'Cars and leisure', 'Switzerland', 7.9, 1.8, 108, 1.7], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', TECH, 'Ireland', 6.4, 21.8, 2940, 0.4],
-    ['QAIO', 'Qa Iron Ore', 'Materials', 'Australia', 10.9, 5.9, 118, 5.8], ['QAGN', 'Qa Liquid Gas', 'Energy', 'Australia', 31.2, 4, 29, 6.6], ['QACZ', 'Qa Copper Mines', 'Materials', 'Chile', 12.7, 1, 34, 2.9],
-    ['QAPZ', 'Qa Phones', TECH, 'United States', 6.8, 27.4, 3810, 0.4], ['QABW', 'Qa Business Software', TECH, 'United States', 8.6, 3.2, 251, 0.6],
+    ['QALG', 'Qa Leather Goods', 'Cars and leisure', 'France', 9.4, 341, 2.3], ['QASG', 'Qa Slot Games', 'Cars and leisure', 'United States', 26.1, 7.8, 1.2], ['QALI', 'Qa Life Insurance', BANKS, 'United States', 51.6, 58, 2.2],
+    ['QACE', 'Qa Chip Etching', TECH, 'United States', 9.8, 212, 0.7], ['QAGC', 'Qa Coffee Shops', FOOD, 'United States', 7.2, 96, 2.7], ['QAMT', 'Qa Medical Tools', HEALTH, 'United States', 6.1, 138, 1],
+    ['QAWC', 'Qa Watches', 'Cars and leisure', 'Switzerland', 8.3, 11, 3.2], ['QAJW', 'Qa Jewellery', 'Cars and leisure', 'Switzerland', 7.9, 108, 1.7], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', TECH, 'Ireland', 6.4, 2940, 0.4],
+    ['QAIO', 'Qa Iron Ore', 'Materials', 'Australia', 10.9, 118, 5.8], ['QAGN', 'Qa Liquid Gas', 'Energy', 'Australia', 31.2, 29, 6.6], ['QACZ', 'Qa Copper Mines', 'Materials', 'Chile', 12.7, 34, 2.9],
+    ['QAPZ', 'Qa Phones', TECH, 'United States', 6.8, 3810, 0.4], ['QABW', 'Qa Business Software', TECH, 'United States', 8.6, 251, 0.6],
   ],
 }
 
 /** The same on the page's day. */
-const outsideOn = (slug: CountrySlug, known: string | null) => (known === null ? OUTSIDE[slug] : OUTSIDE[slug].map(([code, name, sector, based, share, money, value, paid]) => {
-  const then = shareThen(code, share)
-  return [code, name, sector, based, then, round(money * (then / share) * 0.92, 2), value * worldThen(known), shareThen(`${code}-paid`, paid)] as const
-}))
-
-export const outsideEarners = remember((slug: CountrySlug, choice: CountryChoice): OutsideEarners => {
-  const all = outsideOn(slug, choice.known), rate = rateOf('USD', choice.currency)[lastDay(choice)]
-  const largest = Math.max(...all.map((row) => row[6]))
-  const rows = all.map(([code, name, kind, based, share, money, value]): OutsideCompany => ({
-    key: code, name, href: stockHref(code), sector: kind, based, share, money: Math.round(money * 1e9 * rate), value: Math.round(value * 1e9 * rate), size: round(value / largest, 4),
-  })).sort((a, b) => b.money - a.money)
-  return { rows, sectors: [...new Set(all.map((row) => row[2]))].sort() }
-})
+const outsideOn = (slug: CountrySlug, known: string | null) => (known === null ? OUTSIDE[slug] : OUTSIDE[slug].map(([code, name, sector, based, share, value, paid]) => [code, name, sector, based, shareThen(code, share), value * worldThen(known), shareThen(`${code}-paid`, paid)] as const))
 
 /** How many rows a reader without a paid plan sees; the others are counted and never sent. */
 export const FREE_ROWS = 20
@@ -385,10 +373,10 @@ export const FREE_ROWS = 20
 export const companyList = remember((slug: CountrySlug, choice: CountryChoice, set: CompanySet, sector: string, sort: CompanySort): CompanyList => {
   const whole = marketValue(slug, choice.currency, choice.known), today = lastDay(choice), rate = rateOf('USD', choice.currency)[today]
   const based: ListedCompany[] = listedOn(slug, choice.known).map(([code, name, kind, weight, home, paid]) => ({
-    key: code, name, href: stockHref(code), sector: kind, value: (whole * weight) / 100, salesHere: home, dividendYield: paid, nextResults: resultsDay(slug, code, today),
+    key: code, name, sector: kind, value: (whole * weight) / 100, salesHere: home, dividendYield: paid, nextResults: resultsDay(slug, code, today),
   }))
-  const outside: ListedCompany[] = outsideOn(slug, choice.known).map(([code, name, kind, country, share, , value, paid], index) => ({
-    key: code, name, href: stockHref(code), sector: kind, based: country, value: value * 1e9 * rate, salesHere: share, dividendYield: paid,
+  const outside: ListedCompany[] = outsideOn(slug, choice.known).map(([code, name, kind, country, share, value, paid], index) => ({
+    key: code, name, sector: kind, based: country, value: value * 1e9 * rate, salesHere: share, dividendYield: paid,
     nextResults: index % 6 === 5 ? null : weekdayOn(Number(today.slice(0, 4)) + 1, 2, 2 + ((index * 5) % 24)),
   }))
   // Two of them are listed elsewhere, and two from outside are listed here.
@@ -447,7 +435,7 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
     dates, regions: REGIONS, salesYear: known ? '2023' : '2025',
     earned: [
       { key: 'whole', name: slug === 'japan' ? 'These companies' : 'All companies', shares: whole, money: all, amounts: amountsOf(whole, all), whole: true },
-      ...sales.slice(0, 20).map((item): SplitRow => ({ key: item.code, name: item.name, href: stockHref(item.code), basis: item.sector, shares: item.shares, money: item.money, amounts: amountsOf(item.shares, item.money) })),
+      ...sales.slice(0, 20).map((item): SplitRow => ({ key: item.code, name: item.name, basis: item.sector, shares: item.shares, money: item.money, amounts: amountsOf(item.shares, item.money) })),
     ],
     concentration: { series: lines, ranges: rangesFor(lines, ['5Y', '10Y', 'All'], { unit: 'points', tone: 'neutral', decimals: 1 }) },
     owners: {
@@ -455,7 +443,7 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
       rows: [
         { key: slug, name: 'Whole market', shares: heldOn(slug, known), whole: true },
         ...(beside ? [{ key: beside, name: BESIDE[beside].name, shares: heldOn(beside, known), whole: true }] : []),
-        ...named.slice(0, 5).map(([code, name]): SplitRow => ({ key: code, name, href: stockHref(code), shares: heldOn(code, known) })),
+        ...named.slice(0, 5).map(([code, name]): SplitRow => ({ key: code, name, shares: heldOn(code, known) })),
       ],
     },
   }
@@ -532,8 +520,8 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
     now: [
       { date: '2026-10-09', title: 'Credit rating raised', figure: 'A to A+' },
       { date: '2026-10-29', title: 'Policy rate cut', figure: rateMove('EUR', '2026-10-29'), href: pageHref('central-bank', 'european-central-bank') },
-      { date: '2026-11-16', title: 'Qa Hotéis do Algarve split', figure: '4 shares for 1', href: stockHref('QAHA') },
-      { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027', href: pageHref('macro', 'portugal-public-debt') },
+      { date: '2026-11-16', title: 'Qa Hotéis do Algarve split', figure: '4 shares for 1' },
+      { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027' },
     ],
     before: [
       { date: '2024-10-10', title: 'State budget presented', figure: '0.3% surplus' }, { date: '2024-10-17', title: 'Policy rate cut', figure: rateMove('EUR', '2024-10-17'), href: pageHref('central-bank', 'european-central-bank') },
@@ -542,7 +530,7 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
   },
   japan: {
     now: [
-      { date: '2026-09-28', title: 'Qa Test Systems moved up', figure: '1.2% to 1.6% of the market', href: stockHref('QATE') },
+      { date: '2026-09-28', title: 'Qa Test Systems moved up', figure: '1.2% to 1.6% of the market' },
       { date: '2026-10-30', title: 'Policy rate raised', figure: rateMove('JPY', '2026-10-30'), href: pageHref('central-bank', 'bank-of-japan') },
       { date: '2026-11-30', title: 'Spending package agreed', figure: '2.4% of output' },
       { date: '2026-12-14', title: 'Rating outlook raised', figure: 'Stable to positive' },
@@ -557,7 +545,7 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
 /** What changed since a day: the events above, and growth on the days the release record says it came out. */
 function changes(slug: CountrySlug, choice: CountryChoice, from: string): LineMark[] {
   const growth = releaseHistory(slug, choice).find((item) => item.key === 'growth')!.items.filter((item) => item.date >= from)
-  return [...CHANGED[slug][choice.known ? 'before' : 'now'], ...growth.map((item) => ({ date: item.date, title: 'Growth published', figure: formatInstrumentValue(item.published, PERCENT), href: pageHref('macro', `${slug}-growth`) }))]
+  return [...CHANGED[slug][choice.known ? 'before' : 'now'], ...growth.map((item) => ({ date: item.date, title: 'Growth published', figure: formatInstrumentValue(item.published, PERCENT) }))]
     .map((mark) => ({ ...mark, key: mark.date })).sort((a, b) => a.date.localeCompare(b.date))
 }
 /** The countries around each market: why each is there, and how closely the two markets moved over a year. */
@@ -676,11 +664,11 @@ export const countryStudy = remember((slug: CountrySlug, choice: CountryChoice):
   // The reader's own money says nothing about itself: it is then read against the dollar. Yen are counted for one of the other.
   const against = currency === own ? 'USD' : currency, [one, other] = own === 'JPY' ? [against, own] : [own, against]
   const priced = upTo(pricedDaily(slug), known), rate = upTo(Object.entries(rateOf(one, other)).map(([date, value]) => ({ date, value })), known)
-  const figure = (key: Statistic) => asKnown(slug, key, known), page = (name: string) => pageHref('macro', `${slug}-${name}`)
+  const figure = (key: Statistic) => asKnown(slug, key, known)
   const measures: StudyMeasure[] = [
     { key: 'priced', label: 'Valuation', name: 'Price to expected profit', unit: { kind: 'index', decimals: 1 }, points: priced, ...standing(priced) },
-    { key: 'growth', label: 'Growth', name: 'Output over 12 months', href: page('growth'), unit: PERCENT, draw: 'steps', points: figure('growth'), ...standing(figure('growth')) },
-    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', href: page('inflation'), unit: PERCENT, draw: 'steps', points: figure('inflation'), ...standing(figure('inflation')) },
+    { key: 'growth', label: 'Growth', name: 'Output over 12 months', unit: PERCENT, draw: 'steps', points: figure('growth'), ...standing(figure('growth')) },
+    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', unit: PERCENT, draw: 'steps', points: figure('inflation'), ...standing(figure('inflation')) },
     { key: 'policy', label: 'Policy rate', name: bankOf(own).name, href: pageHref('central-bank', bankOf(own).slug), unit: RATE, draw: 'steps', points: upTo(stepsOf(own).map(([date, value]) => ({ date, value })), day), ...standing(figure('policy')) },
     { key: 'tenYear', label: '10-year yield', name: '10-year government bond yield', href: pageHref('yields', slug), unit: RATE, points: figure('tenYear'), ...standing(figure('tenYear')) },
     { key: 'currency', label: ONE_OF[one].replace(/^./, (letter) => letter.toUpperCase()), name: `1 ${ONE_OF[one]} in ${MONEY_NAMES[other]}`, href: pageHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro'), unit: { kind: 'rate' }, points: rate, ...standing(rate) },
@@ -722,13 +710,13 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
   // The US rate is set as a range, and is written as one.
   const range = POLICY_RATE.filter((point) => point.date <= today.slice(0, 7)).at(-1)!, target = formatInstrumentRange(range.value, range.to!, RATE)
   const own = slug === 'portugal' ? 'Statistics Portugal' : 'Statistics Bureau of Japan'
-  const outNow = RELEASES.find((release) => release.releasedOn <= today)!
+  const prices = inflationOutOn(today)
   const events: LaneEvent[] = []
   for (const rule of RULES[slug]) {
     const bank = rule.key === 'ecb' || rule.key === 'boj' || rule.key === 'us-rate'
     const figures: Record<string, { before: string; expected?: string; source: string }> = {
       ecb: { before: last('policy'), expected: last('policy'), source: 'European Central Bank' }, boj: { before: last('policy'), expected: last('policy'), source: 'Bank of Japan' },
-      'us-rate': { before: target, expected: target, source: 'Federal Reserve' }, 'us-inflation': { before: text(inflationAsOf(today).value), expected: text(known ? RELEASES[RELEASES.indexOf(outNow) - 1].expected : EXPECTED_INFLATION), source: 'US Bureau of Labor Statistics' },
+      'us-rate': { before: target, expected: target, source: 'Federal Reserve' }, 'us-inflation': { before: text(prices.value), expected: text(expectedInflation(monthsAfter(prices.date, 1))), source: 'US Bureau of Labor Statistics' },
       'us-jobs': { before: known ? '4.2%' : text(countryFigures('united-states').unemployment), source: 'US Bureau of Labor Statistics' }, inflation: { before: last('inflation'), expected: last('inflation'), source: own }, growth: { before: last('growth'), source: own }, jobs: { before: last('unemployment'), source: own }, survey: { before: '14 points', expected: '13 points', source: 'Bank of Japan' },
     }
     const { before, expected, source } = figures[rule.key]
@@ -745,7 +733,7 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
     if (date >= from && date <= to) events.push({ key: `debt-${date}`, lane: 'debt', date, title: month % 2 ? '10-year bonds' : '5 and 15-year bonds', facts: [{ label: 'Up to', value: slug === 'portugal' ? '€1.25B' : '¥2.6T' }, { label: 'Last yield', value: last('tenYear') }], source: slug === 'portugal' ? 'Portuguese debt agency' : 'Ministry of Finance' })
   }
   for (const [date, title] of VOTES[slug][known ? 'before' : 'now']) events.push({ key: `vote-${date}`, lane: 'votes', date, title })
-  for (const [index, [code, name, , weight]] of listedOn(slug, known).slice(0, slug === 'japan' ? 12 : 9).entries()) events.push({ key: `results-${code}`, lane: 'results', date: resultsDay(slug, code, today), title: name, href: stockHref(code), major: index < 4, facts: [{ label: 'Share of the market', value: text(weight) }] })
+  for (const [index, [code, name, , weight]] of listedOn(slug, known).slice(0, slug === 'japan' ? 12 : 9).entries()) events.push({ key: `results-${code}`, lane: 'results', date: resultsDay(slug, code, today), title: name, major: index < 4, facts: [{ label: 'Share of the market', value: text(weight) }] })
   for (const [day, title] of CLOSED[slug]) {
     const date = `${day.startsWith('12') ? year : year + 1}-${day}`
     if (date >= from && date <= to) events.push({ key: `closed-${date}`, lane: 'closed', date, title })
@@ -800,8 +788,8 @@ function releaseHistory(slug: CountrySlug, choice: CountryChoice): ReleaseHistor
   const surprise = decisions.items.length - 6
   const own = slug === 'portugal' ? 'Portugal' : 'Japan'
   return [
-    // What was expected and first published is the indicator's own record.
-    { ...usPrices, items: usPrices.items.map((entry) => { const out = RELEASES.find((release) => release.period === entry.period); return out ? { ...entry, published: out.first, expected: out.expected } : entry }) },
+    // What was expected of a month is the same on every country's page.
+    { ...usPrices, items: usPrices.items.map((entry) => ({ ...entry, expected: expectedInflation(entry.period) })) },
     { ...decisions, items: decisions.items.map((entry, index) => (index === surprise ? { ...entry, expected: entry.published + 0.25 } : entry)) },
     item('inflation', `${own} inflation`, asKnown(slug, 'inflation', choice.known), 1, 0.2),
     item('growth', `${own} growth`, asKnown(slug, 'growth', choice.known), 2, 0.4),
@@ -814,9 +802,9 @@ export const biggestDays = remember((slug: CountrySlug, choice: CountryChoice, y
   const moves = [...dailyMoves(slug, choice.currency)].filter(([date]) => date > from && date <= day).sort((a, b) => b[1] - a[1])
   const mark = ([date, change]: [string, number]): LineMark => {
     const rule = RULES[slug].find((candidate) => datesOf(candidate, addDays(date, -4), date).some((out) => reactsOn(candidate, out) === date))
-    return { key: date, date, change, title: MARKETS[slug].shocks[date]?.[1] ?? rule?.name ?? 'Nothing scheduled' }
+    return { key: date, date, change, title: MARKETS[slug].shocks[date]?.[1] ?? rule?.name ?? 'Nothing scheduled', ...(MARKETS[slug].shocks[date] || rule ? {} : { quiet: true as const }) }
   }
-  return { from: points[0].date, points, up: moves.slice(0, 10).map(mark), down: moves.slice(-10).reverse().map(mark) }
+  return { points, up: moves.slice(0, 10).map(mark), down: moves.slice(-10).reverse().map(mark) }
 })
 
 export const countryCalendar = remember((slug: CountrySlug, choice: CountryChoice): CountryCalendar => {

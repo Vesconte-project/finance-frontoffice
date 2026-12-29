@@ -15,9 +15,9 @@ import {
   blockingGuards, groupLine, guardsUnreported, onlyNotRun, placeboGroup, tallyOf, PICKED_AFTER_LINE,
   type CheckSummaryRead, type StateCount, type TallyStat,
 } from '@/lib/model-lab/check-summary'
-import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
-import { holdOutPhase } from '@/lib/model-lab/holdout'
+import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit, VariantDetail } from '@/lib/model-lab/contract'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardNumbers, guardWhy } from '@/lib/model-lab/guards'
+import { holdOutLine, servesStep } from '@/lib/model-lab/holdout-step'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { BOARD_CHECK_NAME, GLYPH_CHAR, GUARD_GLYPH, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
 import { EVIDENCE_TITLE, LOCKED_REASONS, type EvidencePage } from '@/lib/model-lab/run-report'
@@ -73,14 +73,20 @@ type Props = Readonly<{
   guards: readonly GuardCheck[] | null
   guardsReason: string | null
   guardsLocked: boolean
+  /** What the run's detail dates its returns by: what the period check can say of a day in cash. */
+  datedBy: VariantDetail['datedBy']
   audit: Readonly<{ served: LeakageAudit | null | undefined; reason: string | null; locked: boolean }>
   stress: readonly StressBar[] | null
   benchmark: string
   horizon: string | null
   baseRate: BaseRateView
   judgedOn: React.ReactNode
+  /** The run on the page: an opening of these months can be of another. */
+  runId: string
   holdOut: HoldOut
   holdOutServed: React.ReactNode | null
+  /** The variant on the page: its hold-out may have no numbers while another's has. */
+  variantId: string
   /** The address of a tab, an evidence page or a card of this report. */
   href: (dest: Dest | 'all' | EvidencePage) => string
   /** The catalogue's words for each locked card (the resolved block's reason), as `BlockFrame` says them. */
@@ -262,6 +268,21 @@ function Rows({ lines, href, label, tight }: { lines: readonly CheckLine[]; href
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * Under a guard's row, what it counted and what it asks for, and why where that is known: for a guard that does not
+ * hold, never the bare state, and for one that holds while days are left out of the numbers (ENG-1723).
+ */
+function GuardNumbers({ g, datedBy }: { g: GuardCheck; datedBy: Props['datedBy'] }) {
+  const why = guardWhy(g, datedBy)
+  if (!why && g.state !== 'does_not_hold') return null
+  return (
+    <div className="space-y-0.5 pb-2 pl-[26px] pr-6 text-caption text-content-secondary">
+      <p className="font-mono tabular-nums" data-check-numbers="">{guardNumbers(g)}</p>
+      {why ? <p data-check-why={g.evidence}>{why}</p> : null}
+    </div>
   )
 }
 
@@ -488,14 +509,14 @@ export default function ChecksTab(p: Props) {
   )
 
   /* Hold-out */
-  const phase = holdOutPhase(p.holdOut)
   const drawn = holdOutDrawn(p.holdOut, p.holdOutServed)
-  const holdOutText = !p.holdOut.applied ? 'No hold-out in this run' : phase === 'opened' ? 'Opened' : p.holdOut.months ? `Sealed ${p.holdOut.months} months · not opened` : 'Sealed · not opened'
+  const holdOutText = holdOutLine(p.holdOut, p.runId, p.variantId)
   const holdOutCard = (
     <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]" block={{ id: 'honesty.hold_out', state: 'ok' }}>
       <div className="space-y-3 pt-1" data-holdout-board={drawn ? 'served' : p.holdOut.applied ? 'being-built' : 'none'}>
-        {drawn ? p.holdOutServed : p.holdOut.applied ? <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" /> : <p className="flex min-h-10 w-full items-center text-body-sm text-content-secondary" data-holdout-unused="" {...boardElement('checks.holdout-timeline')}>{holdOutText}</p>}
-        <TestWithHoldOut />
+        {drawn ? p.holdOutServed : p.holdOut.applied ? <BeingBuiltCell subject="Test periods and hold-out" height={40} element="checks.holdout-timeline" className="w-full" /> : <p className="flex min-h-10 w-full items-center text-body-sm text-content-secondary" data-holdout-unused="" {...boardElement('checks.holdout-timeline')}>{holdOutText}</p>}
+        {/* Where the platform runs it as a step of its own (ENG-504), its button is in the block. */}
+        {servesStep(p.holdOut) ? null : <TestWithHoldOut />}
       </div>
     </CheckCard>
   )
@@ -524,6 +545,7 @@ export default function ChecksTab(p: Props) {
                   <span className="min-w-0 flex-1">{GUARD_WORDS[g.id].question}</span>
                   <span className="shrink-0 font-mono text-[13px] text-content-secondary" data-guard-state-word="">{g.state === 'not_evaluated' ? 'Not run' : GUARD_STATE_WORD[g.state]}</span>
                 </RowLink>
+                <GuardNumbers g={g} datedBy={p.datedBy} />
               </li>
             ))}
           </ul>

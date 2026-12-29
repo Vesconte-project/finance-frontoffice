@@ -27,11 +27,11 @@ import type { Draft } from '../lib/model-lab/contract'
 /*
  * B4.8 (ENG-346): the composer draws presets and every model's hyperparameters from
  * the platform's catalogue (`GET /v1/model-lab/settings`), names none itself, and
- * sends the draft's `hyper` block only while the route says `enabled`.
+ * sends the draft's `hyper` block when that catalogue was read.
  */
 
-const served = (catalogue: unknown, enabled = true) => ({ enabled, version: 1, sha256: 'ab'.repeat(32), catalogue })
-const v1 = (enabled = true) => parseSettings(served(SETTINGS_V1, enabled)) as SettingsCatalogue
+const served = (catalogue: unknown) => ({ enabled: true, version: 1, sha256: 'ab'.repeat(32), catalogue })
+const v1 = () => parseSettings(served(SETTINGS_V1)) as SettingsCatalogue
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 test('the served v1 catalogue is read in full', () => {
@@ -111,8 +111,7 @@ test('a changed value makes the preset Custom; values of a model the draft does 
   assert.deepEqual(hyperBlock(catalogue, changed, ['gbm'])?.values, { 'gbm.max_depth': [2, 4] })
 })
 
-test('with the flag off, or no catalogue, the draft states no settings', () => {
-  assert.equal(hyperBlock(v1(false), initialHyper(v1(false)), ['gbm']), null)
+test('without a catalogue the draft states no settings', () => {
   assert.equal(hyperBlock(null, null, ['gbm']), null)
 })
 
@@ -168,17 +167,14 @@ test('the platform receives the catalogue keys as they are', () => {
   assert.deepEqual(body, { account_id: 'a', reuse_test_id: null, hyper: { catalogue: 1, preset: 'prudent', values: { 'svm.C': [1], 'gbm.max_depth': [3] } } })
 })
 
-test('every compared setting value counts in the fixture quote; the flag off refuses settings', async () => {
+test('every compared setting value counts in the fixture quote; a route not served reads as no catalogue', async () => {
   resetFixtureWorld()
   const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
-  assert.ok((await source.settings())?.enabled)
+  assert.ok(await source.settings())
   const base = await source.quote(draft() as unknown as Draft)
   const swept = await source.quote(draft({ hyper: { catalogue: 1, preset: 'prudent', values: { 'gbm.max_depth': [2, 3, 4] } } }) as unknown as Draft)
   assert.equal(swept.variants, base.variants * 3)
   assert.equal(swept.trainings, base.trainings * 3)
-  const off = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, settings: 'off' })
-  assert.equal((await off.settings())?.enabled, false)
-  await assert.rejects(off.quote(draft({ hyper: { catalogue: 1, preset: 'prudent', values: {} } }) as unknown as Draft))
   assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, settings: 'absent' }).settings(), null)
 })
 

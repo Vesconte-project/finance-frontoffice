@@ -47,6 +47,11 @@ export default function AccountStage({ state, forced, section, base, query }: Pr
       }
       return result
     },
+    deleteAccount: async () => {
+      const result = await account.actions.deleteAccount()
+      if (result.ok) window.location.replace('/qa/account/closing?state=waiting')
+      return result
+    },
   }), [account, key, router])
   return <AccountPage model={model} actions={actions} section={section} base={base} query={query} />
 }

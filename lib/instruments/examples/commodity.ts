@@ -2,13 +2,12 @@ import type { ColumnItem, DotRow } from '../charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../charts-market'
 import type { FallsData, HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, ForecastErrors, LinesView, MetalSupply, Producers, StocksView } from '../commodity'
-import type { Exposure } from '../currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../format'
 import { asKnownOn } from '../known'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
 import type { StudyMeasure, StudyView } from '../study'
 import type { ViewChoice, TabChoices } from '../../view-params'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { priceOf } from './companies'
 import { marketFrame } from './country'
 import { beside, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangesFor, standing, trendOver } from './derive'
@@ -171,7 +170,7 @@ const OIL_LINKS: readonly Connection[] = ([
   ['QARF', 'Qa Gulf Refining', 'Refiners', 'turns oil into fuel', 0.4, 5.1], ['QACH', 'Qa Chemicals Rhein', 'Chemicals', 'oil is 36% of its costs', -0.2, -3.6],
   ['QAWJ', 'Qa West Airlines', 'Airlines', 'fuel is 31% of its costs', -0.5, -7.9], ['QAIA', 'Qa Iberia Airways', 'Airlines', 'fuel is 28% of its costs', -0.4, -4.4],
   ['QAAF', 'Qa Air Freight', 'Freight', 'fuel is 27% of its costs', -0.3, null], ['QAHL', 'Qa Shipping Lines', 'Freight', 'fuel is 19% of its costs', -0.2, 2.3],
-] as const).map(([code, name, group, basis, tie, change], index) => ({ key: code.toLowerCase(), kind: 'company', name, short: code, group, href: stockHref(code), basis, tie, ...beside(wti, tie, change ?? yearOf(code), 41 + index) }))
+] as const).map(([code, name, group, basis, tie, change], index) => ({ key: code.toLowerCase(), kind: 'company', name, short: code, group, basis, tie, ...beside(wti, tie, change ?? yearOf(code), 41 + index) }))
 
 const overviews = new Map<Grade, CommodityOverview>()
 export function oilOverview(grade: Grade): CommodityOverview {
@@ -427,12 +426,12 @@ export const WHEAT_SUPPLY: CropSupply = {
 
 /* ---------- Oil: companies ---------- */
 
-type Line = readonly [code: string, name: string, country: string, sector: string, revenue: number | null, cost: number | null, filing: string]
+type Line = readonly [code: string, name: string, sector: string, revenue: number | null, cost: number | null, filing: string]
 const FILED: readonly Line[] = [
-  ['QASD', 'Qa Sands Petroleum', 'Canada', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Norway', 'Producer', 84, 4, 'annual report, 2025'], ['QAHP', 'Qa Shale Partners', 'United States', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'United Kingdom', 'Producer', 78, 21, 'annual report, 2025'],
-  ['QAG', 'Qa Gás e Petróleo', 'Portugal', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Canada', 'Pipelines', 14, null, '40-F, Dec 2025'],
-  ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 91, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
-  ['QAAF', 'Qa Air Freight', 'United States', 'Freight', 0, 27, '10-K, May 2026'], ['QAHL', 'Qa Shipping Lines', 'Denmark', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'United States', 'Freight', 0, 11, '10-K, Dec 2025'],
+  ['QASD', 'Qa Sands Petroleum', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Producer', 84, 4, 'annual report, 2025'], ['QAHP', 'Qa Shale Partners', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'Producer', 78, 21, 'annual report, 2025'],
+  ['QAG', 'Qa Gás e Petróleo', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Pipelines', 14, null, '40-F, Dec 2025'],
+  ['QARF', 'Qa Gulf Refining', 'Refiner', 91, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Airline', 0, 28, 'annual report, 2025'],
+  ['QAAF', 'Qa Air Freight', 'Freight', 0, 27, '10-K, May 2026'], ['QAHL', 'Qa Shipping Lines', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'Freight', 0, 11, '10-K, Dec 2025'],
 ]
 const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? { QADW: 'Qa Deepwater', QAPQ: 'Qa Prairie Oil', QACJ: 'Qa Coastal Fields', QABZ: 'Qa Basin Operators' }[code] ?? code
 const EFFECT: readonly (readonly [code: string, move: string, now: number, before: number])[] = [
@@ -442,7 +441,7 @@ const EFFECT: readonly (readonly [code: string, move: string, now: number, befor
 /** Each stated move in order, in the year shown: from the most helped to the most harmed. */
 const oilStated = (year: 2025 | 2024): DotRow[] => [...EFFECT].sort((a, b) => b[1].localeCompare(a[1]) || (year === 2025 ? b[2] - a[2] : b[3] - a[3])).map(([code, move, now, before]) => {
   const value = year === 2025 ? now : before
-  return { key: code, label: oilName(code), basis: `annual filing, ${year}`, href: stockHref(code), group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
+  return { key: code, label: oilName(code), basis: `annual filing, ${year}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
 })
 /** Output in million barrels a day, then cash and all-in cost of a barrel. */
 const COSTS: readonly (readonly [code: string, output: number, cash: number, allIn: number])[] = [
@@ -450,7 +449,7 @@ const COSTS: readonly (readonly [code: string, output: number, cash: number, all
 ]
 const GATHERED: readonly (readonly [name: string, output: number, cash: number, allIn: number])[] = [['Others, sea', 1.8, 15, 38], ['Others, land', 2.2, 28, 59], ['Others, heavy oil', 1.2, 46, 82]]
 const blocks = (column: 2 | 3): CostBlock[] => [
-  ...COSTS.map((row) => ({ key: row[0], name: oilName(row[0]), href: stockHref(row[0]), output: row[1], cost: row[column] })),
+  ...COSTS.map((row) => ({ key: row[0], name: oilName(row[0]), output: row[1], cost: row[column] })),
   ...GATHERED.map((row) => ({ key: row[0], name: row[0], output: row[1], cost: row[column], rest: true })),
 ].sort((a, b) => a.cost - b.cost)
 const AHEAD: readonly (readonly [code: string, ...years: (readonly [share: number, price: number] | null)[]])[] = [
@@ -463,21 +462,20 @@ const oilQuarter = SEASONS.map((quarter) => ({ date: quarter, value: round(avera
 function marginOf(code: string, role: string, seed: number, base: number, perTen: number, later: number, lockdown: number): MarginPanel {
   const random = seeded(seed)
   return {
-    key: code, name: oilName(code), href: stockHref(code), role, price: oilQuarter,
+    key: code, name: oilName(code), role, price: oilQuarter,
     margin: oilQuarter.map((point, index) => ({ date: point.date, value: round(base + ((oilQuarter[Math.max(0, index - later)].value - 65) / 10) * perTen + (index > 8 && index < 13 ? lockdown * (1 - Math.abs(index - 9.5) / 4) : 0) + (random() - 0.5) * 3, 1) })),
   }
 }
-const exposure = ([code, name, country, sector, revenue, cost, filing]: Line): Exposure => ({ key: code, name, href: stockHref(code), home: country, sector: `${sector} · ${country}`, revenue, cost, filing })
 /** Months in which oil moved this much, up or down. */
 export const OIL_MOVED = 5
 export const OIL_COMPANIES: CommodityCompanies = {
-  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, , sector, revenue, cost]) => ({ code, name, follows: 0.0034 * (sector === 'Refiner' ? -1.8 * 12 : (revenue ?? 0) - 1.8 * (cost ?? 10)) }))),
-  exposures: FILED.map(exposure),
+  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, sector, revenue, cost]) => ({ code, name, follows: 0.0034 * (sector === 'Refiner' ? -1.8 * 12 : (revenue ?? 0) - 1.8 * (cost ?? 10)) }))),
+  buyers: FILED.flatMap(([code, name, sector, , cost, filing]): RankedRow[] => (cost === null ? [] : [{ key: code, name, value: cost, basis: `${sector} · ${filing}` }])).sort((a, b) => b.value! - a.value!),
   stated: { '2025': oilStated(2025), '2024': oilStated(2024) },
   costs: { cash: blocks(2), allIn: blocks(3) },
   hedged: Object.fromEntries(['2027', '2028', '2029'].map((year, index) => [year, AHEAD.map(([code, ...years]): RankedRow => {
     const sold = years[index]
-    return { key: code, name: oilName(code), href: stockHref(code), value: sold ? sold[0] : null, missing: 'Not disclosed', basis: sold ? (sold[0] ? `at ${formatInstrumentValue(sold[1], USD)}` : 'nothing sold ahead') : undefined }
+    return { key: code, name: oilName(code), value: sold ? sold[0] : null, missing: 'Not disclosed', basis: sold ? (sold[0] ? `at ${formatInstrumentValue(sold[1], USD)}` : 'nothing sold ahead') : undefined }
   }).sort((a, b) => (b.value ?? -1) - (a.value ?? -1))])),
   margins: {
     producers: [marginOf('QASD', 'Producer, Canada', 1401, 21, 5.6, 0, -9), marginOf('QADO', 'Producer, Norway', 1409, 38, 4.4, 0, -4), marginOf('QAHP', 'Producer, United States', 1423, 24, 6.1, 1, -12), marginOf('QANO', 'Producer, United Kingdom', 1427, 14, 2.8, 0, -8)],
@@ -499,7 +497,7 @@ function follows(share: number, later: number, slow: number, seed: number, noise
 const STEPS: readonly (Omit<PriceLane, 'points' | 'peak'> & { points: readonly SeriesPoint[] })[] = [
   { key: 'crude', name: 'Crude oil', basis: 'WTI, monthly average', points: oilMonths },
   { key: 'diesel', name: 'Diesel', basis: 'US pumps, monthly average', points: follows(0.62, 0, 1, 1501, 0.03) },
-  { key: 'fuel', name: 'Airline fuel bill', href: stockHref('QAWJ'), basis: 'Qa West Airlines, per mile', points: follows(0.66, 2, 3, 1511, 0.02) },
+  { key: 'fuel', name: 'Airline fuel bill', basis: 'Qa West Airlines, per mile', points: follows(0.66, 2, 3, 1511, 0.02) },
   { key: 'fares', name: 'Air fares', basis: 'US consumer prices', points: follows(0.24, 5, 4, 1523, 0.02) },
 ]
 /** Each lane says the same thing: how low it went, or how high. */

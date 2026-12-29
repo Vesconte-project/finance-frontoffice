@@ -6,8 +6,9 @@ import type { ThesisContext } from './theses'
 
 /**
  * The Model Lab data contract: what the frontoffice reads from and sends to the
- * platform API under `/v1/model-lab`. The backend serves part of it; a route it
- * does not serve ends in `not-found` or `unavailable` and the page says so.
+ * platform API under `/v1/model-lab`. The backend does not serve the alerts
+ * inbox; a route it does not serve ends in `not-found` or `unavailable` and the
+ * page says so.
  *
  * Rules the shapes follow:
  * - The platform shows numbers and the facts about them. No field carries a
@@ -150,14 +151,6 @@ export type OrderingMeasures = Readonly<{
   permutationP: number
 }>
 
-export type WatchSettings = Readonly<{
-  retest: 'weekly' | 'monthly' | 'quarterly' | 'off'
-  alertOnWeaker: boolean
-  alertOnBetter: boolean
-  email: boolean
-  inApp: boolean
-}>
-
 /**
  * How a return was measured (finance-backend PR #133, `return_basis`): `price_return`
  * is the closing price alone, dividends not added back; `total_return` adds them.
@@ -242,14 +235,11 @@ export type ThesisEvidence = Readonly<{
   /** Admins only, and not built yet. */
   ordering: OrderingMeasures | null
   history: readonly unknown[]
-  /** Null while `PATCH /watch` is not served: the schedule block stays hidden. */
-  watch: WatchSettings | null
   fading: boolean | null
   /** Field → reason code, words in `lib/model-lab/results.ts`. */
   unavailable: Readonly<Record<string, string>>
 }>
 
-export type Note = Readonly<{ id: string; at: string; text: string; checksHolding: number }>
 export type Version = Readonly<{ id: string; label: string; at: string; summary: string; current: boolean }>
 
 export type TestKind = 'single' | 'set' | 'reuse'
@@ -265,31 +255,14 @@ export type TestSummary = Readonly<{
   status: TestStatus
   /** The run's job; absent from older backends, null when unread. */
   job?: Job | null
-}>
-
-export type LineageStage = Readonly<{
-  stage: string
-  owner: string
-  id: string
-  detail: string
-  reused: boolean
-}>
-export type Lineage = Readonly<{
-  configHash: string
-  executionHash: string
-  codeSha: string
-  dataSnapshot: string
-  stages: readonly LineageStage[]
-  manifest: Readonly<Record<string, unknown>>
+  /** Where a failed run stopped, as in `FailureCodes`; the reason of a failed training is not served here. */
+  failureCode?: string | null
 }>
 
 export type ThesisDetail = Readonly<{
   summary: ThesisSummary
-  notes: readonly Note[]
   versions: readonly Version[]
   tests: readonly TestSummary[]
-  /** Present only for admins. */
-  lineage: Lineage | null
   /** The thesis's latest keep (finance-backend #155), or null when nothing was kept. Absent from older backends. */
   standing?: KeepRecord | null
   /** ENG-367: what was tried and where the next run lands (`theses.ts`, `parseThesisContext`); every field null with `not_served` on an older backend. */
@@ -378,6 +351,8 @@ export type StageCounts = Readonly<{
 export type QuoteRefusal = Readonly<{ reason: string; groups: readonly (readonly string[])[] }>
 /** ENG-892: what one variant of `model` costs for this draft; `amount` null with its closed `reason`. */
 export type ModelVariantPrice = Readonly<{ model: string; amount: number | null; reason: string | null }>
+/** What a hold-out would cost later, if the owner asks: the cheapest and the dearest variant, and how long the longest takes. */
+export type QuoteHoldOut = Readonly<{ from: string; to: string; months: number; least: number; most: number; seconds: number | null }>
 export type Quote = Readonly<{
   unit: Unit
   lines: readonly QuoteLine[]
@@ -398,17 +373,24 @@ export type Quote = Readonly<{
   perModelUnavailable?: string | null
   /** B2.5: served raw and read with `parseCheckPolicy`; older quotes omit it. Never fails the quote. */
   checkPolicy?: unknown
+  /** ENG-504: the hold-out of one variant, priced apart and never in `total`; null when no months are kept, or with `stageCountsUnavailable`. Absent from a backend that prices it inside the run (a line `holdout`). Served raw and read by `lib/model-lab/holdout-step.ts`. */
+  holdout?: QuoteHoldOut | null
 }>
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 /**
- * `reason` is the one reason every test period of a failed training was left out for (ENG-1570), read
- * by `lib/model-lab/test-periods.ts`; absent from older backends, null with `unavailable.reason`.
+ * What stopped a run, a variant or a hold-out. `failureCode` says where, null when no worker reported one.
+ * `failureReason` is the engine's own reason for a failed training (ENG-1570, ENG-1695), null with
+ * `unavailable.failureReason`. Worded by `failedWhy` of `lib/model-lab/test-periods.ts`; absent from older backends.
  */
-export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean; reason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+export type FailureCodes = Readonly<{ failureCode?: string | null; failureReason?: string | null; unavailable?: Readonly<Record<string, string>> }>
+/** `failure` of a run. The platform calls the two codes `code` and `reason` there; `readRun` gives them the names above. */
+export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean }> & FailureCodes
 export type RunStage = Readonly<{ index: number; name: string; owner: string; detail: string; skipped: boolean }>
 export type Run = Readonly<{
   id: string
+  /** The run's own id in every state, which it is deleted by: `id` is its job's. Absent from older backends. */
+  testId?: string | null
   thesisId: string | null
   statement: string
   state: RunState
@@ -620,6 +602,8 @@ export type GuardCheck = Readonly<{
   evidence: string
   /** Why it is `not_evaluated` or `not_applicable`; null otherwise. */
   reason: string | null
+  /** The rule that judged it; a check kept with a model keeps the rule of its day. Absent from older backends. */
+  definitionVersion?: number
 }>
 export type GuardChecks = Readonly<{ version: 1; guards: readonly GuardCheck[] }>
 /** `completed` and `failed` count variant slots; the counted trials (R5 G1, #173) are absent from older backends. */
@@ -717,11 +701,14 @@ export type SetResults = Readonly<{
 
 /* ---------- hold-out (finance-backend #162, B3.1) ---------- */
 
-/** One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. */
+/**
+ * One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. It
+ * stands when the run that made it is deleted, and no longer says which run that was.
+ */
 export type HoldOutOpening = Readonly<{
-  testId: string
-  variantId: string
-  keepIndex: number
+  testId: string | null
+  variantId: string | null
+  keepIndex: number | null
   openedBy: string
   openedAt: string
   from: string
@@ -729,8 +716,33 @@ export type HoldOutOpening = Readonly<{
   configurationsSeen: number
   seenBefore: boolean
 }>
-/** The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test days meet the hold-out's dates. */
-export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
+/**
+ * Which trading days the hold-out's numbers count (finance-backend `days`, ENG-1723). `version` is the rule of the
+ * run: 2 counts the returns that end in its dates, 1 is every run before it. `sessions` is `counted` plus the two
+ * parts left out, and `countedWithoutPrediction` is part of `counted`; what was not recorded is null.
+ */
+export type HoldOutDays = Readonly<{ version: 1 | 2; sessions: number | null; counted: number | null; countedWithoutPrediction: number | null; afterLastPeriod: number | null; noPrediction: number | null }>
+/**
+ * The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test
+ * days meet the hold-out's dates; `days` says which days `tradingDays` is out of. Both absent from older backends.
+ */
+export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; days?: HoldOutDays | null; /** The program that measured them is not the one of the main test (ENG-504); null when one of the two was not recorded. */ enginesChanged?: boolean | null; unavailable?: Readonly<Record<string, string>> }>
+/**
+ * A completed variant with no hold-out numbers to open, and why (ENG-1695): the codes of a `FailedVariant`,
+ * all null when the worker recorded none. A null reason says why in `unavailable.failureReason`.
+ */
+export type NotScored = Readonly<{ variantId: string; failureStage: string | null }> & Required<FailureCodes>
+/* The hold-out as its own step (ENG-504). The three fields are absent from a backend that runs it inside the main test. */
+/**
+ * What the owner can ask for now: the hold-out of the kept variant. `stored`: an older run already has its
+ * numbers, so it opens free and at once; else it is a job of its own, at `cost`, the price to show and to send back.
+ * `mayNotFinish`: the guess of `estimatedSeconds` is above `limitSeconds`, the longest such a job may run (null when not known; absent from older backends).
+ * `until`: when the data of the main test goes, after which nothing can be asked; null is no last day.
+ */
+export type HoldOutAsk = Readonly<{ variantId: string; stored: boolean; cost: number | null; estimatedSeconds: number | null; limitSeconds?: number | null; mayNotFinish: boolean | null; until: string | null }>
+export type HoldOutJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+/** The last hold-out job of a run. `cost`: what is reserved while it waits or runs, then what was charged (0 without numbers). `failure`: only when failed, null when no reason was stored. */
+export type HoldOutJob = Readonly<{ id: string; variantId: string; status: HoldOutJobStatus; askedAt: string; cancelRequested: boolean; cost: number; failure: NotScored | null }>
 /**
  * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
  * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
@@ -741,17 +753,25 @@ export type HoldOut = ResultFeature & Readonly<{
   months?: number | null
   from?: string | null
   to?: string | null
-  /** These dates were already shown for the same stocks and rule (another opening, or another run's period). */
+  /** The owner has already seen results on some of these dates: another run's period, an opening, or the evidence of a feature. */
   seenBefore?: boolean | null
   opened?: HoldOutOpening | null
   results?: HoldOutResults | null
+  /** Every completed variant without hold-out numbers; empty when each has them. Absent from older backends. */
+  notScored?: readonly NotScored[]
+  /** Null when nothing can be asked now; `askUnavailable` then says why, unless there is nothing to ask. */
+  ask?: HoldOutAsk | null
+  askUnavailable?: string | null
+  job?: HoldOutJob | null
 }>
-export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing'] as const
+export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing', 'read_only_role', 'price_not_confirmed', 'holdout_running', 'run_not_repeatable'] as const
 export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
-/** What "Open hold-out" came to: opened (or already opened from this variant), or refused with a closed reason. */
+/** What asking came to: the numbers (stored ones open at once), a job that runs apart (`asked`; `created` false when it already ran), or a closed reason. */
 export type HoldOutOutcome =
-  | Readonly<{ outcome: 'opened'; created: boolean; holdOut: HoldOut }>
-  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null }>
+  | Readonly<{ outcome: 'opened' | 'asked'; created: boolean; holdOut: HoldOut }>
+  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null; /** With `holdout_results_missing`: why the variant has no numbers. Absent from older backends. */ notScored?: NotScored | null; /** With `price_not_confirmed`: the price now. */ cost?: number | null }>
+/** What a cancel came to: a job that waits ends at once, one that runs ends when the worker stops. */
+export type HoldOutCancel = Readonly<{ status: HoldOutJobStatus; cancelRequested: boolean }>
 
 export type KeptVariant = Readonly<{ variantId: string; keptAt?: string; testId?: string; thesisVersion?: number; ledger?: KeepLedger }>
 
@@ -770,7 +790,7 @@ export type KeepRecord = Readonly<{
   ledger: KeepLedger
   unavailable: Readonly<Record<string, string>>
 }>
-export const KEEP_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete'] as const
+export const KEEP_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete', 'read_only_role'] as const
 export type KeepRefusalReason = (typeof KEEP_REFUSALS)[number]
 export type KeepBlockingGuard = Readonly<{ id: string; state: 'does_not_hold' | 'not_evaluated'; reason: string | null }>
 /** What a keep came to: recorded (or already standing), or refused with its closed reason and the guards that block. */
@@ -779,14 +799,7 @@ export type KeepOutcome =
   | Readonly<{ outcome: 'refused'; reason: KeepRefusalReason; guards: readonly KeepBlockingGuard[] }>
 
 /** A set's variant whose chain failed before it had a result (finance-backend #158, B2.3). */
-export type FailedVariant = Readonly<{
-  variantId: string
-  failureCode: string
-  failureStage: string | null
-  /** As `RunFailure.reason`; absent from older backends, null with `unavailable.failureReason`. */
-  failureReason?: string | null
-  unavailable?: Readonly<Record<string, string>>
-}>
+export type FailedVariant = Readonly<{ variantId: string; failureCode: string; failureStage: string | null }> & FailureCodes
 
 /* ---------- stress (finance-backend B2.4) and check families (B2.5) ---------- */
 
@@ -1274,6 +1287,8 @@ export type VariantDetail = Readonly<{
   benchmarkSymbol: string | null
   dates: readonly string[] | null
   series: DetailSeries | null
+  /** What puts a return in a month or a year: the day it ends, or the day of its signal in a run that did not record its ends. Absent from older backends. */
+  datedBy?: 'return_end' | 'signal_day'
   monthly: readonly DetailMonth[] | null
   calendarYears: readonly DetailYear[] | null
   /** The ten deepest, deepest first; `drawdownEpisodeCount` says how many there were. */
@@ -1300,8 +1315,8 @@ export type VariantDetail = Readonly<{
   /** Claim and stress check families (finance-backend B2.5, #163). Absent from older backends; null with `unavailable.checkFamilies`. */
   checkFamilies?: CheckFamilies | null
   /**
-   * The Checks tally (FV-41, `check_summary` behind `CHECK_SUMMARY_ENABLED`), read by
-   * `lib/model-lab/check-summary.ts`: served, unavailable with its reason, or absent. Never thrown.
+   * The Checks tally (FV-41, `check_summary`), read by `lib/model-lab/check-summary.ts`: served,
+   * unavailable with its reason, or absent (an older backend). Never thrown.
    */
   checkSummary?: CheckSummaryRead
   /** The last sessions with signals without a return and predictions without a label, and why (ENG-667). Absent from older backends; null with `unavailable.unscoredTail`. */
@@ -1313,104 +1328,11 @@ export type VariantDetail = Readonly<{
   namedEpisodes?: NamedEpisodes | null
   seedVariance?: SeedVariance | null
   benchmarks?: BenchmarkBlock | null
+  /* ENG-1061: what came first in the job "Gain before loss", and after how long. Absent from older backends; null with their reason. */
+  winsLosses?: WinsLosses | null
+  timeToOutcome?: TimeToOutcome | null
   unavailable: Readonly<Record<string, string>>
 }>
-
-/* ---------- panels ---------- */
-
-export type PanelRule = 'agree' | 'spec' | 'blend'
-export type PanelBelow = 'flat' | 'half'
-export type ConditionKey = string
-
-export type ModelSkill = Readonly<Record<ConditionKey, number>>
-export type PanelMember = Readonly<{
-  id: string
-  name: string
-  how: string
-  skill: ModelSkill
-  runId: string
-}>
-export type ConditionInfo = Readonly<{ key: ConditionKey; label: string; days: number }>
-
-export type PanelAlertKey = 'reached' | 'flip' | 'collapse' | 'spec' | 'blind'
-export type PanelSummary = Readonly<{
-  id: string
-  name: string
-  members: readonly PanelMember[]
-  rule: PanelRule
-  agreementNeeded: number
-  below: PanelBelow
-  holdDays: number
-  quietDays: number
-  weeklyCap: number
-  alerts: Readonly<Record<PanelAlertKey, boolean>>
-  channels: readonly ('email' | 'push' | 'app')[]
-  assets: readonly string[]
-  status: 'watching' | 'paused'
-}>
-
-export type TodayRow = Readonly<{
-  ticker: string
-  flagged: readonly boolean[]
-  scores: readonly number[]
-  fits: readonly boolean[]
-  votes: number
-  previousVotes: number
-  exposure: number
-  changed: boolean
-}>
-export type TodayCondition = Readonly<{ label: string; value: string; detail: string }>
-export type PanelToday = Readonly<{
-  panelId: string
-  asOf: string
-  conditions: readonly TodayCondition[]
-  activeConditions: readonly ConditionKey[]
-  rows: readonly TodayRow[]
-}>
-
-export type AgreementBucket = Readonly<{ votes: number; days: number; averageMove: number | null; hitRate: number | null }>
-export type PanelRow = Readonly<{ name: string; returnAfterCosts: number; worstFall: number; invested: number; positionChanges: number }>
-export type HeldOutRow = Readonly<{
-  name: string
-  chosenOnReturn: number
-  chosenOnPlace: number
-  heldOutReturn: number
-  heldOutPlace: number
-  heldOutWorstFall: number
-  isPanel: boolean
-}>
-export type ConditionFit = Readonly<{ name: string; pointsPerMonth: readonly number[] }>
-export type PanelEvidence = Readonly<{
-  panelId: string
-  series: Readonly<{ dates: readonly string[]; panel: readonly number[]; best: readonly number[]; benchmark: readonly number[] }>
-  rows: readonly PanelRow[]
-  heldOut: Readonly<{ chosenOnFrom: string; chosenOnTo: string; days: number; rows: readonly HeldOutRow[]; agreementHitRate: number | null; agreementDays: number }>
-  agreement: readonly AgreementBucket[]
-  conditions: readonly ConditionInfo[]
-  fit: Readonly<{ panel: readonly number[]; models: readonly ConditionFit[] }>
-  independentOpinions: number
-  correlations: readonly (readonly number[])[]
-}>
-
-export type AlertReplay = Readonly<{
-  key: PanelAlertKey
-  dates: readonly string[]
-  market: readonly number[]
-  events: readonly Readonly<{ index: number; moveAfter: number }>[]
-  perMonth: number
-  droppedByCap: number
-}>
-export type PanelAlerts = Readonly<{ panelId: string; replays: readonly AlertReplay[] }>
-
-export type PanelDraft = Readonly<{
-  name: string
-  memberRunIds: readonly string[]
-  rule: PanelRule
-  agreementNeeded: number
-  assets: readonly string[]
-}>
-
-export type LibraryModel = Readonly<{ id: string; name: string; how: string; skill: ModelSkill; runId: string }>
 
 /* ---------- alerts ---------- */
 
@@ -1430,19 +1352,10 @@ export type AlertItem = Readonly<{
   read: boolean
 }>
 
-/* ---------- admins ---------- */
-
-// Shared theses and candidates (Phase 5, F5.1) live in `./models.ts`, with their parsers.
-export type PipelineStep = Readonly<{ index: number; title: string; owner: string; ids: string; lines: readonly string[]; reused: boolean; cost: number | null; members?: readonly { name: string; id: string; how: string; note: string }[] }>
-export type PipelineKind = 'thesis' | 'reuse' | 'panel'
-export type PipelineView = Readonly<{ kind: PipelineKind; title: string; steps: readonly PipelineStep[]; note: string | null }>
-
-export type DepthAccess = Readonly<{ advanced: boolean; lab: boolean }>
-
 /* ---------- compare two runs (finance-backend #156, B2.9) ---------- */
 
 /** The four comparability facts, always in this order. */
-/** The four facts served today, and `job` (N-decisions §1), the fifth once the backend serves it. */
+/** Those four, and `job` (N-decisions §1), the fifth; an older backend sends it only as `job_fact`. */
 export type CompareFactName = 'period' | 'snapshot' | 'benchmark' | 'costs' | 'job'
 export type CompareFactState = 'same' | 'differs' | 'unknown'
 export type PeriodFactValue = Readonly<{ start: string | null; end: string | null }>
@@ -1505,7 +1418,8 @@ export type PairedDifference = Readonly<{
   calendarYears: readonly DifferenceYear[]
 }>
 
-export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired' }>
+/** `testPeriods`: this side's test periods (ENG-1570), null with `unavailable.testPeriods`; absent from older backends. */
+export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired'; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
 
 /**
  * `GET /v1/model-lab/compare` (camelized). Facts first; `difference` only when all
@@ -1609,6 +1523,19 @@ export type SeedVariance = Readonly<{
   summary: readonly SeedMetricSpread[]
 }>
 
+/**
+ * What the price of each stock did after each test day of a "Gain before loss" run (`app/model_lab_outcome.py`):
+ * the gain first, the loss first, or neither in the days it was given. Not what the model said.
+ */
+export type OutcomeKey = 'gainFirst' | 'lossFirst' | 'neither'
+/** `share` is of the rows with an answer, 0 to 1. */
+export type OutcomeRows = Readonly<{ rows: number; share: number }>
+export type WinsLosses = Readonly<{ version: 1; rows: number; rowsWithOutcome: number; rowsWithoutOutcome: number }> & Readonly<Record<OutcomeKey, OutcomeRows>>
+/** Trading days from the test day to its answer, in equal parts of the days given; `toSessions` null reads "or more". */
+export type OutcomeBin = Readonly<{ fromSessions: number; toSessions: number | null }> & Readonly<Record<OutcomeKey, number>>
+export type OutcomeTime = Readonly<{ rows: number; medianSessions: number | null }>
+export type TimeToOutcome = Readonly<{ version: 1; horizonSessions: number; calendars: readonly string[]; bins: readonly OutcomeBin[] }> & Readonly<Record<OutcomeKey, OutcomeTime>>
+
 /** Every benchmark drawn together at read time (R5 D2, `app/model_lab_benchmarks.py`); not counted as trials. */
 export type BenchmarkLine = Readonly<{
   symbol: string
@@ -1651,7 +1578,7 @@ export type ModelLabErrorCode =
 
 /**
  * One line per error code, for the places that say it inline right after a
- * reader's action (saving a note, a watch setting, a quote, a run, a candidate).
+ * reader's action (a quote, a run, a candidate).
  * The reader's words: no "we", no apology, no internal terms. Page and block
  * states use the PromptPanel catalog instead (`lib/state-copy.ts`, `lab.error.*`).
  */
@@ -1661,7 +1588,7 @@ export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string
   'not-found': 'Not found in your Model Lab.',
   conflict: 'This changed since you opened it. Reload and try again.',
   invalid: 'Check what you entered and try again.',
-  quota: 'Your test allowance is used up for this period.',
+  quota: 'Your account doesn’t have enough left for this run.',
   'rate-limited': 'Too many requests at once. Try again in a moment.',
   unavailable: 'Model Lab didn’t respond. Try again in a moment.',
   'failed-verification': 'These results failed verification. Trying again won’t change them.',
@@ -1669,21 +1596,29 @@ export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string
 }
 
 export class ModelLabError extends Error {
+  /** `reason`: the platform's own closed code for the refusal, when it sent one. The words are the site's. */
   constructor(
     readonly code: ModelLabErrorCode,
-    readonly retryAfter: number | null = null
+    readonly retryAfter: number | null = null,
+    readonly reason: string | null = null
   ) {
     super(MODEL_LAB_ERROR_MESSAGES[code])
   }
 }
 
-export function errorFromStatus(status: number, retryAfter: number | null = null): ModelLabError {
+/** The closed code of a refusal (`{reason}`), or null: a sentence, a list of field errors and an older backend's text are not one. */
+export function refusalReason(detail: unknown): string | null {
+  const reason = !!detail && typeof detail === 'object' ? (detail as { reason?: unknown }).reason : null
+  return typeof reason === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(reason) ? reason : null
+}
+
+export function errorFromStatus(status: number, retryAfter: number | null = null, reason: string | null = null): ModelLabError {
   if (status === 401) return new ModelLabError('unauthenticated')
-  if (status === 403) return new ModelLabError('forbidden')
+  if (status === 403) return new ModelLabError('forbidden', null, reason)
   if (status === 404) return new ModelLabError('not-found')
-  if (status === 409) return new ModelLabError('conflict')
-  if (status === 400 || status === 422) return new ModelLabError('invalid')
-  if (status === 402) return new ModelLabError('quota')
+  if (status === 409) return new ModelLabError('conflict', null, reason)
+  if (status === 400 || status === 422) return new ModelLabError('invalid', null, reason)
+  if (status === 402) return new ModelLabError('quota', null, reason)
   if (status === 429) return new ModelLabError('rate-limited', retryAfter)
   if (status === 503) return new ModelLabError('unavailable', retryAfter)
   return new ModelLabError('upstream')

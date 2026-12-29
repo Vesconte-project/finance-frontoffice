@@ -18,7 +18,7 @@ The frontend reads ticker data from our backend-facing routes only. Do not add b
 Ticker autocomplete is intentionally narrow:
 
 - Load `/api/tickers/index` once.
-- Rank that index locally (`lib/search/rank.ts`). It is one list of everything the site can open; a row's `kind` says what it is, and a row without one is a company.
+- Rank that index locally (`lib/search/rank.ts`). It is one list of everything the site can open; a row's `kind` is the backend registry's, never a guess. An `id` without a colon is a listing; `unclassified` is a listing the registry does not describe yet, and its row shows its venue alone.
 - Read it through `listingsOnly` (`lib/ticker-search.ts`) wherever only symbols make sense (Model Lab, calendar, watchlist, sitemap).
 - Render names, codes, the quiet line, and coverage state directly from the index.
 - Do not call scorecard, per-symbol, or enrichment endpoints while typing, opening, or rendering suggestions.
@@ -28,6 +28,10 @@ The ticker index must include every field the autocomplete needs. Do not add a b
 ## Stock Page Data
 
 Stock pages should use backend summary/profile/scorecard/history routes exposed through the local API and server helpers. If a field is missing, render a graceful empty state instead of adding a client-side provider lookup.
+
+## Investor pages
+
+`lib/investor-pages.json` is the one list of outside addresses kept by hand for company pages: the front page of each company's own investor section, by symbol, with the day the list was last confirmed. Every address is confirmed one by one and never filled from a provider: the page was opened or, where the site refuses robots, the company's own link or filing names it. To add one, follow the company's own link to its investor section and write the plain https address, without parameters, under the symbol as the search index writes it, in order; `tests/investor-pages.test.mjs` holds the rules. To check them, run `npm run check:investor-pages`, which opens each address once, lists what it found and changes nothing; after going through the whole list, set `confirmed` to that day. The list is read on the server only (`lib/investor-pages.ts`).
 
 ## Backend Contract Discovery and Gap Ownership
 
@@ -52,7 +56,7 @@ The HTTP owner is not automatically the semantic owner. Record the owned gap and
 
 - Do not create public free-text ticker lookup endpoints.
 - Do not add autocomplete sources outside `/api/tickers/index`.
-- The index lists a row for each example page the backend does not list yet (`lib/instruments/examples/search.ts`). Such a row carries `example: true`, `listingsOnly` leaves it out, and the backend's own row for the same thing always wins. Never add a row that opens nothing.
+- The index lists a row for each page being built that the backend does not list yet (`lib/instruments/without-figures.ts`). Such a row, and every row of a kind whose page asks for no figure, carries `beingBuilt: true`. `listingsOnly` leaves out every row that is no listing, and the backend's own row for an instrument always wins over ours. Never add a row that opens nothing.
 - Do not add direct-open/manual ticker suggestions that bypass the index.
 - Do not add autocomplete enrichment, scorecard, or per-symbol fetches.
 - Add or update tests when changing ticker autocomplete or data-source behavior.

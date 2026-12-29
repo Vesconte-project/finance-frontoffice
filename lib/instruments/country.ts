@@ -1,6 +1,8 @@
+import { formatDayRange } from '../format-date'
 import type { SplitPart, SplitTotal, TreemapGroup } from './charts'
 import type { EventLane, LaneEvent } from './charts-time'
-import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange } from './view'
+import { formatInstrumentDate } from './format'
+import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
  * What a country's page and the Countries page are drawn from. As in `view.ts`, every figure
@@ -44,13 +46,20 @@ export type SectorPair = {
 export type LineMark = {
   key: string
   date: InstrumentDate
+  /** The day before it with a price, where that is not the day before: the change is from one to the other. */
+  from?: InstrumentDate
   title: string
+  /** The title says that there was nothing. */
+  quiet?: true
   /** The figure it carries, already written: "2.00% to 1.75%". */
   figure?: string
   href?: string
   /** For a daily change: percent, coloured up and down. */
   change?: number
 }
+
+/** "Dec 4, 2026", or both days of a change that is of more than one: "Dec 4 – 7, 2026". */
+export const markDate = ({ from, date }: Pick<LineMark, 'date' | 'from'>): string => (from && formatDayRange(from, date)) || formatInstrumentDate(date)
 
 /** The one block that differs by country: what drives this market, named by whoever answers. */
 export type CountryLead = {
@@ -122,24 +131,6 @@ export type CompanyList = {
   largest: number
 }
 
-/** A company based elsewhere, by what it sells in this country. */
-export type OutsideCompany = {
-  key: string
-  name: string
-  href?: string
-  sector: string
-  based: string
-  /** Of all its sales, in percent. */
-  share: number
-  /** Its sales here and its market value, in the reader's currency. */
-  money: number
-  value: number
-  /** Its value against the largest of them all, 0 to 1. */
-  size: number
-}
-/** Most sales here first. */
-export type OutsideEarners = { rows: readonly OutsideCompany[]; sectors: readonly string[] }
-
 /** `smaller`: the smallest sectors as one, two of them and up, for a map without room for their names. */
 export type MarketFrame = { date: InstrumentDate; groups: readonly TreemapGroup[]; smaller: readonly TreemapGroup[] }
 
@@ -172,7 +163,7 @@ export type PastRelease = {
 }
 export type ReleaseHistory = { key: string; label: string; href?: string; unit: InstrumentUnit; items: readonly PastRelease[] }
 
-export type BigDays = { from: InstrumentDate; points: readonly SeriesPoint[]; up: readonly LineMark[]; down: readonly LineMark[] }
+export type BigDays = { points: readonly SeriesPoint[]; /** Where the line has no value. */ gaps?: readonly SeriesGap[]; up: readonly LineMark[]; down: readonly LineMark[] }
 
 export type CountryCalendar = {
   today: InstrumentDate
@@ -186,7 +177,7 @@ export type CountryCalendar = {
 
 /* ---------- Countries ---------- */
 
-export const COUNTRY_SETS = ['Market', 'Economy', 'Rates', 'Debt'] as const
+export const COUNTRY_SETS = ['Market', 'Economy', 'Rates', 'Debt', 'Sectors'] as const
 export type CountrySet = (typeof COUNTRY_SETS)[number]
 
 export type CountryMeasure = {
@@ -194,6 +185,8 @@ export type CountryMeasure = {
   label: string
   /** Short, for a column's head. */
   short: string
+  /** The same with the period most of its figures are of: "Inflation, Nov 2026". */
+  head?: string
   set: CountrySet
   unit: InstrumentUnit
   /** `price` takes the up and down colours. */
@@ -205,10 +198,14 @@ export type CountryRow = {
   key: string
   name: string
   href?: string
-  region: string
+  region?: string
+  /** The period of a value that is not of the one in its column's head, by measure key. */
+  dates?: Readonly<Record<string, InstrumentDate | undefined>>
   /** Latest value by measure key; null with its reason in `missing`. */
   values: Readonly<Record<string, number | null>>
   missing?: string
+  /** The first periods of another way of counting, by measure key. */
+  recounted?: Readonly<Record<string, readonly InstrumentDate[] | undefined>>
   /** One value a year, oldest first, by measure key. */
   history: Readonly<Record<string, readonly (number | null)[]>>
 }
@@ -222,20 +219,51 @@ export type CountryBubble = {
   region: string
   longitude: number
   latitude: number
-  /** By size key, then one a year. */
-  sizes: Readonly<Record<string, readonly number[]>>
+  /** By size key, then one a year. Null where it is not known: the smallest ball. */
+  sizes: Readonly<Record<string, readonly (number | null)[]>>
   /** By colour key, then one a year. */
   shades: Readonly<Record<string, readonly (number | null)[]>>
+  /** By colour key, "since Apr 12, 2001", where its change does not start when the colour's period does. */
+  late?: Readonly<Record<string, string>>
+  /** Why it has no colour, by colour key. */
+  missing?: Readonly<Record<string, string | undefined>>
+  /** What its colour is of: "DAX, with dividends". */
+  says?: string
+  /** Its colour does not count what the others' does (`MapView.marks`). */
+  marked?: boolean
+  /** The last day of its colour, where that is not the map's. */
+  date?: InstrumentDate
 }
 
-export type CountriesView = {
+/** One colour of the map: its steps by their upper ends, each with its words in the key. */
+export type CountryShade = {
+  key: string
+  /** In the choice: "1Y". */
+  label: string
+  /** Beside its value: "Change in 1 year". */
+  name: string
+  /** Under the map: "Change in 1 year, in US dollars". */
+  note: string
+  unit: InstrumentUnit
+  signed: boolean
+  steps: readonly (readonly [to: number, step: string, label: string])[]
+}
+/** The step of a value: the first that it is below. */
+export const stepOf = (steps: CountryShade['steps'], value: number | null): string => (value === null ? 'missing' : steps.find(([to]) => value < to)![1])
+/** What the map of countries draws. One year has no slider. */
+export type CountryMapView = {
   regions: readonly string[]
   years: readonly InstrumentDate[]
+  bubbles: readonly CountryBubble[]
+  /** What a bubble can be sized by: all countries together, one a year, and the largest of those years. */
+  sizes: readonly { key: string; label: string; unit: InstrumentUnit; totals: readonly number[]; most: number }[]
+  /** The first is shown first, unless the map is told another. */
+  shades: readonly CountryShade[]
+}
+
+export type CountriesView = CountryMapView & {
   measures: readonly CountryMeasure[]
   /** The middle of all countries, by measure key. */
   middles: Readonly<Record<string, number>>
   rows: readonly CountryRow[]
-  bubbles: readonly CountryBubble[]
-  /** What a bubble can be sized by: all countries together, one a year, and the largest of those years. */
-  sizes: readonly { key: string; label: string; unit: InstrumentUnit; totals: readonly number[]; most: number }[]
 }

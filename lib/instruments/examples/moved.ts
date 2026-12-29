@@ -1,4 +1,3 @@
-import { stockHref } from './open'
 import type { DotRow } from '../charts-rows'
 import type { SharesWhenMoved } from '../currency'
 import type { SeriesPoint } from '../view'
@@ -30,7 +29,7 @@ export function sharesWhenMoved(name: string, driver: readonly SeriesPoint[], le
   return {
     up, down, from: ends[1].date,
     rows: rows.map(({ code, name: company, up: rose, down: fell }): DotRow => ({
-      key: code, label: company, href: stockHref(code),
+      key: code, label: company,
       marks: [{ key: 'down', label: `${name} fell`, value: fell, look: 'ring' }, { key: 'up', label: `${name} rose`, value: rose, look: 'measureDot' }],
     })),
   }

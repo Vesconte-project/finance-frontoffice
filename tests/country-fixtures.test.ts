@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { marketIn } from '../lib/instruments/examples/markets'
 import { test } from 'node:test'
-import { spreadBubbles } from '../lib/instruments/bubbles'
+import { reachOf, spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
 import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/instruments/examples/countries'
 import {
-  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryMap, countryOverview, countryQuote, countryStudy, dollarYears, FREE_ROWS, marketFrame, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
+  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryMap, countryOverview, countryQuote, countryStudy, dollarYears, FREE_ROWS, marketFrame, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
   type CountryChoice, type CountrySlug,
 } from '../lib/instruments/examples/country'
 import { policyOn } from '../lib/instruments/examples/banks'
@@ -82,7 +82,7 @@ for (const slug of SLUGS) {
       assert.ok(list.rows.length <= FREE_ROWS && list.total >= list.rows.length)
       assert.ok(list.rows.every((row) => /^QA[A-Z0-9]+$/.test(row.key)))
     }
-    assert.ok(outsideEarners(slug, choice).rows.length > 5)
+    assert.ok(companyList(slug, choice, 'earns', 'All', 'value').rows.length > 5)
   })
 
   test(`${slug}: the days a release came out move the market more than an ordinary day`, () => {
@@ -171,10 +171,8 @@ for (const slug of SLUGS) {
     const now = countryCompanies(slug, own), then = countryCompanies(slug, past)
     assert.notEqual(now.earned[0].shares[0], then.earned[0].shares[0])
     assert.notDeepEqual(now.owners.rows[0].shares, then.owners.rows[0].shares)
-    const shares = (choice: CountryChoice) => Object.fromEntries(outsideEarners(slug, choice).rows.map((row) => [row.key, row.share]))
+    const shares = (choice: CountryChoice) => Object.fromEntries(companyList(slug, choice, 'earns', 'All', 'value').rows.map((row) => [row.key, row.salesHere]))
     assert.notDeepEqual(shares(own), shares(past))
-    const list = Object.fromEntries(companyList(slug, past, 'earns', 'All', 'value').rows.map((row) => [row.key, row.salesHere]))
-    assert.deepEqual(list, shares(past))
   })
 }
 
@@ -212,4 +210,13 @@ test('bubbles never cover each other and stay in the box', () => {
     assert.ok(one.x >= one.r && one.x <= 600 - one.r && one.y >= one.r && one.y <= 400 - one.r)
     for (const two of placed.slice(at + 1)) assert.ok(Math.hypot(one.x - two.x, one.y - two.y) > one.r + two.r - 1.5)
   }
+})
+
+test('a small ball is reached from around it, as far as the next one leaves room', () => {
+  const at = (x: number, r: number) => ({ key: String(x), x, y: 0, r })
+  const alone = at(0, 6)
+  assert.equal(reachOf(alone, [alone, at(400, 30)]), 22)
+  // Two near each other share what is between them, and a large one keeps its own edge.
+  const one = at(0, 6), two = at(20, 6), large = at(56, 26)
+  assert.deepEqual([one, two, large].map((ball) => reachOf(ball, [one, two, large])), [10, 8, 26])
 })

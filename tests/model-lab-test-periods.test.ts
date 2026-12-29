@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { ModelLabError, type DetailFold, type TestPeriods } from '../lib/model-lab/contract'
+import { ModelLabError, type DetailFold, type FailureCodes, type Run, type TestPeriods } from '../lib/model-lab/contract'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, type FixtureState } from '../lib/model-lab/fixtures/source'
 import { parseHoldOut, parseTestResults, parseVariantDetail, reasonText } from '../lib/model-lab/results'
-import { sealedMetricRows } from '../lib/model-lab/holdout'
+import { holdOutRefusal } from '../lib/model-lab/backend-source'
+import { holdOutRefusedText, noNumbersWhy, sealedMetricRows } from '../lib/model-lab/holdout'
 import { baseRateView, periodsView, settingGrid } from '../lib/model-lab/results-view'
 import { parseRunIndex } from '../lib/model-lab/run-index'
-import { REASON_NOT_RECORDED, failedWhy, leftOutLines, periodCountText, periodNotScored, periodReasonText, readTestPeriods, runFailedWhy, variantFailedWhy } from '../lib/model-lab/test-periods'
+import { runMissing } from '../lib/model-lab/runs-view'
+import { REASON_NOT_RECORDED, WHY, failedWhy, leftOutLines, periodCountText, periodNotScored, periodReasonText, readRun, readTestPeriods, variantFailedWhy } from '../lib/model-lab/test-periods'
 
 /*
- * ENG-1570: the count of a run's test periods and why some were left out, in the snake_case
- * finance-backend sends (`app/model_lab_periods.py`). Every field is optional on the wire: absent
+ * ENG-1570, ENG-1695: the count of a run's test periods, and why a period, a variant, a run or a
+ * hold-out has no numbers, in the snake_case finance-backend sends (`app/model_lab_periods.py`,
+ * `app/research_failures.py`). Every field is optional on the wire: absent
  * stays absent (an older backend), null keeps its reason, and a shape that does not fit makes that
  * one part null, never a failed page.
  */
@@ -90,11 +93,58 @@ test('the view: a count, or the reason it is not known', () => {
   }
 })
 
-test('every reason of the closed list has its own words; a code this site does not know reads as not recorded', () => {
-  const closed = ['no_learning_days', 'no_test_days', 'outcome_missing_in_learning', 'outcome_seen_once', 'no_usable_inputs', 'settings_search_failed', 'model_fit_failed', 'step_after_learning_failed']
-  assert.equal(new Set(closed.map(periodReasonText)).size, closed.length)
-  for (const code of closed) assert.notEqual(periodReasonText(code), REASON_NOT_RECORDED, code)
-  for (const code of ['not_recorded', 'unknown', 'a_newer_reason', 'toString', null, undefined, 7]) assert.equal(periodReasonText(code), REASON_NOT_RECORDED, String(code))
+/** finance-backend `app/research_failures.py` `FAILURE_CODES`, whole and in its order. A code added there is added here, and fails until it has words. */
+const FAILURE_CODES = [
+  'policy_rejected', 'dataset_download_failed', 'dataset_verification_failed', 'scratch_unavailable', 'disk_floor', 'features_failed', 'training_failed', 'strategy_failed',
+  'backtest_failed', 'results_invalid', 'timeout', 'cancelled', 'internal_error', 'request_refused', 'evidence_time_limit', 'evidence_memory_limit', 'evidence_prices_unmatched',
+  'already_opened_elsewhere',
+]
+/** finance-backend `app/model_lab_periods.py` `EngineReason`, whole and in its order. */
+const ENGINE_REASONS = [
+  'no_learning_days', 'no_test_days', 'outcome_missing_in_learning', 'outcome_seen_once', 'no_usable_inputs', 'settings_search_failed', 'model_fit_failed', 'step_after_learning_failed',
+  'no_periods_planned', 'look_ahead_check_failed', 'machine_ran_out', 'not_enough_time', 'periods_differ', 'other_error',
+]
+/** Not codes of the lists, or not text at all: none is ever shown. */
+const NOT_CODES = ['not_recorded', 'unknown', 'a_newer_code', 'toString', '', null, 7, ['timeout'], { code: 'timeout' }]
+/** Sentences for the reader: whole ones, no code in them, and nothing that asks, apologises or speaks for "us". */
+const READS = (text: string) => {
+  assert.match(text, /^[A-Z][^_]*\.$/, text)
+  assert.doesNotMatch(text, /\b(we|our|us|sorry|please|oops|you|your)\b/i, text)
+  for (const sentence of text.split(/(?<=\.) /)) assert.ok(sentence.split(' ').length <= 20, sentence)
+}
+
+test('every failure code and every reason of the closed lists has its own words', () => {
+  const codes = FAILURE_CODES.map((code) => failedWhy({ failureCode: code })!)
+  const reasons = ENGINE_REASONS.map((reason) => failedWhy({ failureCode: 'training_failed', failureReason: reason })!)
+  assert.equal(new Set([...codes, ...reasons]).size, FAILURE_CODES.length + ENGINE_REASONS.length)
+  for (const text of [...codes, ...reasons]) {
+    assert.notEqual(text, REASON_NOT_RECORDED)
+    READS(text)
+  }
+  // And the table holds no word for a code that is in neither list.
+  assert.deepEqual(Object.keys(WHY).sort(), [...FAILURE_CODES, ...ENGINE_REASONS, 'no_outcomes_yet'].sort())
+  // The same words wherever a reason is read: a period, a run, a variant or a hold-out.
+  assert.deepEqual(ENGINE_REASONS.map(periodReasonText), reasons)
+})
+
+test('the words claim no more than the code does', () => {
+  // The check also fails when it could not look at an input: that is not a proof that one saw the future.
+  assert.equal(periodReasonText('look_ahead_check_failed'), 'The check that no input uses information from the future did not pass.')
+  // Memory, disk or database room: the code does not say which.
+  assert.equal(periodReasonText('machine_ran_out'), 'The server ran out of room before the work was done. This is a limit of the server, not a mistake in the run.')
+  // A signal test's own step carries this code and trains no model.
+  assert.doesNotMatch(failedWhy({ failureCode: 'training_failed' })!, /model|train/i)
+  // The search also ends here when it tried every setting and none got a score.
+  assert.equal(periodReasonText('settings_search_failed'), 'No settings could be scored on the learning days.')
+  // It words a whole run as well as one period.
+  assert.doesNotMatch(periodReasonText('model_fit_failed'), /this period/)
+})
+
+test('a code this site does not know reads as not recorded, never as the code', () => {
+  for (const code of NOT_CODES) {
+    assert.equal(periodReasonText(code), REASON_NOT_RECORDED, String(code))
+    assert.equal(failedWhy({ failureCode: code } as FailureCodes), REASON_NOT_RECORDED, String(code))
+  }
   // Codes that read the same are one line, and the lines stay the most common first.
   assert.deepEqual(leftOutLines({ version: 1, planned: 9, scored: 2, leftOut: 7, reasons: [{ reason: 'no_test_days', count: 3 }, { reason: 'unknown', count: 2 }, { reason: 'a_newer_reason', count: 2 }] }), [
     { text: REASON_NOT_RECORDED, count: 4 }, { text: 'No test day was left to score.', count: 3 },
@@ -136,32 +186,106 @@ test('the status decides: a period that failed after it was scored keeps no numb
   assert.deepEqual(view.folds.map((f) => f.missing?.detail ?? null), [null, 'A step after the learning failed.', 'No outcome has happened yet on its test days.'])
 })
 
-test('a failed run says why its training stopped, or why that is not known; an older backend says nothing', () => {
-  const base = { stage: 'Training', message: 'No complete result was stored.', refunded: true }
-  assert.equal(runFailedWhy(null), null)
-  assert.equal(runFailedWhy(base), null)
-  assert.deepEqual(runFailedWhy({ ...base, reason: 'outcome_seen_once', unavailable: {} }), { text: periodReasonText('outcome_seen_once'), missing: null })
-  assert.equal(runFailedWhy({ ...base, reason: null, unavailable: { reason: 'not_recorded' } })?.missing?.detail, REASON_NOT_RECORDED)
-  assert.equal(runFailedWhy({ ...base, reason: null, unavailable: { reason: 'results_expired' } })?.missing?.word, 'Not reported')
-  // It did not stop in a training, or it trains no model: nothing is missing, so nothing is said.
-  for (const reason of ['not_a_training_failure', 'no_model_trained']) assert.equal(runFailedWhy({ ...base, reason: null, unavailable: { reason } }), null, reason)
-  // `Run` reaches the page as served, so every malformed shape is read here.
-  for (const served of [{ reason: 3 }, { reason: 'a_newer_reason' }, { reason: null }, { reason: null, unavailable: 'x' }, { reason: null, unavailable: { reason: 'toString' } }]) {
-    assert.equal(runFailedWhy({ ...base, ...served } as never)?.missing?.word, 'Not recorded', JSON.stringify(served))
+test('a failed run says why it failed, or that it is not recorded; without a code or a reason it says nothing', () => {
+  const base = { stage: 'Model', message: 'No complete result was stored.', refunded: true }
+  const why = (served: Record<string, unknown>) => failedWhy(readRun({ failure: { ...base, ...served } } as unknown as Run).failure!)
+  assert.equal(why({}), null)
+  // The training's own reason, then where it stopped.
+  assert.equal(why({ code: 'training_failed', reason: 'outcome_seen_once', unavailable: {} }), periodReasonText('outcome_seen_once'))
+  assert.equal(why({ code: 'timeout', reason: null, unavailable: { reason: 'not_a_training_failure' } }), 'The time limit was reached before the work was done.')
+  // A training without a reason says so too; a signal test trains no model and reads the same way.
+  for (const reason of ['not_recorded', 'no_model_trained']) assert.equal(why({ code: 'training_failed', reason: null, unavailable: { reason } }), 'It failed during its main calculation. The reason was not recorded.', reason)
+  assert.equal(why({ code: 'training_failed', reason: null, unavailable: { reason: 'results_expired' } }), 'It failed during its main calculation. Its details were removed after the retention period.')
+  // Where it stopped is kept after the results are gone.
+  assert.equal(why({ code: 'timeout', reason: null, unavailable: { reason: 'results_expired' } }), 'The time limit was reached before the work was done.')
+  // Once they are deleted, the code goes with them (`stored_failure` reads the same row): it was recorded, so the page does not say it was not.
+  assert.equal(why({ code: null, reason: null, unavailable: { reason: 'results_expired' } }), 'Its details were removed after the retention period.')
+  // An older worker reported no code.
+  assert.equal(why({ code: null, reason: null, unavailable: { reason: 'not_a_training_failure' } }), REASON_NOT_RECORDED)
+  // Every malformed shape is read where the run enters the site.
+  for (const served of [{ reason: 3 }, { reason: 'a_newer_reason' }, { reason: null }, { reason: null, unavailable: 'x' }, { code: ['timeout'] }, { code: 'toString', reason: null, unavailable: { reason: 'toString' } }]) {
+    assert.equal(why(served), REASON_NOT_RECORDED, JSON.stringify(served))
   }
-  assert.equal(failedWhy(undefined, 'not_recorded'), null)
 })
 
-test('failed variants: the reason is optional, a stage may be null, and a malformed reason keeps the variant', () => {
+test('what stopped a run has one name in the site, whichever of the two the platform sends', () => {
+  const run = (failure: unknown) => readRun({ id: 'r', state: 'failed', failure } as unknown as Run)
+  const base = { stage: 'Model', message: 'No complete result was stored.', refunded: true }
+  const read = { ...base, failureCode: 'training_failed', failureReason: null, unavailable: { failureReason: 'not_recorded' } }
+  // `GET /runs/{id}` names them apart from every other answer; the page sees one.
+  assert.deepEqual(run({ ...base, code: 'training_failed', reason: null, unavailable: { reason: 'not_recorded' } }), { id: 'r', state: 'failed', failure: read })
+  assert.deepEqual(run(camelizeKeys({ ...base, failure_code: 'training_failed', failure_reason: null, unavailable: { failure_reason: 'not_recorded' } })).failure, read)
+  assert.deepEqual(run({ ...base, code: 'timeout', reason: 'outcome_seen_once', unavailable: {} }).failure, { ...base, failureCode: 'timeout', failureReason: 'outcome_seen_once', unavailable: {} })
+  // An older backend sends neither, and a run that did not fail has nothing to read.
+  assert.deepEqual(run(base).failure, base)
+  assert.equal(run(null).failure, null)
+  // Read again, it is the same: the browser gets what the server read.
+  assert.deepEqual(run(read).failure, read)
+})
+
+test('failed variants: each says why, the reason is optional, a stage may be null, and a malformed reason keeps the variant', () => {
   const read = (patch: Record<string, unknown>) => results({ failed_variants: [{ variant_id: 'v002', failure_code: 'training_failed', failure_stage: 'training', ...patch }] }).failedVariants![0]
   assert.deepEqual(read({}), { variantId: 'v002', failureCode: 'training_failed', failureStage: 'training' })
-  assert.equal(variantFailedWhy(read({})), null)
+  // An older backend sends the code alone.
+  assert.equal(variantFailedWhy(read({})), 'It failed during its main calculation.')
   assert.equal(read({ failure_stage: null }).failureStage, null)
-  assert.equal(variantFailedWhy(read({ failure_reason: 'no_usable_inputs', unavailable: {} }))?.text, 'No input was left to learn from.')
-  assert.equal(variantFailedWhy(read({ failure_reason: null, unavailable: { failure_reason: 'not_recorded' } }))?.missing?.word, 'Not recorded')
-  assert.equal(variantFailedWhy(read({ failure_reason: ['x'] }))?.missing?.word, 'Not recorded')
-  assert.equal(variantFailedWhy(read({ failure_code: 'backtest_failed', failure_reason: null, unavailable: { failure_reason: 'not_a_training_failure' } })), null)
+  assert.equal(variantFailedWhy(read({ failure_reason: 'no_usable_inputs', unavailable: {} })), 'No input was left to learn from.')
+  assert.equal(variantFailedWhy(read({ failure_reason: null, unavailable: { failure_reason: 'not_recorded' } })), 'It failed during its main calculation. The reason was not recorded.')
+  assert.equal(variantFailedWhy(read({ failure_reason: ['x'] })), 'It failed during its main calculation. The reason was not recorded.')
+  assert.equal(variantFailedWhy(read({ failure_code: 'backtest_failed', failure_reason: null, unavailable: { failure_reason: 'not_a_training_failure' } })), 'The simulation could not be completed.')
+  assert.equal(variantFailedWhy(read({ failure_code: 'a_newer_code' })), REASON_NOT_RECORDED)
   assert.throws(() => read({ failure_stage: 4 }), ModelLabError)
+})
+
+/* ---------- the variants without hold-out numbers ---------- */
+
+const ROW = { variant_id: 'v001', failure_code: 'timeout', failure_stage: 'ml_run', failure_reason: null, unavailable: { failure_reason: 'not_a_training_failure' } }
+const OLD_ROW = { variant_id: 'v001', failure_code: null, failure_stage: null, failure_reason: null, unavailable: { failure_reason: 'not_recorded' } }
+const SEALED = { status: 'sealed', reason: 'not_opened', applied: true, months: 12, from: '2025-12-01', to: '2026-11-30', seen_before: false, opened: null, results: null }
+const BAD_ROWS: readonly unknown[] = [
+  null, 'v001', { ...ROW, variant_id: null }, { ...ROW, failure_code: 4 }, { ...ROW, failure_code: undefined }, { ...ROW, failure_stage: undefined }, { ...ROW, failure_reason: ['x'] },
+  { ...ROW, unavailable: undefined }, { ...ROW, unavailable: { failure_reason: 3 } },
+  // A null reason always says why it is null.
+  { ...ROW, unavailable: {} },
+]
+
+test('the hold-out names each variant without numbers: absent from an older backend, strict where it is served', () => {
+  const read = (patch: Record<string, unknown>) => [parseHoldOut(camelizeKeys({ ...SEALED, ...patch })), results({ hold_out: { ...SEALED, ...patch } }).holdOut]
+  for (const old of read({})) {
+    assert.equal('notScored' in old, false)
+    assert.equal(noNumbersWhy(old, 'v001'), null)
+  }
+  for (const all of read({ not_scored: [] })) assert.equal(noNumbersWhy(all, 'v001'), null)
+  for (const one of read({ not_scored: [ROW] })) {
+    assert.equal(noNumbersWhy(one, 'v001'), 'The time limit was reached before the work was done.')
+    // Only the variant it names: another one still has its numbers to open.
+    assert.equal(noNumbersWhy(one, 'v002'), null)
+  }
+  for (const both of read({ not_scored: [OLD_ROW, { ...ROW, variant_id: 'v002', failure_code: 'training_failed', failure_reason: 'machine_ran_out', unavailable: {} }] })) {
+    assert.equal(noNumbersWhy(both, 'v001'), REASON_NOT_RECORDED)
+    assert.equal(noNumbersWhy(both, 'v002'), periodReasonText('machine_ran_out'))
+  }
+  for (const not_scored of [null, {}, 'none', ...BAD_ROWS.map((row) => [ROW, row])]) {
+    assert.throws(() => parseHoldOut(camelizeKeys({ ...SEALED, not_scored })), ModelLabError, JSON.stringify(not_scored))
+    assert.throws(() => results({ hold_out: { ...SEALED, not_scored } }), ModelLabError, JSON.stringify(not_scored))
+  }
+})
+
+test('a refused opening says why the variant has no numbers, where the backend says it', () => {
+  const refusal = (patch: Record<string, unknown>) => holdOutRefusal({ reason: 'holdout_results_missing', opened: null, ...patch })
+  const text = (patch: Record<string, unknown>) => {
+    const outcome = refusal(patch)
+    assert.ok(outcome?.outcome === 'refused')
+    return holdOutRefusedText(outcome)
+  }
+  assert.deepEqual(refusal({}), { outcome: 'refused', reason: 'holdout_results_missing', opened: null })
+  assert.equal(text({}), 'There are no hold-out numbers to open.')
+  assert.equal(text({ not_scored: null }), 'There are no hold-out numbers to open.')
+  assert.equal(text({ not_scored: ROW }), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
+  assert.equal(text({ not_scored: OLD_ROW }), 'There are no hold-out numbers to open. The reason was not recorded.')
+  assert.equal(text({ reason: 'holdout_already_opened', opened: OPENED.opened, not_scored: null }), 'It was already opened for these stocks, rule and dates. Opened Dec 4, 2026.')
+  // A row that does not fit is not a refusal this page can word: the opening reads as failed.
+  for (const row of BAD_ROWS.slice(1)) assert.equal(refusal({ not_scored: row }), null, JSON.stringify(row))
 })
 
 test('the run index carries the reason of a failed run, or none from an older backend', () => {
@@ -179,6 +303,12 @@ test('the run index carries the reason of a failed run, or none from an older ba
   assert.equal(none.failureReason, null)
   assert.equal(none.unavailable.failureReason, 'not_recorded')
   assert.equal(row({ failure_reason: 12 }).failureReason, null)
+  // In the place of its number: why the run failed, whatever the number's own reason. Any other run keeps the number's reason.
+  assert.deepEqual(runMissing(row({}), 'not_completed'), { word: 'Failed', detail: 'It failed during its main calculation.' })
+  assert.deepEqual(runMissing(row({ failure_code: 'timeout', failure_reason: null, unavailable: { failure_reason: 'not_a_training_failure' } }), 'test_is_a_set'), { word: 'Failed', detail: 'The time limit was reached before the work was done.' })
+  assert.equal(runMissing(row({ failure_code: null }), 'not_completed').detail, REASON_NOT_RECORDED)
+  // Any other run without a result: never that it failed, and never "not finished yet" of one that is over.
+  assert.deepEqual(runMissing(row({ status: 'cancelled', failure_code: null }), 'not_completed'), { word: 'Not finished', detail: 'This run has no complete result.' })
 })
 
 test('the period counts an older backend leaves among the sealed numbers are not shown as metrics', () => {
@@ -223,10 +353,29 @@ test('the empty cell of a set names the failure only when every failed variant g
   }
   const named = await grid('left-out')
   for (const cell of named.cells) assert.equal(cell.why, 'One outcome never happened on the learning days.')
-  // An older backend, and a variant that failed after its training: no reason of a period to name.
+  // An older backend, and a variant that failed after its training: where it stopped.
   for (const periods of ['absent', 'all'] as const) {
     const plain = await grid(periods)
     assert.equal(plain.cells.length, named.cells.length)
-    for (const cell of plain.cells) assert.equal(cell.why, null)
+    for (const cell of plain.cells) assert.equal(cell.why, 'The simulation could not be completed.')
   }
+  // Two failed variants with two reasons: neither is put in a cell that could be the other's.
+  const { r } = named
+  const [first, ...rest] = r.variants
+  const two = settingGrid({ ...r, variants: rest, failedVariants: [...r.failedVariants!, { variantId: first.id, failureCode: 'timeout', failureStage: null }] })!.cells.flat().filter((c) => c.failed)
+  assert.deepEqual(two.map((c) => c.why), [null, null])
+})
+
+test('fixtures: a hold-out without numbers names its variant, and its opening is refused with the reason', async () => {
+  const source = make({ holdout: 'missing' })
+  const single = await source.getTestResults(SINGLE)
+  const [only] = single.variants
+  assert.equal(noNumbersWhy(single.holdOut, only.id), 'The time limit was reached before the work was done.')
+  const refused = await source.openHoldOut(SINGLE, only.id)
+  assert.ok(refused.outcome === 'refused')
+  assert.equal(holdOutRefusedText(refused), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
+  const three = await source.getTestResults(fixtureId('results:set-three'))
+  assert.deepEqual(three.variants.map((v) => noNumbersWhy(three.holdOut, v.id)), [periodReasonText('machine_ran_out'), null, null])
+  // The older backend of the other scenarios says nothing.
+  assert.equal('notScored' in (await make({ holdout: 'kept' }).getTestResults(SINGLE)).holdOut, false)
 })

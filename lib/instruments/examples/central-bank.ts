@@ -1,5 +1,6 @@
 import type { ExpectedLine, HeatCell, HeatColumn, HeatRow, OverlayLine } from '../charts-time'
 import type { BankOverview, BankPath, MeetingOutcome, RateCycle } from '../economy'
+import type { EventRow } from '../events'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '../format'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../view'
@@ -69,7 +70,7 @@ function cycle(kind: 'cuts' | 'rises'): RateCycle {
   }))
   return {
     rate: lines((from, month) => round(MIDDLE.get(month)! - MIDDLE.get(monthsAfter(from, -1))!)),
-    shares: lines((from, month) => round((SHARES.get(month)! / SHARES.get(from)! - 1) * 100, 1)),
+    shares: lines((from, month) => round((SHARES.get(month)! / SHARES.get(monthsAfter(from, -1))! - 1) * 100, 1)),
   }
 }
 
@@ -208,8 +209,8 @@ const FED_STUDY: StudyView = (() => {
     series, unit: RATE, ranges, usualLabel: 'Usual range, 20 years',
     marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: 'Minutes', date: '2026-12-30' },
     measures: [
-      { key: 'inflation', label: 'Inflation', name: 'US consumer prices over 12 months', href: pageHref('macro', 'us-inflation'), unit: PERCENT, points: INFLATION_12M, ...standing(INFLATION_12M) },
-      { key: 'unemployment', label: 'Unemployment', name: 'US unemployment', href: pageHref('macro', 'us-unemployment'), unit: PERCENT, points: UNEMPLOYMENT, ...standing(UNEMPLOYMENT) },
+      { key: 'inflation', label: 'Inflation', name: 'US consumer prices over 12 months', unit: PERCENT, points: INFLATION_12M, ...standing(INFLATION_12M) },
+      { key: 'unemployment', label: 'Unemployment', name: 'US unemployment', unit: PERCENT, points: UNEMPLOYMENT, ...standing(UNEMPLOYMENT) },
       { key: 'expected', label: 'Expected rate', name: 'Policy rate the market expects in 12 months', href: pageHref('central-bank', 'federal-reserve', 'path'), unit: RATE, points: EXPECTED_YEAR, ...standing(EXPECTED_YEAR) },
       { key: 'tenYear', label: '10-year yield', name: 'US 10-year government bond yield', href: pageHref('yields', 'united-states'), unit: RATE, points: TEN_DAYS, ...standing(TEN_DAYS) },
       { key: 'real', label: 'Real rate', name: 'Policy rate less inflation', unit: RATE, points: real, ...standing(real) },
@@ -231,6 +232,12 @@ export const FED_OVERVIEW: BankOverview = {
   ],
   cycles: { cuts: cycle('cuts'), rises: cycle('rises') },
 }
+
+const LEVEL: InstrumentUnit = { ...RATE, most: 4 }
+export const FED_CHANGES: EventRow[] = POLICY_MIDDLE.flatMap(({ date, value }, index) => {
+  const before = POLICY_MIDDLE[index - 1]
+  return !before || before.value === value ? [] : [{ key: date, date, kind: 'rate_change' as const, due: false, clock: null, since: false, name: value > before.value ? 'Raised' : 'Cut', href: null, note: null, figure: { text: formatInstrumentValue(value, LEVEL), small: `from ${formatInstrumentValue(before.value, LEVEL)}` } }]
+}).reverse()
 
 export const FED_PATH: BankPath = {
   actual: { label: 'Policy rate', points: POLICY_MIDDLE },

@@ -116,7 +116,7 @@ function heavyRows(now: number): RawRunItem[] {
         at: new Date(at).toISOString(),
         finished_at: status === 'expired' ? null : new Date(at + 6 * 60_000).toISOString(),
         status,
-        failure_code: status === 'failed' ? 'engine_failed' : null,
+        failure_code: status === 'failed' ? 'training_failed' : null,
         variants,
         kept,
         cost: round(0.6 + variants * price, 2),

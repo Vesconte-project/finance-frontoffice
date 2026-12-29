@@ -1,3 +1,5 @@
+import { currencyUnit } from './currency'
+
 /** Owned backend model; this module validates transport and formats no economics. */
 export type ScenarioInput = {
   version: 'earnings_model_inputs.v1'; symbol: string; source: 'yahoo_finance'; currency: string
@@ -14,7 +16,7 @@ const positive = (value: unknown): value is number => typeof value === 'number' 
 export function scenarioInputs(value: unknown, ticker: string, now = Date.now()): ScenarioInput | null {
   const r = object(value)
   if (!r || r.symbol !== ticker || r.version !== 'earnings_model_inputs.v1' || r.source !== 'yahoo_finance' || r.epsBasis !== 'provider_trailing_eps' || r.priceBasis !== 'raw') return null
-  if (typeof r.currency !== 'string' || !/^[A-Z]{3}$/.test(r.currency) || ['XXX','GBX','ZAC','ILA'].includes(r.currency) || !positive(r.eps) || !positive(r.price)) return null
+  if (typeof r.currency !== 'string' || currencyUnit(r.currency)?.divisor !== 1 || !positive(r.eps) || !positive(r.price)) return null
   if (typeof r.observedAt !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/.test(r.observedAt) || typeof r.priceDate !== 'string') return null
   const stamp = Date.parse(r.observedAt)
   if (!Number.isFinite(stamp) || stamp > now || new Date(stamp).toISOString().slice(0,10) !== r.priceDate) return null

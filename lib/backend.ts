@@ -85,9 +85,11 @@ export async function fetchBackendJson<T>(
     timeoutMs = 9000,
     init,
     allowEmptyBody = false,
+    asVisitor,
   }: {
     context: string
     timeoutMs?: number
+    asVisitor?: boolean
     init?: RequestInit & {
       next?: {
         revalidate?: number | false
@@ -97,7 +99,7 @@ export async function fetchBackendJson<T>(
     allowEmptyBody?: boolean
   }
 ): Promise<T> {
-  const response = await fetchBackendResponse(path, { context, timeoutMs, init })
+  const response = await fetchBackendResponse(path, { context, timeoutMs, init, asVisitor })
 
   if (!response.ok) {
     throw new BackendDataError(context, `${context} failed with status ${response.status}`, response.status, response.headers.get('retry-after'))
@@ -125,9 +127,12 @@ export async function fetchBackendResponse(
     context,
     timeoutMs = 9000,
     init,
+    asVisitor = false,
   }: {
     context: string
     timeoutMs?: number
+    /** Sends no session, even for a signed-in reader: for an answer kept for everyone. */
+    asVisitor?: boolean
     init?: RequestInit & {
       next?: {
         revalidate?: number | false
@@ -149,7 +154,7 @@ export async function fetchBackendResponse(
     if (supplied.has(name)) outgoing.set(name, supplied.get(name)!)
   for (const [name,value] of Object.entries(await backendOriginHeaders(url, init?.method || 'GET')))
     outgoing.set(name,value)
-  if (process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+  if (!asVisitor && process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     try {
       const session = await auth()
       if (session.userId) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { placeReading } from '@/lib/chart-measure'
 import { stepInGrid } from '@/lib/instruments/charts-time-geometry'
@@ -13,7 +13,7 @@ import styles from './chartKit.module.css'
  * keyboard. The date slider and the table have files of their own.
  */
 
-export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'inkBand' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'tick' | 'measureDot' | 'box' | 'quietBox' | 'faded'
+export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'inkBand' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'measureDot' | 'box' | 'quietBox' | 'faded'
 
 export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; /** Of `PartShades`, in place of a look. */ shade?: string; note?: string }
 
@@ -75,6 +75,20 @@ export function ChartLegend({ items, label = 'Lines' }: { items: readonly Legend
       {items.map((item) => <li key={item.key}><Key look={item.look} shade={item.shade} />{item.label}</li>)}
     </ul>
   )
+}
+
+/** A finger or a pen cannot hover: its first tap on a mark reads it, and the next one opens its page. `active` is the mark read now. */
+export function useFirstTap<Mark>(active: Mark | null) {
+  const touched = useRef<Mark | null>(null)
+  return {
+    press: (event: PointerEvent, mark: Mark) => { touched.current = event.pointerType !== 'mouse' && active !== mark ? mark : null },
+    /** The browser took the touch for a scroll: no click follows. */
+    cancel: () => { touched.current = null },
+    /** Whether one is on its way to a mark. The focus it brings is no reading yet. */
+    pressing: () => touched.current !== null,
+    /** Whether this click only reads. Asked once a click. */
+    reads: (mark: Mark) => { const first = touched.current === mark; touched.current = null; return first },
+  }
 }
 
 /** A press outside the chart ends a tap's reading. */
@@ -166,8 +180,7 @@ export function useCells({ rows, columns, exists, rest }: { rows: number; column
   const read = (event: { clientX: number; clientY: number; pointerType: string; target: EventTarget }) => {
     const root = ref.current
     if (root && event.pointerType === 'touch') {
-      // Dots lie over each other: the nearest centre wins. Cells that touch are taken where they are.
-      const direct = root.dataset.nearest === undefined ? document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-r]') : null
+      const direct = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-r]')
       if (!direct && (event.target as HTMLElement).closest('a, button')) return
       return show(direct ?? nearestMark(root, '[data-r]', event.clientX, event.clientY))
     }

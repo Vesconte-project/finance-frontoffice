@@ -1,0 +1,295 @@
+/*
+ * A panel of the site (Room): solid, 10 px corners, one line around it. A rule from edge to edge parts
+ * the offer from what it opens. Its four parts share their rows with the panels beside it, so names,
+ * prices, slots and rules stand on the same lines whatever wraps.
+ */
+.panel {
+  --room: 32px;
+  --row: 47px;
+  /* The lower half: a shade off the panel, never as far as the page. */
+  --schedule: var(--surface-soft);
+  position: relative;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--line) 62%, var(--line-strong));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .panel {
+    --schedule: color-mix(in srgb, var(--surface) 50%, var(--bg));
+  }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .panel,
+  :global(:root.dark) .panel {
+    --schedule: color-mix(in srgb, var(--surface) 50%, var(--bg));
+  }
+}
+
+/* The lit edge of the account's plan panel: on the reader's plan, on the one a visitor can take, or on the two that Internal opens. */
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 10px;
+  border-top: 2px solid var(--accent);
+  border-radius: 10px 10px 0 0;
+  mask-image: linear-gradient(90deg, black, color-mix(in srgb, black 35%, transparent) 45%, transparent 85%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-normal) var(--motion-ease-standard);
+}
+
+:global(:is([data-reader='visitor'], [data-reader='free'])) .panel[data-plan='free']::before,
+:global([data-reader='pro']) .panel[data-plan='pro']::before,
+:global([data-reader='premium']) .panel[data-plan='premium']::before,
+:global([data-reader='internal']) .panel:is([data-plan='pro'], [data-plan='premium'])::before {
+  opacity: 1;
+}
+
+.panel > :not(.opens) {
+  margin-inline: var(--room);
+}
+
+/* The stem of the letter stands on the edge of the lines under it. */
+.name {
+  margin-block: 26px 0;
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.025em !important;
+  line-height: 2.375rem;
+  text-indent: -0.055em;
+}
+
+.whom {
+  margin-block: 4px 0;
+  color: var(--text-body);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  text-wrap: balance;
+}
+
+.offer {
+  margin-block: 22px 26px;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  line-height: 3.5rem;
+}
+
+.amount {
+  font-size: 3.25rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  text-indent: -0.03em;
+}
+
+.period {
+  color: var(--text-body);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.slot {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+/* A schedule: rows of one height, so the rules between them stand on the same lines in the three panels. */
+.opens {
+  display: flex;
+  flex-direction: column;
+  padding: 9px var(--room) 14px;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 0 0 9px 9px;
+  background: var(--schedule);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.everything {
+  margin: 0;
+  padding-block: calc((var(--row) - 1.5rem) / 2);
+  font-weight: 500;
+}
+
+/* Two sentences on a narrow panel break between them. */
+.everything > span {
+  display: inline-block;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: calc((var(--row) - 1.5rem) / 2);
+  text-wrap: balance;
+}
+
+/* Drawn inside the row, so it adds nothing to its height. */
+.list li + li,
+.everything + .list li {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.list strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.list svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+/* A footnote, at the foot of its page. */
+.note {
+  margin: auto 0 0;
+  padding-block: 12px;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  text-wrap: pretty;
+}
+
+@media (max-width: 74.99rem) {
+  .panel {
+    --room: 22px;
+  }
+
+  .amount {
+    font-size: 3rem;
+  }
+
+  .list li {
+    gap: 10px;
+  }
+}
+
+/* Three narrow panels on an upright tablet. */
+@media (min-width: 48rem) and (max-width: 61.99rem) {
+  .panel {
+    --room: 18px;
+  }
+
+  .amount {
+    font-size: 2.5rem;
+  }
+
+  .price {
+    gap: 6px;
+    line-height: 3rem;
+  }
+
+  .period,
+  .opens,
+  .whom {
+    font-size: 0.9375rem;
+  }
+
+  .list li {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .list svg {
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+  }
+}
+
+/* A phone: one under another, with the action beside its price. */
+@media (max-width: 47.99rem) {
+  .panel {
+    --room: 20px;
+    --row: 45px;
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  .name {
+    margin-top: 18px;
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+  }
+
+  .whom {
+    margin-top: 2px;
+  }
+
+  .offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 8px;
+    margin-block: 10px 14px;
+  }
+
+  .price {
+    line-height: 3rem;
+  }
+
+  .amount {
+    font-size: 2.75rem;
+  }
+
+  .slot {
+    margin-top: 0;
+  }
+
+  .opens {
+    padding-block: 6px 8px;
+  }
+}
+
+/* Room between "a month" and the words at the end of its line. */
+@media (max-width: 24rem) {
+  .amount {
+    font-size: 2.5rem;
+  }
+}
+
+/* Too narrow for both: the words go under the price, the short ones too, so a late answer moves nothing. */
+@media (max-width: 23.39rem) {
+  .panel:not([data-plan='free']) .slot {
+    width: 100%;
+  }
+}
+
+/* A phone with larger text (a rem of a media query is the reader's own): "a month" goes under its price. */
+@media (max-width: 19.5rem) {
+  .panel {
+    --room: 16px;
+  }
+
+  .price {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel::before {
+    transition: none;
+  }
+}

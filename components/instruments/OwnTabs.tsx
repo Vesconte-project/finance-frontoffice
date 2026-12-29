@@ -7,7 +7,7 @@ import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 
 /**
  * Funds and companies share an address, and each has tabs the other does not. A company's tab asked
- * of a fund ("/stocks/QAWLD/valuation") opens the fund's own page.
+ * of a fund ("/stocks/SPY/valuation") opens the fund's own page.
  *
  * Usage, in the ticker layout: `<OwnTabs kind="fund" page={page}>{children}</OwnTabs>`
  */

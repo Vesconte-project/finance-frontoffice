@@ -5,8 +5,8 @@ type Env = Readonly<Record<string, string | undefined>>
 /**
  * How the Model Lab gets its data.
  *
- * - `backend`: the platform API (`/v1/model-lab/*`). Until the backend serves it,
- *   the Model Lab shows that it is not open yet.
+ * - `backend`: the platform API (`/v1/model-lab/*`). Against a backend without
+ *   these routes the Model Lab shows that it is not open yet.
  * - `fixtures`: repository-owned synthetic data held in the server's memory, for
  *   design review and browser QA. Needs `MODEL_LAB_FIXTURES=true`, and never runs
  *   on Vercel Production, whatever the variable says.

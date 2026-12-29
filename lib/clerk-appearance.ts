@@ -47,7 +47,7 @@ export const clerkAppearance = {
     // ("Email code to a***@…"): out of click capture and of session replay.
     modalContent: 'analytics-ignore ph-no-capture',
     // No Clerk surface offers self-serve delete: it left a paid plan billing and
-    // the account's data. The account page asks support instead (FV-21).
+    // the account's data (FV-21). The account page asks the backend for it.
     profileSection__danger: { display: 'none' },
   },
 } satisfies NextClerkProviderProps['appearance']

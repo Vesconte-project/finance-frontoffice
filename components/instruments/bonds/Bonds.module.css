@@ -1,41 +1,5 @@
 /* What the pages of government and corporate bonds lay out around the shared charts. */
 
-
-
-/* A dated list beside a chart. */
-.events {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.events li {
-  display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 44px;
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--text);
-  font-size: 0.875rem;
-}
-
-.events li:last-child {
-  border-bottom: 0;
-}
-
-.events time {
-  color: var(--text-small);
-  font-size: 0.8125rem;
-}
-
-.events strong {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 .link {
   display: inline-flex;
   align-items: center;
@@ -96,6 +60,30 @@
   font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 500;
+}
+
+/* The line that is drawn stays while another is read. */
+.line {
+  display: grid;
+  min-width: 0;
+  transition: opacity 160ms ease;
+}
+
+.line[aria-busy] {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line {
+    transition: none;
+  }
+}
+
+/* What is said where a line would be. */
+.instead {
+  display: grid;
+  align-content: center;
+  min-width: 0;
 }
 
 /* A part of a whole, as one bar. */

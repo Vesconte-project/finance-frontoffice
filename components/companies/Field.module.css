@@ -1,0 +1,248 @@
+/* Every company as a dot, and the notes beside the list. */
+.aside {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  grid-row: 1;
+  grid-column: 2;
+  gap: 14px;
+}
+
+:where([data-phase]):not([data-phase='ordered']) .note {
+  order: -1;
+}
+
+.card {
+  padding: 16px 16px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.field {
+  position: relative;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  transition: height 700ms var(--motion-ease-soft);
+}
+
+.field canvas {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  display: block;
+  max-width: none;
+}
+
+.letters button {
+  position: absolute;
+  right: 0;
+  left: -4px;
+  height: 24px;
+  padding: 0 0 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-body);
+  cursor: pointer;
+  font: 400 12px / 24px var(--font-mono), ui-monospace, monospace;
+  text-align: left;
+}
+
+.letters button:hover {
+  color: var(--accent);
+}
+
+.letters button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.key {
+  display: grid;
+  gap: 1px;
+  margin-top: 9px;
+  color: var(--text-body);
+  font: 400 11.5px / 1.5 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: -0.01em;
+}
+
+.key > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.key b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.key i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.key i[data-dot='screen'] {
+  background: var(--accent);
+}
+
+.key i[data-dot='company'] {
+  background: color-mix(in srgb, var(--text) 34%, var(--bg));
+}
+
+.key i[data-dot='missing'] {
+  border: 1px solid var(--text-muted);
+}
+
+.date {
+  display: none;
+}
+
+.note {
+  color: var(--text-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.method {
+  margin-top: 8px;
+  border-block: 1px solid var(--line-soft);
+}
+
+.method summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-small);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 36px;
+  list-style: none;
+}
+
+.method summary::-webkit-details-marker {
+  display: none;
+}
+
+.method summary::after {
+  color: var(--text-muted);
+  font: 400 14px / 36px var(--font-mono), ui-monospace, monospace;
+  content: '+';
+}
+
+.method[open] summary::after {
+  content: '−';
+}
+
+.method li {
+  margin-bottom: 7px;
+}
+
+.method > p {
+  padding: 7px 0 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (min-width: 1200px) {
+  [data-phase='ordered'] .aside {
+    margin-top: 9px;
+  }
+}
+
+/* Below 1200px the field is a band over the list, once the figures are folded away. */
+@media (max-width: 1199.98px) {
+  .aside {
+    position: static;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .card {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  [data-phase]:not([data-folded]) .card {
+    display: none;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    margin-top: 8px;
+  }
+
+  .note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
+  }
+
+  .method {
+    margin: 0;
+    border: 0;
+  }
+
+  .method summary {
+    justify-content: flex-start;
+  }
+
+  .method summary,
+  .method summary::after {
+    line-height: 44px;
+  }
+
+  .method[open] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .date {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: block;
+    color: var(--text-body);
+    font: 400 11.5px / 1.5 var(--font-mono), ui-monospace, monospace;
+    letter-spacing: -0.01em;
+  }
+
+  .note > p:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .barKey {
+    color: var(--text-body);
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 374.98px) {
+  .note {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 359.98px) {
+  .date {
+    position: static;
+    text-align: right;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field {
+    transition: none;
+  }
+}

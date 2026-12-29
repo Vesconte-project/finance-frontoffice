@@ -5,7 +5,7 @@ import { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research
 import PausedPriceHistory from '@/components/stocks/lifecycle/PausedPriceHistory'
 import PauseTimeline from '@/components/stocks/lifecycle/PauseTimeline'
 import styles from '@/components/stocks/lifecycle/PausedListing.module.css'
-import { formatMoney } from '@/lib/currency'
+import { currencyUnit, formatMoney, priceLabel } from '@/lib/currency'
 import { BACKEND_HISTORY_PERIOD_DAYS_MAX, getHistoricalData } from '@/lib/finance'
 import { formatFullDay } from '@/lib/format-date'
 import { calendarDay, endedEvents, historyThrough, pauseEvents, type LifecycleView } from '@/lib/listing-lifecycle'
@@ -33,7 +33,7 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
     points = (paused ? historyThrough(rows, lifecycle.since) : rows).map((point) => ({ date: point.date, value: point.close }))
   } catch { failed = true }
 
-  const currency = summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? null
+  const currency = priceLabel(ticker, summary.asset?.currency)
   const last = points.at(-1) ?? null
   const noHistory = !failed && points.length === 0
   const today = new Date().toISOString().slice(0, 10)
@@ -77,7 +77,7 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
           lead={lastClose && last ? (
             <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
           ) : undefined}
-          note={<ChapterNote>Adjusted prices{currency ? `, in ${currency}` : ''}.</ChapterNote>}
+          note={<ChapterNote>Adjusted prices{currency ? `, in ${currencyUnit(currency)?.currency ?? currency}` : ''}.</ChapterNote>}
         >
           {failed ? (
             <StatePrompt

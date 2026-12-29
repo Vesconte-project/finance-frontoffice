@@ -1,6 +1,7 @@
 .root {
   container: sort-table / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-width: 0;
 }
@@ -85,16 +86,16 @@
   gap: 0.75rem;
 }
 
-/* The drawing stands before its figure, and both take one width in every row: bars start on one line. */
+/* The drawing stands before its figure, and both take one width in every row: bars start on one line. A list that is about its bars can give them more (`--bar`, `--bar-narrow`, `--figure`). */
 .value > :is([data-mini-line], [data-bar]) + span {
-  min-width: 4.25rem;
+  min-width: var(--figure, 4.25rem);
   text-align: right;
 }
 
 .value > [data-mini-line],
 .value > [data-bar] {
   flex: none;
-  width: 6rem;
+  width: var(--bar, 6rem);
 }
 
 .value > [data-mini-line] {
@@ -190,6 +191,10 @@
     overflow-wrap: anywhere;
   }
 
+  .table tbody td[data-numeric='true'] {
+    text-align: left;
+  }
+
   .table tbody td {
     order: 3;
     line-height: 1.6;
@@ -201,7 +206,7 @@
   }
 
   .table tbody td[data-lead='true'] .value > :is([data-mini-line], [data-bar]) {
-    width: 3.5rem;
+    width: var(--bar-narrow, 3.5rem);
   }
 
   .table tbody td[data-lead='true'] .label,
@@ -215,6 +220,27 @@
     color: var(--text-small);
     font-family: var(--font-sans), sans-serif;
     font-size: 0.75rem;
+  }
+}
+
+/* Large letters on a phone: the drawing and its figure have a line of their own. The figure is never cut, and the drawing takes what is left, the same in every row. */
+@container sort-table (width < 13rem) {
+  .table tbody :is(th, td[data-lead='true']) {
+    flex: 0 0 100%;
+  }
+
+  .table tbody td[data-lead='true'] {
+    margin-left: 0;
+  }
+
+  .table tbody td[data-lead='true'] .value {
+    display: flex;
+  }
+
+  .table tbody td[data-lead='true'] .value > :is([data-mini-line], [data-bar]) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
   }
 }
 

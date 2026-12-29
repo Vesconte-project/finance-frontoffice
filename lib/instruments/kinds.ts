@@ -44,7 +44,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   currency: {
     label: 'Currency', basePath: '/currencies',
-    tabs: tabs(['rates', 'Rates'], ['value', 'Value'], ['companies', 'Companies'], ['market', 'Market']),
+    tabs: tabs(['rates', 'Rates'], ['value', 'Value'], ['market', 'Market']),
   },
   commodity: {
     label: 'Commodity', basePath: '/commodities',
@@ -56,11 +56,11 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   macro: {
     label: 'Indicator', basePath: '/economy',
-    tabs: tabs(['inside', 'Components'], ['expected', 'Forecasts'], ['releases', 'Releases'], ['markets', 'Markets']),
+    tabs: tabs(['inside', 'Components'], ['expected', 'Forecasts'], ['releases', 'Releases']),
   },
   'central-bank': {
     label: 'Central bank', basePath: '/central-banks',
-    tabs: tabs(['path', 'Rate path'], ['decisions', 'Decisions'], ['reach', 'Reach']),
+    tabs: tabs(['rate-changes', 'Rate changes'], ['path', 'Rate path'], ['reach', 'Reach']),
   },
   yields: {
     label: 'Government bonds', basePath: '/yields',

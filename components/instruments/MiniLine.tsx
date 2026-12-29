@@ -1,10 +1,10 @@
 import { cn } from '@/lib/utils'
 import styles from './MiniLine.module.css'
 
-function trace(values: readonly (number | null)[], domain?: readonly [number, number]) {
+function trace(values: readonly (number | null)[], domain?: readonly [number, number], cuts: readonly number[] = []) {
   const known = values.filter((value): value is number => value !== null), [low, high] = domain ?? [Math.min(...known), Math.max(...known)]
   const y = (value: number) => 100 - ((value - low) / (high - low || 1)) * 100
-  const path = values.map((value, index) => (value === null ? '' : `${index === 0 || values[index - 1] === null ? 'M' : 'L'}${((index / (values.length - 1)) * 100).toFixed(2)} ${y(value).toFixed(2)}`)).join('')
+  const path = values.map((value, index) => (value === null ? '' : `${index === 0 || values[index - 1] === null || cuts.includes(index) ? 'M' : 'L'}${((index / (values.length - 1)) * 100).toFixed(2)} ${y(value).toFixed(2)}`)).join('')
   return { path, y }
 }
 
@@ -19,6 +19,7 @@ export default function MiniLine({
   ariaLabel,
   domain,
   behind,
+  cuts,
   className,
 }: {
   /** Oldest first, evenly spaced; null where the source has none. */
@@ -28,11 +29,13 @@ export default function MiniLine({
   domain?: readonly [number, number]
   /** Another line over the same dates, drawn faint behind on its own scale: only the shapes are compared. */
   behind?: readonly (number | null)[]
+  /** The places of the values that are counted in another way than the ones before them: the line stops before each. */
+  cuts?: readonly number[]
   className?: string
 }) {
   const known = values.filter((value): value is number => value !== null)
   if (known.length < 2) return null
-  const drawn = trace(values, domain)
+  const drawn = trace(values, domain, cuts)
   const last = values.at(-1)
   return (
     <span className={cn(styles.frame, className)} role={ariaLabel ? 'img' : undefined} aria-label={ariaLabel} aria-hidden={ariaLabel ? undefined : true} data-mini-line="">

@@ -131,6 +131,24 @@ export function buildResults(args: {
   }
 }
 
+/** A variant whose worker did not save the daily series: its totals stand, and nothing day by day. */
+function withoutDays(v: Variant): Variant {
+  return {
+    ...v,
+    series: null,
+    dates: null,
+    benchmarkSeries: null,
+    hitRate: null,
+    worstFall: null,
+    unavailable: { benchmarkSeries: 'daily_series_not_exported', ...v.unavailable, series: 'daily_series_not_exported', hitRate: 'daily_series_not_exported', worstFall: 'series_invalid' },
+  }
+}
+
+/** A run whose worker did not save the daily series of any variant. */
+export function withoutDailySeries(results: TestResults): TestResults {
+  return { ...results, variants: results.variants.map(withoutDays), dates: null, benchmarkSeries: null, unavailable: { dates: 'daily_series_incomplete', benchmarkSeries: 'benchmark_incomplete' } }
+}
+
 /**
  * The gaps the platform really answers with: a test against cash, shorter
  * periods that leave no shared axis, a run whose worker did not save the daily
@@ -146,15 +164,7 @@ export function withGaps(results: TestResults): TestResults {
     const own = { ...variant, dates, series: rebased(variant.series!), benchmarkSeries: rebased(BENCH), benchmarkDaysTotal: dates.length }
     if (bench === 'cash') {
       const cash = { ...own, ...NO_DAYS, benchmarkSeries: null, excessPoints: null, unavailable: { benchmarkSeries: 'benchmark_is_cash', excessPoints: 'benchmark_is_cash' } }
-      if (history !== 1) return cash
-      return {
-        ...cash,
-        series: null,
-        dates: null,
-        hitRate: null,
-        worstFall: null,
-        unavailable: { ...cash.unavailable, series: 'daily_series_not_exported', hitRate: 'daily_series_not_exported', worstFall: 'series_invalid' },
-      }
+      return history === 1 ? withoutDays(cash) : cash
     }
     if (bench !== 'big-tech') return own
     if (history === 3) {

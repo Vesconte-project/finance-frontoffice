@@ -1,8 +1,9 @@
 import 'server-only'
 import { camelizeKeys, platformBody } from './case'
-import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
+import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail, readHoldOutJobStatus } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
+import { readRun } from './test-periods'
 import { parseViewer } from './quota'
 import { parseThesisSummary, parseThesisContext, parseTheses } from './theses'
 import {
@@ -11,24 +12,19 @@ import {
   ModelLabError,
   errorFromResultsStatus,
   errorFromStatus,
+  refusalReason,
   type AlertItem,
   type CompareRef,
   type RunComparison,
   type Draft,
+  type HoldOut,
+  type HoldOutCancel,
   type HoldOutOpening,
   type HoldOutOutcome,
   type HoldOutRefusalReason,
   type KeepOutcome,
   type KeepRecord,
-  type LibraryModel,
-  type Note,
-  type PanelAlerts,
-  type PanelDraft,
-  type PanelEvidence,
-  type PanelSummary,
-  type PanelToday,
-  type PipelineKind,
-  type PipelineView,
+  type NotScored,
   type Quote,
   type Run,
   type TestResults,
@@ -36,9 +32,9 @@ import {
   type ThesisEvidence,
   type ThesisSummary,
   type VariantDetail,
-  type WatchSettings,
 } from './contract'
 import { PlatformError } from '../platform-client'
+import { readRemovals } from '../removals'
 import {
   parseCandidateReview,
   parseCandidates,
@@ -60,7 +56,7 @@ import { parsePredictionSeries, type PredictionSeries } from './confidence'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import type { PlatformSession } from '../platform-server'
-import { removalRefusal, type RemovalOutcome, type RemovalTarget } from './removals'
+import { labRemovals, type LabRemovals } from './removals'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureBoard } from './feature-board'
@@ -68,7 +64,7 @@ import { featureEvidencePath, featureMapPath, parseEvidenceResponse, parseMapRes
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
-import type { ModelLabSource, PanelPatch } from './source'
+import type { ModelLabSource } from './source'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -76,9 +72,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The real source: the platform API under `/v1/model-lab`, scoped to the signed-in
- * account. The API is described in `docs/api/model-lab.md`. Until the backend
- * serves it, every call ends in `unavailable` or `not-found`, and the pages show
- * that state instead of inventing data.
+ * account. The API is described in `docs/api/model-lab.md`. A route the backend
+ * does not serve ends in `unavailable` or `not-found`, and the pages show that
+ * state instead of inventing data.
  */
 export class BackendSource implements ModelLabSource {
   private constructor(private readonly session: PlatformSession) {}
@@ -100,11 +96,11 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  private async send<T>(method: 'POST' | 'PATCH', path: string, body: unknown, idempotencyKey?: string): Promise<T> {
+  private async send<T>(path: string, body: unknown, idempotencyKey?: string): Promise<T> {
     try {
       // B4.8: a draft's `hyper` block keeps the catalogue's keys (`platformBody`).
       const payload = platformBody({ accountId: this.session.account.id, ...(isRecord(body) ? body : { value: body }) })
-      const response = await this.session.request(path, { method, body: payload, idempotencyKey })
+      const response = await this.session.request(path, { method: 'POST', body: payload, idempotencyKey })
       return camelizeKeys<T>(await response.json())
     } catch (error) {
       throw toModelLabError(error)
@@ -148,8 +144,8 @@ export class BackendSource implements ModelLabSource {
     }
   }
   /**
-   * BE-5 is not served yet: a 404 is the honest "not open" answer, as the panels read a 404,
-   * never a list invented in its place. The body is the one the BFF checked, rebuilt. `draft`
+   * A 404 (an older backend without BE-5) is the honest "not open" answer, never a list invented
+   * in its place. The body is the one the BFF checked, rebuilt. `draft`
    * (ENG-707) goes as the quote sends it, so the list is resolved for that test's period.
    */
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null, draft: Draft | null = null): Promise<UniverseResolution> {
@@ -209,8 +205,6 @@ export class BackendSource implements ModelLabSource {
     if (b.variantId) query.set('b_variant', b.variantId)
     return parseComparison(await this.read(`/model-lab/compare?${query}`, toResultsError))
   }
-  addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
-  updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
   async shareThesis(thesisId: string): Promise<ThesisSummary> {
     try {
       const response = await this.session.request(`/model-lab/theses/${thesisId}/share`, { method: 'POST', body: { account_id: this.session.account.id } })
@@ -232,12 +226,15 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+  async openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome> {
     try {
-      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body: { account_id: this.session.account.id } })
-      const body = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
-      if (typeof body.created !== 'boolean') throw new ModelLabError('upstream')
-      return { outcome: 'opened', created: body.created, holdOut: parseHoldOut(body.holdOut) }
+      // A backend that asks for no price refuses a field it does not know, null included (ENG-504).
+      const body = { account_id: this.session.account.id, ...(cost === undefined ? {} : { cost }) }
+      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body })
+      const answer = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
+      if (typeof answer.created !== 'boolean') throw new ModelLabError('upstream')
+      const holdOut = parseHoldOut(answer.holdOut)
+      return { outcome: holdOut.status === 'opened' ? 'opened' : 'asked', created: answer.created, holdOut }
     } catch (error) {
       const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
       if (refusal) return refusal
@@ -245,16 +242,32 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  /** `POST /model-lab/removals` (agreed 2026-12-07): any 2xx is a removal, its body is not read; a 409 with a reason is a refusal. */
-  async remove(target: RemovalTarget): Promise<RemovalOutcome> {
+  holdOut = async (testId: string): Promise<HoldOut> => parseHoldOut(await this.read(`/model-lab/tests/${testId}/holdout`))
+
+  /** A hold-out is a job of the platform, cancelled as any other: the route is not under `/model-lab`. */
+  async cancelHoldOut(jobId: string): Promise<HoldOutCancel> {
     try {
-      await this.session.request('/model-lab/removals', { method: 'POST', body: { account_id: this.session.account.id, kind: target.kind, id: target.id } })
-      return { outcome: 'removed' }
+      const response = await this.session.request(this.scoped(`/research/jobs/${jobId}/cancel`), { method: 'POST' })
+      const answer = camelizeKeys<{ status?: unknown; cancelRequested?: unknown }>(await response.json())
+      const status = readHoldOutJobStatus(answer.status)
+      if (!status || typeof answer.cancelRequested !== 'boolean') throw new ModelLabError('upstream')
+      return { status, cancelRequested: answer.cancelRequested }
     } catch (error) {
-      const refused = error instanceof PlatformError ? removalRefusal(error.status, error.detail) : null
-      if (refused) return refused
       throw toModelLabError(error)
     }
+  }
+
+  /** The whole site's list, so it is not under `/model-lab` and names no account: it is the session's. */
+  async removals(): Promise<LabRemovals> {
+    let body: unknown
+    try {
+      body = await readRemovals((path) => this.session.request(path))
+    } catch (error) {
+      throw toModelLabError(error)
+    }
+    const read = labRemovals(body)
+    if (!read) throw new ModelLabError('upstream')
+    return read
   }
 
   /** BE-41: read raw, so the draft's `hyper` keys keep the catalogue's spelling (`run-settings.ts`). */
@@ -269,24 +282,15 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  quote = (draft: Draft) => this.send<Quote>('POST', '/model-lab/quotes', draft)
-  submitRun = (draft: Draft, key: string) => this.send<Run>('POST', '/model-lab/runs', draft, key)
-  getRun = (id: string) => this.read<Run>(`/model-lab/runs/${id}`)
-  cancelRun = (id: string) => this.send<Run>('POST', `/model-lab/runs/${id}/cancel`, {})
+  quote = (draft: Draft) => this.send<Quote>('/model-lab/quotes', draft)
+  submitRun = async (draft: Draft, key: string) => readRun(await this.send<Run>('/model-lab/runs', draft, key))
+  getRun = async (id: string) => readRun(await this.read<Run>(`/model-lab/runs/${id}`))
+  cancelRun = async (id: string) => readRun(await this.send<Run>(`/model-lab/runs/${id}/cancel`, {}))
 
-  async listPanels() { return this.list<PanelSummary>(await this.read('/model-lab/panels'), 'panels') }
-  getPanel = (id: string) => this.read<PanelSummary>(`/model-lab/panels/${id}`)
-  createPanel = (draft: PanelDraft) => this.send<PanelSummary>('POST', '/model-lab/panels', draft)
-  updatePanel = (id: string, patch: PanelPatch) => this.send<PanelSummary>('PATCH', `/model-lab/panels/${id}`, patch)
-  panelToday = (id: string) => this.read<PanelToday>(`/model-lab/panels/${id}/today`)
-  panelEvidence = (id: string) => this.read<PanelEvidence>(`/model-lab/panels/${id}/evidence`)
-  panelAlerts = (id: string) => this.read<PanelAlerts>(`/model-lab/panels/${id}/alerts`)
-  async libraryModels() { return this.list<LibraryModel>(await this.read('/model-lab/library'), 'models') }
   /**
-   * BE-42 (`GET /panels/who-can-join`, `PANEL_JOIN_ENABLED`). Read raw and strict
-   * (`panel-join.ts`). An older backend without the route answers 404: read as not served yet,
-   * like the flag's own `not_yet` body. A 403 (`internal_plan_required`) and a 404 for a member 1
-   * that is not the viewer's stay errors.
+   * BE-42 (`GET /panels/who-can-join`). Read raw and strict (`panel-join.ts`). An older
+   * backend without the route answers 404: read as not served yet, like a `not_yet` body. A 403
+   * (`internal_plan_required`) and a 404 for a member 1 that is not the viewer's stay errors.
    */
   async panelJoin(modelId: string | null = null): Promise<PanelJoin> {
     const query = modelId ? `?model_id=${encodeURIComponent(modelId)}` : ''
@@ -306,7 +310,7 @@ export class BackendSource implements ModelLabSource {
   panelPreview = async (): Promise<PanelPreview> => PREVIEW_NOT_SERVED
 
   async listAlerts() { return this.list<AlertItem>(await this.read('/model-lab/alerts'), 'alerts') }
-  async markAlertsRead(ids: readonly string[] | 'all') { await this.send('POST', '/model-lab/alerts/read', { ids }) }
+  async markAlertsRead(ids: readonly string[] | 'all') { await this.send('/model-lab/alerts/read', { ids }) }
 
   listModels = async () => parseModels(await this.read('/model-lab/models'))
   getModel = async (modelId: string) => parseModelCard(await this.read(`/model-lab/models/${modelId}`))
@@ -319,7 +323,7 @@ export class BackendSource implements ModelLabSource {
       })
       return { outcome: 'proposed', ...parseProposal(camelizeKeys(await response.json())) }
     } catch (error) {
-      const reason = error instanceof PlatformError && error.status === 409 ? proposeRefusal(error.detail) : null
+      const reason = error instanceof PlatformError ? proposeRefusal(error.detail) : null
       if (reason) return { outcome: 'refused', reason }
       throw toModelLabError(error)
     }
@@ -329,7 +333,7 @@ export class BackendSource implements ModelLabSource {
       const response = await this.session.request(`/model-lab/models/${modelId}/withdraw`, { method: 'POST', body: { account_id: this.session.account.id } })
       return { outcome: 'withdrawn', ...parseProposal(camelizeKeys(await response.json())) }
     } catch (error) {
-      const reason = error instanceof PlatformError && error.status === 409 ? withdrawRefusal(error.detail) : null
+      const reason = error instanceof PlatformError ? withdrawRefusal(error.detail) : null
       if (reason) return { outcome: 'refused', reason }
       throw toModelLabError(error)
     }
@@ -345,16 +349,16 @@ export class BackendSource implements ModelLabSource {
   /** The round-3 boards' pictures have no route: nothing is requested, nothing is drawn but "Being built". */
   featureBoard = async (): Promise<FeatureBoard | null> => null
   /**
-   * B1 (ENG-590, not served yet): the engine's evidence artifact for one target, wrapped as `{artifact, exposure}`,
-   * read raw and strict (`feature-stats.ts`):
-   * group ids and family names are keys of the artifact that `camelizeKeys` would change. A 404 (no route
-   * yet) is "not served", never an error; a 403 (`internal_plan_required`) stays `forbidden`, the lock.
+   * B1 (ENG-590): the engine's evidence artifact for one target, wrapped as `{artifact, exposure}`,
+   * read raw and strict (`feature-stats.ts`): group ids and family names are keys of the artifact that
+   * `camelizeKeys` would change. A 404 (closed for this account, or an older backend) is "not served",
+   * never an error; a 403 (`internal_plan_required`) stays `forbidden`, the lock.
    */
   async featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null> {
     return this.readEvidenceRoute(featureEvidencePath(target), (body) => parseEvidenceResponse(body, target))
   }
   /**
-   * B1 (ENG-590, not served yet): the same route without `target`, the engine's label-free map (stage A), wrapped as
+   * B1 (ENG-590): the same route without `target`, the engine's label-free map (stage A), wrapped as
    * `{artifact, exposure}` and read raw and strict (`feature-stats.ts`, `parseMapResponse`); 404 and 403 as above.
    */
   async featureMap(): Promise<FeatureMap | null> {
@@ -373,22 +377,30 @@ export class BackendSource implements ModelLabSource {
     if (!read) throw new ModelLabError('upstream')
     return read
   }
-  adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
 }
 
 /** A keep refused with one of its closed reasons (finance-backend `KeepRefusal`); anything else is not a refusal. */
 export function keepRefusal(detail: unknown): KeepOutcome | null {
   const d = camelizeKeys<unknown>(detail)
-  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason) || !Array.isArray(d.guards)) return null
-  const guards = d.guards.filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
+  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason)) return null
+  // A role that only reads is refused before any guard is looked at: that answer carries none.
+  if (!Array.isArray(d.guards) && d.reason !== 'read_only_role') return null
+  const guards = (Array.isArray(d.guards) ? d.guards : []).filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
   return { outcome: 'refused', reason: d.reason as (typeof KEEP_REFUSALS)[number], guards: guards.map((g) => ({ id: g.id as string, state: g.state as 'does_not_hold' | 'not_evaluated', reason: typeof g.reason === 'string' ? g.reason : null })) }
 }
 
-/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else is not a refusal. */
+/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else, or a `not_scored` that does not fit, is not a refusal. */
 export function holdOutRefusal(detail: unknown): HoldOutOutcome | null {
   const d = camelizeKeys<unknown>(detail)
   if (!isRecord(d) || !(HOLDOUT_REFUSALS as readonly unknown[]).includes(d.reason)) return null
-  return { outcome: 'refused', reason: d.reason as HoldOutRefusalReason, opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null }
+  if (d.notScored !== undefined && d.notScored !== null && !isNotScored(d.notScored)) return null
+  return {
+    outcome: 'refused',
+    reason: d.reason as HoldOutRefusalReason,
+    opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null,
+    ...(d.notScored === undefined ? {} : { notScored: d.notScored as NotScored | null }),
+    ...(typeof d.cost === 'number' && Number.isFinite(d.cost) && d.cost > 0 ? { cost: d.cost } : {}),
+  }
 }
 
 function toResultsError(error: unknown): ModelLabError {
@@ -397,6 +409,6 @@ function toResultsError(error: unknown): ModelLabError {
 
 export function toModelLabError(error: unknown): ModelLabError {
   if (error instanceof ModelLabError) return error
-  if (error instanceof PlatformError) return errorFromStatus(error.status, error.retryAfter)
+  if (error instanceof PlatformError) return errorFromStatus(error.status, error.retryAfter, refusalReason(error.detail))
   return new ModelLabError('upstream')
 }

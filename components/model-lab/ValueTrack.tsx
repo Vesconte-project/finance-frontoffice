@@ -41,6 +41,8 @@ type ValueTrackProps = {
    * box holds the value and takes a typed one; compared values sit beside it as chips.
    */
   density?: 'full' | 'compact' | 'box'
+  /** Box density, one value: what it comes to in another unit ("about 8 months"), beside the box and following what is typed; null says nothing. */
+  about?: (value: number) => string | null
 }
 
 /** Where the line's parts sit, by density: the rail's height, the line, the dots, the tick labels and the thumb. */
@@ -58,7 +60,7 @@ function leftOf(spec: TrackSpec, value: number): string {
  * drag a point to move it, use the arrow keys on a focused point, or type an exact
  * number. Every action has a keyboard route; the line is never the only way in.
  */
-export default function ValueTrack({ label, spec, values, onChange, format, tickLabel, multi, unit, help = 'visible', density = 'full' }: ValueTrackProps) {
+export default function ValueTrack({ label, spec, values, onChange, format, tickLabel, multi, unit, help = 'visible', density = 'full', about }: ValueTrackProps) {
   const railRef = useRef<HTMLDivElement>(null)
   const labelRefs = useRef(new Map<number, HTMLSpanElement>())
   const [railWidth, setRailWidth] = useState<number | null>(null)
@@ -198,6 +200,7 @@ export default function ValueTrack({ label, spec, values, onChange, format, tick
 
   if (density === 'box') {
     const one = !multi || values.length <= 1
+    const said = one ? about?.(Number(editing ?? values[0])) : null
     return (
       <div className="flex flex-wrap items-center gap-2" data-value-box="">
         {chips}
@@ -220,6 +223,7 @@ export default function ValueTrack({ label, spec, values, onChange, format, tick
               value={one ? (editing ?? String(values[0] ?? '')) : typed}
               onChange={(event) => (one ? setEditing(event.target.value) : setTyped(event.target.value))}
               onBlur={one ? commitEditing : undefined}
+              aria-describedby={said ? helpId : undefined}
               className="w-14 bg-transparent font-mono tabular-nums text-content-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               data-value-box-input=""
             />
@@ -235,6 +239,7 @@ export default function ValueTrack({ label, spec, values, onChange, format, tick
             </button>
           )}
         </form>
+        {said ? <span id={helpId} className="whitespace-nowrap text-caption text-content-secondary" data-value-about="">{said}</span> : null}
         {range}
         {full ? <span className="w-full text-caption text-content-muted">Up to {TRACK_MAX_VALUES} values.</span> : null}
       </div>

@@ -11,7 +11,7 @@ import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
 import RunWarnings from '../RunWarnings'
 import { FailedVariants, PeriodCount, PeriodsLeftOut } from '../TestPeriods'
-import DeleteAction from '../../DeleteAction'
+import OfferDelete from '../../OfferDelete'
 import { GenericTableView, runParts } from '../RunBlocks'
 import RunRail from '../../results/RunRail'
 import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
@@ -22,27 +22,29 @@ import Fold from '../../results/Fold'
 import HashTarget from '../../results/HashTarget'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
 import { KeptRing } from '../../results/marks'
+import { TimeToOutcomeView, WinsLossesView } from '../../results/OutcomeBlocks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { baseRateView, periodsView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
-import { variantFailedWhy } from '@/lib/model-lab/test-periods'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
+import { inCalendarDays } from '@/lib/model-lab/calendar-days'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
 import { labHref } from '@/lib/model-lab/ia'
 import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { guardsHold } from '@/lib/model-lab/guards'
-import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { EVIDENCE_PAGES, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
+import { keepMeanwhile } from '@/lib/model-lab/holdout-step'
+import { basisLabel, keptVariantId, reasonText, reasonWord, shortVariant } from '@/lib/model-lab/results'
+import { EVIDENCE_PAGES, FIRST_AND_WHEN, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks): one run of
- * one job in tabs, each an address. As ResultBlocks rules, the Overview draws the job's first
- * two blocks, with a card for every other tab; every other block the boards draw is its own tab,
+ * one job in tabs, each an address. As ResultBlocks rules, the Overview draws the job's own
+ * first blocks, with a card for every other tab; every other block the boards draw is its own tab,
  * generated from the job's block list; Checks draws the claims, stress, luck and the hold-out,
  * then the guards that gate a keep. A set's variants are their own page (RunSet). Every block
  * is drawn in one of four states by `BlockFrame`; what is not served stands as "Being built".
@@ -62,8 +64,6 @@ type Props = Readonly<{
   capabilities: Capabilities | null
   viewer: Viewer
   holdOut: boolean
-  /** Delete run is offered (`removalsShown(mode)`). */
-  deletable?: boolean
   /** The tab asked for in the address; one the job does not have opens the Overview. */
   tab: ReportTab
   /** The evidence under Checks the address asks for (`&evidence=`): the index, one page, or none. */
@@ -82,7 +82,7 @@ export default function RunReport(props: Props) {
   const href = (t: ReportTab) => reportHref(r.id, { tab: t, variant: variantParam })
   const internal = viewer.plan === 'internal'
   // Opening the hold-out is the internal plan's (finance-backend MINIMUM_PLAN `hold_out_open`).
-  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
+  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, unit: viewer.quota.unit, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
   // One reading for every reader: no depth modes (FV-32, FV-38). Every part is drawn.
   const { parts: P, noPositions } = runParts(common)
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
@@ -110,7 +110,8 @@ export default function RunReport(props: Props) {
   const full = (b: ResolvedBlock): React.ReactNode => {
     if (b.known && b.id === 'outcome.drawdowns') return P.falls
     if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{P.costYears}{P.costGrid}</div>
-    if (b.id === 'outcome.equity') return noPositions ? null : <ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} />
+    if (b.id === 'outcome.wins_losses') return d?.winsLosses ? <WinsLossesView block={d.winsLosses} values={v.values} /> : null
+    if (b.id === 'outcome.time_to_outcome') return d?.timeToOutcome ? <TimeToOutcomeView block={d.timeToOutcome} /> : null
     return b.served ? <GenericTableView block={b.served} /> : null
   }
 
@@ -148,7 +149,7 @@ export default function RunReport(props: Props) {
   const benchSeries = d?.series?.benchmarkEquity ?? v.benchmarkSeries ?? r.benchmarkSeries
   const n = r.variants.length
   const failed = r.failedVariants?.length ?? 0
-  const short = (id: string) => id.replace(/^v0*/, 'v')
+  const short = shortVariant
 
   /* ---------- the tabs ---------- */
 
@@ -178,19 +179,38 @@ export default function RunReport(props: Props) {
    */
   const placed = (id: string): React.ReactNode => {
     const b = byId.get(id)
+    // The return chart is a card of its own, on the Overview and on its own tab. A run without its daily series says why in the block's frame.
+    if (id === 'outcome.equity' && (!b || b.state === 'ok') && !noPositions) return <div key={id} data-result-block={id} className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>
     const body = b ? full(b) : null
     if (b && (body !== null || b.state !== 'ok')) return frame(b, body, { level: 2 })
     return <div key={id} data-result-block={id} className="min-w-0"><BeingBuilt size="block" height={240} label={blockTitle(id)} headingLevel="h2">The chart named above, drawn for this run.</BeingBuilt></div>
   }
 
+  /**
+   * "What came first, and when": one question in two parts, side by side where both have room. On
+   * a phone the second part, once there is something to draw, opens from one line (FV-35 length).
+   */
+  const firstAndWhen = () => {
+    const [first, when] = FIRST_AND_WHEN
+    return (
+      <div key="first-and-when" className="grid gap-4 md:grid-cols-2" data-first-and-when="">
+        {placed(first)}
+        {byId.get(when)?.state === 'ok' ? <Fold summary={blockTitle(when)} from="md" contents>{placed(when)}</Fold> : placed(when)}
+      </div>
+    )
+  }
+
   /** One Overview block: the headline and the return chart as the board draws them, any other block in its frame. */
   const overviewBlock = (id: string): React.ReactNode => {
-    if (id === 'outcome.headline') return noPositions ? null : headlineSection
-    if (id === 'outcome.equity') return noPositions ? null : <div key={id} data-result-block="outcome.equity" className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>
+    if (noPositions && (id === 'outcome.headline' || id === 'outcome.equity')) return null
+    if (id === 'outcome.headline') return headlineSection
+    if (id === FIRST_AND_WHEN[0]) return firstAndWhen()
+    if (id === FIRST_AND_WHEN[1]) return null
     return placed(id)
   }
 
-  /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. */
+  /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. The headline above is the return's. */
+  const cards = layout.tabs.filter((t) => t.blockId !== 'outcome.equity')
   const card = (t: Readonly<{ key: string; blockId: string; label: string }>): React.ReactNode => {
     const b = byId.get(t.blockId)
     if (!b) return null
@@ -204,9 +224,9 @@ export default function RunReport(props: Props) {
       {layout.overview.map(overviewBlock)}
       {P.detailProblem}
       {/* On a phone the cards repeat the tab row above them, so they fold behind one line. */}
-      <Fold summary={reportTabs(layout).slice(1).map((t) => t.label).join(' · ')} from="md">
+      <Fold summary={[...cards.map((t) => t.label), ...(layout.checks ? ['Checks'] : [])].join(' · ')} from="md">
         <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
-          {layout.tabs.map(card)}
+          {cards.map(card)}
           {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard summary={d?.checkSummary} pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
         </div>
       </Fold>
@@ -282,14 +302,17 @@ export default function RunReport(props: Props) {
         guards={guards}
         guardsReason={guards ? null : v.unavailable.checks ?? 'not_recorded'}
         guardsLocked={guardsBlock?.state === 'locked'}
+        datedBy={d?.datedBy}
         audit={auditInfo}
         stress={stressBars(stress)}
         benchmark={benchName}
         horizon={settingText(v.values, 'horizon')}
         baseRate={baseRateView(d ?? null)}
         judgedOn={P.judgedOn}
+        runId={r.id}
         holdOut={r.holdOut}
         holdOutServed={props.holdOut ? P.holdOut : null}
+        variantId={v.id}
         href={dest}
         lockedWords={{ families: familiesBlock?.state === 'locked' ? familiesBlock.reason : null, luck: chanceBlock?.state === 'locked' ? chanceBlock.reason : null, guards: guardsBlock?.state === 'locked' ? guardsBlock.reason : null }}
       />
@@ -394,12 +417,11 @@ export default function RunReport(props: Props) {
     ...(tail ? [{ key: 'tail', label: 'Last sessions', value: tail.value, below: <p className="text-right text-caption text-content-secondary" data-unscored-tail="">{tail.why}</p> }] : []),
     costRow,
   ]
-  // Named only when a training stopped and the backend says why (ENG-1570); otherwise the count alone.
-  const failedTraining = r.failedVariants?.some(variantFailedWhy) ? r.failedVariants : null
   const setRows: PanelRow[] = [
-    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{dim.labels.join(' · ')}</span> })),
+    // "55% · 60%"; the lengths in calendar days are long, so each has its own line.
+    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{inCalendarDays(dim.id) ? dim.labels.map((label) => <span key={label} className="block">{label}</span>) : dim.labels.join(' · ')}</span> })),
     ...sharedRows.filter((row) => !r.dimensions.some((dim) => dim.id === row.key)),
-    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: failedTraining ? <FailedVariants variants={failedTraining} /> : undefined },
+    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: r.failedVariants?.length ? <FailedVariants variants={r.failedVariants} /> : undefined },
     costRow,
   ]
   const panelActions = (setPage: boolean) => (
@@ -407,12 +429,12 @@ export default function RunReport(props: Props) {
       {setPage ? (
         <Link href={reportHref(r.id, { variant: v.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-open-variant="">{`Open ${short(v.id)}`}</Link>
       ) : (
-        <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
+        <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
       )}
       <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
-      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
+      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} meanwhile={props.holdOut ? keepMeanwhile(r.holdOut, v.id) : null} /> : null}
       {/* The whole run (a set with all its variants), after the run's own actions; a running run has no report, so no delete. */}
-      {props.deletable ? <DeleteAction kind="run" id={r.id} after={labHref.thesis(r.thesisId)} /> : null}
+      <OfferDelete kind="run" id={r.id} after={labHref.thesis(r.thesisId)} models={keptId ? 1 : 0} className="self-start" />
     </>
   )
 
@@ -445,7 +467,7 @@ export default function RunReport(props: Props) {
     <div className="space-y-4">
       {tabRow}
       {own?.staleDays ? (
-        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
+        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
       ) : null}
       {/* The warnings stored with the run qualify every tab, as the stale prices do (ENG-600). */}
       <RunWarnings receipt={r.receipt} />

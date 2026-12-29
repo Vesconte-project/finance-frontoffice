@@ -95,12 +95,12 @@ export const BANKS: readonly Bank[] = [
   { currency: 'BRL', name: 'Central Bank of Brazil', slug: 'central-bank-of-brazil', region: 'Americas' },
   { currency: 'MXN', name: 'Bank of Mexico', slug: 'bank-of-mexico', region: 'Americas' },
   { currency: 'CHF', name: 'Swiss National Bank', slug: 'swiss-national-bank', region: 'Europe' },
-  { currency: 'SEK', name: 'Bank of Sweden', slug: 'bank-of-sweden', region: 'Europe' },
-  { currency: 'NOK', name: 'Bank of Norway', slug: 'bank-of-norway', region: 'Europe' },
-  { currency: 'PLN', name: 'Bank of Poland', slug: 'bank-of-poland', region: 'Europe' },
+  { currency: 'SEK', name: 'Sveriges Riksbank', slug: 'sveriges-riksbank', region: 'Europe' },
+  { currency: 'NOK', name: 'Norges Bank', slug: 'norges-bank', region: 'Europe' },
+  { currency: 'PLN', name: 'National Bank of Poland', slug: 'national-bank-of-poland', region: 'Europe' },
   { currency: 'JPY', name: 'Bank of Japan', slug: 'bank-of-japan', region: 'Asia and Pacific' },
-  { currency: 'AUD', name: 'Bank of Australia', slug: 'bank-of-australia', region: 'Asia and Pacific' },
-  { currency: 'INR', name: 'Bank of India', slug: 'bank-of-india', region: 'Asia and Pacific' },
+  { currency: 'AUD', name: 'Reserve Bank of Australia', slug: 'reserve-bank-of-australia', region: 'Asia and Pacific' },
+  { currency: 'INR', name: 'Reserve Bank of India', slug: 'reserve-bank-of-india', region: 'Asia and Pacific' },
   { currency: 'KRW', name: 'Bank of Korea', slug: 'bank-of-korea', region: 'Asia and Pacific' },
 ]
 export const bankOf = (currency: string): Bank => BANKS.find((bank) => bank.currency === currency)!

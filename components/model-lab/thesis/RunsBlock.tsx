@@ -8,6 +8,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 import { RUN, labHref } from '@/lib/model-lab/ia'
+import { failedWhy } from '@/lib/model-lab/test-periods'
 import { PhoneMoreList } from '../PhoneFold'
 import { PHONE_OPEN_RUNS, phoneFoldAttr, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 
@@ -84,6 +85,7 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
           const day = formatDay(t.at)
           // Every finished run opens, single ones included (finance-backend PR #129).
           const open = t.status === 'completed' || t.status === 'expired'
+          const failed = t.status === 'failed' ? failedWhy(t) : null
           const name = t.kind === 'set' ? `Set of ${t.variants} variants` : KIND[t.kind]
           return (
             <li key={t.id} {...phoneFoldAttr(index >= PHONE_OPEN_RUNS)} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-5 py-3 md:grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_9rem]">
@@ -91,6 +93,7 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
               <div className="min-w-0">
                 <p className="text-body-sm font-medium text-content-primary">{name}</p>
                 <p className="text-caption text-content-muted">{STATUS[t.status].word}<span className="md:hidden">{day ? ` · ${day}` : ''}</span></p>
+                {failed ? <p className="text-caption text-content-secondary" data-failed-why="">{failed}</p> : null}
               </div>
               <span className="hidden font-mono text-caption text-content-primary md:block">{day ? <time dateTime={t.at}>{day}</time> : <MissingValue reason="Not known" subject="Date" />}</span>
               <span className="col-start-2 flex items-center gap-2 md:col-start-auto" aria-label={`${t.variants} ${t.variants === 1 ? 'variant' : 'variants'}`}>

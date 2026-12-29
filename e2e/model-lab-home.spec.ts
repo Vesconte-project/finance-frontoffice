@@ -69,7 +69,6 @@ test.describe('the Lab frame', () => {
       const top = [...main.querySelectorAll('*')].filter((n) => n.checkVisibility() && !n.closest('.sr-only') && n.getBoundingClientRect().height > 1 && n.children.length === 0 && (n.textContent ?? '').trim()).map((n) => n.getBoundingClientRect().top)
       return Math.min(...top)
     })
-    // The bell's count sits on its corner, 4 px above the row.
     expect(Math.min(stats.y, coinsBox.y)).toBeLessThanOrEqual(firstDrawn + 5)
     expect(stats.y).toBeGreaterThan(header.y + header.height)
     // Every Lab place is reached from where the boards link it: the home links to Runs, New thesis, the Feature Lab (HomeMap) and Models.
@@ -120,13 +119,13 @@ test.describe('the Lab frame', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      // HomePhone without counts: one row, the Lab's name, New thesis, the ring and the bell, then the theses.
+      // HomePhone without counts: one row, the Lab's name, New thesis and the ring, then the theses.
       const theses = (await page.locator('[data-home-theses]').boundingBox())!
       const m = (await meter.boundingBox())!
       const b = (await button.boundingBox())!
       expect(m.y + m.height).toBeLessThanOrEqual(theses.y)
       expect(Math.abs(b.y + b.height / 2 - (m.y + m.height / 2))).toBeLessThanOrEqual(2)
-      // The Lab's name leads the row on the left; New, the ring and the bell end it on the right (FV, 2026-12-08).
+      // The Lab's name leads the row on the left; New and the ring end it on the right (FV, 2026-12-08).
       const name = page.locator('[data-lab-home-name]')
       await expect(name).toHaveText('Model Lab')
       const n = (await name.boundingBox())!
@@ -146,6 +145,16 @@ test.describe('the Lab frame', () => {
     await expect(page).toHaveURL(/\/alerts$/)
     await page.goto('/models/compare')
     await expect(page).toHaveURL(/\/lab$/)
+  })
+
+  test('the addresses of the retired panel pages open the panel of a kept model, in one permanent step', async ({ page, request }) => {
+    for (const path of ['/lab/panels', '/lab/panels/new', '/lab/panels/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11', '/models/panels/new']) {
+      const response = await request.get(path, { maxRedirects: 0 })
+      expect(response.status(), path).toBe(308)
+      expect(response.headers()['location'], path).toBe('/lab/models/panel')
+    }
+    await page.goto('/lab/panels')
+    await expect(page).toHaveURL(/\/lab\/models\/panel\?model=/)
   })
 
   test('the old addresses redirect permanently and keep their query string', async ({ request }) => {
@@ -169,7 +178,7 @@ test.describe('the Lab frame', () => {
     await preview(page, 'role=admin')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link at the page's foot.
+    // Since F5.1, with no row of places (FV-32), Review is a link at the page's foot.
     const review = page.locator('[data-home-links]').getByRole('link', { name: 'Review' })
     await expect(review).toHaveAttribute('href', '/lab/review')
     await review.click()
@@ -283,28 +292,6 @@ test.describe('the home', () => {
     await expect(list.locator('[data-latest-run]').getByText('Draft', { exact: true })).toHaveCount(4)
     // A thesis whose job is not recorded has no run results.
     await expect(list.locator('[data-job-group="none"] [data-strip-marks]')).toHaveCount(0)
-  })
-
-  test('unread alerts are one link into the site inbox, never a second list; a failed inbox says so in its place', async ({ page }) => {
-    // The busy inbox: other specs mark the default inbox read on this shared fixture world.
-    await preview(page, 'alerts=many')
-    await page.goto('/lab')
-    const link = page.locator('[data-alerts-link]')
-    await expect(link).toHaveAttribute('href', '/alerts?show=unread')
-    await expect(link).toContainText(/\d+ unread alerts?/)
-    await expect(link.locator('[data-alerts-count]')).toHaveText(/^\d+\+?$/)
-    // The tones are one hover (or focus) away, in the contract's words.
-    await link.hover()
-    await expect(page.getByRole('tooltip').getByRole('img', { name: /^(OK|Warning|Problem)$/ }).first()).toBeVisible()
-    await expect(page.locator('[data-alert-id]')).toHaveCount(0)
-    await preview(page, 'alerts=fail')
-    await page.reload()
-    await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 3 })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Theses', exact: true })).toBeVisible()
-    await preview(page, 'alerts=closed')
-    await page.reload()
-    await expect(page.locator('[data-alerts-link]')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Alerts didn’t load' })).toHaveCount(0)
   })
 
   test('first use draws the example as a row, offers the ideas and the jobs a run can do', async ({ page }) => {

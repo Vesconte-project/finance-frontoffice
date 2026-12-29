@@ -13,9 +13,10 @@
  *
  * The copy is transcribed from the accepted Snapshot
  * `snap-sha256-673f5b68ff27616df80d2c37b23794437fd1f91c1b31ddc5c04d43b8d281b38a`
- * (§6.1), not from the mutable Notion page. Two rules the Snapshot fixes, and
- * which `tests/faq-content.test.ts` enforces so future copy cannot quietly undo
- * them:
+ * (§6.1), not from the mutable Notion page. The answers about the rankings, paid
+ * plans and export follow `components/plans/words.ts`. Two rules the Snapshot
+ * fixes, and which `tests/faq-content.test.ts` enforces so future copy cannot
+ * quietly undo them:
  *
  *  - No answer may present the screener or market-wide signal monitoring as an
  *    available surface while `app/(app)/screener/page.tsx` is `noindex`.
@@ -66,31 +67,31 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'what-is-vesconte',
         question: 'What is Vesconte?',
         answer:
-          'Vesconte brings market signals, company research, and relationships between assets into one place to explore and compare.',
+          'Vesconte brings company research, rankings, and relationships between assets into one place to explore and compare.',
       },
       {
         slug: 'what-does-a-signal-mean',
         question: 'What does a signal mean?',
         answer:
-          "A signal is the reading a model gives for one company, with its horizon and the date it was produced. You read signals on a company's Signals page, next to its price, fundamentals, and history.",
+          'A signal is the reading a model gives for one company, with its horizon and the date it was produced. Signals are being rebuilt and are not published today.',
       },
       {
         slug: 'market-wide-monitoring',
         question: 'Can I monitor signals across the whole market yet?',
         answer:
-          'Not yet. Market-wide signal monitoring is being rebuilt on top of the scorecard readings rather than extended from the earlier screener, so that page stays closed rather than showing numbers we do not stand behind. Per-company signal research is open today, and the rankings order the tracked universe now.',
+          'Not yet. Signals are being rebuilt on top of the scorecard readings, so they stay closed, for one company and for the market, rather than showing numbers we do not stand behind. The rankings order the tracked universe now.',
       },
       {
         slug: 'how-to-use-signals',
         question: 'How should I use the signals?',
         answer:
-          'Use them as research context: compare the signal with its history, price data, and company information before making your own decision.',
+          'When they open, use them as research context: compare the signal with its history, price data, and company information before making your own decision.',
       },
       {
         slug: 'day-trading',
         question: 'Is Vesconte designed for day trading?',
         answer:
-          'No. The product presents signals, history, and market context for research and monitoring rather than intraday execution.',
+          'No. The product presents history and market context for research rather than intraday execution.',
       },
     ],
   },
@@ -108,7 +109,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'data-updates',
         question: 'How often is the data updated?',
         answer:
-          'Quotes, historical prices, fundamentals, earnings, and signals follow different update paths. Each area shows its latest available date when provided.',
+          'Prices, fundamentals, dividends, and rankings follow different update paths. Each area shows its latest available date when provided.',
       },
       {
         slug: 'missing-information',
@@ -120,7 +121,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'data-sources',
         question: 'Where does the market data come from?',
         answer:
-          'The application reads market, company, and signal data through its finance-backend integrations. The source and timestamp can differ by dataset.',
+          'Prices, company profiles, estimates and dividends come from Yahoo Finance. Accounts of companies that report in the United States come from the SEC, and some economic figures from FRED. The date can differ by dataset.',
       },
     ],
   },
@@ -132,17 +133,17 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'company-page',
         question: 'What can I find on a company page?',
         answer:
-          'Depending on coverage, a company page includes price and market stats, signals, performance, financials, fundamentals, valuation, indicators, ownership, holdings and dividends, relationships, events, profile, methodology, and AI research.',
+          'Depending on coverage, a company page includes price and market stats, performance, financials, fundamentals, valuation, indicators, ownership, holdings and dividends, relationships, events, profile, and methodology.',
       },
       {
         slug: 'top-picks',
         question: 'What are the rankings?',
         answer:
-          'The tracked universe ranked three ways: long term, income, and short term. Each ranking is the same for every reader and orders companies against each other on published criteria; it is not a recommendation for you personally. Where any single company stands is free on its page, and one ranking a week is open to everyone; the full current order is part of a paid plan.',
+          'The tracked universe ranked three ways: long term, income, and short term. Each ranking is the same for every reader and orders companies against each other on published criteria; it is not a recommendation for you personally. Where any single company stands is free on its page, and one ranking a week is open to everyone. The top 25 of each ranking is part of Pro, which is not on sale yet.',
       },
       {
         slug: 'correlations-atlas',
-        question: 'What is the correlations atlas?',
+        question: 'What is the Correlation map?',
         answer:
           'A map of which names move together, and where one sector actually ends. You reach it from Markets.',
       },
@@ -150,13 +151,13 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'watchlist',
         question: 'Can I save companies to a watchlist?',
         answer:
-          'Yes. Sign in on a company page to save it. Saved tickers and their latest stance, conviction, and signal changes appear in your dashboard.',
+          'Yes. Sign in on a company page to save it. Saved companies appear in your dashboard.',
       },
       {
         slug: 'ai-analysis',
         question: 'What is the AI analysis?',
         answer:
-          "AI Analyst uses a ticker's signal context and available news to produce a research response. Treat it as generated context to check against the underlying data.",
+          'Not available yet. When it opens, it will answer questions about a company and name the sources it used.',
       },
       {
         slug: 'alerts',
@@ -179,14 +180,15 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
       {
         slug: 'paid-plan',
         question: 'What do I get with a paid plan?',
-        answer: 'Paid tiers are still being prepared. Free is the current tier, and the plans shown on',
-        link: { href: '/pricing', label: 'pricing', suffix: 'are planned direction, not current entitlements.' },
+        answer:
+          'Pro and Premium are not on sale yet. Pro opens all years of company statements, 52 weeks of the Correlation map and its tools, the top 25 in each of three rankings, and CSV files. Premium is for the Model Lab, which tests ideas on past prices and is not open yet. Until it opens, Premium opens the same as Pro. The prices and the full comparison are on the',
+        link: { href: '/pricing', label: 'Plans', suffix: 'page.' },
       },
       {
         slug: 'export-data',
         question: 'Can I export data?',
         answer:
-          "CSV export of a company's signal history is reserved for the Pro plan. Because paid tiers are not yet available to buy, this is not something a new account can use today.",
+          'CSV files are part of Pro, which is not on sale yet. One file holds a year of daily prices, or one statement, for one company.',
       },
       {
         slug: 'manage-plan',
@@ -199,7 +201,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'financial-advice',
         question: 'Is this financial advice?',
         answer:
-          'No. Rankings, signals and AI analysis are general research, the same for every reader. They do not take your circumstances, objectives or holdings into account, and they are not personal advice or instructions to buy or sell.',
+          'No. Rankings and scores are general research, the same for every reader. They do not take your circumstances, objectives or holdings into account, and they are not personal advice or instructions to buy or sell.',
       },
     ],
   },

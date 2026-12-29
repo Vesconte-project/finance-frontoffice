@@ -182,9 +182,9 @@ export type CapabilityFeatures = Readonly<{
   families: readonly FeatureFamily[]
   runnableColumns: readonly string[]
   chooseColumns: CapabilityAvailability
-  /** Null in version 1; the feature-store catalogue later (decision 6). */
+  /** The feature-store catalogue, one entry per feature (decision 6); null from an older backend. */
   catalogue: readonly FeatureEntry[] | null
-  /** BE-40: per-source counts, absent (null) while `FEATURE_CATALOGUE_ENABLED` is off. */
+  /** BE-40: per-source counts; null when not sent (an older backend). */
   catalogueSources: readonly CatalogueSource[] | null
 }>
 
@@ -224,7 +224,7 @@ export type Capabilities = Readonly<{
   features: CapabilityFeatures
   resultBlocks: readonly CapabilityBlock[]
   limits: CapabilityLimits
-  settingsCatalogue: Readonly<{ version: number; sha256: string; enabled: boolean; route: string }>
+  settingsCatalogue: Readonly<{ version: number; sha256: string; route: string }>
   /**
    * The research dataset a new run would use, with the day its prices end: the same shape as a
    * resolution's `resolved.dataset` (`dataset.ts`), or why it is null (top-level
@@ -543,7 +543,7 @@ export function parseCapabilities(body: unknown): Capabilities {
     features: readFeatures(body.features),
     resultBlocks,
     limits: readLimits(body.limits),
-    settingsCatalogue: { version: count(catalogue.version), sha256: text(catalogue.sha256), enabled: bool(catalogue.enabled), route: text(catalogue.route) },
+    settingsCatalogue: { version: count(catalogue.version), sha256: text(catalogue.sha256), route: text(catalogue.route) },
     dataset: readDatasetStamp(body.dataset, body.unavailable),
     search: parseSearchCapability(body.search),
   }

@@ -21,7 +21,7 @@ export function classifyChanges(files, beforePackage, afterPackage) {
       }
       if (!beforePackage || !afterPackage ||
           JSON.stringify(withoutTest(beforePackage)) !== JSON.stringify(withoutTest(afterPackage))) browser = true
-    } else if (/^(app\/|components\/|hooks\/|public\/|e2e\/|playwright\.config\.|next\.config\.|postcss\.config\.|proxy\.ts$|vercel\.json$|package-lock\.json$)/.test(file) ||
+    } else if (/^(app\/|components\/|hooks\/|public\/|e2e\/|playwright\.config\.|next\.config\.|postcss\.config\.|proxy\.ts$|instrumentation-client\.ts$|vercel\.json$|package-lock\.json$)/.test(file) ||
         ['scripts/ci-scope.mjs', 'scripts/check-browser-qa.mjs', 'scripts/e2e-backend-stub.mjs',
           '.github/workflows/frontend-qa.yml', '.github/workflows/ci.yml'].includes(file)) {
       browser = true

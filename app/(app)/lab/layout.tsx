@@ -2,13 +2,14 @@ import { unstable_rethrow } from 'next/navigation'
 import HeaderPlace from '@/components/header-menu/HeaderPlace'
 import LabFrameFailure from '@/components/model-lab/LabFrameFailure'
 import PreviewStates from '@/components/model-lab/PreviewStates'
+import RemovalNotice from '@/components/model-lab/RemovalNotice'
 import { labContext } from '@/lib/model-lab/context'
 import { FEATURE_LINKS } from '@/lib/navigation'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * The Lab frame: the container and the preview states. There is no Lab bar (FV-29) and no
+ * The Lab frame: the container, the preview states and what was just deleted or brought back. There is no Lab bar (FV-29) and no
  * Lab-wide row of places (FV-32, round-3 HomeMap "1.3"): each page opens with the "Model Lab"
  * eyebrow or its breadcrumb (`LabPath`), then its title, and links to other places sit where
  * the boards put them (the home's Runs, Models and New thesis; Feature Lab from the composer;
@@ -29,7 +30,7 @@ export default async function LabLayout({ children }: { children: React.ReactNod
   return (
     <div className="container-lg section-gap pt-4 md:pt-10">
       <HeaderPlace place={FEATURE_LINKS.lab} />
-      <div className="space-y-6">{children}</div>
+      <RemovalNotice>{children}</RemovalNotice>
       {fixtureState ? <PreviewStates state={fixtureState} /> : null}
     </div>
   )

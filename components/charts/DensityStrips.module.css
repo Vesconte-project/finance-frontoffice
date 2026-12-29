@@ -27,6 +27,10 @@
 }
 
 .rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: 1rem;
+  row-gap: 0.625rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -34,9 +38,9 @@
 
 .row {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) 7.5rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: end;
-  column-gap: 1rem;
 }
 
 .name,
@@ -49,6 +53,7 @@
 .name {
   color: var(--text);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .share {
@@ -56,9 +61,11 @@
 }
 
 .share strong {
+  display: block;
   color: var(--text);
   font-family: var(--font-mono), monospace;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .strip {
@@ -86,42 +93,40 @@
   background: var(--text);
 }
 
-.axis {
-  position: relative;
-  height: 1.375rem;
+.ends {
+  display: flex;
+  grid-area: 2 / 2;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.25rem;
   color: var(--text-small);
   font-family: var(--font-mono), monospace;
   font-size: 0.6875rem;
 }
 
-.axis > span {
-  position: absolute;
-  top: 0.375rem;
-  translate: -50% 0;
-}
-
 /* Narrow: the name and the share stand over their strip, which takes the width. */
 @container density-strips (width < 30rem) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 0;
+  .rows {
+    grid-template-columns: max-content minmax(0, 1fr);
   }
 
-  .row + .row {
-    padding-top: 0.625rem;
-  }
-
-  .row:last-child {
-    padding-top: 0;
-  }
-
-  .strip,
-  .axis {
+  .strip {
     grid-area: 2 / 1 / auto / span 2;
+  }
+
+  .ends {
+    grid-area: 3 / 1 / auto / span 2;
   }
 
   .strip {
     height: 48px;
+  }
+}
+
+/* Wide enough for the longest of them on one line: below this all take two, so that the rows stay alike. */
+@container density-strips (22rem <= width < 30rem) {
+  .share strong {
+    display: inline;
   }
 }
 

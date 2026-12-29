@@ -180,6 +180,43 @@ test('a dollar listing can show its price in euros', async ({ page }) => {
   await expect(page.locator('[data-ticker-price-converted="EUR"]')).toContainText('≈ €', { timeout: 15_000 })
 })
 
+test('a listing quoted in pence reads in pounds, beside the price as quoted; its accounts keep their own currency', async ({ page }) => {
+  await page.goto('/stocks/QAP')
+  await expect(page.locator('[data-ticker-price]')).toHaveText('£75.00')
+  await expect(page.locator('[data-ticker-price-quoted]')).toHaveText(', quoted as 7,500p')
+  await expect(page.locator('[data-ticker-quote]')).toContainText('+£1.20')
+  await expect(control(page)).toHaveAccessibleName('Listings and currency: GBP listing')
+  await expect(page.locator('main')).toContainText('£5B')
+  await expect(page.locator('[data-fundamental-card="net-cash"]')).toContainText('$2B')
+  await capture(page, 'qap-1440-overview')
+  await page.locator('[data-expand-chart]').click()
+  await expect(page.getByRole('dialog')).toContainText(/Price chart · \w+ · GBP/)
+  await expect(page.getByRole('dialog').locator('[data-expanded-chart-legend]')).toContainText('£75.00')
+  await expect(page.locator('body')).not.toContainText('GBp')
+
+  await page.goto('/stocks/QAP/ownership')
+  await expect(page.locator('main')).toContainText(/→\s*to\s*£75\.00/)
+  // No other listing has a second price.
+  await page.goto('/stocks/QAS')
+  await expect(page.locator('[data-ticker-price]')).toHaveText('$341.07')
+  await expect(page.locator('[data-ticker-price-quoted]')).toHaveCount(0)
+})
+
+for (const width of [320, 390, 768, 1366, 1920]) {
+  test(`the price as quoted fits the header at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/stocks/QAP')
+    const [price, quoted] = await Promise.all(['[data-ticker-price]', '[data-ticker-price-quoted]'].map((part) => page.locator(part).boundingBox()))
+    expect(price && quoted).toBeTruthy()
+    expect(quoted!.x + quoted!.width).toBeLessThanOrEqual(width)
+    // Beside the price, on its line.
+    expect(quoted!.x).toBeGreaterThanOrEqual(price!.x + price!.width)
+    expect(quoted!.y).toBeLessThan(price!.y + price!.height)
+    await noHorizontalOverflow(page)
+    await capture(page, `qap-${width}-header`)
+  })
+}
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true })
 

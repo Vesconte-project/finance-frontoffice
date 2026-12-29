@@ -1,17 +1,48 @@
 import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
-import { createPlatformClient, PlatformError } from '@/lib/platform-client'
+import { isLockedDetail } from '@/lib/account/closing'
+import { modelLabMode } from '@/lib/model-lab/mode'
+import { createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '@/lib/platform-client'
 import { backendOriginHeaders } from '@/lib/backend-origin'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+/** Why the backend refuses to delete the account or something of the Lab, and to bring it back (finance-backend `app/removals`), by status. */
+const REMOVAL_REASONS: Readonly<Record<number, readonly unknown[]>> = {
+  403: ['read_only_role'],
+  409: ['team_member', 'organization', 'billing_record', 'run_active', 'thesis_run_active', 'run_model_proposed', 'thesis_model_proposed', 'erasing', 'parent_deleted'],
+}
+
+/**
+ * The refusals a page acts on, passed on as the backend wrote them; null for every other, which
+ * stays one plain sentence. Clerk's window opens for its own body only, at the top level.
+ */
+function passedOn(error: PlatformError, resource: string): object | null {
+  if (isAccountClosing(error)) return { detail: error.detail }
+  if (resource !== 'removals') return null
+  const { status, detail } = error
+  if (status === 403 && isReverificationHint(detail)) return detail
+  if (status === 403 && isLockedDetail(detail)) return { detail }
+  const reason = (detail as { reason?: unknown } | null)?.reason
+  return REMOVAL_REASONS[status]?.includes(reason) ? { detail: { reason } } : null
+}
+
+/**
+ * A page on another host of our domain can send a request with the reader's cookies. Only the site's
+ * own pages may change something; a browser too old to say where a request comes from is let through.
+ */
+const fromElsewhere = ({ method, headers }: NextRequest) => method !== 'GET' && !['same-origin', null].includes(headers.get('sec-fetch-site'))
+
 async function proxy(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
   const session = await auth()
-  if (!session.userId) return NextResponse.json({ error: 'Authentication required' }, { status: 401,
+  const { parts } = await context.params
+  // On made-up data the Lab has no session and no backend: its own world answers for what it holds.
+  const onFixtures = parts[0] === 'removals' && modelLabMode() === 'fixtures'
+  if (!session.userId && !onFixtures) return NextResponse.json({ error: 'Authentication required' }, { status: 401,
     headers: { 'Cache-Control': 'private, no-store' } })
   try {
-    const { parts } = await context.params
+    if (fromElsewhere(request)) throw new PlatformError(403)
     // The Model Lab has its own route, which follows its feature; this one is not a way around it.
     if (parts[0] === 'model-lab') throw new PlatformError(404)
     // The shared native client admits only the closed native contract below.
@@ -32,7 +63,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
       }
       if (size) body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     }
-    const client = createPlatformClient({ baseUrl: process.env.BACKEND_BASE_URL || '',
+    const madeUp = onFixtures ? await (await import('@/lib/model-lab/server')).answerFixtureRemoval(parts.slice(1), body) : null
+    const client = createPlatformClient(madeUp ? { baseUrl: 'http://localhost', getToken: async () => 'fixtures', fetcher: async () => madeUp } : {
+      baseUrl: process.env.BACKEND_BASE_URL || '',
       getToken: options => session.getToken(options?.skipCache ? { expiresInSeconds: 60 } : undefined),
       originHeaders: backendOriginHeaders })
     const upstream = await client(path, { method: request.method as 'GET' | 'POST' | 'PATCH' | 'DELETE', body,
@@ -42,7 +75,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
       'Cache-Control': 'private, no-store' } })
   } catch (error) {
     const status = error instanceof PlatformError ? error.status : error instanceof SyntaxError ? 422 : 502
-    return NextResponse.json({ error: 'Platform request refused or unavailable' }, { status,
+    const body = error instanceof PlatformError ? passedOn(error, parts[0]) : null
+    return NextResponse.json(body ?? { error: 'Platform request refused or unavailable' }, { status,
       headers: { 'Cache-Control': 'private, no-store', ...(error instanceof PlatformError && error.retryAfter
         ? { 'Retry-After': String(error.retryAfter) } : {}) } })
   }

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { OutcomeBar } from '@/components/model-lab/results/OutcomeBlocks'
 import Sparkline from '@/components/model-lab/Sparkline'
 import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
 import { buttonClass } from '@/components/ui/Button'
@@ -10,6 +11,7 @@ import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
 import { stocksLabel } from '@/lib/model-lab/lab-home'
 import { pointsText, type ModelRowView } from '@/lib/model-lab/models-view'
+import { OUTCOMES } from '@/lib/model-lab/outcomes'
 import { horizonWords, type JoinGroup } from '@/lib/model-lab/panel-join'
 import { ratingName, type RatingsRead } from '@/lib/model-lab/ratings'
 import { percent } from '@/lib/model-lab/runs-view'
@@ -215,17 +217,11 @@ export function CallMark({ call }: { call: DailyCall }) {
 
 /** A gain-before-loss model's test trades: which barrier each met first. */
 function WinsLosses({ outcomes }: { outcomes: BarrierOutcomes }) {
-  const parts = [
-    { key: 'gain', label: 'gain first', value: outcomes.gainFirst, fill: 'var(--up)' },
-    { key: 'neither', label: 'neither', value: outcomes.neither, fill: 'var(--text-small)' },
-    { key: 'loss', label: 'loss first', value: outcomes.lossFirst, fill: 'var(--down)' },
-  ]
+  const parts = OUTCOMES.map((o) => ({ key: o.key, label: o.name.toLowerCase(), value: outcomes[o.key] }))
   return (
     <div className="max-w-[300px] space-y-1.5" {...boardElement('models.outcomes')} data-outcomes="">
       <p className="text-caption text-content-secondary">Wins and losses</p>
-      <span className="flex h-[8px] gap-[2px]" role="img" aria-label={parts.map((p) => `${p.value}% ${p.label}`).join(', ')}>
-        {parts.map((p) => <span key={p.key} className="h-full rounded-[2px]" style={{ width: `${p.value}%`, background: p.fill }} />)}
-      </span>
+      <OutcomeBar shares={outcomes} label={parts.map((p) => `${p.value}% ${p.label}`).join(', ')} />
       <p className="flex flex-wrap gap-x-3 font-mono text-[12px] tabular-nums text-content-muted">
         {parts.map((p) => <span key={p.key}>{p.value}% {p.label}</span>)}
       </p>

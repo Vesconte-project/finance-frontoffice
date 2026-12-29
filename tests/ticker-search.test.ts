@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { RECENT_TICKERS_SAVED_KEY, RECENT_TICKERS_STORAGE_KEY, readRecentTickers, writeRecentTickers } from '../lib/recent-tickers'
 import {
   filterTickerIndexItems,
   isAllCapitals,
@@ -14,10 +15,10 @@ import { tickerMark } from '../lib/ticker-mark'
 
 const payload = {
   items: [
-    { symbol: 'GME', name: 'GameStop Corp.', exchange: null, hasSignals: false },
-    { symbol: 'ABNB', name: 'Airbnb, Inc.', exchange: 'NASDAQ', hasSignals: false },
-    { symbol: 'AF.PA', name: 'Air France-KLM SA', exchange: 'PAR', hasSignals: false },
-    { symbol: 'BCP.LS', name: 'Banco Comercial Portugues, S.A.', exchange: 'Euronext Lisbon', hasSignals: false },
+    { id: 'GME', kind: 'company', name: 'GameStop Corp.', exchange: null, hasSignals: false },
+    { id: 'ABNB', kind: 'company', name: 'Airbnb, Inc.', exchange: 'NASDAQ', hasSignals: false },
+    { id: 'AF.PA', kind: 'company', name: 'Air France-KLM SA', exchange: 'PAR', hasSignals: false },
+    { id: 'BCP.LS', kind: 'company', name: 'Banco Comercial Portugues, S.A.', exchange: 'Euronext Lisbon', hasSignals: false },
   ],
 }
 
@@ -27,7 +28,7 @@ function symbolsFor(query: string): string[] {
   return filterTickerIndexItems(listingsOnly(index.items), query, 8).map((item) => item.symbol)
 }
 
-test('ticker index payload uses items with symbol fields', () => {
+test('the id of a listing is its symbol', () => {
   const index = normalizeTickerIndexPayload(payload, null)
 
   assert.ok(index)
@@ -60,7 +61,7 @@ test('autocomplete matches exchanges from the local index', () => {
 const entityPayload = {
   items: [
     {
-      symbol: 'SAP',
+      id: 'SAP', kind: 'company',
       name: 'SAP SE',
       exchange: 'NYSE',
       hasSignals: true,
@@ -70,7 +71,7 @@ const entityPayload = {
       sibling_symbols: ['SAP', 'SAP.DE'],
     },
     {
-      symbol: 'NOVO-B.CO',
+      id: 'NOVO-B.CO', kind: 'company',
       name: 'Novo Nordisk A/S',
       exchange: 'CPH',
       hasSignals: false,
@@ -79,7 +80,7 @@ const entityPayload = {
       sibling_symbols: ['NVO', 'NOVO-B.CO'],
     },
     {
-      symbol: 'GOOG',
+      id: 'GOOG', kind: 'company',
       name: 'Alphabet Inc.',
       exchange: 'NASDAQ',
       hasSignals: true,
@@ -87,8 +88,8 @@ const entityPayload = {
       legal_name: 'Alphabet Inc.',
       sibling_symbols: ['GOOG', 'GOOGL'],
     },
-    { symbol: '005930.KS', name: 'Samsung Electronics Co., Ltd.', exchange: 'KRX', hasSignals: false },
-    { symbol: 'NOK', name: 'Nokia Oyj', exchange: 'NYSE', hasSignals: false },
+    { id: '005930.KS', kind: 'company', name: 'Samsung Electronics Co., Ltd.', exchange: 'KRX', hasSignals: false },
+    { id: 'NOK', kind: 'company', name: 'Nokia Oyj', exchange: 'NYSE', hasSignals: false },
   ],
 }
 
@@ -176,7 +177,7 @@ test('duplicate rows sharing an entity collapse into one selectable row', () => 
     {
       items: [
         {
-          symbol: 'SAP',
+          id: 'SAP', kind: 'company',
           name: 'SAP SE-Sponsored ADR',
           exchange: 'NYSE',
           hasSignals: false,
@@ -185,7 +186,7 @@ test('duplicate rows sharing an entity collapse into one selectable row', () => 
           sibling_symbols: ['SAP', 'SAP.DE'],
         },
         {
-          symbol: 'SAP.DE',
+          id: 'SAP.DE', kind: 'company',
           name: 'SAP SE',
           exchange: 'XETRA',
           hasSignals: true,
@@ -215,8 +216,8 @@ test('duplicate entity rows without sibling lists still collapse and merge listi
   const index = normalizeTickerIndexPayload(
     {
       items: [
-        { symbol: 'GOOG', name: 'Alphabet Inc.', exchange: 'NASDAQ', hasSignals: true, entity_id: 'ent-alphabet' },
-        { symbol: 'GOOGL', name: 'Alphabet Inc. Class A', exchange: 'NASDAQ', hasSignals: false, entity_id: 'ent-alphabet' },
+        { id: 'GOOG', kind: 'company', name: 'Alphabet Inc.', exchange: 'NASDAQ', hasSignals: true, entity_id: 'ent-alphabet' },
+        { id: 'GOOGL', kind: 'company', name: 'Alphabet Inc. Class A', exchange: 'NASDAQ', hasSignals: false, entity_id: 'ent-alphabet' },
       ],
     },
     null
@@ -233,14 +234,14 @@ test('plain rows already listed as a sibling of a resolved row are dropped', () 
     {
       items: [
         {
-          symbol: 'NOVO-B.CO',
+          id: 'NOVO-B.CO', kind: 'company',
           name: 'Novo Nordisk A/S',
           exchange: 'CPH',
           hasSignals: false,
           entity_id: 'ent-novo',
           sibling_symbols: ['NVO', 'NOVO-B.CO'],
         },
-        { symbol: 'NVO', name: 'Novo Nordisk A/S ADR', exchange: 'NYSE', hasSignals: false },
+        { id: 'NVO', kind: 'company', name: 'Novo Nordisk A/S ADR', exchange: 'NYSE', hasSignals: false },
       ],
     },
     null
@@ -254,8 +255,8 @@ test('rows without entity fields never collapse (flag off keeps old behavior)', 
   const index = normalizeTickerIndexPayload(
     {
       items: [
-        { symbol: 'SAP', name: 'SAP SE-Sponsored ADR', exchange: 'NYSE', hasSignals: false },
-        { symbol: 'SAP.DE', name: 'SAP SE', exchange: 'XETRA', hasSignals: false },
+        { id: 'SAP', kind: 'company', name: 'SAP SE-Sponsored ADR', exchange: 'NYSE', hasSignals: false },
+        { id: 'SAP.DE', kind: 'company', name: 'SAP SE', exchange: 'XETRA', hasSignals: false },
       ],
     },
     null
@@ -269,8 +270,8 @@ test('distinct entities never merge', () => {
   const index = normalizeTickerIndexPayload(
     {
       items: [
-        { symbol: 'ASML', name: 'ASML Holding N.V.', exchange: 'NASDAQ', hasSignals: true, entity_id: 'ent-asml', sibling_symbols: ['ASML', 'ASML.AS'] },
-        { symbol: '0005.HK', name: 'HSBC Holdings plc', exchange: 'HKEX', hasSignals: false, entity_id: 'ent-hsbc', sibling_symbols: ['0005.HK', 'HSBA.L'] },
+        { id: 'ASML', kind: 'company', name: 'ASML Holding N.V.', exchange: 'NASDAQ', hasSignals: true, entity_id: 'ent-asml', sibling_symbols: ['ASML', 'ASML.AS'] },
+        { id: '0005.HK', kind: 'company', name: 'HSBC Holdings plc', exchange: 'HKEX', hasSignals: false, entity_id: 'ent-hsbc', sibling_symbols: ['0005.HK', 'HSBA.L'] },
       ],
     },
     null
@@ -285,7 +286,7 @@ test('malformed sibling entries are dropped during normalization', () => {
     {
       items: [
         {
-          symbol: 'HUT',
+          id: 'HUT', kind: 'company',
           name: 'Hut 8 Corp.',
           exchange: 'NASDAQ',
           hasSignals: false,
@@ -332,12 +333,12 @@ test('the index keeps only logos served from our own origin', () => {
   const index = normalizeTickerIndexPayload(
     {
       items: [
-        { symbol: 'QAA', name: 'Qa A', logo: '/logos/qa-a.svg' },
-        { symbol: 'QAB', name: 'Qa B', logo: 'https://img.logo.dev/ticker/QAB' },
-        { symbol: 'QAC', name: 'Qa C', logo: '//cdn.example.com/logos/qa-c.png' },
-        { symbol: 'QAD', name: 'Qa D', logo: '/logos/../secret.png' },
-        { symbol: 'QAE', name: 'Qa E', logo: '/logos/qa-e.png?u=1' },
-        { symbol: 'QAF', name: 'Qa F', display_name: 'Qa F Holdings' },
+        { id: 'QAA', kind: 'company', name: 'Qa A', logo: '/logos/qa-a.svg' },
+        { id: 'QAB', kind: 'company', name: 'Qa B', logo: 'https://img.logo.dev/ticker/QAB' },
+        { id: 'QAC', kind: 'company', name: 'Qa C', logo: '//cdn.example.com/logos/qa-c.png' },
+        { id: 'QAD', kind: 'company', name: 'Qa D', logo: '/logos/../secret.png' },
+        { id: 'QAE', kind: 'company', name: 'Qa E', logo: '/logos/qa-e.png?u=1' },
+        { id: 'QAF', kind: 'company', name: 'Qa F', display_name: 'Qa F Holdings' },
       ],
     },
     null,
@@ -349,4 +350,25 @@ test('the index keeps only logos served from our own origin', () => {
   assert.equal(readOwnLogoPath(42), null)
   assert.equal(bySymbol.QAF.displayName, 'Qa F Holdings')
   assert.equal(tickerIndexItemToSearchResult(bySymbol.QAA).logo, '/logos/qa-a.svg')
+})
+
+test('the recent searches are forgotten after 90 days, and at once when they have no date', () => {
+  const kept = new Map<string, string>()
+  const localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value) }, removeItem: (key: string) => { kept.delete(key) } }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage } })
+  try {
+    writeRecentTickers(['AMD', 'country:japan'])
+    assert.deepEqual(readRecentTickers(), ['AMD', 'country:japan'])
+    kept.set(RECENT_TICKERS_SAVED_KEY, String(Date.now() - 91 * 86_400_000))
+    assert.deepEqual(readRecentTickers(), [])
+    assert.equal(kept.size, 0)
+    // A list from a version of the site that wrote no date.
+    kept.set(RECENT_TICKERS_STORAGE_KEY, '["AMD"]')
+    assert.deepEqual(readRecentTickers(), [])
+    assert.equal(kept.size, 0)
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'window', before)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
 })

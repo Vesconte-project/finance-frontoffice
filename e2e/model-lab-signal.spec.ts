@@ -170,6 +170,7 @@ test('an admin reads the same: every step with its rows, how it was measured, an
   await expect(data.locator('[data-signal-data-rows] > span')).toHaveText(['5 days: 66 windows from 996 rows', '20 days: 15 windows from 951 rows', '60 days: 4 windows from 308 rows'])
   const receipt = page.locator('[data-run-block="receipt"]')
   await expect(receipt.getByText('Model engine')).toHaveCount(1)
+  await expect(receipt.getByText('Run engine')).toHaveCount(1)
   await expect(receipt.getByText('Rules engine')).toHaveCount(0)
   await expect(receipt.getByText('Backtest engine')).toHaveCount(0)
 })

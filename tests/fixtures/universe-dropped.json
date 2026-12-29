@@ -1,0 +1,31 @@
+{
+  "properties": {
+    "reason": {
+      "description": "Why the stock is not in the list. Closed.",
+      "enum": [
+        "not_in_dataset",
+        "over_cap",
+        "over_cap_by_total_assets",
+        "market_cap_unknown",
+        "total_assets_unknown",
+        "not_a_company",
+        "unclassified",
+        "other_market",
+        "market_unknown",
+        "thin_history"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "ticker": {
+      "title": "Ticker",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ticker",
+    "reason"
+  ],
+  "title": "Dropped",
+  "type": "object"
+}

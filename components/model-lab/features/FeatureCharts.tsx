@@ -16,21 +16,6 @@ const GRID = 'var(--line-soft)'
 
 export const signed = (v: number, digits = 3): string => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`
 
-/** The link to target as a signed bar around zero, then its value: the board's catalogue cell. */
-export function LinkBar({ value, max = 0.05, color, subject }: { value: number; max?: number; color: string; subject: string }) {
-  const half = 36
-  const len = Math.min(1, Math.abs(value) / max) * half
-  return (
-    <span className="inline-flex items-center gap-2" data-link-bar="">
-      <svg width={half * 2} height={10} viewBox={`0 0 ${half * 2} 10`} role="img" aria-label={`${subject}: link ${signed(value)}`}>
-        <line x1={half} x2={half} y1={0} y2={10} stroke={QUIET} strokeWidth={1} />
-        <rect x={value < 0 ? half - len : half} y={3} width={Math.max(1, len)} height={4} rx={2} fill={color} />
-      </svg>
-      <span className="w-14 text-right font-mono text-sm tabular-nums text-content-primary">{signed(value)}</span>
-    </span>
-  )
-}
-
 /**
  * The staircase: how often stock-days beat the benchmark in each tenth of the feature, lowest
  * tenth first, against the rate over all test days (dashed, named).

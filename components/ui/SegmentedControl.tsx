@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { offersChoice } from '@/lib/choice'
+import { offersChoice, stepChoice } from '@/lib/choice'
 import { cn } from '@/lib/utils'
 import styles from './SegmentedControl.module.css'
 
@@ -12,7 +12,8 @@ type SegmentedControlProps<T extends string> = {
    * unavailable, its `title` saying why; it can be neither chosen nor landed on.
    */
   optionDetails?: Readonly<Partial<Record<T, { label: string; title?: string; disabled?: boolean }>>>
-  value: T
+  /** Null while the reader has selected nothing: no bubble, and a key only moves the focus. */
+  value: T | null
   onChange: (value: T) => void
   ariaLabel?: string
   className?: string
@@ -68,8 +69,9 @@ function sameLayout(a: Layout | null, b: Layout): boolean {
  * The bubble marks the selected option. It can be dragged: while the pointer
  * moves it lifts, stretches with its speed and magnifies the labels beneath it;
  * on release it settles on the nearest option and only then commits that
- * choice. Taps, clicks and the arrow keys select directly. Reduced motion
- * places it immediately and disables lift and stretch.
+ * choice. Taps, clicks and the arrow keys select directly; while nothing is
+ * selected yet the arrow keys only move the focus. Reduced motion places the
+ * bubble immediately and disables lift and stretch.
  */
 export default function SegmentedControl<T extends string>({
   options,
@@ -96,7 +98,7 @@ export default function SegmentedControl<T extends string>({
   const [layout, setLayout] = useState<Layout | null>(null)
   const [dragging, setDragging] = useState(false)
 
-  const activeIndex = options.indexOf(value)
+  const activeIndex = value === null ? -1 : options.indexOf(value)
 
   const render = useCallback(() => {
     const drop = dropRef.current
@@ -358,26 +360,17 @@ export default function SegmentedControl<T extends string>({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (options.length === 0) return
-    const current = Math.max(0, activeIndex)
-    // Steps over disabled options; with none enabled in that direction it stays put.
-    const step = (from: number, by: number): number => {
-      for (let i = 1; i <= options.length; i += 1) {
-        const index = (from + by * i + options.length * i) % options.length
-        if (!isDisabled(index)) return index
-      }
-      return current
-    }
-    let next: number | null = null
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = step(current, 1)
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = step(current, -1)
-    else if (event.key === 'Home') next = step(-1, 1)
-    else if (event.key === 'End') next = step(options.length, -1)
-    if (next === null) return
+    const next = stepChoice(event.key, {
+      count: options.length,
+      selected: activeIndex,
+      focused: buttonRefs.current.findIndex((button) => button === document.activeElement),
+      isDisabled,
+    })
+    if (!next) return
     event.preventDefault()
-    const button = buttonRefs.current[next]
+    const button = buttonRefs.current[next.index]
     button?.focus()
-    if (next !== activeIndex) button?.click()
+    if (next.select) button?.click()
   }
 
   // One option is not a choice: the control does not render (design-system.md, "Navigation").

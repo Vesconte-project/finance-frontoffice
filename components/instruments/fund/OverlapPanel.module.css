@@ -29,6 +29,12 @@
   font-weight: 500;
 }
 
+.issuer {
+  margin: -0.5rem 0 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
 .title {
   margin: 0;
   color: var(--text);

@@ -13,11 +13,14 @@ import styles from './InstrumentPage.module.css'
 export default function InstrumentPage({
   lead,
   rail,
+  foot,
   children,
 }: {
   /** The tab's main chart, in an `InstrumentPanel`. */
   lead: ReactNode
   rail?: ReactNode
+  /** The last line of the tab, after the rail on a phone too: who published the figures. */
+  foot?: ReactNode
   children?: ReactNode
 }) {
   return (
@@ -26,6 +29,7 @@ export default function InstrumentPage({
         <div className={styles.lead}>{lead}</div>
         {children ? <div className={`${fundamentals.chapters} ${styles.chapters}`}>{children}</div> : null}
         {rail ? <div className={styles.rail}>{rail}</div> : null}
+        {foot ? <div className={styles.foot}>{foot}</div> : null}
       </div>
     </div>
   )

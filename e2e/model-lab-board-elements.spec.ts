@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type BoardViewport, type FoundElement } from '../lib/model-lab/board-elements'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The board-element guard on the production build (FV-36): every element of a page's round-3
@@ -175,6 +176,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
     for (const step of COMPOSER_STEPS) {
       await page.goto(`/lab/new?step=${step}`)
+      await streamed(page)
       await expect(page.locator(`[data-composer-step="${step}"]`)).toBeVisible()
       // A phone folds a step's board blocks behind "Show N more" (FV-35 length): open them, then every element must be there.
       const more = page.locator('[data-board-more][aria-expanded="false"]')
@@ -207,6 +209,7 @@ test('New thesis Features at 1440 px draws the full catalogue when it is served 
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('catalogue=on'), url: origin }])
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/lab/new?step=features')
+  await streamed(page)
   await expect(page.locator('[data-composer-step="features"]')).toBeVisible()
   const audit = await expectComposerBoard(page, 'features', 'desktop')
   expect(audit.states['composer-features.catalogue']).toBe('content')
@@ -221,8 +224,8 @@ async function featurePreview(page: Page, state: string) {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
 }
 
-// Production today: the evidence route is not built (404), so neither the map nor the evidence is served. Stage A: the
-// label-free map alone. The full design: the internal plan with both BE-40 flags on, the map and the raw-return evidence.
+// Production today: the evidence route is closed, so neither the map nor the evidence is served. Stage A: the
+// label-free map alone. The full design: the internal plan with the catalogue, the map and the raw-return evidence.
 const FEATURE_STATES = { production: 'plan=internal;featureStats=none', map: 'plan=internal;catalogue=on;featureStats=map', served: 'plan=internal;catalogue=on' } as const
 
 for (const [name, state] of Object.entries(FEATURE_STATES)) {

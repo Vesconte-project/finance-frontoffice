@@ -5,6 +5,7 @@ export type HeaderMenuGlyphName =
   | 'short-term'
   | 'week'
   | 'calendar'
+  | 'companies'
   | 'watchlist'
   | 'research'
   | 'alerts'
@@ -17,6 +18,8 @@ export type HeaderMenuTileData = {
   description: string
   /** Its static mark (HeaderMenuGlyph). */
   glyph: HeaderMenuGlyphName
+  /** Of a destination behind a feature: in Today for every reader. Unset, it is in the account menu of a reader who has one. */
+  menu?: 'today'
 }
 
 export type HeaderMenuData = {
@@ -62,12 +65,14 @@ export const HEADER_MENUS: HeaderMenuData[] = [
 ]
 
 /**
- * The site's menus for a reader with no session. Today is the only one a visitor has, so
- * `featureLinks`, the destinations behind a feature that is released, come last in it.
+ * The site's menus, apart from the account's. `featureLinks`, the destinations behind a feature
+ * that this reader can reach, come last in Today: all of them for a visitor, who has no other
+ * menu, and for an account those that need none (`menu`).
  */
-export function visitorMenus(featureLinks: readonly HeaderMenuTileData[]): HeaderMenuData[] {
-  if (featureLinks.length === 0) return HEADER_MENUS
-  return HEADER_MENUS.map((menu) => (menu.key === 'today' ? { ...menu, tiles: [...menu.tiles, ...featureLinks] } : menu))
+export function siteMenus(featureLinks: readonly HeaderMenuTileData[], signedIn: boolean): HeaderMenuData[] {
+  const links = signedIn ? featureLinks.filter((link) => link.menu === 'today') : featureLinks
+  if (links.length === 0) return HEADER_MENUS
+  return HEADER_MENUS.map((menu) => (menu.key === 'today' ? { ...menu, tiles: [...menu.tiles, ...links] } : menu))
 }
 
 /** A header destination with one place behind it: a link, not a menu. */
@@ -87,6 +92,11 @@ export const ACCOUNT_MENU_TILES: HeaderMenuTileData[] = [
   { label: 'Research', href: '/dashboard/research', description: 'Saved AI research', glyph: 'research' },
 ]
 
+/** The account's destinations: its own, then those behind a feature that is open to it and that Today does not have. */
+export function accountTiles(featureLinks: readonly HeaderMenuTileData[]): HeaderMenuTileData[] {
+  return [...ACCOUNT_MENU_TILES, ...featureLinks.filter((link) => link.menu !== 'today')]
+}
+
 /**
  * The account menu. `identity` is the viewer's email or username, when Clerk has
  * one. Signing out lives on the account page, not here: a press meant for a
@@ -101,7 +111,7 @@ export function accountMenu(identity?: string, avatar?: HeaderAvatar, featureLin
     hrefLabel: 'Manage account',
     identity: identity?.trim() || undefined,
     avatar,
-    tiles: [...ACCOUNT_MENU_TILES, ...featureLinks],
+    tiles: accountTiles(featureLinks),
     kind: 'account',
   }
 }

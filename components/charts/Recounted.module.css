@@ -1,0 +1,34 @@
+.mark {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.notes {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  list-style: none;
+}
+
+.notes li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.key {
+  flex: none;
+  align-self: center;
+  height: 12px;
+  border-left: 1.5px dashed var(--text-small);
+}
+
+@media (forced-colors: active) {
+  .mark {
+    stroke: CanvasText;
+  }
+}

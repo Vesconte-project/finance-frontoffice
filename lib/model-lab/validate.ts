@@ -1,6 +1,5 @@
-import { ModelLabError, type PanelDraft, type Rigor, type WatchSettings } from './contract'
+import { ModelLabError, type Rigor } from './contract'
 import { FAMILIES, PARAMS, defaultValues, type ParamValues } from './params'
-import type { PanelPatch } from './source'
 import { isHyperBlock, type HyperBlock } from './settings'
 import { searchBlockOf, type SearchDraft } from './search'
 import {
@@ -50,11 +49,6 @@ function numbers(value: unknown, spec: TrackSpec): number[] {
 
 function bool(value: unknown): boolean {
   if (typeof value !== 'boolean') bad()
-  return value
-}
-
-function bounded(value: unknown, min: number, max: number): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) bad()
   return value
 }
 
@@ -175,69 +169,6 @@ export function parseDraft(body: unknown): SearchDraft {
     ...(searched !== undefined ? { search: searched } : {}),
     ...(symbol !== undefined ? { benchmarkSymbol: symbol as string } : {}),
   }
-}
-
-export function parseNote(body: unknown): string {
-  if (!isObject(body) || typeof body.text !== 'string') bad()
-  const text = body.text.trim()
-  if (!text || text.length > 4000) bad()
-  return text
-}
-
-export function parseWatch(body: unknown): WatchSettings {
-  if (!isObject(body)) bad()
-  const retest = body.retest
-  if (retest !== 'weekly' && retest !== 'monthly' && retest !== 'quarterly' && retest !== 'off') bad()
-  return { retest, alertOnWeaker: bool(body.alertOnWeaker), alertOnBetter: bool(body.alertOnBetter), email: bool(body.email), inApp: bool(body.inApp) }
-}
-
-function runIds(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 6 || value.some((v) => typeof v !== 'string' || !UUID.test(v))) bad()
-  return value as string[]
-}
-
-function rule(value: unknown): 'agree' | 'spec' | 'blend' {
-  if (value !== 'agree' && value !== 'spec' && value !== 'blend') bad()
-  return value
-}
-
-export function parsePanelDraft(body: unknown): PanelDraft {
-  if (!isObject(body) || typeof body.name !== 'string' || body.name.length > 80) bad()
-  return { name: body.name, memberRunIds: runIds(body.memberRunIds), rule: rule(body.rule), agreementNeeded: bounded(body.agreementNeeded, 1, 6), assets: assetsOf(body.assets ?? []) }
-}
-
-export function parsePanelPatch(body: unknown): PanelPatch {
-  if (!isObject(body)) bad()
-  const patch: Record<string, unknown> = {}
-  if (body.name !== undefined) {
-    if (typeof body.name !== 'string' || body.name.trim().length < 1 || body.name.length > 80) bad()
-    patch.name = body.name
-  }
-  if (body.memberRunIds !== undefined) patch.memberRunIds = runIds(body.memberRunIds)
-  if (body.rule !== undefined) patch.rule = rule(body.rule)
-  if (body.agreementNeeded !== undefined) patch.agreementNeeded = bounded(body.agreementNeeded, 1, 6)
-  if (body.below !== undefined) {
-    if (body.below !== 'flat' && body.below !== 'half') bad()
-    patch.below = body.below
-  }
-  if (body.holdDays !== undefined) patch.holdDays = bounded(body.holdDays, 1, 20)
-  if (body.quietDays !== undefined) patch.quietDays = bounded(body.quietDays, 0, 30)
-  if (body.weeklyCap !== undefined) patch.weeklyCap = bounded(body.weeklyCap, 1, 20)
-  if (body.alerts !== undefined) {
-    if (!isObject(body.alerts)) bad()
-    const keys = ['reached', 'flip', 'collapse', 'spec', 'blind']
-    const alerts: Record<string, boolean> = {}
-    for (const [k, v] of Object.entries(body.alerts)) {
-      if (!keys.includes(k)) bad()
-      alerts[k] = bool(v)
-    }
-    patch.alerts = alerts
-  }
-  if (body.channels !== undefined) {
-    if (!Array.isArray(body.channels) || body.channels.some((c) => c !== 'email' && c !== 'push' && c !== 'app')) bad()
-    patch.channels = [...new Set(body.channels as string[])]
-  }
-  return patch as PanelPatch
 }
 
 export function parseAlertsRead(body: unknown): readonly string[] | 'all' {

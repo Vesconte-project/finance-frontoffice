@@ -12,7 +12,7 @@ import type { FixtureState } from '../lib/model-lab/fixtures/source'
 import * as resultsView from '../lib/model-lab/results-view'
 
 /*
- * `check_summary` (finance-backend, behind `CHECK_SUMMARY_ENABLED`, FV-41): the reader takes the
+ * `check_summary` (finance-backend, FV-41): the reader takes the
  * served block, camelized at the edge, and every way it can be missing; it never throws, and a
  * block that does not fit fails closed. The tally's numbers come from this block only.
  * tests/fixtures/check-summary-served.json is the backend's own output for one run on each plan.
@@ -51,7 +51,7 @@ test('Free: null with its plan reason reads as unavailable, and the tally is loc
   assert.equal(blockingGuards(r), null)
 })
 
-test('absent (flag off, older backend) and every null reason: Being built in place, never counted from rows', () => {
+test('absent (an older backend) and every null reason: Being built in place, never counted from rows', () => {
   assert.deepEqual(readCheckSummary(undefined, undefined, false), { kind: 'absent' })
   assert.deepEqual(readCheckSummary(undefined, undefined, true), { kind: 'absent' })
   assert.deepEqual(tallyOf({ kind: 'absent' }), { kind: 'being-built', reason: null })

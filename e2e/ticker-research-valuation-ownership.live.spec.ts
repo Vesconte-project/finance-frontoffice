@@ -18,11 +18,11 @@ test.describe('ticker valuation and ownership Phase 2 slice', () => {
   test.skip(!runLiveTickerQa, 'Set RUN_TICKER_LIVE_QA=1 to exercise finance-backend coverage states.')
   test.describe.configure({ mode: 'serial', timeout: 240_000 })
 
-  test('Valuation reads as four chapters, with the reported multiples drawn', async ({ page }, testInfo) => {
+  test('Valuation reads as three chapters, with the reported multiples drawn', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/AAPL/valuation')
     const chapters = await page.locator('[data-research-chapter]').evaluateAll((nodes) => nodes.map((node) => node.id))
-    expect(chapters).toEqual(['multiples', 'peers', 'price-assumes', 'analysts'])
+    expect(chapters).toEqual(['multiples', 'peers', 'price-assumes'])
     await expect(page.getByRole('heading', { name: 'All four', exact: true })).toBeVisible()
     await expect(page.locator('[data-multiple]')).toHaveCount(4)
     await expect(page.getByRole('link', { name: 'Valuation', exact: true })).toHaveAttribute('aria-current', 'page')

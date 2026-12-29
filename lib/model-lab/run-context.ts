@@ -1,12 +1,13 @@
-import type { BenchmarkBlock, BenchmarkLine, NamedEpisode, NamedEpisodes, RegimeBlock, RegimeSpell, RegimeSummary, SeedMetricSpread, SeedRun, SeedVariance } from './contract'
+import type { BenchmarkBlock, BenchmarkLine, NamedEpisode, NamedEpisodes, OutcomeBin, OutcomeKey, OutcomeRows, OutcomeTime, RegimeBlock, RegimeSpell, RegimeSummary, SeedMetricSpread, SeedRun, SeedVariance, TimeToOutcome, WinsLosses } from './contract'
 
 /*
- * Four blocks finance-backend serves on variant detail that the run report reads (FO-4):
+ * Six blocks finance-backend serves on variant detail that the run report reads (FO-4):
  * `regimes` (B2.8, the market label known each day), `namedEpisodes` (B4.4, fixed market
- * spans), `seedVariance` (B4.4, the run refitted with other seeds) and `benchmarks`
- * (R5 D2, every benchmark ETF drawn together). Their response models are `extra='forbid'`
- * in the backend (`app/model_lab_regimes.py`, `_episodes.py`, `_seed_variance.py`,
- * `_benchmarks.py`); keys arrive camelized.
+ * spans), `seedVariance` (B4.4, the run refitted with other seeds), `benchmarks`
+ * (R5 D2, every benchmark ETF drawn together), and `winsLosses` and `timeToOutcome`
+ * (ENG-1061, what came first in a "Gain before loss" run and after how long). Their response
+ * models are `extra='forbid'` in the backend (`app/model_lab_regimes.py`, `_episodes.py`,
+ * `_seed_variance.py`, `_benchmarks.py`, `_outcome.py`); keys arrive camelized.
  *
  * Strict but tolerant of absence, as the Phase 4 members (`results.ts`): a key that is
  * absent is an older backend and stays absent; null stays null with the backend's reason;
@@ -166,17 +167,64 @@ export function readBenchmarks(value: unknown): BenchmarkBlock {
   return { version: 1, declared: value.declared, basis: value.basis as BenchmarkBlock['basis'], countedAsTrials: false, series }
 }
 
-/* ---------- the four, on a variant detail ---------- */
+/* ---------- gain first, loss first or neither ---------- */
+
+const OUTCOMES: readonly OutcomeKey[] = ['gainFirst', 'lossFirst', 'neither']
+
+function perOutcome<T>(raw: Json, read: (value: unknown) => T): Record<OutcomeKey, T> {
+  return { gainFirst: read(raw.gainFirst), lossFirst: read(raw.lossFirst), neither: read(raw.neither) }
+}
+
+function readOutcomeRows(raw: unknown): OutcomeRows {
+  if (!isRecord(raw) || !isNumber(raw.share) || raw.share < 0 || raw.share > 1) no()
+  return { rows: count(raw.rows), share: raw.share }
+}
+
+export function readWinsLosses(value: unknown): WinsLosses {
+  if (!isRecord(value) || value.version !== 1) no()
+  const out: WinsLosses = { version: 1, rows: count(value.rows), rowsWithOutcome: count(value.rowsWithOutcome), rowsWithoutOutcome: count(value.rowsWithoutOutcome), ...perOutcome(value, readOutcomeRows) }
+  // Every row is in one of the four counts, and the block is served only with an answer in it.
+  need(out.rowsWithOutcome > 0 && out.rowsWithOutcome + out.rowsWithoutOutcome === out.rows)
+  need(OUTCOMES.reduce((sum, key) => sum + out[key].rows, 0) === out.rowsWithOutcome)
+  return out
+}
+
+function readOutcomeTime(raw: unknown): OutcomeTime {
+  if (!isRecord(raw)) no()
+  const out = { rows: count(raw.rows), medianSessions: numOrNull(raw.medianSessions) }
+  need((out.rows === 0) === (out.medianSessions === null))
+  return out
+}
+
+function readOutcomeBin(raw: unknown): OutcomeBin {
+  if (!isRecord(raw)) no()
+  const out = { fromSessions: count(raw.fromSessions), toSessions: countOrNull(raw.toSessions), ...perOutcome(raw, count) }
+  need(out.fromSessions >= 1 && (out.toSessions === null || out.toSessions >= out.fromSessions))
+  return out
+}
+
+export function readTimeToOutcome(value: unknown): TimeToOutcome {
+  if (!isRecord(value) || value.version !== 1) no()
+  const out: TimeToOutcome = { version: 1, horizonSessions: count(value.horizonSessions), calendars: list(value.calendars).map(text), bins: list(value.bins).map(readOutcomeBin), ...perOutcome(value, readOutcomeTime) }
+  // The parts follow each other, only the last may be open, and they hold every answer.
+  need(out.bins.length > 0 && out.bins.every((bin, i) => (i === 0 ? bin.fromSessions === 1 : bin.fromSessions === (out.bins[i - 1].toSessions ?? NaN) + 1)))
+  need(OUTCOMES.every((key) => out.bins.reduce((sum, bin) => sum + bin[key], 0) === out[key].rows))
+  return out
+}
+
+/* ---------- the six, on a variant detail ---------- */
 
 export const RUN_CONTEXT = [
   ['regimes', readRegimes],
   ['namedEpisodes', readNamedEpisodes],
   ['seedVariance', readSeedVariance],
   ['benchmarks', readBenchmarks],
+  ['winsLosses', readWinsLosses],
+  ['timeToOutcome', readTimeToOutcome],
 ] as const
 
 /**
- * The detail with its four context blocks read: absent stays absent, null stays null, a block
+ * The detail with its six context blocks read: absent stays absent, null stays null, a block
  * that does not fit is null with `unavailable[key] = 'detail_part_unreadable'`.
  */
 export function withRunContext<T extends Json>(value: T): T {

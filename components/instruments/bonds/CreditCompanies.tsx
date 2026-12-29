@@ -11,15 +11,17 @@ import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditCompanies as Data, IssuerPoint } from '@/lib/instruments/bonds'
-import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { viewOptions, type ViewChoice } from '@/lib/view-params'
-import FundRows from './FundRows'
+import FundRows from '@/components/instruments/FundRows'
+import { QualityKey, QualityMix } from './FundTracks'
 import styles from './Bonds.module.css'
 
 const POINTS: InstrumentUnit = { kind: 'points' }
 const PERCENT: InstrumentUnit = { kind: 'percent' }
+const COST: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const TIMES: InstrumentUnit = { kind: 'index' }
 const EXTRA = 'var(--accent)'
 const COVER = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
@@ -69,7 +71,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
                   return (
                     <li key={issuer.key} data-late={late[index]}>
                       {issuer.href ? <Link prefetch={false} href={issuer.href} className={styles.link}>{issuer.name}</Link> : <span>{issuer.name}</span>}
-                      <span><small>shares</small> <b data-tone={price > 0 ? 'up' : 'down'}>{formatSignedInstrumentValue(price, PERCENT)}</b></span>
+                      <span><small>shares</small> <b data-tone={changeTone(formatSignedInstrumentValue(price, PERCENT), 'price')}>{formatSignedInstrumentValue(price, PERCENT)}</b></span>
                       <span><small>extra yield change</small> <b>{formatSignedInstrumentValue(own, POINTS)}</b></span>
                     </li>
                   )
@@ -107,7 +109,11 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
 
       <ResearchChapter id="funds" label="Bond funds" measure={EXTRA} actions={<ChoiceControl analyticsId="credit_funds" label="Borrowers" value={band} onChange={setBand} options={BANDS} />}>
         <InstrumentPanel title="Bond quality">
-          <FundRows ariaLabel="Funds that hold US corporate bonds" qualities={data.qualities} funds={data.funds.filter((fund) => band === 'all' || fund.band === band)} />
+          <QualityKey qualities={data.qualities} />
+          <FundRows
+            ariaLabel="Funds that hold US corporate bonds" funds={data.funds.filter((fund) => band === 'all' || fund.band === band)} drawing={{ head: 'Quality', of: (fund) => <QualityMix qualities={data.qualities} mix={fund.mix ?? []} /> }}
+            figures={[{ label: 'Yield', cell: (fund) => formatInstrumentValue(fund.yield, COST) }, { label: 'Yearly cost', cell: (fund) => formatInstrumentValue(fund.cost, COST) }, { label: 'Average years', cell: (fund) => formatInstrumentValue(fund.average ?? 0, { kind: 'index' }) }]}
+          />
         </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>

@@ -142,7 +142,7 @@ test.describe('a panel from member 1', () => {
     await expect(page.locator('[data-member="2"]')).toContainText('1 kept model can join')
   })
 
-  test('with the flag off (production today) who can join is Being built in place', async ({ page }) => {
+  test('an older backend that answers not_yet: who can join is Being built in place', async ({ page }) => {
     await preview(page, 'join=off')
     await page.goto('/lab/models')
     await expect(page.locator('[data-job-group="beat"] [data-panel-row]')).toContainText('Being built')
@@ -154,7 +154,7 @@ test.describe('a panel from member 1', () => {
     await expect(page.locator('[data-board-element="panel-today.today-preview"]')).toHaveAttribute('data-being-built', 'panel-today.today-preview')
   })
 
-  test('an older backend without the route (404) reads the same as the flag off', async ({ page }) => {
+  test('an older backend without the route (404) reads the same', async ({ page }) => {
     await preview(page, 'join=absent')
     await page.goto('/lab/models')
     await expect(page.locator('[data-job-group="beat"] [data-panel-row]')).toContainText('Being built')

@@ -1,12 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed } from '../lib/model-lab/fixtures/source'
+import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks) on the
  * synthetic fixtures (round 3). The tabs follow ResultBlocks (FV-36): the Overview holds the
- * job's first two blocks, every other block a board draws is its own tab, then Checks; a set's
+ * job's own first blocks, every other block a board draws is its own tab, then Checks; a set's
  * variants are their own page (`?tab=variants`). No Details tab and no `?block=` address: the
  * blocks no board draws are not on the page. Every block is in one of its states (ok, locked by
  * plan with no upgrade button; not evaluated is drawn on its rows); the set is led by its kept
@@ -19,6 +20,7 @@ const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
 const BEAT = `/lab/runs/${fixtureId('test:one-1')}`
 const RISE = `/lab/runs/${fixtureId('test:one-3')}`
+const BARRIER = `/lab/runs/${fixtureId('test:board-barrier-1')}`
 const SET = `/lab/runs/${fixtureId('results:set-1')}`
 
 test.beforeEach(async ({ page }) => {
@@ -81,6 +83,87 @@ test('each job leads with its own measure', async ({ page }) => {
   await expect(page.locator('[data-job-measure="excessPoints"]')).toHaveText(/ pts$/)
   await open(page, RISE, 'role=investor;detail=v2')
   await expect(page.locator('[data-job-measure="hitRate"]')).toHaveText(/^\d+%$/)
+  await open(page, BARRIER, 'role=investor;detail=v2')
+  await expect(page.locator('[data-job-measure="netReturn"]')).toHaveText(/^[+−]\d+\.\d%$/)
+})
+
+test('Gain before loss (ENG-1061): its headline, what came first and after how long; its return, falls and costs each a tab', async ({ page }) => {
+  await open(page, BARRIER, 'role=investor;detail=v2')
+  expect(await page.locator('[data-run-report] [data-result-block]').evaluateAll((els) => els.slice(0, 4).map((e) => e.getAttribute('data-result-block'))))
+    .toEqual(['outcome.headline', 'outcome.wins_losses', 'outcome.time_to_outcome', 'outcome.drawdowns'])
+  await expect(tabs(page)).toHaveText(['Overview', 'Return over time', 'Worst fall', 'Trades and costs', 'Checks'])
+
+  const wins = block(page, 'outcome.wins_losses')
+  await expect(wins.locator('[data-outcome-headline]')).toHaveText(/^The gain came first \d+\.\d% of the time$/)
+  await expect(wins.locator('[data-outcome]')).toHaveCount(3)
+  await expect(wins).toContainText('whatever the model said')
+  // The bar's parts are as long as the shares written under it.
+  const parts = await wins.locator('[data-outcome-part]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))
+  const shares = (await wins.locator('[data-outcome] dd:first-of-type').allTextContents()).map(Number.parseFloat)
+  const drawn = parts.reduce((sum, width) => sum + width, 0)
+  parts.forEach((width, i) => expect(Math.abs((width / drawn) * 100 - shares[i])).toBeLessThan(1.5))
+
+  const time = block(page, 'outcome.time_to_outcome')
+  await expect(time.locator('[data-outcome-headline]')).toHaveText(/^Half of the gains came within /)
+  const rows = time.getByRole('list', { name: 'Trading days until the loss or the gain came' }).getByRole('listitem')
+  await expect(rows).toHaveCount(10)
+  // Losses on the left, gains on the right; every size is written.
+  await expect(rows.nth(2)).toHaveText(/^3Loss first \d+Gain first \d+$/)
+  // The same answers in both blocks: each side's rows add up to its count, in the colour it has in the bar.
+  const written = (await rows.allTextContents()).map((row) => row.match(/Loss first (\d+)Gain first (\d+)$/)!.slice(1).map(Number))
+  const counted = async (key: string) => Number.parseInt(await wins.locator(`[data-outcome="${key}"] dd:last-of-type`).innerText(), 10)
+  expect(written.reduce((sum, [loss]) => sum + loss, 0)).toBe(await counted('lossFirst'))
+  expect(written.reduce((sum, [, gain]) => sum + gain, 0)).toBe(await counted('gainFirst'))
+  const colour = (at: Locator) => at.evaluate((e) => getComputedStyle(e).backgroundColor)
+  expect(await colour(time.locator('i[data-tone="left-0"]').first())).toBe(await colour(wins.locator('[data-outcome-part="lossFirst"]')))
+  expect(await colour(time.locator('i[data-tone="right-0"]').first())).toBe(await colour(wins.locator('[data-outcome-part="gainFirst"]')))
+  await expect(time.locator('p[data-side="centre"]')).toHaveText('Days')
+  await expect(time.locator('[data-outcome-rest]')).toHaveText(new RegExp(`^Not drawn: ${await counted('neither')} times? it reached neither within 10 trading days\\.$`))
+  await expect(wins.locator('[data-outcome-rule]')).toHaveText('Gains 4% before it loses 4%, within 10 trading days, at closing prices.')
+  await expect(wins.locator('[data-outcome-waiting]')).toHaveText(/^\d+ more are not counted: /)
+
+  // A run whose predictions were not kept says so in the blocks' own places.
+  await open(page, BARRIER, 'role=investor;detail=v1')
+  for (const id of ['outcome.wins_losses', 'outcome.time_to_outcome']) {
+    await expect(state(page, id)).toHaveAttribute('data-block-state', 'not_evaluated')
+    await expect(block(page, id)).toContainText('No out-of-sample predictions were kept.')
+  }
+  await open(page, `${BARRIER}?tab=equity`, 'role=investor;detail=v2')
+  await expect(block(page, 'outcome.equity').getByRole('heading')).toHaveText(['Return over time'])
+  await expect(block(page, 'outcome.equity').getByRole('region', { name: 'Return over time' })).toContainText('This run, after costs')
+  for (const [tab, id] of [['falls', 'outcome.drawdowns'], ['costs', 'tradability.costs']]) {
+    await open(page, `${BARRIER}?tab=${tab}`, 'role=investor;detail=v2')
+    await expect(state(page, id)).toHaveAttribute('data-block-state', 'ok')
+  }
+})
+
+test('a run that kept no daily series says so where its return would be drawn, never "Being built"', async ({ page }) => {
+  // Its own tab for "Gain before loss", the second block of the Overview for every other job.
+  for (const path of [`${BARRIER}?tab=equity`, BEAT, RISE]) {
+    await open(page, path, 'role=investor;detail=no-series')
+    const equity = block(page, 'outcome.equity')
+    await expect(equity.getByRole('heading'), path).toHaveText(['Return over time'])
+    await expect(state(page, 'outcome.equity'), path).toHaveAttribute('data-block-state', 'not_evaluated')
+    await expect(equity, path).toContainText('The daily series was not kept for this run.')
+    await expect(equity.locator('[data-being-built]'), path).toHaveCount(0)
+  }
+})
+
+test('the two blocks of Gain before loss stand side by side on a wide screen; on a phone the second opens from one line; nothing is cut', async ({ page }) => {
+  for (const [width, height, beside] of [[1440, 900, true], [820, 1180, true], [390, 844, false], [320, 700, false]] as const) {
+    await page.setViewportSize({ width, height })
+    await open(page, BARRIER, 'role=investor;detail=v2')
+    // FV-35: one screen plus at most one fold, as every report page.
+    if (width === 1440) expect(await pageLength(page, width)).toBeLessThanOrEqual(1800)
+    if (width === 390) expect(await pageLength(page, width)).toBeLessThanOrEqual(1700)
+    if (!beside) await page.locator('[data-first-and-when]').getByRole('button', { name: 'Time to outcome' }).click()
+    const [wins, time] = await Promise.all(['outcome.wins_losses', 'outcome.time_to_outcome'].map(async (id) => (await block(page, id).boundingBox())!))
+    expect(Math.abs(wins.y - time.y) < 1, `${width}`).toBe(beside)
+    if (!beside) expect(time.y).toBeGreaterThan(wins.y + wins.height)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBeLessThanOrEqual(0)
+    const cut = await page.locator('[data-first-and-when] *').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.classList.contains('sr-only')).map((e) => e.outerHTML.slice(0, 120)))
+    expect(cut, `${width}`).toEqual([])
+  }
 })
 
 test('a block is ok, a check not evaluated with its reason, or locked by plan with no upgrade button', async ({ page }) => {
@@ -200,6 +283,21 @@ test('at 390 px every tab stays inside the page', async ({ page }) => {
   }
 })
 
+test('what drove a run: every input in plain words, whole at every width, its column name in the table of weights', async ({ page }) => {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await open(page, `${BEAT}?tab=checks&evidence=drivers`, 'role=investor;plan=internal;detail=v2')
+    const names = page.locator('[data-driver] > span:first-child')
+    await expect(page.locator('[data-driver="slope_sma_200_20_pct"] > span').first()).toHaveText('Slope of the 200-day average, as a share of its level')
+    expect(await names.evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)), `${width}px`).toEqual([])
+    const row = page.locator('[data-driver-table] tbody tr').filter({ hasText: 'cs_rank_traded_value_20' })
+    await expect(row).toContainText('Rank against other stocks by average money traded over 20 days')
+    // The words leave the first number on the screen.
+    const median = await row.getByRole('cell').nth(1).boundingBox()
+    expect(median!.x + median!.width, `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 // FV-35: one fold of length per page, on every plan, at the board's two widths, in the plain
 // state and in the served states that lengthen Checks (a seen hold-out; a set picked after results).
 // `asked checks` is one variant picked from the grid: its header names the variant's settings and Back to set.
@@ -214,8 +312,7 @@ for (const plan of ['free', 'pro', 'internal'] as const) {
       for (const extra of STATES) {
         for (const [name, path] of Object.entries(PAGES)) {
           await open(page, path, `role=investor;plan=${plan};detail=v2;${extra}`)
-          const height = await page.evaluate(() => document.documentElement.scrollHeight)
-          expect(height, `${name} on ${plan} at ${width} with ${extra}`).toBeLessThanOrEqual(max)
+          expect(await pageLength(page, width), `${name} on ${plan} at ${width} with ${extra}`).toBeLessThanOrEqual(max)
         }
       }
     })

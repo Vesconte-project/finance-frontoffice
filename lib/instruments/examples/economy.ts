@@ -57,8 +57,13 @@ export const EURO_INFLATION = monthlySeries('1990-01', {
   seed: 907, noise: 0.18, absolute: true, decimals: 1,
   through: [['1990-01', 4.2], ['1999-01', 0.9], ['2008-07', 4], ['2009-07', -0.5], ['2010-01', 0.9], ['2011-10', 3], ['2014-12', -0.2], ['2016-05', -0.1], ['2018-10', 2.2], ['2020-12', -0.3], ['2022-10', 10.6], ['2023-10', 2.9], ['2024-09', 1.8], ['2025-06', 2], [LAST_MONTH, 2.1]],
 })
-/** What forecasts expect of the next month out. */
-export const EXPECTED_INFLATION = 2.9
+/** What forecasts expected of a month of US inflation: 2.9% of the next one out. */
+export function expectedInflation(period: string): number {
+  const published = INFLATION_12M.find((point) => point.date === period)?.value
+  return published === undefined ? 2.9 : round(published + bell(seeded(Number(period.replace('-', '')))) * 0.15, 1)
+}
+/** The last month of US inflation that was out on a day. */
+export const inflationOutOn = (day: string): SeriesPoint => INFLATION_12M.filter((point) => releaseDay(point.date) <= day).at(-1)!
 
 /* ---------- Shares ---------- */
 
@@ -71,7 +76,6 @@ export const WORLD_SHARES = monthlySeries('1954-07', {
 
 /* ---------- Dates ---------- */
 
-export const TODAY = LAST_DAY
 const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
 /** The day a month's prices came out: between the 10th and the 14th of the next month. */
 export function releaseDay(month: string): string {
@@ -92,12 +96,4 @@ export function jobsDay(month: string): string {
 
 /** The day of the next month on which a country's own prices come out, by its page's address. */
 export const PRICES_DAY: Readonly<Record<string, number>> = { portugal: 14, japan: 18 }
-/** The day another country published a month's prices, never on a weekend. */
-export function pricesOutOn(slug: string, month: string): string {
-  const next = monthsAfter(month, 1)
-  let day = PRICES_DAY[slug] ?? 16
-  while (isWeekend(`${next}-${String(day).padStart(2, '0')}`)) day += 1
-  return `${next}-${String(day).padStart(2, '0')}`
-}
-
 export { LAST_DAY, LAST_MONTH, POLICY_MIDDLE, POLICY_RATE, RATE_CHANGED, RATE_MONTH, monthlySeries, seeded, weeklySeries }

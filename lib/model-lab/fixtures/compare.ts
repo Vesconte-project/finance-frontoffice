@@ -1,6 +1,7 @@
 import type {
   CompareFact,
   CompareFactName,
+  CompareSide,
   ConfigDifference,
   DifferenceYear,
   IntervalEstimate,
@@ -19,8 +20,9 @@ import { hash, rng } from './random'
  * `app/model_lab_compare.py`), camelized. It plays the backend: the facts are read
  * from each variant's envelope, the config diff lists only differing settings in the
  * composer's order, and the paired difference is A − B of the daily net returns on
- * shared dates, with the same block bootstrap rule (seed 259, 512 resamples, mean
- * block length the cube root of the days, 30 to 4,096 days).
+ * shared days, joined by the day of the signal whatever each detail is dated by, with
+ * the same block bootstrap rule (seed 259, 512 resamples, mean block length the cube
+ * root of the days, 30 to 4,096 days).
  */
 
 const SEED = 259
@@ -28,7 +30,8 @@ const RESAMPLES = 512
 const MIN_DAYS = 30
 const MAX_DAYS = 4096
 
-export type FixtureSide = Readonly<{ results: TestResults; variant: Variant; detail: VariantDetail; assets: readonly string[] }>
+/** `signals` is the day of each signal, one per day of the detail. */
+export type FixtureSide = Readonly<{ results: TestResults; variant: Variant; detail: VariantDetail; signals: readonly string[] | null; assets: readonly string[] }>
 
 /** The four facts the fixtures serve; the job fact is not served by them yet. */
 type Values = Readonly<Record<Exclude<CompareFactName, 'job'>, Record<string, unknown>>>
@@ -73,11 +76,11 @@ function configDiff(a: FixtureSide, b: FixtureSide): ConfigDifference[] {
 /** The composer's own label for a parameter. */
 const labelOf = (key: string): string => paramById(key).label
 
-/** {date: daily net return} from the stored equity, as the bundle keeps it. */
-function netReturns(detail: VariantDetail): Map<string, number> | null {
+/** {day of the signal: daily net return} from the stored equity, as the bundle keeps it. */
+function netReturns({ detail, signals }: FixtureSide): Map<string, number> | null {
   const equity = detail.series?.netEquity
-  if (!equity || !detail.dates) return null
-  return new Map(detail.dates.map((day, i) => [day, equity[i] / (i ? equity[i - 1] : 1) - 1]))
+  if (!equity || !signals) return null
+  return new Map(signals.map((day, i) => [day, equity[i] / (i ? equity[i - 1] : 1) - 1]))
 }
 
 const compound = (values: readonly number[]) => 100 * (values.reduce((acc, r) => acc * (1 + r), 1) - 1)
@@ -174,6 +177,38 @@ export function withNonfiniteYear(comparison: RunComparison): RunComparison {
   return { ...comparison, difference: { ...d, calendarYears: [{ ...first, aReturn: null, differencePoints: null, unavailable: { aReturn: reason, differencePoints: reason } }, ...rest] } }
 }
 
+/** The model inputs of finance-backend's two family tables (`app/model_lab_compiler.py` `FAMILY_TABLES`), all three families, after the two returns. */
+const TABLE_1 = ['daily_return', 'log_return', 'ret_5d', 'ret_10d', 'ret_20d', 'dist_sma_200', 'slope_sma_200_20', 'rsi_14', 'rolling_vol_20', 'rolling_vol_60', 'atr_norm_14', 'bb_width_20_2', 'relative_volume_20', 'adv_20']
+const TABLE_2 = TABLE_1.map((id) => ({ slope_sma_200_20: 'slope_sma_200_20_pct', adv_20: 'cs_rank_traded_value_20' })[id] ?? id)
+/** The two returns and Momentum: the first eight of table 1. */
+const MOMENTUM_ONLY = TABLE_1.slice(0, 8)
+
+/**
+ * Two runs with other model inputs, as finance-backend's `config_diff` names them (ENG-623): the
+ * columns only one side has, in that run's order. `tables`: A ran before the change of inputs, B
+ * after it. `families`: A chose Momentum alone, B every family.
+ */
+export function withChangedInputs(comparison: RunComparison, how: 'tables' | 'families'): RunComparison {
+  if (comparison.configDiff === null) return comparison
+  const [a, b] = how === 'tables' ? [TABLE_1, TABLE_2] : [MOMENTUM_ONLY, TABLE_1]
+  const only = (own: readonly string[], other: readonly string[]) => own.filter((id) => !other.includes(id)).join(', ') || 'No other inputs'
+  return { ...comparison, configDiff: [...comparison.configDiff, { key: 'inputs', label: 'Inputs', a: only(a, b), b: only(b, a) }] }
+}
+
+/**
+ * The engines that calculated two runs, as finance-backend's `config_diff` names them (ENG-1567):
+ * only the ones that differ, by name, each with the first 12 characters of its commit. A worker
+ * records itself beside its three engines. `differ`: a release moved two engines, and the worker
+ * with them. `not-recorded`: A recorded none, so B names every one.
+ */
+export function withChangedEngines(comparison: RunComparison, how: 'differ' | 'not-recorded'): RunComparison {
+  if (comparison.configDiff === null) return comparison
+  const [a, b] = how === 'differ'
+    ? ['finance-backtest 8a703b6a4df0, finance-ml-lab 067f1a29f439, finance-research-orchestrator 9478cc07ab31', 'finance-backtest 1c2d9e07b5a4, finance-ml-lab 5407845c12de, finance-research-orchestrator 3e61f0a8d275']
+    : [null, 'finance-backtest 1c2d9e07b5a4, finance-ml-lab 5407845c12de, finance-research-orchestrator 3e61f0a8d275, finance-strategy-lab 915253c602b5']
+  return { ...comparison, configDiff: [...comparison.configDiff, { key: 'engines', label: 'Calculation engines', a, b }] }
+}
+
 /** Both sides completed; `internal` is whether the account's plan may see the difference. */
 export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean): RunComparison {
   const va = factValues(a.variant)
@@ -188,14 +223,19 @@ export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean):
   const factsUnknown = facts.filter((f) => f.state === 'unknown').map((f) => f.fact)
   const unavailable: Record<string, string> = {}
   let difference: PairedDifference | null = null
-  const na = netReturns(a.detail)
-  const nb = netReturns(b.detail)
+  const na = netReturns(a)
+  const nb = netReturns(b)
   if (factsDiffer.length) unavailable.difference = 'not_comparable'
   else if (factsUnknown.length) unavailable.difference = 'comparability_not_recorded'
   else if (!na || !nb) unavailable.difference = 'daily_returns_unavailable'
   else if (!internal) unavailable.difference = 'internal_plan_required'
   else difference = paired(na, nb)
-  const sideOf = (s: FixtureSide) => ({ testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const })
+  // ENG-1570: each side's test periods, the ones its own run serves; an older backend sends none.
+  const sideOf = ({ results, variant }: FixtureSide): CompareSide => {
+    const { testPeriods, unavailable } = variant
+    const why = unavailable.testPeriods
+    return { testId: results.id, thesisId: results.thesisId, variantId: variant.id, status: 'completed', ...(testPeriods === undefined ? {} : { testPeriods, unavailable: why ? { testPeriods: why } : {} }) }
+  }
   return {
     version: 1,
     a: sideOf(a),

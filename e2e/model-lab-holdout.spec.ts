@@ -2,13 +2,15 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
 
 /*
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
- * with the reserved stretch hatched, "kept, not opened", the open-once dialog, the log and the
+ * with the reserved stretch hatched, "kept, not opened", the dialog before opening, the log and the
  * mark of the opening, the claims judged a second time, a later run of the same family refused,
- * and "seen before". Opening is internal-only (backend MINIMUM_PLAN): Pro and Free see the hold-out
+ * and "seen before", with a backend that runs the hold-out inside the main test, as production
+ * does today (the step of its own is in `model-lab-holdout-step.spec.ts`). Opening is internal-only (backend MINIMUM_PLAN): Pro and Free see the hold-out
  * and are never offered the opening. PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (1440 px, light and
  * dark) to CAPTURE_DIR.
  */
@@ -19,6 +21,8 @@ const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
 // Opened once by the test below; the set of the same thesis is the later run of the family.
 const WINNERS = `/lab/runs/${fixtureId('test:one-1')}`
 const WINNERS_SET_KEPT = `/lab/runs/${fixtureId('results:set-1')}?variant=v014`
+// Read only: a set of three, its middle variant kept.
+const THREE = `/lab/runs/${fixtureId('results:set-three')}`
 const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
 const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 const out = process.env.CAPTURE_DIR || 'test-results/model-lab-holdout'
@@ -63,10 +67,14 @@ test('kept, not opened: the reserved stretch is hatched and the kept variant may
   await expect(h.locator('[data-holdout-judged]')).toHaveCount(0)
   await expect(page.locator('[data-judged-on]')).toHaveText('Claims judged on the test periods.')
   await expect(h.locator('[data-open-holdout]')).toBeVisible()
+  // Nothing of the step a later backend serves is drawn, or asked for.
+  await expect(h.locator('[data-holdout-said], [data-holdout-next], [data-ask-holdout], [data-cancel-holdout]')).toHaveCount(0)
   // Asking is not opening: "Not now" leaves it sealed, and focus returns to the button.
   await h.locator('[data-open-holdout]').click()
   const dialog = page.locator('[data-holdout-confirm]')
-  await expect(dialog).toContainText('The hold-out opens once')
+  await expect(dialog).toContainText('Open the hold-out')
+  // The platform then refuses these dates to every other run, and the reader hears it before opening.
+  await expect(dialog.locator('[data-holdout-only-one]')).toHaveText('After that, your other runs of these stocks, rule and dates can’t open theirs.')
   await expect(dialog.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
   await dialog.getByRole('button', { name: 'Not now' }).click()
   await expect(dialog).toBeHidden()
@@ -97,11 +105,74 @@ test('opening the hold-out is internal-only: Pro and Free see it sealed and are 
   await expect(part(page).locator('[data-open-holdout]')).toBeVisible()
 })
 
-test('seen before: dates already shown for the same stocks and rule are marked', async ({ page }) => {
+test('a hold-out without numbers says why where the button was, on every plan and at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const plan of ['internal', 'pro', 'free']) {
+    await open(page, QUIET, `role=investor;plan=${plan};holdout=missing`)
+    const h = part(page)
+    // On a phone the check is one line, which says it before it opens.
+    const line = page.getByRole('button', { name: 'Hold-out . No hold-out numbers.' })
+    await expect(line, plan).toBeVisible()
+    await line.click()
+    await expect(h, plan).toHaveAttribute('data-holdout', 'sealed')
+    await expect(h.locator('h3 [data-reason="No hold-out numbers"]'), plan).toBeVisible()
+    await expect(h.locator('[data-holdout-no-numbers]'), plan).toBeVisible()
+    await expect(h.locator('[data-holdout-no-numbers]'), plan).toHaveText('The time limit was reached before the work was done. The main results are complete. The hold-out was still charged.')
+    await expect(page.locator('[data-open-holdout], [data-holdout-kept-only]'), plan).toHaveCount(0)
+    // The dates kept apart stay; an empty record of openings that can never come does not.
+    await expect(h.locator('[data-holdout-reserved]'), plan).toBeVisible()
+    await expect(h.locator('[data-holdout-log]'), plan).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), plan).toBeLessThanOrEqual(0)
+  }
+})
+
+test('a hold-out without numbers makes Checks no longer than one with numbers (FV-35)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const plan of ['internal', 'pro', 'free']) {
+    const lengths: number[] = []
+    for (const holdout of ['kept', 'missing']) {
+      await open(page, QUIET, `role=investor;plan=${plan};detail=v2;holdout=${holdout}`)
+      lengths.push(await pageLength(page, 1440))
+    }
+    expect(lengths[1], plan).toBeLessThanOrEqual(lengths[0])
+  }
+})
+
+test('a run whose receipt has no hold-out line is never told that it was charged for one', async ({ page }) => {
+  // The answer of a backend put back to before the step, for a run made with it: the same row, and nothing was paid.
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=unpaid')
+  await expect(part(page).locator('[data-holdout-no-numbers]')).toHaveText('The time limit was reached before the work was done. The main results are complete.')
+})
+
+test('in a set, only the variant without hold-out numbers says so; the kept one keeps its button', async ({ page }) => {
+  const state = 'role=investor;plan=internal;holdout=missing'
+  await open(page, `${THREE}?variant=v001`, state)
+  await expect(part(page).locator('[data-holdout-no-numbers]')).toContainText('The server ran out of room before the work was done.')
+  await expect(part(page).locator('[data-open-holdout], [data-holdout-kept-only]')).toHaveCount(0)
+  await open(page, `${THREE}?variant=v002`, state)
+  await expect(part(page).locator('[data-open-holdout]')).toBeVisible()
+  await expect(page.locator('[data-holdout-no-numbers]')).toHaveCount(0)
+  await open(page, `${THREE}?variant=v003`, state)
+  await expect(part(page).locator('[data-holdout-kept-only]')).toBeVisible()
+  await expect(page.locator('[data-holdout-no-numbers]')).toHaveCount(0)
+})
+
+test('an opening refused for missing numbers says why, and the hold-out stays sealed', async ({ page }) => {
+  // The page was read before the platform said that the numbers are missing.
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=kept')
+  await cookies(page, 'role=investor;plan=internal;holdout=missing')
+  await part(page).locator('[data-open-holdout]').click()
+  await page.locator('[data-holdout-confirm-open]').click()
+  const refused = part(page).locator('[data-holdout-refused="holdout_results_missing"]')
+  await expect(refused).toContainText('There are no hold-out numbers to open. The time limit was reached before the work was done.')
+  await expect(part(page)).toHaveAttribute('data-holdout', 'sealed')
+})
+
+test('seen before: dates whose results the owner has already seen are marked', async ({ page }) => {
   await open(page, QUIET, 'role=investor;holdout=seen')
   await openRecord(page)
   await expect(part(page).locator('[data-holdout-seen-before]')).toBeVisible()
-  await expect(part(page).locator('[data-holdout-seen-before]')).toContainText('Seen before')
+  await expect(part(page).locator('[data-holdout-seen-before]')).toHaveText(/^\s*Seen before\s*You have already seen results on some of these dates\.\s*$/)
   await open(page, QUIET, 'role=investor;holdout=kept')
   await expect(part(page).locator('[data-holdout-seen-before]')).toHaveCount(0)
 })
@@ -123,10 +194,10 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await expect(h.locator('[data-holdout-opening-mark]')).toHaveCount(1)
   await expect(h.locator('[data-holdout-opening]')).toHaveCount(1)
   await expect(h.locator('[data-open-holdout]')).toHaveCount(0)
-  // The record folds under the bar; its line names the claims judged on the hold-out.
-  await expect(h.locator('[data-fold="never"] [data-fold-summary]')).toContainText('Claims on the hold-out')
+  // The record folds under the bar; its line names the numbers and the claims judged on them.
+  await expect(h.locator('[data-fold="never"] [data-fold-summary]')).toContainText('Numbers and claims · Openings')
   await openRecord(page)
-  // Each claim twice: its public state beside its state on the sealed numbers.
+  // Each claim twice: its public state beside its state on the hold-out's numbers.
   const claims = h.locator('[data-holdout-claim]')
   await expect(claims).toHaveCount(3)
   await expect(h.locator('[data-holdout-claim="sharpe_above_chance"] [data-holdout-value]')).toBeVisible()
@@ -146,6 +217,7 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   // Read again, it shows the opening that stands, from the other run, and the dates as seen before.
   await later.reload()
   await expect(part(later)).toHaveAttribute('data-holdout', 'opened')
+  await expect(part(later).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
   await openRecord(later)
   await expect(part(later).locator('[data-holdout-other-run]')).toBeVisible()
   await expect(part(later).locator('[data-holdout-seen-before]')).toBeVisible()

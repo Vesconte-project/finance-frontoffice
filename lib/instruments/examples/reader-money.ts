@@ -40,3 +40,6 @@ export function readerQuote({ period, style, lead, dateLabel = 'Close', ...asked
     change: change && named ? { ...change, period: `${change.period}, in ${named}` } : change,
   }
 }
+
+/** Written after a basis when the money is not the page's own: "price, in euros". */
+export const inMoney = (currency: string): '' | `, in ${string}` => (currency === 'USD' ? '' : `, in ${MONEY_NAMES[currency]}`)

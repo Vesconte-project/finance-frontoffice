@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { getViewerAccess } from './billing'
 import { getPickRanking, getPickRankingSummary, normalizePickRanking } from './picks'
 import { platformAccess, platformEnabled } from './platform-server'
-import { PlatformError } from './platform-client'
+import { isAccountClosing, PlatformError } from './platform-client'
 import { tierFor } from './picks-access-rules'
 import { resolvePicksFor, type VisiblePicks } from './picks-resolution'
 import type { PickReadingKey } from './picks-content'
@@ -40,7 +40,8 @@ export async function resolveVisiblePicks(readings: readonly PickReadingKey[]): 
   if (platformEnabled()) {
     const refusal = (reading: PickReadingKey, error: unknown): VisiblePicks =>
       error instanceof PlatformError && [401, 403].includes(error.status)
-        ? { status: 'locked', reading, tier: error.status === 401 ? 'anonymous' : 'free' }
+        // A closed account is a visitor here, as on every market page.
+        ? { status: 'locked', reading, tier: error.status === 401 || isAccountClosing(error) ? 'anonymous' : 'free' }
         : { status: 'unavailable', reading, tier: 'anonymous' }
     let session: Awaited<ReturnType<typeof platformAccess>>
     try {

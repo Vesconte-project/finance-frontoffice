@@ -5,7 +5,8 @@ import { buttonClass } from '@/components/ui/Button'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { labHref } from '@/lib/model-lab/ia'
 import { stocksLabel } from '@/lib/model-lab/lab-home'
-import { factReason, horizonWords, refusalWords, type FactMatch, type JoinModel, type JoinRow, type PanelJoin } from '@/lib/model-lab/panel-join'
+import { horizonWords, refusalWords, type FactMatch, type JoinModel, type JoinRow, type PanelJoin } from '@/lib/model-lab/panel-join'
+import { reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { callCount, confidenceText, type PanelPreview } from '@/lib/model-lab/daily'
 import { onPhone } from '@/lib/model-lab/phone'
@@ -65,9 +66,9 @@ export function WhoCanJoin({ anchor, jobName }: { anchor: Anchor | null; jobName
     !!model && (which === 'job' ? model.job != null : which === 'stocks' ? model.stocks != null : model.horizonDays != null)
   const fact = (model: JoinModel | undefined, which: 'job' | 'stocks' | 'horizon'): string => {
     if (!model) return ''
-    if (which === 'job') return model.job ? jobName(model.job) : factReason(model.unavailable.job)[0]
-    if (which === 'stocks') return model.stocks ? stocksLabel(model.stocks.assets) ?? '' : factReason(model.unavailable.stocks)[0]
-    return model.horizonDays ? horizonWords(model.horizonDays) : factReason(model.unavailable.horizon)[0]
+    if (which === 'job') return model.job ? jobName(model.job) : reasonWord(model.unavailable.job)
+    if (which === 'stocks') return model.stocks ? stocksLabel(model.stocks.assets) ?? '' : reasonWord(model.unavailable.stocks)
+    return model.horizonDays ? horizonWords(model.horizonDays) : reasonWord(model.unavailable.horizon)
   }
   return (
     <section aria-labelledby="who-can-join" className="rounded-md border border-[var(--line)] bg-[var(--surface)] min-w-0 px-4 py-5 md:px-6" {...boardElement('panel-build.who-can-join')} data-who-can-join="">

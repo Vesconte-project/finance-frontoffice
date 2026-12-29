@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { AlertItem, PanelSummary, ThesisSummary } from '../lib/model-lab/contract'
+import type { AlertItem, ThesisSummary } from '../lib/model-lab/contract'
 import { UNDATED, applyFilter, byDay, dayLabel, dayOf, pulse, shortWhy, sourceKey, sourcesOf, timeOf, withinDays } from '../lib/model-lab/alerts-view'
 
 const TODAY = '2026-12-01'
@@ -70,20 +70,18 @@ test('days are newest first, and so are the alerts in a day', () => {
   assert.equal(timeOf('2026-12-01T07:05:00.000Z'), '07:05')
 })
 
-test('sources count their alerts, keep quiet tested theses and join the current rule', () => {
-  const panel = { id: 'p1', name: 'Core panel', members: [{}, {}, {}, {}], agreementNeeded: 3, weeklyCap: 3, quietDays: 3, holdDays: 2, status: 'watching' } as unknown as PanelSummary
+test('sources count their alerts and keep quiet tested theses', () => {
   const thesis = (id: string, status: ThesisSummary['status']) => ({ id, statement: `Thesis ${id}`, status, checksHolding: 2, checksTotal: 5 }) as unknown as ThesisSummary
-  const sources = sourcesOf(withinDays(alerts, TODAY), TODAY, [thesis('t1', 'tested'), thesis('t2', 'tested'), thesis('t3', 'draft')], [panel])
+  const sources = sourcesOf(withinDays(alerts, TODAY), [thesis('t1', 'tested'), thesis('t2', 'tested'), thesis('t3', 'draft')])
   assert.deepEqual(sources.map((s) => s.key), ['panel:p1', 'thesis:t1', 'thesis:t2'], 'unread first, a quiet tested thesis kept, a draft left out')
   const [p, t1, t2] = sources
   assert.equal(p.total, 3)
   assert.equal(p.unread, 1)
-  assert.equal(p.lastSevenDays, 2)
-  assert.deepEqual(p.panel, { needed: 3, of: 4, weeklyCap: 3, quietDays: 3, holdDays: 2, status: 'watching' })
+  assert.equal(p.thesis, null)
   assert.equal(t1.name, 'Winners', 'the alert names its source')
   assert.equal(t1.thesis?.id, 't1')
   assert.equal(t2.total, 0)
-  assert.equal(sourcesOf([], TODAY, null, null).length, 0)
+  assert.equal(sourcesOf([], null).length, 0)
 })
 
 test('filters combine with a chosen source and the reader’s read marks', () => {

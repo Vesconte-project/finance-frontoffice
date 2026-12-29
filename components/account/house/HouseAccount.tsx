@@ -19,7 +19,9 @@ import styles from './House.module.css'
 export default function HouseAccount({ model, actions, section, base, query = '' }: AccountPageProps) {
   const { reached, follow } = useReach({ section, base, query })
   const order = useNarrow() ? PANELS_ON_A_PHONE : PANELS
-  const { ai } = model
+  const { ai, plan } = model
+  // Nobody can say yet, or it did not load: the words that name everything are the safe ones.
+  const lab = plan.status !== 'ready' || plan.value.rows.some(({ key, state }) => key === 'lab' && state !== 'not-open')
   return (
     <div className={styles.stage} data-account-stage="" data-account-version="house">
       <House
@@ -31,7 +33,7 @@ export default function HouseAccount({ model, actions, section, base, query = ''
           appearance: <Appearance key="appearance" reached={reached} className={styles.appearance} />,
           security: <Security key="security" model={model} actions={actions} reached={reached} className={styles.security} />,
           connections: <Ai key="connections" ai={ai} actions={actions} reached={reached} className={styles.connections} />,
-          data: <Data key="data" person={model.person} watchlist={model.work.watchlist} onRetry={actions.retryWatchlist} reached={reached} className={styles.data} />,
+          data: <Data key="data" person={model.person} watchlist={model.work.watchlist} deletion={model.deletion} lab={lab} actions={actions} reached={reached} className={styles.data} />,
         }}
       />
     </div>

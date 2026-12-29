@@ -3,19 +3,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { differenceReasonText, differenceReasonWord, parseComparison } from '../lib/model-lab/compare'
+import { parseComparison } from '../lib/model-lab/compare'
 import type { TestResults, Variant, VariantDetail } from '../lib/model-lab/contract'
 import { parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
 import { LOCKED_REASONS, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 import { parseThesisSummary } from '../lib/model-lab/theses'
 
 /*
- * Reader first for `PLAN_REASONS_ENABLED` (finance-backend `app/model_lab_plan_gate.py`, 40a2bf7).
- * With the flag on, a block the plan withholds reads `<minimum plan>_plan_required` instead of
+ * The plan reasons of finance-backend (`app/model_lab_plan_gate.py`, 40a2bf7): a block the plan
+ * withholds reads `<minimum plan>_plan_required`, where an older backend sent
  * `internal_plan_required`. The bodies in tests/fixtures/plan-reasons/ are what the backend's own
- * route code sent with the flag on (the PostgreSQL route tests of tests/test_model_lab_plan_gate.py,
- * flag monkeypatched on, Free and Pro viewers; signal results from `signal_results(allowed=False)`),
- * stored compact. Every surface that carries a plan reason is read here, and the words checked.
+ * route code sent (the PostgreSQL route tests of tests/test_model_lab_plan_gate.py, Free and Pro
+ * viewers; signal results from `signal_results(allowed=False)`), stored compact. Every surface that carries a plan reason is read here, and the words checked.
  *
  * Reasons the backend can send, from `MINIMUM_PLAN` through the call sites of `reason(block)`:
  *   pro_plan_required       envelope, checks, intervals, robustness, set_results, compare_difference
@@ -38,8 +37,8 @@ test('every plan reason the backend can send is a locked reason with its own lin
     assert.ok(LOCKED_REASONS.has(code), code)
     assert.equal(reasonWord(code), LOCKED, code)
     assert.equal(reasonText(code), line, code)
-    assert.equal(differenceReasonWord(code), LOCKED, code)
-    assert.equal(differenceReasonText(code), line, code)
+    assert.equal(reasonWord(code), LOCKED, code)
+    assert.equal(reasonText(code), line, code)
   }
 })
 
@@ -117,8 +116,8 @@ test('compare, Free viewer: the difference is withheld with pro_plan_required, l
   assert.equal(c.difference, null)
   assert.equal(c.unavailable.difference, 'pro_plan_required')
   assert.ok(LOCKED_REASONS.has(c.unavailable.difference))
-  assert.equal(differenceReasonWord(c.unavailable.difference), LOCKED)
-  assert.equal(differenceReasonText(c.unavailable.difference), PRO)
+  assert.equal(reasonWord(c.unavailable.difference), LOCKED)
+  assert.equal(reasonText(c.unavailable.difference), PRO)
   const pro = parseComparison(camelizeKeys(body('compare.pro')))
   assert.ok(pro.difference)
   assert.equal(pro.unavailable.difference, undefined)

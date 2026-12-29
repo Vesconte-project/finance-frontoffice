@@ -1,12 +1,11 @@
-import type { AlertItem, PanelSummary, ThesisSummary } from './contract'
+import type { AlertItem, ThesisSummary } from './contract'
 import { formatClock, formatDayMonth, formatFullDay } from '../format-date'
 
 /**
  * What the alerts inbox draws, computed from the alerts the API returns and the
- * reader's own theses and panels. Nothing here is estimated: counts are counts of
- * the alerts the inbox returned (the API has no paging, so they are what was
- * shown, not a complete history), and a panel's agreement needed and weekly
- * limit are its current rule.
+ * reader's own theses. Nothing here is estimated: counts are counts of the alerts
+ * the inbox returned (the API has no paging, so they are what was shown, not a
+ * complete history).
  *
  * Times are parsed, never sliced: an `at` with an offset ("+01:00") still lands
  * on its UTC day and time, and an `at` that does not parse is undated.
@@ -101,8 +100,6 @@ export function shortWhy(text: string, max = WHY_WORDS): Readonly<{ text: string
   return { text: `${words.slice(0, max).join(' ').replace(/[,;:.]$/, '')}…`, cut: true }
 }
 
-export type PanelRule = Readonly<{ needed: number; of: number; weeklyCap: number; quietDays: number; holdDays: number; status: PanelSummary['status'] }>
-
 export type AlertSource = Readonly<{
   key: string
   kind: AlertItem['kind']
@@ -110,58 +107,38 @@ export type AlertSource = Readonly<{
   name: string
   total: number
   unread: number
-  /** Alerts the inbox returned from the last seven days. Not the panel's limit usage. */
-  lastSevenDays: number
   lastAt: string | null
   thesis: ThesisSummary | null
-  panel: PanelRule | null
 }>
 
 export function sourceKey(kind: AlertItem['kind'], id: string): string {
   return `${kind}:${id}`
 }
 
-export function panelRule(panel: PanelSummary): PanelRule {
-  return { needed: panel.agreementNeeded, of: panel.members.length, weeklyCap: panel.weeklyCap, quietDays: panel.quietDays, holdDays: panel.holdDays, status: panel.status }
-}
-
 /**
- * Every source that sent an alert, plus every thesis or panel being watched that
- * sent none, so a quiet source shows as quiet. Unread first, then the busiest.
+ * Every source that sent an alert, plus every tested thesis that sent none, so a
+ * quiet source shows as quiet. Unread first, then the busiest.
  */
-export function sourcesOf(
-  alerts: readonly AlertItem[],
-  todayDay: string,
-  theses: readonly ThesisSummary[] | null,
-  panels: readonly PanelSummary[] | null
-): AlertSource[] {
-  const map = new Map<string, { kind: AlertItem['kind']; id: string; name: string; total: number; unread: number; lastSevenDays: number; lastAt: string | null }>()
+export function sourcesOf(alerts: readonly AlertItem[], theses: readonly ThesisSummary[] | null): AlertSource[] {
+  const map = new Map<string, { kind: AlertItem['kind']; id: string; name: string; total: number; unread: number; lastAt: string | null }>()
   for (const a of alerts) {
     const key = sourceKey(a.kind, a.sourceId)
-    const entry = map.get(key) ?? { kind: a.kind, id: a.sourceId, name: a.source, total: 0, unread: 0, lastSevenDays: 0, lastAt: null }
+    const entry = map.get(key) ?? { kind: a.kind, id: a.sourceId, name: a.source, total: 0, unread: 0, lastAt: null }
     entry.total += 1
     if (!a.read) entry.unread += 1
-    const day = dayOf(a.at)
-    const age = day === null ? -1 : daysBetween(day, todayDay)
-    if (age >= 0 && age < 7) entry.lastSevenDays += 1
     if (instantOf(a.at) !== null && (!entry.lastAt || (instantOf(a.at) ?? 0) > (instantOf(entry.lastAt) ?? 0))) entry.lastAt = a.at
     map.set(key, entry)
   }
   for (const t of theses ?? []) {
     const key = sourceKey('thesis', t.id)
     // Every tested thesis can raise alerts; the platform serves no schedule to say which are re-tested.
-    if (!map.has(key) && t.status !== 'draft') map.set(key, { kind: 'thesis', id: t.id, name: t.statement, total: 0, unread: 0, lastSevenDays: 0, lastAt: null })
-  }
-  for (const p of panels ?? []) {
-    const key = sourceKey('panel', p.id)
-    if (!map.has(key) && p.status === 'watching') map.set(key, { kind: 'panel', id: p.id, name: p.name, total: 0, unread: 0, lastSevenDays: 0, lastAt: null })
+    if (!map.has(key) && t.status !== 'draft') map.set(key, { kind: 'thesis', id: t.id, name: t.statement, total: 0, unread: 0, lastAt: null })
   }
   return [...map.entries()]
     .map(([key, s]) => ({
       key,
       ...s,
       thesis: s.kind === 'thesis' ? theses?.find((t) => t.id === s.id) ?? null : null,
-      panel: s.kind === 'panel' ? (() => { const p = panels?.find((x) => x.id === s.id); return p ? panelRule(p) : null })() : null,
     }))
     .sort((a, b) => b.unread - a.unread || b.total - a.total || (instantOf(b.lastAt ?? '') ?? 0) - (instantOf(a.lastAt ?? '') ?? 0) || a.name.localeCompare(b.name))
 }

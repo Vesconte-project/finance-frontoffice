@@ -1,20 +1,132 @@
-import type { InstrumentContent, InstrumentContents } from '@/lib/instruments/page'
-import { exampleSource } from '@/lib/instruments/examples/source'
-import { countryIdentity, countryTabChoices, type CountrySlug } from '@/lib/instruments/examples/country'
-import { CountryCalendarTab, CountryCompaniesTab, CountryOverviewTab } from './country-tabs'
+import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import SourceLines from '@/components/instruments/SourceLines'
+import { ConnectedBlock } from '@/components/instruments/pages/connected'
+import { StockMarketChapter } from '@/components/instruments/pages/country-market'
+import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
+import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
+import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
+import { OwnersBlock } from '@/components/instruments/pages/owners'
+import { RelatedChapter } from '@/components/instruments/pages/market-related'
+import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
+import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
+import { BEING_BUILT, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
+import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { coinMoney } from '@/lib/instruments/market-source'
+import { companiesInBrief, countryCompanies, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
+import { companiesOf } from '@/lib/instruments/dependence-source'
+import { isUndated } from '@/lib/instruments/events'
+import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
+import { instrumentHref } from '@/lib/instruments/href'
+import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
+import { hasNothing, type Answer } from '@/lib/instruments/answer'
+import { ownersOf } from '@/lib/instruments/study-lines-source'
+import type { BandFigures } from '@/lib/instruments/view'
+import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
+import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/view-params'
 
-function page(slug: CountrySlug): InstrumentContent {
+const { overview: OVERVIEW } = BEING_BUILT.country
+/** What the readings that are no chart's say while they are still to come. */
+const OVERVIEW_READINGS = OVERVIEW.chapters.flat().find(({ id }) => id === 'stock-market')!.aside!.says
+/** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
+const OF_ECONOMY = ['sectors', 'market-economy']
+/** The page of a country that only its market has figures of opens on it, and its economy says after it that nobody has any. */
+function marketFirst({ lead, chapters, ...tab }: BuiltTab): BuiltTab {
+  const market = chapters.flat().find(({ id }) => id === 'stock-market')
+  return market && isChapter(lead) ? { ...tab, lead: market, chapters: [lead, ...chapters.filter((entry) => entry !== market)] } : { ...tab, lead, chapters }
+}
+
+/**
+ * Every figure is the backend's. The tabs are the ones `being-built.ts` describes, in the order of `kinds.ts`: a tab with
+ * figures of its own gets its line in `real`, by its key.
+ */
+async function find(slug: string): Promise<InstrumentContent | null> {
+  const found = await findCountry(slug)
+  if (!found) return findBeingBuilt('country', slug)
+  const { id, name, study, late } = found, choice = figureChoice(study?.lines), without = study !== null && !study.lines.length, bare = without && !study.opens
+  /** The market in its own money, which says what that is. The money is a choice only where there is one. */
+  const own = countryMarket(id, null), [market, codes] = await Promise.all([inHand(own), inHand(coinMoney())])
+  /** Asked by the tabs that list them. */
+  const eventsOf = async (view: TabView) => { const events = instrumentEvents(id, view.known ?? null); return { events, here: await inHand(events) } }
+  const moneyOf = (first: string, codes: readonly string[] | null) => ({ param: 'currency' as const, own: first, note: 'Stock market', ...(codes ? { codes } : {}) })
+  const counted = study?.opens?.money ? moneyOf(study.opens.money, await coinMoney()) : null
+  const choicesOf = (came: Awaited<typeof own>, offered: readonly string[] | null): TabChoices => ({ overview: [choice, ...(came.state === 'ready' && came.data?.money ? [moneyOf(came.data.money, offered)] : [])] })
+  /** What the band of a page that opens on the market says in the money of the address. */
+  const marketIn = async (asked: string): Promise<Answer<BandFigures>> => {
+    const came = await (asked === counted?.own ? own : countryMarket(id, asked))
+    if (came.state !== 'ready') return came
+    // Without a figure it says why, on the day of the one in its own money.
+    const missing = came.data?.missing, none = missing && study!.value ? { ...study!.value, value: null, missing: WITHOUT_MARKET[missing] } : null
+    return { state: 'ready', data: { value: came.data?.value ?? none, change: came.data?.change ? { ...came.data.change, basis: came.data.context ?? undefined } : null, line: study!.line } }
+  }
+  /** The money of the address, the same on every tab. */
+  const moneyIn = (view: TabView) => (/^[A-Z]{3}$/.test(view.currency ?? '') ? view.currency! : null)
+  /** The figure of the address, the same on every tab. */
+  const from = (view: TabView) => {
+    const asked = viewValue(choice, view.figure), figure = isFigure(asked) ? asked : 'output', other = asked === viewDefault(choice) ? null : figure
+    return { asked, figure, other, answer: countryStudy(id, other) }
+  }
+  const overview = async (view: TabView) => {
+    const { figure, other, answer } = from(view), money = moneyIn(view)
+    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = companiesInBrief(id, view.known ?? null, money), at = { name, page, first: answer }
+    // Nothing of it is dated, and nothing will be: there is no place for it.
+    const [{ events, here }, firmsHere, marketHere] = await Promise.all([asked, inHand(firms), inHand(market)]), undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
+    const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />
+    const partsHere = marketHere && partsOfCountry(marketHere), partless = isPartless(partsHere)
+    return {
+      tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
+      real: {
+        study: { whole: () => <StudyChapter name={name} page={page} study={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
+        ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
+        connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
+        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },
+        'market-map': { whole: (_: React.ReactNode, waiting: React.ReactNode) => <MarketMapChapter {...ofFirms} waiting={waiting} /> },
+        ...(partless ? {} : { sources: { blocks: { 'Return by source': (waiting: React.ReactNode) => <ReturnPartsBlock {...at} title="Return by source" answer={market.then(partsOfCountry)} here={partsHere} rate waiting={waiting} /> } } }),
+        ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={here} waiting={waiting} /> } } }),
+        related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={waiting} /> },
+      },
+      foot: <SourceLines answers={[answer, latest, sectors, market, firms, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
+    }
+  }
+  const calendar = async (view: TabView) => {
+    const { events, here } = await eventsOf(view), page = instrumentHref('country', slug, 'calendar')
+    // The market is asked for on every tab: its days cost no request more. What came out on them can fail, and they stay.
+    const days = own.then((came): MarketDaysAnswer | Promise<MarketDaysAnswer> => (came.state !== 'ready' ? came : events.then((out) => marketDays(came.data, out.state === 'ready' ? out.data : null))))
+    return {
+      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} waiting={waiting} /> } } },
+      foot: <SourceLines answers={[events, days]} />,
+    }
+  }
+  const companies = async (view: TabView) => {
+    const answer = companiesOf(id, view.known ?? null), firms = countryCompanies(id, view.known ?? null, moneyIn(view)), owners = ownersOf(id, view.known ?? null), [here, firmsHere, ownersHere] = await Promise.all([inHand(answer), inHand(firms), inHand(owners)])
+    const page = instrumentHref('country', slug, 'companies'), at = { name, page, companies: firms, here: firmsHere }, after = { ...at, first: firms }
+    return {
+      real: {
+        lead: { blocks: { 'Market by company': (waiting: React.ReactNode) => <MarketTilesBlock {...at} waiting={waiting} /> } },
+        ...(hasNothing(ownersHere) ? {} : { owners: { blocks: { Ownership: (waiting: React.ReactNode) => <OwnersBlock name={name} owners={ownersHere ?? owners} waiting={waiting} /> } } }),
+        concentration: { blocks: { Concentration: (waiting: React.ReactNode) => <ConcentrationBlock {...after} waiting={waiting} /> } },
+        list: { blocks: { 'All companies': (waiting: React.ReactNode) => <AllCompaniesBlock {...after} id={id} waiting={waiting} /> } },
+        outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={page} first={firms} answer={answer} here={here} waiting={waiting} /> } },
+      },
+      foot: <SourceLines answers={[firms, owners]} />,
+    }
+  }
+  /** `gone`: the chapters that are known to have nothing. */
+  const shown = (tab: BuiltTab, gone: readonly string[]) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), gone) }
   return {
-    identity: countryIdentity(slug), choices: countryTabChoices(slug),
-    tabs: {
-      overview: () => <CountryOverviewTab slug={slug} />,
-      companies: () => <CountryCompaniesTab slug={slug} />,
-      calendar: () => <CountryCalendarTab slug={slug} />,
-    },
+    identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: counted ?? choice, late },
+    says: (view) => { if (counted) { const option = viewValue(counted, view.currency); return { option, study: marketIn(option) } } const { asked, answer } = from(view); return { option: asked, study: answer } },
+    // Here as the page is laid out, the money is in the band from the start. One that comes after finds its place kept.
+    ...(market?.state === 'ready' && codes ? { choices: choicesOf(market, codes) } : {
+      choices: { overview: [choice] },
+      later: Promise.all([own, coinMoney()]).then(([came, offered]) => choicesOf(came, offered)),
+      awaited: { overview: [moneyOf('USD', null)] },
+    }),
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : {})} />])),
+    ...(bare ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
   }
 }
 
-/** A small country inside the euro, and a large one with its own money and central bank. */
-const pages: InstrumentContents = { portugal: page('portugal'), japan: page('japan') }
-
-export default exampleSource('country', pages)
+const source: InstrumentSource = { kind: 'country', find }
+export default source

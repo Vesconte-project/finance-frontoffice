@@ -1,14 +1,13 @@
 /**
  * What a chosen event on the Events timeline can say beyond its kind, date and
  * title, from reads the page already has: the quarter's reported results for an
- * earnings date, the dividend's amount and dates, a split's ratio, the day's
- * close, and documents filed that day. Values are shown as reported; nothing is
- * computed except the next session's move, which the timeline already gives.
+ * earnings date, the dividend's amount and dates, a split's ratio, and documents
+ * filed that day. Values are shown as reported; nothing is computed.
  */
 import type { CorporateActionRow } from './canonical-research'
 import type { EarningsObservation } from './earnings-chart'
-import type { TimelineClose, TimelineEvent } from './event-timeline'
-import { markerBarIndex } from './event-markers'
+import type { TimelineEvent } from './event-timeline'
+import { currencyUnit, normalizeMoneyValue } from './currency'
 import { formatFullDay } from './format-date'
 
 export type EventFact = { label: string; value: string }
@@ -40,18 +39,16 @@ function nearest<T>(rows: readonly T[], date: string, dateOf: (row: T) => string
   return best
 }
 
-export function formatAmount(value: number, currency: string | null): string {
-  const digits = Math.abs(value) < 1 ? 4 : 2
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: currency ? 'currency' : 'decimal',
-      ...(currency ? { currency } : {}),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: digits,
-    }).format(value)
-  } catch {
-    return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })}${currency ? ` ${currency}` : ''}`
-  }
+/** An amount for each share. `Intl` reads a code without its case (GBp as pounds), so the label is read first. */
+export function formatAmount(value: number, label: string | null): string {
+  const amount = normalizeMoneyValue(value, label)
+  const code = currencyUnit(label)?.currency
+  const text = new Intl.NumberFormat('en-US', {
+    ...(code ? { style: 'currency', currency: code } : {}),
+    minimumFractionDigits: 2,
+    maximumFractionDigits: Math.abs(amount.value) < 1 ? 4 : 2,
+  }).format(amount.value)
+  return code || !amount.currency ? text : `${text} ${amount.currency}`
 }
 
 function formatDay(date: string): string {
@@ -68,12 +65,9 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
   next: NextEarningsFacts | null
   actions: readonly CorporateActionRow[]
   documents: ReadonlyArray<{ date: string; label: string; url: string }>
-  closes: readonly TimelineClose[]
-  currency: string
-  /** Formats a large reported amount (revenue) in the listing currency. */
+  /** Formats a large amount of the accounts (revenue). */
   compactMoney: (value: number) => string
 }): Record<string, EventDetail> {
-  const dates = context.closes.map((point) => point.date)
   const details: Record<string, EventDetail> = {}
   for (const event of events) {
     const facts: EventFact[] = []
@@ -106,10 +100,6 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
     if (event.category === 'company') {
       const split = nearest(context.actions.filter((row) => (row.actionType ?? '').toLowerCase().includes('split')), event.date, (row) => row.exDate, 1)
       if (split?.splitRatioText) facts.push({ label: 'Split ratio', value: split.splitRatioText })
-    }
-    if (!upcoming) {
-      const bar = markerBarIndex(dates, event.date)
-      if (bar !== null) facts.push({ label: 'Close that day', value: formatAmount(context.closes[bar].close, context.currency) })
     }
     const documents = context.documents
       .filter((document) => document.date === event.date)

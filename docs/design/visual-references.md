@@ -114,7 +114,7 @@ PRD-78 phase 3. Founder rule for these tabs (2026-10-04): only values the backen
 PRD-78 phase 4. Same rule as phase 3: only reported values.
 
 - `ReportedLine` draws a reported series over time, with time across and the value scale spanning the series.
-  - The highest observation and today's value are written on the line, as page text.
+  - The highest observation and today's value are written on the line, as page text. A series without a value of today ends in a hollow dot, and its last value stands with its day on a line of its own under the axis, where nothing can cover it.
   - Axis names are years when the span covers more than two years, months otherwise, thinned so they never collide.
 - "All four" is a list of row buttons, 44px tall; the chosen row is outlined.
 - The "What the price assumes" steps are round −/+ buttons, 44px. Until ENG-165 lands they answer in a status line.
@@ -142,9 +142,7 @@ A review against the accepted Spec (PRD-78) found these items, now fixed.
   - The hero chart opens on 1Y.
   - "What do you make of it?" shows Overdone / Fair / Not sure yet. A tap answers with the Spec's message and an OK; nothing is saved.
   - The averages follow the timeframe and always hold 50/200 days, 20/40 weeks or 10/20 months (`AVERAGE_PERIODS`).
-- **Events layer:**
-  - The card shows the next session's move.
-  - Insider trades are marked as being built.
+- **Events layer:** insider trades are marked as being built.
 - **Every block** with a summary figure shows the date it refers to.
 - **Signals, Ownership, AI Research and Methodology** follow the design rules:
   - no page header and no footnotes;
@@ -263,7 +261,7 @@ No external code, assets or data were used.
 The founder found the ticker Events tab plain: a lone date, a month grid mostly empty for one company, a table half "Not reported" and filings listed by raw form codes and file names. The tab is rebuilt on the research chapters, in this order: Next earnings, Events on the price, Reported against estimate, Filings and documents.
 
 - **Next earnings:** a compact card at the top of the timeline's side column (founder, 2026-11-05: it should sit in a corner, not take a whole row): the date, "in N days", the weekday and the period and estimates as labelled facts. The small EPS record that repeated "Reported against estimate" was removed.
-- **Events on the price** (`components/stocks/events/EventTimeline.tsx`, geometry in `lib/event-timeline.ts`) replaces the month grid. The reported closes are a quiet area. Each event is a marker in a lane above the price, with a stem to its day's close; markers closer than 22px stack. Events that happened are filled; scheduled ones are hollow, to the right of a dashed Today line, on a shaded band. Kind chips with counts filter the markers, and 1Y / 2Y / 5Y set the window. Choosing a marker reads it in the side column beside the chart (under the chart on narrow screens): its kind, title and date, for a past event the next session's move (the same reported-close arithmetic as the expanded chart's events layer), and what the page's reads already say about it (`lib/event-details.ts`): the quarter's reported EPS and estimate for results, the amount, record and payment dates and frequency for a dividend, a split's ratio, the day's close, and documents filed that day. Marker lanes above the price are only as many as the stacking needs. The month calendar stays at `/calendar`, linked from the chapter.
+- **Events on the price** (`components/stocks/events/EventTimeline.tsx`, geometry in `lib/event-timeline.ts`) replaces the month grid. The closes, one a week, are a quiet area. Each event is a marker in a lane above the price, with a stem down to the price; markers closer than 22px stack. Events that happened are filled; scheduled ones are hollow, to the right of a dashed Today line, on a shaded band. Kind chips with counts filter the markers, and 1Y / 2Y / 5Y set the window. Choosing a marker reads it in the side column beside the chart (under the chart on narrow screens): its kind, title and date, and what the page's reads already say about it (`lib/event-details.ts`): the quarter's reported EPS and estimate for results, the amount, record and payment dates and frequency for a dividend, a split's ratio, and documents filed that day. Marker lanes above the price are only as many as the stacking needs. The month calendar stays at `/calendar`, linked from the chapter.
 - **Reported against estimate** (`EarningsAgainstEstimate.tsx`, `lib/earnings-chart.ts`): per quarter, a hollow mark for the estimate and a filled one for what was reported, joined by a line, green above and red below. No amount is computed in the frontend (founder decision, 2026-11-05); the surprise shows when the source sends it. A measure the source does not carry yet (revenue today) is one sentence, not a column of "Not reported", and the full table, with only the columns that have values, is in a fold.
 - **Filings and documents** (`FilingsList.tsx`, `lib/filing-labels.ts`): plain names ("Quarterly report", "Insider trade", "Large holder over 5%"), the form code beside them, the filer kept when the title names one, never a file name. Grouped by month with a coloured edge per kind, filterable by kind, twelve at first.
 

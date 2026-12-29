@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 const directory = join(process.cwd(), 'artifacts', 'visual-feedback')
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`homepage header and pricing ${colorScheme}`, async ({ page }) => {
+  test(`homepage header and plans ${colorScheme}`, async ({ page }) => {
     mkdirSync(directory, { recursive: true })
     await page.emulateMedia({ colorScheme })
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -45,8 +45,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto('/pricing', { waitUntil: 'load' })
     await page.evaluate(() => document.fonts.ready)
     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' })
-    await expect(page.locator('.pricing-plan-card--pro .pricing-plan-summary')).toBeVisible()
-    await page.screenshot({ path: join(directory, `pricing-${colorScheme}.png`) })
+    await expect(page.locator('[data-plan="pro"]')).toBeVisible()
+    await page.screenshot({ path: join(directory, `plans-${colorScheme}.png`) })
   })
 }
 

@@ -10,6 +10,7 @@ import ConditionalFooter from '@/components/ConditionalFooter'
 import SiteFooter from '@/components/SiteFooter'
 import ThemeSync from '@/components/theme/ThemeSync'
 import { clerkAppearance } from '@/lib/clerk-appearance'
+import { BROWSER_MEASUREMENT } from '@/lib/measurement'
 import { HOME_TITLE, PAGE_TITLE_TEMPLATE } from '@/lib/page-title'
 import { siteOrigin } from '@/lib/site-url'
 import { themeBootScript, THEME_BAR_COLOR } from '@/lib/theme'
@@ -38,7 +39,7 @@ const plexMono = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),
   title: { template: PAGE_TITLE_TEMPLATE, default: HOME_TITLE },
-  description: "Explore market signals, company data, scorecards, relationships, watchlists, and AI research in Vesconte.",
+  description: "Explore company data, rankings, relationships and watchlists in Vesconte.",
 };
 
 // The browser's own bars and first canvas, for System. A reader who chose Light or
@@ -72,8 +73,8 @@ export default function RootLayout({
           <ScrollRuntimeProvider defaultProfile="standard">
             <SiteChromeMotion />
             <TabTitleWhileLoading />
-            <AnalyticsProvider />
-            <OptionalSessionReplay />
+            {BROWSER_MEASUREMENT ? <AnalyticsProvider /> : null}
+            {BROWSER_MEASUREMENT ? <OptionalSessionReplay /> : null}
             {children}
             <ConditionalFooter>
               <SiteFooter />

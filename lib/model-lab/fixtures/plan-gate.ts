@@ -7,7 +7,8 @@ import { atLeast } from './capabilities'
  * envelope, guards, ranges, robustness checks, set results and the compare difference; the luck
  * parts, the sealed hold-out numbers, keeping a variant, opening a hold-out and the models stay
  * on the internal plan. Free sees none of the gated blocks. A withheld part is null with
- * `internal_plan_required`, the word main serves while `PLAN_REASONS_ENABLED` is off.
+ * `internal_plan_required`, the word an older backend serves for every block (main names the
+ * block's minimum plan; `tests/model-lab-plan-reasons.test.ts` reads those bodies).
  */
 
 export type GatedBlock = 'envelope' | 'checks' | 'intervals' | 'robustness' | 'set_results' | 'compare_difference' | 'luck'
@@ -31,7 +32,7 @@ export const MINIMUM_PLAN: Readonly<Record<GatedBlock, Plan>> = {
   models: 'internal',
 }
 
-/** finance-backend `reason()` while `PLAN_REASONS_ENABLED` is off. */
+/** The one plan reason of an older backend. */
 export const PLAN_REASON = 'internal_plan_required'
 
 export const allows = (plan: Plan, block: GatedBlock): boolean => atLeast(plan, MINIMUM_PLAN[block])

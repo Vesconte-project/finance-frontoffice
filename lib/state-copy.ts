@@ -24,9 +24,9 @@ import { HISTORY_YEARS } from './statement-period'
  * those acts cannot be taken back: opening the hold-out (`lab.run.holdout-confirm`,
  * 2026-12-04), proposing a model with consent and withdrawing it (`lab.model.*-confirm`,
  * F5.1), and an address, a way in, the other sessions or a key leaving the account
- * (`account.*-confirm`, 2026-12-22). Two can: blocking an AI app and allowing it again
- * (`account.connection.*-confirm`). They ask because each changes at once what an app
- * outside this site can read.
+ * (`account.*-confirm`, 2026-12-22). Three can: blocking an AI app and allowing it again
+ * (`account.connection.*-confirm`), which change at once what an app outside this site can
+ * read, and deleting something of the Lab (`lab.delete-confirm`), which stands for 30 days.
  */
 export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
@@ -119,7 +119,7 @@ export const STATE_COPY = {
     title: '{ticker} wasn’t saved',
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
-    where: 'Company page: the star, when saving fails',
+    where: 'Company page: the star, when saving fails; /dashboard/watchlist: Undo, when it fails',
   },
   'watchlist.remove.failed': {
     status: 'error',
@@ -128,7 +128,7 @@ export const STATE_COPY = {
     title: '{ticker} wasn’t removed',
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
-    where: 'Company page: the filled star, when removing fails',
+    where: 'Company page: the filled star, when removing fails; /dashboard/watchlist: Remove from watchlist, when it fails',
   },
   'account.billing.failed': {
     status: 'error',
@@ -247,13 +247,30 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/alerts, when the inbox cannot be read',
   },
+  'companies.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Companies didn’t load',
+    primary: 'Try again',
+    where: '/companies, when the figures cannot be read',
+  },
+  'companies.failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Companies didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: '/companies, when the figures cannot be read and the answer says when to ask again',
+  },
   'alerts.unpublished': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Being built',
     title: 'Alerts aren’t open yet',
     primary: 'Open theses',
-    where: '/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
+    where: '/alerts: the timeline column, when the inbox is not served (404); tested theses show beside it as quiet sources',
   },
   'alerts.new': {
     status: 'empty',
@@ -263,7 +280,7 @@ export const STATE_COPY = {
     title: 'No alerts yet',
     description: 'Watch a tested thesis to hear when its evidence moves.',
     primary: 'Test a thesis',
-    where: '/alerts, on an account with no theses and no panels',
+    where: '/alerts, on an account with no theses',
   },
 
   // Inline: one block failed or is gated; the rest of the page works.
@@ -427,56 +444,6 @@ export const STATE_COPY = {
     where: '/account/plan: the plan block, when the account read fails',
   },
 
-  // ---------- Model Lab · panels unit (panels.empty, lab.panels.*) ----------
-  // Owned by the Model Lab panels unit (2026-12-01): /lab/panels, /new and /[id].
-  // A tab whose read fails uses the home unit's lab.error.<code>.inline entries.
-  'panels.empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No panels yet',
-    description: 'Combine tested models into one panel.',
-    primary: 'Build a panel',
-    where: '/lab/panels with no panel, when the account has tested models to combine',
-  },
-  'lab.panels.empty.no-models': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No panels yet',
-    description: 'Test a thesis first, then combine the tested models.',
-    primary: 'Test a thesis',
-    where: '/lab/panels with no panel and no tested model to build one from',
-  },
-  'lab.panels.library-empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No tested models yet',
-    description: 'Test a thesis to add its model here.',
-    primary: 'Test a thesis',
-    where: '/lab/panels/new: the models block, when the library is empty',
-  },
-  'lab.panels.create.failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Panel wasn’t created',
-    description: 'Your choices are kept on this page.',
-    primary: 'Try again',
-    where: '/lab/panels/new: right after Create panel fails',
-  },
-  'lab.panels.save.failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Changes weren’t saved',
-    description: 'Your changes are kept on this page.',
-    primary: 'Try again',
-    where: '/lab/panels/[id]: right after Save rule or Save alerts fails',
-  },
-  // ---------- end of the panels unit's block ----------
-
   'company.failed': {
     status: 'error',
     surface: 'inline',
@@ -505,6 +472,106 @@ export const STATE_COPY = {
     primary: 'See plans',
     where: 'Company page: the plan’s limit, reached signed in',
   },
+  'instrument.limit.signed-out': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'Keep reading with an account',
+    description: 'More pages like this open {wait} without an account.',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    note: 'No card, no trial.',
+    where: 'Indicator page: the browsing limit, reached signed out (429)',
+  },
+  'instrument.limit.plan': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Plan limit',
+    title: 'Page limit reached',
+    description: 'More pages like this open {wait}.',
+    primary: 'See plans',
+    where: 'Indicator page: the plan’s limit, reached signed in (429)',
+  },
+  'instrument.day.unkept': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figures kept from {day}',
+    primary: 'See today',
+    where: 'Indicator page: read on a past day the backend has nothing of',
+  },
+  'instrument.auctions.failed': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Some missing',
+    title: 'Auctions didn’t load',
+    description: 'Reload the page to see them.',
+    primary: 'Reload page',
+    where: 'Government bond page: under the events of a month, which then has all but them',
+  },
+  'instrument.past.failed': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Some missing',
+    title: 'Past dates didn’t load',
+    description: 'Reload the page to see them.',
+    primary: 'Reload page',
+    where: 'Government bond page: under the yield curve, which then has its last close alone',
+  },
+  'currency.basket.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No trade basket for {name}',
+    description: 'Its rate shows in any other currency.',
+    primary: 'See in dollars',
+    where: 'Currency page: read in the currency itself, when it has no trade basket',
+  },
+  'currency.rate.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No rate in {name}',
+    description: 'The source has no rate in this currency.',
+    primary: 'See in dollars',
+    where: 'Currency and coin pages: read in a currency whose rate we may not show',
+  },
+  'currency.related.tied': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Nothing to compare in {name}',
+    description: 'It moves less than 0.1% in a typical week.',
+    primary: 'See trade basket',
+    where: 'Currency page: related currencies of one tied to the reader’s currency',
+  },
+  'country.market.rate': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No rate in {name}',
+    description: 'The source has no rate between this currency and that of the market.',
+    primary: 'See own currency',
+    where: 'Country page: its stock market, read in a currency without an exchange rate',
+  },
+  'country.figures.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figures for {name}',
+    description: 'None of the sources publishes its economy.',
+    primary: 'See all countries',
+    where: 'Country page: the first chapter of a country that no source has a figure of',
+  },
+  'country.figure.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figure for {name}',
+    description: 'None of the sources has it for this country.',
+    primary: 'See its output',
+    where: 'Country page: the first chapter, on a figure that this country does not have',
+  },
   'company.prices.failed': {
     status: 'error',
     surface: 'inline',
@@ -519,7 +586,32 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No prices for {ticker}',
     primary: 'Open fundamentals',
-    where: 'Company page: the price chart, when the company has no price history',
+    where: 'Company page: the price chart, when the company or the fund has no price history',
+  },
+  'company.figures.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figures for {ticker}',
+    primary: 'Open fundamentals',
+    where: 'Company page: the figures under the price chart, for a company that is not among those that have them',
+  },
+  'company.figures.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} figures didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the figures under the price chart, when they cannot be read',
+  },
+  'company.figures.failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} figures didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: 'Company page: the figures under the price chart, when the answer says when to ask again',
   },
   'calendar.failed': {
     status: 'error',
@@ -619,6 +711,23 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/dashboard/watchlist, when the list itself fails',
   },
+  'watchlist.figures-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Figures didn’t load',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, over the list, when the figures cannot be read',
+  },
+  'watchlist.figures-failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Figures didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, over the list, when the figures cannot be read and the answer says when to ask again',
+  },
   'watchlist.scores-failed': {
     status: 'error',
     surface: 'inline',
@@ -714,7 +823,7 @@ export const STATE_COPY = {
   // ---------- Model Lab · home unit (lab.*) ----------
   // Owned by the Model Lab home unit (foundation, 2026-12-01). Other Model Lab
   // units keep their words in their own blocks: lab.thesis.*, lab.results.*,
-  // lab.run.*, lab.panels.*, lab.composer.*.
+  // lab.run.*, lab.composer.*.
 
   // The Lab frame, when the Model Lab is not served at all.
   'lab.unpublished': {
@@ -1062,23 +1171,7 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/**: one block, any other failed read',
   },
-  // The home unit's screens: /lab and /lab/review.
-  'lab.home.filtered': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No theses match',
-    primary: 'Clear filters',
-    where: '/lab: the list, when the search, checks or status filter leaves nothing',
-  },
-  'lab.home.alerts.failed': {
-    status: 'error',
-    surface: 'inline',
-    statusLabel: 'Error',
-    title: 'Alerts didn’t load',
-    primary: 'Try again',
-    where: '/lab: the "Since you last looked" column, when the inbox read fails (not when it is not served)',
-  },
+  // The home unit's screens: /lab/review.
   'lab.admin.shared.empty': {
     status: 'empty',
     surface: 'inline',
@@ -1194,6 +1287,15 @@ export const STATE_COPY = {
     secondary: 'Keep it',
     where: '/lab/models/[id], right after Withdraw is pressed on a standing proposal',
   },
+  'lab.model.withdraw-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Not withdrawn',
+    description: '{name}',
+    primary: 'Open the run',
+    where: '/lab/models/[id], after a withdrawal is refused with a closed reason (the reader’s role)',
+  },
   'lab.model.withdraw-failed': {
     status: 'error',
     surface: 'dialog',
@@ -1232,32 +1334,6 @@ export const STATE_COPY = {
     primary: 'Test again',
     secondary: 'Open run',
     where: '/lab/theses/[id], Latest run block: evidence status expired',
-  },
-  'lab.thesis.notes-empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No notes yet',
-    primary: 'Write a note',
-    where: '/lab/theses/[id], Notes block, before the first note',
-  },
-  'lab.thesis.note-failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Note didn’t save',
-    description: 'Your text is still in the box.',
-    primary: 'Try again',
-    where: '/lab/theses/[id], Notes block, right after Save note fails',
-  },
-  'lab.thesis.watch-failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Settings didn’t save',
-    description: 'The previous settings stay on.',
-    primary: 'Try again',
-    where: '/lab/theses/[id], Schedule and triggers block, right after a change fails to save',
   },
   'lab.thesis.share-failed': {
     status: 'error',
@@ -1313,16 +1389,36 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/runs/[id] header, right after Keep this variant fails to reach the platform',
   },
-  // Hold-out (B3.1): asked once before an act that cannot be undone; refused inline with its closed reason.
+  // Hold-out (B3.1): stored numbers, asked before they are shown; refused inline with its closed reason.
   'lab.run.holdout-confirm': {
     status: 'warning',
     surface: 'dialog',
-    statusLabel: 'Once only',
-    title: 'The hold-out opens once',
-    description: 'For these stocks, rule and dates; it cannot be closed again.',
-    primary: 'Open once',
+    statusLabel: 'Confirm',
+    title: 'Open the hold-out',
+    description: 'Its numbers are paid for; once shown, these months count as seen.',
+    primary: 'Open it',
     secondary: 'Not now',
-    where: '/lab/runs/[id], How sure block, right after Open hold-out is pressed on the kept variant',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out is pressed on the kept variant, whose numbers are stored',
+  },
+  // ENG-504: a hold-out of its own, paid apart. The facts under the sentence are `askFacts` (`lib/model-lab/holdout-step.ts`).
+  'lab.run.holdout-ask': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    title: 'Run the hold-out of {name}',
+    description: 'It costs {list}.',
+    primary: 'Run hold-out',
+    secondary: 'Not now',
+    where: '/lab/runs/[id], How sure block, right after Run hold-out is pressed on the kept variant',
+  },
+  'lab.run.holdout-cancel-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The hold-out wasn’t cancelled',
+    description: 'It may still be running.',
+    primary: 'Try again',
+    where: '/lab/runs/[id], How sure block, right after Cancel hold-out fails',
   },
   'lab.run.holdout-refused': {
     status: 'warning',
@@ -1333,36 +1429,35 @@ export const STATE_COPY = {
     primary: 'See the log',
     where: '/lab/runs/[id], How sure block, after Open hold-out is refused with a closed reason',
   },
-  // Delete a run or a thesis (founder, 2026-12-07): asked once before an act that cannot be undone. Words agreed with him.
-  'lab.run.delete-confirm': {
+  // Deleting asks once and can be taken back for 30 days.
+  'lab.delete-confirm': {
     status: 'warning',
     surface: 'dialog',
-    statusLabel: 'Final',
-    title: 'Delete this run',
-    description: 'Results are removed for good; its trial still counts for these stocks and rule.',
-    primary: 'Delete run',
+    statusLabel: 'Confirm',
+    title: 'Delete this {list}',
+    description: 'Kept in Recently deleted for 30 days; tries still count and coins stay spent.',
+    primary: 'Delete',
     secondary: 'Cancel',
-    note: 'Coins are not refunded',
-    where: '/lab/runs/[id], This run panel, right after Delete run is pressed',
-  },
-  'lab.thesis.delete-confirm': {
-    status: 'warning',
-    surface: 'dialog',
-    statusLabel: 'Final',
-    title: 'Delete this thesis and its runs',
-    description: 'Results are removed for good; its trials still count for these stocks and rule.',
-    primary: 'Delete thesis',
-    secondary: 'Cancel',
-    note: 'Coins are not refunded',
-    where: '/lab/theses/[id], header actions, right after Delete thesis is pressed',
+    where: '/lab/theses/[id] and /lab/runs/[id], right after Delete thesis or Delete run is pressed',
   },
   'lab.run.holdout-failed': {
     status: 'error',
     surface: 'dialog',
     statusLabel: 'Error',
-    title: 'The hold-out didn’t open',
+    title: 'The hold-out may not have opened',
+    description: 'Trying again costs nothing.',
     primary: 'Try again',
     where: '/lab/runs/[id], How sure block, right after Open hold-out fails to reach the platform',
+  },
+  // "This time": an answer lost before it can have opened them.
+  'lab.run.holdout-signed-out': {
+    status: 'invite',
+    surface: 'dialog',
+    statusLabel: 'Signed out',
+    title: 'Sign in again to open it',
+    description: 'Nothing was opened this time.',
+    primary: 'Sign in',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out is refused because the session ended (401)',
   },
   'lab.run.guards-fail': {
     status: 'warning',
@@ -1488,6 +1583,15 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/runs/[id], right after Cancel run fails',
   },
+  'lab.run.cancel-signed-out': {
+    status: 'invite',
+    surface: 'dialog',
+    statusLabel: 'Signed out',
+    title: 'Sign in again to cancel',
+    description: 'Nothing was cancelled.',
+    primary: 'Sign in',
+    where: '/lab/runs/[id], right after Cancel run or Cancel hold-out is refused because the session ended (401)',
+  },
   // ---- Model Lab thesis and results unit: end ----
   // ── Listing lifecycle (round 4, listing-states unit; owner of this block only) ──
   // A suspended listing: its current figures are paused for review and its price
@@ -1605,6 +1709,24 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/new, Your run: the quote failed, in place of the price and checks',
   },
+  'lab.composer.quote.refused': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'This run can’t be priced',
+    description: 'One of its settings isn’t accepted as it is; change your last choice.',
+    primary: 'See your choices',
+    where: '/lab/new, Your run: the quote refused the draft as sent (422), in place of the price and checks; the same draft would only be refused again',
+  },
+  'lab.composer.quote.refused.too_many_variants': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Limit reached',
+    title: 'Too many variants',
+    description: 'Remove some of the values you compare to see the price and checks.',
+    primary: 'Change values',
+    where: '/lab/new, Your run: the quote refused a draft that names more tests than can be listed (422), in place of the price and checks',
+  },
   'lab.composer.pro': {
     status: 'locked',
     surface: 'overlay',
@@ -1620,8 +1742,8 @@ export const STATE_COPY = {
     status: 'error',
     surface: 'dialog',
     statusLabel: 'Limit reached',
-    title: 'Run allowance used up',
-    description: 'Nothing was charged.',
+    title: 'Not enough allowance left',
+    description: 'Nothing was charged; a smaller run may still fit.',
     primary: 'See plans',
     where: '/lab/new: Run refused for the allowance (402), renewal date not known',
   },
@@ -1629,10 +1751,64 @@ export const STATE_COPY = {
     status: 'error',
     surface: 'dialog',
     statusLabel: 'Limit reached',
-    title: 'Run allowance used up',
-    description: 'Nothing was charged; your allowance renews {wait}.',
+    title: 'Not enough allowance left',
+    description: 'Nothing was charged; a smaller run may fit, and your allowance renews {wait}.',
     primary: 'See plans',
     where: '/lab/new: Run refused for the allowance (402), with the period end',
+  },
+  'lab.composer.refused.internal_cap_exhausted': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'Not enough left this month',
+    description: 'Nothing was charged; a smaller run may still fit.',
+    primary: 'Check the run',
+    where: '/lab/new: Run refused, the internal month has less left than this run costs (402)',
+  },
+  'lab.composer.refused.storage_quota_exhausted': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'Not enough free storage',
+    description: 'Nothing was charged; fewer variants may fit, or delete runs and wait 30 days.',
+    primary: 'Open your runs',
+    where: '/lab/new: Run refused, the results already stored leave too little space for its own (402)',
+  },
+  'lab.composer.refused.storage_held_by_runs': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'Runs in progress hold the storage',
+    description: 'Nothing was charged; fewer variants may fit, or wait for a run to end.',
+    primary: 'Open your runs',
+    where: '/lab/new: Run refused, only the space kept for the runs in progress is in the way (402)',
+  },
+  'lab.composer.refused.run_exceeds_storage': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'This run is too large',
+    description: 'Nothing was charged; compare fewer variants so its results can be stored.',
+    primary: 'Check the run',
+    where: '/lab/new: Run refused, its results alone need more than the whole storage (402)',
+  },
+  'lab.composer.refused.too_many_variants': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'Too many variants',
+    description: 'Nothing was charged; remove some of the values you compare.',
+    primary: 'Check the run',
+    where: '/lab/new: Run refused, the draft names more tests than can be listed (422)',
+  },
+  'lab.composer.refused.duplicate_variants': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Some variants repeat each other',
+    description: 'Nothing was charged; remove the values that change nothing.',
+    primary: 'Check the run',
+    where: '/lab/new: Run refused, two or more variants are the same test (422)',
   },
   'lab.composer.refused.forbidden': {
     status: 'error',
@@ -1642,6 +1818,24 @@ export const STATE_COPY = {
     description: 'Nothing was charged.',
     primary: 'Open your plan',
     where: '/lab/new: Run refused (403)',
+  },
+  'lab.composer.refused.internal_research_permission_required': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'No access',
+    title: 'Your role can’t start runs',
+    description: 'Nothing was charged; ask an admin if you need to start runs.',
+    primary: 'Open your runs',
+    where: '/lab/new: Run refused, the reader’s role on the internal plan does not start runs (403)',
+  },
+  'lab.composer.refused.research_plan_required': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'No access',
+    title: 'This run needs a plan',
+    description: 'Nothing was charged; your account has no plan that includes runs.',
+    primary: 'See plans',
+    where: '/lab/new: Run refused, the subscription names no plan (403)',
   },
   'lab.composer.refused.unavailable': {
     status: 'error',
@@ -1733,16 +1927,35 @@ export const STATE_COPY = {
     primary: 'Open Lab home',
     where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
   },
-  'lab.composer.again.refused': {
+  'lab.composer.signal-test': {
     status: 'error',
     surface: 'page',
     section: 'Model Lab',
-    statusLabel: 'Can’t reuse',
-    title: 'This run can’t be repeated',
-    description: 'Its settings no longer fit today’s choices.',
+    statusLabel: 'No strategy',
+    title: 'Signal tests can’t open here',
+    description: 'The form builds a strategy, and a signal test has none.',
     primary: 'Open the thesis',
     secondary: 'New thesis',
-    where: '/lab/new?again=<test> when GET /tests/{id}/draft answers 409 draft_not_resubmittable (BE-41): never a guessed draft',
+    where: '/lab/new from a signal test, or from a thesis that has only signal tests: never a strategy form in its place',
+  },
+  // The composer starts from a run's settings; these say, above it, that it could not.
+  'lab.composer.defaults.unread': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Not copied',
+    title: 'These are the default settings',
+    description: 'The run’s own settings can’t be filled in.',
+    primary: 'Open the run',
+    where: '/lab/new from a run (Test again, Change run, Edit thesis) whose settings cannot be read or no longer fit today’s choices',
+  },
+  'lab.composer.defaults.no-run': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Not tested',
+    title: 'These are the default settings',
+    description: 'This thesis has no run to take settings from.',
+    primary: 'Open the thesis',
+    where: '/lab/new?thesis=<id> for a thesis with no run to take the settings from',
   },
   // ENG-365: Composer6 "Rules on confidence" draws the reader's own last run of the job. Inline, in the chart's place.
   'lab.composer.rules.no-run': {
@@ -1985,14 +2198,14 @@ export type StateId = keyof typeof STATE_COPY
 /** The states with something to press: every one but an account no AI app has signed in to, which starts in the app. */
 export type ActionStateId = { [Id in StateId]: (typeof STATE_COPY)[Id] extends { primary: string } ? Id : never }[StateId]
 
-export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string; sector?: string }
+export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string; sector?: string; day?: string }
 
 export type ResolvedStateCopy = Omit<StateCopy, 'where' | 'primary'> & { id: StateId; primary: string }
 /** The same, for a state that may have nothing to press. */
 export type ResolvedAnyStateCopy = Omit<ResolvedStateCopy, 'primary'> & Pick<StateCopy, 'primary'>
 
 function fill(text: string, params: StateParams): string {
-  return text.replace(/\{(ticker|count|list|name|wait|sector)\}/g, (match, key: keyof StateParams) => {
+  return text.replace(/\{(ticker|count|list|name|wait|sector|day)\}/g, (match, key: keyof StateParams) => {
     const value = params[key]
     if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
     return String(value)
@@ -2019,9 +2232,10 @@ export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'er
 export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']
 
 /* ---------- Account: deletion request (founder FV-21, 2026-12-01) ----------
- * Not a state, so no PromptPanel: a row of the account page, in place of
- * Clerk's self-serve delete. Deleting the Clerk user alone left a paid plan
- * billing and the account's data in place, so the reader asks support.
+ * Not a state, so no PromptPanel: the row of the account page while the backend
+ * does not delete accounts, or refuses this one. Never Clerk's self-serve delete:
+ * deleting the Clerk user alone left a paid plan billing and the account's data in
+ * place. The words of the deletion itself are in `lib/account/copy.ts`.
  * `{email}` is the support address; the subject and body name the account ID
  * only. One month to answer is what the GDPR asks. Budgets: title and button 1–3 words, the line one sentence. */
 export const ACCOUNT_DELETION_COPY = {

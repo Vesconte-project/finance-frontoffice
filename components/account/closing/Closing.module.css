@@ -1,0 +1,152 @@
+/*
+ * The page of an account that waits to be deleted: one panel of the house on the house's sky. The
+ * measures the sky turns around are the house's own (House.module.css), so nothing jumps between
+ * the two pages.
+ */
+.stage {
+  --margin: 24px;
+  --picture: 112px;
+  --under-header: 72px;
+  --opening-top: 28px;
+  --room: 40px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100svh;
+  margin-top: -72px;
+  padding-top: var(--under-header);
+}
+
+/* A little above the middle, where the eye takes a lone thing for centred. */
+.house {
+  display: grid;
+  grid-template-rows: 2fr auto 3fr;
+  width: 100%;
+  max-width: calc(34rem + 2 * var(--margin));
+  margin-inline: auto;
+  padding: 32px var(--margin);
+}
+
+/* A panel of the house (Room.module.css), with the lit edge of the one the reader came for. */
+.panel {
+  position: relative;
+  grid-row: 2;
+  min-width: 0;
+  padding: 36px var(--room) var(--room);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 10px;
+  border-top: 2px solid var(--accent);
+  border-radius: 10px 10px 0 0;
+  mask-image: linear-gradient(90deg, black, color-mix(in srgb, black 35%, transparent) 45%, transparent 85%);
+  pointer-events: none;
+}
+
+.title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* Reading starts here when the page answers a press. A ring would read as a button. */
+.title:focus-visible {
+  outline: none;
+}
+
+.line {
+  margin: 12px 0 0;
+  color: var(--text-body);
+  font-size: 1rem;
+  line-height: 1.625rem;
+  text-wrap: pretty;
+}
+
+/* Each sentence starts its own line: the date is what the reader looks for. */
+.line > span {
+  display: block;
+}
+
+.line time {
+  color: var(--text);
+  font-weight: 500;
+  /* Whole on the next line when it does not fit on this one, and broken only when no line holds it. */
+  display: inline-block;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.panel [data-account-said-here]:not(:empty) {
+  margin-top: 16px;
+}
+
+.wait {
+  display: grid;
+  gap: 14px;
+}
+
+.wait > :nth-child(1) {
+  width: min(18rem, 80%);
+  height: 1.75rem;
+}
+
+.wait > :nth-child(2) {
+  width: min(24rem, 95%);
+  height: 1rem;
+}
+
+.wait > :nth-child(3) {
+  width: 9.5rem;
+  height: 44px;
+  margin-top: 16px;
+}
+
+@media (max-width: 47.99rem) {
+  .stage {
+    --margin: 20px;
+    --picture: 84px;
+    --under-header: 66px;
+    --opening-top: 12px;
+    --room: 24px;
+  }
+
+  .panel {
+    padding-top: 26px;
+  }
+
+  .title {
+    font-size: 1.5rem;
+  }
+
+  .answers {
+    display: grid;
+    gap: 10px;
+  }
+
+  .wait > :nth-child(3) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 22rem) {
+  .stage {
+    --margin: 14px;
+    --room: 18px;
+  }
+}

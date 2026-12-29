@@ -14,7 +14,6 @@ import {
   displayCurrencyCode,
   isListedCurrency,
   missingPriceConversions,
-  isoCurrency,
   parseConvertedCloses,
   parseCurrenciesPayload,
   parseMoneyEntry,
@@ -143,8 +142,6 @@ test('the currency list is parsed defensively and only listed codes are accepted
   assert.equal(isListedCurrency(unavailable, 'USD'), false, 'nothing converts without the rate tables')
   assert.equal(displayCurrencyCode('usd'), null)
   assert.equal(displayCurrencyCode(['EUR']), 'EUR')
-  assert.equal(isoCurrency('GBp'), 'GBP')
-  assert.equal(isoCurrency('ZAc'), 'ZAR')
 })
 
 test('links carry the display currency in the URL, the only place it lives', () => {
@@ -168,8 +165,8 @@ test('the tabs read their amounts in the display currency; indicators and signal
     const source = readFileSync(file, 'utf8')
     for (const read of reads) assert.match(source, read, file)
   }
-  // Earnings figures carry no currency, so the Events tab formats them in the listing's.
-  assert.match(readFileSync('components/stocks/StockEventsResearch.tsx', 'utf8'), /EarningsAgainstEstimate rows=\{history\} currency=\{data\.listingCurrency\}/)
+  // Earnings figures carry no currency: they are in that of the revenue the company reports, never the listing's.
+  assert.match(readFileSync('components/stocks/StockEventsResearch.tsx', 'utf8'), /EarningsAgainstEstimate rows=\{history\} currency=\{data\.revenueCurrency\}/)
   // Signals and the bars that feed the technical readings are read as reported.
   assert.doesNotMatch(readFileSync('app/(app)/stocks/[ticker]/signals/page.tsx', 'utf8'), /display-currency|displayCurrency/)
   const overview = readFileSync('app/(app)/stocks/[ticker]/page.tsx', 'utf8')

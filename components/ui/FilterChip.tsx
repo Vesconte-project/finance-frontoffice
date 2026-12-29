@@ -77,7 +77,7 @@ export default function FilterChip({
       onClick={onClick}
       className={sharedClass}
       title={title}
-      aria-pressed={active || undefined}
+      aria-pressed={active}
       {...analyticsAttrs}
     >
       {content}

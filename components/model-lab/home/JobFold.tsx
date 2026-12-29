@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -72,22 +72,29 @@ export type GroupItem = Readonly<{
 /**
  * A job group's thesis rows: the first `shown` (wide) or `phoneShown` (phone) drawn, the rest
  * behind one "Show N more" that counts what that width hides. One list, each row once. A band
- * shows while any row under it does.
+ * shows while any row under it does. The line goes once it is pressed, so the focus moves to the
+ * first row it showed.
  */
 export function GroupRows({ rows, shown, phoneShown }: { rows: readonly GroupItem[]; shown: number; phoneShown: number }) {
-  const [open, setOpen] = useState(false)
+  // The first rank the pressed line kept back; null until it is pressed.
+  const [from, setFrom] = useState<number | null>(null)
+  const open = from !== null
   const id = useId()
+  const listRef = useRef<HTMLUListElement>(null)
   const theses = rows.filter((r) => !r.band).length
   const wide = Math.max(0, theses - shown)
   const phone = Math.max(0, theses - phoneShown)
   const list = 'divide-y divide-[var(--line-soft,var(--line))]'
-  const toggle = (count: number, className: string) => (
+  useEffect(() => {
+    if (from !== null) listRef.current?.querySelector<HTMLElement>(`:scope > [data-rank="${from}"]`)?.focus()
+  }, [from])
+  const toggle = (count: number, keptBack: number, className: string) => (
     <button
       type="button"
       aria-expanded={false}
       aria-controls={id}
-      onClick={() => setOpen(true)}
-      className={cn('group/more min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] text-content-muted hover:bg-[var(--surface-soft)] hover:text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]', className)}
+      onClick={() => setFrom(keptBack)}
+      className={cn('group/more min-h-9 max-xl:min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] text-content-muted hover:bg-[var(--surface-soft)] hover:text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]', className)}
       data-fold-toggle="rows"
     >
       {/* The list's last line, as wide as a row: the count, then a chevron that nudges down on hover (FV, 2026-12-08). */}
@@ -97,17 +104,17 @@ export function GroupRows({ rows, shown, phoneShown }: { rows: readonly GroupIte
   )
   return (
     <>
-      <ul id={id} className={cn(list, 'border-t border-[var(--line-soft,var(--line))]')}>
+      <ul ref={listRef} id={id} className={cn(list, 'border-t border-[var(--line-soft,var(--line))]')}>
         {rows.map((row, i) => (
-          <li key={i} className={cn(!open && row.rank >= shown && 'hidden', !open && row.rank >= phoneShown && row.rank < shown && 'max-sm:hidden')} data-benchmark-band={row.band ? '' : undefined}>
+          <li key={i} tabIndex={-1} data-rank={row.rank} className={cn('focus:outline-none', !open && row.rank >= shown && 'hidden', !open && row.rank >= phoneShown && row.rank < shown && 'max-sm:hidden')} data-benchmark-band={row.band ? '' : undefined}>
             {row.node}
           </li>
         ))}
       </ul>
       {open ? null : (
         <>
-          {phone > 0 ? toggle(phone, 'flex sm:hidden') : null}
-          {wide > 0 ? toggle(wide, 'hidden sm:flex') : null}
+          {phone > 0 ? toggle(phone, phoneShown, 'flex sm:hidden') : null}
+          {wide > 0 ? toggle(wide, shown, 'hidden sm:flex') : null}
         </>
       )}
     </>

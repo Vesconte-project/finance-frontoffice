@@ -1,0 +1,38 @@
+/* A figure, and under it what it is of. */
+.two {
+  display: inline-grid;
+}
+
+.two small {
+  color: var(--text-small);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+}
+
+/* The line stands before its figure, and both take one width in every row. */
+.year {
+  display: flex;
+  align-items: center;
+  justify-content: var(--side);
+  gap: 0.625rem;
+}
+
+.year > [data-mini-line] {
+  flex: 0 1 4.5rem;
+  min-width: 1.5rem;
+  height: 1.375rem;
+}
+
+.year strong {
+  min-width: 3.75rem;
+  font-weight: 400;
+  text-align: right;
+}
+
+.year strong[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.year strong[data-tone='down'] {
+  color: var(--color-negative);
+}

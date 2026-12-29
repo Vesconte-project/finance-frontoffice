@@ -10,7 +10,7 @@ import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, Rank
  */
 
 /** Heat of one measure over dates and maturities: `CurveField`. */
-export type CurveFieldMeasure = { key: string; label: string; unit: InstrumentUnit; /** Around zero. */ signed: boolean; /** One row per term, one value per date. */ rows: readonly (readonly number[])[] }
+export type CurveFieldMeasure = { key: string; label: string; unit: InstrumentUnit; /** Around zero. */ signed: boolean; /** One row per term, one value per date; null for a day without one. */ rows: readonly (readonly (number | null)[])[] }
 /** A line with its ranges, for one choice the reader can make. */
 export type BondLine = { key: string; label: string; series: InstrumentSeries; ranges: readonly SeriesRange[] }
 /** One of a set of choices, by its key. */
@@ -92,18 +92,20 @@ export type CurveFieldData = {
 }
 /** What a bond's owner can take, by maturity. `value` is null for one repaid within the time held. */
 export type BondRisk = { term: string; name: string; value: number }
+/** The rates that a curve implies on one day. `why` says why some of the years, or all, have none. */
+export type ImpliedDay = CurveLine & { why?: string }
+/** The one-year rate that a curve implies for each stretch of years, to year 10: today, and on the days the curve is compared with. */
+export type ImpliedRates = { terms: readonly CurveTerm[]; now: ImpliedDay; past: readonly ImpliedDay[] }
 export type TermRow = {
   key: string
   name: string
-  yield: number
-  /** Points. */
-  day: number
-  month: number
-  year: number
-  low: number
-  high: number
-  /** Place between them, 0 to 1. */
-  position: number
+  yield: number | null
+  /** Points. Null where one of the two days has no figure. */
+  day: number | null
+  month: number | null
+  year: number | null
+  /** The ends of ten years and the place between them, 0 to 1. */
+  range?: { low: number; high: number; position: number }
 }
 export type YieldsCurve = {
   kinds: readonly CurveKind[]
@@ -112,7 +114,7 @@ export type YieldsCurve = {
   cushion: ByChoice<readonly BondRisk[]>
   /** Change of price in percent if yields rise by so many points. */
   fall: ByChoice<readonly BondRisk[]>
-  forwards: { terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[]; today: number }
+  implied: ImpliedRates
   terms: readonly TermRow[]
 }
 

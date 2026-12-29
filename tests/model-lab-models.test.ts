@@ -6,8 +6,6 @@ import { ModelLabError } from '../lib/model-lab/contract'
 import { CONSENT, fixtureModelId } from '../lib/model-lab/fixtures/models'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import {
-  LINE_REASONS,
-  LINE_REASON_WORD,
   PROPOSE_REFUSALS,
   PROPOSE_REFUSED,
   isModelId,
@@ -128,8 +126,10 @@ test('the card reads every line in the backend example, with no score', () => {
   assert.equal('score' in card, false)
 })
 
-test('the card is strict: an unknown reason, a value on a line not built, or a missing line refuses it', () => {
-  refuses(() => parseModelCard(wire(cardWire({ intended_use: nil('none', 'brand_new_reason') }))))
+test('the card is strict: a missing line without a reason, a value on a line not built, or a missing line refuses it', () => {
+  refuses(() => parseModelCard(wire(cardWire({ intended_use: nil('none', '') }))))
+  // A reason this site has no words for yet is still the line's reason: the page says "Not known", it does not break.
+  assert.equal(parseModelCard(wire(cardWire({ intended_use: nil('none', 'brand_new_reason') }))).lines.intendedUse.reason, 'brand_new_reason')
   refuses(() => parseModelCard(wire(cardWire({ registry: { value: { version: 1 }, source: 's', reason: null } }))))
   refuses(() => parseModelCard(wire(cardWire({ period: { value: { effective_start: '2021-01-04' }, source: 's', reason: 'not_recorded' } }))))
   refuses(() => parseModelCard(wire(cardWire({ hold_out: { value: { ...holdOutWire(), status: 'peeked' }, source: 's', reason: null } }))))
@@ -140,8 +140,7 @@ test('the card is strict: an unknown reason, a value on a line not built, or a m
   refuses(() => parseModelCard(wire(cardWire({ extra: nil('x', 'not_built') }))))
 })
 
-test('every closed line reason has a reader word', () => {
-  for (const reason of LINE_REASONS) assert.ok(LINE_REASON_WORD[reason], reason)
+test('every closed refusal of a proposal has a short sentence', () => {
   for (const reason of PROPOSE_REFUSALS) assert.ok(PROPOSE_REFUSED[reason].split(/\s+/).length <= 14, reason)
 })
 
@@ -185,6 +184,8 @@ test('the consent text, the propose body and the 409 reasons are closed', () => 
   assert.equal(proposeRefusal({ reason: 'owner_must_propose' }), null)
   assert.equal(proposeRefusal('holdout_not_opened'), null)
   assert.equal(withdrawRefusal({ reason: 'not_proposed' }), 'not_proposed')
+  // The reader's role is a refusal of its own (403), never "try again".
+  assert.deepEqual([proposeRefusal({ reason: 'read_only_role' }), withdrawRefusal({ reason: 'read_only_role' })], ['read_only_role', 'read_only_role'])
   assert.equal(withdrawRefusal({ reason: 'proposal_withdrawn' }), null)
 })
 
@@ -192,6 +193,10 @@ test('only the owner of a model with a judged claim on its opened hold-out is of
   const card = parseModelCard(wire(cardWire()))
   assert.equal(proposalState(card), 'propose')
   assert.equal(proposalState({ ...card, mine: false }), 'not-owner')
+  // Opened by a run deleted since: the card says when, as it always did.
+  const { opened } = holdOutWire()
+  const nobody = parseModelCard(wire(cardWire({ hold_out: { value: { ...holdOutWire(), opened: { ...opened, test_id: null, variant_id: null, keep_index: null } }, source: 's', reason: null } })))
+  assert.equal(nobody.lines.holdOut.value?.opened?.openedAt, opened.opened_at)
   const sealed = parseModelCard(wire(cardWire({ hold_out: { value: { from: '2025-09-30', to: '2026-09-29', status: 'sealed', opened: null, results: null, claims: null }, source: 's', reason: null } })))
   assert.equal(proposalState(sealed), 'not-ready')
   const proposed = parseModelCard(wire(cardWire({ candidate: { value: candidateWire(), source: 'model_lab_candidates', reason: null } })))

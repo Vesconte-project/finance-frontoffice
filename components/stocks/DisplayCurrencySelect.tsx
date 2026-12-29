@@ -7,7 +7,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Dialog from '@/components/ui/Dialog'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { useDisplayCurrencies, useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
-import { isoCurrency, withDisplayCurrency, type TrackedListing, type TrackedListings } from '@/lib/display-currency'
+import { currencyUnit } from '@/lib/currency'
+import { withDisplayCurrency, type TrackedListing, type TrackedListings } from '@/lib/display-currency'
 import { exchangeDisplayName } from '@/lib/exchange-names'
 import styles from './DisplayCurrencySelect.module.css'
 
@@ -174,11 +175,13 @@ export default function DisplayCurrencySelect({
   ticker,
   listingCurrency,
   listings,
+  hasScore,
   appearance = 'pill',
 }: {
   ticker: string
   listingCurrency: string | null
   listings: TrackedListings | null
+  hasScore: boolean
   /**
    * `pill` is the header control. `row` is a full-width line in the phone
    * menu, where the ticker's actions live on small screens (PRD-84).
@@ -194,7 +197,7 @@ export default function DisplayCurrencySelect({
   const titleId = useId()
   const footnoteId = useId()
 
-  const listing = isoCurrency(listingCurrency)
+  const listing = currencyUnit(listingCurrency)?.currency ?? null
   const listingLabel = listing ?? listingCurrency ?? 'Listing'
   const available = currencies.status === 'ready' && currencies.payload.available
   const options = available ? currencies.payload.currencies.filter((option) => option.code !== listing) : []
@@ -254,7 +257,7 @@ export default function DisplayCurrencySelect({
                 </button>
                 <span id={footnoteId} role="tooltip" className={styles.tooltip}>
                   <span className={`${styles.code} ${styles.real}`} aria-hidden="true">{listingLabel}</span> is the traded price.{' '}
-                  <span className={styles.approx}>≈</span> is converted at each day’s rate, not a traded listing. Ratios and scores don’t change.
+                  <span className={styles.approx}>≈</span> is converted at each day’s rate, not a traded listing. {hasScore ? 'Ratios and scores' : 'Ratios'} don’t change.
                 </span>
               </span>
             </div>

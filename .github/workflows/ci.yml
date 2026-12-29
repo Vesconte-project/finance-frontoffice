@@ -29,6 +29,15 @@ jobs:
       - name: Check docs scope
         run: node scripts/check-docs-scope.mjs
 
+      # Always, before routing: a change cannot edit the list of published texts on its base branch.
+      - name: Check published legal texts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/check-legal-published.mjs
+
       - name: Route changed files
         id: route
         env:

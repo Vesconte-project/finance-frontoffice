@@ -21,6 +21,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 function load(file, imports) {
   const code = ts.transpileModule(readFileSync(file, 'utf8'), {
+    fileName: file, // a `.ts` file has no JSX: `<T>(…)` is a generic function there
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const exports = {}
@@ -51,12 +52,14 @@ const missingValue = load('lib/missing-value.ts', {})
 const testPeriods = load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue })
 const runIndex = load('lib/model-lab/run-index.ts', { './case': caseMod, './contract': contract, './jobs': jobs, './read-models': readModels, './test-periods': testPeriods })
 const theses = load('lib/model-lab/theses.ts', { './case': caseMod, './contract': contract, './jobs': jobs, './run-index': runIndex })
-const runsView = load('lib/model-lab/runs-view.ts', { './jobs': jobs, './ia': ia, './read-models': readModels, './run-search': runSearch })
+// Only its words for a missing figure are read here, so its readers of test results are left out.
+const results = load('lib/model-lab/results.ts', { './contract': contract, './calendar-days': {}, './check-summary': {}, './counted-days': {}, '../missing-value': missingValue, './jobs': jobs, './result-blocks': {}, './run-context': {}, './test-periods': testPeriods })
+const runsView = load('lib/model-lab/runs-view.ts', { './jobs': jobs, './ia': ia, './results': results, './read-models': readModels, './run-search': runSearch, './test-periods': testPeriods })
 const thesisSentence = load('lib/model-lab/thesis-sentence.ts', {})
 const labHome = load('lib/model-lab/lab-home.ts', { './compare': { jobName: (job) => job }, './jobs': jobs, './thesis-sentence': thesisSentence })
 const alertsView = load('lib/model-lab/alerts-view.ts', { '../format-date': formatDate })
 const frame = load('lib/model-lab/frame.ts', {})
-const runStrip = load('lib/model-lab/run-strip.ts', { './thesis-sentence': thesisSentence })
+const runStrip = load('lib/model-lab/run-strip.ts', { './run-index': runIndex, './runs-view': runsView, './thesis-sentence': thesisSentence })
 const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 
 const common = {
@@ -98,12 +101,42 @@ const List = load('components/model-lab/ThesisList.tsx', {
   '@/lib/state-copy': { stateCopy: () => ({}) },
   './Sparkline': Leaf,
 })
+const Runs = load('components/model-lab/thesis/RunsBlock.tsx', {
+  ...common,
+  '@/components/ui/StatePrompt': Leaf,
+  '@/components/ui/Button': { buttonClass: () => '' },
+  '../PhoneFold': { PhoneMoreList: Leaf },
+  '@/lib/model-lab/phone-fold': { PHONE_OPEN_RUNS: 3, phoneFoldAttr: () => ({}), phoneFoldCount: () => 0 },
+  '@/lib/model-lab/test-periods': testPeriods,
+}).default
+// The other places that draw a row of the run index: its list, the run page's rail and the compare picker, with the real missing mark.
+const rowImports = {
+  ...common,
+  '@/components/ui/MissingValue': load('components/ui/MissingValue.tsx', { ...react, '@/lib/missing-value': missingValue, '@/lib/utils': { cn }, './MissingValue.module.css': styles }),
+  '@/components/ui/BeingBuilt': { default: Leaf, BeingBuiltCell: Leaf, BeingBuiltHead: Leaf },
+  '@/lib/model-lab/board-elements': boardElements,
+  '@/lib/model-lab/results-view': load('lib/model-lab/results-view.ts', { '../format-date': formatDate, './params': {}, './results': { reasonWord: (reason) => reason, reasonText: () => '' }, './run-index': runIndex, './runs-view': runsView, './test-periods': testPeriods }),
+  './marks': { KeptRing: Leaf, toneClass: () => '' },
+}
+const RunRail = load('components/model-lab/results/RunRail.tsx', rowImports).default
+const { PickRow } = load('components/model-lab/results/PickRow.tsx', rowImports)
+const RunsTable = load('components/model-lab/runs/RunsTable.tsx', {
+  ...rowImports,
+  '@/components/model-lab/frame/FamilyMark': Leaf,
+  '@/components/model-lab/home/RunStrip': Strip,
+  '@/components/ui/DataTable': { TableBase: Leaf, TableShell: Leaf },
+  '@/lib/model-lab/frame': frame,
+  '@/lib/model-lab/phone-fold': { phoneFoldAttr: () => ({}) },
+  '@/lib/model-lab/run-index': runIndex,
+  '@/lib/model-lab/run-strip': runStrip,
+  './ComparePick': { PickBox: Leaf },
+}).default
 const SourceCard = load('components/model-lab/alerts/SourceCard.tsx', {
   ...common,
   '@/lib/model-lab/alerts-view': alertsView,
   '../Sparkline': Leaf,
   './AlertsPulse': Leaf,
-  './marks': { NeededMark: Leaf, SourceIcon: Leaf },
+  './marks': { SourceIcon: Leaf },
   './alerts.module.css': styles,
 }).default
 
@@ -191,7 +224,7 @@ test('the thesis list row and the alerts source card print the served percent to
   const row = text(render(List.ThesisRow, { thesis: t }))
   assert.match(row, /After costs \+51\.1% vs \+39\.4%/)
   assert.doesNotMatch(row, /5112|3936/)
-  const card = text(render(SourceCard, { source: { key: 'thesis:x', kind: 'thesis', id: THESIS, name: 'Winners', total: 0, unread: 0, lastSevenDays: 0, lastAt: null, thesis: t, panel: null }, days: [], active: false, onToggle: () => {}, quiet: true }))
+  const card = text(render(SourceCard, { source: { key: 'thesis:x', kind: 'thesis', id: THESIS, name: 'Winners', total: 0, unread: 0, lastAt: null, thesis: t }, days: [], active: false, onToggle: () => {}, quiet: true }))
   assert.match(card, /\+51\.1% vs benchmark \+39\.4%/)
   assert.doesNotMatch(card, /5112|3936/)
 })
@@ -216,6 +249,68 @@ test('guard: the thesis row and Recent runs print the same figure for the same r
       assert.equal(rowFigure, recentFigure, `${job} ${value}`)
     }
   }
+})
+
+/** The run index with one run that has no numbers: a set's say `test_is_a_set`, whatever its state. */
+const withoutNumbers = (over) => {
+  const reason = over.variants > 1 ? 'test_is_a_set' : 'not_completed'
+  const page = runPage({ return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, excess_points_interval_90: null, unavailable: { return_after_costs: reason, benchmark_return: reason, worst_fall: reason, excess_points: reason, excess_points_interval_90: reason } })
+  Object.assign(page.items[0], over)
+  return runIndex.parseRunIndex(page)
+}
+const LATE = { status: 'failed', failure_code: 'timeout', failure_reason: null, unavailable: { failure_reason: 'not_a_training_failure' } }
+
+test('a failed run says why in the list of runs, on a run page’s rail and in the compare picker, single or a set', () => {
+  const measure = runStrip.measureFor('beat', [], [])
+  const places = {
+    list: (item) => render(RunsTable, { groups: [{ thesisId: THESIS, title: 'Recent winners', runs: [item] }], facts: new Map(), caption: 'Runs', measure }),
+    rail: (item) => render(RunRail, { items: [item], currentId: 'another', jobName: null, thesisId: THESIS }),
+    picker: (item) => render(PickRow, { item, aId: 'another', bId: null, hrefA: '#a', hrefB: '#b' }),
+  }
+  for (const [place, draw] of Object.entries(places)) {
+    const said = (over) => draw(withoutNumbers(over).items[0]).match(/aria-label="Points ahead[^":]*: ([^"]*)"/)?.[1]
+    assert.equal(said(LATE), 'Failed. The time limit was reached before the work was done.', place)
+    assert.equal(said({ ...LATE, variants: 3 }), 'Failed. The time limit was reached before the work was done.', `${place}, a set`)
+    assert.equal(said({ ...LATE, failure_code: 'a_newer_code' }), 'Failed. The reason was not recorded.', `${place}, a new code`)
+    // Any other run keeps its number's own reason.
+    for (const over of [{ status: 'cancelled' }, { status: 'completed', variants: 3 }]) assert.doesNotMatch(draw(withoutNumbers(over).items[0]), /: Failed|time limit|not recorded/, `${place}, ${over.status}`)
+  }
+})
+
+test('a run without results opens on its own page, where it says why; one with results opens by its test', () => {
+  const page = (over) => withoutNumbers({ run_id: 'the-run', ...over })
+  const links = (index) => [
+    render(RunRail, { items: index.items, currentId: 'another', jobName: null, thesisId: THESIS }).match(/<a href="([^"]*)"[^>]*data-rail-run/)[1],
+    render(Home.RecentRuns, { reads: [{ job: 'beat', read: ok(index) }], catalogue: null, measures: new Map(), families: new Map(), held: new Set(), total: 1 }).match(/<a href="([^"]*)"[^>]*data-recent-run/)[1],
+  ]
+  for (const status of ['failed', 'cancelled', 'running']) assert.deepEqual(links(page({ status })), ['/lab/runs/the-run', '/lab/runs/the-run'], status)
+  for (const status of ['completed', 'expired']) assert.deepEqual(links(page({ status, variants: 3 })), [`/lab/runs/${TEST}`, `/lab/runs/${TEST}`], status)
+  // Its job purged, only the test is left.
+  assert.deepEqual(links(page({ status: 'failed', run_id: null })), [`/lab/runs/${TEST}`, `/lab/runs/${TEST}`])
+})
+
+test('a failed run says why on the home and on its thesis, never its code and never "has not finished"', () => {
+  // The run index carries the code and the reason (`failure_code`, `failure_reason`); a failed set too, whose numbers say `test_is_a_set`.
+  const drawn = (over) => render(Home.RecentRuns, { reads: [{ job: 'beat', read: ok(withoutNumbers({ status: 'failed', ...over })) }], catalogue: null, measures: new Map(), families: new Map(), held: new Set(), total: 1 })
+  // What a reader sees: neither a tip (its words are in no text) nor the words for assistive technology alone.
+  const recent = (over) => text(drawn(over).replace(/<span class="sr-only">[^<]*<\/span>/g, ''))
+  const late = LATE
+  assert.match(recent(late), /The time limit was reached before the work was done\. Failed$/)
+  assert.match(recent({ ...late, variants: 3 }), /The time limit was reached before the work was done\. Failed$/)
+  assert.match(recent({ failure_code: 'training_failed', failure_reason: 'machine_ran_out' }), /The server ran out of room before the work was done\./)
+  assert.match(recent({ failure_code: 'a_newer_code' }), /The reason was not recorded\. Failed$/)
+  // Said once: not again to assistive technology, nor in a tip.
+  assert.equal(drawn(late).match(/The time limit was reached/g).length, 1)
+  // A run still going is not a failed one.
+  assert.match(recent({ status: 'running' }), /Not finished$/)
+  assert.doesNotMatch(drawn({ status: 'running' }), /data-failed-why|Failed/)
+  // `tests[]` of a thesis carries the code alone.
+  const listed = (over) => render(Runs, { thesisId: THESIS, unit: { one: 'coin', many: 'coins' }, tests: [{ id: TEST, kind: 'single', at: '2026-12-01T10:00:00+00:00', variants: 1, cost: 1, status: 'failed', ...over }] })
+  assert.match(text(listed({ failureCode: 'timeout' })), /Failed · Dec 1(, 2026)? The time limit was reached before the work was done\./)
+  assert.match(text(listed({ failureCode: 'training_failed' })), /It failed during its main calculation\. (?!The reason)/)
+  assert.match(text(listed({ failureCode: null })), /The reason was not recorded\./)
+  for (const quiet of [{}, { status: 'completed', failureCode: null }, { status: 'cancelled', failureCode: null }]) assert.doesNotMatch(listed(quiet), /data-failed-why/)
+  assert.doesNotMatch(recent(late) + recent({ failure_code: 'a_newer_code' }) + listed({ failureCode: 'timeout' }), /has not finished|a_newer_code|not_completed/)
 })
 
 test('the reader rejects a malformed theses payload instead of drawing it', () => {

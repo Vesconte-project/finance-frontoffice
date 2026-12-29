@@ -60,7 +60,7 @@ const QUARTERLY = [2, 5, 8, 11] as const
 export const RULES: Record<CountrySlug, readonly ReleaseRule[]> = {
   portugal: [
     { key: 'ecb', dates: 'EUR', name: 'European Central Bank decision', months: EIGHT, day: 17, jump: 1.9, href: pageHref('central-bank', 'european-central-bank') },
-    { key: 'us-inflation', dates: 'inflation', name: 'US inflation', day: 12, jump: 1.5, href: pageHref('macro', 'us-inflation') },
+    { key: 'us-inflation', dates: 'inflation', name: 'US inflation', day: 12, jump: 1.5 },
     { key: 'us-rate', dates: 'USD', name: 'Federal Reserve decision', months: EIGHT, day: 9, jump: 1.2, afterClose: true, href: pageHref('central-bank', 'federal-reserve') },
     { key: 'us-jobs', dates: 'jobs', name: 'US jobs', day: 5, jump: 0.9 },
     { key: 'inflation', name: 'Portugal inflation', day: PRICES_DAY.portugal, jump: 0.35 },
@@ -69,7 +69,7 @@ export const RULES: Record<CountrySlug, readonly ReleaseRule[]> = {
   ],
   japan: [
     { key: 'boj', dates: 'JPY', name: 'Bank of Japan decision', months: EIGHT, day: 18, jump: 2.6, href: pageHref('central-bank', 'bank-of-japan') },
-    { key: 'us-inflation', dates: 'inflation', name: 'US inflation', day: 12, jump: 1.7, afterClose: true, href: pageHref('macro', 'us-inflation') },
+    { key: 'us-inflation', dates: 'inflation', name: 'US inflation', day: 12, jump: 1.7, afterClose: true },
     { key: 'us-jobs', dates: 'jobs', name: 'US jobs', day: 5, jump: 1.6, afterClose: true },
     { key: 'us-rate', dates: 'USD', name: 'Federal Reserve decision', months: EIGHT, day: 9, jump: 1.3, afterClose: true, href: pageHref('central-bank', 'federal-reserve') },
     { key: 'survey', name: 'Tankan business survey', months: [4, 7, 10, 12], day: 1, jump: 0.7 },

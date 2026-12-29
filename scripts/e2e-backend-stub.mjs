@@ -5,7 +5,8 @@
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
  * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
- * (E2E_STUB_WEEKLY=empty or down for its other states), synthetic ticker pages,
+ * (E2E_STUB_WEEKLY=empty or down for its other states), about 640 invented companies with
+ * their figures (E2E_STUB_COMPANIES=five, six, down or limit), synthetic ticker pages,
  * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
  * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
@@ -20,8 +21,29 @@ import {
   atlasOverviewFixture,
   atlasZoneFixture,
   MEMBERS,
-  tickerIndexFixture,
+  instrumentIndexFixture,
 } from '../e2e/fixtures/market-atlas.mjs'
+import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixtures/instrument-indicators.mjs'
+import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
+import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
+import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
+import { AUCTION_STATES, setAuctions } from '../e2e/fixtures/instrument-auctions.mjs'
+import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
+import { instrumentForecastsFixture } from '../e2e/fixtures/instrument-forecasts.mjs'
+import { instrumentRatesFixture, instrumentRatesRows } from '../e2e/fixtures/instrument-rates.mjs'
+import { instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
+import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-funds.mjs'
+import { instrumentCurrenciesFixture, instrumentCurrenciesRows } from '../e2e/fixtures/instrument-currencies.mjs'
+import { instrumentMarketsFixture, instrumentMarketsRows } from '../e2e/fixtures/instrument-markets.mjs'
+import { instrumentCommodityCompaniesFixture } from '../e2e/fixtures/instrument-commodity-companies.mjs'
+import { instrumentCommoditiesFixture, instrumentCommoditiesRows } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentLendingFixture, instrumentLendingRows } from '../e2e/fixtures/instrument-lending.mjs'
+import { instrumentProbabilitiesFixture, instrumentProbabilitiesRows } from '../e2e/fixtures/instrument-probabilities.mjs'
+import { instrumentCommoditySupplyFixture, instrumentCommoditySupplyRows } from '../e2e/fixtures/instrument-commodity-supply.mjs'
+import { instrumentBreaksFixture, instrumentBreaksRows } from '../e2e/fixtures/instrument-breaks.mjs'
+import { instrumentStudyLinesFixture, instrumentStudyLinesRows } from '../e2e/fixtures/instrument-study-lines.mjs'
+import { instrumentListedRows } from '../e2e/fixtures/instrument-listed.mjs'
+import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
   compareFixture,
   influenceFixture,
@@ -38,6 +60,7 @@ import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
+import { companyFiguresFixture, companyHistoryFixture, companyOhlcFixture, companySummaryFixture, isFixtureCompany } from '../e2e/fixtures/companies.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -56,25 +79,43 @@ import {
 } from '../e2e/fixtures/ticker-page.mjs'
 import {
   PERSONAL_ACCOUNT_ID,
+  PERSONAL_ORGANIZATION_ACCOUNT_ID,
   PERSONAL_SCENARIOS,
   PERSONAL_TICKERS,
   PERSONAL_MORE_TICKERS,
+  PERSONAL_WATCHED_TICKERS,
   PERSONAL_USER_ID,
   personalRun,
   personalScorecard,
 } from '../e2e/fixtures/personal.mjs'
+import { createRemovals, organizationOf, REMOVAL_STATES, THINGS } from '../e2e/fixtures/removals.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
+/** Answers that wait for a test to let them go (`held` of a fixture). */
+const held = new Set()
 
-function send(response, status, payload) {
+function send(response, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
   response.writeHead(status, {
+    ...headers,
     'content-type': 'application/json',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(body),
   })
   response.end(body)
+}
+
+async function readBody(request) {
+  const parts = []
+  for await (const part of request) parts.push(part)
+  return JSON.parse(Buffer.concat(parts).toString() || '{}')
+}
+
+/** A refusal that says when to come back. */
+function refuseFor(response, status, detail, seconds) {
+  response.setHeader('retry-after', String(seconds))
+  send(response, status, { detail })
 }
 
 /**
@@ -105,6 +146,8 @@ function sendTickerRead(response, url, kind, ticker, payload, rowCap = 500) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
+/** What the reader's list became since the scenario was chosen; null while it is as the scenario has it. */
+let personalWatchlist = null
 
 // What the signed-in account can open: `POST /__qa/account?plan=` with a key of ACCOUNT_PLANS, or
 // `down` for an access read that fails. Starts at E2E_STUB_ACCOUNT, else Pro under
@@ -165,6 +208,48 @@ function accountAccess(accountId, key) {
   }
 }
 
+// Deleting the signed-in account (e2e/fixtures/removals.mjs): `POST /__qa/removals?state=`, with an
+// optional `eraseAfter=` for a date that moved. `off`, the start, is a backend without the table, so
+// every spec that does not ask for this meets the page it was written against. The account holds
+// nothing of the Lab here: the Lab's specs run on its own made-up worlds.
+const removals = createRemovals('off', { kinds: ['account', ...THINGS] })
+
+/** The backend's session routes: closed with the account. Every other read answers as to a visitor then. */
+const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
+
+async function readJson(request) {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** `/v1/removals` itself, and what the rest of the backend answers while the account is closed. */
+function handleRemovals(request, response, url, path) {
+  if (path === '/__qa/removals' && request.method === 'POST') {
+    const state = url.searchParams.get('state')
+    if (!REMOVAL_STATES.includes(state)) return send(response, 422, { detail: 'unknown state' }), true
+    removals.set(state, url.searchParams.get('eraseAfter') ?? undefined)
+    return send(response, 200, { state }), true
+  }
+  const { authorization } = request.headers
+  if (path === '/v1/removals' || path.startsWith('/v1/removals/')) {
+    void readJson(request).then((body) => {
+      const { status, body: said, headers } = removals.answer({ method: request.method, path, authorization, body }) ?? { status: 404, body: { detail: 'Not Found' } }
+      send(response, status, said, headers)
+    })
+    return true
+  }
+  const refused = authorization && path !== '/v1/me' ? removals.refuses(authorization) : null
+  if (!refused) return false
+  if (SESSION_ROUTE.test(path)) return send(response, refused.status, refused.body), true
+  delete request.headers.authorization
+  return false
+}
+
 // Years of statements a reader gets, per ticker, when a QA run turns the plan window on
 // (finance-backend cuts `/financial-statements` by `event_years`): `years` signed out,
 // `signedInYears` with a session. Per ticker, so parallel specs on other tickers keep their history.
@@ -203,6 +288,7 @@ function handlePersonal(request, response, url, path) {
     const scenario = url.searchParams.get('scenario')
     if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
     personalScenario = scenario
+    personalWatchlist = null
     return send(response, 200, { scenario }), true
   }
   if (path === '/__qa/account' && request.method === 'POST') {
@@ -215,12 +301,26 @@ function handlePersonal(request, response, url, path) {
   if (!personal) return false
   if (!request.headers.authorization) return send(response, 401, { detail: 'not_authenticated' }), true
   if (path === '/v1/me') {
-    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [{
-      id: PERSONAL_ACCOUNT_ID, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }] }), true
+    const refused = removals.shut(request.headers.authorization)
+    if (refused) return send(response, refused.status, refused.body), true
+    const organization = organizationOf(request.headers.authorization)
+    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [organization
+      ? { id: PERSONAL_ORGANIZATION_ACCOUNT_ID, type: 'organization', status: 'active', role: 'member', clerk_organization_id: organization }
+      : { id: PERSONAL_ACCOUNT_ID, type: 'personal', status: removals.status(), role: 'owner', clerk_organization_id: null }] }), true
   }
   const scenario = PERSONAL_SCENARIOS[personalScenario]
-  if (path === '/v1/watchlist' && request.method === 'GET') {
-    return scenario.watchlist ? send(response, 200, { tickers: scenario.watchlist }) : send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+  if (path === '/v1/watchlist') {
+    const tickers = personalWatchlist ?? scenario.watchlist
+    if (!tickers) return send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+    if (request.method === 'GET') return send(response, 200, { tickers }), true
+    readBody(request).then(({ ticker }) => {
+      const others = tickers.filter((saved) => saved !== ticker)
+      if (request.method === 'DELETE') personalWatchlist = others
+      // The last one added first; one already on the list keeps its place.
+      else if (others.length === tickers.length) personalWatchlist = [ticker, ...tickers]
+      send(response, 200, { ok: true, ticker })
+    })
+    return true
   }
   if (path === '/v1/ai-research/runs' && request.method === 'GET') {
     if (!scenario.runs) return send(response, 503, { detail: 'fixture_research_unavailable' }), true
@@ -243,6 +343,20 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
 
+  // How the auctions of a government's bonds are answered from now on (e2e/fixtures/instrument-auctions.mjs).
+  if (path === '/__qa/auctions' && request.method === 'POST') {
+    const state = url.searchParams.get('state')
+    if (!AUCTION_STATES.includes(state)) return send(response, 422, { detail: 'unknown state' })
+    setAuctions(state)
+    return send(response, 200, { state })
+  }
+
+  // A test that has seen the place of an answer lets it go.
+  if (path === '/__qa/held' && request.method === 'POST') {
+    const going = [...held].filter((one) => one.path.startsWith(`/v1/instruments/${url.searchParams.get('instrument')}/`))
+    for (const one of going) one.go()
+    return send(response, 200, { released: going.length })
+  }
   if (path === '/__qa/calls') {
     const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
     const calls = tickerCalls.get(ticker) ?? []
@@ -261,6 +375,7 @@ const server = createServer((request, response) => {
     return
   }
 
+  if (handleRemovals(request, response, url, path)) return
   if (handlePersonal(request, response, url, path)) return
 
   // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
@@ -294,9 +409,20 @@ const server = createServer((request, response) => {
 
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
-  if (path === '/v1/tickers/index') {
-    const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+  if (path === '/v1/instruments/index') {
+    const index = instrumentIndexFixture()
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows(), ...instrumentRatesRows(), ...instrumentCountriesRows(), ...instrumentCurrenciesRows(), ...instrumentMarketsRows(), ...instrumentCommoditiesRows(), ...instrumentCommoditySupplyRows(), ...instrumentStudyLinesRows(), ...instrumentBreaksRows(), ...instrumentLendingRows(), ...instrumentProbabilitiesRows(), ...instrumentListedRows()] })
+    return
+  }
+
+  // Invented events, forecasts, what companies depend on, funds, indicators, rates, countries, currencies, markets and commodities, whole (e2e/fixtures/instrument-*.mjs).
+  const invented = instrumentBreaksFixture(path, url.searchParams) ?? instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
+  if (invented) {
+    for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
+    const answer = () => send(response, invented.status, invented.body)
+    if (!invented.held) return void setTimeout(answer, invented.delayMs ?? 0)
+    const { ms, then } = invented.held, one = { path: decodeURIComponent(path), go: () => { if (held.delete(one)) { clearTimeout(last); setTimeout(answer, then) } } }, last = setTimeout(() => one.go(), ms)
+    held.add(one)
     return
   }
 
@@ -335,6 +461,24 @@ const server = createServer((request, response) => {
     if (url.search) return send(response, 422, { detail: 'weekly_ranking_has_no_filters' })
     if (process.env.E2E_STUB_WEEKLY === 'down') return send(response, 503, { detail: 'weekly_ranking_unavailable' })
     return send(response, 200, weeklyRankingFixture(process.env.E2E_STUB_WEEKLY === 'empty' ? { rows: 0 } : {}))
+  }
+
+  // Every company with its figures. Like the backend, it takes no parameters.
+  if (path === '/v1/screener/figures') {
+    if (url.search) return send(response, 422, { detail: 'figures_have_no_filters' })
+    const variant = process.env.E2E_STUB_COMPANIES
+    if (variant === 'down') return refuseFor(response, 503, 'figures_unavailable', 30)
+    if (variant === 'limit') return refuseFor(response, 429, 'market_limit_reached', 60)
+    return send(response, 200, companyFiguresFixture({ figures: { five: 5, six: 6 }[variant] ?? 8 }))
+  }
+  const companyRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|history|ohlc)$/)
+  if (companyRoute && isFixtureCompany(companyRoute[1])) {
+    const [, symbol, read] = companyRoute
+    if (read === 'ohlc') {
+      response.setHeader('x-market-resolution', 'daily')
+      return send(response, 200, companyOhlcFixture(symbol, Number(url.searchParams.get('period_days')) || undefined))
+    }
+    return send(response, 200, read === 'summary' ? companySummaryFixture(symbol, tickerSummaryFixture('QAS')) : companyHistoryFixture(symbol))
   }
 
   // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,

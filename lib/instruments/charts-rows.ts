@@ -1,12 +1,11 @@
 /**
- * What the charts of rows and columns are drawn from: `DotRows`, `DotSwarm` and `Columns`.
+ * What the charts of rows and columns are drawn from: `DotRows` and `Columns`.
  * As in `view.ts`, every figure arrives; the charts only place it.
  */
 
 /* ---------- DotRows ---------- */
 
-/** `own` is the page's own mark; `tick` a value that stands for a later or an earlier one. */
-export type DotLook = 'measureDot' | 'dot' | 'ring' | 'tick' | 'smallDot'
+export type DotLook = 'measureDot' | 'dot' | 'ring' | 'smallDot'
 
 export type DotMark = {
   key: string
@@ -14,8 +13,8 @@ export type DotMark = {
   label: string
   value: number
   look: DotLook
-  /** One more fact for the reading: "Mar 2021 to Jun 2023". */
-  note?: string
+  /** What this value rests on, for the table, where it is not what the legend says: "24 months". */
+  basis?: string
 }
 
 export type DotRow = {
@@ -34,10 +33,6 @@ export type DotRow = {
   /** Why the row has no marks, 1–3 words. */
   missing?: string
 }
-
-/* ---------- DotSwarm ---------- */
-
-export type SwarmItem = { key: string; name: string; value: number; /** Named at rest. */ named?: boolean }
 
 /* ---------- Columns ---------- */
 
@@ -60,12 +55,18 @@ export type ColumnItem = {
   total?: number
   /** The value here of a line that runs over the columns. */
   line?: number | null
+  /** Why the line has none here, 1–3 words. */
+  lineMissing?: string
+  /** The line is not of the same thing as before it here, in words, where the columns are: it alone stops at a dashed line. */
+  lineApart?: string
   /** Still running, or an estimate: drawn hollow, with its word in the reading. */
   open?: string
   /** A second value on the same scale, drawn as a line across the column. */
   tick?: number
   /** Drawn lighter: the other side of a comparison. */
   quiet?: boolean
+  /** Not of the same thing as the ones before it, in words: a gap and a dashed line stand between them. */
+  apart?: string
   /** What happened then, marked at the head of the plot and named in the reading: "Jobs". */
   event?: string
 }
@@ -75,6 +76,8 @@ export type ColumnItem = {
 export type HistogramBin = {
   from: number
   to: number
+  /** The last one, which has all the rest: `to` is only where its bar ends. */
+  open?: true
   count: number
   /** How many of them stand past the chart's marker, on the coloured side: only for the bar the marker cuts. */
   past?: number

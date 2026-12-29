@@ -3,6 +3,8 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useId } from 'react'
+import OwnFigure from '@/components/companies/OwnFigure'
+import StoppedPrice from '@/components/companies/StoppedPrice'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import RetryButton from '@/components/ui/RetryButton'
@@ -111,10 +113,10 @@ export default function CompanyCard({
         <>
           <div className={styles.chart}>
             <p className={styles.price}>
-              <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>
+              {company.listingMark ? <StoppedPrice mark={company.listingMark} /> : <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>}
               {change ? <span className={styles.change}>{signed(change.percent)}<span>{change.span}</span></span> : null}
             </p>
-            <YearLine line={company.line} span={change?.span ?? null} />
+            {company.listingMark ? null : <YearLine line={company.line} span={change?.span ?? null} />}
           </div>
           <dl className={styles.places}>
             {PICK_READING_KEYS.map((key) => {
@@ -147,9 +149,9 @@ export default function CompanyCard({
             <div>
               <dt>Dividend</dt>
               <dd>
-                {company.dividend
-                  ? 'none' in company.dividend ? 'None' : company.dividend.yield
-                  : <MissingValue reason={company.standings ? MISSING_REASON.notReported : MISSING_REASON.notLoaded} subject="Dividend" />}
+                {company.dividend === null
+                  ? <MissingValue reason={company.standings ? MISSING_REASON.notReported : MISSING_REASON.notLoaded} subject="Dividend" />
+                  : <OwnFigure written={company.dividend} />}
               </dd>
             </div>
           </dl>

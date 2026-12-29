@@ -29,7 +29,7 @@ export function accountDataRequest(accountId: string | null | undefined): Accoun
   return { title, action, line: fillCopy(line, { email: CONTACT_EMAIL }), href: `mailto:${CONTACT_EMAIL}${query}` }
 }
 
-/** "Delete account" (founder FV-21): one definition for the whole site. */
+/** "Delete account" by email, where the backend cannot do it (`lib/account-deletion.ts`): one definition for the whole site. */
 export function accountDeleteRequest(accountId: string | null | undefined): AccountRequest {
   return accountDeletionRequest(accountId)
 }

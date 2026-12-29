@@ -1,42 +1,22 @@
-'use client'
-
 import Link from 'next/link'
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, FlaskConical, PencilLine, type LucideIcon } from 'lucide-react'
 import MissingValue from '@/components/ui/MissingValue'
-import PromptPanel from '@/components/ui/PromptPanel'
-import SegmentedControl from '@/components/ui/SegmentedControl'
-import { buttonClass } from '@/components/ui/Button'
 import type { ThesisStatus, ThesisSummary } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
-import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 import Sparkline from './Sparkline'
-import { labHref } from '@/lib/model-lab/ia'
 import { percent } from '@/lib/model-lab/runs-view'
 
-type Sort = 'newest' | 'return'
-const SORTS: readonly Sort[] = ['newest', 'return']
-const SORT_LABELS = { newest: { label: 'Newest', title: 'Most recently tested first' }, return: { label: 'Return', title: 'Highest return after costs first' } } as const
-
 export const STATUS: Readonly<Record<ThesisStatus, { label: string; plural: string; Icon: LucideIcon }>> = {
-  // The platform serves draft and tested only; a re-test schedule is its own field (IA 2.4).
+  // The platform serves draft and tested only.
   watching: { label: 'Scheduled', plural: 'Scheduled', Icon: CalendarClock },
   tested: { label: 'Tested', plural: 'Tested', Icon: FlaskConical },
   draft: { label: 'Draft', plural: 'Drafts', Icon: PencilLine },
 }
-const STATUS_ORDER: readonly ThesisStatus[] = ['watching', 'tested', 'draft']
 const STOCKS_SHOWN = 6
 
 const tested = (t: ThesisSummary) => t.status !== 'draft'
-const time = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0)
-
-function sortTheses(list: readonly ThesisSummary[], sort: Sort): ThesisSummary[] {
-  const copy = [...list]
-  if (sort === 'newest') return copy.sort((a, b) => time(b.testedAt) - time(a.testedAt))
-  return copy.sort((a, b) => (b.returnAfterCosts ?? -Infinity) - (a.returnAfterCosts ?? -Infinity))
-}
 
 /** A served percent (the thesis line's unit, `theses.ts`) in the gain or loss ink, with its sign. */
 function Return({ value }: { value: number }) {
@@ -144,199 +124,5 @@ export function PathKey({ className }: { className?: string }) {
         Benchmark
       </span>
     </span>
-  )
-}
-
-/**
- * Every tested thesis's return after costs as a dot on one axis, with its
- * benchmark's return as a tick: where the theses sit against zero and against the
- * benchmark, from the values each summary serves. Nothing is computed between them.
- */
-function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; active: string | null }) {
-  const done = theses.filter(tested)
-  const drawn = done.filter((t) => t.returnAfterCosts !== null).sort((a, b) => (a.returnAfterCosts ?? 0) - (b.returnAfterCosts ?? 0))
-  const figures = [...new Set(drawn.map((t) => t.benchmarkReturn).filter((v): v is number => v !== null))]
-  if (!drawn.length) return null
-  // The benchmark tick is drawn only when every thesis shares one benchmark figure: the
-  // summary names neither the period nor the benchmark, so several figures cannot be
-  // paired with their dots. The dots still sit against 0%; each row keeps its own.
-  const marks = figures.length === 1 ? figures : []
-  const values = [...drawn.map((t) => t.returnAfterCosts as number), ...marks, 0]
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
-  const pad = (hi - lo || 1) * 0.06
-  const min = lo - pad
-  const span = hi + pad - min
-  const at = (v: number) => ((v - min) / span) * 100
-  // Dots closer than 3% of the axis stack upwards, so twelve theses stay countable.
-  const rows: number[] = []
-  const placed: { x: number; row: number }[] = []
-  for (const t of drawn) {
-    const x = at(t.returnAfterCosts as number)
-    let row = 0
-    while (placed.some((p) => p.row === row && Math.abs(p.x - x) < 3)) row++
-    placed.push({ x, row })
-    rows.push(row)
-  }
-  const label = `After costs: ${drawn.map((t) => percent(t.returnAfterCosts as number)).join(', ')}${marks.length ? `; benchmark ${marks.map((m) => percent(m)).join(', ')}` : ''}`
-  return (
-    <div className="min-w-0">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-caption text-content-muted">
-        <span>After costs, each tested thesis</span>
-        {drawn.length < done.length ? <span className="font-mono tabular-nums">{drawn.length} of {done.length} drawn</span> : null}
-      </p>
-      <div role="img" aria-label={label} className="relative mt-2 h-[4.25rem]">
-        <span className="absolute inset-x-0 bottom-5 h-px bg-[var(--line-strong)] forced-colors:bg-[CanvasText]" />
-        <span className="absolute bottom-3.5 h-3 w-px bg-[var(--text-muted)]" style={{ left: `${at(0)}%` }} />
-        {marks.map((m) => (
-          <span key={m} className="absolute bottom-5 h-9 w-[2px] -translate-x-1/2 rounded-full bg-[var(--text-muted)] opacity-70 forced-colors:bg-[CanvasText]" style={{ left: `${at(m)}%` }} />
-        ))}
-        {placed.map((p, i) => (
-          <i key={drawn[i].id} data-thesis-dot={drawn[i].id} className={cn('absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full ring-2 forced-colors:bg-[CanvasText]', active === drawn[i].id ? 'z-10 scale-150 bg-[var(--accent)] ring-[var(--surface)]' : 'bg-[var(--text)] ring-[var(--surface)]')} style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
-        ))}
-        <span aria-hidden="true" className="absolute bottom-0 -translate-x-1/2 font-mono text-xs text-content-muted" style={{ left: `${at(0)}%` }}>0%</span>
-        {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-xs text-content-muted">{percent(lo)}</span> : null}
-        {hi > 0 && at(0) < 82 ? <span aria-hidden="true" className="absolute right-0 bottom-0 font-mono text-xs text-content-muted">{percent(hi)}</span> : null}
-      </div>
-      <p aria-hidden="true" className="mt-1.5 flex items-center gap-4 text-caption text-content-muted">
-        <span className="inline-flex items-center gap-1.5"><i className="block h-[9px] w-[9px] rounded-full bg-[var(--text)]" />Thesis</span>
-        {marks.length ? <span className="inline-flex items-center gap-1.5"><i className="block h-3 w-[2px] rounded-full bg-[var(--text-muted)]" />Benchmark</span> : figures.length > 1 ? <span>Benchmark on each row</span> : null}
-      </p>
-    </div>
-  )
-}
-
-/**
- * Checks, once for the whole list: the platform has no check engine yet, so no row
- * carries a count (FV-06: a measure no row has is one line, not a column of marks).
- */
-function ChecksNotBuilt() {
-  return (
-    <div className="min-w-0 shrink-0">
-      <p className="text-caption text-content-muted">Checks</p>
-      <p className="mt-2"><MissingValue variant="label" reason={MISSING_REASON.notBuilt} subject="Checks" /></p>
-    </div>
-  )
-}
-
-type Props = {
-  theses: readonly ThesisSummary[]
-  /** A filtered link into the site inbox, or its failed state. Alerts are listed only at /alerts. */
-  aside?: ReactNode
-}
-
-export default function ThesisList({ theses, aside }: Props) {
-  const [q, setQ] = useState('')
-  const [status, setStatus] = useState<ThesisStatus | null>(null)
-  const [sort, setSort] = useState<Sort>('newest')
-  // The row under the pointer or focus lights its dot on the after-costs strip.
-  const [hovered, setHovered] = useState<string | null>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const listId = useId()
-
-  const counts = useMemo(() => Object.fromEntries(STATUS_ORDER.map((s) => [s, theses.filter((t) => t.status === s).length])) as Record<ThesisStatus, number>, [theses])
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    const kept = theses.filter((t) =>
-      (status === null || t.status === status) &&
-      (!needle || `${t.statement} ${t.assets.join(' ')}`.toLowerCase().includes(needle))
-    )
-    return sortTheses(kept, sort)
-  }, [theses, q, status, sort])
-  const filtered = q.trim() !== '' || status !== null
-
-  function clear() {
-    setQ('')
-    setStatus(null)
-    searchRef.current?.focus()
-  }
-
-  const none = stateCopy('lab.home.filtered')
-
-  return (
-    <div className="space-y-6">
-      <section aria-label="All your theses" className="flex flex-wrap items-end gap-x-4 gap-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:gap-x-10 sm:p-5 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <ChecksNotBuilt />
-        <div className="shrink-0 lg:order-3">
-          <p id="status-group" className="text-caption text-content-muted">Status</p>
-          <div role="group" aria-labelledby="status-group" className="mt-2 flex flex-col gap-1">
-            {STATUS_ORDER.filter((s) => s !== 'watching' || counts[s] > 0).map((s) => {
-              const { plural, Icon } = STATUS[s]
-              const pressed = status === s
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={pressed}
-                  disabled={counts[s] === 0 && !pressed}
-                  onClick={() => setStatus((c) => (c === s ? null : s))}
-                  className={cn(
-                    'inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-2 text-label-sm sm:px-2.5 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default disabled:opacity-60',
-                    pressed ? 'border-[var(--accent)] text-content-primary' : 'border-[var(--line)] text-content-secondary hover:text-content-primary'
-                  )}
-                >
-                  <Icon aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5" />
-                  <span>{plural}</span>
-                  <span className="ml-auto pl-2 font-mono tabular-nums text-content-primary sm:pl-3">{counts[s]}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        <div className="min-w-0 basis-full lg:order-2">
-          <ReturnsStrip theses={theses} active={hovered} />
-        </div>
-      </section>
-
-      <div className={cn('grid gap-x-8 gap-y-6', aside && 'lg:grid-cols-[minmax(0,1fr)_19rem]')}>
-        {aside ? <div className="lg:order-2">{aside}</div> : null}
-        <section aria-labelledby="theses-heading" className="min-w-0 space-y-3 lg:order-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex items-baseline gap-3">
-              <h2 id="theses-heading" className="sr-only">Theses</h2>
-              <span className="text-caption tabular-nums text-content-muted" aria-live="polite">{shown.length} of {theses.length} theses</span>
-            </div>
-            <SegmentedControl options={SORTS} optionDetails={SORT_LABELS} value={sort} onChange={setSort} ariaLabel="Sort theses" />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="sr-only" htmlFor="thesis-search">Search theses</label>
-            <input
-              ref={searchRef}
-              id="thesis-search"
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search by idea or stock"
-              aria-controls={listId}
-              className="h-10 w-full max-w-[18rem] rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-            />
-            {filtered ? (
-              <button type="button" onClick={clear} className={buttonClass({ variant: 'ghost', size: 'sm' })}>Clear filters</button>
-            ) : null}
-            <PathKey className="ml-auto" />
-          </div>
-          {shown.length === 0 ? (
-            <PromptPanel
-              surface={none.surface}
-              status={none.status}
-              statusLabel={none.statusLabel}
-              title={none.title}
-              actions={<button type="button" onClick={clear} className={buttonClass({ variant: 'primary', size: 'sm' })}>{none.primary}</button>}
-            />
-          ) : (
-            <>
-              <RowHeads />
-              <ul id={listId} className="space-y-2">
-                {shown.map((t) => (
-                  <li key={t.id} onMouseEnter={() => setHovered(t.id)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(t.id)} onBlur={() => setHovered(null)}>
-                    <ThesisRow thesis={t} href={labHref.thesis(t.id)} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      </div>
-    </div>
   )
 }

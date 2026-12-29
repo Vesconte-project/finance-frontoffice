@@ -1,7 +1,8 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
+import { drawPulse, fadeSky } from '@/lib/universe-pulse'
 import { createUniverse, ensureOwnLinks, projectUniverse, type ProjectedNode } from '@/lib/ticker-universe'
 import { onThemeChange } from '@/lib/theme-store'
 import { drawUniverseFrame, planCamera, readPalette, viewAt } from '@/lib/universe-flight'
@@ -14,7 +15,7 @@ import styles from './Rankings.module.css'
  * own node (`[data-rankings-anchor]`). Decorative and seeded per page, so each
  * reading has its own sky. Reduced motion draws one still frame.
  */
-export default function RankingsUniverse({ seed, subject = true, signals = true }: {
+export default function RankingsUniverse({ seed, subject = true, signals = true, fades = false, pulses = 0 }: {
   seed: string
   /**
    * False for a page about no company (the calendar): the seeded node still
@@ -24,9 +25,18 @@ export default function RankingsUniverse({ seed, subject = true, signals = true 
   subject?: boolean
   /** False where rows stand over the sky: no accent node passes behind them, which would read as a mark on a row. */
   signals?: boolean
+  /** True where words follow right under the anchor: from there down the subject's own links fade too. */
+  fades?: boolean
+  /** Each time it grows, one light leaves the anchor along its own links. */
+  pulses?: number
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { reducedMotion } = useScrollRuntime()
+  const pulseStart = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (pulses > 0) pulseStart.current = performance.now()
+  }, [pulses])
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -74,6 +84,8 @@ export default function RankingsUniverse({ seed, subject = true, signals = true 
       g!.setTransform(dpr, 0, 0, dpr, 0, 0)
       g!.clearRect(0, 0, width, height)
       drawUniverseFrame(g!, { universe, handoff: null, ownLinksFrom, projected, k: 1, done: true, width, height, bandBottom, palette })
+      if (pulseStart.current !== null && !reducedMotion) drawPulse(g!, { universe, projected, palette, since: performance.now() - pulseStart.current })
+      if (fades) fadeSky(g!, { from: y, to: height, width })
       if (!reducedMotion) idle += 0.00026
     }
 
@@ -119,7 +131,7 @@ export default function RankingsUniverse({ seed, subject = true, signals = true 
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
     }
-  }, [seed, signals, subject, reducedMotion])
+  }, [fades, seed, signals, subject, reducedMotion])
 
   return <canvas ref={canvasRef} className={styles.universe} aria-hidden="true" data-rankings-universe="" />
 }

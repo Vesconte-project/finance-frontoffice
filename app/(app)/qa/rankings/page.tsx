@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { researchDisclosure } from '@/lib/legal/research'
 import RankingBoard from '@/components/picks/ranking/RankingBoard'
 import { readingFromPath } from '@/lib/ranking-board'
 import { sampleRankings } from '@/lib/qa/ranking-sample'
@@ -29,6 +30,7 @@ export default async function RankingSamplePage({ searchParams }: { searchParams
       signedOut={reader === 'signed-out'}
       weekly={{ sector: 'Consumer Staples', count: 10 }}
       emptyAction={null}
+      research={researchDisclosure()}
     />
   )
 }

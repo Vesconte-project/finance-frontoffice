@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { researchDisclosure } from '@/lib/legal/research'
 import PickDisclosure from '@/components/picks/PickDisclosure'
 import { PICK_READING_CONTENT, PICK_READING_TO_SLUG, formatSnapshotDate } from '@/lib/picks-content'
 import { absenceCopy, formatStandingPercent, type TickerReadings } from '@/lib/ticker-readings'
@@ -44,7 +45,7 @@ export default function StockRankingsResearch({
 
   return (
     <div data-research-view="" data-ticker-rankings="">
-      <ResearchChapter id="standings" label={`Where ${ticker} stands`} aside={<PickDisclosure asOfLabel={asOfLabel} />}>
+      <ResearchChapter id="standings" label={`Where ${ticker} stands`} aside={<PickDisclosure asOfLabel={asOfLabel} research={researchDisclosure()} />}>
         {readings ? (
           <div className={styles.standings}>
             {readings.readings.map((item, index) => {

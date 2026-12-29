@@ -11,6 +11,7 @@ import {
   amountText,
   duplicateRefusal,
   findingCounts,
+  type holdOutLater,
   priceRows,
   showsReuse,
   sortedFindings,
@@ -119,6 +120,16 @@ export function PriceBars({ quote }: { quote: Quote }) {
           </div>
         ) : null}
       </dl>
+    </div>
+  )
+}
+
+/** The months kept apart, and what their hold-out would cost later: outside the total, so outside what a phone folds with it. */
+export function HoldOutLater({ later, className }: { later: NonNullable<ReturnType<typeof holdOutLater>>; className?: string }) {
+  return (
+    <div className={cn('min-w-0 space-y-1 text-caption text-content-secondary', className)} data-composer-holdout="">
+      <p>{later.months}</p>
+      <p>{later.price}</p>
     </div>
   )
 }

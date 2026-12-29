@@ -1,6 +1,8 @@
 import type { ModelLabErrorCode, PreflightFinding, Quota, Quote, QuoteLine, Unit } from './contract'
 import { QUOTA_COPY, STATE_COPY, type StateId } from '../state-copy'
+import { formatDayRange } from '../format-date'
 import { MISSING_REASON } from '../missing-value'
+import { aboutTime, quoteHoldOut } from './holdout-step'
 import { readQuoteRefusal, readStageCounts } from './results'
 import { copiesIn, groupsText } from './set-honesty'
 
@@ -25,6 +27,21 @@ export function amountFigure(amount: number): string {
 export function amountText(amount: number, unit: Unit): string {
   const figure = amountFigure(amount)
   return `${figure} ${figure === '1.0' || figure === '1' ? unit.one : unit.many}`
+}
+
+/**
+ * What the months kept apart mean for this price (ENG-504): they are left out of the test's results, and their
+ * hold-out is asked for and paid later, or never. Null from a backend that prices it inside the run, and with no months kept.
+ */
+export function holdOutLater(quote: Pick<Quote, 'holdout' | 'unit'>, canAsk: boolean): Readonly<{ months: string; price: string }> | null {
+  const h = quoteHoldOut(quote)
+  if (!h) return null
+  const range = amountFigure(h.least) === amountFigure(h.most) ? amountText(h.most, quote.unit) : `${amountFigure(h.least)} to ${amountText(h.most, quote.unit)}`
+  return {
+    months: `Months kept apart: ${formatDayRange(h.from, h.to)}. They are left out of this test’s results.`,
+    // Every plan can keep months apart; only the internal one runs the hold-out.
+    price: canAsk ? `Hold-out, later and only if you ask: ${range} for the variant you keep${h.seconds ? `, ${aboutTime(h.seconds)}` : ''}.` : 'Their hold-out is a later step. It needs the internal plan.',
+  }
 }
 
 /** An allowance figure as the Lab frame writes it: one decimal at most ("74.9", "100"). */
@@ -161,7 +178,7 @@ export function findingCounts(findings: readonly PreflightFinding[]): Readonly<{
 
 /* ---------- a refused Run ---------- */
 
-/** What a refusal carries: its code, and a closed reason when the platform names one (not on main yet). */
+/** What a refusal carries: its code, and the platform's closed reason when it sent one. */
 export type Refusal = Readonly<{ code: ModelLabErrorCode; reason?: string | null }>
 
 /**
@@ -180,8 +197,15 @@ export function refusalStateId(refusal: Refusal, periodEnd: string | null): Stat
   return (Object.hasOwn(STATE_COPY, byCode) ? byCode : 'lab.composer.refused.upstream') as StateId
 }
 
+/** The state of a quote that did not come: the draft's own refusal (422), or a failure that another try may mend. */
+export function quoteStateId(refusal: Refusal): StateId {
+  if (refusal.code !== 'invalid') return 'lab.composer.quote.failed'
+  const byReason = `lab.composer.quote.refused.${refusal.reason}`
+  return (Object.hasOwn(STATE_COPY, byReason) ? byReason : 'lab.composer.quote.refused') as StateId
+}
+
 /** What the dialog's one action does. */
-export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'theses' | 'sign-in'
+export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'runs' | 'theses' | 'sign-in'
 
 const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
   quota: 'plans',
@@ -191,8 +215,18 @@ const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
   unauthenticated: 'sign-in',
 }
 
+/** Where the reason, and not the code, says what helps. */
+const REASON_ACTIONS: Readonly<Record<string, RefusalAction>> = {
+  storage_quota_exhausted: 'runs',
+  storage_held_by_runs: 'runs',
+  run_exceeds_storage: 'review',
+  internal_cap_exhausted: 'review',
+  internal_research_permission_required: 'runs',
+  research_plan_required: 'plans',
+}
+
 export function refusalAction(refusal: Refusal): RefusalAction {
-  return ACTIONS[refusal.code] ?? 'retry'
+  return REASON_ACTIONS[refusal.reason ?? ''] ?? ACTIONS[refusal.code] ?? 'retry'
 }
 
 /**

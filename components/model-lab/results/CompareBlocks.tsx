@@ -1,13 +1,15 @@
 import Link from 'next/link'
 import BlockFrame from '@/components/model-lab/frame/BlockFrame'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
+import { PeriodCount } from '@/components/model-lab/run/TestPeriods'
 import MissingValue from '@/components/ui/MissingValue'
 import type { DifferenceYear, PairedDifference, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { SharedAxis } from '@/lib/model-lab/compare'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { bAhead, pointsText, rangeHoldsZero, signTone, symmetricScale } from '@/lib/model-lab/results-view'
+import { bAhead, pointsText, rangeHoldsZero, signTone, symmetricScale, type PeriodsView } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
 import { PickRow, SIDE_COLOR, SideBadge } from './PickRow'
@@ -23,20 +25,22 @@ import { buttonClass } from '@/components/ui/Button'
  */
 
 
-/** One side: its run's name, model and served points ahead. */
-export function SideCard({ tag, name, model, job = null, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; variant: Variant | null; benchmark: string; href: string }) {
+/** One side: its run's name, model, how many of its test periods were scored (none from an older backend) and its served points ahead. `removed`: the retention took its results. */
+export function SideCard({ tag, name, model, job = null, periods, variant, removed = false, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; periods: PeriodsView | null; variant: Variant | null; removed?: boolean; benchmark: string; href: string }) {
   const p = variant?.excessPoints ?? null
-  // The variant's served reason in its own words; "Not recorded" only when no variant was read at all.
-  const missing = variant ? { word: reasonWord(variant.unavailable.excessPoints), detail: reasonText(variant.unavailable.excessPoints, variant) } : { word: MISSING_REASON.notRecorded, detail: undefined }
+  // The variant's served reason in its own words, or that its run was removed; "Not recorded" only when no variant was read at all.
+  const why = variant ? variant.unavailable.excessPoints : removed ? 'results_expired' : null
+  const missing = why === null ? { word: MISSING_REASON.notRecorded, detail: undefined } : { word: reasonWord(why), detail: reasonText(why, variant ?? undefined) }
   return (
-    <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
+    <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-3 md:py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
       <SideBadge tag={tag} />
       <span className="min-w-0 flex-1">
         <Link href={href} className="block truncate text-body-md text-content-primary underline-offset-2 hover:underline">{name}</Link>
         <span className="block truncate text-caption text-content-secondary">
-          {model ?? 'Model not recorded'}
+          {model ?? (removed ? 'Model not shown' : 'Model not recorded')}
           {job ? <span data-side-job-text="">{` · Job ${job}`}</span> : null}
         </span>
+        {periods ? <span className="block text-caption text-content-secondary" data-side-periods="">Test periods <PeriodCount view={periods} subject={`${tag}, test periods`} /></span> : null}
       </span>
       <span className="shrink-0 text-right">
         <span className={cn('block font-mono text-xl tabular-nums', toneClass(signTone(p)))}>{p === null ? <MissingValue variant="label" reason={missing.word} detail={missing.detail} subject={`${tag} points ahead`} /> : pointsText(p)}</span>
@@ -90,8 +94,8 @@ export function BAheadHero({ difference, state, reason }: { difference: PairedDi
   )
 }
 
-/** "Gap each year": B minus A per calendar year (the served A − B, turned), bars from a centre line. */
-export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
+/** "Gap each year": B minus A per calendar year (the served A − B, turned), bars from a centre line; `counts` is what a year counts (`comparedYears`). */
+export function GapEachYear({ years, counts = null }: { years: readonly DifferenceYear[]; counts?: string | null }) {
   const rows = years.map((y) => ({ year: y.year, gap: y.differencePoints === null ? null : -y.differencePoints || 0, why: y.unavailable?.differencePoints }))
   const judged = rows.filter((r) => r.gap !== null)
   const ahead = judged.filter((r) => (r.gap ?? 0) > 0).length
@@ -119,27 +123,25 @@ export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
           </li>
         ))}
       </ul>
+      {counts ? <p className="mt-3 text-caption text-content-secondary" data-compared-years="">{counts}</p> : null}
     </section>
   )
 }
 
-/** Both runs after costs on one axis (A ink, B accent) with A's benchmark dotted; only on the same dates. */
-export function canOverlay(a: VariantDetail | null, b: VariantDetail | null): boolean {
-  const same = !!a?.dates && !!b?.dates && a.dates.length === b.dates.length && a.dates.every((d, i) => d === b.dates![i])
-  return same && !!a?.series?.netEquity && !!b?.series?.netEquity
-}
-
-export function CompareReturn({ a, b, benchmark }: { a: VariantDetail | null; b: VariantDetail | null; benchmark: string }) {
-  if (!a || !b || !a.series?.netEquity || !b.series?.netEquity || !canOverlay(a, b)) return null
+/** Both runs after costs on one axis (A ink, B accent) with A's benchmark dotted; the axis is `sharedAxis`'s, and says when it is the day of the signal. */
+export function CompareReturn({ a, b, axis, benchmark }: { a: VariantDetail | null; b: VariantDetail | null; axis: SharedAxis; benchmark: string }) {
+  if (!a?.series?.netEquity || !b?.series?.netEquity) return null
   const items: ChartItem[] = [
     { name: 'A', series: a.series.netEquity, color: SIDE_COLOR.A, tag: 'A' },
     { name: 'B', series: b.series.netEquity, color: SIDE_COLOR.B, tag: 'B' },
-    ...(a.series.benchmarkEquity ? [{ name: benchmark, series: a.series.benchmarkEquity, color: 'var(--network-node)', dash: '2 3' }] : []),
+    // On the days of the signals the two runs' returns end on other days, and so does each one's benchmark.
+    ...(a.series.benchmarkEquity ? [{ name: axis.note ? `${benchmark} (run A)` : benchmark, series: a.series.benchmarkEquity, color: 'var(--network-node)', dash: '2 3' }] : []),
   ]
   return (
     <section aria-label="Return over time" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-overlay="" {...boardElement('compare.return-chart')}>
       <h2 className="text-card-title text-content-primary">Return over time</h2>
-      <div className="mt-2.5"><EquityChart dates={a.dates!} items={items} label={`A and B after costs, and ${benchmark}, same dates`} height={250} /></div>
+      {axis.note ? <p className="mt-1 text-caption text-content-secondary" data-axis-note="">{axis.note}</p> : null}
+      <div className="mt-2.5"><EquityChart dates={axis.dates} items={items} label={`A and B after costs, and ${benchmark}, same days`} height={250} /></div>
     </section>
   )
 }

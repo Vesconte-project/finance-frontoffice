@@ -21,9 +21,10 @@ test('site scroll has one root runtime with standard, operational, and narrative
   const rootLayout = readRepoFile('app/layout.tsx')
   const marketingLayout = readRepoFile('app/(marketing)/layout.tsx')
   const appLayout = readRepoFile('app/(app)/layout.tsx')
-  const homepage = readRepoFile('components/marketing/HomePage.tsx')
+  const homepage = readRepoFile('components/marketing/home/page/HomeShell.tsx')
   const hero = readRepoFile('components/marketing/HeroConstellation.tsx')
   const tickerStory = readRepoFile('components/marketing/HomeTickerStory.tsx')
+  const pastFirst = readRepoFile('components/marketing/home/page/PastFirst.tsx')
   const chrome = readRepoFile('components/marketing/SiteChromeMotion.tsx')
   const runtime = readRepoFile('components/motion/ScrollRuntime.tsx')
   const tokens = readRepoFile('components/motion/scroll-tokens.ts')
@@ -55,8 +56,10 @@ test('site scroll has one root runtime with standard, operational, and narrative
 
   assert.match(chrome, /runtime\.subscribeScroll/)
   assert.match(tickerStory, /runtime\.subscribeScroll/)
+  assert.match(pastFirst, /runtime\.subscribeScroll/)
   assert.doesNotMatch(chrome, /addEventListener\('scroll'/)
   assert.doesNotMatch(tickerStory, /addEventListener\('scroll'/)
+  assert.doesNotMatch(pastFirst, /addEventListener\('scroll'/)
   assert.match(agreement, /root scroll runtime owns the site's single Lenis instance/i)
 })
 

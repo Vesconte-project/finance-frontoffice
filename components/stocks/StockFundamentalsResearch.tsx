@@ -7,12 +7,13 @@ import type { CapitalHistory } from '@/lib/capital-statements'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import RevenueChapter from '@/components/stocks/fundamentals/RevenueChapter'
 import styles from '@/components/stocks/fundamentals/Fundamentals.module.css'
+import OwnFigure from '@/components/companies/OwnFigure'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ValueOrigin from '@/components/stocks/research/ValueOrigin'
 import MissingValue from '@/components/ui/MissingValue'
-import ResearchChapter, { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research/ResearchChapter'
-import { formatChartMoney, formatCompactMoney, formatMoney } from '@/lib/currency'
+import ResearchChapter, { ChapterCard, ChapterNote, LeadStat, MissingLead } from '@/components/stocks/research/ResearchChapter'
+import { currencyUnit, formatChartMoney, formatCompactMoney, formatMoney } from '@/lib/currency'
 import {
   formatFraction,
   shortYear,
@@ -37,23 +38,6 @@ function asOfNote(dates: ReadonlyArray<string | null | undefined>): string {
   return days.length ? `Latest figures as of ${days.join(' and ')}. ` : ''
 }
 
-/**
- * A headline figure the source publishes empty for now: its place keeps the label, the
- * dashed missing mark and, when the backend says why, the reason in a few words. Never
- * "Being built", which is for a block that does not exist yet.
- */
-function MissingLead({ label, subject, reason }: { label: string; subject: string; reason: string | null }) {
-  return (
-    <div data-summary-unavailable="">
-      <LeadStat
-        label={label}
-        value={<MissingValue variant="label" subject={subject} reason={MISSING_REASON.notAvailableNow} />}
-        context={reason ?? undefined}
-      />
-    </div>
-  )
-}
-
 function OperatingMarginChapter({ data, history, override }: { data: StockResearchData; history: ReportedPoint[]; override?: ChapterOverride }) {
   const rows = data.summary.latestFundamentals
   const operatingFigure = summaryFigure(rows, /operating\s+margin/i, 'percent')
@@ -63,7 +47,9 @@ function OperatingMarginChapter({ data, history, override }: { data: StockResear
   // An empty figure has no "as of" date: the date belongs to a value.
   const operatingDate = operating !== null ? summaryDate(rows, /operating\s+margin/i) : null
   const netDate = net !== null ? summaryDate(rows, /net\s+(profit\s+)?margin/i) : null
-  const perUnit = formatChartMoney(1, data.currency)
+  const sales = data.displayCurrency ?? data.revenueCurrency
+  // One whole unit of the sales' currency, whatever part of it the label names.
+  const perUnit = formatChartMoney(1, currencyUnit(sales)?.currency ?? sales)
   return (
     <ResearchChapter
       id="operating-margin"
@@ -132,7 +118,7 @@ function CashAndDebtChapter({ data, history, leases, maturities = null, origin, 
   const netCashFigure = summaryFigure(data.summary.latestFundamentals, /^net\s+cash\b/i, 'amount')
   const netCash = netCashFigure.state === 'value' ? netCashFigure.value : null
   const netCashRow = data.summary.latestFundamentals.find((row) => /^net\s+cash\b/i.test(row.metricLabel || row.metric.replace(/_/g, ' ')))
-  const netCashCurrency = netCashRow?.currency ?? data.currency
+  const netCashCurrency = netCashRow?.currency
   const netCashDate = netCash !== null ? summaryDate(data.summary.latestFundamentals, /^net\s+cash\b/i) : null
   return (
     <ResearchChapter
@@ -202,7 +188,6 @@ function CashAndDebtChapter({ data, history, leases, maturities = null, origin, 
 function DividendsChapter({
   ticker,
   dividends,
-  currency,
   annualPayments,
   paid,
 }: {
@@ -210,7 +195,6 @@ function DividendsChapter({
   annualPayments: ReportedPoint[]
   ticker: string
   dividends: DividendHistory | null
-  currency: string
 }) {
   const payments = dividends?.payments ?? []
   const lastAnnual = annualPayments.at(-1) ?? null
@@ -234,7 +218,7 @@ function DividendsChapter({
         <>
           <LeadStat
             label="Latest dividend"
-            value={formatMoney(latest.amount, latest.currency ?? currency)}
+            value={formatMoney(latest.amount, latest.currency)}
             context="paid for each share"
           />
           <p className={styles.leadNote}><BeingBuiltBadge /> How many years in a row it has risen is being added.</p>
@@ -278,7 +262,7 @@ function DividendsChapter({
             return {
               key: payment.exDate,
               value: payment.amount,
-              valueLabel: formatMoney(payment.amount, payment.currency ?? currency),
+              valueLabel: formatMoney(payment.amount, payment.currency),
               axisLabel: firstOfYear.has(index) ? String(year) : null,
               axisShort: firstOfYear.has(index) ? shortYear(year) : null,
               highlighted: index === payments.length - 1,
@@ -312,7 +296,12 @@ function FundChapters({ data }: { data: StockResearchData }) {
                 {metrics.map((metric) => (
                   <div key={metric.key}>
                     <dt>{metric.label}</dt>
-                    <dd>{metric.value}</dd>
+                    <dd>
+                      {metric.value === null
+                        ? <MissingValue variant="label" subject={metric.label} reason={MISSING_REASON.notAvailableNow} />
+                        : <OwnFigure written={metric.value} />}
+                      {metric.reason ? <small>{metric.reason}</small> : null}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -368,11 +357,11 @@ export default function StockFundamentalsResearch({
           <>
             {periods?.top}
             {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
-            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} chart={periods?.revenue?.chart} below={periods?.revenue?.below} historyLimited={historyLimited} />
+            <RevenueChapter points={revenue} growth={revenueGrowth} origin={revenueOrigin} chart={periods?.revenue?.chart} below={periods?.revenue?.below} historyLimited={historyLimited} />
             <OperatingMarginChapter data={data} history={operatingMargins} override={periods?.margin} />
             <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={periods?.cash} />
             <CashForOwnersChapter cash={cash} band override={periods?.fcf} />
-            <DividendsChapter ticker={data.ticker} dividends={dividends} currency={data.currency} annualPayments={capital?.dividends ?? []} paid={periods?.dividendsPaid} />
+            <DividendsChapter ticker={data.ticker} dividends={dividends} annualPayments={capital?.dividends ?? []} paid={periods?.dividendsPaid} />
           </>
         )}
       </div>

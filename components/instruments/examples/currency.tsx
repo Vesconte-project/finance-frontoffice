@@ -1,0 +1,114 @@
+import DensityStrips from '@/components/charts/DensityStrips'
+import Columns from '@/components/charts/Columns'
+import SeriesChart from '@/components/charts/SeriesChart'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
+import InstrumentPage from '@/components/instruments/InstrumentPage'
+import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import BankPaths from '@/components/instruments/market/BankPaths'
+import CurrencyShares from '@/components/instruments/market/CurrencyShares'
+import ReturnInMoney from '@/components/instruments/market/ReturnInMoney'
+import RankedBars from '@/components/instruments/RankedBars'
+import Related from '@/components/instruments/Related'
+import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
+import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
+import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { formatInstrumentDate } from '@/lib/instruments/format'
+import type { InstrumentUnit } from '@/lib/instruments/view'
+import type { InstrumentContents, TabView } from '@/lib/instruments/page'
+import { exampleSource } from '@/components/instruments/examples/source'
+import { EURO_CHOICES, EURO_IDENTITY, PLURALS, euroOverview, euroRates, otherOf, readerOf } from '@/lib/instruments/examples/currency'
+import styles from './FxCommodity.module.css'
+
+const PERCENT: InstrumentUnit = { kind: 'percent' }
+const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
+const options = (...pairs: readonly (readonly [key: string, label: string])[]) => pairs.map(([key, label]) => ({ key, label }))
+/** One view for each pair of two choices, joined as `SwitchPanel` reads them. */
+const views = <T,>(keys: readonly string[], draw: (key: string) => T) => Object.fromEntries(keys.map((key) => [key, draw(key)]))
+
+function Overview({ view }: { view: TabView }) {
+  const reader = readerOf(view.currency)
+  const page = euroOverview(reader)
+  const periods: PanelChoice = { key: 'period', label: 'Period', defaultValue: '1Y', options: options(['1W', '1W'], ['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['5Y', '5Y']) }
+  const own = reader === 'EUR'
+  return (
+    <InstrumentPage lead={<InstrumentHero label="Exchange rate" view={page.study} context={own ? 'against 20 currencies by trade' : `${PLURALS[reader]} for 1 euro`} defaultRange="5Y" />}>
+      <ResearchChapter id="against-others" label="Currency comparison" measure={MEASURES.revenue}>
+        <div className={styles.sides}>
+          <SwitchPanel
+            title="Change by currency"
+            meta="20 currencies"
+            choices={[periods]}
+            views={views(Object.keys(page.others), (period) => (
+              <RankedBars ariaLabel="Change of the euro against each currency" unit={PERCENT} signed="price" rows={page.others[period].rows} reference={{ value: page.others[period].basket, label: 'Trade basket' }} ends={['Euro fell', 'Euro rose']} />
+            ))}
+          />
+          <div className={styles.stack}>
+            <InstrumentPanel title="Days at each rate" meta={own ? 'Trade basket' : `${reader} for 1 euro`}>
+              <DensityStrips ariaLabel="Days at each rate" unit={{ kind: own ? 'index' : 'rate' }} value={page.levels.value} valueLabel={formatInstrumentDate(page.levels.date)} rows={page.levels.rows} />
+            </InstrumentPanel>
+            <CurrencyShares name="Euro" said="the euro" markets={page.shares} none={null} />
+          </div>
+        </div>
+      </ResearchChapter>
+      <ResearchChapter id="your-return" label="Fund return by currency" measure={MEASURES.cash}>
+        <SwitchPanel
+          meta={own ? `${page.funds[0].name}, with payouts, counted in euros` : `A euro fund, with payouts, counted in ${PLURALS[reader]}`}
+          choices={[
+            { key: 'fund', label: 'Fund', listed: true, options: page.funds.map((fund) => ({ key: fund.key, label: fund.name })) },
+            { key: 'period', label: 'Period', defaultValue: '5Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) },
+          ]}
+          views={Object.fromEntries(page.funds.flatMap((fund) => Object.entries(fund.periods).map(([period, data]) => [`${fund.key}/${period}`, (
+            <div className={styles.parts} key="parts">
+              <ReturnInMoney ariaLabel={`${fund.name}: value of 10,000 invested`} data={data} home={own ? 'dollars' : 'euros'} own={PLURALS[reader]} rateName={own ? 'Dollar' : 'Euro'} />
+              <h3 className={styles.part}>By year</h3>
+              <Columns ariaLabel={`${fund.name}, by year`} itemName="Year" layout="grouped" unit={PERCENT} signed series={[`Fund, in ${own ? 'dollars' : 'euros'}`, own ? 'Dollar in euros' : `Euro in ${reader}`]} items={fund.years} totalLabel="Total return" height="15rem" fills history />
+            </div>
+          )])))}
+        />
+      </ResearchChapter>
+      <Related label="Related currencies" name="Euro" said="the euro" line={page.lastYear} connections={page.connections} />
+    </InstrumentPage>
+  )
+}
+
+function Rates({ view }: { view: TabView }) {
+  const reader = readerOf(view.currency)
+  const page = euroRates(reader), other = otherOf(reader)
+  return (
+    <InstrumentPage
+      lead={<BankPaths key={reader} banks={page.banks} />}
+    >
+      <ResearchChapter id="pays" label={`EUR and ${other} yields`} measure={MEASURES.revenue}>
+        <SwitchPanel
+          meta="Government yields, daily"
+          choices={[{ key: 'length', label: 'Maturity', defaultValue: '2Y', options: options(['3M', '3 months'], ['2Y', '2 years'], ['10Y', '10 years']) }]}
+          views={views(Object.keys(page.yields), (length) => (
+            <SeriesChart ariaLabel="Yields" headline="level" unit={YIELD} series={page.yields[length].series} ranges={page.yields[length].ranges} defaultRange="10Y" area={{ between: ['eur', 'other'], label: 'EUR pays more', crossed: `${other} pays more` }} gap={page.yields[length].gap} />
+          ))}
+        />
+      </ResearchChapter>
+      <ResearchChapter id="after-inflation" label="Policy rate after inflation" measure={MEASURES.revenue}>
+        <SwitchPanel
+          meta="ECB rate and euro area prices"
+          choices={[{ key: 'prices', label: 'Inflation', options: options(['past', 'Past'], ['expected', 'Survey']) }]}
+          views={views(Object.keys(page.afterInflation), (key) => {
+            const prices = page.afterInflation[key as 'past' | 'expected']
+            return <SeriesChart ariaLabel="Policy rate and inflation" headline="level" unit={YIELD} series={prices.series} ranges={prices.ranges} defaultRange="10Y" gap={prices.gap} area={{ between: ['policy', 'prices'], label: 'Rate is higher', crossed: 'Prices rise faster' }} />
+          })}
+        />
+      </ResearchChapter>
+    </InstrumentPage>
+  )
+}
+
+const pages: InstrumentContents = {
+  euro: {
+    identity: EURO_IDENTITY, choices: EURO_CHOICES,
+    tabs: {
+      overview: (view) => <Overview view={view} />,
+      rates: (view) => <Rates view={view} />,
+    },
+  },
+}
+
+export default exampleSource('currency', pages)

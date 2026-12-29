@@ -27,13 +27,15 @@ export type PanelChoice = {
  *
  * Usage: `<SwitchPanel title="Against others" choices={[period]} views={{ '1M': <RankedBars …/>, '1Y': <RankedBars …/> }} />`
  */
-export default function SwitchPanel({ title, meta, metas, note, measure, choices, views, lead = false }: {
+export default function SwitchPanel({ title, meta, metas, note, notes, measure, choices, views, lead = false }: {
   /** Left out inside a chapter, whose heading says it. */
   title?: string
   meta?: ReactNode
   /** The unit or basis by combination, where the choice changes it. */
   metas?: Readonly<Record<string, ReactNode>>
   note?: ReactNode
+  /** The same of the foot. */
+  notes?: Readonly<Record<string, ReactNode>>
   measure?: string
   choices: readonly PanelChoice[]
   views: Readonly<Record<string, ReactNode>>
@@ -59,7 +61,7 @@ export default function SwitchPanel({ title, meta, metas, note, measure, choices
     </ChoiceRow>
   ) : null)
   return (
-    <InstrumentPanel title={title} meta={metas?.[at] ?? meta} measure={measure} note={note} actions={controls(lead ? 'head' : undefined)}>
+    <InstrumentPanel title={title} meta={metas?.[at] ?? meta} measure={measure} note={notes?.[at] ?? note} actions={controls(lead ? 'head' : undefined)}>
       <Fragment key="view">{views[at] ?? <MissingValue variant="label" reason="Not reported" />}</Fragment>
       {lead ? controls('foot') : null}
     </InstrumentPanel>

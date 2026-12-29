@@ -4,7 +4,7 @@ import {
   fetchBackendResponse,
 } from './backend'
 
-const TICKER_INDEX_CONTEXT = 'backend.tickers.index'
+const INSTRUMENT_INDEX_CONTEXT = 'backend.instruments.index'
 
 type UpstreamFailureDetails = {
   cfAccessDomain: string | null
@@ -91,8 +91,8 @@ async function proxyTickerIndexRequest(request: Request, signal: AbortSignal, ti
     }
 
     const ifNoneMatch = request.headers.get('if-none-match')
-    const upstream = await fetchBackendResponse('/v1/tickers/index', {
-      context: TICKER_INDEX_CONTEXT,
+    const upstream = await fetchBackendResponse('/v1/instruments/index', {
+      context: INSTRUMENT_INDEX_CONTEXT,
       timeoutMs,
       init: {
         signal,

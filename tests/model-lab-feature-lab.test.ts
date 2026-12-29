@@ -10,9 +10,10 @@ import { BE40_CATALOGUE } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withBe40Catalogue, withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import {
-  ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
+  ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, compareSets, familiesLeftOut, findFeature, isFeatureId, lagText, modelsText,
   pickedSets, sourceWord, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
+import { changedInputs, inputName, inputWords } from '../lib/model-lab/input-words'
 import { evidenceTarget, groupLink, groupModels, groupRows, groupTable, linkText, marketSeries, parseGroupQuery, samePublication } from '../lib/model-lab/feature-catalogue'
 import {
   EVIDENCE_SCHEMA_VERSION, FEATURE_EVIDENCE_ROUTE, MAP_SCHEMA_VERSION, featureEvidencePath, featureMapPath, parseEvidenceResponse, parseFeatureEvidence, parseFeatureMap, parseMapResponse, readFeatureEvidence, readFeatureMap,
@@ -20,16 +21,15 @@ import {
 import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
 import { FEATURE_MAP_SYNTHETIC } from '../lib/model-lab/fixtures/feature-map'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
-import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
+import { LAB_NAV, labHref } from '../lib/model-lab/ia'
 import { createPlatformClient } from '../lib/platform-client'
 import { STATE_COPY } from '../lib/state-copy'
 import { readRepoFile } from './copy-scan'
 
 /*
  * The Feature Lab (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) over BE-40:
- * the capabilities catalogue (`features.catalogue`, 151 entries with `source` and `in_runs`,
- * plus `catalogue_sources`; `FEATURE_CATALOGUE_ENABLED`) and "Used by"
- * (`GET /v1/model-lab/features/used-by`; `FEATURE_USE_ENABLED`). The payloads below are the
+ * the capabilities catalogue (`features.catalogue`, each entry with `source` and `in_runs`,
+ * plus `catalogue_sources`) and "Used by" (`GET /v1/model-lab/features/used-by`). The payloads below are the
  * backend's own (BE-40 report, finance-backend example bodies), snake_case as served.
  * Statistics have no platform route: production draws them "Being built".
  */
@@ -37,25 +37,27 @@ import { readRepoFile } from './copy-scan'
 beforeEach(() => resetFixtureWorld())
 
 type Json = Record<string, unknown>
+/** The active definitions of the feature store at the commit the backend's export names. */
+const DEFINITIONS = 148
 const v1 = () => parseCapabilities(structuredClone(CAPABILITIES_V1))
-/** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` off: `catalogue: null`, no `catalogue_sources`. */
+/** `GET /capabilities` from an older backend: `catalogue: null`, no `catalogue_sources`. */
 const off = () => {
   const body = structuredClone(CAPABILITIES_V1) as Json
   withoutCatalogue(body)
   return parseCapabilities(body)
 }
 const rich = () => parseCapabilities(structuredClone(CAPABILITIES_RICH))
-/** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` on (BE-40-capabilities-catalogue-on.json). */
+/** `GET /capabilities` with the catalogue (BE-40-capabilities-catalogue-on.json). */
 const catalogueOn = () => {
   const body = structuredClone(CAPABILITIES_V1) as Json
   withBe40Catalogue(body)
   return parseCapabilities(body)
 }
 
-/** finance-backend `GET /features/used-by`, flag on, as BE-40 recorded it (all features, then `?feature=ret_20d`). */
+/** finance-backend `GET /features/used-by`, as BE-40 recorded it (all features, then `?feature=ret_20d`). */
 const USED_BY_ALL = {"availability": {"reason": null, "state": "available"}, "counts": {"models": 2, "read": 2, "unread": 0}, "feature": null, "features": [{"feature": "ret_20d", "used_by": [{"folds_reported": 2, "median": 0.4, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 1, "share_percent": 80.0}, {"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 1, "share_percent": 50.0}]}, {"feature": "rolling_vol_20", "used_by": [{"folds_reported": 2, "median": 0.1, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 2, "share_percent": 20.0}]}, {"feature": "rsi_14", "used_by": [{"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 2, "share_percent": 50.0}]}], "models": [{"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "importance": {"features": 2, "folds": 1, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 2, "kept_at": "2026-12-05T13:05:24.548461Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": true, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v002"}, {"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "importance": {"features": 2, "folds": 2, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 1, "kept_at": "2026-12-05T13:05:24.511284Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": false, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v001"}], "version": 1} as const
 const USED_BY_ONE = {"availability": {"reason": null, "state": "available"}, "counts": {"models": 2, "read": 2, "unread": 0}, "feature": "ret_20d", "features": [{"feature": "ret_20d", "used_by": [{"folds_reported": 2, "median": 0.4, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 1, "share_percent": 80.0}, {"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 1, "share_percent": 50.0}]}], "models": [{"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "importance": {"features": 2, "folds": 1, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 2, "kept_at": "2026-12-05T13:05:24.548461Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": true, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v002"}, {"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "importance": {"features": 2, "folds": 2, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 1, "kept_at": "2026-12-05T13:05:24.511284Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": false, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v001"}], "version": 1} as const
-/** The same route with the flag off. */
+/** The same route on an older backend. */
 const USED_BY_OFF = { version: 1, availability: { state: 'not_yet', reason: 'Which kept models use each feature is not served yet.' }, feature: null, models: null, features: null, counts: null }
 
 const use = (raw: unknown) => parseFeatureUse(camelizeKeys(structuredClone(raw)))
@@ -79,12 +81,20 @@ function backend(routes: Record<string, [number, unknown]>) {
 
 /* ---------- the catalogue (capabilities) ---------- */
 
-test('the served export carries the catalogue (backend flag on): the same payload as the BE-40 body', () => {
+test('the served export carries the catalogue: the same payload as the BE-40 body', () => {
   assert.deepEqual(v1(), catalogueOn())
-  assert.equal(v1().features.catalogue?.length, 151)
+  assert.equal(v1().features.catalogue?.length, DEFINITIONS)
 })
 
-test('catalogue off (the backend flag off): the families’ columns, 14 in runs, no definition invented', () => {
+test('what the catalogue leaves out is the served families that cannot be used yet, less the ones the table draws', () => {
+  const view = catalogueView(v1())
+  const out = familiesLeftOut(view, new Set())
+  assert.deepEqual(out.map((g) => [g.id, g.availability.state]), [['Quality', 'not_yet'], ['Value', 'needs_data'], ['Growth', 'needs_data']])
+  for (const g of out) assert.ok(g.availability.reason, g.id)
+  assert.deepEqual(familiesLeftOut(view, new Set(['Momentum', 'Value'])).map((g) => g.id), ['Quality', 'Growth'])
+})
+
+test('no catalogue (an older backend): the families’ columns, 14 in runs, no definition invented', () => {
   const view = catalogueView(off())
   assert.deepEqual(view.groups.map((g) => g.id), [ALWAYS_IN, 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth'])
   assert.deepEqual(view.groups.map((g) => g.features.length), [2, 6, 0, 0, 4, 2, 0])
@@ -98,22 +108,73 @@ test('catalogue off (the backend flag off): the families’ columns, 14 in runs,
   assert.equal(value.availability.state, 'needs_data')
 })
 
-test('catalogue on: the served count is 151, never the board’s 140, each with its source and in_runs', () => {
+/** `features` as finance-backend served it before ENG-623 (commit 2266795), with the definitions of the runnable columns alone. */
+const before = () => {
+  const body = structuredClone(CAPABILITIES_V1) as Json
+  body.features = JSON.parse(readRepoFile('tests/fixtures/model-lab-features-table-1.json'))
+  return parseCapabilities(body)
+}
+
+test('the inputs that mean another thing for each stock left new runs; an older backend that still serves them reads the same way', () => {
+  const inRuns = (caps: ReturnType<typeof v1>) => catalogueView(caps).groups.flatMap((g) => g.features).filter((f) => f.inRuns).map((f) => f.id)
+  const now = inRuns(v1())
+  const then = inRuns(before())
+  assert.deepEqual(then.filter((id) => !now.includes(id)), ['slope_sma_200_20', 'adv_20'])
+  assert.deepEqual(now.filter((id) => !then.includes(id)), ['slope_sma_200_20_pct', 'cs_rank_traded_value_20'])
+  assert.deepEqual(vesconteSets(catalogueView(before())).map((g) => g.features.length), vesconteSets(catalogueView(v1())).map((g) => g.features.length))
+  // They stay in the catalogue, outside the families, with the unit as the reason.
+  for (const id of ['slope_sma_200_20', 'adv_20']) {
+    const row = findFeature(catalogueView(v1()), id)!
+    assert.deepEqual([row.family, row.inRuns, row.availability.state], [null, false, 'not_yet'], id)
+    assert.match(row.availability.reason ?? '', /not comparable across them/)
+  }
+})
+
+test('each input names its own table: a family with columns in two tables has none', () => {
+  const table = (caps: ReturnType<typeof v1>, id: string) => findFeature(catalogueView(caps), id)?.entry?.table
+  const family = (caps: ReturnType<typeof v1>) => caps.features.families.find((f) => f.id === 'Liquidity')?.table
+  assert.equal(family(v1()), null)
+  assert.equal(family(before()), 'feature_store.technical_features_daily')
+  assert.equal(table(v1(), 'relative_volume_20'), 'feature_store.technical_features_daily')
+  assert.equal(table(v1(), 'cs_rank_traded_value_20'), 'feature_store.cross_sectional_features_daily')
+  assert.equal(table(before(), 'adv_20'), 'feature_store.technical_features_daily')
+})
+
+test('every input a run takes, today or before, has plain words; no two share them; any other keeps its name', () => {
+  const ids = new Set([...v1().features.runnableColumns, ...before().features.runnableColumns])
+  assert.equal(ids.size, 16)
+  for (const id of ids) assert.ok(inputWords(id), id)
+  assert.equal(new Set([...ids].map(inputWords)).size, ids.size)
+  for (const id of ids) assert.ok(inputWords(id)!.split(' ').length <= 11 && !inputWords(id)!.includes('_'), id)
+  assert.equal(inputWords('vix'), null)
+  assert.equal(inputWords('constructor'), null)
+  assert.equal(inputName('vix'), 'vix')
+})
+
+test('the inputs row of a comparison is a list of column names; its other text, and every other row, stay as served', () => {
+  assert.deepEqual(changedInputs('inputs', 'slope_sma_200_20, adv_20'), ['slope_sma_200_20', 'adv_20'])
+  assert.deepEqual(changedInputs('inputs', 'ret_5d'), ['ret_5d'])
+  assert.equal(changedInputs('inputs', 'No other inputs'), null)
+  assert.equal(changedInputs('inputs', null), null)
+  assert.equal(changedInputs('assets', 'AAPL, MSFT'), null)
+})
+
+test('catalogue on: the count is the served one, never the board’s 140, each with its source and in_runs', () => {
   const caps = catalogueOn()
-  assert.equal(caps.features.catalogue?.length, 151)
-  assert.equal(BE40_CATALOGUE.length, 151)
+  assert.equal(caps.features.catalogue?.length, DEFINITIONS)
+  assert.equal(BE40_CATALOGUE.length, DEFINITIONS)
   const view = catalogueView(caps)
   assert.equal(view.definitionsServed, true)
   const rows = view.groups.flatMap((g) => g.features)
-  assert.equal(rows.length, 151)
-  assert.equal(new Set(rows.map((r) => r.id)).size, 151)
+  assert.equal(rows.length, DEFINITIONS)
+  assert.equal(new Set(rows.map((r) => r.id)).size, DEFINITIONS)
   // `in_runs` as served: the runnable columns.
   const inRuns = caps.features.catalogue!.filter((e) => e.inRuns).map((e) => e.id).sort()
   assert.deepEqual(rows.filter((r) => r.entry?.inRuns).map((r) => r.id).sort(), inRuns)
   for (const r of rows) assert.ok(r.entry?.source, r.id)
   // Sources: as served, the counts add to the catalogue, in_runs never above definitions.
   const sources = caps.features.catalogueSources!
-  assert.equal(sources.reduce((n, s) => n + s.definitions, 0), 151)
+  assert.equal(sources.reduce((n, s) => n + s.definitions, 0), DEFINITIONS)
   for (const s of sources) assert.ok(s.inRuns <= s.definitions, s.id)
   for (const s of sources) assert.equal(rows.filter((r) => r.entry?.source === s.id).length, s.definitions, s.id)
   assert.equal(sourceWord('cross_sectional'), 'Ranks')
@@ -162,7 +223,7 @@ test('the group table: one row per map group, in the map family order and A to Z
   const linked = groupRows(map, catalogueView(catalogueOn()), fixtureEvidence())
   assert.deepEqual(groupTable(map, linked, parseGroupQuery({})).flatMap((b) => b.rows.map((r) => r.id)), blocks.flatMap((b) => b.rows.map((r) => r.id)))
   // Filters and the other orders.
-  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ family: 'Liquidity' })).flatMap((b) => b.rows.map((r) => r.leader)), ['relative_volume_20'])
+  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ family: 'Liquidity' })).flatMap((b) => b.rows.map((r) => r.leader)), ['cs_rank_traded_value_20', 'relative_volume_20'])
   assert.deepEqual(groupTable(map, rows, parseGroupQuery({ q: 'RSI' })).flatMap((b) => b.rows.map((r) => r.leader)), ['rsi_14'])
   assert.deepEqual(groupTable(map, rows, parseGroupQuery({ q: 'nothing like it' })), [])
   const named = groupTable(map, rows, parseGroupQuery({ order: 'name' }))
@@ -190,6 +251,12 @@ test('a served target gives each group its measured and corrected link, range, s
     assert.deepEqual(r.link!.interval, g.shrinkage.interval)
     const at = g.evidence!.horizons!.find((h) => h.horizon === evidence.displayHorizon)!
     assert.equal(r.link!.detectable, at.smallestDetectableEffect)
+    // The rank changes too slowly for this short history: no number, no band, and the engine's reason for each.
+    if (r.leader === 'cs_rank_traded_value_20') {
+      assert.deepEqual([r.link!.measured, r.link!.corrected, r.link!.interval, r.link!.detectable, r.link!.zeroBand], [null, null, null, null, null])
+      assert.deepEqual(r.link!.reasons, { measured: 'too_few_batches', corrected: 'too_few_batches', detectable: 'too_few_batches' })
+      continue
+    }
     // The zero band is the measured interval moved to sit around zero: the same width.
     const w = at.interval90!.high - at.interval90!.low
     assert.ok(Math.abs((r.link!.zeroBand!.high - r.link!.zeroBand!.low) - w) < 1e-12, r.id)
@@ -340,7 +407,7 @@ test('the reader takes the artifact the engine wrote: no classes, every number w
   assert.deepEqual(evidence.horizons, [5, 21])
   assert.deepEqual(evidence.evidencePeriod, [{ start: '2016-01-04', end: '2018-12-14' }])
   assert.deepEqual(evidence.sufficiency.shortfalls, ['too_few_stocks', 'too_little_history'])
-  assert.deepEqual(evidence.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
+  assert.deepEqual(evidence.familyOrder, ['Momentum', 'Volatility', 'Liquidity', 'Unassigned'])
   assert.deepEqual(evidence.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
   // Group ids, family names and feature names stay as served (never camelized).
   assert.ok(evidence.groups.every((g) => g.group === `group:${g.leader}`))
@@ -358,8 +425,9 @@ test('the reader takes the artifact the engine wrote: no classes, every number w
   const link = momentum.evidence!.horizons!.find((h) => h.horizon === 21)!
   assert.ok(link.interval90 && link.interval90.low <= link.interval90.high && link.smallestDetectableEffect! > 0 && link.nBatches! >= 5)
   // A refused shift band says why instead of drawing a band.
-  const refused = evidence.features.find((f) => f.shiftBand?.band === null)!
-  assert.equal(refused.shiftBand!.nullReasons.band, 'too_few_shifts')
+  const shiftRefusal = (feature: string) => evidence.features.find((f) => f.feature === feature)!.shiftBand!.nullReasons.band
+  assert.equal(shiftRefusal('ret_10d'), 'too_few_shifts')
+  assert.equal(shiftRefusal('cs_rank_traded_value_20'), 'hardly_changes_over_time')
   // A market series has no link, ever, and the record says why.
   const vix = evidence.features.find((f) => f.feature === 'vix')!
   assert.equal(vix.role, 'market_series')
@@ -396,7 +464,7 @@ test('the reader refuses another schema, another version, a missing field or a n
   refuse((a) => { a.kind = 'map' }, 'a served artifact that says it is the map')
   refuse((a) => { delete (a.shrinkage as Json).left_out }, 'no left_out')
   refuse((a) => { (a.shrinkage as Json).within_family_cannot_be_told_apart = null }, 'the table mark null without its reason')
-  refuse((a) => { (((a.shrinkage as Json).total_spread as Json)).upper_bound = null }, 'a spread bound null without its reason')
+  refuse((a) => { (((a.shrinkage as Json).within_family_spread as Json)).upper_bound = null }, 'a spread bound null without its reason')
   refuse((a) => { delete (a.features as Json[])[0].admissibility }, 'a record without admissibility')
   refuse((a) => {
     const series = (a.features as Json[])[0].period_series as Json
@@ -524,16 +592,16 @@ test('the map reader takes the map the engine wrote: groups, units, health, trus
   assert.deepEqual(map.trustLine.shortfalls, ['too_few_stocks', 'too_little_history'])
   assert.equal(map.trustLine.medianStocksPerDate, 48)
   assert.ok(map.trustLine.nSessionsUsed > 0 && map.trustLine.nSessionsUsed <= map.universe.nSessionsWithMembers)
-  assert.deepEqual(map.features.map((f) => f.feature).sort(), ['relative_volume_20', 'ret_10d', 'ret_20d', 'rolling_vol_20', 'rsi_14', 'vix'])
+  assert.deepEqual(map.features.map((f) => f.feature).sort(), ['cs_rank_traded_value_20', 'relative_volume_20', 'ret_10d', 'ret_20d', 'rolling_vol_20', 'rsi_14', 'vix'])
   assert.ok(map.features.every((f) => f.health.shareWithValue === 1))
   assert.equal(map.features.find((f) => f.feature === 'vix')?.role, 'market_series')
   assert.deepEqual(map.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
   // Group ids, family names and feature names stay as served (never camelized); leaders are members.
   assert.ok(map.groups.every((g) => g.group === `group:${g.leader}` && g.members.some((m) => m.feature === g.leader)))
   assert.ok(map.groups.some((g) => g.leader === 'rolling_vol_20' && g.family === 'Volatility'))
-  assert.deepEqual(map.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
-  // Label-free, not price-free: the close and the volume, each with the words a page shows.
-  assert.deepEqual(map.priceReads.map((p) => p.column), ['close', 'volume'])
+  assert.deepEqual(map.familyOrder, ['Momentum', 'Volatility', 'Liquidity', 'Unassigned'])
+  // Label-free, not price-free: the close, the volume and the rank that sizes the stocks, each with the words a page shows.
+  assert.deepEqual(map.priceReads.map((p) => p.column), ['close', 'cs_rank_traded_value_20', 'volume'])
   assert.match(map.priceReads[0].caveat, /price basis/)
   assert.ok(map.units.share_with_value && map.units.stocks)
   assert.ok(map.notInMap.includes('links') && map.notInMap.includes('intervals'))
@@ -584,6 +652,18 @@ test('the map reader holds the engine contract: allowlist, no link field, nulls 
     group.leader = ' Close '
   })
   assert.equal(parseFeatureMap(priceAsInput), null, 'a price column as an input, matched as the engine folds it')
+  // The column that sizes the stocks for the liquidity cut may be an input too; a price column read for anything else may not.
+  const sizes = (m: Json) => (m.price_reads as Json[]).find((p) => p.column === 'cs_rank_traded_value_20')!
+  assert.ok(parseFeatureMap(MAP())!.features.some((f) => f.feature === 'cs_rank_traded_value_20'))
+  assert.equal(parseFeatureMap(mapWith((m) => { sizes(m).read_for = ['unit_free'] })), null, 'an input read as a price')
+  // A map from before the rank: the size was the close times the volume, and neither may be an input.
+  const before = (m: Json) => {
+    m.price_reads = (m.price_reads as Json[]).filter((p) => p !== sizes(m)).map((p) => ({ ...p, read_for: ['universe_liquidity', 'unit_free'] }))
+  }
+  assert.deepEqual(parseFeatureMap(mapWith(before))?.priceReads.map((p) => p.column), ['close', 'volume'])
+  const beforeWithPrice = structuredClone(priceAsInput)
+  before(beforeWithPrice)
+  assert.equal(parseFeatureMap(beforeWithPrice), null, 'the close sizes the stocks and is an input')
   // Python's strip() as the engine folds: U+001C and U+0085 are stripped, U+FEFF is not.
   const named = (name: string) => mapWith((m) => {
     const group = (m.groups as Json[]).find((g) => g.leader === 'relative_volume_20')!
@@ -669,7 +749,7 @@ test('the fixture serves the catalogue off or on, Used by in each state, and sta
   const off = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).capabilities()
   assert.equal(off.features.catalogue, null)
   const on = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).capabilities()
-  assert.equal(on.features.catalogue?.length, 151)
+  assert.equal(on.features.catalogue?.length, DEFINITIONS)
   await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'not-found')
   await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'fail' }).capabilities(), upstream)
 
@@ -690,7 +770,7 @@ test('the fixture serves the catalogue off or on, Used by in each state, and sta
   assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureUse(null)), { kind: 'locked', reason: USE_LOCKED_REASON })
 
   const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureBoard({ over: null, against: null })
-  assert.equal(Object.keys(stats!.features).length, 151)
+  assert.equal(Object.keys(stats!.features).length, DEFINITIONS)
   assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureBoard({ over: null, against: null }), null)
 })
 
@@ -722,9 +802,8 @@ test('feature ids are column names; anything else is not a dossier address', () 
   assert.equal(labHref.featureSets(), '/lab/features/sets')
 })
 
-test('Feature Lab is a built place: the nav lists it', () => {
-  assert.equal(PLACE_BUILT.features, true)
-  assert.ok(labEntries(false).some((e) => e.place === 'features' && e.href === '/lab/features' && e.from.includes('lab-home') && e.from.includes('composer')))
+test('the Feature Lab has its address and its name', () => {
+  assert.equal(labHref.features(), '/lab/features')
   assert.equal(LAB_NAV.features, 'Feature Lab')
 })
 

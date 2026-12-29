@@ -1,15 +1,16 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Badge from '@/components/ui/Badge'
-import Link from 'next/link'
-import { buttonClass } from '@/components/ui/Button'
 import { marketLimitWait } from '@/lib/market-limit'
+import { figuresAreOpen } from '@/lib/figures-open'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
+import { instrumentHref } from '@/lib/instruments/href'
 import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
+import MarketLimit from '@/components/stocks/MarketLimit'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
 import { lifecycleView } from '@/lib/listing-lifecycle'
@@ -21,9 +22,9 @@ import {
 } from '@/lib/backend-request-log'
 import { BackendDataError } from '@/lib/backend'
 import { getTickerFinancialStatements } from '@/lib/canonical-research'
-import { annualSeries, summaryAmount, summaryCurrency, summaryDate, summaryFigure, summaryPercent, type ReportedPoint, type SummaryFigure } from '@/lib/statement-reading'
-import { currencyForTicker, formatCompactMoney } from '@/lib/currency'
-import { convertedAmountOf, isoCurrency, localizeSummary } from '@/lib/display-currency'
+import { annualSeries, amountCurrency, summaryAmount, summaryDate, summaryFigure, summaryPercent, type ReportedPoint, type SummaryFigure } from '@/lib/statement-reading'
+import { currencyUnit, formatCompactMoney, priceLabel } from '@/lib/currency'
+import { convertedAmountOf, localizeSummary } from '@/lib/display-currency'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 import {
   getConvertedOhlc,
@@ -45,7 +46,7 @@ import {
   type SymbolCoverageRow,
 } from '@/lib/ticker-data'
 import { scorecardFromTickerSummary } from '@/lib/ticker-page-scorecard'
-import { canonicalTickerStats, parseCompactCurrencyNumber } from '@/lib/ticker-page-stats'
+import { canonicalTickerStats, marketCapCurrency, marketCapFromText } from '@/lib/ticker-page-stats'
 import { resolveStockAsset } from '@/lib/stock-asset-kind'
 
 export const dynamic = 'force-dynamic'
@@ -233,7 +234,7 @@ export default async function TickerPage({
   const resolvedParams = await params
   const ticker = resolvedParams.ticker.toUpperCase()
   const fund = await findInstrument(funds, tickerFromParam(ticker))
-  if (fund) return <InstrumentTab kind="fund" slug={ticker} content={fund} searchParams={searchParams} />
+  if (fund) return <InstrumentTab basePath={instrumentHref('fund', ticker)} content={fund} searchParams={searchParams} />
   const resolvedSearchParams = await searchParams
   const requestHeaders = await headers()
   const requestLogContext: BackendRequestLogContext = {
@@ -248,10 +249,13 @@ export default async function TickerPage({
   const stockEntrySource = stockEntrySourceFromContext(sourceContext)
   const modelTag = sourceContext === 'model' && modelName ? `From Model: ${modelName}` : null
 
-  const summaryState = await loadStockSummaryState(
-    () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
-    viewerIsSignedIn,
-  )
+  const [summaryState, figuresOpen] = await Promise.all([
+    loadStockSummaryState(
+      () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
+      viewerIsSignedIn,
+    ),
+    figuresAreOpen(),
+  ])
 
   if (summaryState.status !== 'ok') {
     const error = summaryState.status === 'error' ? summaryState.error : null
@@ -263,43 +267,7 @@ export default async function TickerPage({
       timeout: details.timeout,
     })
     if (summaryState.status === 'limit') {
-      // A reached limit, not a fault: no retry button, which would only spend the wait.
-      const wait = marketLimitWait(summaryState.notice)
-      return summaryState.signedIn ? (
-        <div>
-          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached_signed_in' }} />
-          <StatePrompt
-            id="company.limit.plan"
-            params={{ wait }}
-            actions={(copy) => (
-              <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}
-                data-analytics-id="market_limit_plans">
-                {copy.primary}
-              </Link>
-            )}
-          />
-        </div>
-      ) : (
-        <div>
-          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached' }} />
-          <StatePrompt
-            id="company.limit.signed-out"
-            params={{ wait }}
-            actions={(copy) => (
-              <>
-                <Link prefetch={false} href={`/sign-up?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="market_limit_sign_up">
-                  {copy.primary}
-                </Link>
-                <Link prefetch={false} href={`/sign-in?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="market_limit_sign_in">
-                  {copy.secondary}
-                </Link>
-              </>
-            )}
-          />
-        </div>
-      )
+      return <MarketLimit wait={marketLimitWait(summaryState.notice)} signedIn={summaryState.signedIn} page={`/stocks/${ticker}`} />
     }
     return (
       <StatePrompt
@@ -320,14 +288,15 @@ export default async function TickerPage({
     return <SuspendedStockHistory ticker={ticker} summary={tickerSummary} lifecycle={lifecycle} />
   }
 
-  // The listing's currency, as the header shows it.
-  const currency = tickerSummary.asset?.currency ?? tickerSummary.fundamentalsSummary?.currency ?? currencyForTicker(ticker)
+  // The label of the listing's prices, as in the header.
+  const currency = priceLabel(ticker, tickerSummary.asset?.currency)
   // `?currency=`: the page's amounts in that currency, converted by the backend
   // at each value's own date; a code the backend does not list, or the listing's
   // own currency, is no display currency.
   const requestedCurrency = await resolveDisplayCurrency(resolvedSearchParams.currency).catch(() => null)
-  const displayCurrency = requestedCurrency && requestedCurrency !== isoCurrency(currency) ? requestedCurrency : null
-  const scorecard = scorecardFromTickerSummary(tickerSummary)
+  const displayCurrency = requestedCurrency && requestedCurrency !== currencyUnit(currency)?.currency ? requestedCurrency : null
+  // Once the figures are open the score is not sent at all.
+  const scorecard = figuresOpen ? null : scorecardFromTickerSummary(tickerSummary)
   // Reported annual revenue for the Fundamentals card: the same series the
   // Fundamentals tab draws (Spec PRD-78, "Os mesmos números em todas as tabs").
   // Not awaited; the card waits for it on its own.
@@ -367,7 +336,7 @@ export default async function TickerPage({
     ohlcStatus: dailyOhlcResult.status,
     ohlcReason: dailyOhlcResult.reason,
     ohlcCacheKey: dailyOhlcResult.cacheKey,
-    scorecardReadiness: scorecard.readiness,
+    scorecardReadiness: scorecard?.readiness ?? null,
   })
   // The first paint's chart state comes from the last year; the client upgrades it with the
   // complete history when that arrives.
@@ -396,7 +365,7 @@ export default async function TickerPage({
       return Promise.resolve(neighbours.map((item) => ({
         symbol: item.symbol,
         name: item.name ?? null,
-        changePercent: item.changePercent,
+        move: item.move,
         strength: item.correlation,
       })))
     })
@@ -435,7 +404,7 @@ export default async function TickerPage({
     profileTrailingPe: tickerSummary.profile?.trailingPe,
     marketStatsVolume: marketStats?.volume,
   })
-  const marketCapNumeric = canonicalStats.marketCap ?? parseCompactCurrencyNumber(canonicalStats.marketCapText)
+  const marketCapNumeric = canonicalStats.marketCap ?? marketCapFromText(canonicalStats.marketCapText)
   // Under the chart: market cap and next earnings only (Spec PRD-78, decision 7).
   // In the display currency: the backend's conversion of the same market value it reports
   // (the profile's or the fundamentals', whichever the page shows); without one it stays as reported.
@@ -459,11 +428,12 @@ export default async function TickerPage({
     : null
   // Amounts among the latest fundamentals (net cash) in the display currency when all of them convert.
   const localizedSummary = displayCurrency && convertedSummary ? localizeSummary(convertedSummary, displayCurrency) : null
-  const amountRows = localizedSummary?.converted ? localizedSummary.summary.latestFundamentals : latestFundamentals
+  const amounts = localizedSummary?.converted ? localizedSummary.summary : tickerSummary
+  const amountRows = amounts.latestFundamentals
   const marketCapValue = marketCapConverted
     ? formatCompactMoney(marketCapConverted.value, displayCurrency)
     : marketCapNumeric !== null
-      ? formatCompactMoney(marketCapNumeric, currency)
+      ? formatCompactMoney(marketCapNumeric, marketCapCurrency(tickerSummary))
       : canonicalStats.marketCapText ?? null
   const holdings = isEtf ? fundamentals?.holdings ?? [] : []
 
@@ -490,6 +460,7 @@ export default async function TickerPage({
         key={displayCurrency ?? 'listing'}
         displayCurrency={displayCurrency}
         ticker={ticker}
+        companyName={displayName}
         currency={currency}
         isFund={isEtf}
         historicalChartState={historicalChartState}
@@ -510,7 +481,7 @@ export default async function TickerPage({
         scorecard={scorecard}
         revenue={revenuePromise}
         operatingMargin={overviewFigure(summaryPercent(latestFundamentals, /operating\s+margin/i), summaryDate(latestFundamentals, /operating\s+margin/i))}
-        netCash={overviewFigure(summaryAmount(amountRows, /^net\s+cash\b/i), summaryDate(amountRows, /^net\s+cash\b/i), summaryCurrency(amountRows, /^net\s+cash\b/i))}
+        netCash={overviewFigure(summaryAmount(amountRows, /^net\s+cash\b/i), summaryDate(amountRows, /^net\s+cash\b/i), amountCurrency(amounts, /^net\s+cash\b/i))}
         operatingMarginReason={emptyReasonOf(summaryFigure(latestFundamentals, /operating\s+margin/i, 'percent'))}
         netCashReason={emptyReasonOf(summaryFigure(amountRows, /^net\s+cash\b/i, 'amount'))}
       />

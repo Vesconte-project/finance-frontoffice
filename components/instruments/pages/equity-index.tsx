@@ -1,76 +1,76 @@
-import EventLanes from '@/components/charts/EventLanes'
-import MemberChanges from '@/components/charts/MemberChanges'
-import SeriesChart from '@/components/charts/SeriesChart'
-import InstrumentHero from '@/components/instruments/InstrumentHero'
-import InstrumentPage from '@/components/instruments/InstrumentPage'
-import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import MembersTable from '@/components/instruments/MembersTable'
-import Related from '@/components/instruments/Related'
-import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
-import BesideLines from '@/components/instruments/index/BesideLines'
-import MarketMap from '@/components/instruments/index/MarketMap'
-import SpanMoves from '@/components/instruments/index/SpanMoves'
-import ThenMembers from '@/components/instruments/index/ThenMembers'
-import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
-import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
-import { formatInstrumentValue } from '@/lib/instruments/format'
-import { LIST_FIRST } from '@/lib/instruments/rows'
-import type { IndexMembers, IndexOverview } from '@/lib/instruments/fund'
-import type { InstrumentContents } from '@/lib/instruments/page'
-import { exampleSource } from '@/lib/instruments/examples/source'
-import { MONEY_NAMES } from '@/lib/instruments/examples/reader-money'
-import { SP500, SP500_CHOICES, SP500_MEMBERS_IN } from '@/lib/instruments/examples/index-fund'
+import { findBeingBuilt, type RealBlock } from '@/components/instruments/BeingBuiltPage'
+import SourceLines from '@/components/instruments/SourceLines'
+import { DueEvents } from '@/components/instruments/pages/events'
+import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
+import { PositionsChapter } from '@/components/instruments/market/Positions'
+import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
+import { RelatedChapter } from '@/components/instruments/pages/market-related'
+import { StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
+import type { Answer } from '@/lib/instruments/answer'
+import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments/being-built'
+import { isUndated } from '@/lib/instruments/events'
+import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
+import { findMarket, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
+import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
+import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
+import { longWords } from '@/lib/instruments/positions'
+import { positionsOf } from '@/lib/instruments/positions-source'
+import { isPartless, partsOfIndex } from '@/lib/instruments/return-parts'
+import { viewDefault, viewValue, type TabChoices } from '@/lib/view-params'
 
-function Overview({ index, currency }: { index: IndexOverview; currency: string }) {
-  return (
-    <InstrumentPage lead={<InstrumentHero label="Growth" view={index.study[currency]} context={`${index.through} with dividends, in ${MONEY_NAMES[currency]}`} defaultRange="10Y" />}>
-      <ResearchChapter id="moved" label="Return breakdown" measure={MEASURE.revenue}>
-        <InstrumentPanel><SpanMoves {...index.moves[currency]} /></InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="map" label="Members by size" measure={MEASURE.dividends}>
-        <InstrumentPanel><MarketMap {...index.map[currency]} /></InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="beside" label="World markets" measure={MEASURE.revenue}>
-        <InstrumentPanel><BesideLines {...index.beside} /></InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="due" label="Events, next four weeks" measure={MEASURE.dividends}>
-        <InstrumentPanel><EventLanes ariaLabel="Events in the next four weeks" {...index.due} /></InstrumentPanel>
-      </ResearchChapter>
-      <Related label="Related indexes" name="S&P 500" said="the S&P 500" line={index.lastYear[currency]} connections={index.connections[currency]} />
-    </InstrumentPage>
-  )
-}
-
-function Members({ members }: { members: IndexMembers }) {
-  const { concentration, table, changes, unchanged } = members
-  return (
-    <InstrumentPage lead={<InstrumentPanel title="Members over time"><ThenMembers {...members.then} /></InstrumentPanel>}>
-      <ResearchChapter id="concentration" label="Concentration" measure={MEASURE.revenue} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
-        <InstrumentPanel note={`As spread as ${concentration.actsLike} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} beside={concentration.beside} /></InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="all" label="All members" measure={MEASURE.dividends}>
-        <InstrumentPanel><MembersTable ariaLabel="All members" itemName="Company" columns={table.columns} rows={table.rows} others={table.others} phone={LIST_FIRST} /></InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="changes" label="Member changes" measure={MEASURE.revenue}>
-        <InstrumentPanel><MemberChanges ariaLabel="Members in and out since 2010" {...changes} /></InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="unchanged" label="Index without changes" measure={MEASURE.dividends}>
-        <InstrumentPanel note="The old list keeps its members; cash from a sale is spread over the rest.">
-          <SeriesChart ariaLabel="The index and the unchanged list" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={unchanged.series} ranges={unchanged.ranges} defaultRange={unchanged.ranges[1].key} />
-        </InstrumentPanel>
-      </ResearchChapter>
-    </InstrumentPage>
-  )
-}
-
-const pages: InstrumentContents = {
-  'sp-500': {
-    identity: SP500.identity, choices: SP500_CHOICES,
-    tabs: {
-      overview: (view) => <Overview index={SP500} currency={view.currency && Object.hasOwn(SP500.study, view.currency) ? view.currency : 'USD'} />,
-      members: (view) => <Members members={SP500_MEMBERS_IN[view.currency && Object.hasOwn(SP500_MEMBERS_IN, view.currency) ? view.currency : 'USD']} />,
+/**
+ * An index of shares, or one in points that is no price of shares: that one has its level and no more, and none of its places waits.
+ * When the figures come after the band, the page is laid out as that of an index of shares until the answer says which it is,
+ * and the line of the address is asked for once the answer says that it has one.
+ */
+async function find(slug: string): Promise<InstrumentContent | null> {
+  const found = await findMarket('index', slug)
+  if (!found) return findBeingBuilt('index', slug)
+  const { id, study } = found, at = { id, kind: 'index', money: OWN_MONEY } as const, unread = !study, first = marketStudy(at)
+  const waits: RealBlock = (waiting) => <OfShares study={first}>{waiting}</OfShares>
+  const lineAsked = (line: string | undefined) => first.then((came) => {
+    const choice = came.state === 'ready' ? dividendsChoice(came.data.lines) : null, own = choice && viewValue(choice, line)
+    return choice && own && own !== viewDefault(choice) ? marketStudy({ ...at, line: own }) : came
+  })
+  const choice = study && dividendsChoice(study.lines)
+  const page = marketPage('index', slug, found, {
+    choices: choice ? [choice] : [],
+    open: unread ? ['figure'] : [],
+    read: ({ figure }) => (unread ? lineAsked(figure) : marketStudy({ ...at, ...(figure ? { line: figure } : {}) })),
+    tabs: study && !study.shares ? { overview: INDEX_IN_POINTS } : BEING_BUILT.index,
+    overview: async ({ name, page, asked, study: answer }): Promise<DrawnTab> => {
+      const here = { name, page, first: answer }
+      if (study && !study.shares) return {
+        real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" bare /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
+        foot: <SourceLines answers={[answer]} />,
+      }
+      // An index offers no past day to be read on.
+      const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
+      // No report is followed where it is from: none will ever be due.
+      const parts = answer.then(partsOfIndex), [dated, partsHere] = await Promise.all([inHand(events), inHand(parts)]), undated = isUndated(dated), partless = isPartless(partsHere)
+      return {
+        tab: withoutChapters(BEING_BUILT.index.overview, [...(undated ? ['due'] : []), ...(partless ? ['moved'] : [])]),
+        real: {
+          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Growth" study={answer} range="5Y" waiting={waiting} /> },
+          ...(partless ? {} : { moved: { blocks: { 'Return breakdown': (waiting: React.ReactNode) => <OfShares study={first}><ReturnPartsBlock {...here} title="Return breakdown" answer={parts} here={partsHere} rate={false} waiting={waiting} /></OfShares> } } }),
+          beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
+          ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated} waiting={waiting} /></OfShares> } } }),
+          positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
+          related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
+          ...(unread ? { map: { blocks: { 'Members by size': waits } } } : {}),
+        },
+        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), ...(undated ? [] : [events]), held, related]} /></>,
+      }
     },
-  },
+  })
+  return unread ? {
+    ...page,
+    awaited: { overview: [{ param: 'figure', label: 'Dividends', options: [{ value: '', label: 'Without dividends' }] }] },
+    unsure: { members: first.then((came) => came.state !== 'ready' || came.data.shares) },
+    later: first.then((came): TabChoices => { const choice = came.state === 'ready' ? dividendsChoice(came.data.lines) : null; return choice ? { overview: [choice] } : {} }),
+  } : page
 }
 
-export default exampleSource('index', pages)
+const source: InstrumentSource = { kind: 'index', find }
+export default source

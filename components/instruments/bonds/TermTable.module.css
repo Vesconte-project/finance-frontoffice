@@ -21,8 +21,11 @@
 }
 
 .table tr > :last-child {
-  width: 30%;
   padding-right: 0;
+}
+
+.table[data-ranged] tr > :last-child {
+  width: 30%;
 }
 
 .table tbody tr:last-child > * {
@@ -80,7 +83,7 @@
     border: 0;
   }
 
-  .table tr > :last-child {
+  .table[data-ranged] tr > :last-child {
     grid-column: 1 / -1;
     width: auto;
     padding: 0 0 0.5rem;
@@ -90,7 +93,7 @@
     max-width: none;
   }
 
-  .table thead tr > :last-child {
+  .table[data-ranged] thead tr > :last-child {
     display: none;
   }
 

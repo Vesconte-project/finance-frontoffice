@@ -28,12 +28,17 @@ export const PAGE_SURFACES = {
   '/': 'public',
   '/about': 'public',
   '/faq': 'public',
+  '/legal': 'public',
+  '/legal/[document]': 'public',
   '/pricing': 'public',
   '/product': 'public',
+  '/pt/legal': 'public',
+  '/pt/legal/[document]': 'public',
   '/how-it-works': 'redirect',
   '/method': 'redirect',
   '/methodology': 'redirect',
   '/performance': 'redirect',
+  '/sources': 'public',
   '/sign-in/[[...sign-in]]': 'public',
   '/sign-up/[[...sign-up]]': 'public',
 
@@ -47,6 +52,8 @@ export const PAGE_SURFACES = {
   '/picks/short-term': 'public',
   '/picks/weekly': 'public',
   '/screener': 'public',
+  // Every company with its figures, in the order the reader makes.
+  '/companies': 'companies.figures',
 
   // One company.
   '/stocks': 'redirect',
@@ -90,6 +97,7 @@ export const PAGE_SURFACES = {
 
   // The reader's own pages.
   '/account/[[...rest]]': 'account',
+  '/account/closing': 'account',
   '/dashboard': 'redirect',
   '/dashboard/ai-research/[id]': 'redirect',
   '/dashboard/alerts': 'redirect',
@@ -112,9 +120,6 @@ export const PAGE_SURFACES = {
   '/lab/models/panel': 'research.ai',
   '/lab/models/ratings': 'research.ai',
   '/lab/new': 'research.ai',
-  '/lab/panels': 'research.ai',
-  '/lab/panels/[id]': 'research.ai',
-  '/lab/panels/new': 'research.ai',
   '/lab/review': 'research.ai',
   '/lab/review/[id]': 'research.ai',
   '/lab/runs': 'research.ai',
@@ -123,13 +128,18 @@ export const PAGE_SURFACES = {
 
   // Design review.
   '/qa/account': 'preview',
+  '/qa/account/closing': 'preview',
   '/qa/account/house/[[...section]]': 'preview',
   '/qa/instruments': 'preview',
+  '/qa/instruments/[kind]/[slug]/[[...tab]]': 'preview',
   '/qa/instruments/charts-a': 'preview',
   '/qa/instruments/charts-b': 'preview',
+  '/qa/instruments/countries': 'preview',
+  '/qa/plans': 'preview',
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
   '/qa/states': 'preview',
+  '/qa/watchlist': 'preview',
 } as const satisfies SurfaceTable
 
 /** Every local API route, by its address. */
@@ -148,7 +158,11 @@ export const API_SURFACES = {
   '/api/atlas/themes/[themeId]': 'public',
   '/api/atlas/weeks': 'public',
   '/api/atlas/zones/[zoneId]': 'public',
+  '/api/companies/figures': 'companies.figures',
   '/api/currencies': 'public',
+  '/api/instruments/[id]/market-companies': 'public',
+  '/api/instruments/[id]/members': 'public',
+  '/api/instruments/[id]/yield-gap': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
   // The menu entries that follow a feature, as they are for this account or for a visitor.
   '/api/navigation': 'public',
@@ -160,6 +174,7 @@ export const API_SURFACES = {
   '/api/stocks/[ticker]/quote': 'public',
   '/api/stocks/[ticker]/technical-series': 'public',
   '/api/stocks/[ticker]/valuation-scenario': 'public',
+  '/api/stocks/[ticker]/year': 'public',
   '/api/tickers/index': 'public',
   '/api/watchlist': 'account',
   // Called by Stripe with no session; it checks Stripe's own signature.

@@ -115,6 +115,12 @@ export type AccountAi =
 /** What the reader keeps on the site: the companies on their watchlist, in their own order. */
 type AccountWork = Readonly<{ watchlist: Read<readonly string[]> }>
 
+/**
+ * How the account is deleted: `here`, by the reader, with 30 days to change their mind; or by an
+ * email to support, while the backend does not serve it yet.
+ */
+export type AccountDeletion = 'here' | 'support'
+
 export type AccountOptions = Readonly<{
   /** Google can be linked. False until its credentials exist in production. */
   google: boolean
@@ -128,16 +134,21 @@ export type AccountModel = Readonly<{
   plan: Read<AccountPlanModel>
   ai: AccountAi
   work: AccountWork
+  deletion: Read<AccountDeletion>
   options: AccountOptions
 }>
 
 export type ActionField = 'name' | 'photo' | 'email' | 'code' | 'password' | 'key'
 
-/** `cancelled` is the reader closing the identity check: nothing happened, so say nothing. */
+/**
+ * `cancelled` is the reader closing the identity check: nothing happened, so say nothing. `refused`
+ * carries the one sentence that says why, and what to do about it.
+ */
 export type ActionResult =
   | Readonly<{ ok: true }>
   | Readonly<{ ok: false; reason: 'cancelled' }>
   | Readonly<{ ok: false; reason: 'field'; field: ActionField; message: string }>
+  | Readonly<{ ok: false; reason: 'refused'; message: string }>
   | Readonly<{ ok: false; reason: 'limited' | 'failed' }>
 
 export type ActionRefusal = Exclude<ActionResult, { ok: true }>
@@ -170,6 +181,9 @@ export type AccountActions = Readonly<{
   allowConnection(id: string): Promise<ActionResult>
   saveKey(input: Readonly<{ provider: AiProvider; key: string }>): Promise<ActionResult>
   removeKey(provider: AiProvider): Promise<ActionResult>
+  /** Closes the account at once and leaves for the page where it can still be kept (`/account/closing`). */
+  deleteAccount(): Promise<ActionResult>
+  retryDeletion(): void
 }>
 
 export const ACCOUNT_SECTIONS = ['overview', 'security', 'connections', 'plan'] as const

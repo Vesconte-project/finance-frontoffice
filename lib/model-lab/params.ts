@@ -1,3 +1,4 @@
+import { calendarDaysText, inCalendarDays } from './calendar-days'
 import type { ParamValue } from './contract'
 import type { TrackScale, TrackSpec } from './value-track'
 
@@ -101,9 +102,9 @@ export const PARAMS: readonly ParamDef[] = [
   choice('label', 'model', 'What counts as success', 'What the model is trying to predict.', 'guided', true, [['rise', 'Price is higher after the hold'], ['outperform', 'Beats the benchmark'], ['fall-less', 'Falls less than the benchmark'], ['barrier', 'Gains before it loses']], ['rise']),
   num('gain', 'model', 'Target gain', 'The gain that counts as a success.', 'guided', true, '%', [3, 5, 10], 1, 50, 0.5, [5], 'log', [3, 10]),
   num('loss', 'model', 'Stop-loss', 'The loss that counts as a failure.', 'guided', true, '%', [2, 3, 5], 1, 50, 0.5, [3], 'log', [2, 5]),
-  num('train', 'model', 'Learning window', 'How much recent history each period learns from.', 'advanced', true, 'days', [252, 504, 756], 60, 2520, 1, [504], 'log', [252, 756]),
-  num('test', 'model', 'Test period length', 'Each separate period the model is judged on.', 'lab', true, 'days', [21, 63, 126], 5, 252, 1, [63], 'log'),
-  num('embargo', 'model', 'Gap between learning and testing', 'Days skipped so a label never overlaps the test period.', 'lab', true, 'days', [0, 5, 10], 0, 60, 1, [5], 'sqrt'),
+  num('train', 'model', 'Learning window', 'Calendar days each period learns from.', 'advanced', true, 'days', [252, 504, 756], 60, 2520, 1, [504], 'log', [252, 756]),
+  num('test', 'model', 'Test period length', 'Calendar days in each separate period the model is judged on.', 'lab', true, 'days', [21, 63, 126], 5, 252, 1, [63], 'log'),
+  num('embargo', 'model', 'Gap between learning and testing', 'Last trading days before each test, not used to learn.', 'lab', true, 'days', [0, 5, 10], 0, 60, 1, [5], 'sqrt'),
   num('lag', 'model', 'Delay before a signal is usable', 'Each input is delayed at least a day, so no day sees itself.', 'lab', false, 'days', [1, 2], 1, 5, 1, [1]),
   num('alpha', 'model', 'Regularisation strength', 'Higher values keep the model simpler.', 'lab', true, '', [0.1, 1, 10], 0.001, 1000, 0.001, [1], 'log'),
   num('trees', 'model', 'Number of trees', 'For forests and gradient boosting.', 'lab', true, '', [100, 300, 600], 10, 2000, 1, [300], 'log'),
@@ -152,6 +153,7 @@ export function formatValue(p: ParamDef, value: ParamValue): string {
   if (p.kind === 'choice') return p.options.find((o) => o[0] === value)?.[1] ?? String(value)
   const n = Number(value)
   if (p.unit === '%') return `${n}%`
+  if (p.unit === 'days' && inCalendarDays(p.id)) return calendarDaysText(n)
   if (p.unit === 'days') return `${n} ${n === 1 ? 'day' : 'days'}`
   if (p.unit === 'bps') return `${n} bps`
   if (p.unit === 'years') return `${n} ${n === 1 ? 'year' : 'years'}`
@@ -160,18 +162,6 @@ export function formatValue(p: ParamDef, value: ParamValue): string {
 
 export function trackSpecOf(p: NumParam): TrackSpec {
   return { min: p.min, max: p.max, step: p.step, scale: p.scale, presets: p.presets }
-}
-
-const DEPTH_ORDER: Readonly<Record<Depth, number>> = { guided: 0, advanced: 1, lab: 2 }
-
-/** Whether a setting is shown at the reader's depth, and applies to what they chose. */
-export function isParamShown(p: ParamDef, depth: Depth, values: ParamValues): boolean {
-  if ((p.id === 'gain' || p.id === 'loss') && !(values.label ?? []).includes('barrier')) return false
-  return DEPTH_ORDER[p.depth] <= DEPTH_ORDER[depth]
-}
-
-export function shownParams(layer: Layer, depth: Depth, values: ParamValues): ParamDef[] {
-  return PARAMS.filter((p) => p.layer === layer && isParamShown(p, depth, values))
 }
 
 /** Every setting a draft names: the ones listed here, then any served one it carries (ENG-890 U2). */

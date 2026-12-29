@@ -91,7 +91,7 @@ export default function StockEventsResearch({
   disclosures: DisclosurePayload | null
   /** Dividends and splits with their amounts and dates, for the chosen event's detail. */
   actions: CorporateActionsPayload | null
-  /** Reported daily closes, oldest first; empty when prices are unavailable. */
+  /** Closes, one a week, oldest first; empty when prices are unavailable. */
   closes: TimelineClose[]
 }) {
   const isFund = data.kind === 'fund'
@@ -111,7 +111,7 @@ export default function StockEventsResearch({
   const facts = [
     earnings?.fiscalPeriod ? { label: 'Period', value: earnings.fiscalPeriod } : null,
     earnings?.epsEstimate === null || earnings?.epsEstimate === undefined ? null : { label: 'EPS estimate', value: formatNumber(earnings.epsEstimate) },
-    earnings?.revenueEstimate === null || earnings?.revenueEstimate === undefined ? null : { label: 'Revenue estimate', value: formatCompactMoney(earnings.revenueEstimate, data.listingCurrency) },
+    earnings?.revenueEstimate === null || earnings?.revenueEstimate === undefined ? null : { label: 'Revenue estimate', value: formatCompactMoney(earnings.revenueEstimate, data.revenueCurrency) },
   ].filter((fact): fact is { label: string; value: string } => fact !== null)
   const days = nextDate ? daysBetween(today, nextDate.slice(0, 10)) : null
 
@@ -153,10 +153,8 @@ export default function StockEventsResearch({
     } : null,
     actions: actions?.available !== false ? actions?.rows ?? [] : [],
     documents: filings.map((filing) => ({ date: filing.date, label: filing.label, url: filing.url })),
-    closes,
-    currency: data.currency,
-    // Earnings figures carry no currency in the read model and are never converted: always the listing's.
-    compactMoney: (value) => formatCompactMoney(value, data.listingCurrency),
+    // Earnings figures carry no label of their own: they are in the currency of the revenue the company reports.
+    compactMoney: (value) => formatCompactMoney(value, data.revenueCurrency),
   })
 
   // The next results, small, at the top of the timeline's side column. A fund shows it only when a dividend is scheduled.
@@ -214,7 +212,7 @@ export default function StockEventsResearch({
 
         {!isFund ? (
           <ResearchChapter id="reported-against-estimate" label="Reported against estimate" band>
-            <EarningsAgainstEstimate rows={history} currency={data.listingCurrency} />
+            <EarningsAgainstEstimate rows={history} currency={data.revenueCurrency} />
           </ResearchChapter>
         ) : null}
 

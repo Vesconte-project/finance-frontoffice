@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ResearchDisclosure } from '@/lib/legal/research'
 import type { PickFilters } from '@/lib/picks'
 import { PICK_DISCLOSURE, PICK_READING_CONTENT, PICK_SCORE_CAVEAT, type PickReadingKey } from '@/lib/picks-content'
 import { rankingCoverage } from '@/lib/reading-eligibility'
@@ -18,15 +19,18 @@ export default function PickDisclosure({
   asOfLabel,
   reading,
   filters,
+  research,
 }: {
   asOfLabel: string | null
   /** The ranking this page is about; a page that describes its method elsewhere leaves it out. */
   reading?: PickReadingKey
   filters?: PickFilters
+  /** From `researchDisclosure()`, read on the server. */
+  research: ResearchDisclosure
 }) {
   const content = reading ? PICK_READING_CONTENT[reading] : null
   const rows = [
-    { term: 'Who', detail: PICK_DISCLOSURE.producer },
+    { term: 'Who', detail: research.author ? `${research.author}, is responsible for this ranking. ${PICK_DISCLOSURE.producer}` : PICK_DISCLOSURE.producer },
     { term: 'What it is', detail: PICK_DISCLOSURE.general },
     {
       term: 'Basis',
@@ -51,7 +55,7 @@ export default function PickDisclosure({
     <section className={styles.disclosure} aria-label="About this ranking" data-pick-disclosure="">
       <p className={styles.disclosureLine}>
         <strong>General ranking, not personal advice.</strong> Prepared automatically by Vesconte
-        {asOfLabel ? ` from data as of ${asOfLabel}` : ''}. We own shares in at least one company ranked on this site. Shares can lose value.
+        {asOfLabel ? ` from data as of ${asOfLabel}` : ''}.{research.author ? ` Responsible: ${research.author}.` : ''} We own shares in at least one company ranked on this site. Shares can lose value.
       </p>
       <details className={styles.fold}>
         <summary>Full disclosure</summary>
@@ -68,6 +72,12 @@ export default function PickDisclosure({
             <Link href="/product#methodology" className={styles.inlineLink}>
               Read the full methodology
             </Link>
+            {research.href ? (
+              <>
+                {' '}or the{' '}
+                <Link href={research.href} className={styles.inlineLink}>research disclosures</Link>
+              </>
+            ) : null}
           </p>
         </div>
       </details>

@@ -109,6 +109,12 @@
   }
 }
 
+/* The chart takes the width, and what goes with it stands under it. */
+.heroBodyWhole.heroBodyWhole {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.25rem;
+}
+
 .heroChartColumn {
   min-width: 0;
 }

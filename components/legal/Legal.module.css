@@ -1,0 +1,97 @@
+/* Reading pages for the legal documents: mode "Read". Body text is 16px, tables included; labels and code never go below 15px. */
+.page { min-height: 100vh; overflow-x: clip; background: var(--page-bg); color: var(--text); }
+.column { width: 100%; max-width: 1400px; margin-inline: auto; padding: 2.5rem 1.25rem 4rem; }
+
+.title { font-family: var(--font-display), sans-serif; font-size: 2rem; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.meta { margin-top: 0.75rem; font-family: var(--font-mono), monospace; font-size: 0.8125rem; line-height: 1.5; color: var(--text-small); }
+.languages { display: flex; gap: 1.25rem; margin-top: 0.25rem; }
+.languages a { padding: 0.75rem 0; font-size: 0.9375rem; line-height: 1.4; color: var(--text-body); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.25em; }
+.languages a:hover { color: var(--text); text-decoration-color: currentColor; }
+.languages a[aria-current='page'] { font-weight: 500; color: var(--text); text-decoration: none; }
+.draft { margin-top: 1rem; max-width: 68ch; border-left: 2px solid var(--accent); padding-left: 0.875rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-body); }
+
+.layout { display: grid; gap: 2rem; margin-top: 2rem; }
+.contents { max-width: 68ch; }
+.contentsTitle { display: none; }
+.contents ol { display: grid; }
+.contents a { display: block; padding: 0.6875rem 0; border-bottom: 1px solid var(--line-soft); font-size: 0.9375rem; line-height: 1.4; color: var(--text-body); }
+.contents a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+.summary { max-width: 68ch; margin-bottom: 2.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 1.25rem; }
+.summary h2 { font-size: 1rem; line-height: 1.5; font-weight: 500; }
+.summary ul { margin-top: 0.5rem; }
+
+.section { scroll-margin-top: 6.5rem; }
+.section + .section { margin-top: 2.5rem; }
+.section > h2 { max-width: 68ch; font-family: var(--font-display), sans-serif; font-size: 1.25rem; line-height: 1.4; font-weight: 500; letter-spacing: -0.01em; }
+.text, .list { font-size: 1rem; overflow-wrap: anywhere; }
+.text { margin-top: 0.875rem; }
+.list { margin-top: 0.875rem; padding-left: 1.25rem; list-style: disc; }
+.list li + li { margin-top: 0.375rem; }
+.list li::marker { color: var(--text-small); }
+.link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.link:hover { text-decoration-color: currentColor; }
+.links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 1rem; font-size: 0.875rem; }
+.links a { padding: 0.5rem 0; }
+.allDocuments { max-width: 68ch; margin-top: 2.5rem; border-top: 1px solid var(--line-soft); padding-top: 1rem; font-size: 1rem; line-height: 1.5; }
+.allDocuments a { display: inline-block; padding: 0.625rem 0; }
+.signUpDocuments { margin-top: 1.5rem; }
+.signUp + .signUp { margin-top: 0.75rem; }
+.signUp { font-size: 1rem; line-height: 1.5; color: var(--text-body); }
+.code { font-family: var(--font-mono), monospace; font-size: 0.9375em; overflow-wrap: anywhere; }
+
+/* A table is a stack of labelled rows on a phone, so nothing scrolls sideways. */
+.table { width: 100%; max-width: 68ch; margin-top: 1.25rem; border-collapse: collapse; font-size: 1rem; line-height: 1.5; color: var(--text-body); }
+.table caption { padding-bottom: 0.5rem; text-align: left; font-size: 0.9375rem; color: var(--text-small); }
+.table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.table tr, .table :is(th, td) { display: block; }
+.table tbody tr { border-top: 1px solid var(--line-soft); padding: 0.875rem 0; }
+.table tbody th { font-weight: 500; color: var(--text); text-align: left; overflow-wrap: break-word; }
+.table tbody td { margin-top: 0.5rem; overflow-wrap: break-word; }
+.table tbody td::before { content: attr(data-label); display: block; font-size: 0.9375rem; color: var(--text-small); }
+.table[data-columns='2'] tbody td::before { content: none; }
+
+.hub { max-width: 68ch; margin-top: 2rem; border-top: 1px solid var(--line-soft); }
+.hub a { display: block; padding: 1rem 0; border-bottom: 1px solid var(--line-soft); }
+.hub strong { display: block; font-size: 1.125rem; line-height: 1.5; font-weight: 500; }
+.hub span { display: block; margin-top: 0.125rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-body); }
+.hub a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 48rem) {
+  .column { padding: 3.5rem 1.5rem 5rem; }
+  .title { font-size: 2.5rem; }
+  .table { max-width: 56rem; }
+  .table:is([data-columns='3'], [data-columns='4']) { table-layout: fixed; }
+  .table[data-columns='4'] thead th:nth-child(1) { width: 20%; }
+  .table[data-columns='3'] thead th:nth-child(1) { width: 34%; }
+  .table[data-columns='3'] thead th:nth-child(3) { width: 25%; }
+  .table[data-columns='2'] tbody th { width: 30%; }
+  .table thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .table tr { display: table-row; }
+  .table :is(th, td) { display: table-cell; }
+  .table thead th { padding: 0 1rem 0.5rem 0; text-align: left; font-size: 0.9375rem; font-weight: 500; color: var(--text-small); }
+  .table tbody tr { padding: 0; }
+  .table tbody :is(th, td) { margin: 0; padding: 0.75rem 1rem 0.75rem 0; vertical-align: top; }
+  .table tbody td::before { content: none; }
+}
+
+@media (min-width: 75rem) {
+  .layout { grid-template-columns: 15rem minmax(0, 1fr); gap: 4rem; margin-top: 2.5rem; }
+  .contents { position: sticky; top: 6rem; align-self: start; max-height: calc(100vh - 7rem); overflow-y: auto; overscroll-behavior: contain; }
+  .contentsTitle { display: block; margin-bottom: 0.375rem; font-size: 0.9375rem; line-height: 1.4; font-weight: 500; color: var(--text); }
+  .contents a { padding: 0.375rem 0; border-bottom: 0; }
+}
+
+/* On paper: black on white in either theme, without the site around the document. A draft still says so. */
+@media print {
+  .page {
+    --text: #000; --text-body: #000; --text-small: #333;
+    --line: #999; --line-soft: #bbb; --line-strong: #666; --accent: #333;
+    --surface: #fff; --page-bg: #fff;
+    min-height: 0;
+  }
+  .page > :global(.site-header), .page > [aria-hidden='true'], .languages, .contents, .allDocuments { display: none; }
+  .column { padding: 0; }
+  .layout { display: block; }
+  .section > h2, .table tbody tr { break-inside: avoid; break-after: avoid; }
+}

@@ -438,11 +438,12 @@
  * Compact inline (`compact`): one line above the block it concerns. The constellation is
  * drawn small around the glyph, left of the words; the label and title read together, then
  * the description, then the action. On a narrow block the description wraps under the title
- * and the action stands at the right of both.
+ * and the action stands at the right of both; on a phone's the picture goes and the action
+ * stands under the words.
  */
 .prompt[data-surface='inline'][data-compact] {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
 }
 
@@ -453,6 +454,7 @@
 }
 
 .prompt[data-surface='inline'][data-compact] .visual {
+  width: 56px;
   height: 44px;
   align-self: center;
 }
@@ -472,6 +474,7 @@
 
 .prompt[data-surface='inline'][data-compact] .body {
   display: grid;
+  grid-column: 2;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 12px;
   max-width: none;
@@ -513,6 +516,24 @@
   grid-row: 1 / span 2;
   margin: 0;
   justify-content: flex-end;
+}
+
+@container (width < 26rem) {
+  .prompt[data-surface='inline'][data-compact]:not([data-mark]) .visual {
+    display: none;
+  }
+
+  .prompt[data-surface='inline'][data-compact] .body {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 12px;
+  }
+
+  .prompt[data-surface='inline'][data-compact] .actions {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 6px;
+    justify-content: flex-start;
+  }
 }
 
 /* The picture alone (`PromptMark`): no frame and no ground of its own; the block it sits in is its ground. */

@@ -68,7 +68,7 @@
 
 .column[data-open='true'] rect {
   fill: color-mix(in srgb, var(--shade, var(--measure)) 35%, var(--surface));
-  stroke: var(--shade, var(--measure));
+  stroke: var(--outline, var(--measure));
   stroke-dasharray: 3 2;
 }
 
@@ -119,6 +119,10 @@
   stroke-linejoin: round;
 }
 
+.over[data-dashed='true'] {
+  stroke-dasharray: 4 3;
+}
+
 .value {
   fill: var(--text);
   stroke: var(--surface);
@@ -155,4 +159,17 @@
   .over {
     stroke: Highlight;
   }
+}
+
+/* A value of the line with none beside it, and one that is an estimate. */
+.alone {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.alone[data-open='true'] {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 2;
 }

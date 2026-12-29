@@ -12,6 +12,11 @@
   --right: color-mix(in srgb, var(--text) 62%, var(--surface));
 }
 
+.root[data-price] {
+  --left: var(--down);
+  --right: var(--up);
+}
+
 .root [data-tone='right-0'] { --tone: var(--right); }
 .root [data-tone='right-1'] { --tone: color-mix(in srgb, var(--right) 45%, var(--surface)); }
 .root [data-tone='left-0'] { --tone: var(--left); }
@@ -61,6 +66,13 @@
 
 .head p[data-side='right'] {
   grid-area: rb;
+}
+
+.head p[data-side='centre'] {
+  justify-content: center;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  grid-area: name;
 }
 
 .head span {

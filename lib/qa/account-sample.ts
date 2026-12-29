@@ -1,5 +1,6 @@
 import type { AccountDevice, AccountEmail, AccountModel, AccountPerson, AccountPlanModel, AccountSignIn, AiConnection, AiKey, PlanKey, Read } from '../account/model'
 import { accountPlanModel } from '../account/plan-model'
+import type { ClosingAnswer } from '../account/removals'
 import type { PlatformFeature } from '../platform-server'
 
 /*
@@ -13,7 +14,7 @@ import type { PlatformFeature } from '../platform-server'
 export const SAMPLE_NOW = '2026-12-22T14:30:00Z'
 
 export const ACCOUNT_STATES = [
-  'free', 'pro', 'premium', 'internal', 'unnamed', 'new-plan', 'past-due', 'plan-failed', 'devices-failed', 'long', 'loading', 'ai-full', 'ai-connected', 'ai-failed',
+  'free', 'pro', 'premium', 'internal', 'unnamed', 'new-plan', 'past-due', 'plan-failed', 'devices-failed', 'long', 'loading', 'ai-full', 'ai-connected', 'ai-failed', 'delete-by-email', 'delete-failed',
 ] as const
 export type AccountState = (typeof ACCOUNT_STATES)[number]
 
@@ -29,10 +30,12 @@ export const ACCOUNT_STATE_NOTES: Record<AccountState, string> = {
   'plan-failed': 'Plan and watchlist did not load',
   'devices-failed': 'Devices did not load, no name given',
   long: 'Long name, email, place and device names',
-  loading: 'Plan, devices and watchlist still loading',
+  loading: 'Plan, devices, watchlist and account deletion still loading',
   'ai-full': 'AI blocks open, nothing connected',
   'ai-connected': 'Two connected apps and one saved API key',
   'ai-failed': 'AI apps and API keys did not load',
+  'delete-by-email': 'Deleting the account asks support, while the backend does not do it',
+  'delete-failed': 'How the account is deleted did not load',
 }
 
 const NOW = Date.parse(SAMPLE_NOW)
@@ -128,6 +131,7 @@ const PRO: AccountModel = {
   plan: ready(paidPlan('pro')),
   ai: { status: 'being-built' },
   work: { watchlist: followed(14) },
+  deletion: ready('here'),
   options: { google: true },
 }
 
@@ -150,6 +154,7 @@ const SAMPLES: Record<AccountState, AccountModel> = {
     plan: ready(FREE),
     ai: { status: 'being-built' },
     work: { watchlist: followed(0) },
+    deletion: ready('here'),
     options: { google: false },
   },
   pro: PRO,
@@ -212,10 +217,12 @@ const SAMPLES: Record<AccountState, AccountModel> = {
     ]),
     work: { watchlist: followed(1284) },
   },
-  loading: { ...PRO, devices: LOADING, plan: LOADING, work: { watchlist: LOADING } },
+  loading: { ...PRO, devices: LOADING, plan: LOADING, work: { watchlist: LOADING }, deletion: LOADING },
   'ai-full': { ...PRO, ai: { status: 'ready', connections: ready([]), keys: ready([]) } },
   'ai-connected': { ...PRO, ai: { status: 'ready', connections: ready(CONNECTIONS), keys: ready(KEYS) } },
   'ai-failed': { ...PRO, ai: { status: 'ready', connections: FAILED, keys: FAILED } },
+  'delete-by-email': { ...PRO, deletion: ready('support') },
+  'delete-failed': { ...PRO, deletion: FAILED },
 }
 
 export function accountSample(state: AccountState): AccountModel {
@@ -227,6 +234,7 @@ export const SAMPLE_RETRY = {
   devices: PRO.devices,
   plan: PRO.plan,
   watchlist: PRO.work.watchlist,
+  deletion: PRO.deletion,
   connections: ready(CONNECTIONS),
   keys: ready(KEYS),
 } as const
@@ -234,3 +242,18 @@ export const SAMPLE_RETRY = {
 export function isAccountState(value: string): value is AccountState {
   return (ACCOUNT_STATES as readonly string[]).includes(value)
 }
+
+/** The states of the page of a closed account (`/qa/account/closing`). `switching`: the session is leaving an organization. */
+const CLOSING_ANSWERS = {
+  waiting: { state: 'waiting', id: '00000000-0000-4000-8000-000000000002', eraseAfter: new Date(NOW + 30 * DAY).toISOString() },
+  /** Past its date, and not deleted yet. */
+  due: { state: 'waiting', id: '00000000-0000-4000-8000-000000000002', eraseAfter: null },
+  erasing: { state: 'erasing' },
+  locked: { state: 'locked' },
+  switching: { state: 'elsewhere' },
+  failed: { state: 'failed' },
+} as const satisfies Record<string, ClosingAnswer>
+
+export type ClosingSample = keyof typeof CLOSING_ANSWERS
+export const CLOSING_SAMPLES = Object.keys(CLOSING_ANSWERS) as readonly ClosingSample[]
+export const closingSample = (state: ClosingSample): ClosingAnswer => CLOSING_ANSWERS[state]

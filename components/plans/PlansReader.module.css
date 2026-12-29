@@ -1,0 +1,47 @@
+.yours,
+.closed {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.yours {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.closed {
+  color: var(--text-muted);
+}
+
+/* On a phone the words stand on the price's own line. Where they go under it, they need no correction. */
+@media (min-width: 23.4rem) and (max-width: 47.99rem) {
+  .yours,
+  .closed {
+    margin-top: 20px;
+  }
+}
+
+/* The accent, as "See plans" wears it on the account page. */
+.create.create {
+  --btn-primary-bg: var(--accent);
+  width: 100%;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  animation: shown var(--motion-normal) var(--motion-ease-standard);
+}
+
+.create[data-held] {
+  visibility: hidden;
+  animation: none;
+}
+
+@keyframes shown {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .create.create {
+    animation: none;
+  }
+}

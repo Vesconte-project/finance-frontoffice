@@ -1,5 +1,6 @@
 import RankingBoard from '@/components/picks/ranking/RankingBoard'
 import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
+import { researchDisclosure } from '@/lib/legal/research'
 import { getPickRankingSummary, getWeeklyRanking } from '@/lib/picks'
 import { resolveVisiblePicks } from '@/lib/picks-access'
 import { PICK_READING_KEYS, type PickReadingKey } from '@/lib/picks-content'
@@ -47,6 +48,7 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
       emptyAction={Object.values(readings).some((state) => state.status === 'empty')
         ? <WeeklyRankingWayOut copy={stateCopy('picks.empty')} size="sm" analyticsId="picks_empty" />
         : null}
+      research={researchDisclosure()}
     />
   )
 }

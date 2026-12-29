@@ -8,11 +8,13 @@ import {
   type MarketResolution,
   type OhlcLoadResult,
 } from './ohlc-data'
-import { getCachedTickerSummary } from './ticker-data'
-import { formatCompactMoney, formatMoney } from './currency'
+import { getCachedTickerSummary, type TickerPageSummary } from './ticker-data'
+import { currencyUnit, priceLabel } from './currency'
 import { convertedClosesFromHistory, convertedOhlcFromRows, type ConvertedClose } from './display-currency'
 import type { OhlcPoint as ConvertedBar } from './ohlc-data'
-import { formatFullDay } from './format-date'
+import { writeAmount, writeDay, writeByUnit, type FigureCurrency } from './figure-unit'
+import { amountCurrency } from './statement-reading'
+import { marketCapCurrency } from './ticker-page-stats'
 
 const FUNDAMENTALS_FRESH_MS = 6 * 60 * 60 * 1000
 /** `period_days` maximum for ticker history and OHLC in finance-backend OpenAPI. */
@@ -44,6 +46,8 @@ export interface TickerHolding {
 export interface TickerFinancialRow {
   label: string
   value: string
+  /** What else the reported rows call the same figure. */
+  alias?: string
 }
 
 export interface TickerSectorWeight {
@@ -59,30 +63,36 @@ export interface TickerFundamentals {
   snapshot: TickerFinancialRow[]
   holdings: TickerHolding[]
   sectorWeights: TickerSectorWeight[]
-  dividendRate: string | null
-  dividendYield: string | null
   exDividendDate: string | null
-  payoutRatio: string | null
+  /** The figures that the profile sends as fields with a name (`NAMED_FIGURES`). */
+  named: TickerFinancialRow[]
   profile: TickerFinancialRow[]
   portfolio: TickerFinancialRow[]
   distributions: TickerFinancialRow[]
   risk: TickerFinancialRow[]
 }
 
-interface FormattedValue {
-  raw?: number | string | null
-  fmt?: string | null
-  longFmt?: string | null
-}
-
+/**
+ * The fields of the profile whose unit the contract of finance-backend fixes, with the list of rows that each belongs to.
+ * They speak for a figure that no row gives. A number without a unit is no figure (`lib/figure-unit.ts`).
+ * The four returns are not here: a stored answer can hold 2.5 for a rise of 250%. They come only by their rows.
+ * The dividend yield has one known limit. In an answer built before the rows had units, a yield above 200% is stored as 2.5
+ * too, and reads 2.50% until the summary is built again. It stays here because every yield of at most 200% is right.
+ */
+const NAMED_FIGURES = [
+  { list: 'profile', field: 'trailingPe', unit: 'multiple', label: 'Trailing P/E' },
+  { list: 'profile', field: 'totalAssets', unit: 'amount', label: 'Total Assets' },
+  { list: 'profile', field: 'sharesOutstanding', unit: 'shares', label: 'Shares Outstanding' },
+  { list: 'profile', field: 'beta', unit: 'multiple', label: 'Beta', alias: 'Beta 3Y' },
+  { list: 'distributions', field: 'dividendRate', unit: 'amount', label: 'Dividend Rate' },
+  { list: 'distributions', field: 'dividendYield', unit: 'percent', label: 'Dividend Yield' },
+  { list: 'distributions', field: 'payoutRatio', unit: 'percent', label: 'Payout Ratio' },
+  { list: 'risk', field: 'distanceFrom52wHighPct', unit: 'percent', label: 'Distance From 52W High' },
+  { list: 'risk', field: 'distanceFrom52wLowPct', unit: 'percent', label: 'Distance From 52W Low' },
+] as const
 
 function normalizeTicker(ticker: string): string {
   return ticker.trim().toUpperCase()
-}
-
-function readFormattedValue(value: unknown): FormattedValue | null {
-  if (!value || typeof value !== 'object') return null
-  return value as FormattedValue
 }
 
 function getRawNumber(value: unknown): number | null {
@@ -91,58 +101,7 @@ function getRawNumber(value: unknown): number | null {
     const parsed = Number(value.replace(/[$%,]/g, '').trim())
     if (Number.isFinite(parsed)) return parsed
   }
-  const formattedValue = readFormattedValue(value)
-  if (!formattedValue) return null
-  const raw = formattedValue.raw
-  if (typeof raw === 'number' && Number.isFinite(raw)) return raw
-  if (typeof raw === 'string') {
-    const parsed = Number(raw.replace(/[$%,]/g, '').trim())
-    if (Number.isFinite(parsed)) return parsed
-  }
   return null
-}
-
-function getDisplayValue(value: unknown): string | null {
-  if (typeof value === 'string' && value.trim()) return value.trim()
-  if (typeof value === 'number' && Number.isFinite(value)) return value.toLocaleString()
-  const formattedValue = readFormattedValue(value)
-  if (!formattedValue) return null
-  if (typeof formattedValue.fmt === 'string' && formattedValue.fmt.trim()) return formattedValue.fmt.trim()
-  if (typeof formattedValue.longFmt === 'string' && formattedValue.longFmt.trim()) {
-    return formattedValue.longFmt.trim()
-  }
-  const raw = formattedValue.raw
-  if (typeof raw === 'string' && raw.trim()) return raw.trim()
-  if (typeof raw === 'number' && Number.isFinite(raw)) return raw.toLocaleString()
-  return null
-}
-
-function formatUnixDateDisplay(rawSeconds: number | null): string | null {
-  if (rawSeconds === null || !Number.isFinite(rawSeconds)) return null
-  return formatFullDay(rawSeconds * 1000)
-}
-
-function formatCurrencyCompact(raw: number | null): string | null {
-  if (raw === null || !Number.isFinite(raw)) return null
-  if (raw >= 1e12) return `${(raw / 1e12).toFixed(2)}T`
-  if (raw >= 1e9) return `${(raw / 1e9).toFixed(2)}B`
-  if (raw >= 1e6) return `${(raw / 1e6).toFixed(2)}M`
-  return raw.toLocaleString()
-}
-
-function formatDollarCompact(raw: number | null): string | null {
-  const compact = formatCurrencyCompact(raw)
-  if (!compact) return null
-  return compact.startsWith('$') ? compact : `$${compact}`
-}
-
-function formatNumberCompact(raw: number | null): string | null {
-  if (raw === null || !Number.isFinite(raw)) return null
-  if (raw >= 1e12) return `${(raw / 1e12).toFixed(2)}T`
-  if (raw >= 1e9) return `${(raw / 1e9).toFixed(2)}B`
-  if (raw >= 1e6) return `${(raw / 1e6).toFixed(2)}M`
-  if (raw >= 1e3) return `${(raw / 1e3).toFixed(2)}K`
-  return raw.toLocaleString()
 }
 
 function getString(value: unknown): string | null {
@@ -158,10 +117,8 @@ function emptyFundamentals(): TickerFundamentals {
     snapshot: [],
     holdings: [],
     sectorWeights: [],
-    dividendRate: null,
-    dividendYield: null,
     exDividendDate: null,
-    payoutRatio: null,
+    named: [],
     profile: [],
     portfolio: [],
     distributions: [],
@@ -181,14 +138,7 @@ function asArray(value: unknown): unknown[] {
 function hasMeaningfulFundamentalsData(fundamentals: TickerFundamentals): boolean {
   if (fundamentals.about || fundamentals.marketCap) return true
   if (fundamentals.holdings.length > 0 || fundamentals.sectorWeights.length > 0) return true
-  if (
-    fundamentals.dividendRate ||
-    fundamentals.dividendYield ||
-    fundamentals.exDividendDate ||
-    fundamentals.payoutRatio
-  ) {
-    return true
-  }
+  if (fundamentals.exDividendDate || fundamentals.named.length > 0) return true
   if (
     fundamentals.profile.length > 0 ||
     fundamentals.portfolio.length > 0 ||
@@ -238,67 +188,41 @@ function buildPortfolioRows(
   return rows
 }
 
-function formatBackendPercent(raw: number | null): string | null {
-  if (raw === null || !Number.isFinite(raw)) return null
-  return `${raw.toFixed(2)}%`
+/** The identity of a figure, whatever its name is written like: `trailing_pe` and `Trailing P/E` are one. */
+export function figureIdentity(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '')
 }
 
-/** `currency`: the currency the profile reports in; without one it has always been written in dollars. */
-function formatBackendMoney(raw: number | null, currency: string | null = null): string | null {
-  if (raw === null || !Number.isFinite(raw)) return null
-  if (currency && currency.toUpperCase() !== 'USD') {
-    return Math.abs(raw) < 1000 ? formatMoney(raw, currency) : formatCompactMoney(raw, currency)
-  }
-  if (Math.abs(raw) < 1000) return `$${raw.toFixed(2)}`
-  return formatDollarCompact(raw)
+/** Whether one of `given` is the figure of `row`. */
+export function isGiven(row: TickerFinancialRow, given: ReadonlySet<string>): boolean {
+  return given.has(figureIdentity(row.label)) || (row.alias !== undefined && given.has(figureIdentity(row.alias)))
 }
 
-function formatBackendDate(value: unknown): string | null {
-  const direct = getString(value)
-  if (direct) {
-    return formatFullDay(direct) ?? direct
+/** The labels of the money of a figure. The profile names none: an amount has the one of its own row in the summary. */
+function figureCurrency(summary: TickerPageSummary, ticker: string, label: string): FigureCurrency {
+  return {
+    amount: amountCurrency(summary, new RegExp(`^${label.replace(/[^\w ]/g, '\\$&')}$`, 'i')),
+    price: priceLabel(ticker, summary.asset?.currency),
   }
-
-  const numeric = getRawNumber(value)
-  if (numeric === null) return null
-  if (numeric > 10_000_000_000) return new Date(numeric).toISOString().slice(0, 10)
-  return formatUnixDateDisplay(numeric)
 }
 
-function formatBackendRowValue(label: string, value: unknown, currency: string | null = null): string | null {
-  const display = getDisplayValue(value)
-  const raw = getRawNumber(value)
-  const normalized = label.toLowerCase()
-
-  if (/date|inception/.test(normalized)) return formatBackendDate(value)
-  if (/yield|ratio|return|distance|expense|turnover|percent|pct/.test(normalized)) {
-    return display?.includes('%') ? display : formatBackendPercent(raw)
-  }
-  if (/market cap|assets|dividend rate|annual dividend/.test(normalized)) {
-    return display?.startsWith('$') ? display : formatBackendMoney(raw, currency)
-  }
-  if (/shares|holdings|exposures/.test(normalized)) {
-    return raw !== null ? formatNumberCompact(raw) : display
-  }
-  if (/high|low|price|p\/e|pe|beta/.test(normalized)) {
-    return raw !== null ? raw.toFixed(2) : display
-  }
-
-  return display
+function writeText(label: string, text: string): string {
+  if (figureIdentity(label) === 'currency') return currencyUnit(text)?.currency ?? text
+  return writeDay(text) ?? text
 }
 
-function parseBackendFinancialRows(value: unknown, currency: string | null = null): TickerFinancialRow[] {
-  return asArray(value)
-    .map((item): TickerFinancialRow | null => {
-      const row = asRecord(item)
-      if (!row) return null
-      const label = getString(row.label) ?? getString(row.key)
-      if (!label) return null
-      const rowValue = formatBackendRowValue(label, row.value, currency)
-      if (!rowValue) return null
-      return { label, value: rowValue }
-    })
-    .filter((row): row is TickerFinancialRow => row !== null)
+/** The rows of a list of the profile that a reader can have: the texts, and each number that says its unit. */
+function parseBackendFinancialRows(value: unknown, currencyOf: (label: string) => FigureCurrency): TickerFinancialRow[] {
+  return asArray(value).flatMap((item) => {
+    const row = asRecord(item)
+    const label = getString(row?.label) ?? getString(row?.key)
+    if (!row || !label) return []
+    const text = getString(row.value)
+    const written = typeof row.value === 'number' && Number.isFinite(row.value)
+      ? writeByUnit(label, row.value, getString(row.unit), currencyOf(label))
+      : text && writeText(label, text)
+    return written ? [{ label, value: written }] : []
+  })
 }
 
 function parseBackendHoldings(value: unknown): TickerHolding[] {
@@ -365,36 +289,23 @@ function ensureProfileIdentityRows(
   return rows
 }
 
+function formatMarketCap(value: number | null, currency: string | null): string | null {
+  return value === null || !Number.isFinite(value) ? null : writeAmount(value, currency)
+}
+
 function buildFallbackFundamentalsFromBackendSummary(
-  summary: Awaited<ReturnType<typeof getCachedTickerSummary>>,
-  currency: string | null = null,
+  summary: TickerPageSummary,
 ): TickerFundamentals {
   const fallback = emptyFundamentals()
-  if (!summary) return fallback
-
-  const rows = Array.isArray(summary.latestFundamentals) ? summary.latestFundamentals : []
-  fallback.snapshot = rows
-    .map((row) => {
-      const label = typeof row?.metricLabel === 'string' && row.metricLabel.trim() ? row.metricLabel : null
-      const valueDisplay = typeof row?.valueDisplay === 'string' && row.valueDisplay.trim() ? row.valueDisplay : null
-      const valueNumber = typeof row?.valueNumber === 'number' && Number.isFinite(row.valueNumber) ? row.valueNumber : null
-      if (!label) return null
-      // A metric with no figure is left out rather than drawn as a dash.
-      const value = formatBackendRowValue(label, valueDisplay ?? valueNumber, currency) ?? (valueNumber !== null ? String(valueNumber) : null)
-      return value === null ? null : { label, value }
-    })
-    .filter((row): row is TickerFinancialRow => row !== null)
-    .slice(0, 10)
-
-  const marketCapNumber = summary.fundamentalsSummary?.marketCap ?? null
+  const capCurrency = marketCapCurrency(summary)
   const quoteMarketCapText =
     typeof summary.quote?.marketCapText === 'string' && summary.quote.marketCapText.trim()
       ? summary.quote.marketCapText
       : null
   fallback.marketCap =
-    formatBackendMoney(getRawNumber(quoteMarketCapText)) ??
+    formatMarketCap(getRawNumber(quoteMarketCapText), capCurrency) ??
     quoteMarketCapText ??
-    formatBackendMoney(marketCapNumber, currency)
+    formatMarketCap(summary.fundamentalsSummary?.marketCap ?? null, capCurrency)
   fallback.profile = ensureProfileIdentityRows(
     [],
     summary.ticker,
@@ -406,9 +317,8 @@ function buildFallbackFundamentalsFromBackendSummary(
 
 function normalizeBackendProfilePayload(
   payload: unknown,
-  summary: Awaited<ReturnType<typeof getCachedTickerSummary>>,
+  summary: TickerPageSummary,
   ticker: string,
-  currency: string | null = null,
 ): TickerFundamentals | null {
   const record = firstBackendRecord(
     payload,
@@ -418,17 +328,22 @@ function normalizeBackendProfilePayload(
   )
   if (!record) return null
 
+  const currencyOf = (label: string) => figureCurrency(summary, ticker, label)
   const holdings = parseBackendHoldings(record.holdings)
   const sectorWeights = parseBackendSectorWeights(record.sectorWeights ?? record.sector_weights)
-  const marketCap = formatBackendMoney(getRawNumber(firstBackendValue(record, ['marketCap', 'market_cap'])), currency)
-  const dividendRate = formatBackendMoney(getRawNumber(firstBackendValue(record, ['dividendRate', 'dividend_rate'])), currency)
-  const dividendYield = formatBackendPercent(getRawNumber(firstBackendValue(record, ['dividendYield', 'dividend_yield'])))
-  const exDividendDate = formatBackendDate(firstBackendValue(record, ['exDividendDate', 'ex_dividend_date']))
-  const payoutRatio = formatBackendPercent(getRawNumber(firstBackendValue(record, ['payoutRatio', 'payout_ratio'])))
-  const profileRows = parseBackendFinancialRows(record.profile, currency)
-  const portfolioRows = parseBackendFinancialRows(record.portfolio, currency)
-  const distributions = parseBackendFinancialRows(record.distributions, currency)
-  const risk = parseBackendFinancialRows(record.risk, currency)
+  const marketCap = formatMarketCap(getRawNumber(firstBackendValue(record, ['marketCap', 'market_cap'])), marketCapCurrency(summary))
+  const fields = { ...asRecord(record.price), ...record }
+  const named = NAMED_FIGURES.flatMap(({ list, field, unit, ...row }) => {
+    const value = fields[field]
+    const written = typeof value === 'number' && Number.isFinite(value) ? writeByUnit(row.label, value, unit, currencyOf(row.label)) : null
+    return written ? [{ list, row: { ...row, value: written } }] : []
+  })
+  const rowsOf = (list: (typeof NAMED_FIGURES)[number]['list']) => {
+    const rows = parseBackendFinancialRows(record[list], currencyOf)
+    const given = new Set(rows.map((row) => figureIdentity(row.label)))
+    return [...rows, ...named.filter((figure) => figure.list === list && !isGiven(figure.row, given)).map((figure) => figure.row)]
+  }
+  const portfolioRows = parseBackendFinancialRows(record.portfolio, currencyOf)
 
   const fundamentals: TickerFundamentals = {
     aboutSource: getString(record.aboutSource),
@@ -443,22 +358,20 @@ function normalizeBackendProfilePayload(
       (typeof summary?.quote?.marketCapText === 'string' && summary.quote.marketCapText.trim()
         ? summary.quote.marketCapText
         : null),
-    snapshot: parseBackendFinancialRows(record.snapshot, currency),
+    snapshot: parseBackendFinancialRows(record.snapshot, currencyOf),
     holdings,
     sectorWeights,
-    dividendRate,
-    dividendYield,
-    exDividendDate,
-    payoutRatio,
+    exDividendDate: writeDay(getString(record.exDividendDate)),
+    named: named.map((figure) => figure.row),
     profile: ensureProfileIdentityRows(
-      profileRows,
+      rowsOf('profile'),
       ticker,
       summary?.quote?.name ?? null,
       marketCap
     ),
     portfolio: portfolioRows.length > 0 ? portfolioRows : buildPortfolioRows(holdings, sectorWeights),
-    distributions,
-    risk,
+    distributions: rowsOf('distributions'),
+    risk: rowsOf('risk'),
   }
 
   return fundamentals
@@ -576,21 +489,18 @@ async function loadTickerFundamentals(tickerRaw: string): Promise<TickerFundamen
   if (!summary) {
     return emptyFundamentals()
   }
-  // Profile amounts are written in the currency the company reports in.
-  const currency = summary.fundamentalsSummary?.currency ?? summary.asset?.currency ?? null
-
-  const embeddedProfile = normalizeBackendProfilePayload(summary.profile, summary, ticker, currency)
+  const embeddedProfile = normalizeBackendProfilePayload(summary.profile, summary, ticker)
   if (embeddedProfile && hasMeaningfulFundamentalsData(embeddedProfile)) {
     return embeddedProfile
   }
 
   const remoteProfilePayload = await fetchBackendTickerProfile(ticker)
-  const remoteProfile = normalizeBackendProfilePayload(remoteProfilePayload, summary, ticker, currency)
+  const remoteProfile = normalizeBackendProfilePayload(remoteProfilePayload, summary, ticker)
   if (remoteProfile && hasMeaningfulFundamentalsData(remoteProfile)) {
     return remoteProfile
   }
 
-  return buildFallbackFundamentalsFromBackendSummary(summary, currency)
+  return buildFallbackFundamentalsFromBackendSummary(summary)
 }
 
 export const getStockQuote = cache(async (ticker: string): Promise<StockQuote | null> => loadQuote(ticker))
@@ -608,7 +518,7 @@ export const getOhlcData = cache(async (
 export const getTickerFundamentals = cache(async (ticker: string): Promise<TickerFundamentals> => loadTickerFundamentals(ticker))
 
 /**
- * The full daily history as reported, each close beside the backend's
+ * The full history as reported, each close beside the backend's
  * conversion into `currency` (null for a day without a rate). For the price
  * chart's "Show in {currency}" view; nothing is converted here. `refused` when
  * the backend no longer lists the currency.
@@ -628,9 +538,10 @@ export const getConvertedCloses = cache(async (
 })
 
 /**
- * Daily closes for a research tab: in the display currency when one is chosen
- * (the backend's value of each day; days without a rate are left out), else as
- * reported. A currency the backend stopped listing falls back to reported closes.
+ * Closes for a research tab, one a week when it asks for more than a year: in the
+ * display currency when one is chosen (the backend's value on the day of each close;
+ * a close without a rate is left out), else as reported. A currency the backend
+ * stopped listing falls back to reported closes.
  */
 export async function getClosesIn(ticker: string, periodDays: number, currency: string | null): Promise<{ points: PricePoint[]; currency: string | null }> {
   if (!currency) return { points: await getHistoricalData(ticker, periodDays), currency: null }

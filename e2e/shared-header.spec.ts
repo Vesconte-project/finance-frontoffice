@@ -54,7 +54,7 @@ test('the header sits on the edges of the page content at every width', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   // What marks the content's left and right edge on each page.
   const pages = {
-    '/': ['#hc-caption', '#hc-readings'],
+    '/': ['[data-home-directory] h2', null],
     '/stocks/QAS': ['[data-ticker-chrome="ready"] [data-ticker-navigation]', '[data-ticker-chrome="ready"] [data-ticker-actions]'],
     '/picks/weekly': ['main h1', null],
     '/calendar': ['[data-calendar-stage] h1', null],

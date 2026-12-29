@@ -41,8 +41,6 @@ export type PresetSpec = Readonly<{
   models: Readonly<Record<string, Readonly<{ values: Readonly<Record<string, ParamValue>>; reason: string | null }>>>
 }>
 export type SettingsCatalogue = Readonly<{
-  /** Whether a draft may state settings yet (`MODEL_SETTINGS_ENABLED`). Off: the composer sends none. */
-  enabled: boolean
   version: number
   /** The most values one setting may compare. */
   maxValues: number
@@ -51,7 +49,7 @@ export type SettingsCatalogue = Readonly<{
   defaultPreset: string
 }>
 
-/** The draft's optional block (finance-backend `Hyper`): values keyed `<model>.<setting>`, sent only when enabled. */
+/** The draft's optional block (finance-backend `Hyper`): values keyed `<model>.<setting>`, sent only when the catalogue was read. */
 export type HyperBlock = Readonly<{ catalogue: number; preset: string; values: Readonly<Record<string, readonly ParamValue[]>> }>
 
 /** What the composer keeps: the preset it started from and the values the reader changed. */
@@ -106,7 +104,7 @@ function settingOf(raw: unknown): Setting {
  */
 export function parseSettings(body: unknown): SettingsCatalogue | null {
   try {
-    if (!isRecord(body) || typeof body.enabled !== 'boolean' || !Number.isInteger(body.version)) fail()
+    if (!isRecord(body) || !Number.isInteger(body.version)) fail()
     const catalogue = body.catalogue
     if (!isRecord(catalogue) || catalogue.schema !== SETTINGS_SCHEMA || catalogue.version !== body.version) fail()
     const maxValues = Number.isInteger(catalogue.max_values) ? Math.min(TRACK_MAX_VALUES, catalogue.max_values as number) : 1
@@ -131,7 +129,7 @@ export function parseSettings(body: unknown): SettingsCatalogue | null {
       return { id: raw.id, label: raw.label, reason: typeof raw.reason === 'string' ? raw.reason : '', models: perModel }
     })
     if (presets.length === 0 || !isText(section.default_preset) || !presets.some((p) => p.id === section.default_preset)) fail()
-    return { enabled: body.enabled, version: body.version as number, maxValues: Math.max(1, maxValues), models, presets, defaultPreset: section.default_preset }
+    return { version: body.version as number, maxValues: Math.max(1, maxValues), models, presets, defaultPreset: section.default_preset }
   } catch (error) {
     if (error instanceof Invalid) return null
     throw error
@@ -178,13 +176,13 @@ export function isCustom(state: HyperState): boolean {
 }
 
 /**
- * The draft's `hyper` block, or null when nothing may be sent (the flag is off).
+ * The draft's `hyper` block, or null when there is nothing to send (the catalogue was not read).
  * Only settings of the models the draft runs, and only those that apply, are sent:
  * a value of a dead setting would only copy variants, and the platform refuses
  * settings of a model the draft does not run.
  */
 export function hyperBlock(catalogue: SettingsCatalogue | null, state: HyperState | null, models: readonly ParamValue[]): HyperBlock | null {
-  if (!catalogue || !catalogue.enabled || !state) return null
+  if (!catalogue || !state) return null
   const values: Record<string, ParamValue[]> = {}
   for (const model of models) {
     const spec = modelSpec(catalogue, String(model))

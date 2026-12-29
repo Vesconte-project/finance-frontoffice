@@ -1,4 +1,5 @@
 import { formatCompactMoney, formatMoney } from '../../currency'
+import { dividendText } from '../../dividend'
 import { PICK_READING_CONTENT, PICK_READING_KEYS, type PickReadingKey } from '../../picks-content'
 import type { BoardRow } from '../../ranking-board'
 import type { CompanyStanding, RankingCompany } from '../../ranking-company'
@@ -32,9 +33,9 @@ export function rankedCompanies(items: readonly Ranked[]): RankedCompanies {
   const listOf = (reading: PickReadingKey): BoardRow[] => scored.filter(({ item }) => has(reading, item)).map(({ item, by }) => ({ symbol: item.symbol, name: item.name, score: scoreOf(reading, by[reading]), parts: by[reading] })).sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol))
   const rows: RankedCompanies['rows'] = { longTerm: listOf('longTerm'), income: listOf('income'), shortTerm: listOf('shortTerm') }
   const companies = Object.fromEntries(scored.map(({ item, random, by }): [string, RankingCompany] => [item.symbol, {
-    symbol: item.symbol, name: item.name, price: formatMoney(round((6 + random() * 44) * item.rate), item.currency), line: item.line.map((value) => value ?? 0), change: { percent: Math.round(item.change), span: '1Y' },
+    symbol: item.symbol, name: item.name, price: formatMoney(round((6 + random() * 44) * item.rate), item.currency), listingMark: null, line: item.line.map((value) => value ?? 0), change: { percent: Math.round(item.change), span: '1Y' },
     standings: Object.fromEntries(PICK_READING_KEYS.map((reading): [string, CompanyStanding] => [reading, has(reading, item) ? { status: 'ranked', position: place(reading, by[reading]), universeSize: HOLDS[reading] } : { status: 'absent', reason: 'Pays no dividend' }])) as Record<PickReadingKey, CompanyStanding>,
-    marketCap: formatCompactMoney(item.value, item.currency), trailingPe: (8 + random() * 16).toFixed(1), dividend: item.dividendYield > 0 ? { yield: `${item.dividendYield.toFixed(2)}%` } : { none: true },
+    marketCap: formatCompactMoney(item.value, item.currency), trailingPe: (8 + random() * 16).toFixed(1), dividend: dividendText(item.dividendYield, (value) => `${value.toFixed(2)}%`),
   }]))
   // Never the top of a list, which would read as "buy this one" (FV-96): the largest of the others it shows.
   const worth = new Map(items.map((item) => [item.symbol, item.value]))

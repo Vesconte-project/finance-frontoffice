@@ -29,7 +29,7 @@ function Piece({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Every shared piece of the instrument pages in its states. The pages themselves are public. */
+/** Every shared piece of the instrument pages in its states. The drawn page of each kind is at `/qa/instruments/<kind>/<slug>`. */
 export default function InstrumentGallery() {
   if (!stateGalleryEnabled()) notFound()
   const oneYear = INFLATION.ranges.slice(0, 1), euro = euroOverview('USD')

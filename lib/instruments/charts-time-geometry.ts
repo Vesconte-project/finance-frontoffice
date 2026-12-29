@@ -8,8 +8,10 @@ export function scaleOf(from: number, to: number, start: number, end: number): (
   return (value) => (to === from ? (start + end) / 2 : start + ((value - from) / (to - from)) * (end - start))
 }
 
-/** Lowest and highest, widened by a share of their distance. */
-export function domainOf(values: readonly number[], pad = 0.08): [number, number] {
+/** The least that a scale of percent spans where it does not start at zero, in points: a tenth of a point is not to look like a swing. */
+export const LEAST_POINTS = 1
+/** Lowest and highest, widened by a share of their distance. They stand in the middle of a scale that spans `least`. */
+export function domainOf(values: readonly number[], pad = 0.08, least = 0): [number, number] {
   let low = Infinity, high = -Infinity
   for (const value of values) {
     if (!Number.isFinite(value)) continue
@@ -17,6 +19,7 @@ export function domainOf(values: readonly number[], pad = 0.08): [number, number
     high = Math.max(high, value)
   }
   if (low > high) return [0, 1]
+  if (high - low < least) [low, high] = [(low + high - least) / 2, (low + high + least) / 2]
   const spread = high - low || Math.max(1, Math.abs(low) * 0.05)
   return [low - spread * pad, high + spread * pad]
 }
@@ -55,6 +58,45 @@ export function keepClear<T extends Box>(boxes: readonly T[], taken: readonly Bo
   return kept
 }
 
+/** Whether a line passes through a box, also between two of its points. */
+export const crossesBox = (line: readonly Place[], { left, right, top, bottom }: Box): boolean => line.some((to, index) => {
+  const from = line[Math.max(0, index - 1)]
+  // The part of the piece that is inside all four sides, from 0 at its start to 1 at its end.
+  let enters = 0, leaves = 1
+  for (const [step, room] of [[from.x - to.x, from.x - left], [to.x - from.x, right - from.x], [from.y - to.y, from.y - top], [to.y - from.y, bottom - from.y]]) {
+    if (step === 0) { if (room < 0) return false } else if (step < 0) enters = Math.max(enters, room / step)
+    else leaves = Math.min(leaves, room / step)
+  }
+  return enters <= leaves
+})
+
+/** A value to stand beside its mark: where the mark is, how far it reaches to each side, how wide the words are. */
+export type ValuedMark = Place & { key: string; reach: number; wide: number }
+
+/** The least room between two values side by side, in pixels, so that they read as two. */
+const BETWEEN = 5
+/**
+ * Values beside their marks, at the height of each: on the right, else on the left, moved up or down only as far as the
+ * mark still touches them. Each covers no line, no other mark and no value already placed, and keeps `BETWEEN` from those, inside `within`; with no free
+ * place it is left out, for the reading to say.
+ */
+export function valuesBeside(marks: readonly ValuedMark[], lines: readonly (readonly Place[])[], taken: readonly Box[], within: Box): (Box & { key: string })[] {
+  const kept: (Box & { key: string })[] = []
+  for (const { key, x, y, reach, wide } of marks) {
+    const free = [x + reach + 2, x - reach - 2 - wide].flatMap((left) => [0, -8, 8].map((moved) => ({ key, left, right: left + wide, top: y + moved - 6, bottom: y + moved + 6 })))
+      .find((box) => keepClear([box], [...taken, ...kept.map((one) => ({ ...one, left: one.left - BETWEEN, right: one.right + BETWEEN }))], within).length > 0 && !lines.some((line) => crossesBox(line, box)))
+    if (free) kept.push(free)
+  }
+  return kept
+}
+
+/** Names under their columns, in reading order: the first and those of `ends` always, then the others from the left, each where it keeps clear. */
+export function namesUnder<T extends { x: number; wide: number }>(names: readonly T[], ends: readonly number[], left: number, right: number): T[] {
+  const boxes = names.map((name, index) => { const x = Math.max(left + name.wide / 2, Math.min(right - name.wide / 2, name.x)); return { name: { ...name, x }, index, left: x - name.wide / 2 - BETWEEN / 2, right: x + name.wide / 2 + BETWEEN / 2, top: 0, bottom: 1 } })
+  const first = [0, ...ends], order = [...first.flatMap((index) => boxes[index] ?? []), ...boxes.filter(({ index }) => !first.includes(index))]
+  return keepClear(order).sort((a, b) => a.index - b.index).map(({ name }) => name)
+}
+
 /** A name to stand beside its mark: the mark's middle, how far it reaches, how wide the words are. */
 export type NamedMark = Place & { key: string; label: string; reach: number; wide: number }
 
@@ -81,18 +123,26 @@ export function namesBeside(marks: readonly NamedMark[], dots: readonly (Place &
   return kept
 }
 
-/** A curve as solid stretches, joined by dashed ones across the terms that have no value. */
-export function curveStretches(points: readonly (Place | null)[]): { points: Place[]; dashed: boolean }[] {
-  const stretches: { points: Place[]; dashed: boolean }[] = []
+/**
+ * A curve as solid stretches, joined by dashed ones across the terms that have no value (`across`) and up to each that is `open`: an estimate or a projection.
+ * A term that is `apart` is not of the same thing as those before it: nothing joins them, also where it is the one without a value.
+ */
+export function curveStretches(points: readonly (Place & { open?: boolean; apart?: boolean } | { apart: boolean } | null)[]): { points: Place[]; dashed: boolean; across?: true }[] {
+  const stretches: { points: Place[]; dashed: boolean; across?: true }[] = []
   let run: Place[] = []
   let skipped = false
   for (const point of points) {
-    if (!point) {
+    if (point?.apart && run.length > 0) {
+      stretches.push({ points: run, dashed: false })
+      run = []
+      skipped = false
+    }
+    if (!point || !('x' in point)) {
       skipped = run.length > 0
       continue
     }
-    if (skipped) {
-      stretches.push({ points: run, dashed: false }, { points: [run[run.length - 1], point], dashed: true })
+    if (skipped || (point.open && run.length > 0)) {
+      stretches.push({ points: run, dashed: false }, { points: [run[run.length - 1], point], dashed: true, ...(skipped ? { across: true } : {}) })
       run = []
       skipped = false
     }
@@ -100,6 +150,18 @@ export function curveStretches(points: readonly (Place | null)[]): { points: Pla
   }
   if (run.length > 0) stretches.push({ points: run, dashed: false })
   return stretches
+}
+
+/** Steps that touch are one line; one without a value leaves its stretch empty. For `pathOf` with `stepped`. */
+export function stepRuns(steps: readonly { from: number; to: number; y: number | null }[]): Place[][] {
+  const runs: Place[][] = []
+  steps.forEach(({ from, to, y }, index) => {
+    if (y === null) return
+    const run = index > 0 && steps[index - 1].y !== null ? runs[runs.length - 1] : (runs.push([]), runs[runs.length - 1])
+    run.push({ x: from, y })
+    if ((steps[index + 1]?.y ?? null) === null) run.push({ x: to, y })
+  })
+  return runs
 }
 
 /** `stepped` holds each value until the next one: a rate set on a date. */
@@ -211,4 +273,11 @@ export function stepInGrid(at: { r: number; c: number }, key: string, exists: (r
   if (!by) return null
   for (let r = at.r + by[0], c = at.c + by[1]; r >= 0 && c >= 0 && r < rows && c < columns; r += by[0], c += by[1]) if (exists(r, c)) return { r, c }
   return at
+}
+
+/** Places in their order, those less than `room` from the first of their mark on one mark with it, so that marks stay apart. */
+export function marksApart(places: readonly number[], room: number): number[][] {
+  const marks: number[][] = []
+  places.forEach((place, index) => { const mark = marks.at(-1); if (mark && place - places[mark[0]] < room) mark.push(index); else marks.push([index]) })
+  return marks
 }

@@ -11,6 +11,7 @@ import { getViewerUserId } from '@/lib/auth'
 import { getAiResearchRunById, type AiResearchRun } from '@/lib/ai-research'
 import { PlatformError } from '@/lib/platform-client'
 import { stateCopy } from '@/lib/state-copy'
+import { leaveIfClosing } from '@/lib/surface-access'
 
 export const metadata = { title: 'Saved answer' }
 export const dynamic = 'force-dynamic'
@@ -77,6 +78,7 @@ export default async function SavedAnswerPage({ params }: { params: Promise<{ id
   try {
     run = await getAiResearchRunById({ runId })
   } catch (error) {
+    leaveIfClosing(error)
     if (error instanceof PlatformError && error.status === 404) notFound()
     const copy = stateCopy('research.answer.failed')
     return (

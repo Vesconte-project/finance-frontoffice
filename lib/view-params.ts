@@ -3,7 +3,7 @@
  * bar takes every one of these along to the next tab, so a new page-wide choice starts by
  * being named here. `currency` is the reader's currency, the same on company pages.
  */
-export const VIEW_PARAMS = ['currency', 'against', 'beside', 'known', 'grade', 'maturity', 'market'] as const
+export const VIEW_PARAMS = ['currency', 'against', 'beside', 'known', 'grade', 'maturity', 'market', 'figure'] as const
 export type ViewParam = (typeof VIEW_PARAMS)[number]
 
 /** One page-wide choice with its own options. The default is the first option unless named. */
@@ -14,6 +14,8 @@ export type ViewChoice = {
   options: readonly { value: string; label: string }[]
   /** Not written in the address. */
   defaultValue?: string
+  /** A day of the address holds too when it is not among the options, which may not have come. Whoever has the figures says whether it is kept. */
+  days?: true
 }
 
 /** The reader's currency: the same `?currency=` choice as on a company page. */
@@ -43,10 +45,11 @@ type Address = { get(name: string): string | null } | null | undefined
 
 /**
  * An address as every tab of a page reads it, the band included: a choice made on one tab holds on
- * all of them, whether or not the tab draws its control. One the page never offers says nothing.
+ * all of them, whether or not the tab draws its control. One the page never offers says nothing;
+ * one that its first figures may still bring (`awaited`) is read as the address has it.
  */
-export const heldIn = (choices: TabChoices, from: Address): { get(name: string): string | null } => ({
-  get: (name) => (Object.values(choices).some((views) => views.some((view) => view.param === name)) ? from?.get(name) ?? null : null),
+export const heldIn = (choices: TabChoices, from: Address, awaited: TabChoices = {}): { get(name: string): string | null } => ({
+  get: (name) => ([choices, awaited].flatMap((given) => Object.values(given)).some((views) => views.some((view) => view.param === name)) ? from?.get(name) ?? null : null),
 })
 
 export function withViewParam(href: string, param: ViewParam, value: string | null): string {
@@ -70,10 +73,17 @@ export function carryViewParams(href: string, from: { get(name: string): string 
 /** The options of a choice for a control inside a block, where a tab offers it there and not in the band. */
 export const viewOptions = (choice: ViewChoice): { key: string; label: string }[] => choice.options.map(({ value, label }) => ({ key: value, label }))
 
-export const viewDefault = (choice: ViewChoice): string => choice.defaultValue ?? choice.options[0]?.value ?? ''
+export const viewDefault = (choice: PageView): string => choice.param === 'currency' ? choice.own : choice.defaultValue ?? choice.options[0]?.value ?? ''
 
-/** What the reader chose. An address that names no option of this choice reads as the default. */
-export function viewValue(choice: ViewChoice, raw: string | readonly string[] | null | undefined): string {
+const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.startsWith(text) === true
+
+const CODE = /^[A-Z]{3}$/
+/** What an address chooses of several page-wide choices, in one word: the band and the tab say with it that they speak of the same figures. */
+export const viewOption = (choices: PageViews, from: (param: ViewParam) => string | null | undefined): string => choices.map((choice) => viewValue(choice, from(choice.param))).join(' ')
+
+/** What the reader chose: an option, or the code of a currency the page takes. An address that names no option of this choice reads as the default. */
+export function viewValue(choice: PageView, raw: string | readonly string[] | null | undefined): string {
   const asked = typeof raw === 'string' ? raw : raw?.[0]
-  return choice.options.some((option) => option.value === asked) ? asked! : viewDefault(choice)
+  if (choice.param === 'currency') return asked && CODE.test(asked) && (!choice.codes || choice.codes.includes(asked)) ? asked : choice.own
+  return asked && (choice.options.some((option) => option.value === asked) || (choice.days && isDay(asked))) ? asked : viewDefault(choice)
 }

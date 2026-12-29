@@ -4,6 +4,29 @@ Primary contract: finance-backend README "Display Currency Contract" (`app/fx.py
 `app/ticker_money.py`) and the summary's `listings` block (`app/entity_resolver.py`).
 These notes describe how the frontoffice consumes them; they are not contract truth.
 
+## The unit of an amount
+
+- A label is sent as its source wrote it, and its letters count: `GBp` is pence, `GBP` is
+  pounds. `currencyUnit` in `lib/currency.ts` is the only function that reads one. It answers
+  the ISO currency and how many units of the label make one of it, from the site's only list
+  of minor units, or null. A label written wholly in lower case is read in capitals.
+- Amounts are shown in whole units of the currency (£75.00 for 7500 `GBp`). The header of a
+  company page also shows the price as the exchange quotes it, small, when the label is that
+  of a part of a currency: 7,500p, 45,000c, 12,500 agorot, 823 fils.
+- A price has the label of the listing (`summary.asset.currency`), or of the conversion that
+  replaced it. An amount of the company (market cap, revenue, cash, a dividend) has the label
+  of its own row. One never stands in for the other.
+- An unknown label is shown as it came and its amount is not converted. Without a label, or
+  with `XXX` (no currency), the number has no sign. Nothing fills in dollars or the currency of
+  the accounts.
+- Only the prices of a listing without a label read its ticker, in `priceLabel`
+  (`lib/currency.ts`). A ticker without the suffix of an exchange is in dollars, and a suffix of
+  an exchange that quotes in whole units gives its currency. Every other suffix (London,
+  Johannesburg, Tel Aviv and Kuwait among them), an index, a rate and a pair give none.
+- `tests/currency-rule.test.mjs` fails when other code upper-cases a label, fills in a missing
+  one or lists minor units. It follows a label through variables and parameters. Its first
+  comment says what it does not see.
+
 ## What the backend gives
 
 - `GET /v1/currencies` → `{available, reason, pivot: "USD", maxStalenessBusinessDays, currencies: [{code, latestRateDate, status}]}`.
@@ -49,10 +72,10 @@ These notes describe how the frontoffice consumes them; they are not contract tr
     before the first published rate), the read stays as reported, so a chart or a total
     never mixes currencies. Rows that converted carry the display currency, so every label
     follows its own data;
-  - when part of a tab stays in the listing currency, one line at the top says which
-    (`CurrencyNotice`);
+  - when part of a tab stays as reported, one line at the top says which (`CurrencyNotice`);
   - earnings estimates and actuals carry no currency and are never converted; the Events
-    tab formats them in the listing currency (`data.listingCurrency`);
+    tab writes them in the currency of the company's reported revenue (`data.revenueCurrency`),
+    never in that of the listing;
   - multiples, margins, growth, scores, signals and technical indicators do not change.
 - **Charts:**
   - the Overview's candles and the expanded chart draw bars in the display currency (the
@@ -82,21 +105,22 @@ These notes describe how the frontoffice consumes them; they are not contract tr
 | Control and dialog | `components/stocks/DisplayCurrencySelect.tsx`, in the ticker chrome beside the watchlist button |
 | A read in the currency, whole or not at all | `localizeHolder`, `localizeRows`, `localizeSummary` in `lib/display-currency.ts`; `readInCurrency` in `lib/canonical-research.ts` |
 | Closes for a tab | `getClosesIn` in `lib/finance.ts` |
-| What stayed in the listing currency | `components/stocks/CurrencyNotice.tsx` |
+| What stayed as reported | `components/stocks/CurrencyNotice.tsx` |
 | Bars and indicators in the currency | `getConvertedOhlc` in `lib/finance.ts`; `convertedOhlcFromRows`, `convertedTechnicalSeries` in `lib/display-currency.ts`; `GET /api/stocks/{ticker}/technical-series?currency=` |
 | Compare currencies | `components/stocks/CurrencyCompare.tsx`, `lib/currency-compare.ts` |
 | Overview chart in the currency | `StockOverviewClient.tsx` (loads `history?currency=` when a currency is chosen) |
 | What the currency did | `components/stocks/CurrencyStory.tsx`, `indexedInBothCurrencies` and `currencyDecomposition` in `lib/display-currency.ts` |
 
-Nothing is converted in the browser or on the site's server: every converted number shown
-is a `converted.value` from the backend. The only arithmetic is on those values: the
+No exchange rate is applied in the browser or on the site's server: every converted number
+shown is a `converted.value` from the backend. The only arithmetic is on those values: the
 range's returns and their split, and indexing both lines to 100. A code not in the list, a list that cannot be
 read, or a 422 shows the page without a conversion. The research tabs and the swipe between
 them carry `?currency=` so the header keeps its conversion.
 
 Synthetic browser fixtures: `e2e/fixtures/display-currency.mjs` (rates; no KRW rate before
 2019 nor in June 2026) and `e2e/fixtures/ticker-page.mjs` (`listings`: two for QAK, one
-primary; unavailable for QAS; QAM alone; none for QAL).
+primary; unavailable for QAS; QAM alone; none for QAL). QAP is quoted in pence and reports in
+dollars.
 
 ## Adjusted prices and availability
 

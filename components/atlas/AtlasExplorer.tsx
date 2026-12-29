@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ATLAS_PICK_TICKER } from '@/lib/atlas-ticker-pick'
 import { CircleHelp, Info, Layers, Maximize2, Minus, Plus, Tags, X } from 'lucide-react'
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import {
   ATLAS_MAX_LEVEL,
   atlasOverviewPath,
@@ -165,7 +165,7 @@ function readPalette(element: Element): Palette {
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
+export default function AtlasExplorer({ initial, legal }: { initial: AtlasOverview; legal?: ReactNode }) {
   const access = initial.access
   const signedIn = access.tier !== 'signedOut'
   const pro = access.pro
@@ -1791,6 +1791,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
                   lens={lens}
                   onLocked={gate}
                 />
+                {legal}
               </section>
             ) : null}
 

@@ -1,7 +1,7 @@
 import MissingValue from '@/components/ui/MissingValue'
 import type { FailedVariant, TestPeriods } from '@/lib/model-lab/contract'
 import type { PeriodsView } from '@/lib/model-lab/results-view'
-import { countText, leftOutLines, periodCountText, variantFailedWhy, type FailedWhy } from '@/lib/model-lab/test-periods'
+import { countText, leftOutLines, periodCountText, variantFailedWhy } from '@/lib/model-lab/test-periods'
 import { cn } from '@/lib/utils'
 
 /*
@@ -34,27 +34,18 @@ export function PeriodsLeftOut({ periods, className }: { periods: TestPeriods; c
   )
 }
 
-/** Why a training scored no test period at all, or the dashed mark when no reason was served. */
-export function WhyFailed({ why, subject }: { why: FailedWhy; subject: string }) {
-  if (why.missing) return <MissingValue variant="label" tip reason={why.missing.word} detail={why.missing.detail} subject={subject} />
-  return why.text
-}
-
-/** A set's variants without a result, each with why its training stopped; one that stopped elsewhere has its name alone. */
+/** A set's variants without a result, each with why it failed. */
 export function FailedVariants({ variants }: { variants: readonly FailedVariant[] }) {
   return (
     <div className="space-y-1.5 text-caption text-content-secondary" data-failed-variants={variants.length}>
       <p>{`${variants.length} failed`}</p>
       <ul className="space-y-1">
-        {variants.map((f) => {
-          const why = variantFailedWhy(f)
-          return (
-            <li key={f.variantId} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-baseline gap-x-2" data-failed-variant={f.variantId}>
-              <span className="font-mono text-content-primary">{f.variantId}</span>
-              {why ? <span><WhyFailed why={why} subject={`${f.variantId} reason`} /></span> : null}
-            </li>
-          )
-        })}
+        {variants.map((f) => (
+          <li key={f.variantId} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-baseline gap-x-2" data-failed-variant={f.variantId}>
+            <span className="font-mono text-content-primary">{f.variantId}</span>
+            <span>{variantFailedWhy(f)}</span>
+          </li>
+        ))}
       </ul>
     </div>
   )

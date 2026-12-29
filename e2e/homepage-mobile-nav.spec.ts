@@ -13,9 +13,9 @@ async function stubBackends(page: import('@playwright/test').Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         items: [
-          { symbol: 'AAPL', name: 'Apple Inc.' },
-          { symbol: 'MSFT', name: 'Microsoft Corporation' },
-          { symbol: 'GOOGL', name: 'Alphabet Inc.' },
+          { id: 'AAPL', kind: 'company', name: 'Apple Inc.' },
+          { id: 'MSFT', kind: 'company', name: 'Microsoft Corporation' },
+          { id: 'GOOGL', kind: 'company', name: 'Alphabet Inc.' },
         ],
       }),
     })
@@ -32,12 +32,10 @@ test('mobile hero sits within the visible viewport, not pushed far below the fol
   await page.goto('/', { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
 
-  // Regression guard: this used to land at ~300px on an 844px-tall viewport
-  // (top: clamp(210px, 44vh, 370px) minus the dock offset), eating most of a
-  // real device's visible height once browser chrome is accounted for.
-  await expect.poll(() => page.locator('.dock-search').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(260)
-  const dockTop = await page.locator('.dock-search').evaluate((el) => el.getBoundingClientRect().top)
-  expect(dockTop).toBeGreaterThan(0)
+  // The whole field is on the first screen, with room under it for the browser's own bar.
+  const field = page.locator('[data-dock-search]')
+  await expect.poll(() => field.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(620)
+  expect(await field.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(0)
 })
 
 test('mobile search is reachable from the header bar after scrolling the homepage', async ({ page }) => {
@@ -224,7 +222,7 @@ test('opening hero search results on mobile clears the title and leaves room for
   await field.fill('a')
   await expect(page.locator('[data-dock-search] .ticker-search__root')).toHaveAttribute('data-open', 'true')
   await expect.poll(() => field.boundingBox().then((box) => box?.y ?? 9999)).toBeLessThan(130)
-  await expect(page.locator('.dock-search__intro')).toHaveCSS('opacity', '0')
+  await expect(page.locator('[data-opening] h1')).toHaveCSS('opacity', '0')
   await expect(page.locator('[data-dock-search] .ticker-search__scroll')).toBeVisible()
 
   await page.screenshot({ path: testInfo.outputPath('homepage-mobile-search-open.png') })
@@ -256,7 +254,7 @@ test('homepage suggestions fit above a simulated mobile keyboard', async ({ page
   await page.locator('[data-dock-search] .dock-search__field').click()
   await field.fill('a')
   await expect(page.locator('[data-dock-search] .ticker-search__scroll')).toBeVisible()
-  await expect(page.locator('.dock-search__intro')).toHaveCSS('opacity', '0')
+  await expect(page.locator('[data-opening] h1')).toHaveCSS('opacity', '0')
 
   await page.evaluate(() => {
     const viewport = window.visualViewport

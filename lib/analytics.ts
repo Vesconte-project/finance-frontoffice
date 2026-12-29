@@ -7,6 +7,7 @@ import {
   type AnalyticsEventName,
   type AnalyticsPayload,
 } from '@/lib/analytics-events'
+import { BROWSER_MEASUREMENT, MEASUREMENT_STORAGE_KEYS, forgetMeasurement } from '@/lib/measurement'
 
 export type { AnalyticsEventName, AnalyticsPayload }
 
@@ -30,10 +31,7 @@ declare global {
   }
 }
 
-const ANON_KEY = 'vesconte_analytics_anon_v1'
-const SESSION_KEY = 'vesconte_analytics_session_v1'
-const SESSION_TOUCH_KEY = 'vesconte_analytics_session_touched_v1'
-const DEBUG_KEY = 'vesconte_analytics_debug'
+const [ANON_KEY, SESSION_KEY, SESSION_TOUCH_KEY, DEBUG_KEY] = MEASUREMENT_STORAGE_KEYS
 
 /** A session ends after this much inactivity, matching common analytics convention. */
 const SESSION_IDLE_MS = 30 * 60 * 1000
@@ -192,7 +190,7 @@ function scheduleFlush(): void {
 }
 
 export function trackEvent(eventName: AnalyticsEventName, payload: AnalyticsPayload = {}): void {
-  if (typeof window === 'undefined') return
+  if (!BROWSER_MEASUREMENT || typeof window === 'undefined') return
 
   let envelope: AnalyticsEnvelope
   try {
@@ -432,9 +430,16 @@ function handleRejection(event: PromiseRejectionEvent): void {
  * Installs the delegated capture once per document. Runs from
  * `instrumentation-client.ts`, which executes before hydration, so clicks are
  * observed even on routes that render no client component of their own.
+ *
+ * While measurement is off (`lib/measurement.ts`) it installs nothing and clears the ids that
+ * earlier visits left on the device.
  */
 export function installGlobalTelemetry(): void {
   if (typeof window === 'undefined') return
+  if (!BROWSER_MEASUREMENT) {
+    forgetMeasurement(window.localStorage)
+    return
+  }
   if (window.__vesconteTelemetryInstalled) return
   window.__vesconteTelemetryInstalled = true
 

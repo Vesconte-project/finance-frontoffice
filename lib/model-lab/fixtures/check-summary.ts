@@ -3,7 +3,7 @@ import { readCheckSummary, type CheckSummaryRead } from '../check-summary'
 import { allows, PLAN_REASON, withholdLuckChecks } from './plan-gate'
 
 /*
- * finance-backend `check_summary()` (`app/model_lab_detail.py`, behind `CHECK_SUMMARY_ENABLED`),
+ * finance-backend `check_summary()` (`app/model_lab_detail.py`),
  * as the fixtures serve it: one group per served family in the order claim, stress, guard (and
  * placebo once policy v3 serves it), each counted on its own from the rows the plan is served,
  * `withheld` the judged luck rows the plan removes, and the keep rule's `guards_*`. Below Pro it
@@ -13,7 +13,7 @@ import { allows, PLAN_REASON, withholdLuckChecks } from './plan-gate'
  */
 
 /**
- * `served`; `absent` (the flag off, an older backend); `malformed` (a block that does not fit: the page fails closed);
+ * `served`; `absent` (an older backend); `malformed` (a block that does not fit: the page fails closed);
  * `expired` / `not-built` (null with that reason); `no-guards` (an old run without guard records: a guard group of 0
  * checks, `guards_hold: false`, `guards_reason: guards_incomplete`, nothing named).
  */

@@ -654,6 +654,10 @@ button.identity:focus-visible::after {
   padding: 3px 0;
 }
 
+.facts dd {
+  text-align: right;
+}
+
 .open {
   gap: 9px;
   width: 100%;
@@ -731,6 +735,11 @@ button.identity:focus-visible::after {
   padding: 0 14px;
 }
 
+/* No line under it. */
+.company[data-inline] .price:last-child {
+  padding-bottom: 14px;
+}
+
 .company[data-inline] .price strong {
   font-size: 1.5rem;
 }
@@ -785,6 +794,7 @@ button.identity:focus-visible::after {
 .company[data-inline] .facts dd {
   font-size: 1rem;
   font-weight: 500;
+  text-align: left;
 }
 
 .company[data-inline] .open {

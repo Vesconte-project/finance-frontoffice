@@ -131,6 +131,28 @@
   margin: 0;
 }
 
+/* What the press does, under its row and across it. */
+.about {
+  grid-column: 1 / -1;
+  padding-bottom: 6px;
+  text-wrap: pretty;
+}
+
+.failed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 16px;
+}
+
+.failed > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
 .line {
   padding-top: 10px;
   text-wrap: pretty;

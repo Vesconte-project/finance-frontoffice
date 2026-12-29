@@ -41,6 +41,11 @@
   font-size: 0.8125rem;
 }
 
+/* A capsule that may still come: the band is as wide, and as high, with it as without. */
+.place {
+  visibility: hidden;
+}
+
 .all {
   display: none;
 }

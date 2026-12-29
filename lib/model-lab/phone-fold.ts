@@ -7,8 +7,6 @@
 
 /** Thesis page: runs that open on a phone, from the run index or listed from the thesis. */
 export const PHONE_OPEN_RUNS = 2
-/** Thesis page: notes that open on a phone, newest first. */
-export const PHONE_OPEN_NOTES = 1
 
 /** Marks a list item folded on a phone (inside `PhoneMoreList`) when `folded` is true. */
 export const phoneFoldAttr = (folded: boolean): { 'data-phone-fold'?: '' } => (folded ? { 'data-phone-fold': '' } : {})

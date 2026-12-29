@@ -43,7 +43,7 @@ test('a stale summary cannot advertise yesterday as the next earnings date', () 
 
 test('description sources use an allowlist instead of exposing technical identifiers', () => {
   assert.equal(descriptionSourceLabel('yahoo_finance'), 'Yahoo Finance')
-  assert.equal(descriptionSourceLabel('feature_store.instrument'), 'Vesconte company profile')
+  assert.equal(descriptionSourceLabel('feature_store.instrument'), 'Yahoo Finance')
   for (const value of ['data_ops', 'unknown_provider', '__proto__', '', null, undefined]) {
     assert.equal(descriptionSourceLabel(value), null)
   }

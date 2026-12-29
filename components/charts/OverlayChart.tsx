@@ -4,38 +4,36 @@ import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent }
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
-import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/chartKit'
+import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
 import type { OverlayLine } from '@/lib/instruments/charts-time'
-import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { crossesBox, domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './FallsChart.module.css'
 
+/** The places of a line between two holes. */
+const pieces = (path: OverlayLine['path']) => path.reduce<number[][]>((found, { opens }, at) => (at && !opens ? [...found.slice(0, -1), [...found[found.length - 1], at]] : [...found, [at]]), [])
+
 /**
- * Past cases laid over each other from their first day: falls from their peak, prices after
- * a release, every start of a recession. The one still running, or the one chosen, is the
- * subject; the others stay as context. Two named groups take two line styles.
+ * Past cases laid over each other from their first day: falls from their peak, every start of a
+ * recession. The one still running, or the one chosen, is the subject; the others stay as context.
  *
  * Reading: the line nearest the pointer, or the arrow keys: up and down change the case,
  * left and right move along it.
  *
  * Usage: `<OverlayChart ariaLabel="Falls from their peak" unit={{ kind: 'percent' }} stepName="month" lines={falls} />`
  */
-export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false, counts = 'change' }: {
+export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, counts = 'change' }: {
   lines: readonly OverlayLine[]
   unit: InstrumentUnit
   ariaLabel: string
-  /** One step, singular: "month", "trading day". */
+  /** One step, singular: "month", "day". */
   stepName: string
-  /** What step 0 is: "peak", "release". */
+  /** What step 0 is: "peak", "first cut". */
   startLabel: string
   /** The line lit at rest; the one still running by default. */
   chosen?: string | null
   onChoose?: (key: string | null) => void
-  /** Names of groups 0 and 1. */
-  groups?: readonly [string, string]
-  /** Tells the groups apart by colour as well as by dash, for many crossing lines. */
-  toned?: boolean
   /** `change` since the start: signed, on a scale with zero. `level`: a yearly output or a forecast of one, written plainly on a scale of its own. */
   counts?: 'change' | 'level'
 }) {
@@ -68,10 +66,8 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
     if (next !== undefined) setPlace(next === null ? null : { line, point: next })
   }
 
-  const look = (line: OverlayLine): MarkLook => (line.group === 1 ? 'reference' : 'faint')
   return (
     <div className={styles.overlay}>
-      {groups ? <ChartLegend items={[{ key: '0', label: groups[0], look: toned ? 'measure' : 'faint' }, { key: '1', label: groups[1], look: 'reference' }]} /> : null}
       <div
         ref={ref}
         className={styles.plot}
@@ -95,26 +91,33 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
             const x = scaleOf(0, longest, box.left, box.right - 8), y = scaleOf(floor, ceiling, box.bottom, box.top)
             const drawn = lines.map((line) => line.path.map((point) => ({ x: x(point.step), y: y(point.value) })))
             const stepTicks = niceTicks(0, longest, compact ? 4 : 8)
-            // Each line is named at its farthest point, the lit one first; where another name stands there, at the
-            // farthest point where its own line is the nearest one. Past eight lines only the lit one is: the rest wait for the pointer.
-            const nameAt = (index: number, at: number) => {
-              const line = lines[index], place = drawn[index][at], under = line.path[at].value <= 0
+            // Each line is named at its farthest point, the lit one first; where another name stands there or a line passes,
+            // at the farthest point where its own line is the nearest one. Past eight lines only the lit one is: the rest wait for the pointer.
+            const nameAt = (index: number, at: number, inside = false, away = 0) => {
+              const line = lines[index], under = line.path[at].value <= 0 !== inside, place = { x: drawn[index][at].x, y: drawn[index][at].y + (under ? away : -away) }
               const wide = line.label.length * 6.8 + 8
               const left = Math.max(box.left, Math.min(box.right - wide, place.x - wide / 2))
               return { key: line.key, label: line.label, x: left + wide / 2, y: place.y + (under ? 15 : -7), left, right: left + wide, top: place.y + (under ? 3 : -19), bottom: place.y + (under ? 19 : -3) }
             }
             const names: ReturnType<typeof nameAt>[] = []
             const order = lines.map((_, index) => index).filter((index) => lines[index].path.length > 0 && (lines.length <= 8 || lines[index].key === lit)).sort((a, b) => Number(lines[b].key === lit) - Number(lines[a].key === lit))
-            const clearOf = (name: ReturnType<typeof nameAt>) => keepClear([name], names, { left: 0, right: width, top: 0, bottom: height - 12 }).length > 0
+            const strokes = lines.map((line, index) => pieces(line.path).map((piece) => piece.map((at) => drawn[index][at])))
+            const passes = (box: Parameters<typeof crossesBox>[1], except?: number) => strokes.some((stroke, index) => index !== except && stroke.some((piece) => crossesBox(piece, box)))
+            const clearOf = (name: ReturnType<typeof nameAt>) => keepClear([name], names, { left: 0, right: width, top: 0, bottom: height - 12 }).length > 0 && !passes(name)
             const farthest = order.map((index) => ({ index, steps: lines[index].path.map((_, at) => at).sort((a, b) => Math.abs(lines[index].path[b].value) - Math.abs(lines[index].path[a].value)) }))
-            const left = farthest.filter(({ index, steps }) => { const name = nameAt(index, steps[0]); return clearOf(name) ? !names.push(name) : true })
-            for (const { index, steps } of left) {
-              const found = steps.map((at) => ({ at, name: nameAt(index, at) })).find(({ at, name }) => {
-                const middle = (name.top + name.bottom) / 2, own = Math.abs(drawn[index][at].y - middle)
-                return clearOf(name) && drawn.every((points, other) => other === index || points.every((point) => Math.abs(point.x - drawn[index][at].x) > 2 || Math.abs(point.y - middle) >= own))
-              })
-              if (found) names.push(found.name)
+            const elsewhere = ({ index, steps }: (typeof farthest)[number]) => {
+              const places = (away: number) => steps.flatMap((at) => [nameAt(index, at, false, away), nameAt(index, at, true, away)]).filter(clearOf)
+              // As near to another line as to its own, a name could be of either. The lit one is told by its colour, so it can stand off its line.
+              const own = places(0).find((name) => !passes({ ...name, top: name.top - 4, bottom: name.bottom + 4 }, index))
+              if (own || lines[index].key !== lit) return own
+              for (let away = 0; away < height / 2; away += 6) { const [name] = places(away); if (name) return name }
+              return nameAt(index, steps[0])
             }
+            const left = farthest.filter((one) => {
+              const first = nameAt(one.index, one.steps[0]), name = clearOf(first) ? first : lines[one.index].key === lit ? elsewhere(one) : undefined
+              return name ? !names.push(name) : true
+            })
+            for (const one of left) { const name = elsewhere(one); if (name) names.push(name) }
             const read = (event: PointerEvent<SVGRectElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
               const px = event.clientX - frame.left, py = event.clientY - frame.top
@@ -132,8 +135,8 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
                       <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{formatAxisValue(tick, unit)}</text>
                     </g>
                   ))}
-                  {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit) || Number(a.line.middle ?? false) - Number(b.line.middle ?? false)).map(({ line, index }) => (
-                    <path key={line.key} d={pathOf(drawn[index])} className={styles.case} data-look={look(line)} data-middle={line.middle ? 'true' : undefined} data-group={toned ? line.group : undefined} data-lit={line.key === lit ? 'true' : undefined} />
+                  {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit)).map(({ line, index }) => (
+                    <path key={line.key} d={pieces(line.path).map((piece) => pathOf(piece.map((at) => drawn[index][at]))).join('')} className={styles.case} data-lit={line.key === lit ? 'true' : undefined} />
                   ))}
                   {names.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor="middle" className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
                   {stepTicks.map((tick) => (

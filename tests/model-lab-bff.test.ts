@@ -5,7 +5,7 @@ import { camelizeKeys, snakeizeKeys } from '../lib/model-lab/case'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { defaultValues } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
-import { parseDraft, parsePanelPatch, parseWatch } from '../lib/model-lab/validate'
+import { parseDraft } from '../lib/model-lab/validate'
 
 const source = () => new FixtureSource(DEFAULT_FIXTURE_STATE)
 const call = (request: Partial<BffRequest> & Pick<BffRequest, 'method' | 'parts'>) =>
@@ -44,12 +44,14 @@ test('list routes wrap their rows and detail routes return the object', async ()
 })
 
 test('unknown routes and malformed ids are not found, never a crash', async () => {
-  for (const parts of [['nope'], ['theses', 'not-a-uuid'], ['admin', 'users'], ['admin', 'pipeline', 'secret'], ['tests', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01']]) {
+  for (const parts of [['nope'], ['theses', 'not-a-uuid'], ['admin', 'users'], ['admin', 'pipeline', 'thesis'], ['panels'], ['library'], ['panels', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'], ['tests', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01']]) {
     const res = await call({ method: 'GET', parts })
     assert.equal(res.status, 404, parts.join('/'))
   }
   assert.equal((await call({ method: 'POST', parts: ['theses'] })).status, 404)
-  assert.equal((await call({ method: 'PATCH', parts: ['theses'] })).status, 404)
+  // Thesis notes and saved panels are gone from the site: nothing takes them, whoever asks.
+  assert.equal((await call({ method: 'POST', parts: ['theses', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01', 'notes'], body: { text: 'A note' } })).status, 404)
+  assert.equal((await call({ method: 'POST', parts: ['panels'], body: {} })).status, 404)
   // FO-1: `GET runs` is the run index; without its required job it is refused, not missing.
   assert.equal((await call({ method: 'GET', parts: ['runs'] })).status, 422)
 })
@@ -127,13 +129,4 @@ test('settings the reader can compare accept several values, in range and withou
   assert.throws(() => parseDraft({ ...d, values: { ...d.values, window: ['<script>'] } }))
   assert.throws(() => parseDraft({ ...d, values: { ...d.values, 'Bad Key': [1] } }))
   assert.throws(() => parseDraft({ ...d, values: { ...d.values, ...Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`k${i}`, [1]])) } }))
-})
-
-test('watch settings and panel changes reject anything outside their options', () => {
-  assert.deepEqual(parseWatch({ retest: 'weekly', alertOnWeaker: true, alertOnBetter: false, email: false, inApp: true }).retest, 'weekly')
-  assert.throws(() => parseWatch({ retest: 'hourly', alertOnWeaker: true, alertOnBetter: false, email: false, inApp: true }))
-  assert.throws(() => parsePanelPatch({ agreementNeeded: 0 }))
-  assert.throws(() => parsePanelPatch({ alerts: { bogus: true } }))
-  assert.throws(() => parsePanelPatch({ channels: ['sms'] }))
-  assert.deepEqual(parsePanelPatch({ holdDays: 3, channels: ['app', 'app'] }), { holdDays: 3, channels: ['app'] })
 })

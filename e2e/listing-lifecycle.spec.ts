@@ -1,8 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type BrowserContext } from '@playwright/test'
 
 // QASUSP and QAPAUSE* are wholly synthetic listings; no production data or identity.
 // QAPAUSE's dates move with the clock (e2e/fixtures/ticker-page.mjs, pauseFixtureDates):
 // last session two weekdays before the pause, the pause 20 days ago, the review 10 days ahead.
+
+/** Our score stands on the Overview while the companies' figures are closed. */
+const withOurScore = (context: BrowserContext, url: string) =>
+  context.addCookies([{ name: 'model_lab_preview', value: 'access=closed', url }])
 
 const paused = (page: import('@playwright/test').Page) => page.locator('[data-suspended-ticker]')
 
@@ -160,7 +164,8 @@ test('a removed listing with no stored history shows its state and coverage alon
 })
 
 // QANEW's history starts about four months before its last session (e2e/fixtures/ticker-page.mjs).
-test('a newly listed company offers only the ranges its history fills and says when its prices start', async ({ page }) => {
+test('a newly listed company offers only the ranges its history fills and says when its prices start', async ({ page, context, baseURL }) => {
+  await withOurScore(context, baseURL!)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QANEW')
   const range = page.getByRole('radiogroup', { name: 'Chart timeframe' })
@@ -180,7 +185,8 @@ test('a newly listed company offers only the ranges its history fills and says w
   await expect(page.locator('main')).toContainText('Adjusted for splits and dividends')
 })
 
-test('a long history keeps every range and no start date; limited coverage keeps its partial score', async ({ page }) => {
+test('a long history keeps every range and no start date; limited coverage keeps its partial score', async ({ page, context, baseURL }) => {
+  await withOurScore(context, baseURL!)
   await page.goto('/stocks/QAPART')
   const range = page.getByRole('radiogroup', { name: 'Chart timeframe' })
   await expect(range.getByRole('radio')).toHaveCount(9)
@@ -190,7 +196,8 @@ test('a long history keeps every range and no start date; limited coverage keeps
   await expect(page.locator('[data-overview-grade]')).toContainText('2 of 5 dimensions observed')
 })
 
-test('a score that could not be read is not known, not unscored', async ({ page }) => {
+test('a score that could not be read is not known, not unscored', async ({ page, context, baseURL }) => {
+  await withOurScore(context, baseURL!)
   // QAS's summary carries no scorecard (the read is unavailable to the page).
   await page.goto('/stocks/QAS')
   await expect(page.locator('[data-overview-grade] [data-missing-value][data-reason="Not known"]')).toBeVisible()

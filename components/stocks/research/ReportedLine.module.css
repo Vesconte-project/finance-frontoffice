@@ -21,3 +21,20 @@
   stroke: var(--surface);
   stroke-width: 1.5;
 }
+
+/* Under the axis, at the end of the line it speaks of. */
+.last {
+  margin: 0.25rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.last b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

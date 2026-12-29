@@ -39,7 +39,7 @@ test('an answer closes or reopens only the opening that asked for it', () => {
 
 test('every dialog that acts binds its action to its opening', () => {
   const acting = parts.filter(([, source]) => /\bsheet\.(?:close|back)\(\)/.test(source) && /\.run\(/.test(source))
-  assert.deepEqual(acting.map(([file]) => file.split('/').at(-1)).sort(), ['EmailDialogs.tsx', 'KeyDialogs.tsx', 'NameDialog.tsx', 'PasswordDialog.tsx', 'PhotoButton.tsx', 'Sheet.tsx'])
+  assert.deepEqual(acting.map(([file]) => file.split('/').at(-1)).sort(), ['DeleteAccount.tsx', 'EmailDialogs.tsx', 'KeyDialogs.tsx', 'NameDialog.tsx', 'PasswordDialog.tsx', 'PhotoButton.tsx', 'Sheet.tsx'])
   for (const [file, source] of acting) {
     assert.match(source, /useSheetAction\(sheet\)/, file)
     // Only `useSheetAction` itself runs one that no opening knows of.

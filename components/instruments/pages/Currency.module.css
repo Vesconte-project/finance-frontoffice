@@ -1,0 +1,32 @@
+/* While the rate is read its place is as high as the chart and its readings, which stand under it until the page is wide. */
+.rate {
+  --rate-height: 42rem;
+}
+
+@container research-chapter (width >= 56rem) {
+  .rate {
+    --rate-height: 35rem;
+  }
+}
+
+.countries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.countries a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.countries a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}

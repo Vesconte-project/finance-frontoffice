@@ -174,19 +174,6 @@ dialog.dialog > div {
   color: var(--up-ink, var(--up));
 }
 
-.eventMeta [data-event-next-day] {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.eventMeta [data-event-next-day][data-tone='up'] {
-  color: var(--up-ink, var(--up));
-}
-
-.eventMeta [data-event-next-day][data-tone='down'] {
-  color: var(--down);
-}
-
 .eventPending {
   display: flex;
   flex-wrap: wrap;

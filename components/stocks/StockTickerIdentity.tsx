@@ -5,9 +5,9 @@ import { BRAND_NAME } from '@/components/marketing/site-config'
 import { Hourglass } from 'lucide-react'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { AssetMetadataParts } from '@/lib/asset-metadata'
-import { formatMoney, formatSignedMoney } from '@/lib/currency'
-import { formatDay, formatFullDay } from '@/lib/format-date'
-import type { ListingMark } from '@/lib/listing-lifecycle'
+import { formatMoney, formatQuotedPrice, formatSignedMoney } from '@/lib/currency'
+import { formatDay } from '@/lib/format-date'
+import { listingWords, type ListingMark } from '@/lib/listing-lifecycle'
 import { cn } from '@/lib/utils'
 import styles from './StockTickerIdentity.module.css'
 
@@ -36,7 +36,8 @@ export type ConvertedPrice = {
 type StockTickerIdentityProps = {
   ticker: string
   displayName: string
-  currency: string
+  /** The label of the listing's prices, letter for letter; null when they have none. */
+  currency: string | null
   price: number | null
   dailyMoveAmount: number | null
   dailyMovePercent: number | null
@@ -86,6 +87,7 @@ export default function StockTickerIdentity({
   const name = nameAsHeading
     ? <h1 className={styles.name} title={displayName} data-ticker-name="">{displayName}</h1>
     : <p className={styles.name} title={displayName} data-ticker-name="">{displayName}</p>
+  const quoted = formatQuotedPrice(price, currency)
 
   return (
     <div className={styles.frame}>
@@ -117,18 +119,23 @@ export default function StockTickerIdentity({
                     {isFiniteNumber(price) ? (
                       <strong className={styles.price} data-ticker-price="">{formatMoney(price, currency)}</strong>
                     ) : listingMark?.kind === 'paused' ? (
-                      <span className={styles.paused} data-ticker-paused="" title={`Current figures paused since ${formatFullDay(listingMark.since)}`}>
+                      <span className={styles.paused} data-ticker-paused="" title={listingWords(listingMark).full ?? undefined}>
                         <Hourglass className={styles.pausedGlyph} strokeWidth={1.75} aria-hidden="true" />
                         <span>Paused<span className={styles.pausedSince}> since <time dateTime={listingMark.since}>{formatDay(listingMark.since)}</time></span></span>
                       </span>
                     ) : listingMark?.kind === 'ended' ? (
                       // Not tracked: no date or reason in the contract; the last session dates it.
-                      <span className={styles.paused} data-ticker-ended="" title={listingMark.lastSession ? `Last session ${formatFullDay(listingMark.lastSession)}` : undefined}>
+                      <span className={styles.paused} data-ticker-ended="" title={listingWords(listingMark).full ?? undefined}>
                         <Hourglass className={styles.pausedGlyph} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Not tracked</span>
+                        <span>{listingWords(listingMark).state}</span>
                       </span>
                     ) : null}
                   </span>
+                  {quoted ? (
+                    <span className={styles.quoted} data-ticker-price-quoted="" title="The same price as the exchange quotes it.">
+                      <span className="sr-only">, quoted as </span>{quoted}
+                    </span>
+                  ) : null}
                   {isFiniteNumber(price) && converted ? (
                     <span
                       className={styles.converted}

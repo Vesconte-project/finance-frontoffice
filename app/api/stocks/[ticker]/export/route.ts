@@ -19,12 +19,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ tick
         throw new TickerExportError(503, 'Your access could not be checked. Try again later.')
       }
     },
-    lifecycle: async () => {
+    listing: async () => {
       const summary = await getTickerPageSummary(ticker)
-      const view = lifecycleView(summary)
-      if (view.state === 'suspended') return { state: 'suspended', since: view.since }
-      if (view.state === 'ended') return { state: 'ended', lastPrice: calendarDay(summary.coverage?.lastPriceDate) }
-      return view
+      const view = lifecycleView(summary), currency = summary.asset?.currency ?? null
+      if (view.state === 'suspended') return { state: 'suspended', currency, since: view.since }
+      if (view.state === 'ended') return { state: 'ended', currency, lastPrice: calendarDay(summary.coverage?.lastPriceDate) }
+      return { state: view.state, currency }
     },
     read: async (path, signal) => {
       try { return await fetchBackendResponse(path, { context: 'ticker.csv-export', timeoutMs: 15000, init: { signal } }) }

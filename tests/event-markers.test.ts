@@ -63,10 +63,3 @@ test('distance to an average is a signed percentage of the average', () => {
   assert.equal(distanceFromAverage(null, 100), null)
   assert.equal(distanceFromAverage(100, 0), null)
 })
-
-test('the next session move is plain arithmetic', async () => {
-  const { nextSessionChange } = await import('../lib/event-markers')
-  assert.ok(Math.abs((nextSessionChange([100, 102, 99], 0) ?? 0) - 2) < 1e-9)
-  assert.ok(Math.abs((nextSessionChange([100, 102, 99], 1) ?? 0) + (300 / 102)) < 1e-9)
-  assert.equal(nextSessionChange([100, 102, 99], 2), null, 'the latest session has no next day yet')
-})

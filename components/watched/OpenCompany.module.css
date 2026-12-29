@@ -1,0 +1,417 @@
+/* The card of a company, under its row and in the columns of the list. */
+.open {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: start;
+  column-gap: var(--col-gap);
+  padding: 8px 0 16px;
+  animation: rise 340ms var(--motion-ease-soft);
+}
+
+/* The room of the figures, so the ways out and the rows under them do not move when they come. */
+.open[aria-busy] {
+  min-height: 301px;
+  grid-template-rows: 1fr auto;
+}
+
+.open[data-kind='figures'][aria-busy] {
+  min-height: 431px;
+}
+
+.waiting {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.company {
+  grid-column: 1 / 4;
+  padding-right: 12px;
+}
+
+.year {
+  height: 98px;
+  margin-bottom: 14px;
+}
+
+.year svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.year path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.lack {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.reason {
+  color: var(--text-body);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+/* ---- Where it stands in each figure ---- */
+.parts {
+  --say: 14px;
+  --say-line: 20px;
+  display: grid;
+  min-width: 0;
+  grid-column: 4;
+  grid-template-columns: repeat(var(--many), minmax(0, 1fr));
+  column-gap: var(--gap);
+  padding-left: var(--in);
+}
+
+/* The clouds of one card stand on one line, whether or not the words over them take two. */
+.parts > div {
+  --cloud: 132px;
+  --mark-size: 11px;
+  --mark-line: 2.5px;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.name {
+  display: none;
+}
+
+.why {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-wrap: balance;
+}
+
+[data-alone] .parts > div {
+  display: block;
+}
+
+/* Alone on the list, what the company is stands beside its line, in the columns of the figures. */
+.below {
+  grid-column: 4;
+  padding-left: var(--in);
+}
+
+.below dl {
+  grid-template-rows: auto auto;
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px 28px;
+}
+
+.below dl dd {
+  font-size: 14px;
+  text-align: left;
+}
+
+/* ---- While no figure is shown: every one it has ---- */
+.every {
+  grid-column: 4 / -1;
+}
+
+/* ---- The ways out ---- */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px 28px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.toPage {
+  height: 40px;
+  padding-block: 0;
+  white-space: nowrap;
+}
+
+.ways p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 13px;
+}
+
+.ways p a {
+  color: var(--text-body);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.ways p a:hover {
+  color: var(--accent);
+}
+
+.takeOut {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-body);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.takeOut:hover {
+  color: var(--text);
+}
+
+.takeOut[aria-disabled] {
+  opacity: 0.5;
+}
+
+.takeOut svg {
+  width: 15px;
+  height: 15px;
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+@media (min-width: 700px) {
+  /* Alone on the list, the company has its figures over it. */
+  [data-alone] .open[data-kind][aria-busy] {
+    min-height: 0;
+  }
+
+  /* The line takes the height of the figures beside it. */
+  .open[data-kind='figures'] .company {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .open[data-kind='figures'] .year {
+    min-height: 60px;
+    flex: 1;
+  }
+
+  [data-alone] .open[data-kind='figures'] .company {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  [data-alone] .open[data-kind='figures'] .year {
+    height: 170px;
+    flex: none;
+  }
+
+  [data-alone] .open[data-kind='why'] .company {
+    grid-row: 1 / 3;
+  }
+}
+
+@media (min-width: 1200px) {
+  [data-alone] .open[data-kind='why'] {
+    row-gap: 14px;
+  }
+
+  [data-alone] .open[data-kind='why'] .year {
+    height: 124px;
+  }
+
+  /* The three facts of one company stand under the three figures. */
+  [data-many='3'] .below dl {
+    column-gap: var(--gap);
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .open[aria-busy] {
+    min-height: 322px;
+  }
+
+  .open[data-kind='figures'][aria-busy] {
+    min-height: 451px;
+  }
+
+  .company {
+    grid-column: 1 / 3;
+  }
+
+  .parts,
+  .below {
+    grid-column: 3;
+  }
+
+  .every {
+    grid-column: 3 / -1;
+  }
+
+  .ways {
+    gap: 4px 20px;
+  }
+
+  .toPage,
+  .takeOut,
+  .ways p a {
+    min-height: 44px;
+  }
+
+  .ways p a {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 849.98px) {
+  .open[data-kind='figures'][aria-busy] {
+    min-height: 533px;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding: 6px 0 16px;
+  }
+
+  .open[data-kind='why'][aria-busy] {
+    min-height: calc(var(--many) * 192px + 353px);
+  }
+
+  [data-alone] .open[data-kind='why'][aria-busy] {
+    min-height: calc(var(--many) * 75px + 371px);
+  }
+
+  .open[data-kind='figures'][aria-busy] {
+    min-height: 920px;
+  }
+
+  [data-alone][data-panel] .open[data-kind='figures'][aria-busy] {
+    min-height: 720px;
+  }
+
+  .company {
+    order: 2;
+    padding: 0;
+  }
+
+  .open[data-kind='figures'] .company {
+    order: 0;
+  }
+
+  .open[data-kind='figures'] .year {
+    height: 68px;
+  }
+
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 0;
+  }
+
+  [data-alone] .parts {
+    gap: 14px;
+  }
+
+  .parts > div {
+    --cloud: 88px;
+    display: block;
+  }
+
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-body);
+    font-size: 14px;
+  }
+
+  .name svg {
+    width: 16px;
+    height: 16px;
+    color: var(--hue);
+  }
+
+  .name b {
+    margin-left: auto;
+    color: var(--text);
+    font: 400 14px var(--font-mono), ui-monospace, monospace;
+  }
+
+  .below {
+    order: 2;
+    padding: 0;
+    margin-top: -8px;
+  }
+
+  .below dl {
+    grid-template-rows: none;
+    grid-template-columns: auto 1fr;
+    grid-auto-flow: row;
+    gap: 3px 14px;
+  }
+
+  .below dl dd {
+    font-size: 13px;
+    text-align: right;
+  }
+
+  .ways {
+    flex-direction: column;
+    align-items: stretch;
+    order: 3;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .toPage {
+    height: 46px;
+    font-size: 15px;
+  }
+
+  .ways p {
+    justify-content: space-between;
+    font-size: 14px;
+  }
+
+  .takeOut {
+    align-self: flex-start;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  /* The clouds are open right over it. */
+  [data-alone][data-panel] .every [data-cloud] {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .open {
+    animation: none;
+  }
+}

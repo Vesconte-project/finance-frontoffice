@@ -4,6 +4,7 @@ import type { ModelLabError, Viewer } from './contract'
 import type { FixtureState } from './fixtures/source'
 import { LAB_BASE } from './ia'
 import { notOpenYet, type ModelLabMode } from './mode'
+import type { LabRemovals } from './removals'
 import { openModelLab } from './server'
 import type { ModelLabSource } from './source'
 import { toModelLabError } from './backend-source'
@@ -34,6 +35,12 @@ export const labContext = cache(async (): Promise<LabContext> => {
     throw notOpenYet(toModelLabError(error))
   }
   return { mode: opened.mode, source: opened.source, viewer, fixtureState: opened.fixtureState }
+})
+
+/** What the Lab deleted and can delete, read once per request. No page waits for it: what it decides is drawn when it comes, or not at all. */
+export const readLabRemovals = cache(async (): Promise<Loaded<LabRemovals>> => {
+  const { source } = await labContext()
+  return load(() => source.removals())
 })
 
 export type Loaded<T> = Readonly<{ ok: true; data: T }> | Readonly<{ ok: false; error: ModelLabError }>

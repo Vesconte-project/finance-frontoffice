@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { pageLength } from './fixtures/page-length'
 
 /*
  * The Checks tab after FV-41 (boards C2-checks-*, P4-*): the tally of three family counts read
@@ -59,7 +60,7 @@ test('the tally is three served counts with no total, and the warning names the 
   await expect(warning).toHaveAttribute('data-guard-warning', 'period_used_vs_asked traded_after_signal costs_charged')
   await expect(warning.locator('[data-prompt-description]')).toContainText('Period used matches period asked and 2 more.')
   await expect(warning.getByRole('link', { name: 'See the guards', exact: true })).toBeVisible()
-  // Absent (the flag off): Being built in place at full size, never a count of the rows.
+  // Absent (an older backend): Being built in place at full size, never a count of the rows.
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
   await expect(page.locator('[data-checks-tally-state="being-built"] [data-being-built]')).toBeVisible()
   await expect(page.locator('[data-tally-stat]')).toHaveCount(0)
@@ -347,7 +348,7 @@ test('the Overview card reads the three served family counts, never one total ac
   const text = (await page.locator('[data-result-block="checks-summary"]').textContent()) ?? ''
   for (const sum of sums) expect(text).not.toMatch(new RegExp(`\\bof ${sum}\\b`))
   await expect(page.locator('[data-overview-glyphs] [data-glyph], [data-overview-glyphs] > *')).not.toHaveCount(0)
-  // The counts absent (the flag off, an older backend) while the families are served: Being built at the figures' size,
+  // The counts absent (an older backend) while the families are served: Being built at the figures' size,
   // and each row's own mark still drawn.
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
   await page.goto(`${QUIET}?tab=overview`)
@@ -408,7 +409,7 @@ test('Placebo and leakage on a phone: each group behind one line that keeps its 
     await expect(button.locator('[data-line-summary]')).not.toBeEmpty()
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   }
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1700)
+  expect(await pageLength(page, 390)).toBeLessThanOrEqual(1700)
   // Opened, every row is there (nothing dropped, FV-40).
   for (const line of await lines.all()) await line.locator('> h3 > button').click()
   const rows = await page.locator('[data-audit-test]').count()

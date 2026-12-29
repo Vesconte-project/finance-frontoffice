@@ -188,7 +188,7 @@ test('long and short keeps its served tag and reason, never the generic "Not yet
   const direction = setting(caps(), 'direction')
   const short = optionAvailability(direction, 'long_short')
   assert.equal(short.state, 'not_yet')
-  assert.equal(short.reason, 'The research worker does not run this setting yet.')
+  assert.equal(short.reason, 'Long and short is built, but not open yet.')
   assert.equal(optionAvailability(direction, 'long_only').state, 'available')
 })
 

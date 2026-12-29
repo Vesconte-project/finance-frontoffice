@@ -242,6 +242,19 @@
   line-height: 1.375rem;
 }
 
+/* The start of a dialog that is read before it is answered. A ring would read as a button. */
+.title:focus-visible {
+  outline: none;
+}
+
+/* The question's own words: the main thing in the dialog, so in the ink of the site's text. */
+.lead {
+  margin: 12px 0 0;
+  color: var(--text-body);
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+
 .address {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -416,6 +429,63 @@
   flex: 1 1 8rem;
 }
 
+/* ---------- Deleting the account ---------- */
+
+/* One line until it is asked for: what is not deleted with the account. */
+.keeps {
+  border-block: 1px solid var(--line-soft);
+}
+
+.keeps > summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.keeps > summary::-webkit-details-marker {
+  display: none;
+}
+
+.keeps > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.keeps > summary > svg {
+  flex: none;
+  color: var(--text-muted);
+  transition: rotate var(--motion-normal) var(--motion-ease-standard);
+}
+
+.keeps[open] > summary > svg {
+  rotate: 180deg;
+}
+
+.keeps > .facts {
+  border-bottom: 0;
+}
+
+.supportLink {
+  border-radius: 4px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.supportLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ---------- Photo ---------- */
 
 .photo {
@@ -577,10 +647,11 @@
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* Side by side while the words have room beside their name; under it with larger text. */
 .facts > div {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
   padding-block: 9px;
   border-top: 1px solid var(--line-soft);
   font-size: 0.8125rem;
@@ -588,10 +659,13 @@
 }
 
 .facts dt {
+  flex: 0 0 5rem;
   color: var(--text-muted);
 }
 
 .facts dd {
+  flex: 1 1 7.5rem;
+  min-width: 0;
   margin: 0;
   color: var(--text);
   text-wrap: balance;
@@ -612,8 +686,8 @@
     gap: 6px;
   }
 
-  .facts > div {
-    grid-template-columns: 4rem minmax(0, 1fr);
+  .facts dt {
+    flex-basis: 4rem;
   }
 }
 
@@ -628,7 +702,8 @@
   }
 
   .place,
-  .text {
+  .text,
+  .keeps > summary > svg {
     transition: none;
   }
 }

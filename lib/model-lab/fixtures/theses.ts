@@ -1,4 +1,4 @@
-import type { TestResults, TestSummary, ThesisEvidence, ThesisSummary, WatchSettings } from '../contract'
+import type { TestResults, TestSummary, ThesisEvidence, ThesisSummary } from '../contract'
 import { describeThesis, type ThesisSentence } from '../thesis-sentence'
 import { BENCH, BENCH_STATS, DATES, N, daysAgoIso, downsample, shaped, stats } from './world'
 import { fixtureId, gauss, hash, hex, rng, round } from './random'
@@ -199,8 +199,6 @@ export function summaryOf(spec: ThesisSpec, sharedAt: string | null): ThesisSumm
   }
 }
 
-export const DEFAULT_WATCH: WatchSettings = { retest: 'monthly', alertOnWeaker: true, alertOnBetter: false, email: true, inApp: true }
-
 /**
  * A thesis's evidence the way the platform builds it (finance-backend PR #129): the
  * owner's latest completed test, never a variant picked from a set. `latest` is that
@@ -220,10 +218,9 @@ export function evidenceOf(
     limits: [],
     ordering: null,
     history: [],
-    watch: null,
     fading: null,
   } as const
-  const notBuilt = { checks: 'not_built', change: 'not_built', limits: 'not_built', history: 'not_built', watch: 'not_built', fading: 'not_built', ordering: 'not_built' }
+  const notBuilt = { checks: 'not_built', change: 'not_built', limits: 'not_built', history: 'not_built', fading: 'not_built', ordering: 'not_built' }
   if (!latest) {
     return { ...base, status: 'untested', testId: null, variantId: null, asOf: null, snapshot: null, coverage: null, performance: null, contributions: [], unavailable: { ...notBuilt, performance: 'untested' } }
   }

@@ -264,7 +264,7 @@ const REST_KEY = 'vesconte.ticker-identity-node-2'
 
 export function rememberRest(rest: RestNode) {
   try {
-    window.localStorage.setItem(REST_KEY, JSON.stringify({ width: document.documentElement.clientWidth, ...rest }))
+    window.sessionStorage.setItem(REST_KEY, JSON.stringify({ width: document.documentElement.clientWidth, ...rest }))
   } catch {
     // A private window or blocked storage: the estimate below stands in.
   }
@@ -273,7 +273,7 @@ export function rememberRest(rest: RestNode) {
 function predictedRest(palette: Palette): RestNode {
   const width = document.documentElement.clientWidth
   try {
-    const saved = JSON.parse(window.localStorage.getItem(REST_KEY) ?? 'null') as (RestNode & { width: number }) | null
+    const saved = JSON.parse(window.sessionStorage.getItem(REST_KEY) ?? 'null') as (RestNode & { width: number }) | null
     if (saved && saved.width === width && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return { ...saved, tone: palette.accent }
   } catch {
     // Fall through to the estimate.

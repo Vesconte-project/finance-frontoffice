@@ -1,7 +1,7 @@
+import { Fragment } from 'react'
 import { Check, Minus, X, History } from 'lucide-react'
 import type { CheckState } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
-import { formatFullDay } from '@/lib/format-date'
 import alertStyles from './alerts/alerts.module.css'
 
 const CHECK_LABEL: Readonly<Record<CheckState, string>> = { holds: 'Holds', partly: 'Partly', fails: 'Does not hold' }
@@ -25,30 +25,12 @@ export function CheckMark({ state, size = 'md', className }: { state: CheckState
   )
 }
 
-export function checkLabel(state: CheckState): string {
-  return CHECK_LABEL[state]
-}
-
 /** A plain label. It never carries a verdict, only a fact such as a count. */
 export function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <span className={cn('inline-flex h-6 items-center rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-label-sm text-content-secondary', className)}>
       {children}
     </span>
-  )
-}
-
-export function Note({ children, tone = 'plain', className }: { children: React.ReactNode; tone?: 'plain' | 'warn'; className?: string }) {
-  return (
-    <div
-      className={cn(
-        'rounded-md border border-[var(--line)] border-l-[3px] bg-[var(--surface)] px-4 py-3 text-body-sm text-content-primary',
-        tone === 'warn' ? 'border-l-[var(--down)]' : 'border-l-[var(--line-strong)]',
-        className
-      )}
-    >
-      {children}
-    </div>
   )
 }
 
@@ -65,6 +47,11 @@ export function Section({ title, aside, children, className, level = 2 }: { titl
   )
 }
 
+/** An input's column name, free to go to a second line after an underscore: a long one never leaves a phone or its tile. */
+export function ColumnName({ id }: { id: string }) {
+  return id.split(/(?<=_)/).map((piece, index) => <Fragment key={index}>{index > 0 ? <wbr /> : null}{piece}</Fragment>)
+}
+
 /**
  * A Model Lab page's title and its actions. There is no lede under the title (the
  * copy budget in `docs/design/design-system.md`, "Copy").
@@ -77,7 +64,7 @@ export function PageTitle({ title, actions }: {
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <h1 className="text-page-title text-content-primary">{title}</h1>
+      <h1 className="text-page-title text-content-primary"><ColumnName id={title} /></h1>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )
@@ -111,19 +98,4 @@ export const pct = (x: number, digits = 1) => {
 export const signed = (x: number, digits = 1) => {
   const text = Math.abs(x).toFixed(digits)
   return `${x < 0 && Number(text) !== 0 ? MINUS : '+'}${text}`
-}
-
-export function formatDate(iso: string): string {
-  return formatFullDay(iso) ?? iso
-}
-
-export function formatWhen(iso: string, nowMs = Date.now()): string {
-  const t = Date.parse(iso)
-  if (Number.isNaN(t)) return iso
-  const days = Math.floor((nowMs - t) / 86_400_000)
-  if (days <= 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return `${days} days ago`
-  if (days < 60) return `${Math.floor(days / 7)} weeks ago`
-  return formatDate(iso)
 }

@@ -9,14 +9,14 @@ import { expect, test } from '@playwright/test'
  */
 const LAB_PAGES = [
   '/lab', '/lab/new', '/lab/runs', '/lab/runs/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11', '/lab/compare', '/lab/features', '/lab/features/sets',
-  '/lab/models', '/lab/models/panel', '/lab/models/ratings', '/lab/panels', '/lab/panels/new', '/lab/review', '/alerts',
+  '/lab/models', '/lab/models/panel', '/lab/models/ratings', '/lab/review', '/alerts',
   // An address the page itself refuses is closed like the others, before the page says anything.
-  '/lab/theses/not-an-id', '/lab/runs/not-an-id', '/lab/panels/not-an-id', '/lab/models/not-an-id', '/lab/features/!!', '/lab/review/not-an-id',
+  '/lab/theses/not-an-id', '/lab/runs/not-an-id', '/lab/models/not-an-id', '/lab/features/!!', '/lab/review/not-an-id',
 ]
 /** The Lab's name, or a link into it as written in the page or in the data inside its scripts. */
 const LAB_TRACE = /Model Lab|href(?:\\?":\\?"|=")\/(?:lab|alerts)/
 /** The menu's own words for the closed destinations: nothing a browser receives may carry them. */
-const HIDDEN_WORDS = ['Thesis and panel changes', 'Test ideas on history']
+const HIDDEN_WORDS = ['Thesis and panel changes', 'Test ideas on history', 'Your figures, your order']
 
 for (const state of ['closed', 'unreadable'] as const) {
   test.describe(`access ${state}`, () => {
@@ -92,13 +92,14 @@ test.describe('released, a reader with no session', () => {
     const today = page.locator('.site-header').getByRole('button', { name: 'Today' })
     const tiles = page.locator('#site-header-menu [data-menu-tile]')
     await today.click()
-    await expect(tiles).toHaveCount(7)
-    expect(await tiles.evaluateAll((all) => all.slice(5).map((tile) => [tile.getAttribute('aria-label'), tile.getAttribute('href')]))).toEqual([['Alerts', '/alerts'], ['Model Lab', '/lab']])
+    await expect(tiles).toHaveCount(8)
+    expect(await tiles.evaluateAll((all) => all.slice(5).map((tile) => [tile.getAttribute('aria-label'), tile.getAttribute('href')])))
+      .toEqual([['Companies', '/companies'], ['Alerts', '/alerts'], ['Model Lab', '/lab']])
     // The answer is kept: another opening asks nothing.
     await today.click()
     await expect(today).toHaveAttribute('aria-expanded', 'false')
     await today.click()
-    await expect(tiles).toHaveCount(7)
+    await expect(tiles).toHaveCount(8)
     expect(asked).toEqual([200])
     await page.locator('#site-header-menu').getByRole('link', { name: 'Model Lab', exact: true }).click()
     await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2Flab$/)
@@ -118,7 +119,7 @@ test('released, an account with no plan finds the pages the visitor was shown, a
   await context.addCookies([{ name: 'model_lab_preview', value: 'plan=free', url: baseURL! }])
   for (const path of ['/lab/new', '/lab/runs', '/alerts']) expect((await page.request.get(path)).status(), path).toBe(200)
   const { links } = await (await page.request.get('/api/navigation')).json() as { links: { href: string }[] }
-  expect(links.map(({ href }) => href)).toEqual(['/alerts', '/lab'])
+  expect(links.map(({ href }) => href)).toEqual(['/companies', '/alerts', '/lab'])
   // The address the sign-in returns to.
   expect((await page.goto('/lab'))?.status()).toBe(200)
   await expect(page).toHaveTitle('Model Lab · Vesconte')
@@ -139,7 +140,7 @@ test('a menu that got no answer asks again the next time it opens', async ({ pag
   await expect(today).toHaveAttribute('aria-expanded', 'false')
   await context.addCookies([{ name: 'model_lab_preview', value: 'access=signed-out', url: baseURL! }])
   await today.click()
-  await expect(tiles).toHaveCount(7)
+  await expect(tiles).toHaveCount(8)
 })
 
 test('closed, a visitor who opens Today gets the site’s own destinations and no more', async ({ page, context, baseURL }) => {
@@ -165,7 +166,7 @@ test('a 404 has one header and one main, wherever the page that refused sits', a
   }
 })
 
-test('open to the account, the pages load and the menu gets both entries', async ({ page }) => {
+test('open to the account, the pages load and the menu gets every entry', async ({ page }) => {
   for (const path of ['/lab', '/lab/runs', '/alerts']) {
     const response = await page.request.get(path)
     expect(response.status(), path).toBe(200)
@@ -175,7 +176,7 @@ test('open to the account, the pages load and the menu gets both entries', async
     expect(html.match(/<script[\s\S]*?<\/script>/g)!.join(''), path).toMatch(/href\\":\\"\/(?:lab|alerts)/)
   }
   const { links } = await (await page.request.get('/api/navigation')).json() as { links: { label: string; href: string }[] }
-  expect(links.map(({ label, href }) => [label, href])).toEqual([['Alerts', '/alerts'], ['Model Lab', '/lab']])
+  expect(links.map(({ label, href }) => [label, href])).toEqual([['Companies', '/companies'], ['Alerts', '/alerts'], ['Model Lab', '/lab']])
 })
 
 test('public pages never receive an entry of a page behind a feature', async ({ page, request }) => {
@@ -188,6 +189,6 @@ test('public pages never receive an entry of a page behind a feature', async ({ 
   const bodies = await Promise.all(received)
   expect(bodies.length).toBeGreaterThan(5)
   for (const { url, body } of bodies) for (const words of HIDDEN_WORDS) expect(body.includes(words), `${url}: ${words}`).toBe(false)
-  for (const path of ['/lab', '/alerts']) await expect(page.locator(`a[href^="${path}"]`)).toHaveCount(0)
-  expect(await (await request.get('/sitemap.xml')).text()).not.toMatch(/\/(?:lab|alerts)\b/)
+  for (const path of ['/lab', '/alerts', '/companies']) await expect(page.locator(`a[href^="${path}"]`)).toHaveCount(0)
+  expect(await (await request.get('/sitemap.xml')).text()).not.toMatch(/\/(?:lab|alerts|companies)\b/)
 })

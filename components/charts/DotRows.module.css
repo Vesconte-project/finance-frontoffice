@@ -172,20 +172,19 @@
   background: color-mix(in srgb, var(--own) 60%, var(--surface));
 }
 
-.mark[data-look='tick'] {
-  z-index: 3;
-  width: 2px;
-  height: 18px;
-  border: 0;
-  border-radius: 1px;
-  background: var(--text);
-}
-
-.mark[data-lit='true'],
 .mark:focus-visible {
   z-index: 4;
   outline: 2px solid var(--text);
   outline-offset: 1px;
+}
+
+.sides {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
 }
 
 .axis {
@@ -232,6 +231,7 @@
   }
 
   .track,
+  .sides,
   .axis {
     grid-area: 2 / 1 / auto / span 2;
   }

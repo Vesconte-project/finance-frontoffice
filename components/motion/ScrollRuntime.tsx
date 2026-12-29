@@ -89,11 +89,12 @@ class ScrollRuntimeController {
   /**
    * Scrolls the page. Where Lenis drives it, through Lenis: a native
    * window.scrollTo while a Lenis animation is in flight (a wheel turn still
-   * settling) is undone on its next frame.
+   * settling) is undone on its next frame. A locked page stays where it is, unless
+   * `locked` is true: for what keeps the content still, not for what moves the reader.
    */
-  scrollTo(top: number, { smooth }: { smooth: boolean }) {
+  scrollTo(top: number, { smooth, locked = false }: { smooth: boolean; locked?: boolean }) {
     const lenis = this.context?.lenis
-    if (lenis) lenis.scrollTo(top, { immediate: !smooth })
+    if (lenis) lenis.scrollTo(top, { immediate: !smooth, force: locked })
     else window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
   }
 

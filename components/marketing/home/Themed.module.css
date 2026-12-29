@@ -1,0 +1,13 @@
+/* The site's theme: the system's, unless the reader has set one. Paper is always light. */
+.light { display: contents; }
+.dark { display: none; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .dark { display: contents; }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .light, :global(:root.dark) .light { display: none; }
+  :global(:root[data-theme='dark']) .dark, :global(:root.dark) .dark { display: contents; }
+}

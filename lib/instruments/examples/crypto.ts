@@ -5,7 +5,7 @@ import type { Choices } from '../economy'
 import { formatInstrumentValue } from '../format'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { nextDecision } from './banks'
 import { beside, changeOver, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, standing, trendOver, usualMove, usualMoves } from './derive'
 import { MONEY_NAMES, readerQuote } from './reader-money'
@@ -183,7 +183,7 @@ const upTo = (date: string) => DAILY.filter((point) => point.date <= date)
 const SWINGS: Choices<readonly DotRow[]> = Object.fromEntries(([['1M', [1, 0.6, 0.5], [0.8, 0.5, 0.6]], ['1Y', [0.9, 0.7, 0.5], [1, 0.6, 0.5]], ['3Y', [0.9, 0.6, 0.5], [1.1, 0.6, 0.7]]] as const).map(([period, now, then]) => {
   const own = [usualMove(DAILY, period), usualMove(upTo('2021-12-18'), period)]
   const row = (key: string, label: string, values: readonly number[], href?: string): DotRow => ({ key, label, href, marks: [{ key: 'then', label: 'Five years ago', value: values[1], look: 'dot' }, { key: 'now', label: 'Now', value: values[0], look: 'measureDot' }], end: `${formatInstrumentValue(values[0], { kind: 'percent' })}` })
-  return [period, [row('coin', 'Bitcoin', own), row('tech', 'Tech shares', [now[0], then[0]]), row('gold', 'Gold', [now[1], then[1]], pageHref('commodity', 'gold')), row('world', 'World shares', [now[2], then[2]], pageHref('fund', 'qawld'))]]
+  return [period, [row('coin', 'Bitcoin', own), row('tech', 'Tech shares', [now[0], then[0]]), row('gold', 'Gold', [now[1], then[1]], pageHref('commodity', 'gold')), row('world', 'World shares', [now[2], then[2]])]]
 }))
 
 export const BITCOIN_OVERVIEW: CoinOverview = {
@@ -299,7 +299,6 @@ const FUNDS: readonly (readonly [string, string, number, number, readonly [numbe
   ['QABFU', 'Qa Bitcoin Futures ETF', 95, yearOf(fundLines[1], futuresOn(YEAR_AGO)) - coinYear, [-0.06, 0.1], [-0.2, 0.26]],
   ['QABI', 'Qa Bitcoin Income ETF', 99, yearOf(fundLines[2], incomeThen) - coinYear, [-0.12, 0.19], [-0.35, 0.48]],
 ]
-const fundHref = (key: string) => pageHref('fund', key.toLowerCase())
 
 const MINERS = [['QAMG', 'Qa Mining', 31, 57], ['QARG', 'Qa Ridge Mining', 36, 64], ['QANH', 'Qa North Hash', 42, 78]] as const
 const costs = (kind: 'cash' | 'all'): InstrumentSeries[] => [
@@ -314,14 +313,14 @@ export const BITCOIN_FUNDS: CoinFunds = {
   starts: ROUTE_STARTS,
   routes: Object.fromEntries(ROUTE_STARTS.flatMap(({ key, date }) => [[`${key}:with`, routesFrom(date, true)], [`${key}:without`, routesFrom(date, false)]])),
   companies: holders.map((holder) => ({
-    key: holder.key, name: holder.name, href: stockHref(holder.key), business: holder.business,
+    key: holder.key, name: holder.name, business: holder.business,
     paid: { with: holder.weeks.map((week) => ({ date: week.date, value: week.with })), without: holder.weeks.map((week) => ({ date: week.date, value: week.without })) },
     behind: { basic: behind(holder.book, 1), full: behind(holder.book, holder.full) },
   })),
-  gaps: FUNDS.map(([key, name, fee, gap]): RankedRow => ({ key, name, href: fundHref(key), value: round(gap), basis: `$${fee} a year for $10,000` })).sort((a, b) => b.value! - a.value!),
+  gaps: FUNDS.map(([key, name, fee, gap]): RankedRow => ({ key, name, value: round(gap), basis: `$${fee} a year for $10,000` })).sort((a, b) => b.value! - a.value!),
   premiums: Object.fromEntries((['1M', '1Y'] as const).map((period, at) => [period, FUNDS.map(([key, name, , , month, year]): DotRow => {
     const [low, high] = at === 0 ? month : year
-    return { key, label: name, href: fundHref(key), span: { low, high, label: 'Usual range' }, marks: [{ key: 'last', label: 'Last close', value: round(low + (high - low) * quantile([0.3, 0.7], seeded(key.charCodeAt(3))())), look: 'measureDot' }] }
+    return { key, label: name, span: { low, high, label: 'Usual range' }, marks: [{ key: 'last', label: 'Last close', value: round(low + (high - low) * quantile([0.3, 0.7], seeded(key.charCodeAt(3))())), look: 'measureDot' }] }
   })])),
   costs: { cash: costs('cash'), all: costs('all') },
 }

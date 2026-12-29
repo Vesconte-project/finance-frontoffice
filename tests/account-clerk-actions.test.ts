@@ -102,6 +102,12 @@ function stand(options: { others?: string[] } = {}) {
     showDevices: (devices) => { now.drawn.push(devices) },
     readServer: () => { now.server += 1 },
     google: { open: false, back: () => 'https://example.com/account', go: () => assert.fail('left the page') },
+    deletion: {
+      fetcher: async (path, init) => { act(`${init?.method ?? 'GET'} ${path}`); return Response.json({}, { status: 201 }) },
+      ownAccount: async () => { act('own-account') },
+      freshToken: async () => { act('token') },
+      leave: () => { now.calls.push('leave') },
+    },
   }
   const account = clerkAccount(service)
   const listed = () => {
@@ -307,5 +313,25 @@ test('signing out says so when Clerk refuses, and the plan is read again by the 
   now.refuse = {}
   assert.deepEqual(await actions.signOut(), OK)
   actions.retryPlan()
+  assert.equal(now.server, 1)
+})
+
+test('the account is asked for from the reader’s own session, and the page leaves only once it is closed', async () => {
+  const { now, actions } = stand()
+  assert.deepEqual(await actions.deleteAccount(), OK)
+  assert.deepEqual(now.calls, ['own-account', 'POST /api/platform/removals', 'leave'])
+
+  // Neither offline nor in an organization's session that will not change does the ask go out.
+  now.calls.length = 0
+  now.refuse['own-account'] = refusal('organization_not_found', 404)
+  assert.deepEqual(await actions.deleteAccount(), FAILED)
+  now.online = false
+  assert.deepEqual(await actions.deleteAccount(), FAILED)
+  assert.deepEqual(now.calls, ['own-account'])
+})
+
+test('whether the account can be deleted here is read again with the rest of the server’s answers', () => {
+  const { now, actions } = stand()
+  actions.retryDeletion()
   assert.equal(now.server, 1)
 })

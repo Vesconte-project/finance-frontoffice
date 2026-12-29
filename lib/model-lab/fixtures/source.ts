@@ -7,20 +7,13 @@ import {
   type Draft,
   type GuardCheck,
   type HoldOut,
+  type HoldOutCancel,
+  type HoldOutJob,
   type HoldOutOpening,
   type HoldOutOutcome,
   type HoldOutResults,
   type KeepOutcome,
   type KeepRecord,
-  type LibraryModel,
-  type Note,
-  type PanelAlerts,
-  type PanelDraft,
-  type PanelEvidence,
-  type PanelSummary,
-  type PanelToday,
-  type PipelineKind,
-  type PipelineView,
   type Plan,
   type Quote,
   type Role,
@@ -39,24 +32,22 @@ import {
   type VariantDetail,
   type Version,
   type Viewer,
-  type WatchSettings,
 } from '../contract'
-import { defaultValues, isSetOfTests, type ParamValues } from '../params'
-import type { ModelLabSource, PanelPatch } from '../source'
+import { PARAM_IDS, defaultValues, isSetOfTests, type ParamValues } from '../params'
+import type { ModelLabSource } from '../source'
 import { describeThesis } from '../thesis-sentence'
-import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { parseSettings, type SettingsCatalogue } from '../settings'
 import { SETTINGS_V1 } from './settings-v1'
+import { keptPeriodDays, runDays, sealedDays, withPeriodDays, type DaysScenario } from './counted-days'
 import { variantDetailOf, type DetailFixture } from './detail'
-import { signalDetail, signalResults, signalTestId } from './signal'
-import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
+import { SIGNAL_THESIS_SPEC, servedSignalDraft, signalDetail, signalResults, signalSummary, signalTestId } from './signal'
+import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries, withoutDailySeries } from './sets'
 import { withEnvelope } from './envelope'
 import { draftSearch } from '../search'
 import { chanceLineOf, intervalsOf } from './intervals'
 import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
-import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
-import { lineageOf, pipelineOf } from './admin'
+import { comparisonOf, withChangedEngines, withChangedInputs, withNonfiniteYear, type FixtureSide } from './compare'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
@@ -65,6 +56,7 @@ import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
 import { formatDay } from '../../format-date'
 import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
+import { isSignalTest } from '../jobs'
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import { parseTheses, parseThesisContext, parseThesisSummary } from '../theses'
@@ -90,11 +82,15 @@ import { parseEvidenceResponse, parseMapResponse, type EvidenceTarget, type Feat
 import { FEATURE_EVIDENCE_SYNTHETIC } from './feature-evidence'
 import { FEATURE_MAP_SYNTHETIC } from './feature-map'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
-import type { RemovalOutcome, RemovalTarget } from '../removals'
+import { isLabKind, labRemovals, type LabKind, type LabRemovals } from '../removals'
 import { parsePredictionSeries, type PredictionSeries } from '../confidence'
 import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
-import { laterFailure, sealedPeriods, trainingFailure, withFailureReasons, withPeriodCounts, type PeriodsFixture } from './test-periods'
+import { EXPIRED_NUMBERS, EXPIRED_VARIANT, HOLDOUT_STEPS, OTHER_RUN, endedAt, expiredHoldOut, newJob, scenarioJob, servedAsk, servedJob, withPaidHoldOut, workerFigures, type FixtureHoldOutJob, type HoldOutStepFixture } from './holdout-step'
+import { failedRun, sealedPeriods, withFailureReasons, withPeriodCounts, withoutHoldOutNumbers, type FailedRunFixture, type PeriodsFixture } from './test-periods'
+
+const REMOVE_FIXTURES = ['ok', 'off', 'busy', 'proposed', 'read-only', 'often', 'erasing', 'fail', 'signed-out', 'unread', 'slow'] as const
+type RemoveFixture = (typeof REMOVE_FIXTURES)[number]
 
 export type FixtureState = Readonly<{
   /** The access answer: features open to the account, closed to it (404), released and read with no session (sign in), or an answer that cannot be read. Read by `fixtures/access.ts`, which reads `plan` too: on Free the features are open and the account has no right to them. */
@@ -109,33 +105,29 @@ export type FixtureState = Readonly<{
    */
   account: 'full' | 'many' | 'board' | 'empty'
   credits: 'plenty' | 'low' | 'none'
-  /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
-  run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
+  /** thesis unit: `fail-kept` fails without a refund, `fail-time` runs out of time, `fail-room` out of room on the server, `queued` never starts, `stalls` stops answering after the page loads. */
+  run: 'ok' | FailedRunFixture | 'queued' | 'stalls'
   data: 'fresh' | 'partial' | 'stale'
   /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
   alerts: AlertsScenario | 'none' | 'fail' | 'closed'
   // thesis unit: begin
-  /** One thesis's detail: as built, brand new (no tests, notes or history), busy (many of each, long names), or its evidence read failing. */
+  /** One thesis's detail: as built, brand new (no tests, one version), busy (many of each, long names), or its evidence read failing. */
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
-  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
-  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
+  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: the settings of every run answer 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'quote-refused' | 'refuse-quota' | 'refuse-storage' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
   /**
-   * B4.8: the settings catalogue served and on (production: finance-backend main has
-   * `MODEL_SETTINGS_ENABLED = True`), served with `enabled: false` (the platform switched off:
-   * capabilities say so too and the compiler refuses `hyper`), or the route not read (404 or a
-   * failed read) while the platform takes settings.
+   * B4.8: the settings catalogue served (production), or the route not read (404 or a failed
+   * read) while the platform takes settings.
    */
-  settings: 'on' | 'off' | 'absent'
+  settings: 'on' | 'absent'
   /**
-   * ENG-828: "Search settings for me" as served today (`off`: finance-backend `SEARCH_ENABLED = False`,
-   * the setting "Not yet" and a draft with `search` refused) or once the platform turns it on (`on`).
+   * ENG-828: "Search settings for me" with its feature closed in the backend's feature catalogue
+   * (`off`: the setting "Not yet" and a draft with `search` refused) or open (`on`).
    */
   search: 'off' | 'on'
-  /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
-  panels: PanelsScenario
-  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded. */
+  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded, `no-series` a run that kept no daily series. */
   detail: DetailFixture
   /** Run page, a set: `kept` keeps its middle variant (B2.6); `partial` also loses one variant, as B2.3 will publish a set with a failed member. */
   /** `honest`: `kept` plus the set's honest results, stage counts and counted trials (finance-backend #164, #173; R5 G1, G2, D6). */
@@ -144,7 +136,7 @@ export type FixtureState = Readonly<{
   review: 'some' | 'closed'
   /** Run page: claim and stress checks served (B2.5), served on a thesis whose trials raised the bar, served where the same stocks and rule have more trials than the thesis (they set the bar, founder decision 2026-12-07), or absent (an older backend). */
   checks: ChecksFixture
-  /** Run page: the Checks tally (`check_summary`, FV-41) served, absent (the flag off), malformed, or null with a reason. */
+  /** Run page: the Checks tally (`check_summary`, FV-41) served, absent (an older backend), malformed, or null with a reason. */
   summary: SummaryFixture
   /** Run page: the guards as the run judged them, one that does not hold, the served sample (one does not hold, two not run), or two not run and none failing. */
   guards: 'as-run' | 'one-fails' | 'sample' | 'not-run'
@@ -153,19 +145,23 @@ export type FixtureState = Readonly<{
   /**
    * Hold-out (B3.1) on a completed run: `none` as before it was built; `kept` keeps a year apart
    * and keeps the run's variant (a set's middle one), so it can open once per thesis (the family
-   * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant.
+   * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant;
+   * `missing` is `kept` with one variant that has no hold-out numbers: the only one, or the first of a set. Its run paid
+   * for them, on a line of its receipt; `unpaid` is the same answer for a run that did not.
    */
-  holdout: 'none' | 'kept' | 'seen' | 'other'
+  holdout: 'none' | 'kept' | 'seen' | 'other' | 'missing' | 'unpaid'
+  /** ENG-504: the hold-out as its own step, on a run that keeps months apart: not served (production today), or one of its states (`fixtures/holdout-step.ts`). One asked for here runs a few seconds, then ends as `run` says. The composer's price then leaves it out. */
+  holdoutStep: HoldOutStepFixture
   /** FO-1: the capabilities payload as served today (`v1`), the backend's layout example (`rich`), or not served (404, an older platform). */
   capabilities: CapabilitiesFixture
   /** FO-1: the run index on this account's runs (`normal`) or on the 486-run account of the design data (`heavy`). */
   scale: 'normal' | 'heavy'
-  /** FO-1: universe kinds as served today, with no resolver (`today`), or as once BE-5 resolves watchlist, sector, ETFs and country (`wired`). */
+  /** FO-1: how the universe resolver (BE-5) answers: `served` as today, or one of the other states of `UniversesFixture`. */
   universes: UniversesFixture
   /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
   runIndex: RunIndexFixture
   // Feature Lab unit: begin
-  /** BE-40: the capabilities catalogue off (`catalogue: null`, the backend flag off) or on (151 entries with `source` and `in_runs`, the served export). */
+  /** BE-40: the capabilities catalogue off (`catalogue: null`, an older backend) or on (every definition with its `source` and `in_runs`, the served export). */
   catalogue: 'off' | 'on'
   /** BE-40 "Used by": served, served with a model not read, off (`not_yet`), not installed (404) or failing. Below the internal plan it answers 403, as the backend does. */
   featureUse: 'served' | 'partial' | 'off' | 'absent' | 'fail'
@@ -173,7 +169,7 @@ export type FixtureState = Readonly<{
   /** `made-up`: board statistics, the map and the raw-return evidence; `map`: the label-free map only (stage A); `none`: nothing served. */
   featureStats: 'made-up' | 'map' | 'none'
   // Feature Lab unit: end
-  /** Models unit, BE-42: who can join a panel served (`on`), the flag off (`off`, production today), the route absent (404), or failing. */
+  /** Models unit, BE-42: who can join a panel served (`on`), `not_yet` from an older backend (`off`), the route absent (404), or failing. */
   join: 'on' | 'off' | 'absent' | 'fail'
   /** Models unit: models served, or refused as main refuses them below the internal plan (403 `internal_plan_required`). */
   models: 'served' | 'locked'
@@ -187,20 +183,28 @@ export type FixtureState = Readonly<{
   daily: 'drawn' | 'off'
   /**
    * Delete a run or a thesis: as the platform would (`ok`: gone from every read, refused while a run
-   * is running), refused as if a run were queued or running (`busy`), a thesis refused for a proposed
-   * model, a run or a thesis (`proposed`), the request failing (`fail`), or refused for the session (`signed-out`).
+   * is running, back with undo), refused as if a run were queued or running (`busy`) or a model
+   * proposed (`proposed`), for the role (`read-only`), for the day (`often`) or for the session
+   * (`signed-out`); the request failing (`fail`); undo refused because the erase began (`erasing`);
+   * a platform that deletes only the account (`off`); the list unreadable (`unread`) or late (`slow`).
    */
-  remove: 'ok' | 'busy' | 'proposed' | 'fail' | 'signed-out'
+  remove: RemoveFixture
   /** Run page (ENG-600): the warnings the receipt stores, as the fixture quote gave them, none, the survivorship notice, or several. */
   warnings: WarningsFixture
   /** ENG-1570: the count of test periods and its reasons on results, detail, hold-out and failed runs: not served (an older backend), all scored, some left out, or null with a reason. */
   periods: PeriodsFixture
+  /** ENG-1723: which days a run's numbers count, on the opened hold-out, the period check and the detail's months: not served (an older backend), a new run, a run made before the change (with every day its rule asked for, or short of some), one that did not record them, or a single run of before beside sets of today (`mixed`). */
+  days: DaysScenario
+  /** ENG-623: two runs compared had the same model inputs, one ran before the change of the input tables (`tables`), or they chose other families (`families`). */
+  inputs: 'same' | 'tables' | 'families'
+  /** ENG-1567: the same engines calculated two runs compared (or an older backend serves no row), other versions did, or one run recorded none. */
+  engines: 'same' | 'differ' | 'not-recorded'
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', holdoutStep: 'absent', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -208,23 +212,22 @@ const CHOICES = {
   plan: ['pro', 'free', 'internal'],
   account: ['full', 'many', 'board', 'empty'],
   credits: ['plenty', 'low', 'none'],
-  run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
+  run: ['ok', 'fail', 'fail-kept', 'fail-time', 'fail-room', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
-  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
-  settings: ['on', 'off', 'absent'],
+  composer: ['ok', 'long-list', 'quote-fail', 'quote-refused', 'refuse-quota', 'refuse-storage', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
+  settings: ['on', 'absent'],
   search: ['off', 'on'],
-  // Panels unit.
-  panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
-  detail: ['v1', 'v2', 'audit', 'no-lag'],
+  detail: ['v1', 'v2', 'audit', 'no-lag', 'no-series'],
   set: ['plain', 'kept', 'partial', 'honest'],
   review: ['some', 'closed'],
   checks: ['served', 'trials', 'family', 'absent'],
   summary: ['served', 'absent', 'malformed', 'expired', 'not-built', 'no-guards'],
   guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
-  holdout: ['none', 'kept', 'seen', 'other'],
+  holdout: ['none', 'kept', 'seen', 'other', 'missing', 'unpaid'],
+  holdoutStep: HOLDOUT_STEPS,
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
   universes: ['served', 'thin-history', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
@@ -239,9 +242,12 @@ const CHOICES = {
   models: ['served', 'locked'],
   lineup: ['standard', 'board', 'many'],
   daily: ['drawn', 'off'],
-  remove: ['ok', 'busy', 'proposed', 'fail', 'signed-out'],
+  remove: REMOVE_FIXTURES,
   warnings: ['as-run', 'none', 'survivorship', 'several'],
   periods: ['absent', 'all', 'left-out', 'missing'],
+  days: ['absent', 'new', 'old', 'old-short', 'unrecorded', 'mixed'],
+  inputs: ['same', 'tables', 'families'],
+  engines: ['same', 'differ', 'not-recorded'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -265,6 +271,7 @@ const RUN_SECONDS = 8
 const FAIL_AT = 50
 /** In the training's own stage. */
 const FAIL_IN_TRAINING_AT = 30
+const fails = (run: FixtureState['run']): run is FailedRunFixture => run.startsWith('fail')
 export const WATCHLIST_SAMPLE = ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY']
 const STAGES: readonly (readonly [string, string, string])[] = [
   ['Preparing your assets and data', 'feature-store', 'Snapshot snap-2026-10-14 attached'],
@@ -283,24 +290,37 @@ type RunRecord = {
   finalized: boolean
   cancelled: boolean
   thesisId: string | null
-  testId: string | null
+  /** Its own from the start, whatever becomes of it. */
+  testId: string
   isSet: boolean
   key: string
   /** thesis unit: reads of this run so far, for the `stalls` preview. */
   reads: number
 }
 
+type WorldRemoval = {
+  id: string
+  kind: LabKind
+  targetId: string
+  thesisId: string | null
+  title: string | null
+  number: number | null
+  askedAt: string
+  state: 'waiting' | 'undone'
+  putBack: () => void
+}
+
+/** What a delete would take out of the world. `hide` does it, and returns how to put it back. */
+type ToDelete = Pick<WorldRemoval, 'thesisId' | 'title' | 'number'> & { tests: readonly string[]; active: boolean; hide: () => () => void }
+
 type World = {
   specs: ThesisSpec[]
   /** Thesis id to when the admin shared it. */
   shared: Map<string, string>
-  notes: Map<string, Note[]>
-  watch: Map<string, WatchSettings>
   tests: Map<string, TestSummary[]>
   results: Map<string, TestResults>
   runs: Map<string, RunRecord>
   idempotency: Map<string, { body: string; runId: string }>
-  panels: PanelSummary[]
   read: Set<string>
   /** The viewer's proposals by model id: when proposed, and when withdrawn (append-only). */
   proposals: Map<string, { at: string; withdrawnAt: string | null }>
@@ -308,6 +328,12 @@ type World = {
   keeps: Map<string, KeepRecord[]>
   /** Thesis id (the family here) to the one opening of its hold-out (B3.1). */
   holdOuts: Map<string, HoldOutOpening>
+  /** ENG-504: the last hold-out job of a run, by test id and scenario. */
+  holdOutJobs: Map<string, FixtureHoldOutJob>
+  /** The runs whose hold-out was refused because its price had changed: they show the new one. */
+  holdOutPriceMoved: Set<string>
+  /** What was deleted, oldest first, with how to put it back. */
+  removals: WorldRemoval[]
   /** Theses deleted with all their runs: gone from every read (a deleted run leaves its thesis's tests). */
   removedTheses: Set<string>
   /** Tests deleted on their own or with their thesis: their models are gone too. */
@@ -364,10 +390,14 @@ function createWorld(): World {
     single('b-growth-2', boardSpec('b-growth'), 653, 1.1, { ...defaultValues(), model: ['gbm'] }),
   ]
   // The Models board's two jobs (`lineup=board`, models unit): each kept from its own single run.
-  const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6))
-  // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
+  // The settings of "Gain before loss" are its sentence's, so its page names the gain and the loss it was asked for.
+  const barrierValues = ({ sentence: { gains, losses, horizons } }: ThesisSpec): ParamValues => ({ ...defaultValues(), label: ['barrier'], gain: gains, loss: losses, horizon: horizons })
+  const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6, spec.sentence.does === 'barrier' ? barrierValues(spec) : undefined))
+  // A set of three, for one variant without hold-out numbers beside two with them (ENG-1695). Read by its id only: no thesis lists it.
+  const three = quietSet('set-three', { ...defaultValues(), conf: [50, 55, 60] }, 733)
+  // A signal test (kind K1) and the thesis it started are read by their ids only: no list has them.
   const signal = signalResults()
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...[...singles, ...boardSingles, ...modelsBoardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], [three.id, three], ...[...singles, ...boardSingles, ...modelsBoardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
@@ -383,6 +413,7 @@ function createWorld(): World {
       { id: resultsId(UNVERIFIABLE), kind: 'set', at: isoDaysAgo(14), variants: 5, cost: 4.1, status: 'completed' },
       { id: old.id, kind: 'set', at: isoDaysAgo(120), variants: 3, cost: null, status: 'expired' },
     ]],
+    [specId('signal'), [signalSummary()]],
     [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: singles[2].receipt?.total ?? null, status: 'completed' }]],
     [specId('b-quality'), [
       { id: testId('b-quality-1'), kind: 'single', at: isoDaysAgo(3), variants: 1, cost: boardSingles[0].receipt?.total ?? null, status: 'completed' },
@@ -398,17 +429,17 @@ function createWorld(): World {
   return {
     specs,
     shared: new Map(),
-    notes: new Map(),
-    watch: new Map(),
     tests,
     results,
     runs: new Map(),
     idempotency: new Map(),
-    panels: initialPanels(),
     read: new Set(),
     proposals: new Map(),
     keeps: new Map(),
     holdOuts: new Map(),
+    holdOutJobs: new Map(),
+    holdOutPriceMoved: new Set(),
+    removals: [],
     removedTheses: new Set(),
     removedTests: new Set(),
     credits: 78,
@@ -470,7 +501,7 @@ const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | nu
 }
 
 /** FO-5: a thesis as the platform serves it since BE-2, with the job its sentence derives. */
-const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: JOB_OF_DOES[spec.sentence.does] ?? null })
+const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: jobOf(spec) })
 
 /** A thesis line as finance-backend sends it: snake_case keys (also in `unavailable`), numbers untouched. */
 const onTheWire = (summary: ThesisSummary): unknown => {
@@ -489,6 +520,8 @@ const onTheWire = (summary: ThesisSummary): unknown => {
 
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
+/** finance-backend `job_of`: a signal test's sentence says its kind in place of a verb. */
+const jobOf = ({ sentence }: ThesisSpec): string | null => ('kind' in sentence ? 'signal' : JOB_OF_DOES[sentence.does] ?? null)
 
 /** The heavy account's theses: the sentence kinds their families cycle through, and their stocks (synthetic lists of real tickers). */
 const HEAVY_WHO = ['momentum', 'lowvol', 'value', 'quality', 'growth', 'liquid'] as const
@@ -549,10 +582,14 @@ export class FixtureSource implements ModelLabSource {
 
   private spec(id: string): ThesisSpec {
     if (this.world.removedTheses.has(id)) throw new ModelLabError('not-found')
-    // The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens.
-    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === id)
+    const spec = this.specOf(id)
     if (!spec) throw new ModelLabError('not-found')
     return spec
+  }
+
+  /** The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens, with its job. */
+  private specOf(id: string): ThesisSpec | undefined {
+    return this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS, SIGNAL_THESIS_SPEC].find((s) => specId(s.key) === id)
   }
 
   private remaining(): number {
@@ -577,12 +614,9 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
     if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
     const body = fixtureCapabilities(this.state.capabilities, this.state.plan)
-    // One switch serves both (backend `compiler.MODEL_SETTINGS_ENABLED`): the route's `enabled` and the catalogue entry's.
-    const catalogue = body.settings_catalogue
-    if (this.state.settings === 'off' && catalogue && typeof catalogue === 'object' && !Array.isArray(catalogue)) body.settings_catalogue = { ...catalogue, enabled: false }
     if (this.state.search === 'on') withSearchOn(body)
-    // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them
-    // (the served export carries them since the flag went on); off, the backend's null and no sources.
+    // BE-40: the catalogue and its sources, as the backend builds them (the served export carries
+    // them); off, an older backend's null and no sources.
     if (this.state.capabilities === 'v1') (this.state.catalogue === 'on' ? withBe40Catalogue : withoutCatalogue)(body)
     // The research dataset a new run would use (additive top-level `dataset`): the same one the
     // resolver names, so the home's price stamp and the composer's agree. `pre-dataset` is a
@@ -669,7 +703,7 @@ export class FixtureSource implements ModelLabSource {
           thesis_id: thesisId,
           thesis_title: spec.statement,
           statement: spec.statement,
-          job: JOB_OF_DOES[spec.sentence.does] ?? null,
+          job: jobOf(spec),
           // finance-backend `universe_of`: one asset is `one`, more is `list`, none has no kind.
           universe: { kind: spec.assets.length === 0 ? null : spec.assets.length === 1 ? 'one' : 'list', count: spec.assets.length },
           at: test.at,
@@ -784,7 +818,7 @@ export class FixtureSource implements ModelLabSource {
     const horizon = typeof only.values.horizon === 'number' ? only.values.horizon : null
     const estimate = (only.intervals ?? (results ? intervalsOf(results, only, horizon) : null))?.excessPoints
     const range = estimate?.interval90 ?? null
-    // Below Pro the plan's reason, as `plan_gate.reason('intervals')` with `PLAN_REASONS_ENABLED` on.
+    // Below Pro the plan's reason, as the backend's `plan_gate.reason('intervals')`.
     const rangeWhy = excess === null ? 'not_recorded' : this.state.plan === 'free' ? 'pro_plan_required' : range ? null : estimate?.intervalUnavailable ?? 'too_few_trading_days'
     const lineFields = {
       excessPoints: excess,
@@ -819,17 +853,14 @@ export class FixtureSource implements ModelLabSource {
     const spec = this.spec(id)
     const summary = withJob(summaryOf(spec, this.sharedAt(id)), spec)
     const job = summary.job ?? null
-    const notes = this.world.notes.get(id) ?? [{ id: fixtureId(`note:${id}:seed`), at: isoDaysAgo(21), text: 'Started this after reading the Q2 reports. I will add more stocks only if the recent-months check holds.', checksHolding: summary.checksHolding }]
     const versions: Version[] = [
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
       { id: fixtureId(`version:${id}:2`), label: 'v2', at: isoDaysAgo(9), summary: `Horizon changed from 5 days to ${spec.sentence.horizons[0]} days. Two stocks added.`, current: true },
     ]
     const detail = thesisDetailVariant(this.state.thesis, {
       summary,
-      notes,
       versions,
       tests: (this.world.tests.get(id) ?? []).map((t) => ({ ...t, job })),
-      lineage: this.isAdmin() ? lineageOf(spec) : null,
       standing: (this.world.keeps.get(id) ?? []).at(-1) ?? null,
     })
     // ENG-367: `context` in the platform's snake_case, through the reader `BackendSource` uses.
@@ -866,9 +897,9 @@ export class FixtureSource implements ModelLabSource {
   async getEvidence(id: string): Promise<ThesisEvidence> {
     const spec = this.spec(id)
     if (this.state.thesis === 'failing') throw new ModelLabError('upstream')
-    // The latest settled test, as the platform reads it; a running one has no evidence yet.
+    // The latest settled test, as the platform reads it; a running one has no evidence yet, and a signal test never has.
     const tests = (await this.getThesis(id)).tests
-    const latest = tests.find((t) => t.status === 'completed' || t.status === 'expired')
+    const latest = tests.find((t) => !isSignalTest(t) && (t.status === 'completed' || t.status === 'expired'))
     const evidence = evidenceOf(spec, latest, latest ? this.world.results.get(latest.id) : undefined, { stale: this.state.data === 'stale' ? 2 : null, partial: this.state.data === 'partial' })
     return thesisEvidenceVariant(this.state.thesis, evidence)
   }
@@ -878,23 +909,33 @@ export class FixtureSource implements ModelLabSource {
    * through the real reader (`parseRunSettings`), as `GET /tests/{id}/draft` serves them.
    */
   async runSettings(id: string): Promise<RunSettingsOutcome> {
-    const results = await this.ungatedResults(id)
-    if (this.state.composer === 'again-refused' || id === signalTestId()) return runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })!
+    // A run of this session keeps its draft in every state; the made-up ones say theirs in their results.
     const record = [...this.world.runs.values()].find((r) => r.testId === id)
+    const results = record ? null : await this.ungatedResults(id)
+    if (this.state.composer === 'again-refused') return runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })!
+    if (id === signalTestId()) return parseRunSettings(servedSignalDraft())
+    const thesisId = record ? record.thesisId : results!.thesisId
+    // A thesis starts with its first finished run here (`finalize`); the platform writes it with the run.
+    if (thesisId === null) throw new ModelLabError('not-found')
     let draft: Draft
     if (record) {
       draft = record.draft
     } else {
-      const { sentence, assets } = (await this.getThesis(results.thesisId)).summary
-      const values = { ...defaultValues(), horizon: [...sentence.horizons], label: [sentence.does], gain: [...sentence.gains], loss: [...sentence.losses], regime: [sentence.condition], bench: [sentence.benchmark] }
-      draft = { sentence, assets, rigor: 'standard', values, families: ['Momentum', 'Volatility', 'Liquidity'], diagnostics: { scout: false, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false }
+      const summary = (await this.getThesis(thesisId)).summary
+      // Every value the run's variants took, as its report shows them; the sentence's own fields say the rest.
+      const tried = (param: string) => [...new Set(results!.variants.flatMap((v) => v.values[param] ?? []))]
+      const horizons = tried('horizon').length > 1 ? tried('horizon').map(Number) : [...summary.sentence.horizons]
+      const sentence = { ...summary.sentence, horizons }
+      const own = Object.fromEntries(PARAM_IDS.map((param) => [param, tried(param)] as const).filter(([, values]) => values.length > 0))
+      const values = { ...defaultValues(), ...own, horizon: horizons, label: [sentence.does], gain: [...sentence.gains], loss: [...sentence.losses], regime: [sentence.condition], bench: [sentence.benchmark] }
+      draft = { sentence, assets: summary.assets, rigor: 'standard', values, families: ['Momentum', 'Volatility', 'Liquidity'], diagnostics: { scout: false, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false }
     }
     // A run that carried its own model settings (B4.8): Test again must send them back unchanged.
     if (this.state.composer === 'again-hyper') draft = { ...draft, hyper: { catalogue: SETTINGS_V1.version, preset: 'prudent', values: { 'gbm.max_depth': [4] } } }
-    const body = platformBody({ ...draft, thesisId: results.thesisId, reuseTestId: null })
+    const body = platformBody({ ...draft, thesisId, reuseTestId: null })
     if (this.state.composer === 'again-search') body.search = { catalogue: SETTINGS_V1.version, budget: 40, space: { 'gbm.max_depth': { min: 4, max: 6, options: null } } }
     const job = draft.sentence.does === 'outperform' ? 'beat' : draft.sentence.does === 'rise' ? 'rise' : draft.sentence.does === 'barrier' ? 'barrier' : null
-    return parseRunSettings({ test_id: id, thesis_id: results.thesisId, job, draft: body })
+    return parseRunSettings({ test_id: id, thesis_id: thesisId, job, draft: body })
   }
 
   /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
@@ -907,24 +948,33 @@ export class FixtureSource implements ModelLabSource {
   private async ungatedResults(id: string): Promise<TestResults> {
     // The platform answers 500 for a test whose stored results fail verification.
     if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
-    const found = this.world.results.get(id)
-    if (!found) throw new ModelLabError('not-found')
+    const stored = this.world.results.get(id)
+    const found = stored && this.state.detail === 'no-series' ? withoutDailySeries(stored) : stored
+    // The platform answers 409 for a run that is there without results.
+    if (!found) throw new ModelLabError([...this.world.runs.values()].some((r) => r.testId === id) ? 'conflict' : 'not-found')
     // A signal test carries its own envelope: no guard or interval is built for the kind yet.
     if (id === signalTestId()) return found
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
-    const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
+    const spec = this.specOf(found.thesisId)
     // A bundle v2 exports when each signal was traded (finance-backend #159): the guard is evaluated.
     const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1', familyExtra: this.state.checks === 'family' ? FAMILY_EXTRA_TRIALS : 0 })
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
     const set = withPeriodCounts(this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial'), this.state.periods)
-    const runResults = withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? JOB_OF_DOES[spec.sentence.does] ?? null : null), this.state.guards)
+    const runResults = withPeriodDays(withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? jobOf(spec) : null), this.state.guards), this.state.days)
     return this.state.search === 'on' ? withSearchTrials(runResults) : runResults
   }
 
   /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
   private withHoldOut(results: TestResults): TestResults {
-    if (this.state.holdout === 'none' || results.status !== 'completed') return results
+    if (this.state.holdout === 'none') return results
+    const step = this.state.holdoutStep
+    if (step === 'gone' && results.status === 'completed') return this.withHoldOut(expired(results, false))
+    if (results.status === 'expired' && step !== 'absent') {
+      const job = this.holdOutJob(results, EXPIRED_VARIANT)
+      return { ...results, holdOut: expiredHoldOut(results.id, job && servedJob(job, this.now()), fixtureId('user:viewer'), allows(this.state.plan, 'hold_out_results') ? EXPIRED_NUMBERS : null) }
+    }
+    if (results.status !== 'completed') return results
     const dates = results.dates ?? results.variants[0]?.dates ?? []
     if (dates.length < 10) return results
     // The fixture's runs cover about a year and end today: their last fifth stands for the
@@ -932,18 +982,91 @@ export class FixtureSource implements ModelLabSource {
     const to = dates[dates.length - 1].slice(0, 10)
     const from = dates[Math.floor(dates.length * 0.8)].slice(0, 10)
     const keptId = results.variants[results.variants.length > 1 ? Math.floor(results.variants.length / 2) : 0].id
-    const kept = this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' }
+    const kept = (step === 'absent' ? null : this.keptFrom(results)) ?? (this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' })
+    const job = step === 'absent' ? null : this.holdOutJob(results, keptId)
+    const served = job && servedJob(job, this.now())
+    if (served?.status === 'completed' && !this.world.holdOuts.has(results.thesisId)) {
+      this.world.holdOuts.set(results.thesisId, this.openingOf(results, served.variantId, from, to, this.state.holdout === 'seen', endedAt(job!)))
+      this.world.credits = round1(this.world.credits - served.cost)
+    }
+    if ((step.startsWith('overtaken') || step === 'elsewhere') && !this.world.holdOuts.has(results.thesisId)) {
+      this.world.holdOuts.set(results.thesisId, { ...this.openingOf(results, keptId, from, to, false, this.now() - 600_000), testId: OTHER_RUN })
+    }
     const opening = this.world.holdOuts.get(results.thesisId) ?? null
     const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
-    const base = { applied: true, months: null, from, to, seenBefore }
+    const missing = this.state.holdout === 'missing' || this.state.holdout === 'unpaid' ? { notScored: withoutHoldOutNumbers(results.variants.map((v) => v.id)) } : step === 'absent' ? {} : { notScored: [] }
+    const base = { applied: true, months: null, from, to, seenBefore, ...missing, ...(step === 'absent' ? {} : { job: served, ...this.askNow(step, results.id, kept?.variantId ?? null, opening, served) }) }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
-      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods) : null }
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? this.withEngines(sealedDays(sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods), runDays(this.state.days, results.variants.length))) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
-    return { ...results, kept, holdOut }
+    return { ...results, kept, holdOut, receipt: this.state.holdout === 'missing' && results.receipt ? withPaidHoldOut(results.receipt) : results.receipt }
   }
 
-  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+  /** The run's last hold-out job: the one asked for in this world, or the scenario's. */
+  private holdOutJob(results: TestResults, variantId: string): FixtureHoldOutJob | null {
+    const key = `${results.id}:${this.state.holdoutStep}`
+    const found = this.world.holdOutJobs.get(key) ?? scenarioJob(this.state.holdoutStep, results.id, variantId, this.now())
+    if (found) this.world.holdOutJobs.set(key, found)
+    return found
+  }
+
+  /** `ask` or `ask_unavailable`, in the order finance-backend decides them. */
+  private askNow(step: HoldOutStepFixture, testId: string, kept: string | null, opening: HoldOutOpening | null, job: HoldOutJob | null): Pick<HoldOut, 'ask' | 'askUnavailable'> {
+    const no = (askUnavailable: string | null) => ({ ask: null, askUnavailable })
+    if (job?.status === 'queued' || job?.status === 'running') return no('holdout_running')
+    if (!allows(this.state.plan, 'hold_out_open')) return no('internal_plan_required')
+    if (opening) return no(opening.testId === testId && opening.variantId === kept ? null : 'holdout_already_opened')
+    return kept === null ? no('variant_not_kept') : { ask: servedAsk(step, kept, this.world.holdOutPriceMoved.has(testId)), askUnavailable: null }
+  }
+
+  /** Whether another program measured the hold-out (`engines=`): never recorded for numbers stored by an older run. */
+  private withEngines(numbers: HoldOutResults | null): HoldOutResults | null {
+    if (!numbers || this.state.holdoutStep === 'absent') return numbers
+    if (this.state.engines === 'not-recorded' || this.state.holdoutStep === 'stored') return { ...numbers, enginesChanged: null, unavailable: { ...numbers.unavailable, enginesChanged: 'not_recorded' } }
+    return { ...numbers, enginesChanged: this.state.engines === 'differ' }
+  }
+
+  private openingOf(results: TestResults, variantId: string, from: string, to: string, seenBefore: boolean, at: number): HoldOutOpening {
+    return {
+      testId: results.id, variantId, keepIndex: 1, openedBy: fixtureId('user:viewer'), openedAt: new Date(at).toISOString(),
+      from, to, configurationsSeen: results.envelope?.ledger.family?.completed ?? results.variants.length, seenBefore,
+    }
+  }
+
+  async holdOut(testId: string): Promise<HoldOut> {
+    // Not served by the platform of today, and `stalls` answers the page, then nothing.
+    if (this.state.holdoutStep === 'absent') throw new ModelLabError('not-found')
+    if (this.state.run === 'stalls') throw new ModelLabError('upstream')
+    return (await this.getTestResults(testId)).holdOut
+  }
+
+  async cancelHoldOut(jobId: string): Promise<HoldOutCancel> {
+    const found = [...this.world.holdOutJobs].find(([, job]) => job.id === jobId)
+    if (!found) throw new ModelLabError('not-found')
+    const [key, job] = found
+    const open = ['queued', 'running'].includes(servedJob(job, this.now()).status)
+    if (open && job.cancelledAt === null) this.world.holdOutJobs.set(key, { ...job, cancelledAt: this.now() })
+    const { status, cancelRequested } = servedJob(this.world.holdOutJobs.get(key)!, this.now())
+    return { status, cancelRequested }
+  }
+
+  /** A job of its own, once nothing refuses it: at the price the page showed, and only with that much left. */
+  private askHoldOut(results: TestResults, variantId: string, cost: number | undefined): HoldOutOutcome {
+    const { ask, job } = results.holdOut
+    if (job?.status === 'queued' || job?.status === 'running') {
+      return job.variantId === variantId ? { outcome: 'asked', created: false, holdOut: results.holdOut } : { outcome: 'refused', reason: 'holdout_running', opened: null }
+    }
+    if (this.state.holdoutStep === 'price') this.world.holdOutPriceMoved.add(results.id)
+    const price = this.state.holdoutStep === 'price' ? servedAsk('price', variantId, true).cost! : ask!.cost!
+    if (cost !== price) return { outcome: 'refused', reason: 'price_not_confirmed', opened: null, cost: price }
+    if (price > this.remaining()) throw new ModelLabError('quota', null, 'quota_exhausted')
+    const failure = this.state.run === 'fail-room' ? withoutHoldOutNumbers([variantId, '']) : fails(this.state.run) ? withoutHoldOutNumbers([variantId]) : null
+    this.world.holdOutJobs.set(`${results.id}:${this.state.holdoutStep}`, newJob(results.id, variantId, price, this.now(), { failure: failure?.[0] ?? null, neverStarts: this.state.run === 'queued' }))
+    return { outcome: 'asked', created: true, holdOut: results.holdOut }
+  }
+
+  async openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome> {
     const results = await this.getTestResults(testId)
     if (results.status === 'expired') return { outcome: 'refused', reason: 'results_expired', opened: null }
     if (!results.variants.some((v) => v.id === variantId)) throw new ModelLabError('not-found')
@@ -954,13 +1077,14 @@ export class FixtureSource implements ModelLabSource {
     const standing = this.world.holdOuts.get(results.thesisId)
     if (standing && (standing.testId !== testId || standing.variantId !== variantId)) return { outcome: 'refused', reason: 'holdout_already_opened', opened: standing }
     if (!standing && results.kept?.variantId !== variantId) return { outcome: 'refused', reason: 'variant_not_kept', opened: null }
-    if (!standing) {
-      const configurationsSeen = results.envelope?.ledger.family?.completed ?? results.variants.length
-      this.world.holdOuts.set(results.thesisId, {
-        testId, variantId, keepIndex: 1, openedBy: fixtureId('user:viewer'), openedAt: new Date(this.now()).toISOString(),
-        from: h.from, to: h.to, configurationsSeen, seenBefore: h.seenBefore === true,
-      })
+    if (!standing && this.state.holdoutStep !== 'absent' && this.state.holdoutStep !== 'stored') {
+      const asked = this.askHoldOut(results, variantId, cost)
+      return asked.outcome === 'asked' ? { ...asked, holdOut: (await this.getTestResults(testId)).holdOut } : asked
     }
+    // Refused before anything is revealed: the hold-out stays unopened (ENG-1695).
+    const notScored = h.notScored?.find((n) => n.variantId === variantId)
+    if (notScored) return { outcome: 'refused', reason: 'holdout_results_missing', opened: null, notScored }
+    if (!standing) this.world.holdOuts.set(results.thesisId, this.openingOf(results, variantId, h.from, h.to, h.seenBefore === true, this.now()))
     return { outcome: 'opened', created: !standing, holdOut: (await this.getTestResults(testId)).holdOut }
   }
 
@@ -970,63 +1094,152 @@ export class FixtureSource implements ModelLabSource {
     return keeps[keeps.length - 1] ?? null
   }
 
-  /**
-   * Delete a run or a thesis in this world: the run leaves its thesis's tests, its results, its
-   * keep, its model, its hold-out opening and proposal; a thesis leaves every list with all its
-   * runs. A run still queued or running, or whose model is proposed, refuses, as the platform will.
-   */
-  async remove(target: RemovalTarget): Promise<RemovalOutcome> {
-    if (this.state.remove === 'fail') throw new ModelLabError('upstream')
-    if (this.state.remove === 'signed-out') throw new ModelLabError('unauthenticated')
-    const proposed = (testIds: readonly string[]) =>
-      [...this.world.proposals.entries()].some(([modelId, p]) => p.withdrawnAt === null && testIds.some((t) => modelId.startsWith(`${t}-`)))
-    if (target.kind === 'run') {
-      const owner = [...this.world.tests.entries()].find(([thesisId, tests]) => !this.world.removedTheses.has(thesisId) && tests.some((t) => t.id === target.id))
-      if (!owner) {
-        // A run read by its job id (its progress page): refused while queued or running; ended, deleted with its test.
-        const record = this.world.runs.get(target.id)
-        if (!record) throw new ModelLabError('not-found')
-        const run = await this.getRun(target.id)
-        if (this.state.remove === 'busy' || run.state === 'queued' || run.state === 'running') return { outcome: 'refused', reason: 'run_active' }
-        if (record.testId && (this.state.remove === 'proposed' || proposed([record.testId]))) return { outcome: 'refused', reason: 'run_model_proposed' }
-        this.world.runs.delete(target.id)
-        if (record.testId) this.dropTests(record.thesisId, [record.testId])
-        return { outcome: 'removed' }
-      }
-      const [thesisId, tests] = owner
-      if (this.state.remove === 'busy' || tests.find((t) => t.id === target.id)?.status === 'running') return { outcome: 'refused', reason: 'run_active' }
-      if (this.state.remove === 'proposed' || proposed([target.id])) return { outcome: 'refused', reason: 'run_model_proposed' }
-      this.dropTests(thesisId, [target.id])
-      return { outcome: 'removed' }
-    }
-    this.spec(target.id)
-    const active = (this.world.tests.get(target.id) ?? []).some((t) => t.status === 'running') || [...this.world.runs.values()].some((r) => r.thesisId === target.id && !r.finalized && !r.cancelled)
-    if (this.state.remove === 'busy' || active) return { outcome: 'refused', reason: 'thesis_run_active' }
-    const tests = (this.world.tests.get(target.id) ?? []).map((t) => t.id)
-    if (this.state.remove === 'proposed' || proposed(tests)) return { outcome: 'refused', reason: 'thesis_model_proposed' }
-    this.dropTests(target.id, tests)
-    this.world.tests.delete(target.id)
-    this.world.keeps.delete(target.id)
-    for (const [id, r] of this.world.runs) if (r.thesisId === target.id) this.world.runs.delete(id)
-    this.world.removedTheses.add(target.id)
-    return { outcome: 'removed' }
+  /* ---------- Deleting, and bringing back ---------- */
+
+  /** `GET /v1/removals` of this world, in the platform's shape. */
+  async removals(): Promise<LabRemovals> {
+    if (this.state.remove === 'unread') throw new ModelLabError('upstream')
+    if (this.state.remove === 'slow') await new Promise((late) => setTimeout(late, 3_000))
+    const read = labRemovals({
+      // A thing leaves the list when its erase begins.
+      removals: this.world.removals.filter((r) => r.state === 'waiting' && this.state.remove !== 'erasing').map((r) => this.removalRow(r)).reverse(),
+      kinds: this.state.remove === 'off' ? ['account'] : ['account', 'thesis', 'run', 'definition'],
+    })
+    if (!read) throw new ModelLabError('upstream')
+    return read
   }
 
-  /** Every trace of these tests: results, keeps, hold-out openings, proposals; their models then read as gone. */
-  private dropTests(thesisId: string | null, ids: readonly string[]): void {
+  private standing(kind: LabKind, id: string | null): WorldRemoval | undefined {
+    return this.world.removals.find((r) => r.kind === kind && r.targetId === id && r.state === 'waiting')
+  }
+
+  private parentOf(removal: WorldRemoval): WorldRemoval | undefined {
+    return this.standing('thesis', removal.thesisId)
+  }
+
+  private removalRow(r: WorldRemoval) {
+    return {
+      id: r.id, kind: r.kind, target_id: r.targetId, title: r.title, number: r.number, asked_at: r.askedAt,
+      erase_after: new Date(Date.parse(r.askedAt) + 30 * 86_400_000).toISOString(), state: r.state,
+      parent_deleted: r.kind === 'run' && this.parentOf(r) !== undefined,
+    }
+  }
+
+  /**
+   * What the platform answers to `POST /v1/removals` and `/v1/removals/{id}/undo` for this world, in
+   * its own words; null for a request that is not the Lab's.
+   */
+  async answerRemoval(path: readonly string[], body: unknown): Promise<Response | null> {
+    const refuse = (status: number, reason: string) => Response.json({ detail: { reason } }, { status })
+    if (path.length === 2) {
+      const removal = this.world.removals.find((r) => r.id === path[0])
+      if (!removal) return null
+      if (this.state.remove === 'fail') return new Response(null, { status: 503 })
+      if (this.state.remove === 'erasing') return refuse(409, 'erasing')
+      // Taken back and deleted again since: that one is another request.
+      if (removal.state === 'undone' && this.standing(removal.kind, removal.targetId)) return new Response(null, { status: 404 })
+      if (removal.state !== 'undone') {
+        if (removal.kind === 'run' && this.parentOf(removal)) return refuse(409, 'parent_deleted')
+        removal.putBack()
+        removal.state = 'undone'
+      }
+      return Response.json(this.removalRow(removal))
+    }
+    const { kind, id } = (body ?? {}) as { kind?: unknown; id?: unknown }
+    if (path.length !== 0 || !isLabKind(kind) || typeof id !== 'string') return null
+    if (this.state.remove === 'fail' || this.state.remove === 'off') return new Response(null, { status: 503 })
+    if (this.state.remove === 'signed-out') return new Response(null, { status: 401 })
+    if (this.state.remove === 'read-only') return refuse(403, 'read_only_role')
+    const standing = this.standing(kind, id)
+    if (standing) return Response.json(this.removalRow(standing))
+    const found = kind === 'thesis' ? this.thesisToDelete(id) : kind === 'run' ? await this.runToDelete(id) : null
+    if (!found) return new Response(null, { status: 404 })
+    if (this.state.remove === 'busy' || found.active) return refuse(409, kind === 'run' ? 'run_active' : 'thesis_run_active')
+    const proposed = [...this.world.proposals].some(([modelId, p]) => p.withdrawnAt === null && found.tests.includes(modelId.slice(0, modelId.lastIndexOf('-'))))
+    if (this.state.remove === 'proposed' || proposed) return refuse(409, kind === 'run' ? 'run_model_proposed' : 'thesis_model_proposed')
+    if (this.state.remove === 'often') return new Response(null, { status: 429, headers: { 'Retry-After': '86400' } })
+    const removal: WorldRemoval = {
+      id: fixtureId(`removal:${this.world.removals.length}`), kind, targetId: id, thesisId: found.thesisId, title: found.title, number: found.number,
+      askedAt: new Date(this.now()).toISOString(), state: 'waiting', putBack: found.hide(),
+    }
+    this.world.removals.push(removal)
+    return Response.json(this.removalRow(removal), { status: 201 })
+  }
+
+  private thesisToDelete(id: string): ToDelete | null {
+    const spec = this.accountSpecs().find((s) => specId(s.key) === id)
+    if (!spec) return null
+    const tests = this.world.tests.get(id) ?? []
+    const records = [...this.world.runs.values()].filter((r) => r.thesisId === id)
+    return {
+      thesisId: id, title: spec.statement, number: null, tests: tests.map((t) => t.id),
+      active: tests.some((t) => t.status === 'running') || records.some((r) => !r.finalized && !r.cancelled),
+      hide: () => {
+        const putBack = this.hideTests(id, [...tests.map((t) => t.id), ...records.map((r) => r.testId)])
+        this.world.removedTheses.add(id)
+        return () => {
+          this.world.removedTheses.delete(id)
+          putBack()
+        }
+      },
+    }
+  }
+
+  /** By its test id, whatever its state: a failed or cancelled run is in no list of tests. */
+  private async runToDelete(id: string): Promise<ToDelete | null> {
+    const record = [...this.world.runs.values()].find((r) => r.testId === id)
+    const run = record && await this.getRun(record.id)
+    const thesisId = record?.thesisId ?? [...this.world.tests].find(([, tests]) => tests.some((t) => t.id === id))?.[0] ?? null
+    if ((!record && !thesisId) || (thesisId && this.world.removedTheses.has(thesisId))) return null
+    const tests = (thesisId && this.world.tests.get(thesisId)) || []
+    const at = tests.findIndex((t) => t.id === id)
+    const spec = [...this.world.specs, ...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === thesisId)
+    // Its number counts the deleted runs before it too.
+    const taken = this.world.removals.flatMap((r) => (r.kind === 'run' && r.thesisId === thesisId && r.state === 'waiting' && r.number !== null ? [r.number] : [])).sort((a, b) => a - b)
+    return {
+      thesisId, title: spec?.statement ?? run?.statement ?? null, tests: [id],
+      number: taken.reduce((number, deleted) => (deleted <= number ? number + 1 : number), at < 0 ? tests.length + 1 : tests.length - at),
+      active: run?.state === 'queued' || run?.state === 'running' || tests[at]?.status === 'running',
+      hide: () => this.hideTests(thesisId, [id]),
+    }
+  }
+
+  /**
+   * Takes these runs out of every read: results, keeps, proposals, progress; their models then read
+   * as gone. An opened hold-out stays opened, without saying by which run. Returns how to put them back.
+   */
+  private hideTests(thesisId: string | null, ids: readonly string[]): () => void {
+    const { world } = this
     const gone = new Set(ids)
-    for (const id of ids) {
-      this.world.removedTests.add(id)
-      this.world.results.delete(id)
+    const pull = <V,>(map: Map<string, V>, isGone: (key: string, value: V) => boolean) => {
+      const out = [...map].filter(([key, value]) => isGone(key, value))
+      for (const [key] of out) map.delete(key)
+      return () => { for (const [key, value] of out) map.set(key, value) }
     }
-    if (thesisId) {
-      const tests = this.world.tests.get(thesisId)
-      if (tests) this.world.tests.set(thesisId, tests.filter((t) => !gone.has(t.id)))
-      const keeps = this.world.keeps.get(thesisId)
-      if (keeps) this.world.keeps.set(thesisId, keeps.filter((k) => !gone.has(k.testId)))
+    const pullFrom = <V,>(map: Map<string, V[]>, idOf: (each: V) => string, dateOf: (each: V) => string, newestFirst: boolean) => {
+      const all = (thesisId && map.get(thesisId)) || []
+      const out = all.filter((each) => gone.has(idOf(each)))
+      if (!thesisId || out.length === 0) return () => {}
+      map.set(thesisId, all.filter((each) => !gone.has(idOf(each))))
+      return () => { map.set(thesisId, [...(map.get(thesisId) ?? []), ...out].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) * (newestFirst ? -1 : 1))) }
     }
-    for (const [key, opening] of this.world.holdOuts) if (gone.has(opening.testId)) this.world.holdOuts.delete(key)
-    for (const modelId of [...this.world.proposals.keys()]) if (gone.has(modelId.slice(0, modelId.lastIndexOf('-')))) this.world.proposals.delete(modelId)
+    const putBack = [
+      pull(world.results, (id) => gone.has(id)),
+      pull(world.runs, (_, record) => gone.has(record.testId)),
+      pull(world.proposals, (modelId) => gone.has(modelId.slice(0, modelId.lastIndexOf('-')))),
+      pullFrom(world.tests, (t) => t.id, (t) => t.at, true),
+      pullFrom(world.keeps, (k) => k.testId, (k) => k.keptAt, false),
+    ]
+    for (const [family, opening] of world.holdOuts) {
+      if (opening.testId === null || !gone.has(opening.testId)) continue
+      world.holdOuts.set(family, { ...opening, testId: null, variantId: null, keepIndex: null })
+      putBack.push(() => { world.holdOuts.set(family, opening) })
+    }
+    for (const id of ids) world.removedTests.add(id)
+    return () => {
+      for (const id of ids) world.removedTests.delete(id)
+      for (const back of putBack) back()
+    }
   }
 
   /** A model whose run or thesis was deleted is gone with it. */
@@ -1096,7 +1309,7 @@ export class FixtureSource implements ModelLabSource {
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
     if (id === signalTestId()) return signalDetail(results, variant.id)
-    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail, periods: this.state.periods }), results.job ?? null, variant.netReturn)
+    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail, periods: this.state.periods, days: runDays(this.state.days, results.variants.length) }), results.job ?? null, variant.netReturn)
     if (this.state.checks === 'absent') return detail
     // Stress members come with bundle v2 (B2.4); the plan gate (`plan-gate.ts`) withholds the checks below Pro.
     const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
@@ -1126,39 +1339,26 @@ export class FixtureSource implements ModelLabSource {
       if (!ref.variantId && results.variants.length !== 1) throw new ModelLabError('invalid')
       const variant = ref.variantId ? results.variants.find((v) => v.id === ref.variantId) : results.variants[0]
       if (!variant) throw new ModelLabError('not-found')
-      return { results, variant, detail: await this.getVariantDetail(results.id, variant.id), assets: this.spec(results.thesisId).assets }
+      return { results, variant, detail: await this.getVariantDetail(results.id, variant.id), signals: variant.dates ?? results.dates, assets: this.spec(results.thesisId).assets }
     }
     const sides = await Promise.all([read(a), read(b)])
     if (sides.some((s) => !('variant' in s))) {
-      const view = (s: FixtureSide | TestResults, ref: CompareRef) => 'variant' in s
-        ? { testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const }
-        : { testId: s.id, thesisId: s.thesisId, variantId: ref.variantId, status: 'expired' as const }
       const gone = 'results_expired'
+      const periods = (why: string) => (this.state.periods === 'absent' ? {} : { testPeriods: null, unavailable: { testPeriods: why } })
+      const view = (s: FixtureSide | TestResults, ref: CompareRef) => 'variant' in s
+        ? { testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const, ...periods('other_run_expired') }
+        : { testId: s.id, thesisId: s.thesisId, variantId: ref.variantId, status: 'expired' as const, ...periods(gone) }
       return { version: 1, a: view(sides[0], a), b: view(sides[1], b), comparable: false, facts: null, factsDiffer: [], factsUnknown: [], configDiff: null, difference: null, unavailable: { facts: gone, configDiff: gone, difference: gone } }
     }
     // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).
     const compared = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
-    const comparison = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
-    // The job guard, as the separate `job_fact` the backend serves while its fact-row flag is off (FO-6).
-    const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
-    const ja = jobOf(comparison.a.thesisId)
-    const jb = jobOf(comparison.b.thesisId)
+    const served = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
+    const inputs = this.state.inputs === 'same' ? served : withChangedInputs(served, this.state.inputs)
+    const comparison = this.state.engines === 'same' ? inputs : withChangedEngines(inputs, this.state.engines)
+    // The job guard, as the separate `job_fact` an older backend serves with no row for it in `facts` (FO-6).
+    const ja = jobOf(this.spec(comparison.a.thesisId))
+    const jb = jobOf(this.spec(comparison.b.thesisId))
     return { ...comparison, jobFact: { fact: 'job', state: ja === null || jb === null ? 'unknown' : ja === jb ? 'same' : 'differs', a: { job: ja }, b: { job: jb } } }
-  }
-
-  async addNote(thesisId: string, text: string): Promise<Note> {
-    const detail = await this.getThesis(thesisId)
-    const clean = text.trim()
-    if (!clean || clean.length > 4000) throw new ModelLabError('invalid')
-    const note: Note = { id: fixtureId(`note:${thesisId}:${this.world.counter++}`), at: new Date(this.now()).toISOString(), text: clean, checksHolding: detail.summary.checksHolding }
-    this.world.notes.set(thesisId, [note, ...detail.notes])
-    return note
-  }
-
-  async updateWatch(thesisId: string, watch: WatchSettings): Promise<WatchSettings> {
-    this.spec(thesisId)
-    this.world.watch.set(thesisId, watch)
-    return watch
   }
 
   async shareThesis(thesisId: string): Promise<ThesisSummary> {
@@ -1171,19 +1371,18 @@ export class FixtureSource implements ModelLabSource {
   async settings(): Promise<SettingsCatalogue | null> {
     if (this.state.settings === 'absent') return null
     // The platform's v1 catalogue, as the route serves it (finance-backend `configs/model-lab-settings/v1.json`).
-    return parseSettings({ enabled: this.state.settings === 'on', version: SETTINGS_V1.version, sha256: '4d'.repeat(32), catalogue: SETTINGS_V1 })
+    return parseSettings({ enabled: true, version: SETTINGS_V1.version, sha256: '4d'.repeat(32), catalogue: SETTINGS_V1 })
   }
 
   async quote(draft: Draft): Promise<Quote> {
-    // B4.8: as the platform does while its flag is off.
-    if (draft.hyper && this.state.settings === 'off') throw new ModelLabError('invalid')
     // ENG-828: the composer never sends `search` while the platform serves it off.
     if (draftSearch(draft) && this.state.search === 'off') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
+    if (this.state.composer === 'quote-refused') throw new ModelLabError('invalid', null, 'too_many_variants')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
     const renews = formatDay(periodEndsAt()) ?? 'the next period'
-    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
+    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews, this.state.holdoutStep !== 'absent')
     if (this.state.composer === 'duplicates' && quote.stageCounts) {
       // `alpha` does nothing for a forest: three variants differ only there (R5 D5).
       const group = Array.from({ length: Math.min(3, Math.max(2, quote.variants)) }, (_, i) => `v${String(i + 1).padStart(3, '0')}`)
@@ -1212,17 +1411,19 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.plan === 'free') throw new ModelLabError('forbidden')
     // composer unit: a Run the platform refuses after a clean quote (allowance spent meanwhile, no access, not ready).
     if (this.state.composer === 'refuse-quota') throw new ModelLabError('quota')
+    if (this.state.composer === 'refuse-storage') throw new ModelLabError('quota', null, 'storage_quota_exhausted')
     if (this.state.composer === 'refuse-forbidden') throw new ModelLabError('forbidden')
     if (this.state.composer === 'refuse-unavailable') throw new ModelLabError('unavailable', 30)
     const quote = await this.quote(draft)
     if (quote.findings.some((f) => f.severity === 'block')) throw new ModelLabError(quote.total > this.remaining() ? 'quota' : 'invalid')
     const id = fixtureId(`run:${this.world.counter++}`)
+    const isSet = isSetOfTests(draft.values)
     const record: RunRecord = {
       id, draft, quote, startedAt: this.now(),
-      failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? (trainingFailure(this.state.periods, false) ? FAIL_IN_TRAINING_AT : FAIL_AT) : null,
+      failAt: fails(this.state.run) ? (failedRun(this.state.run, this.state.periods).inTraining ? FAIL_IN_TRAINING_AT : FAIL_AT) : null,
       finalized: false, cancelled: false,
-      thesisId: draft.thesisId, testId: null,
-      isSet: isSetOfTests(draft.values), key, reads: 0,
+      thesisId: draft.thesisId, testId: isSet ? resultsId(`run-${id}`) : testId(`run-${id}`),
+      isSet, key, reads: 0,
     }
     this.world.runs.set(id, record)
     this.world.idempotency.set(key, { body, runId: id })
@@ -1254,8 +1455,7 @@ export class FixtureSource implements ModelLabSource {
       id = specId(key)
       rec.thesisId = id
     }
-    const tid = rec.isSet ? resultsId(`run-${rec.id}`) : testId(`run-${rec.id}`)
-    rec.testId = tid
+    const tid = rec.testId
     // Every run has results, single ones too (finance-backend serves them for every completed test).
     {
       const spec = this.spec(id)
@@ -1285,7 +1485,8 @@ export class FixtureSource implements ModelLabSource {
       const refunded = this.state.run !== 'fail-kept'
       state = 'failed'
       progress = rec.failAt
-      failure = trainingFailure(this.state.periods, refunded) ?? { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded, ...laterFailure(this.state.periods) }
+      const { inTraining, stopped } = failedRun(fails(this.state.run) ? this.state.run : 'fail', this.state.periods)
+      failure = { stage: inTraining ? 'Training on past periods only' : 'Turning predictions into positions', message: 'No complete result was stored.', refunded, ...stopped }
       if (!rec.finalized) {
         rec.finalized = true
         if (refunded) this.world.credits = round1(this.world.credits + rec.quote.total)
@@ -1295,6 +1496,7 @@ export class FixtureSource implements ModelLabSource {
     const current = Math.min(4, Math.floor(progress / 20))
     return {
       id: rec.id,
+      testId: rec.testId,
       thesisId: rec.thesisId,
       statement,
       state,
@@ -1322,94 +1524,6 @@ export class FixtureSource implements ModelLabSource {
     return this.getRun(runId)
   }
 
-  async listPanels(): Promise<readonly PanelSummary[]> {
-    // Panels unit: a failed list and the review scenarios.
-    if (this.state.panels === 'fail') throw new ModelLabError('upstream')
-    // A panel combines tested theses: an account with none has no panel either.
-    if (this.state.account === 'empty') return []
-    return scenarioPanels(this.state.panels, this.world.panels)
-  }
-
-  /** Panels unit: the tabs' reads fail in the `tabs-fail` scenario; the panel itself still reads. */
-  private panelTab(): void {
-    if (this.state.panels === 'tabs-fail') throw new ModelLabError('upstream')
-  }
-
-  private panel(id: string): PanelSummary {
-    const found = scenarioPanels(this.state.panels === 'many' || this.state.panels === 'long' ? this.state.panels : 'some', this.world.panels).find((p) => p.id === id)
-    if (!found) throw new ModelLabError('not-found')
-    return found
-  }
-
-  async getPanel(id: string): Promise<PanelSummary> {
-    return this.panel(id)
-  }
-
-  private membersOf(runIds: readonly string[]) {
-    const members = runIds.map((r) => memberKeyOfRun(r)).map((k) => (k ? memberFor(k) : null))
-    if (members.some((m) => m === null) || new Set(runIds).size !== runIds.length) throw new ModelLabError('invalid')
-    return members as ReturnType<typeof memberFor>[]
-  }
-
-  async createPanel(draft: PanelDraft): Promise<PanelSummary> {
-    const name = draft.name.trim() || 'New panel'
-    if (draft.memberRunIds.length < 2 || draft.memberRunIds.length > 6 || name.length > 80) throw new ModelLabError('invalid')
-    const members = this.membersOf(draft.memberRunIds)
-    const panel: PanelSummary = {
-      id: fixtureId(`panel:${this.world.counter++}`), name, members, rule: draft.rule,
-      agreementNeeded: Math.min(Math.max(1, draft.agreementNeeded), members.length), below: 'flat',
-      holdDays: 2, quietDays: 3, weeklyCap: 3,
-      alerts: { reached: true, flip: true, collapse: false, spec: false, blind: true }, channels: ['email', 'app'],
-      assets: draft.assets.length ? draft.assets : WATCHLIST_SAMPLE, status: 'watching',
-    }
-    this.world.panels.push(panel)
-    return panel
-  }
-
-  async updatePanel(id: string, patch: PanelPatch): Promise<PanelSummary> {
-    const current = this.panel(id)
-    const members = patch.memberRunIds ? this.membersOf(patch.memberRunIds) : current.members
-    if (members.length < 2) throw new ModelLabError('invalid')
-    const next: PanelSummary = {
-      ...current,
-      name: patch.name?.trim() || current.name,
-      members,
-      rule: patch.rule ?? current.rule,
-      agreementNeeded: Math.min(Math.max(1, patch.agreementNeeded ?? current.agreementNeeded), members.length),
-      below: patch.below ?? current.below,
-      holdDays: patch.holdDays ?? current.holdDays,
-      quietDays: patch.quietDays ?? current.quietDays,
-      weeklyCap: patch.weeklyCap ?? current.weeklyCap,
-      alerts: { ...current.alerts, ...patch.alerts },
-      channels: patch.channels ?? current.channels,
-    }
-    this.world.panels = this.world.panels.map((p) => (p.id === id ? next : p))
-    return next
-  }
-
-  async panelToday(id: string): Promise<PanelToday> {
-    const panel = this.panel(id)
-    this.panelTab()
-    return panelToday(panel)
-  }
-
-  async panelEvidence(id: string): Promise<PanelEvidence> {
-    const panel = this.panel(id)
-    this.panelTab()
-    const evidence = panelEvidence(panel)
-    return this.state.panels === 'few-days' ? withFewAgreementDays(evidence) : evidence
-  }
-
-  async panelAlerts(id: string): Promise<PanelAlerts> {
-    const panel = this.panel(id)
-    this.panelTab()
-    return panelAlerts(panel)
-  }
-
-  async libraryModels(): Promise<readonly LibraryModel[]> {
-    return scenarioLibrary(this.state.panels, this.state.account === 'empty')
-  }
-
   async listAlerts(): Promise<readonly AlertItem[]> {
     if (this.state.alerts === 'fail') throw new ModelLabError('upstream')
     if (this.state.alerts === 'closed') throw new ModelLabError('not-found')
@@ -1417,7 +1531,7 @@ export class FixtureSource implements ModelLabSource {
     // An alert names its thesis by its statement, the name the Lab uses (critic r2, N3).
     const theses = (await this.listTheses()).filter((t) => this.world.specs.some((s) => specId(s.key) === t.id)).map((t) => ({ ...t, name: t.statement }))
     const aheadOf27 = this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints !== null && v.excessPoints > 0).length ?? 0
-    return fixtureAlerts(this.state.alerts, { panel: this.world.panels[0] ?? null, theses, aheadOf27 }, this.world.read)
+    return fixtureAlerts(this.state.alerts, { theses, aheadOf27 }, this.world.read)
   }
 
   /** The viewer's unread count; a failed or unserved inbox leaves it at zero. */
@@ -1507,8 +1621,16 @@ export class FixtureSource implements ModelLabSource {
     if (this.modelGone({ testId: spec.test, thesisId: spec.thesis })) throw new ModelLabError('not-found')
     const card = cardOf(modelId, spec.owner === 'viewer' ? this.proposalOf(modelId) : othersCandidates().find((c) => c.modelId === modelId) ?? null)
     if (!card) throw new ModelLabError('not-found')
-    const line = card.lines.holdOut
-    return line.value ? { ...card, lines: { ...card.lines, holdOut: { value: { ...line.value, results: sealedPeriods(line.value.results, this.state.periods) }, source: line.source, reason: null } } } : card
+    const days = runDays(this.state.days, this.world.results.get(spec.test)?.variants.length ?? 1)
+    const { guards, holdOut } = card.lines
+    return {
+      ...card,
+      lines: {
+        ...card.lines,
+        ...(guards.value ? { guards: { value: keptPeriodDays(guards.value, days), source: guards.source, reason: null } } : {}),
+        ...(holdOut.value ? { holdOut: { value: { ...holdOut.value, results: sealedDays(sealedPeriods(holdOut.value.results, this.state.periods), days) }, source: holdOut.source, reason: null } } : {}),
+      },
+    }
   }
 
   async proposeConsent(): Promise<ConsentText> {
@@ -1586,18 +1708,12 @@ export class FixtureSource implements ModelLabSource {
     return { candidate, model, vsActive: { value: null, source: 'registry.deployment_heads', reason: 'no_active_model' }, platform }
   }
 
-  async adminPipeline(kind: PipelineKind): Promise<PipelineView> {
-    this.requireAdmin()
-    const p = this.world.panels[0]
-    return pipelineOf(kind, p?.agreementNeeded ?? 3, p?.holdDays ?? 2)
-  }
-
   /* ---------- Feature Lab unit: BE-40 "Used by" and the made-up statistics ---------- */
 
   async featureUse(feature: string | null): Promise<FeatureUse> {
     if (this.state.featureUse === 'absent') throw new ModelLabError('not-found')
     if (this.state.featureUse === 'fail') throw new ModelLabError('upstream')
-    // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan, flag on or off.
+    // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan.
     if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
     const models = this.state.account === 'empty' ? [] : this.ownModelsLeft()
     const raw = fixtureFeatureUse(models, feature, this.state.featureUse)
@@ -1649,11 +1765,11 @@ function sealedNumbers(results: TestResults, variantId: string): HoldOutResults 
   return {
     variantId,
     tradingDays: 251,
-    metrics: {
-      totalReturn: v.netReturn === null ? null : r2((v.netReturn / 100) * 0.45),
+    metrics: workerFigures({
+      net: v.netReturn === null ? null : r2(v.netReturn * 0.45),
+      points: v.excessPoints === null ? null : Math.round(v.excessPoints * 0.4 * 10) / 10,
       sharpe: v.sharpe === null ? null : r2(v.sharpe * 0.55),
-      excessPoints: v.excessPoints === null ? null : Math.round(v.excessPoints * 0.4 * 10) / 10,
-    },
+    }),
   }
 }
 
@@ -1752,14 +1868,16 @@ function withGuards(results: TestResults, mode: FixtureState['guards']): TestRes
       ...v,
       checks: { ...v.checks, guards: v.checks.guards.map((g) => {
         const to = judged[g.id] ?? (mode === 'sample' || mode === 'not-run' ? { state: 'holds' as const, reason: null } : null)
-        return to ? { ...g, state: to.state, reason: to.reason, value: to.state === 'not_evaluated' ? null : g.value } : g
+        // A period judged in sessions that does not hold is short of some: its number says how many.
+        const short = to?.state === 'does_not_hold' && g.scale === 'sessions' && g.value !== null ? 45 : 0
+        return to ? { ...g, state: to.state, reason: to.reason, value: to.state === 'not_evaluated' ? null : g.value === null ? null : g.value - short } : g
       }) },
     } : v)),
   }
 }
 
 /**
- * ENG-828 with `SEARCH_ENABLED` on: the capabilities' `search.enabled` and the Model step's `search`
+ * ENG-828 with the search's feature open: the capabilities' `search.enabled` and the Model step's `search`
  * setting served available, as the backend serves them once the worker rebuilds the block.
  */
 function withSearchOn(body: Record<string, unknown>): void {

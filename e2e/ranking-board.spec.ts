@@ -22,7 +22,7 @@ function company(symbol: string) {
     },
     marketCap: '$48.2B',
     trailingPe: null,
-    dividend: { none: true },
+    dividend: 'No dividend in the last year',
   }
 }
 
@@ -30,7 +30,7 @@ async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], 
   const cards: string[] = []
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
-    { symbol: 'QAH', name: 'Tamar Shipping' }, { symbol: 'QZFAR', name: 'Far Company' },
+    { id: 'QAH', kind: 'company', name: 'Tamar Shipping' }, { id: 'QZFAR', kind: 'company', name: 'Far Company' },
   ] } }))
   await page.route('**/api/stocks/*/card', (route) => {
     const symbol = decodeURIComponent(route.request().url().split('/').at(-2)!)
@@ -38,7 +38,9 @@ async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], 
     return route.fulfill({ json: { ...company(symbol), ...(symbol === 'QZFAR' ? outside : {}) } })
   })
   await page.addInitScript((symbols) => {
-    if (symbols.length) window.localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(symbols))
+    if (!symbols.length) return
+    window.localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(symbols))
+    window.localStorage.setItem('spy_recent_tickers_saved_v1', String(Date.now()))
   }, recent)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/qa/rankings?reader=${reader}${counts ? '' : '&counts=none'}`)
@@ -161,6 +163,24 @@ test('a company below the named places gets a row of its own with its place, and
   await expect(page.locator('[data-ranking-row]')).toHaveCount(26)
 })
 
+test('a paused company says so in the place of its price, with no box for a year', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openBoard(page, { recent: ['QZFAR'], outside: { price: null, line: [], change: null, listingMark: { kind: 'paused', since: '2026-09-23' } } })
+  const card = page.locator('[data-ranking-company="QZFAR"]')
+  await expect(card).toContainText('Paused since Sep 23')
+  await expect(card).toContainText('$48.2B')
+  await expect(card).not.toContainText('Price history')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const words = card.getByText('Paused since')
+  await expect(words).toBeVisible()
+  const [above, below] = await words.evaluate((element) => {
+    const [text, band] = [element.getBoundingClientRect(), element.closest('p')!.parentElement!.getBoundingClientRect()]
+    return [text.top - band.top, band.bottom - text.bottom]
+  })
+  expect(Math.abs(above! - below!), 'on a phone, the same air above and below').toBeLessThanOrEqual(1)
+})
+
 test('on a locked ranking the site search opens the company page and nothing asks for a card', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const cards = await openBoard(page, { reader: 'free', recent: ['QAH'] })
@@ -190,5 +210,12 @@ for (const [width, height] of VIEWPORTS) {
     await row(page, (await symbols(page))[2]!).getByRole('button').first().click()
     await expect(page.locator('[data-ranking-company] a')).toBeVisible()
     expect(await sideways()).toBeLessThanOrEqual(0)
+    // A dividend of zero is words, and they stay in the card.
+    const dividend = page.locator('[data-ranking-company] dd').filter({ hasText: 'No dividend in the last year' })
+    expect(await dividend.evaluate((fact) => {
+      const words = document.createRange()
+      words.selectNodeContents(fact)
+      return words.getBoundingClientRect().right - fact.closest('dl')!.getBoundingClientRect().right
+    })).toBeLessThanOrEqual(0)
   })
 }

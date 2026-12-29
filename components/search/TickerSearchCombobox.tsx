@@ -16,6 +16,7 @@ import {
   normalizeTickerSearchQuery,
   prepareSearchSoon,
   searchIndexItems,
+  TICKER_INDEX_STORAGE_KEY,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
   type CachedTickerIndex,
@@ -26,10 +27,9 @@ import {
 } from '@/lib/ticker-search'
 import { trackEvent } from '@/lib/analytics'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
-import { EXAMPLE_WORDS } from '@/lib/instruments/page'
 import { searchHref } from '@/lib/search/href'
 import { flyToTicker } from '@/lib/universe-flight'
-import { RECENT_TICKERS_KEPT, RECENT_TICKERS_STORAGE_KEY, readRecentTickers } from '@/lib/recent-tickers'
+import { RECENT_TICKERS_KEPT, readRecentTickers, writeRecentTickers } from '@/lib/recent-tickers'
 import { tickerMark } from '@/lib/ticker-mark'
 import { cn } from '@/lib/utils'
 
@@ -66,8 +66,6 @@ type DisplaySection = {
   items: DisplayItem[]
   label: string
 }
-
-const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
 let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
@@ -226,7 +224,7 @@ function statusChipClass({ readiness, hasSignals }: TickerIndexItem): string {
 function rowParts(item: SearchIndexItem) {
   if (isListing(item)) {
     const { venue, ...mark } = tickerMark(item.symbol, item.exchange)
-    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · ') : venue
+    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue].filter(Boolean).join(' · ') : venue
     return {
       name: tickerEntityDisplayName(item),
       code: item.symbol,
@@ -243,7 +241,7 @@ function rowParts(item: SearchIndexItem) {
     name: item.name,
     code: item.code,
     mark: item.code ? { code: item.code, suffix: null } : null,
-    line: [item.line ?? INSTRUMENT_KINDS[item.kind].label, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · '),
+    line: [item.line ?? INSTRUMENT_KINDS[item.kind].label, item.beingBuilt && 'Being built'].filter(Boolean).join(' · '),
     otherListings: [],
     logo: undefined,
     status: null,
@@ -480,7 +478,6 @@ export default function TickerSearchCombobox({
 
     const timer = setTimeout(() => {
       trackEvent('search_query', {
-        query: query.slice(0, 32),
         query_length: query.length,
         result_count: resultSuggestions.length,
         has_results: resultSuggestions.length > 0,
@@ -581,11 +578,7 @@ export default function TickerSearchCombobox({
   function pushRecent(id: string) {
     setRecentTickers((prev) => {
       const next = [id, ...(prev ?? NO_RECENT).filter((value) => value !== id)].slice(0, RECENT_TICKERS_KEPT)
-      try {
-        window.localStorage.setItem(RECENT_TICKERS_STORAGE_KEY, JSON.stringify(next))
-      } catch {
-        // Ignore storage errors.
-      }
+      writeRecentTickers(next)
       return next
     })
   }

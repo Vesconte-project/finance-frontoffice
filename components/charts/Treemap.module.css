@@ -170,6 +170,17 @@
   padding: 0;
 }
 
+/* A strip of a few pixels is read from the gaps around it too: it has no room for a name. */
+.tile[data-bare='true'][data-thin='true'] {
+  overflow: visible;
+}
+
+.tile[data-bare='true'][data-thin='true']::after {
+  position: absolute;
+  inset: -5px;
+  content: '';
+}
+
 .tile[data-kind='unknown'] {
   border: 1px dashed var(--line-strong);
 }

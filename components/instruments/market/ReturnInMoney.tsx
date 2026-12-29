@@ -32,13 +32,13 @@ export default function ReturnInMoney({ data, home, own, rateName, ariaLabel }: 
   return (
     <div className={styles.money}>
       <p className={styles.said}>
-        <strong data-tone={changeTone(data.yours.change, 'price')}>{formatSignedInstrumentValue(data.yours.change, PERCENT)}</strong> <span>total return</span>
+        <strong data-tone={changeTone(formatSignedInstrumentValue(data.yours.change, PERCENT), 'price')}>{formatSignedInstrumentValue(data.yours.change, PERCENT)}</strong> <span>total return</span>
       </p>
       <ol className={styles.steps} aria-label={ariaLabel}>
         {rows.map((row) => (
           <li key={row.key} data-step={row.key}>
             <span className={styles.stepName}>{row.name}</span>
-            <span className={styles.stepBy}>{row.by ? <>{row.by} <b data-tone={changeTone(row.change, 'price')}>{formatSignedInstrumentValue(row.change, PERCENT)}</b></> : null}</span>
+            <span className={styles.stepBy}>{row.by ? <>{row.by} <b data-tone={changeTone(formatSignedInstrumentValue(row.change, PERCENT), 'price')}>{formatSignedInstrumentValue(row.change, PERCENT)}</b></> : null}</span>
             <span className={styles.stepTrack} aria-hidden="true"><i style={{ '--size': `${(row.amount / most) * 100}%` } as CSSProperties} /></span>
             <span className={styles.stepAmount}>{formatInstrumentValue(row.amount, WHOLE)}</span>
           </li>

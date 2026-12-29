@@ -19,10 +19,7 @@ import * as credit from '../lib/instruments/examples/credit'
 import * as crypto from '../lib/instruments/examples/crypto'
 import { EURO_CHOICES, EURO_IDENTITY } from '../lib/instruments/examples/currency'
 import { binsOf, fallsOf } from '../lib/instruments/examples/derive'
-import { QAWLD, QAWLD_CHOICES } from '../lib/instruments/examples/fund'
-import { QABND, QABND_CHOICES } from '../lib/instruments/examples/fund-bond'
 import { SP500, SP500_CHOICES } from '../lib/instruments/examples/index-fund'
-import * as macro from '../lib/instruments/examples/macro'
 import { FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
 import { OIL_PRICE } from '../lib/instruments/examples/prices'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
@@ -34,15 +31,15 @@ import { examplePages } from './fixtures/example-pages'
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const last = <T,>(items: readonly T[]) => items[items.length - 1]
 const IDENTITIES: Record<string, InstrumentIdentity> = {
-  'fund/qawld': QAWLD.identity, 'fund/qabnd': QABND.identity, 'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
+  'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
   'currency/euro': EURO_IDENTITY, 'commodity/crude-oil': commodity.OIL_IDENTITY, 'commodity/gold': commodity.GOLD_IDENTITY, 'commodity/wheat': commodity.WHEAT_IDENTITY, 'crypto/bitcoin': crypto.BITCOIN_IDENTITY,
-  'macro/us-inflation': macro.INFLATION_IDENTITY, 'central-bank/federal-reserve': FED_IDENTITY, 'yields/united-states': YIELDS, 'credit/united-states': credit.IDENTITY,
+  'central-bank/federal-reserve': FED_IDENTITY, 'yields/united-states': YIELDS, 'credit/united-states': credit.IDENTITY,
 }
 
 /** The page-wide choices of the pages that have some. */
 const CHOICES: Record<string, TabChoices> = {
-  'fund/qawld': QAWLD_CHOICES, 'fund/qabnd': QABND_CHOICES, 'index/sp-500': SP500_CHOICES, 'country/portugal': country.countryTabChoices('portugal'), 'country/japan': country.countryTabChoices('japan'),
-  'currency/euro': EURO_CHOICES, 'commodity/crude-oil': commodity.OIL_CHOICES, 'crypto/bitcoin': crypto.BITCOIN_CHOICES, 'macro/us-inflation': macro.INFLATION_CHOICES, 'yields/united-states': YIELDS_CHOICES, 'credit/united-states': credit.CREDIT_CHOICES,
+  'index/sp-500': SP500_CHOICES, 'country/portugal': country.countryTabChoices('portugal'), 'country/japan': country.countryTabChoices('japan'),
+  'currency/euro': EURO_CHOICES, 'commodity/crude-oil': commodity.OIL_CHOICES, 'crypto/bitcoin': crypto.BITCOIN_CHOICES, 'yields/united-states': YIELDS_CHOICES, 'credit/united-states': credit.CREDIT_CHOICES,
 }
 
 test('a large figure is a level with its date, or a return with its basis', () => {
@@ -56,12 +53,13 @@ test('a large figure is a level with its date, or a return with its basis', () =
   assert.equal(headlineOf({ headline: 'level', series, range, unit: { kind: 'percent' }, expectedFrom: '2025-12-18' })!.date, '2025-12-18')
   const huge = headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 449_000, unit: 'percent', tone: 'price' }] }, unit: { kind: 'money', currency: 'USD' } })!
   assert.equal(huge.rows[0].level, '$3.00 to $3.40')
+  // Values that count payouts were never prices.
+  assert.equal(headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 1_200, unit: 'percent', tone: 'price', basis: 'with payouts' }] }, unit: { kind: 'money', currency: 'USD' } })!.rows[0].level, null)
   // Lines that end on different days each say their own.
   const older = headlineOf({ headline: 'level', series: [...series, { key: 'core', label: 'Core', points: points.slice(0, 1) }], range: { ...range, changes: [] }, unit: { kind: 'percent' } })!
   assert.equal(older.date, null)
   assert.deepEqual(older.rows.map((row) => row.otherDate), ['2026-12-18', '2025-12-18'])
   assert.equal(headlineOf({ headline: 'none', series, range, unit: { kind: 'percent' } }), null)
-  for (const change of QAWLD.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with payouts')
   for (const change of SP500.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with dividends')
 })
 
@@ -163,31 +161,10 @@ function later(data: unknown, day: string): string[] {
   return found
 }
 
-test('US inflation: every block of every tab holds only what was out on the page’s day', () => {
-  for (const [key, day] of [['today', LAST_DAY], ...macro.KNOWN_DATES.map((date) => [date, date])]) {
-    const view = macro.INFLATION_KNOWN[key], overview = macro.INFLATION_OVERVIEWS[key]
-    const blocks = {
-      known: { ...view }, overview, connections: macro.INFLATION_CONNECTIONS[key], releases: macro.INFLATION_RELEASES[key], markets: macro.INFLATION_MARKETS[key], shares: macro.INFLATION_SHARES[key],
-      mentions: macro.INFLATION_MENTIONS[key], climates: macro.INFLATION_CLIMATES[key], calendar: macro.INFLATION_CALENDARS[key],
-    }
-    for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${name} on ${day}`)
-    // One figure for the last month, wherever it stands.
-    const now = last(view.study.series[0].points)
-    assert.equal(last(overview.countries.find((item) => item.key === 'us')!.points).value, now.value)
-    assert.equal(last(view.study.measures.find((item) => item.key === 'three')!.points).date, now.date)
-    assert.equal(macro.INFLATION_CALENDARS[key].today, day)
-    assert.ok(macro.INFLATION_CALENDARS[key].events.some((event) => event.lane === 'fed'), `no decisions after ${day}`)
-    for (const asset of Object.values(macro.INFLATION_MARKETS[key].assets)) for (const { period } of asset.after) {
-      const out = macro.RELEASES.find((release) => release.period === period)!.releasedOn
-      assert.ok(Date.parse(out) + 28 * 86_400_000 <= Date.parse(day), `${period} had not had 20 trading days`)
-    }
-  }
-})
-
 test('countries: a past date holds nothing learned later, on every tab', () => {
   for (const slug of ['portugal', 'japan'] as const) for (const known of [null, ...country.COUNTRY_CHOICES[slug].known]) {
     const day = known ?? LAST_DAY, choice = { currency: country.COUNTRY_CHOICES[slug].own, beside: null, known }
-    const blocks = { overview: country.countryOverview(slug, choice), study: country.countryStudy(slug, choice), map: country.countryMap(slug, choice), companies: country.countryCompanies(slug, choice), history: country.countryCalendar(slug, choice).history, days: country.biggestDays(slug, choice, 26), window: country.returnWindow(slug, choice, country.windowStart('10Y', known), day), abroad: country.outsideEarners(slug, choice) }
+    const blocks = { overview: country.countryOverview(slug, choice), study: country.countryStudy(slug, choice), map: country.countryMap(slug, choice), companies: country.countryCompanies(slug, choice), history: country.countryCalendar(slug, choice).history, days: country.biggestDays(slug, choice, 26), window: country.returnWindow(slug, choice, country.windowStart('10Y', known), day) }
     for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${slug} ${name} on ${day}`)
   }
   const past = { currency: 'EUR', beside: null, known: '2024-12-31' }, frame = country.marketFrame('portugal', 'EUR', '2024-12-31', '1Y')
@@ -269,5 +246,18 @@ test('the names over a chart find the colour of every line, on the first chart a
   assert.equal(used.size, 3)
   for (const colour of used) for (const file of ['components/charts/SeriesChart.module.css', 'components/instruments/InstrumentHero.module.css']) {
     assert.ok(read(file).includes(`${colour}:`), `${file} gives no ${colour}`)
+  }
+})
+
+test('the quiet bars of a histogram stand apart from the page in both themes, whatever the colour of the page', () => {
+  const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8'), css = file('app/globals.css'), bars = file('components/charts/Histogram.module.css')
+  const ink = Number(/\.bar\[data-quiet='true'\] \{\s*fill: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--surface\)\);/.exec(bars)?.[1]) / 100
+  const themes = (token: string) => [...css.matchAll(new RegExp(`^\\s*--${token}: #([0-9A-F]{6});`, 'gm'))].map(([, hex]) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255))
+  const light = (rgb: number[]) => rgb.map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4)).reduce((sum, one, at) => sum + one * [0.2126, 0.7152, 0.0722][at], 0)
+  const texts = themes('text'), grounds = themes('surface')
+  assert.ok(texts.length === grounds.length && texts.length >= 2)
+  for (const [theme, text] of texts.entries()) {
+    const ground = grounds[theme], [dark, bright] = [light(ground), light(text.map((one, at) => one * ink + ground[at] * (1 - ink)))].sort((a, b) => a - b)
+    assert.ok((bright + 0.05) / (dark + 0.05) >= 3, `theme ${theme}: ${((bright + 0.05) / (dark + 0.05)).toFixed(2)}`)
   }
 })

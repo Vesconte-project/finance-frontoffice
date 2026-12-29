@@ -154,7 +154,8 @@ export type ThesisContext = Readonly<{
   variantsTried: VariantsTried | null
   runs: number | null
   nextRunNumber: number | null
-  lastRun: Readonly<{ testId: string; at: string }> | null
+  /** `failureCode` only when that run failed and its test says what stopped it (null: the code is not known). */
+  lastRun: Readonly<{ testId: string; at: string; failureCode?: string | null }> | null
   lastRunNumbers: RunNumbers | null
   unavailable: Readonly<Record<string, string>>
 }>
@@ -198,7 +199,7 @@ function strictContext(raw: unknown, tests: unknown): ThesisContext {
   const tried = partOf(raw.variants_tried, 'variantsTried', variantsTried)
   let runs = partOf(raw.runs, 'runs', (x) => (isCount(x) ? x : fail()))
   let next = partOf(raw.next_run_number, 'nextRunNumber', (x) => (isCount(x) && x >= 1 ? x : fail()))
-  let last = partOf(raw.last_run, 'lastRun', (x) => (isRecord(x) && isText(x.test_id) && isInstant(x.at) ? { testId: x.test_id, at: x.at } : fail()))
+  let last: ThesisContext['lastRun'] = partOf(raw.last_run, 'lastRun', (x) => (isRecord(x) && isText(x.test_id) && isInstant(x.at) ? { testId: x.test_id, at: x.at } : fail()))
   // Admission numbers past every run the thesis has had, so the next is above the count. Which
   // of the two is wrong is not known: both are unreadable, the other parts stay.
   if (runs !== null && next !== null && next <= runs) {
@@ -217,6 +218,7 @@ function strictContext(raw: unknown, tests: unknown): ThesisContext {
     const test = Array.isArray(tests) ? tests.find((t) => isRecord(t) && t.id === last!.testId) : undefined
     if (isRecord(test) && test.numbers === undefined) unavailable.lastRunNumbers = LINE_NOT_SERVED
     else lastRunNumbers = partOf(isRecord(test) ? test.numbers : undefined, 'lastRunNumbers', (x) => (x === undefined ? fail() : runNumbers(x)))
+    if (isRecord(test) && test.status === 'failed' && test.failure_code !== undefined) last = { ...last, failureCode: isText(test.failure_code) ? test.failure_code : null }
   } else unavailable.lastRunNumbers ??= unavailable.lastRun ?? LINE_NOT_SERVED
   return { variantsTried: tried, runs, nextRunNumber: next, lastRun: last, lastRunNumbers, unavailable }
 }

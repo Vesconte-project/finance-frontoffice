@@ -3,14 +3,14 @@ import { BackendDataError, fetchBackendJson } from './backend'
 import { logServerEvent } from './observability/vercel-log'
 
 /**
- * The features that are released, for a reader with no session: the backend's `GET /v1/features`
- * (finance-backend `app/platform_access_api.py`). It names only those, and says nothing of a
- * closed one.
+ * The features that are released: the backend's `GET /v1/features` (finance-backend
+ * `app/platform_access_api.py`). It names only those, and says nothing of a closed one.
  *
- * The answer is the same for every visitor, so one copy serves them all for as long as the
- * backend says it holds (`max-age=60`). It lives in the server's memory, not in Next's data cache,
- * which would keep serving an old answer after that minute. Each running copy of the site has its
- * own, so for a minute after a change two of them can disagree.
+ * The answer is the same for every reader and is asked for with no session, whoever is in front
+ * of the page: one copy serves them all for as long as the backend says it holds (`max-age=60`).
+ * It lives in the server's memory, not in Next's data cache, which would keep serving an old
+ * answer after that minute. Each running copy of the site has its own, so for a minute after a
+ * change two of them can disagree.
  *
  * A backend without the route (404) has released nothing. Any other answer that cannot be read is
  * `null`: it opens nothing either, but it is not an answer, so a menu does not keep it. Both hold
@@ -29,7 +29,7 @@ let asking: Promise<Answer> | null = null
 
 async function ask(): Promise<Answer> {
   try {
-    const answer = await fetchBackendJson<{ features?: unknown } | null>('/v1/features', { context: 'backend.features', timeoutMs: TIMEOUT_MS })
+    const answer = await fetchBackendJson<{ features?: unknown } | null>('/v1/features', { context: 'backend.features', timeoutMs: TIMEOUT_MS, asVisitor: true })
     const named = answer?.features
     if (!Array.isArray(named) || !named.every((key) => typeof key === 'string')) throw new BackendDataError('backend.features', 'Not a list of features', 502)
     kept = { features: new Set(named), until: Date.now() + FRESH_MS }

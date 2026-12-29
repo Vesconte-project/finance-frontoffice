@@ -31,11 +31,6 @@ function formatDate(date: string, weekday = false): string {
   return weekday ? `${formatWeekday(date) ?? ''}, ${day}` : day
 }
 
-function formatMove(value: number): string {
-  const rounded = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(Math.abs(value))
-  return `${value >= 0 ? '+' : '−'}${rounded}%`
-}
-
 function inDays(days: number): string {
   if (days === 0) return 'today'
   if (days === 1) return 'tomorrow'
@@ -45,7 +40,7 @@ function inDays(days: number): string {
 /**
  * The company's price over a chosen window with its events on the days they
  * happened, and what is scheduled after today. A marker is a button: choosing
- * one reads it below the chart, with the next session's move for a past event.
+ * one reads it beside the chart, or below it on a narrow screen.
  */
 export default function EventTimeline({
   ticker,
@@ -227,17 +222,6 @@ function Reading({ event, detail }: { event: PlacedEvent; detail?: EventDetail }
       </div>
       <p className={styles.readingTitle}>{event.title}</p>
       <time className={styles.readingDate} dateTime={event.date}>{formatDate(event.date, true)}</time>
-      {!event.upcoming ? (
-        event.nextSession === null ? (
-          <p className={styles.readingNote}>No next-session close yet.</p>
-        ) : (
-          <p className={styles.readingMove}>
-            <span>Next session</span>
-            <strong data-tone={event.nextSession >= 0 ? 'up' : 'down'}>{formatMove(event.nextSession)}</strong>
-            <small>its close against the event day&rsquo;s close</small>
-          </p>
-        )
-      ) : null}
       {detail?.facts.length ? (
         <dl className={styles.facts} data-timeline-facts="">
           {detail.facts.map((fact) => (
