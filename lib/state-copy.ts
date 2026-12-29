@@ -904,7 +904,7 @@ export const STATE_COPY = {
     status: 'warning',
     surface: 'inline',
     statusLabel: 'Stopped',
-    title: 'The final test stopped',
+    title: 'No result for these cases',
     description: '{name}',
     primary: 'Run it again',
     where: '/lab/runs/{id}, final test: stopped by its data, it is no look',
