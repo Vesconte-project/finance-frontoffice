@@ -1,6 +1,6 @@
 'use client'
 
-import type { FocusEvent } from 'react'
+import { useEffect, useRef, type FocusEvent } from 'react'
 import HeaderSearch from '@/components/HeaderSearch'
 import TapToActivateField from '@/components/search/TapToActivateField'
 import styles from './HeroSearch.module.css'
@@ -20,8 +20,21 @@ function makeRoom(search: HTMLElement) {
  * draws back, and on scroll the header's own search takes over.
  */
 export default function HeroSearch({ placeholder, hints }: { placeholder: string; hints?: readonly string[] }) {
+  const root = useRef<HTMLDivElement>(null)
+  /** Scrolled out of view, it lets go of the cursor, and with it the keyboard and the network. */
+  useEffect(() => {
+    const search = root.current
+    if (!search) return
+    const gone = new IntersectionObserver(([entry]) => {
+      const active = document.activeElement
+      if (!entry.isIntersecting && active instanceof HTMLElement && search.contains(active)) active.blur()
+    })
+    gone.observe(search)
+    return () => gone.disconnect()
+  }, [])
   return (
     <div
+      ref={root}
       data-dock-search
       data-reveal-ready="true"
       className={`dock-search ${styles.search}`}
