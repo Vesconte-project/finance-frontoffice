@@ -64,7 +64,7 @@ export const sentenceText = (pieces: readonly Piece[]): string => pieces.map((p)
 
 const STEPS = [1, 2, 3, 5, 10] as const
 /** The end of a scale with zero in its middle: the next round number that holds both ends. A link is never on a shorter one than 0.3. */
-export function scaleEnd(low: number, high: number, unit: Unit): number {
+export function scaleEnd(low: number, high: number, unit: Unit | null): number {
   const most = Math.max(Math.abs(low), Math.abs(high), unit === 'link' ? 0.27 : 0) * 1.05 || 1
   const power = 10 ** Math.floor(Math.log10(most))
   return Number((STEPS.find((s) => s * power >= most)! * power).toPrecision(2))

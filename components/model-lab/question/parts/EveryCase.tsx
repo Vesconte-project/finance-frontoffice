@@ -19,7 +19,7 @@ type Column = Cases['columns'][number]
 function cell(column: Column, value: string | number | null) {
   if (value === null) return <MissingValue reason={MISSING_REASON.notKnown} variant="label" />
   if (column.unit === 'yes_no') return value ? PART_TEXT.yes : PART_TEXT.no
-  if (typeof value === 'string') return column.unit === 'day' || column.unit === 'month' ? rowDay(value, column.unit) : value
+  if (typeof value === 'string') return column.unit === 'day' || column.unit === 'month' ? rowDay(value, column.unit === 'month' ? 'month' : 'day') : value
   if (column.unit === 'in_100') return inHundred(value)
   return column.unit === 'day' || column.unit === 'month' || column.unit === 'text' ? count(value) : written(value, column.unit)
 }

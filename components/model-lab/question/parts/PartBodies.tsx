@@ -54,7 +54,7 @@ export function ComparedWith({ answer }: { answer: Answer }) {
 export function Periods({ answer }: { answer: Answer }) {
   const { parts, against, type, period, shown } = answer
   if (!parts) return <None answer={answer} field="parts" />
-  const unit: Unit = shown?.unit ?? 'link'
+  const unit: Unit | null = shown ? shown.unit : 'link'
   const rowIs = period?.row_is ?? 'month'
   const compared = parts.list.some((p) => p.against !== null) && against
   const same = parts.list.some((p) => p.same_side !== undefined)

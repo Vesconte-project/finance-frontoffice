@@ -5,13 +5,10 @@ import ScatterPath from '@/components/charts/ScatterPath'
 import { drawn, rowDay, written } from '@/lib/model-lab/question/numbers'
 import type { Drawing, DrawingAbout, RowIs } from '@/lib/model-lab/question/types'
 import { DRAWING_WORDS, capital, oneDot, rowWord } from '@/lib/model-lab/question/words'
-import { UNITS } from '@/lib/model-lab/question/read'
-import type { Unit } from '@/lib/model-lab/question/types'
 import DrawingKey from './DrawingKey'
 import { lineThrough } from './places'
 import styles from './drawings.module.css'
 
-const isUnit = (unit: string | null): unit is Unit => unit !== null && (UNITS as readonly string[]).includes(unit)
 const hasSides = (values: readonly number[]) => values.some((value) => value < 0) && values.some((value) => value > 0)
 
 /** A relation: one dot for each period, the two going the same way in the accent and opposite ways in grey. */
@@ -24,7 +21,7 @@ export default function PairsDrawing({ drawing, about, rowIs }: { drawing: Extra
   })), [day, a, b, marked, rowIs, ways])
   const line = useMemo(() => lineThrough(a, b), [a, b])
   const axis = (of: DrawingAbout['a'], values: readonly number[]) => {
-    const unit = of?.unit === null ? null : of && isUnit(of.unit) ? of.unit : 'index', signed = hasSides(values)
+    const unit = !of || of.unit === 'day' || of.unit === 'month' || of.unit === 'text' || of.unit === 'yes_no' ? 'index' : of.unit, signed = hasSides(values)
     return {
       label: of?.short ?? '', unit: { kind: 'index' as const },
       title: <><span className={styles.wide}>{of?.name}</span><span className={styles.narrow}>{of?.short}</span></>,

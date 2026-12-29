@@ -48,7 +48,7 @@ export default function SeveralTries({ answer }: SeveralTriesProps) {
     })
   }, [running, testId, order, router])
   if (!list) return null
-  const unit = list.rows.find((r) => r.shown)?.shown?.unit ?? 'link'
+  const unit = (list.rows.find((r) => r.shown)?.shown ?? { unit: 'link' as const }).unit
   // What the luck of each counts: the tries of this run, and earlier ones about the same things.
   const counts = answer.try.luck_counts || list.asked
   const signed = unit === 'link' || unit === 'percent'

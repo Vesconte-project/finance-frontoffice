@@ -19,7 +19,7 @@ const ORDER: Readonly<Record<AnswerType, readonly TechnicalGroup[]>> = {
 export function technicalLines(answer: Answer & { technical: Technical }): readonly Readonly<{ group: TechnicalGroup; lines: readonly TechnicalLine[] }>[] {
   const { technical: t, type, period } = answer
   const rowIs = period?.row_is ?? 'day'
-  const own: Unit = answer.against?.unit ?? answer.shown?.unit ?? 'index'
+  const own: Unit | null = (answer.against ?? answer.shown ?? { unit: 'index' as const }).unit
   const missing = (key: TechnicalKey) => ({ missing: unavailableWord(answer, OF_TRUST.has(key) && !answer.unavailable[`technical.${key}`] && answer.unavailable.trust ? 'trust' : `technical.${key}`) })
   const number = (key: TechnicalKey, value: number): string => {
     const { unit, signed } = TECHNICAL_WORDS[key]

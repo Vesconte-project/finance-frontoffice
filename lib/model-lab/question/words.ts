@@ -66,7 +66,7 @@ const often = (in100: number): string => (in100 === 80 ? '4 times in 5' : in100 
 export const yearsText = (years: number): string => (years > 100 ? 'over 100 years' : years < 1 ? 'under 1 year' : `${count(years)} ${plural(Math.round(years), 'year')}`)
 const side = (value: number): string => (value < 0 ? 'further off' : 'closer')
 /** The two ends of a range, in the places that the range of its unit is written with. */
-export function rangeText(low: number, high: number, unit: Unit): string {
+export function rangeText(low: number, high: number, unit: Unit | null): string {
   const options = { signed: true, places: unit === 'points of chance' ? 0 : unit === 'percent' ? 1 : undefined }
   const end = (value: number) => (unit === 'percent' ? written(value, unit, options) : drawn(value, unit, options))
   return `${end(low)} to ${end(high)}`
@@ -124,7 +124,7 @@ function range(s: Statement, answer: Answer): FiveNumber {
   if (s.about === 'closer' && answer.type === 'yes_no' && answer.against) return { ...base, value, strip, says: `Points of chance closer than ${rival(answer.against.hardest, answer.type)}, ${same}${all}. It was ${drawn(s.gain, s.unit)}.${byItself} ${RANGE_RIGHT(right)}` }
   if (s.about === 'closer' && answer.against) {
     const far = (v: number) => `${drawn(Math.abs(v), s.unit)} ${side(v)}`
-    return { ...base, value, strip, says: `${capital(s.unit === 'points' || s.unit === 'percent' ? 'points' : s.unit)} closer than ${rival(answer.against.hardest, answer.type)}: from ${far(low)} to ${far(high)}, ${same}${tail}` }
+    return { ...base, value, strip, says: `${s.unit === null ? 'Closer' : `${capital(s.unit === 'points' || s.unit === 'percent' ? 'points' : s.unit)} closer`} than ${rival(answer.against.hardest, answer.type)}: from ${far(low)} to ${far(high)}, ${same}${tail}` }
   }
   return { ...base, value, strip, says: `The difference from the usual, ${same}${tail}` }
 }
@@ -364,8 +364,8 @@ export function afterBig(says: readonly Piece[]): Readonly<{ unit: string | null
 }
 export const farOff = (rows: number, rowIs: RowIs): string => `How far off it was before, on average, in ${rowsText(rows, rowIs)}.`
 export const farOffRival = (name: SimpleAnswer, type: AnswerType, rowIs: RowIs): string => `How far off ${rival(name, type)} was, in the same ${rowWord(rowIs, 2)}.`
-export const linkThen = (number: number, value: number, unit: Unit): string => `The link, from −1 to +1. In try ${number} it was ${gainText(value, unit)}.`
-export const medianText = (usual: number, unit: Unit): string => `The middle one: half had more after them. Usual: ${gainText(usual, unit)}.`
+export const linkThen = (number: number, value: number, unit: Unit | null): string => `The link, from −1 to +1. In try ${number} it was ${gainText(value, unit)}.`
+export const medianText = (usual: number, unit: Unit | null): string => `The middle one: half had more after them. Usual: ${gainText(usual, unit)}.`
 /** The first line about the estimated days; null when no answer read one. */
 export const estimatedText = (rows: number, of: number): string | null => (rows === 0 ? null : `${rows === of ? `All ${count(of)}` : `${count(rows)} of ${count(of)}`} answers use a day of publication we estimated.`)
 export const apartQuestion = (rowIs: RowIs): string => `does it tell the ${rowWord(rowIs, 2)} apart?`
@@ -395,11 +395,11 @@ export const PART_TEXT = {
 } as const
 
 export const moreParts = (n: number): string => `${count(n)} more ${plural(n, 'part')}`
-export const ownMiss = (miss: number, unit: Unit, type: AnswerType, rows: string): string => `${ownWord(type)} was ${missText(miss, unit)}, on average, in ${rows}.`
+export const ownMiss = (miss: number, unit: Unit | null, type: AnswerType, rows: string): string => `${ownWord(type)} was ${missText(miss, unit)}, on average, in ${rows}.`
 const NAMED_FIRST: Partial<Record<AnswerType, string>> = { link: 'Spearman, Pearson, p-value', after: 'Median, events, p-value', number: 'MAE, RMSE, folds', yes_no: 'Brier, ROC AUC, folds' }
 const triesText = (n: number): string => `${count(n)} ${n === 1 ? 'try' : 'tries'}`
 export const luckHint = (cases: number, tries: number): string => `${count(cases)} separate cases, ${triesText(tries)}`
-const missText = (value: number, unit: Unit): string => (unit === 'points of chance' ? `${drawn(value, unit)} points off` : `${written(value, unit)} off`)
+const missText = (value: number, unit: Unit | null): string => (unit === 'points of chance' ? `${drawn(value, unit)} points off` : `${written(value, unit)} off`)
 /** "All seen" says how many answers there are, and how many of them can be read here. */
 export const casesWord = (answer: Answer, n: number): string => (answer.period && answer.type !== 'after' ? rowsText(n, answer.period.row_is) : `${count(n)} ${plural(n, 'case')}`)
 
@@ -423,7 +423,7 @@ export function partHint(id: PartId, answer: Answer): string {
     case 'periods':
       if (!parts) return unavailableWord(answer, 'parts')
       if (parts.closer_in !== null && against) return `Closer than ${rival(against.hardest, type)} in ${count(parts.closer_in)} of ${count(parts.of)} stretches`
-      return `${parts.list.map((p) => gainText(p.value, answer.shown?.unit ?? 'link')).join(', ')} in ${small(parts.list.length)} stretches`
+      return `${parts.list.map((p) => gainText(p.value, answer.shown ? answer.shown.unit : 'link')).join(', ')} in ${small(parts.list.length)} stretches`
     case 'luck': {
       const luck = trust?.statements[0]?.luck
       return luck ? luckHint(luck.cases, luck.tries) : trust?.state === 'counting' ? COUNTING : unavailableWord(answer, 'trust')
@@ -474,8 +474,8 @@ export const triesNote = (unit: Unit | null, tries: number | null): string => {
   return `Luck, in 100: ${what}, in one try${many ? (tries === null ? ', and with every try counted' : `, and in the best of ${small(tries)}`) : ''}.${many ? ' Each earlier try is counted again too.' : ''}`
 }
 /** What stands beside the number furthest from zero in one run with several tries. */
-export const furthestText = (says: string, unit: Unit): string => (unit === 'link' ? `is the link furthest from zero, ${says}.` : `is the result furthest from zero, ${says}.`)
-export const furthestLuck = (tries: number, in100: number, unit: Unit): string =>
+export const furthestText = (says: string, unit: Unit | null): string => (unit === 'link' ? `is the link furthest from zero, ${says}.` : `is the result furthest from zero, ${says}.`)
+export const furthestLuck = (tries: number, in100: number, unit: Unit | null): string =>
   unit === 'link' ? `Among ${count(tries)} tries with no link at all, the furthest is this far or farther ${inHundred(in100)} ${timesInHundred(in100)}.` : `Among ${count(tries)} tries that know nothing, the furthest is this far or farther ${inHundred(in100)} ${timesInHundred(in100)}.`
 /** How many of a long list luck gives by itself. */
 export const underOneText = (list: NonNullable<Answer['list']>): string | null => {
@@ -542,7 +542,7 @@ export const DRAWING_WORDS = {
 export const oneDot = (rowIs: RowIs): string => `One dot, one ${rowWord(rowIs, 1)}`
 export const lastYears = (shown: number, all: number): string => `The last ${count(shown)} years of ${count(all)}`
 export const allYears = (all: number): string => `All ${count(all)} years`
-export const missOf = (unit: Unit, rows: number, rowIs: RowIs): string => `Average miss, in ${unit === 'percent' ? '%' : unit}, ${rowsText(rows, rowIs)}`
+export const missOf = (unit: Unit | null, rows: number, rowIs: RowIs): string => `Average miss, ${unit === null ? '' : `in ${unit === 'percent' ? '%' : unit}, `}${rowsText(rows, rowIs)}`
 export const chanceBin = (from: number, to: number): string => (to >= 100 ? `${drawn(from, 'in_100')} or more` : `${drawn(from, 'in_100')} to ${drawn(to, 'in_100')}`)
 
 /* ---------- the days we estimated ---------- */

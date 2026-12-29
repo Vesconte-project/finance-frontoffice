@@ -35,8 +35,9 @@ export function finalBlocks(test: FinalTestRead, type: AnswerType, rowIs: RowIs)
     ...(test.only_apart ? [block(`Only the ${rows} kept apart`, test.only_apart, type, rowIs, test.looks ?? 0)] : []),
     ...(test.all ? [block(`All the ${rows} together`, test.all, type, rowIs, null)] : []),
   ]
-  const { change } = test
-  if (!change || !test.only_apart) return blocks
+  // The change is made without the facts of the measure: its unit is the one of the results beside it.
+  const change = test.change && test.only_apart ? { ...test.change, unit: test.change.unit ?? test.only_apart.unit } : null
+  if (!change) return blocks
   const link = change.unit === 'link'
   const luck = change.luck_in_100 === null ? '' : ` Luck alone gives ${change.difference < 0 ? 'a fall' : 'a rise'} like this ${inHundred(change.luck_in_100)} ${timesInHundred(change.luck_in_100)}.`
   return [

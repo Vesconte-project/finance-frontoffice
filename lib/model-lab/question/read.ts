@@ -6,8 +6,10 @@ export const TYPES = ['link', 'after', 'number', 'yes_no', 'order', 'money'] as 
 export const ANSWERS_AS = ['number', 'yes_no', 'order'] as const
 export const ROLES = ['about', 'reads', 'only_when', 'compared_with', 'groups'] as const
 export const ROWS = ['day', 'week', 'month', 'quarter', 'year', 'event', 'bunch_of_events'] as const
-export const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK', 'DKK', 'CNY', 'BRL', 'INR', 'KRW', 'MXN', 'ZAR', 'HKD', 'SGD', 'PLN', 'TRY'] as const
-export const UNITS = ['percent', 'points', 'points of chance', 'in_100', 'link', 'index', ...CURRENCIES] as const
+/** A currency is any code of three capital letters: the data has more of them than a list here could follow. */
+export type Currency = Uppercase<string>
+const currency: Read<Currency> = (v, at) => (typeof v === 'string' && /^[A-Z]{3}$/.test(v) ? (v as Currency) : refuse(at, 'not a currency'))
+export const UNITS = ['percent', 'points', 'points of chance', 'in_100', 'link', 'index'] as const
 export const SENTENCE_UNITS = [...UNITS, 'month', 'times', 'working days'] as const
 export const COLUMN_UNITS = [...UNITS, 'day', 'month', 'text', 'yes_no'] as const
 export const SIMPLE_ANSWERS = ['no_link', 'no_change', 'usual', 'halfway', 'again', 'always_no'] as const
@@ -47,7 +49,9 @@ export const move: Read<Move> = (v, at) => {
   return from as Move
 }
 const moves = list(move)
-const unit = oneOf(UNITS)
+/** Null: money whose currency is not known, or in more than one. */
+const unit = orNull(either(currency, oneOf(UNITS)))
+const columnUnit = orNull(either(currency, oneOf(COLUMN_UNITS)))
 const detail = mapOf(str)
 const data = obj({ name: str, to: day })
 const priceUnit = obj({ one: str, many: str })
@@ -59,7 +63,7 @@ const from = either(obj({ starter: str }), obj({ test_id: uuid, version: num }))
 const lowHigh = obj({ low: num, high: num })
 
 /** A sentence with a name in it. The site writes its numbers and its days (`numbers.ts`). */
-const piece = either(obj({ text: str }), either(obj({ number: num, unit: oneOf(SENTENCE_UNITS) }), obj({ day })))
+const piece = either(obj({ text: str }), either(obj({ number: num, unit: either(currency, oneOf(SENTENCE_UNITS)) }), obj({ day })))
 export const sentence = list(piece)
 
 export const stop = obj({
@@ -142,7 +146,7 @@ export const readAsk = obj({
 export const readMeasures = obj({
   data, total: num, next_cursor: orNull(str),
   items: list(obj({
-    concept: str, measure: str, thing: str, detail, group: str, name: str, of: str, every: oneOf(['day', 'week', 'month', 'quarter', 'year']), unit: orNull(unit), values: num, told: num, first: day, last: day, estimated: num,
+    concept: str, measure: str, thing: str, detail, group: str, name: str, of: str, every: oneOf(['day', 'week', 'month', 'quarter', 'year']), unit: unit, values: num, told: num, first: day, last: day, estimated: num,
     right: oneOf(['may_be_used', 'not_in_models', 'internal_only']), roles: list(oneOf(ROLES)),
   })),
 })
@@ -185,7 +189,7 @@ export const readFinalTest = obj(
 )
 
 /** Each type has its own main numbers. */
-const shownLink = obj({ value: num, unit, same_side: orNull(sameSide), size: orNull(obj({ when: num, when_unit: orNull(unit), moves: num, low: orNull(num), high: orNull(num), unit: orNull(unit), says: str })), says: sentence })
+const shownLink = obj({ value: num, unit: oneOf(['link']), same_side: orNull(sameSide), size: orNull(obj({ when: num, when_unit: unit, moves: num, low: orNull(num), high: orNull(num), unit: unit, says: str })), says: sentence })
 const shownAfter = obj({ value: num, usual: num, unit, median: num, usual_median: num, above_usual: obj({ times: num, of: num }), says: sentence })
 const shownNumber = obj({ miss: num, against: num, unit, rows: num, says: sentence })
 const shownYesNo = obj({
@@ -195,7 +199,7 @@ const shownYesNo = obj({
 const shown = either(shownYesNo, either(shownNumber, either(shownAfter, shownLink)))
 
 const nowForecast = obj({
-  said: moment, until: moment, value: num, unit, change: orNull(num), change_unit: orNull(unit), level: orNull(num), newest: orNull(obj({ day, value: num })), low: orNull(num), high: orNull(num), next: orNull(day), usual: orNull(num), says: sentence,
+  said: moment, until: moment, value: num, unit, change: orNull(num), change_unit: unit, level: orNull(num), newest: orNull(obj({ day, value: num })), low: orNull(num), high: orNull(num), next: orNull(day), usual: orNull(num), says: sentence,
   reads: list(obj({ line: str, value: num, unit })),
 })
 const nowAfter = obj({ said: moment, happening: list(str), how_many: num, of: num, says: sentence })
@@ -230,8 +234,7 @@ const extra = obj(
   { extra: oneOf(EXTRAS), state: oneOf(EXTRA_STATES), says: sentence },
   { lines: list(str), rows: num, value: optionalNum, line: str, to_days: optionalNum, value_low: optionalNum, value_high: optionalNum, taken_out: num, gain: num, luck_in_100: num, unit }
 )
-/** A unit is null for money whose currency is not known, or that is in more than one. */
-const axis = obj({ name: str, short: str, unit: orNull(oneOf(COLUMN_UNITS)) })
+const axis = obj({ name: str, short: str, unit: columnUnit })
 
 /** `GET /tests/{test_id}/answer`. */
 export const readAnswer = obj({
@@ -269,7 +272,7 @@ const forecast = obj({
   now: orNull(obj({ until: day, value: num, low: num, high: num })), unit, title: str, title_of_change: orNull(str), sent: num, of: num, apart_from: orNull(day),
 })
 const chances = obj({ kind: oneOf(['chances']), day: list(day), value: list(num), usual: list(num), came: list(optionalNum), so: list(pair), sent: num, of: num, apart_from: orNull(day) }, { unit })
-const steps = obj({ kind: oneOf(['steps']), steps: list(obj({ from: num, to: num, rows: num, value: num })), day: list(day), gain: list(num), unit_a: orNull(unit), unit: orNull(unit), title: str, sent: num, of: num, apart_from: orNull(day) })
+const steps = obj({ kind: oneOf(['steps']), steps: list(obj({ from: num, to: num, rows: num, value: num })), day: list(day), gain: list(num), unit_a: unit, unit: unit, title: str, sent: num, of: num, apart_from: orNull(day) })
 const DRAWINGS = { pairs, after, forecast, chances, steps } as const
 /** `GET /tests/{test_id}/drawing`. The columns of one drawing have the same length. */
 export const readDrawing: Read<Of<typeof pairs> | Of<typeof after> | Of<typeof forecast> | Of<typeof chances> | Of<typeof steps>> = (v, at) => {
@@ -285,7 +288,7 @@ export const readDrawing: Read<Of<typeof pairs> | Of<typeof after> | Of<typeof f
   return drawing
 }
 
-const cases = obj({ columns: list(obj({ key: str, name: str, unit: orNull(oneOf(COLUMN_UNITS)) })), rows: list(mapOf(orNull(either(str, num)))), order: oneOf(['newest_first']), next_cursor: orNull(str), of: num, written: num })
+const cases = obj({ columns: list(obj({ key: str, name: str, unit: columnUnit })), rows: list(mapOf(orNull(either(str, num)))), order: oneOf(['newest_first']), next_cursor: orNull(str), of: num, written: num })
 /** `GET /tests/{test_id}/cases`. */
 export const readCases: typeof cases = (v, at) => {
   const read = cases(v, at)

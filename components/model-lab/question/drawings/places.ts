@@ -19,9 +19,9 @@ export function scaleFor(values: readonly number[], most: number): readonly numb
 }
 
 /** The words of a scale: as many places as its steps need, and the unit on the highest alone. */
-export function scaleWords(ticks: readonly number[], unit: Unit, signed = false): readonly { at: number; word: string }[] {
+export function scaleWords(ticks: readonly number[], unit: Unit | null, signed = false): readonly { at: number; word: string }[] {
   const places = [0, 1, 2, 3, 4].find((n) => ticks.every((tick) => Math.abs(tick * 10 ** n - Math.round(tick * 10 ** n)) < 1e-6)) ?? 4
-  const withUnit = unit === 'percent' || /^[A-Z]{3}$/.test(unit)
+  const withUnit = unit === 'percent' || (unit !== null && /^[A-Z]{3}$/.test(unit))
   return ticks.map((at, index) => ({ at, word: (withUnit && index === ticks.length - 1 ? written : drawn)(at, unit, { places, signed }) }))
 }
 

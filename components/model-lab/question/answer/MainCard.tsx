@@ -34,7 +34,7 @@ function afterFacts(answer: Answer): Card | null {
   if (!shown || !('usual_median' in shown)) return null
   const { value, usual, unit, median, usual_median, above_usual: above, says } = shown
   return {
-    big: gainText(value, unit), lead: <Said pieces={says} />,
+    big: gainText(value, unit), lead: <><Said pieces={says} />{unit === null ? ` ${DRAWING_WORDS.noCurrency}` : ''}</>,
     facts: [
       { id: 'usual', value: gainText(usual, unit), label: RESULT.usualAfter },
       { id: 'median', value: gainText(median, unit), label: medianText(usual_median, unit) },

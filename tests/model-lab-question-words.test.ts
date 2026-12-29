@@ -155,6 +155,24 @@ test('money without a known currency is written with no unit, and every place th
   assert.equal(a.drawing!.a!.unit, null)
 })
 
+test('a price in any currency is read, and "after", its final test and the lists are read with none', () => {
+  const measures = example('measures') as unknown as { items: object[] }
+  const priced = (unit: string) => read.readMeasures({ ...measures, items: measures.items.map((item) => ({ ...item, unit })) }, 'measures').items[0].unit
+  assert.equal(written(12.5, priced('THB')), '12.50 THB')
+  for (const no of ['price', 'usd', 'USDT']) assert.throws(() => priced(no))
+  const none = (value: unknown): unknown => Array.isArray(value) ? value.map(none) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, key === 'unit' && typeof one === 'string' && !('number' in value) ? null : none(one)])) : value
+  const after = read.readAnswer(none(example('answer.after')), 'after')
+  assert.equal(after.shown!.unit, null)
+  for (const s of after.trust!.statements) assert.ok(words.fiveNumbers(s, after).numbers.every((x) => !/null|undefined/.test(JSON.stringify([x.says, 'number' in x.value ? x.value.number : '']))))
+  const several = read.readAnswer(none(example('answer.several-tries')), 'several')
+  assert.doesNotMatch(words.furthestByLuckText(several.list!) ?? '', /null|undefined/)
+  const test = example('final-test.after') as unknown as { change: object }
+  const named = read.readFinalTest({ ...test, change: { ...test.change, unit: null } }, 'final')
+  assert.equal(finalBlocks(named, 'number', 'month')[2].number, '0.24 points')
+  const blocks = finalBlocks(read.readFinalTest(none(test), 'final'), 'number', 'month')
+  assert.deepEqual(blocks.map((b) => b.number), ['0.76', '0.39', '0.24'])
+})
+
 test('an old row whose run is gone, and its answer, are read with what is left', () => {
   const list = example('questions') as unknown as { items: Record<string, unknown>[] }
   const rows = read.readQuestions({ ...list, items: list.items.map((row) => ({ ...row, run_id: null, data_to: null })) }, 'questions')
