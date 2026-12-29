@@ -4,7 +4,6 @@ import { openQuestion, TEST } from './support/question'
 /* The page to ask (pictures 01, 02, 09, 11, 12, 14 and the states that were not drawn), on the examples of the contract. */
 const START = '/lab/new?start=rate_in_three_months'
 const isAsk = (request: Request) => request.method() === 'POST' && request.url().endsWith('/question/ask')
-const isRun = (request: Request) => request.method() === 'POST' && request.url().endsWith('/question/runs')
 const next = (page: Page) => page.waitForRequest(isAsk).then((request) => request.postDataJSON())
 const ready = (page: Page) => expect(page.locator('[data-ask-page=question]')).toBeVisible()
 /** The wide page has its own Run, a phone the one in the bar. */
