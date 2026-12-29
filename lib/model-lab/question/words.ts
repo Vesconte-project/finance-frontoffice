@@ -313,3 +313,33 @@ export const ASK_ERRORS: Readonly<Record<string, string>> = {
 export const priceText = (price: Pick<Price, 'amount' | 'unit'>): string => `${written(price.amount, 'ratio', { places: Number.isInteger(price.amount) ? 0 : 1 })} ${price.amount === 1 ? price.unit.one : price.unit.many}`
 export const timeText = (seconds: number): string => (seconds <= 60 ? 'under 1 minute' : `up to ${count(Math.ceil(seconds / 60))} minutes`)
 export const kindOf = (type: AnswerType): Kind => ({ link: 'together', after: 'after', number: 'forecast', yes_no: 'forecast', order: 'forecast', money: 'money' } as const)[type]
+
+/* ---------- the drawings ---------- */
+
+export const DRAWING_WORDS = {
+  same: 'Same way', opposite: 'Opposite ways', miss: 'Its average miss', apart: 'Kept apart', waits: 'Not judged yet', said: 'What it said', came: 'What came', notYet: 'Not known yet',
+  changeSaid: 'Change it said', changeCame: 'Change that came', average: 'The average after it', usual: 'The usual', eachTime: 'Each time', against: 'Against the simple answers', yes: 'Yes', no: 'No', alreadySo: 'Already so', saidOnAverage: 'Said on average', cases: 'Cases', group: 'Group',
+} as const
+export const oneDot = (rowIs: RowIs): string => `One dot, one ${rowWord(rowIs, 1)}`
+export const lastYears = (shown: number, all: number): string => `The last ${count(shown)} years of ${count(all)}`
+export const allYears = (all: number): string => `All ${count(all)} years`
+export const missOf = (unit: Unit, rows: number, rowIs: RowIs): string => `Average miss, in ${unit === 'percent' ? '%' : unit}, ${rowsText(rows, rowIs)}`
+export const chanceBin = (from: number, to: number): string => (to >= 100 ? `${drawn(from, 'in_100')} or more` : `${drawn(from, 'in_100')} to ${drawn(to, 'in_100')}`)
+
+/* ---------- the days we estimated ---------- */
+
+export const ESTIMATED_WORDS = {
+  title: 'Days of publication we estimated', estimated: 'Day of publication estimated', known: 'Day known', which: 'Which ones, and the day we use', left: 'Left without them', keep: 'Keep', leaveOut: 'Leave out', isOut: 'Left out', notCounted: 'Not counted', measure: 'Measure', choice: 'Your choice',
+} as const
+export const estimatedIntro = (longestSeen: boolean): string => `The values are real. For these we do not know the day they came out, so we use a later one${longestSeen ? ': the longest wait we have seen in the same report' : ''}.`
+export const waitText = (days: number, after: string | null): string => `${count(days)} working ${plural(days, 'day')} after${after ? ` the ${after}` : ''}`
+export const measuresText = (n: number): string => `${count(n)} ${plural(n, 'measure')}.`
+export const leaveOutText = (lines: number, all: number, rows: string): string => `Leave ${lines === all ? (all === 1 ? 'it' : 'all of them') : `${count(lines)} of them`} out and ${rows} stay.`
+
+/* ---------- the technical numbers: what stands on one line ---------- */
+
+export const TECHNICAL_LINES = {
+  mincer: 'Mincer-Zarnowitz', interval: '95% interval', intervalAlone: '95% interval, this try by itself', intervalLink: '95% interval of that link', start: 'start', slope: 'slope', alpha: 'alpha', of: 'of', to: 'to', others: 'See them',
+} as const
+export const withinName = (points: number): string => `Within ${drawn(points, 'points', { places: Number.isInteger(points * 10) ? 1 : 2 })} points`
+export const otherNames = (n: number): string => `${count(n)} other ${plural(n, 'name')} ${n === 1 ? 'belongs' : 'belong'} to other kinds of answer.`
