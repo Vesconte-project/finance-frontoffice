@@ -1,4 +1,5 @@
 import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
+import { linkAll } from './links.mjs'
 
 /**
  * Invented companies of the industry of a commodity, as the backend sends them (`companies` of `/v1/instruments/<id>/related` and `/exposure`):
@@ -20,11 +21,11 @@ const COMPANIES = Array.from({ length: 30 }, (_, place) => ({ id: `QM${String(pl
 const WITHOUT = { QM06: 'stopped', QM08: 'checking', QM09: 'few_months', QM10: 'no_rate' }
 
 const peer = (instrument, place) => {
-  const tie = instrument.id === 'QM07' ? -0.71 : round(0.89 - place * 0.019, 3), values = Array.from({ length: 40 }, (_, at) => round(100 + at * (0.9 - place * 0.045) + 5 * Math.sin(at / 4 + place) - 5 * Math.sin(place)))
+  const link = instrument.id === 'QM07' ? -0.71 : round(0.89 - place * 0.019, 3), values = Array.from({ length: 40 }, (_, at) => round(100 + at * (0.9 - place * 0.045) + 5 * Math.sin(at / 4 + place) - 5 * Math.sin(place)))
   return {
     currency: 'USD', missing: null, change: { value: round(values.at(-1) - 100, 4), unit: 'percent', from: FROM, to: TO, basis: 'payouts' }, line: { from: FROM, to: TO, values: [100, ...values.slice(1)] },
     // Too few weeks to be compared.
-    instrument, tie: instrument.id === 'QM09' ? null : tie, weeks: instrument.id === 'QM09' ? 14 : 53, basis: { code: 'industry', value: INDUSTRY },
+    instrument, link: instrument.id === 'QM09' ? null : link, ...(instrument.id === 'QM09' ? { noTie: 'few_weeks' } : {}), basis: { code: 'industry', value: INDUSTRY },
   }
 }
 const row = (instrument, place) => {
@@ -36,7 +37,7 @@ const row = (instrument, place) => {
 }
 const head = (more) => ({ industry: INDUSTRY, which: 'followed_today', followed: 41, largest: 30, currency: 'USD', missing: null, ...more })
 const credit = (figure) => [{ provider: 'yfinance', attribution: 'Source: Yahoo Finance.', figures: [figure], ours: [figure] }]
-const around = (count) => { const peers = COMPANIES.slice(0, count).filter(({ id }) => !['QM06', 'QM08', 'QM10'].includes(id)).map(peer).sort((a, b) => Math.abs(b.tie ?? 0) - Math.abs(a.tie ?? 0)); return { peers, companies: head(count < 30 ? { followed: count } : {}), sources: credit('change_1w') } }
+const around = (count) => { const peers = linkAll(COMPANIES.slice(0, count).filter(({ id }) => !['QM06', 'QM08', 'QM10'].includes(id)).map(peer), 53).sort((a, b) => Math.abs(b.link?.value ?? 0) - Math.abs(a.link?.value ?? 0)); return { peers, companies: head(count < 30 ? { followed: count } : {}), sources: credit('change_1w') } }
 const LEFT_OUT = [{ month: '2013-04-01', why: 'contract' }, { month: '2020-04-01', why: 'below_zero' }, { month: '2025-07-01', why: 'contract' }]
 const moved = (count) => ({ companies: head({ ...(count < 30 ? { followed: count } : {}), move: 4.6, from: '2011-12-01', to: '2026-11-01', months: 177, leftOut: LEFT_OUT, rose: 45, fell: 41, less: { id: 'QAWLD', kind: 'fund', name: 'Qa World Shares ETF' }, rows: COMPANIES.slice(0, count).map(row), sources: credit('companies') }) })
 const none = (missing, end) => ({ ...(end === 'related' ? { peers: [] } : {}), companies: head({ missing, followed: missing === 'not_ready' ? null : 3, ...(end === 'exposure' ? { rows: [] } : {}) }) })

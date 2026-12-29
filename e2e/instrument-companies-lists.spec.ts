@@ -85,7 +85,7 @@ test('a tab is opened by its link and by the keyboard, and only its own list is 
   await expect(page).toHaveURL(/\/commodities\/qa-oil\/companies$/)
   await expect(link).toBeFocused()
   await page.goto('/commodities/qa-gas/economy')
-  await expect(page.getByRole('heading', { name: 'Linked currencies' })).toBeVisible({ timeout: 4_000 })
+  await expect(page.getByRole('heading', { name: 'Currencies and the price' })).toBeVisible({ timeout: 4_000 })
 })
 
 test('all the rows open by the keyboard, and close again', async ({ page }) => {

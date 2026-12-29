@@ -19,7 +19,7 @@ import FilingsList, { type Filing } from '@/components/stocks/events/FilingsList
 import type { StockResearchIdentity } from '@/lib/stock-research'
 import styles from './StockEventsResearch.module.css'
 import { formatWeekday } from '@/lib/format-date'
-import { whenOf, whenWords } from '@/lib/when'
+import { onDay, readWhen, whenWords } from '@/lib/when'
 
 function formatNumber(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return ''
@@ -44,10 +44,10 @@ export default function StockEventsResearch({
   const isFund = data.kind === 'fund'
   const read = new Date(), now = read.getTime(), today = read.toISOString().slice(0, 10)
   // Results, dividends and splits, one for each event.
-  const happenings = companyEvents(events?.rows ?? [], today)
+  const happenings = companyEvents(events?.rows ?? [])
 
   const earnings = data.summary.nextEarnings
-  const nextWhen = isFund ? null : nextResults(earnings, today)
+  const nextWhen = isFund ? null : nextResults(earnings)
   // A fund's next event is its next dividend.
   const next = isFund ? happenings.find((event) => event.category === 'dividends' && event.state === 'to_come') ?? null
     : nextWhen && eventMarker('next-results', 'earnings', resultsTitle(earnings?.fiscalPeriod), nextWhen, { resultId: earnings?.resultId })
@@ -62,7 +62,7 @@ export default function StockEventsResearch({
   // Every filed document, newest first, with plain names.
   const filings: Filing[] = (disclosures?.rows ?? [])
     .flatMap((row, index) => {
-      const when = row.domain === 'filings' && row.documentUrl && row.occursAt ? whenOf(row, 'filing', row.occursAt.slice(0, 10), today, { state: 'out' }) : null
+      const when = row.domain === 'filings' && row.documentUrl && row.occursAt ? readWhen(row.when) ?? onDay(row.occursAt.slice(0, 10)) : null
       return when ? [{ key: row.eventId ?? String(index), date: when.day, technical: whenWords(when, 'filing').technical, url: row.documentUrl!, ...describeFiling(row.documentType, row.title) }] : []
     })
     .sort((left, right) => right.date.localeCompare(left.date))

@@ -8,7 +8,7 @@ import { onDay } from '../../when'
 import { BANKS, decisionDays, expectedOn, expectedPath, policyMonths, stepsOf } from './banks'
 import { pageHref } from './open'
 import { TEN_YEAR, US } from './bonds'
-import { changeOver, RATE_CHANGE, rangesFor, standing, trendOver } from './derive'
+import { changeOver, RATE_CHANGE, rangesFor, standing, trendOver, madeLink } from './derive'
 import { bell, INFLATION_12M, LAST_DAY, monthlySeries, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, seeded, UNEMPLOYMENT, WORLD_SHARES } from './economy'
 import { dailySeries, weeklySeries } from './seed'
 import { average, byDate, monthsAfter, round } from './sums'
@@ -269,5 +269,5 @@ const TIES: Readonly<Record<string, readonly [basis: string, tie: number]>> = {
   JPY: ['raises while others cut', -0.44], AUD: ['raises again since 2026', -0.4], INR: ['weighs growth against food prices', 0.17], KRW: ['weighs the won against the dollar', 0.29],
 }
 export const FED_CONNECTIONS: Connection[] = BANKS.filter((bank) => bank.currency !== 'USD').map(({ currency, name, slug, region }) => ({
-  key: slug, kind: 'central-bank', name, short: SHORT[currency], group: region, href: pageHref('central-bank', slug), basis: TIES[currency][0], tie: TIES[currency][1], ...trendOver(policyMonths(currency, '2025-12'), '1Y', RATE_CHANGE),
+  key: slug, kind: 'central-bank', name, short: SHORT[currency], group: region, href: pageHref('central-bank', slug), basis: TIES[currency][0], link: madeLink(TIES[currency][1], Object.keys(TIES).length), ...trendOver(policyMonths(currency, '2025-12'), '1Y', RATE_CHANGE),
 }))

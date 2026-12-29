@@ -10,7 +10,7 @@ import type { ViewChoice, TabChoices } from '../../view-params'
 import { pageHref } from './open'
 import { priceOf } from './companies'
 import { marketFrame } from './country'
-import { beside, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangesFor, standing, trendOver } from './derive'
+import { beside, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangesFor, standing, trendOver, madeLink } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
@@ -170,7 +170,7 @@ const OIL_LINKS: readonly Connection[] = ([
   ['QARF', 'Qa Gulf Refining', 'Refiners', 'turns oil into fuel', 0.4, 5.1], ['QACH', 'Qa Chemicals Rhein', 'Chemicals', 'oil is 36% of its costs', -0.2, -3.6],
   ['QAWJ', 'Qa West Airlines', 'Airlines', 'fuel is 31% of its costs', -0.5, -7.9], ['QAIA', 'Qa Iberia Airways', 'Airlines', 'fuel is 28% of its costs', -0.4, -4.4],
   ['QAAF', 'Qa Air Freight', 'Freight', 'fuel is 27% of its costs', -0.3, null], ['QAHL', 'Qa Shipping Lines', 'Freight', 'fuel is 19% of its costs', -0.2, 2.3],
-] as const).map(([code, name, group, basis, tie, change], index) => ({ key: code.toLowerCase(), kind: 'company', name, short: code, group, basis, tie, ...beside(wti, tie, change ?? yearOf(code), 41 + index) }))
+] as const).map(([code, name, group, basis, tie, change], index, all) => ({ key: code.toLowerCase(), kind: 'company', name, short: code, group, basis, link: madeLink(tie, all.length), ...beside(wti, tie, change ?? yearOf(code), 41 + index) }))
 
 const overviews = new Map<Grade, CommodityOverview>()
 export function oilOverview(grade: Grade): CommodityOverview {

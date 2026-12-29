@@ -472,7 +472,7 @@ export default async function TickerPage({
         marketCap={marketCapValue}
         holdings={holdings}
         sectorWeights={fundamentals?.sectorWeights ?? []}
-        nextResults={nextResults(tickerSummary.nextEarnings, new Date().toISOString().slice(0, 10))}
+        nextResults={nextResults(tickerSummary.nextEarnings)}
         relatedAssets={relatedAssetsPromise}
         relationshipsGate={relationshipsGate}
         scorecard={scorecard}

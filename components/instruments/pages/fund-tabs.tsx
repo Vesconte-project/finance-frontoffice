@@ -54,7 +54,7 @@ export function Overview({ code, page, study, inside, related }: From & { study:
         {(data) => (data?.cost ? <ResearchChapter id="cost" label={data.cost.name} measure={MEASURE.revenue}><CostAndSize {...data.cost} /></ResearchChapter> : null)}
       </Answered>
       <Answered answer={related} name="Related funds" ticker={code} page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
-        {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} /> : null)}
+        {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} note={data.held > data.connections.length ? `The ${data.connections.length} closest of ${data.held}` : undefined} /> : null)}
       </Answered>
     </InstrumentPage>
   )

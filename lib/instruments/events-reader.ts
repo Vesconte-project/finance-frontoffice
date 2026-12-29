@@ -10,7 +10,7 @@ import { INSTRUMENT_KINDS } from './kinds'
 import { bankCalled, DID, LEVEL, looseFrom, meetingRow, type Meeting, type Moved } from './meetings'
 import { meetingIn } from './meetings-reader'
 import { rateName } from './rates-reader'
-import { isToCome, whenOf, type When } from '../when'
+import { isToCome, readWhen, type When } from '../when'
 
 /** The one file that knows how the backend speaks of events (`/events`), of an instrument of any kind. */
 
@@ -28,8 +28,8 @@ const headIn: Read<{ id: string; kind: PageKind; name: string; hasPage: boolean 
   return { id: words(raw.id, `${where}.id`), kind: oneOf(...PAGES)(raw.kind, `${where}.kind`), name: words(raw.name, `${where}.name`), hasPage: flag(raw.hasPage, `${where}.hasPage`) }
 }
 
-/** The moment of an event. What an answer without the block says of its state comes from the row itself, as `older`. */
-const whenIn = (raw: Raw, where: string, today: string, older?: Partial<When>): When => whenOf(raw, words(raw.kind, `${where}.kind`), day(raw.date, `${where}.date`), today, older) ?? refuse(`${where}.when`)
+/** The moment of an event. */
+const whenIn = (raw: Raw, where: string): When => readWhen(raw.when) ?? refuse(`${where}.when`)
 
 /** Why a day of the calendar has no figure of its own. */
 const MISSING = {
@@ -49,7 +49,7 @@ function releaseOf(one: Raw, at: string, today: string, on: string | null): Said
   const missing = orNull(oneOf('not_yet', 'not_out', 'not_kept', 'no_rate', 'not_collected'))(raw.missing, `${where}.missing`)
   const published = orNull(figure)(raw.published, `${where}.published`), now = orNull(figure)(raw.now, `${where}.now`), text = ({ value: held }: Figure) => formatInstrumentValue(held, unit)
   if ((published === null) !== (missing !== null)) refuse(`${where}.missing`)
-  const when = whenIn(one, at, today, { state: missing === 'not_yet' ? 'to_come' : 'out' }), coming = isToCome(when, today)
+  const when = whenIn(one, at), coming = isToCome(when, today)
   const again = flag(raw.again, `${where}.again`) ? 'full figures' : published?.early ? EARLY.toLowerCase() : null
   return {
     when, coming, note: [formatInstrumentDate(month(raw.period, `${where}.period`)), again].filter(Boolean).join(', '),
@@ -60,11 +60,11 @@ function releaseOf(one: Raw, at: string, today: string, on: string | null): Said
   }
 }
 
-function changeOf(one: Raw, at: string, today: string, own: boolean): Said & { moved: { name: string; before: number; after: number } } {
+function changeOf(one: Raw, at: string, own: boolean): Said & { moved: { name: string; before: number; after: number } } {
   const where = `${at}.rate`, raw = object(one.rate, where), before = number(raw.before, `${where}.before`), after = number(raw.after, `${where}.after`)
   if (before === after) refuse(where)
   const name = after > before ? DID.raised : DID.cut
-  return { when: whenIn(one, at, today), coming: false, moved: { name, before, after }, note: own ? null : name, figure: { text: formatInstrumentValue(after, LEVEL), small: `from\u00a0${formatInstrumentValue(before, LEVEL)}` } }
+  return { when: whenIn(one, at), coming: false, moved: { name, before, after }, note: own ? null : name, figure: { text: formatInstrumentValue(after, LEVEL), small: `from\u00a0${formatInstrumentValue(before, LEVEL)}` } }
 }
 
 /** What happened to the instrument and what is due. */
@@ -79,7 +79,7 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
     const one = object(item, where), date = day(one.date, `${where}.date`), kind = ofKind(one.kind, `${where}.kind`), head = headIn(one.instrument, `${where}.instrument`), own = head.id === id
     const href = own || !head.hasPage ? null : instrumentHref(head.kind, head.id.slice(head.id.indexOf(':') + 1), kind === 'rate_change' || kind === 'meeting' ? 'rate-changes' : undefined)
     if (kind === 'meeting') {
-      const meeting = meetingIn(one.meeting, `${where}.meeting`, date, (state) => whenIn(one, where, today, state), today)
+      const meeting = meetingIn(one.meeting, `${where}.meeting`, date, whenIn(one, where), today)
       if (own) meetings.push(meeting)
       const mine = ofBank.get(head.id)
       if (mine) mine.all.push(meeting); else ofBank.set(head.id, { name: head.name, all: [meeting] })
@@ -87,15 +87,15 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
       return { date, bank: head.id, row: () => meetingRow(meeting, { bank: head.name, own, href, key: `${date} ${head.id} meeting`, followed: followed.get(head.id) ?? null, ...(loose.get(head.id)?.dates.has(date) ? { loose: loose.get(head.id)!.words } : {}) }) }
     }
     if (kind === 'auction') {
-      const auction = auctionIn(one.auction, `${where}.auction`, date, (state) => whenIn(one, where, today, state), today), key = `${date} ${head.id} auction ${auctions.length}`
+      const auction = auctionIn(one.auction, `${where}.auction`, date, whenIn(one, where), today), key = `${date} ${head.id} auction ${auctions.length}`
       auctions.push(auction)
       return { date, bank: head.id, row: () => auctionRow(auction, key) }
     }
     if (kind === 'other') {
-      const when = whenIn(one, where, today), called = words(one.kindName, `${where}.kindName`)
+      const when = whenIn(one, where), called = words(one.kindName, `${where}.kindName`)
       return { date, bank: head.id, row: () => ({ key: `${date} ${head.id} ${called}`, date, kind, when, coming: isToCome(when, today), name: own ? called : head.name, href, note: own ? null : called, figure: null, none: 'No figure' }) }
     }
-    const { moved, ...said } = kind === 'release' ? { ...releaseOf(one, where, today, on), moved: null } : changeOf(one, where, today, own)
+    const { moved, ...said } = kind === 'release' ? { ...releaseOf(one, where, today, on), moved: null } : changeOf(one, where, own)
     if (own && moved) changes.push({ date, before: moved.before, after: moved.after })
     // The figures of a country itself stand under its name in the backend, which does not say what they are.
     const name = own ? moved?.name ?? words(one.title, `${where}.title`) : head.name

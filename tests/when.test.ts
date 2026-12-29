@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { hasUsualHour, isToCome, KIND_NAME, onDay, readWhen, timeLeft, whenOf, whenWords, type When } from '../lib/when'
+import { hasUsualHour, isToCome, KIND_NAME, onDay, readWhen, timeLeft, whenWords, type When } from '../lib/when'
 import { readRepoFile } from './copy-scan'
 
 /* When an event happens: one answer, in the same words for every kind and on every page. */
@@ -72,18 +72,6 @@ test('a block that cannot be read is none, and a word that is new here only says
   for (const wrong of [null, 'x', [], {}, { ...EXACT, day: '2026-11' }, { ...EXACT, hour: '4 pm' }, { ...EXACT, hour: null }, { ...EXACT, timezone: '-05:00' }, { ...EXACT, at: 'soon' }, { ...EXACT, hourIs: 'whole_hour' }, { ...EXACT, lastDay: 'later' }]) assert.equal(readWhen(wrong), null, JSON.stringify(wrong))
   assert.equal(whenWords(readWhen({ ...EXACT, hourIs: 'about', dayIs: 'rumoured' })!, 'results').line, 'Nov 17, 2026')
   assert.equal(whenWords(onDay('2026-11-17', { hourIs: 'starts_the_day' }), 'merger').line, 'Nov 17, 2026')
-  assert.equal(whenOf({ when: { day: 'x' }, time: null }, 'release', '2026-11-17', '2026-11-17'), null)
-})
-
-test('an answer from before the block says the day and the hour that it has, and nothing of an hour that it lacks', () => {
-  const older = (row: object, kind = 'release', more: Partial<When> = {}) => whenOf(row, kind, '2026-11-17', '2026-11-17', more)
-  assert.equal(whenWords(older({ time: '08:30', timezone: 'America/New_York' })!, 'release').line, 'Nov 17, 2026 · 08:30, New York time')
-  assert.equal(older({ time: '08:30', timezone: 'America/New_York' })!.at, '2026-11-17T13:30:00.000Z')
-  for (const row of [{}, { time: null, timezone: null }, { time: null, timezone: 'America/New_York' }, { when: null }]) assert.deepEqual([whenWords(older(row)!, 'release').line, whenWords(older(row)!, 'release').technical], ['Nov 17, 2026', null])
-  assert.equal(whenWords(older({}, 'rate_change')!, 'rate_change').line, 'Nov 17, 2026 · first day in force')
-  // On its day it is still to come: nothing there says that its hour has passed.
-  assert.deepEqual([older({})!.state, whenOf({}, 'release', '2026-11-16', '2026-11-17')!.state, older({}, 'meeting', { state: null })!.state], ['to_come', 'out', null])
-  for (const wrong of [{ time: '8.30', timezone: 'UTC' }, { time: '08:30', timezone: 'Nowhere/At all' }, { time: 830, timezone: 'UTC' }]) assert.equal(older(wrong), null)
 })
 
 test('usual hours are told of the moments that show one', () => {
@@ -97,6 +85,6 @@ test('no other file has these words, and none reads an hour of its own', () => {
   for (const file of files) {
     const text = readRepoFile(file)
     for (const words of ['hour not known', 'expected day', 'we have no figure yet', 'ex-dividend date: ', 'may still move ·', 'first day in force', 'first day after the split', 'exchange time']) assert.ok(!text.includes(words), `${file}: ${words}`)
-    for (const reader of [/\binstantIn\b/, /\btimeZonePlace\b/, /\bearningsTime\b/]) assert.ok(!reader.test(text), `${file}: ${reader}`)
+    for (const reader of [/\btimeZonePlace\b/, /\bearningsTime\b/]) assert.ok(!reader.test(text), `${file}: ${reader}`)
   }
 })

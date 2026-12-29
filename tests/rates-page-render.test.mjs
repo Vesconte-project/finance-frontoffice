@@ -13,6 +13,7 @@ import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
 import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
+import { linkOf } from '../e2e/fixtures/links.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { gapPoints, instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
 import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
@@ -256,7 +257,7 @@ test('the related bonds are countries alone, with how alike they moved said plai
   assert.match(text, /How alike the yields moved from month to month, Oct 2021 to Oct 2026\./)
   assert.equal(list.split('<li').length - 1, 8)
   assert.ok([...list.matchAll(/href="([^"]+)"/g)].every(([, href]) => href.startsWith('/countries/')))
-  assert.match(textOf(list), /Qa Place 1 \+0\.04 pts/)
+  assert.match(textOf(list), /Qa Place 1 \+0\.93 \([^)]+\), luck less than 1 in 100 \+0\.04 pts/)
   assert.ok(!/correlat/i.test(text))
   assert.match(text, /Related government bonds · Source: Qa Bank of Records/)
 })
@@ -394,8 +395,8 @@ test('a change that starts before its period says since when, beside it or in th
   const change = { value: 3.2, unit: 'percent', tone: 'price', period: 'in 12 months' }, late = 'since Nov 3, 2025', since = { ...change, late }
   const both = (drawn, usual, says) => { assert.match(drawn(change).text, usual); assert.ok(!drawn(change).text.includes('since')); assert.match(drawn(since).text, says) }
   both((moved) => draw('components/instruments/LastYear.tsx', 'default', { name: 'Qa', change: moved }), /3\.2% in 12 months$/, /3\.2% since Nov 3, 2025$/)
-  const ties = (moved) => [{ key: 'a', kind: 'index', name: 'Qa One', short: 'One', href: '/indexes/a', group: 'Indexes', tie: 0.8, basis: '60 months', mini: [1, 2], change: moved }]
-  both((moved) => draw('components/instruments/Related.tsx', 'default', { label: 'related', name: 'Qa', line: [1, 2], connections: ties(moved) }), /Closest 12 months Qa One \+3\.2%/, /Closest 12 months Qa One since Nov 3, 2025 \+3\.2%/)
+  const ties = (moved) => [{ key: 'a', kind: 'index', name: 'Qa One', short: 'One', href: '/indexes/a', group: 'Indexes', link: linkOf(0.8, 60, 1), basis: '60 months', mini: [1, 2], change: moved }]
+  both((moved) => draw('components/instruments/Related.tsx', 'default', { label: 'related', name: 'Qa', line: [1, 2], connections: ties(moved) }), /Closest 12 months Qa One \+0\.80 \([^)]+\), luck less than 1 in 100 \+3\.2%/, /Closest 12 months Qa One \+0\.80 \([^)]+\), luck less than 1 in 100 since Nov 3, 2025 \+3\.2%/)
   const { yearFigure } = load('components/instruments/pages/fund-cells.tsx')
   both((moved) => { const html = renderToStaticMarkup(yearFigure(undefined).cell({ change: moved, line: null, without: {}, name: 'Qa' })); return { html, text: textOf(html).trim() } }, /^\+3\.2%$/, /^\+3\.2% since Nov 3, 2025$/)
   // A column whose every row starts on one day says it once, in its head.

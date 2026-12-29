@@ -75,7 +75,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       real: {
         ...(hasNothing(pricesHere) ? {} : { lead: { blocks: { '{name} and consumer prices': (waiting) => <ConsumerPricesBlock title={`${name} and consumer prices`} name={name} came={pricesHere ?? prices} waiting={waiting} /> } } }),
         ...(hasNothing(here) ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} came={here ?? trade} waiting={waiting} /> } } }),
-        ...(currencies ? { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} line={monthOf()} currencies={currencies} waiting={waiting} /> } } } : {}),
+        ...(currencies ? { currencies: { blocks: { 'Currencies and the price': (waiting) => <CurrenciesBlock name={name} page={page} line={monthOf()} currencies={currencies} waiting={waiting} /> } } } : {}),
         ...(hasNothing(partHere) ? {} : { inflation: { blocks: { 'Contribution to inflation': (waiting) => <InflationPartBlock name={name} came={partHere ?? part} waiting={waiting} /> } } }),
       },
       foot: <><SourceLines answers={[...(currencies ? [currencies] : []), prices, part]} /><TradeCredit came={here ?? trade} /></>,

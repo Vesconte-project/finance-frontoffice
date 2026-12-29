@@ -820,7 +820,7 @@
     "estimated": 473,
     "last_estimated": "1999-05-31",
     "wait": {
-     "working_days": 22,
+     "working_days": 23,
      "after": "period_end",
      "longest_seen": true
     },
@@ -1151,7 +1151,7 @@
     "estimated": 485,
     "last_estimated": "1999-05-31",
     "wait": {
-     "working_days": 12,
+     "working_days": 37,
      "after": "period_end",
      "longest_seen": true
     },

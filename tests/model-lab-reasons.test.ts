@@ -13,6 +13,7 @@ import { HOLDOUT_REFUSED } from '../lib/model-lab/holdout'
 import { PROPOSE_REFUSED, WITHDRAW_REFUSED } from '../lib/model-lab/models'
 import { REMOVAL_REFUSED } from '../lib/model-lab/removals'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
+import { REFUSED_STATE } from '../lib/model-lab/run-view'
 import { RUN_SETTINGS_REFUSAL } from '../lib/model-lab/run-settings'
 import { WHY } from '../lib/model-lab/test-periods'
 import { DROPPED_REASON } from '../lib/model-lab/universes'
@@ -54,6 +55,7 @@ const WORDS: Readonly<Record<string, (code: string) => boolean>> = {
   dropped: (code) => Object.hasOwn(DROPPED_REASON, code),
   refused_run: (code) => Object.hasOwn(RUN, code),
   refused_again: (code) => code === RUN_SETTINGS_REFUSAL,
+  refused_view: (code) => Object.hasOwn(REFUSED_STATE, code),
   refused_keep: (code) => Object.hasOwn(KEEP_REFUSED, code),
   refused_hold_out: (code) => Object.hasOwn(HOLDOUT_REFUSED, code),
   refused_proposal: (code) => Object.hasOwn(PROPOSE_REFUSED, code) || Object.hasOwn(WITHDRAW_REFUSED, code),

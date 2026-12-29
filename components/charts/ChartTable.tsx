@@ -10,15 +10,17 @@ import styles from './ChartTable.module.css'
  *
  * Usage: `<ChartTable caption="Weight by company" head={['Company', 'Weight']} rows={() => rows} />`
  */
-export default function ChartTable({ caption, head, rows }: {
+export default function ChartTable({ caption, label = 'Table', head, rows }: {
   caption: string
+  /** What opens it: the exact figures behind plain words. */
+  label?: string
   head: readonly string[]
   rows: () => readonly { key: string; cells: readonly ReactNode[] }[]
 }) {
   const [open, setOpen] = useState(false)
   return (
     <details className={styles.root} data-chart-table="" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className={styles.summary}>Table</summary>
+      <summary className={styles.summary}>{label}</summary>
       {open ? (
         <div className={styles.scroll} tabIndex={0} role="region" aria-label={caption} data-swipe-ignore="" data-lenis-prevent="">
           <table className={styles.table}>

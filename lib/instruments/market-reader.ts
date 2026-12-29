@@ -12,6 +12,7 @@ import { RECOUNTED_ALONE } from './recounted'
 import { returnPartsIn } from './return-parts-reader'
 import type { StudyMeasure, StudyRange, StudyView } from './study'
 import { binsOf, changesIn, chapterOf, dailyMove, dateIn, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers, rangesOf, withChange } from './moving-reader'
+import { closestFirst } from './related'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesMark, SeriesPoint } from './view'
 
 /**
@@ -404,6 +405,6 @@ export function readMarketRelated(payload: unknown, id: string, { kind, money }:
     basis: kind === 'crypto' ? () => `price, ${counted}` as `price, in ${string}` : dividendsOf,
     said: (change) => (kind === 'index' && change.basis !== counted ? change.basis ?? null : null),
   })
-  const near = peers.flatMap(({ connection }) => (connection ? [connection] : [])).sort((a, b) => Math.abs(b.tie ?? 0) - Math.abs(a.tie ?? 0))
+  const near = closestFirst(peers.map(({ connection }) => connection))
   return { connections: near.slice(0, ON_THE_WHEEL), held: near.length, line: lineOf(own.line, 'own.line'), counted, sources: sourcesIn(raw.sources, { change_1y: AROUND[kind] }) }
 }

@@ -119,13 +119,12 @@ test('every reader has the same line of an event, wherever they are', async ({ b
   expect(new Set(lines).size).toBe(1)
 })
 
-test('with an answer that says only the day, the next results have their day and nothing of the hour', async ({ page }) => {
+test('results that came without an hour say so, and no hour is made up', async ({ page }) => {
   const errors = trackErrors(page)
-  // A listing whose fixture has no block.
   await page.goto('/stocks/QASUSP/events')
   await expect(page.locator('[data-event-timeline]')).toBeVisible()
   await page.locator('[data-event-timeline] button[data-category="earnings"]:visible').last().click()
-  await expect(page.locator('[data-timeline-reading]')).toHaveText(/^ResultsQASUSP quarterly results \(fixture 8\)Aug 13, 2026$/)
-  await expect(page.locator('[data-event-timeline]')).not.toContainText(/hour|UTC|time/)
+  await expect(page.locator('[data-timeline-reading]')).toHaveText(/^ResultsQASUSP quarterly results \(fixture 8\)Aug 13, 2026 · hour not knownthe source gives no hour$/)
+  await expect(page.locator('[data-event-timeline]')).not.toContainText(/\d\d:\d\d|UTC|New York time/)
   expect(errors).toEqual([])
 })

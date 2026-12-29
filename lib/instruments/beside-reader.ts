@@ -1,6 +1,6 @@
 import 'server-only'
 import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
-import { linksIn } from './links-reader'
+import { linkIn, linksIn } from './links-reader'
 import { missingIn } from './market-reader'
 import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, NotBeside, QuartersBeside } from './markets'
 import { hrefOf } from './moving-reader'
@@ -19,7 +19,6 @@ const creditsOf = (raw: Raw, part: string, name: string) => sourcesIn(raw.source
 const QUARTER_END = /^\d{4}-(03|06|09|12)$/
 /** A quarter is sent by the first day of its last month: `2026-09-01` is `2026-Q3`. */
 const quarter = (value: unknown, where: string): InstrumentDate => { const read = month(value, where); return QUARTER_END.test(read) ? `${read.slice(0, 4)}-Q${Number(read.slice(5)) / 3}` : refuse(where) }
-const share = (value: unknown, where: string) => { const read = number(value, where); return Math.abs(read) <= 1 ? read : refuse(where) }
 
 function quartersIn(value: unknown, title: string): Omit<QuartersBeside, 'sources'> {
   const raw = object(value, 'quarters'), ends = each(quarter)(raw.ends, 'quarters.ends'), own = each(number)(raw.own, 'quarters.own')
@@ -42,11 +41,11 @@ function quartersIn(value: unknown, title: string): Omit<QuartersBeside, 'source
 
 const windowIn = (value: unknown, where: string): LinkedCurrencies['windows'][number] => {
   const raw = object(value, where), found = each((sent, at) => {
-    const one = object(sent, at), head = object(one.instrument, `${at}.instrument`), id = words(head.id, `${at}.instrument.id`), tie = share(one.tie, `${at}.tie`)
+    const one = object(sent, at), head = object(one.instrument, `${at}.instrument`), id = words(head.id, `${at}.instrument.id`)
     oneOf('currency')(head.kind, `${at}.instrument.kind`)
-    return { id, name: words(head.name, `${at}.instrument.name`), href: hrefOf('currency', id), tie, stands: flag(one.stands, `${at}.stands`) }
+    return { id, name: words(head.name, `${at}.instrument.name`), href: hrefOf('currency', id), link: orNull(linkIn)(one.link, `${at}.link`) }
   })(raw.currencies, `${where}.currencies`)
-  return { key: oneOf('5Y', '10Y')(raw.key, `${where}.key`), to: month(raw.to, `${where}.to`), compared: found.length, currencies: found.flatMap(({ stands, ...one }) => (stands ? [one] : [])) }
+  return { key: oneOf('5Y', '10Y')(raw.key, `${where}.key`), to: month(raw.to, `${where}.to`), compared: found.length, currencies: found.sort((a, b) => Math.abs(b.link?.value ?? 0) - Math.abs(a.link?.value ?? 0)) }
 }
 
 /** Each part is null for a commodity that has none: one without a price by month has neither. */
@@ -60,7 +59,7 @@ export function readCommodityBeside(payload: unknown, id: string): CommodityBesi
   const quarters = maybe((value) => quartersIn(value, title))(raw.quarters, 'quarters'), windows = maybe(each(windowIn))(raw.currencies, 'currencies')?.filter(({ compared }) => compared)
   return {
     quarters: quarters?.beside.length ? { ...quarters, sources: creditsOf(raw, 'quarters', 'Price and inflation by quarter') } : null,
-    currencies: windows?.length ? { title, windows, sources: creditsOf(raw, 'currencies', 'Linked currencies') } : null,
+    currencies: windows?.length ? { title, windows, sources: creditsOf(raw, 'currencies', 'Currencies and the price') } : null,
   }
 }
 

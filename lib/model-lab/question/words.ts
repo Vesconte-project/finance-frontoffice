@@ -560,3 +560,8 @@ export const TECHNICAL_LINES = {
 } as const
 export const withinName = (points: number): string => `Within ${drawn(points, 'points', { places: Number.isInteger(points * 10) ? 1 : 2 })} points`
 export const otherNames = (n: number): string => `${count(n)} other ${plural(n, 'name')} ${n === 1 ? 'belongs' : 'belong'} to other kinds of answer.`
+
+/* ---------- two answers side by side ---------- */
+
+export const COMPARE_NO_UNIT = 'The two answers have no unit in common, so there is no difference.'
+export const COMPARE_NOT_YET = 'The difference is not calculated yet.'

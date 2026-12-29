@@ -39,7 +39,7 @@ test('every example of the contract is read, whole and unchanged', () => {
 test('the examples are the files of the contract, with the count of things not used as the backend sends it now', () => {
   const all = createHash('sha256')
   for (const file of readdirSync(FOLDER).sort()) all.update(file).update(readFileSync(join(FOLDER, file)))
-  assert.equal(all.digest('hex'), '87a9679a3e956e081e9b68729d553c29eb46be5c38f6f350b08871c05539d56b')
+  assert.equal(all.digest('hex'), 'a8481af792bed0713297cc5a44794f2e2d6964b284965c338cc36c438c5e6aa5')
 })
 
 test('a field, a code or a unit that the contract does not have is refused, and so is a missing field', () => {

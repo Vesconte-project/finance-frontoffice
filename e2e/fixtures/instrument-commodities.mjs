@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { drawnAs, instrumentCurrenciesRows, measure, monthsBack, on, PERCENT, plus, RANGES, round, six, weekday } from './instrument-currencies.mjs'
 import { instrumentMarketsRows } from './instrument-markets.mjs'
 import { instrumentRatesRows } from './instrument-rates.mjs'
+import { linkOf } from './links.mjs'
 
 /**
  * Invented commodities, and invented positions in the futures of anything, as the backend sends them
@@ -239,7 +240,7 @@ function positions(id, asked) {
   }
 }
 
-/** What a commodity moved beside. The oil has it all, with currencies that stand out over ten years and none over five; the gold no quarters, the coal no inflation and no currency that stands out, and the corn no price by month to measure from. */
+/** What a commodity moved beside. The oil has it all, with currencies whose range is without 0 over ten years and none over five; the gold no quarters, the coal no inflation and only ranges that hold 0, and the corn no price by month to measure from. */
 function exposure(id) {
   const source = COMMODITIES[id] ?? COMMODITIES['commodity:qa-oil'], head = { instrument: { id, kind: 'commodity', name: source.name }, traded: 'USD', currency: null, missing: null, others: [], effects: [] }
   if (id === 'commodity:qa-corn') return { ...head, traded: null, missing: 'no_source' }
@@ -248,9 +249,9 @@ function exposure(id) {
   const fund = (code, name) => ({ id: code, kind: 'fund', name }), rates = ends.map((end) => (end === '2025-12-01' ? null : round(3 + 2.5 * Math.sin(Number(end.slice(0, 4)) + Number(end.slice(5, 7)) / 12), 2)))
   const beside = [{ key: 'shares', instrument: fund('QAWLD', 'Qa World Shares ETF'), changes: ends.map((_, place) => swing(place, 2, 7)) }, { key: 'bonds', instrument: fund('QABND', 'Qa Broad Bond ETF'), changes: ends.map((_, place) => (place < 8 ? null : swing(place, 4, 3))) }]
   const named = instrumentCurrenciesRows().filter(({ id: one }) => /:qa-/.test(one)).slice(0, 7), all = many ? [...named, ...Array.from({ length: 20 }, (_, place) => ({ id: `currency:qa-other-${place + 1}`, kind: 'currency', name: `Qa other money ${place + 1}` }))] : named, linked = (months, seed, size) => all.map(({ id: one, kind, name }, place) => {
-    const tie = round(many ? (place % 3 ? 1 : -1) * size * (1.03 - place * 0.029) : size * Math.sin(place * 2 + seed), 3), reach = 1.96 / Math.sqrt(months - 3), at = Math.atanh(tie)
-    return { instrument: { id: one, kind, name }, tie, low: round(Math.tanh(at - reach), 3), high: round(Math.tanh(at + reach), 3), stands: Math.abs(at) * Math.sqrt(months - 3) > 2.69, months }
-  }).sort((a, b) => Math.abs(b.tie) - Math.abs(a.tie))
+    const value = round(many ? (place % 3 ? 1 : -1) * size * (1.03 - place * 0.029) : size * Math.sin(place * 2 + seed), 3)
+    return { instrument: { id: one, kind, name }, link: linkOf(value, months, all.length) }
+  }).sort((a, b) => Math.abs(b.link.value) - Math.abs(a.link.value))
   const whole = id !== 'commodity:qa-gold', priced = many || id === 'commodity:qa-oil' || METALS.includes(id), parts = [...(whole ? ['quarters'] : []), 'currencies']
   return {
     ...head, title: source.lines.monthly.title,

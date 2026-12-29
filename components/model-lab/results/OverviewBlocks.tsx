@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
 import EquityChart from '@/components/model-lab/EquityChart'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
@@ -9,6 +10,8 @@ import { fallText, percentText, why, type CheckLine, type CostBar, type Headline
 import { PICKED_AFTER_RESULTS } from '@/lib/model-lab/checks'
 import { tallyOf, type CheckSummaryRead } from '@/lib/model-lab/check-summary'
 import { reasonText } from '@/lib/model-lab/results'
+import { MISSING_REASON } from '@/lib/missing-value'
+import type { Gap } from '@/lib/model-lab/run-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, ZeroBar } from './marks'
 
@@ -20,34 +23,39 @@ import { GlyphMark, ZeroBar } from './marks'
  */
 
 /** The headline's right side: "This run" and the benchmark as bars from zero, each with its served percent. */
-export function HeadlineBarsView({ bars, benchmark, family }: { bars: HeadlineBars; benchmark: string; family: string | null }) {
+export function HeadlineBarsView({ bars, benchmark, family, missing = null }: { bars: HeadlineBars; /** Null when the run declared no comparison: it stands alone. */ benchmark: string | null; family: string | null; /** Why the benchmark has no figure, when that is known. */ missing?: Gap | null }) {
   const max = Math.max(Math.abs(bars.run ?? 0), Math.abs(bars.benchmark ?? 0), 1)
   return (
     <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-x-3 gap-y-2 text-body-sm" data-headline-bars="" {...boardElement('run.headline-bars')}>
       <span className="text-content-primary">This run</span>
       {bars.run === null ? <BeingBuiltCell subject="This run" height={10} /> : <ZeroBar value={bars.run} max={max} color={familyColor(family)} width="100%" />}
       <span className="text-right font-mono text-[13px] tabular-nums text-content-primary" data-headline-run="">{bars.run === null ? null : percentText(bars.run)}</span>
-      <span className="text-content-secondary">{benchmark}</span>
-      {bars.benchmark === null ? <BeingBuiltCell subject={benchmark} height={10} /> : <ZeroBar value={bars.benchmark} max={max} color="var(--network-node)" width="100%" />}
-      <span className="text-right font-mono text-[13px] tabular-nums text-content-secondary" data-headline-benchmark="">{bars.benchmark === null ? null : percentText(bars.benchmark)}</span>
+      {benchmark === null ? null : (
+        <>
+          <span className="text-content-secondary">{benchmark}</span>
+          {bars.benchmark !== null ? <ZeroBar value={bars.benchmark} max={max} color="var(--network-node)" width="100%" /> : missing ? <MissingValue variant="label" reason={missing.word} detail={missing.detail} subject={benchmark} /> : <BeingBuiltCell subject={benchmark} height={10} />}
+          <span className="text-right font-mono text-[13px] tabular-nums text-content-secondary" data-headline-benchmark="">{bars.benchmark === null ? null : percentText(bars.benchmark)}</span>
+        </>
+      )}
     </div>
   )
 }
 
 /** "Return over time": the run after costs in its family's hue and the benchmark dotted, with their ends written. */
-export function ReturnChart({ dates, run, benchmark, benchmarkName, family }: { dates: readonly string[] | null; run: readonly number[] | null; benchmark: readonly number[] | null; benchmarkName: string; family: string | null }) {
+export function ReturnChart({ dates, run, benchmark, benchmarkName, family, added = null }: { dates: readonly string[] | null; run: readonly number[] | null; benchmark: readonly number[] | null; benchmarkName: string; family: string | null; /** One more line, which the reader asked for. */ added?: Readonly<{ name: string; series: readonly number[] | null }> | null }) {
   if (!dates?.length || !run?.length) {
     return <BeingBuilt size="chart" height={370} label="Return over time" headingLevel="h2" element="run.return-chart">The run after costs and its benchmark, day by day.</BeingBuilt>
   }
   const items = [
     { name: 'This run, after costs', series: run, color: familyColor(family) },
     ...(benchmark?.length === run.length ? [{ name: benchmarkName, series: benchmark, color: 'var(--network-node)', dash: '2 3' }] : []),
+    ...(added?.series?.length === run.length ? [{ name: added.name, series: added.series, color: 'var(--text)', dash: '6 4' }] : []),
   ]
   return (
-    <section aria-label="Return over time" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" {...boardElement('run.return-chart')}>
+    <section aria-label="Return over time" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-3 sm:py-5" {...boardElement('run.return-chart')}>
       <h2 className="text-card-title text-content-primary">Return over time</h2>
       <div className="mt-2.5">
-        <EquityChart dates={dates} items={items} label={`Return over time: this run after costs${items.length > 1 ? ` and ${benchmarkName}` : ''}`} height={290} />
+        <EquityChart dates={dates} items={items} label={`Return over time: ${['this run after costs', ...items.slice(1).map((item) => item.name)].join(', ')}`} height={290} />
       </div>
     </section>
   )
@@ -65,11 +73,9 @@ function Card({ title, href, element, children }: { title: string; href: string 
   )
 }
 
-/**
- * Worst fall: the run's served deepest fall (ENG-374), beside its benchmark's (not served yet:
- * Being built in place). With neither a value nor a reason (an older backend), Being built too.
- */
-export function WorstFallCard({ fall, missing, benchmark, family, href }: { fall: number | null; missing: Readonly<{ word: string; detail: string }> | null; benchmark: string; family: string | null; href: string | null }) {
+/** Worst fall: the run's deepest fall, beside its comparison's and that of the one the reader added, on one scale. */
+export function WorstFallCard({ fall, missing, others, family, href }: { fall: number | null; missing: Gap | null; others: readonly Readonly<{ name: string; fall: number | null; missing: Gap | null }>[]; family: string | null; href: string | null }) {
+  const max = Math.max(...[fall, ...others.map((o) => o.fall)].map((x) => Math.abs(x ?? 0)), 0.1)
   return (
     <Card title="Worst fall" href={href} element="run.card-worst-fall">
       {fall === null ? (
@@ -77,13 +83,16 @@ export function WorstFallCard({ fall, missing, benchmark, family, href }: { fall
       ) : (
         <p className="font-mono text-2xl tabular-nums text-content-primary" data-worst-fall="">{fallText(fall)}</p>
       )}
-      <div className="mt-3 grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-caption">
+      <div className="mt-3 grid grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-caption">
         <span className="text-content-primary">Run</span>
-        {fall === null ? <BeingBuiltCell subject="Run" height={8} /> : <ZeroBar value={fall} max={Math.abs(fall)} color={familyColor(family)} width="100%" height={8} />}
-        <span className="text-content-primary">{benchmark}</span>
-        <BeingBuiltCell subject={`${benchmark} worst fall`} height={8} />
+        {fall === null ? <span className="col-span-2"><BeingBuiltCell subject="Run" height={8} /></span> : <><ZeroBar value={fall} max={max} color={familyColor(family)} width="100%" height={8} /><span className="text-right font-mono tabular-nums">{fallText(fall)}</span></>}
+        {others.map((o) => (
+          <Fragment key={o.name}>
+            <span className="text-content-primary">{o.name}</span>
+            {o.fall !== null ? <><ZeroBar value={o.fall} max={max} color="var(--network-node)" width="100%" height={8} /><span className="text-right font-mono tabular-nums text-content-secondary" data-fall-of={o.name}>{Math.abs(o.fall) < 0.05 ? '0.0%' : fallText(o.fall)}</span></> : <span className="col-span-2"><MissingValue variant="label" reason={o.missing?.word ?? MISSING_REASON.notReported} detail={o.missing?.detail} subject={`${o.name} worst fall`} /></span>}
+          </Fragment>
+        ))}
       </div>
-      <div className="mt-3"><BeingBuiltCell subject={`How far ${benchmark} fell`} width={140} height={18} /></div>
     </Card>
   )
 }

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { EarningsHistoryRow, NextEarningsRow } from './ticker-data'
-import { isToCome, whenOf, type When } from './when'
+import { readWhen, type When } from './when'
 
 export type SafeEarningsObservation = {
   resultId: string | null
@@ -66,7 +66,7 @@ export function normalizeEarningsHistory(rows: EarningsHistoryRow[]): EarningsHi
 }
 
 /** When the next results are, from the summary: the backend names the ones that are next. Null when none are to come. */
-export function nextResults(row: NextEarningsRow | null, today: string): When | null {
-  const when = row?.earningsDate ? whenOf(row, 'results', row.earningsDate.slice(0, 10), today) : null
-  return when && isToCome(when, today) ? when : null
+export function nextResults(row: NextEarningsRow | null): When | null {
+  const when = readWhen(row?.when)
+  return when?.state === 'to_come' ? when : null
 }

@@ -52,6 +52,8 @@ import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShar
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
+import { RUN_VIEW_FIXTURES, fixtureRunView, type RunViewFixture } from './run-view'
+import type { RunViewAnswer, RunViewChoice } from '../run-view'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
 import { formatDay } from '../../format-date'
@@ -199,12 +201,14 @@ export type FixtureState = Readonly<{
   inputs: 'same' | 'tables' | 'families'
   /** ENG-1567: the same engines calculated two runs compared (or an older backend serves no row), other versions did, or one run recorded none. */
   engines: 'same' | 'differ' | 'not-recorded'
+  /** ENG-1724: how the view of a finished run answers (`fixtures/run-view.ts`). */
+  view: RunViewFixture
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', holdoutStep: 'absent', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', holdoutStep: 'absent', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same', view: 'served' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -248,6 +252,7 @@ const CHOICES = {
   days: ['absent', 'new', 'old', 'old-short', 'unrecorded', 'mixed'],
   inputs: ['same', 'tables', 'families'],
   engines: ['same', 'differ', 'not-recorded'],
+  view: RUN_VIEW_FIXTURES,
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -1289,6 +1294,13 @@ export class FixtureSource implements ModelLabSource {
     if (!results.variants.some((v) => v.id === variantId)) throw new ModelLabError('not-found')
     const stock = symbol ?? this.world.specs.find((sp) => specId(sp.key) === results.thesisId)?.assets[0] ?? 'ACME'
     return fixturePredictionSeries(testId, variantId, stock, this.now())
+  }
+  async runView(testId: string, variantId: string, choice: RunViewChoice): Promise<RunViewAnswer> {
+    const results = await this.getTestResults(testId)
+    // A signal test has no money.
+    const variant = results.variants.find((v) => v.id === variantId) ?? null
+    if (testId === signalTestId() || (results.status !== 'expired' && !variant)) throw new ModelLabError('not-found')
+    return fixtureRunView({ results, variant, detail: variant ? await this.getVariantDetail(testId, variantId) : null, choice, state: this.state.view })
   }
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
     const detail = await this.ungatedDetail(id, variantId)

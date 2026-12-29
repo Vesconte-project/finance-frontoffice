@@ -16,6 +16,7 @@
   align-items: center;
   gap: 0.625rem;
   min-height: 34px;
+  padding-block: 0.25rem;
   margin: 0;
   color: var(--text);
   font-size: 0.875rem;
@@ -71,6 +72,14 @@
   font-size: 0.75rem;
   /* The name may be cut, what its change counts and since when may not. */
   white-space: normal;
+  text-wrap: pretty;
+}
+
+.doubt {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.4;
 }
 
 .rows strong {

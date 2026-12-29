@@ -12,7 +12,6 @@ import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { setAuctions } = require('../../e2e/fixtures/instrument-auctions.mjs') as { setAuctions: (state: string) => void } // eslint-disable-line @typescript-eslint/no-require-imports -- the same
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown; delayMs?: number; headers?: Record<string, string> } | null } // eslint-disable-line @typescript-eslint/no-require-imports -- the stub is an ES module of its own
-const { older } = require('../../e2e/fixtures/when.mjs') as { older: <T>(answer: T) => T } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* The auctions of a government's bonds, on the real rows of their source: how they are read, in which words, and what a list is without them. */
 
@@ -51,9 +50,6 @@ test('one to come says its day, its hour and its amount, and nothing that is not
   // Its day went by and the result is not here: it is no longer to come.
   const passed = on(auctions((body) => { body.events = [{ ...body.events.at(-1), date: '2026-12-26', when: { ...body.events.at(-1).when, day: '2026-12-26', state: 'due' } }] }).rows, '2026-12-26')[0]
   assert.deepEqual([passed.coming, passed.figure, line(passed), passed.note], [false, { missing: 'Not available' }, 'Expected Dec 26, 2026 · we have no figure yet', null])
-  // In an answer without the block, on its day it still is, until the day is over.
-  const same = on(auctions((body) => { body.events = older([{ ...body.events.at(-1), date: '2026-12-27' }]) }).rows, '2026-12-27')[0]
-  assert.deepEqual([same.coming, same.figure, same.note], [true, null, '$44B offered'])
   const off = on(auctions((body) => { body.events.at(-1).auction.state = 'cancelled'; body.events.at(-1).when.state = null }).rows, '2026-12-29')[0]
   assert.deepEqual([off.note, off.none, off.figure, line(off)], ['Called off', 'Not held', null, 'Dec 29, 2026'])
 })

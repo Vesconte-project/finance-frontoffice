@@ -93,7 +93,7 @@ export function LevelsBlock({ name, page, first, study }: At & { study: Promise<
 /** Within a sentence: "the euro", "the Swiss franc". */
 const inSentence = (name: string) => `the ${name.includes(' ') ? name : name.toLowerCase()}`
 /** A market as tall as any: laid out unseen, it is the room of one that is still being read. */
-const ROOM: ShareMarket = { key: 'room', name: 'Stock market', money: moneyWords('USD'), basis: 'without dividends', missing: null, months: { since: '1996-09', until: '2026-09', leftOut: 10, rose: { months: 100, middle: -1 }, fell: { months: 100, middle: 1 }, better: null } }
+const ROOM: ShareMarket = { key: 'room', name: 'Stock market', money: moneyWords('USD'), basis: 'without dividends', missing: null, months: { since: '1996-09', until: '2026-09', leftOut: 10, rose: { months: 100, middle: -1 }, fell: { months: 100, middle: 1 }, link: { value: -0.3, low: -0.42, high: -0.19, right: 95, luck: 12, compared: 3, rows: 200, cases: 200 } } }
 
 /**
  * The answer is its own and can be the last to come, with chapters under it: while it is read, and if it does not load, the block is

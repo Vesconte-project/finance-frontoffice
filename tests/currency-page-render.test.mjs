@@ -116,10 +116,11 @@ test('a currency has its rate, the others in it, its days at each rate and its o
 
 const sharesIn = (html) => { const [, block] = html.match(/(<section[^>]*aria-label="Qa \w+ and shares"[^]*?<\/section>)/); return textOf(block) }
 
-test('each market shows its two middles, their months and its own money, and a side only where it stands', async () => {
+test('each market shows its two middles, their months and its own money, and how closely the two moved', async () => {
   const text = sharesIn((await currency('qa-mark')).html)
-  assert.match(text, /^ ?Qa mark and shares Middle monthly change Qa Harbour 50 In euros, without dividends Feb 1999 to Nov 2026 Qa mark rose 161 months \+0\.4% Qa mark fell 173 months \+1\.5% Did better in the months the Qa mark fell\./)
-  assert.match(text, /Qa 500 In US dollars, without dividends May 1996 to Nov 2026, 3 months left out Qa mark rose 178 months \+1\.1% Qa mark fell 189 months \+1\.3% These months do not tell the two sides apart\./)
+  assert.match(text, /^ ?Qa mark and shares Middle monthly change Qa Harbour 50 In euros, without dividends Feb 1999 to Nov 2026 Qa mark rose 161 months \+0\.4% Qa mark fell 173 months \+1\.5% Link with the Qa mark: \u22120\.31 Between \u22120\.\d\d and \u22120\.\d\d\. Luck alone gives a link at least this far from 0 in less than 1 of 100/)
+  assert.match(text, /Qa 500 In US dollars, without dividends May 1996 to Nov 2026, 3 months left out Qa mark rose 178 months \+1\.1% Qa mark fell 189 months \+1\.3% Link with the Qa mark: \u22120\.06 Between \u22120\.\d\d and \+0\.\d\d\. Luck alone gives a link at least this far from 0 in \d\d of 100/)
+  assert.doesNotMatch(text, /did better|tell the two sides/i)
   assert.match(text, /Each market is counted in its own money\. Qa mark is counted against its trade basket\./)
   assert.doesNotMatch(text, /because|due to|will |expect|\?/i)
   // All the bars of a block are on one scale: the sizes of two equal changes are equal.

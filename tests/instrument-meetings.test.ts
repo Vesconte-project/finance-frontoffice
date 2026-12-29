@@ -8,7 +8,6 @@ import { bankCalled, decisionsOf, haveMeetings, lineSince, nextMeeting } from '.
 import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
-const { older } = require('../../e2e/fixtures/when.mjs') as { older: <T>(answer: T) => T } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* The meetings of central banks: what each did, who voted how and when the next is, and never more than the answer says. */
 
@@ -158,14 +157,12 @@ test('a bank has its article inside a sentence, where its name takes one', () =>
 test('a meeting whose day has passed is never said to be coming, though nobody has said that it was held', () => {
   // The next one was to be on Dec 23, and the page is read on Dec 25.
   const late = (state: string) => (body: Json) => { body.knownOn = '2026-12-25'; for (const one of body.events) if (one.date === '2027-01-27') { one.date = '2026-12-23'; one.meeting.state = state; Object.assign(one.when, { day: '2026-12-23', at: '2026-12-23T19:00:00Z', state: 'due', dayIs: null }) } }
-  for (const state of ['scheduled', 'tentative']) for (const [events, said] of [[read(VOTE, late(state)), 'Expected Dec 23, 2026 · we have no figure yet'], [country(VOTE, late(state)), 'Expected Dec 23, 2026 · we have no figure yet'], [readInstrumentEvents((() => { const body = sent(VOTE); late(state)(body); return older(body) })(), VOTE), 'Dec 23, 2026 · 14:00, New York time']] as const) {
+  for (const state of ['scheduled', 'tentative']) for (const [events, said] of [[read(VOTE, late(state)), 'Expected Dec 23, 2026 · we have no figure yet'], [country(VOTE, late(state)), 'Expected Dec 23, 2026 · we have no figure yet']] as const) {
     const row = on(events.rows, '2026-12-23')
     assert.deepEqual([row.coming, row.note, line(row), row.figure], [false, null, said, { missing: 'Not out yet' }], state)
     assert.ok(!comingOf(events).includes(row) && pastOf(events)[0] === row)
   }
   assert.equal(nextMeeting(read(VOTE, late('scheduled')))!.date, '2027-03-17')
-  // In an answer without the block it is still to come on the day itself.
-  assert.equal(on(readInstrumentEvents((() => { const body = sent(VOTE); late('scheduled')(body); body.knownOn = '2026-12-23'; return older(body) })(), VOTE).rows, '2026-12-23').coming, true)
   // One that passed is not among the days that can still move.
   assert.match(line(on(read(VOTE, late('tentative')).rows, '2027-03-17')), /the day may still move$/)
 })

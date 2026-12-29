@@ -325,14 +325,14 @@ const BENCH_OPTIONS = { market: 'SPY', 'big-tech': 'QQQ', 'total-market': 'VTI',
 /**
  * Composer3: where the benchmark sits and what it is called, from the job's served
  * `benchmark_role` only. `defines_target`: inside "What is a hit" ("Beat"). `judges`: its own
- * quieter block after Hit means ("Compared with"). `none`, or no role served: no benchmark block.
+ * closed line after Hit means ("Official comparison", ENG-1724). `none`, or no role served: no benchmark block.
  */
 export type BenchmarkBlock = Readonly<{ role: 'defines_target' | 'judges'; place: 'hit' | 'after'; words: BoardWords }>
 
 export function benchmarkBlock(job: CapabilityJob | null): BenchmarkBlock | null {
   const role = job?.facts?.benchmarkRole ?? null
   if (role === 'defines_target') return { role, place: 'hit', words: { label: 'Beat', hint: 'Sets what counts as a hit.', options: { ...BENCH_OPTIONS, cash: 'None' } } }
-  if (role === 'judges') return { role, place: 'after', words: { label: 'Compared with', hint: 'For the report. A hit stays the same.', options: { ...BENCH_OPTIONS, cash: 'Nothing' } } }
+  if (role === 'judges') return { role, place: 'after', words: { label: 'Official comparison', hint: 'The checks use this one.', options: { ...BENCH_OPTIONS, cash: 'Nothing' } } }
   return null
 }
 

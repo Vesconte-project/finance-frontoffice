@@ -17,13 +17,12 @@ const buyersIn: Read<Buyers> = (value, where) => {
 }
 const usualIn: Read<NonNullable<Auction['usual']>> = (value, where) => { const raw = object(value, where); return { cover: above(raw.cover, `${where}.cover`), auctions: count(raw.auctions, `${where}.auctions`) } }
 
-export function auctionIn(value: unknown, where: string, date: string, whenIn: (older: Partial<When>) => When, today: string): Auction {
+export function auctionIn(value: unknown, where: string, date: string, when: When, today: string): Auction {
   const raw = object(value, where), said = words(raw.state, `${where}.state`), state = STATES.includes(said) ? said as Auction['state'] : 'unknown'
   const way = orNull(words)(raw.pays, `${where}.pays`), pays = way !== null && Object.hasOwn(RATES, way) ? way as Pays : null
   const rates = Object.fromEntries(Object.values(RATES).map((key) => [key, orNull(number)(raw[key], `${where}.${key}`)])), sent = Object.values(rates).filter((rate) => rate !== null).length
   // Only the one of its kind: under another name it would say another thing.
   if (pays && sent > (rates[RATES[pays]] === null ? 0 : 1)) refuse(`${where}.${RATES[pays]}`)
-  const when = whenIn({ ...(state === 'held' || state === 'unknown' ? { state: 'out' } : state === 'cancelled' ? { state: null } : {}), dayIs: state === 'tentative' && date >= today ? state : null })
   return {
     date, state, when, coming: isToCome(when, today), pays, months: orNull(above)(raw.termMonths, `${where}.termMonths`),
     currency: orNull(words)(raw.currency, `${where}.currency`), offered: orNull(above)(raw.offered, `${where}.offered`), rate: pays && rates[RATES[pays]],

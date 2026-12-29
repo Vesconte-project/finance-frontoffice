@@ -297,8 +297,8 @@ export function tickerSummaryFixture(ticker) {
       ticker,
       earningsDate: ticker === 'QAS' ? nextQasResults().day
         : ticker === 'QAM' ? '2000-01-01' : '2026-11-03',
-      // QAS says when, as the backend does; the others are of a backend that says only the day.
-      ...(ticker === 'QAS' ? nextQasResults().said : {}),
+      // Those of the others have passed, so none of theirs is still to come.
+      ...(ticker === 'QAS' ? nextQasResults().said : { resultId: `${ticker}-next`, ...moment('results', ticker === 'QAM' ? '2000-01-01' : '2026-11-03', 'due') }),
       epsEstimate: null,
       revenueEstimate: null,
       fiscalPeriod: ticker === 'QAS' ? '2027Q1' : null,
@@ -441,13 +441,13 @@ export function tickerEventsFixture(ticker) {
         domain: 'earningsEvents', eventId: `${ticker}-earnings-${quarter}`, symbol: ticker, eventType: 'earnings',
         title: `${ticker} quarterly results (fixture ${8 - quarter})`, classification: 'scheduled',
         occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, resultId: `${ticker}-${quarter}`, ...moment('results', day(offset), 'out'),
       })
       rows.push({
         domain: 'corporateActions', eventId: `${ticker}-dividend-${quarter}`, symbol: ticker, eventType: 'cash_dividend',
         title: `${ticker} quarterly dividend (fixture)`, classification: 'declared',
         occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...moment('ex_dividend', day(offset + 1), 'out'),
       })
     }
   }

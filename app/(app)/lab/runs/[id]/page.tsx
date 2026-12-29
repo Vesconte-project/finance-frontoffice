@@ -24,6 +24,7 @@ import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
+import { readViewChoice } from '@/lib/model-lab/run-view'
 import { evidenceDocumentTitle, leadVariant, runDayTitle, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
 import { surfaceMetadata } from '@/lib/surface-access'
 
@@ -108,6 +109,9 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const v = lead?.variant ?? null
   const job = r.job ?? v?.job ?? null
   // The rail: one read of the run index for this thesis and job, never one read per run.
+  // The run in the money the address asks for, beside every comparison (ENG-1724). Asked now, waited for where it is drawn.
+  const choice = readViewChoice(query)
+  const view = v && (set || !isSignalRun(v.envelope, null)) ? load(() => source.runView(r.id, v.id, choice)) : null
   const [thesis, detail, evidence, capabilities, runIndex] = await Promise.all([
     readThesis(r.thesisId),
     v ? load(() => source.getVariantDetail(r.id, v.id)) : Promise.resolve(null),
@@ -123,7 +127,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   // The thesis's evidence reads its latest run only; it is used here only when it reads this one.
   const own = evidence?.ok && evidence.data.testId === r.id && (evidence.data.variantId === null || evidence.data.variantId === v?.id) ? evidence.data : null
 
-  if (r.status === 'expired' || !v || !detail || !lead) {
+  if (r.status === 'expired' || !v || !detail || !lead || !view) {
     return (
       <div className="space-y-5">
         <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
@@ -192,6 +196,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       title={title}
       ledger={ledger}
       runs={runIndex?.ok ? runIndex.data.items : null}
+      choice={choice}
+      view={view}
     />
   )
 }
