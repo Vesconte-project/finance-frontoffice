@@ -41,6 +41,8 @@
 /* this will run */
 .sentence { margin-top: 8px; font-size: 1.125rem; line-height: 28px; text-wrap: pretty; }
 .reads { margin-top: 6px; color: var(--text-body); font-size: 0.875rem; line-height: 22px; text-wrap: pretty; }
+.sentence .open, .sentence .changed, .reads .open, .reads .changed, .changed { border-radius: 0; white-space: normal; }
+.together { white-space: nowrap; }
 .open, .changed { border-bottom: 1.5px dashed var(--line-strong); color: inherit; font: inherit; text-align: left; }
 button.open, button.changed { cursor: pointer; }
 .open:hover { border-bottom-color: var(--text); }
@@ -102,6 +104,7 @@ button.open, button.changed { cursor: pointer; }
 .table [data-number] { padding-right: 0; padding-left: 12px; text-align: right; white-space: nowrap; }
 
 /* before a question */
+.page > section { margin-top: 10px; }
 .begin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -8px; }
 .begin .cap { margin-right: 6px; }
 .beginThing { min-height: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); font-size: 0.8125rem; font-weight: 500; line-height: 20px; cursor: pointer; }
@@ -149,7 +152,8 @@ button.open, button.changed { cursor: pointer; }
   .role { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .capNote { display: inline; margin-left: 4px; }
   .chips { gap: 6px; }
-  .chip, .beginThing, .pick, .input { min-height: 44px; }
+  .chips .chip, .beginThing, .pick, .input { min-height: 44px; }
+  .page > section { margin-top: 4px; }
   .sentence { font-size: 1rem; line-height: 25px; }
   .reads { font-size: 0.8125rem; line-height: 19px; }
   .changes > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -188,4 +192,4 @@ button.open, button.changed { cursor: pointer; }
   .card { grid-template-columns: minmax(0, 1fr); }
   .picture { padding: 10px 14px 0; }
 }
-@media (pointer: coarse) { .quiet, .pick, .input, .beginThing, .chip { min-height: 44px; } }
+@media (pointer: coarse) { .quiet, .pick, .input, .beginThing, .chips .chip { min-height: 44px; } }

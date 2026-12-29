@@ -109,7 +109,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
           <QuestionBox text={ask.title ?? ''} busy={busy} autoFocus={editing} onAsk={(text) => { setEditing(false); move([{ do: 'said', text }]) }} onPick={(moves) => { setEditing(false); move(moves) }} />
         </div>
       )}
-      {test ? <p className={styles.fine}>{ASK.changeOrRun}</p> : <Things ask={ask} act={move} onAdd={(next) => setAdding((now) => (now?.as === 'add' && next.as === 'add' ? null : next))} busy={busy} adding={adding} addButton={addButton} />}
+      {test ? <p className={styles.fine}>{ASK.changeOrRun}</p> : ask.hand_over ? null : <Things ask={ask} act={move} onAdd={(next) => setAdding((now) => (now?.as === 'add' && next.as === 'add' ? null : next))} busy={busy} adding={adding} addButton={addButton} />}
       {adding ? <AddThing key={`${adding.as}:${adding.line}`} role={adding.role} query={adding.query} movesOf={adding.as === 'add' ? undefined : movesOf} onPick={(moves) => { closeList(); move(moves) }} onClose={closeList} busy={busy} /> : null}
       {news}
       <div className={styles.cols}>

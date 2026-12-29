@@ -71,21 +71,22 @@ export default function SettingField({ setting, onMove, busy, named = false }: P
   const [several, setSeveral] = useState(false)
   const tries = isTries(setting)
   const options = settingOptions(setting)
-  const own = { setting, onMove, busy, key: valueKey(setting.value) }
+  const own = { setting, onMove, busy }
+  const now = valueKey(setting.value)
   const picks = setting.kind === 'one' || setting.kind === 'length' || setting.kind === 'stretch'
   const open = several || tries
   return (
     <div className={styles.setting} data-setting={setting.path}>
       {named ? null : <span className={styles.settingName}>{setting.name}</span>}
       <div className={styles.settingBody}>
-        {setting.kind === 'day' ? <DayField {...own} /> : null}
-        {setting.kind === 'number' ? <NumberField {...own} /> : null}
-        {setting.kind === 'many' || (picks && open) ? <Several {...own} key="several" /> : null}
+        {setting.kind === 'day' ? <DayField key={now} {...own} /> : null}
+        {setting.kind === 'number' ? <NumberField key={now} {...own} /> : null}
+        {setting.kind === 'many' || (picks && open) ? <Several {...own} /> : null}
         {picks && !open ? <ChoiceControl label={setting.name} listed={options.length > 5 || options.reduce((n, option) => n + option.label.length, 0) > 52} options={options.map(({ key, label }) => ({ key, label }))} value={valueKey(setting.value)} onChange={(key) => { const option = options.find((one) => one.key === key); if (option) onMove(setMoves(setting, option.value)) }} analyticsId="lab_question_setting" /> : null}
         {picks && options.length > 1 ? (
           <button type="button" className={styles.quiet} aria-pressed={open} aria-label={`${setting.name}: ${ASK.severalTries}`} onClick={() => { setSeveral(!open); if (tries) onMove(setMoves(setting, valuesOf(setting)[0])) }}>{open ? ASK.oneValue : ASK.severalTries}</button>
         ) : null}
-        {setting.kind === 'length' && !open ? <LengthField {...own} key="length" /> : null}
+        {setting.kind === 'length' && !open ? <LengthField key={now} {...own} /> : null}
       </div>
     </div>
   )

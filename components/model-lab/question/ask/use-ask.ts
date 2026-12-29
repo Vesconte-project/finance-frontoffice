@@ -94,7 +94,6 @@ export function useAsk(first: AskBody | null) {
   useEffect(() => {
     const body = first ?? readDraft()
     if (!body) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draft is in the tab, so the page that the server made cannot know of it.
     setOpening(true)
     void send(body)
     return () => { pending.current?.abort(); pending.current = null }

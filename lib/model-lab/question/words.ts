@@ -327,7 +327,7 @@ export const ASK = {
   chosen: 'Chosen by us', seeAll: 'See all', closeAll: 'Close all', close: 'Close', severalTries: 'Try several', oneValue: 'Use one', otherLength: 'Another length', set: 'Set', noEnd: 'No limit', numbers: 'Two or more, with commas, are tries.',
   finalStep: 'The final test is a step of its own, after you see the result. Run it when you want, as often as you want. Each look is counted.',
   asked: 'Asked', askedOn: 'You asked for it on', source: 'Source', retry: 'Try again', notRun: 'It did not run', notChanged: 'Nothing changed', notOpened: 'It did not open', stop: 'It cannot run', warning: 'Stopped', refused: 'Refused', failed: 'Error', waiting: 'Working', starting: 'Starting the run',
-  money: 'Money runs on its own page', moneyWhy: 'Money still runs on its own page and only takes shares.', moneyAgain: 'Choose these again there', moneyShares: 'Shares', moneyDays: 'Days', moneyBehind: 'What stays behind', openMoney: 'Open money page',
+  money: 'Where money runs', moneyWhy: 'Money still runs on its own page and only takes shares.', moneyAgain: 'Choose these again there', moneyShares: 'Shares', moneyDays: 'Days', moneyBehind: 'What stays behind', openMoney: 'Open money page',
   allRuns: 'All runs', judged: 'judged', opening: 'Opening your question',
   enterAsks: 'Enter asks what you wrote', nothingFound: 'Nothing with that name', searching: 'Looking', addPlaceholder: 'Add a thing: a price, a rate, a country, a company', anything: 'Anything can stand beside anything.', found: 'found', toPick: 'What there is',
 } as const
