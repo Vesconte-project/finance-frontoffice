@@ -329,7 +329,7 @@ export const ASK = {
   asked: 'Asked', askedOn: 'You asked for it on', source: 'Source', retry: 'Try again', notRun: 'It did not run', notChanged: 'Nothing changed', notOpened: 'It did not open', stop: 'It cannot run', warning: 'Stopped', refused: 'Refused', failed: 'Error', waiting: 'Working', starting: 'Starting the run',
   money: 'Where money runs', moneyWhy: 'Money still runs on its own page and only takes shares.', moneyAgain: 'Choose these again there', moneyShares: 'Shares', moneyDays: 'Days', moneyBehind: 'What stays behind', openMoney: 'Open money page',
   allRuns: 'All runs', judged: 'judged', opening: 'Opening your question',
-  enterAsks: 'Enter asks what you wrote', nothingFound: 'Nothing with that name', searching: 'Looking', addPlaceholder: 'Add a thing: a price, a rate, a country, a company', anything: 'Anything can stand beside anything.', found: 'found', toPick: 'What there is',
+  enterAsks: 'Enter asks what you wrote', nothingFound: 'Nothing with that name', searching: 'Looking', addPlaceholder: 'Add a thing: a price, a rate, a country, a company', anything: 'Anything can stand beside anything.', found: 'found', toPick: 'What there is', more: 'Show more',
 } as const
 /** The rows of "Known before it runs" that count the cases. A question that learns judges some and learns from others. */
 export const judgedWord = (rowIs: RowIs, learns: boolean): string => `${capital(rowWord(rowIs, 2))}${learns ? ' judged' : ''}`

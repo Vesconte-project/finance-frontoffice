@@ -37,7 +37,7 @@ export default function Start({ start, text, busy, onAsk, onMove, children }: Re
       ) : null}
       {start.last.length ? (
         <section aria-labelledby="ask-last">
-          <div className={styles.listHead}><h2 id="ask-last" className={styles.h2}>{LAB.last}</h2><Link href={labHref.questions()} className={styles.quiet}>{ASK.allRuns}</Link></div>
+          <div className={styles.listHead}><h2 id="ask-last" className={styles.h2}>{LAB.last}</h2><Link href={labHref.runs()} className={styles.quiet}>{ASK.allRuns}</Link></div>
           <ul className={styles.last}>
             {start.last.map((row) => (
               <li key={row.test_id}>

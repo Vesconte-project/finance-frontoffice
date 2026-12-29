@@ -28,11 +28,14 @@ export default function InstrumentBand({
   identity,
   basePath,
   mark,
+  actions,
 }: {
   identity: InstrumentIdentity
   basePath: string
   /** What it says in the place of figures (`InstrumentContent.mark`). */
   mark?: ReactNode
+  /** At the end of the band, where it is wide: what can be done with the instrument. */
+  actions?: ReactNode
 }) {
   const { name, code, lineEnd, value, through, follows } = identity
   return (
@@ -69,6 +72,7 @@ export default function InstrumentBand({
               </div>
             </div>
           </div>
+          {actions ? <div className={styles.actions}>{actions}</div> : null}
           <TickerMobileControls ticker={name} />
         </div>
         <div className={chrome.navigation} data-ticker-navigation="" data-chrome-collision="">

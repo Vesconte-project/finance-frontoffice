@@ -67,9 +67,6 @@ export const labHref = {
   /** One version of a question's run. */
   answer: (testId: string, version?: number | null, part?: string): string => `${LAB_BASE}/runs/${testId}${q({ version: version ? String(version) : null })}${part ? `#${part}` : ''}`,
   compareAnswers: (...sides: readonly Readonly<{ testId: string; version?: number | null }>[]): string => `${LAB_BASE}/compare${q({ answers: sides.map((s) => (s.version ? `${s.testId}:${s.version}` : s.testId)).join(',') })}`,
-  measures: (): string => `${LAB_BASE}/measures`,
-  /** One measure of one thing, with the questions that begin from it. */
-  measure: (of: Readonly<{ concept: string; thing: string; detail: Readonly<Record<string, string>> }>): string => `${LAB_BASE}/measures/${encodeURIComponent(of.concept)}${q({ thing: of.thing, detail: Object.entries(of.detail).map(([k, v]) => `${k}=${v}`).join(',') })}`,
   /** The composer for a new thesis with money. */
   /** `job`: the composer opens on that job (a capability job id), when it is one a draft can say. */
   newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new/money${q({ idea: params.idea, job: params.job })}`,

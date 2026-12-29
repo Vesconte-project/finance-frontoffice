@@ -1,9 +1,7 @@
 'use client'
 
 import { Plus, Search } from 'lucide-react'
-import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { labHref } from '@/lib/model-lab/ia'
 import { addMoves, holdsText, markedAfter, measureKey, pickable } from '@/lib/model-lab/question/find'
 import { count } from '@/lib/model-lab/question/numbers'
 import type { Measure, Move, Role } from '@/lib/model-lab/question/types'
@@ -30,8 +28,8 @@ export default function AddThing({ role, onPick, onClose, busy, query = '', move
   const [value, setValue] = useState(query)
   const [marked, setMarked] = useState(-1)
   const [attempt, setAttempt] = useState(0)
-  const { found, waiting } = useMeasures(value.trim(), SHOWN, attempt)
-  const { items, total, failed } = found
+  const { found, waiting, more } = useMeasures(value.trim(), SHOWN, attempt)
+  const { items, total, next, failed } = found
 
   useEffect(() => { input.current?.focus() }, [])
   const pick = (measure: Measure | undefined) => { if (measure && !busy && pickable(measure)) onPick(movesOf(measure)) }
@@ -39,11 +37,11 @@ export default function AddThing({ role, onPick, onClose, busy, query = '', move
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); return onClose() }
     if (event.target !== input.current || event.nativeEvent.isComposing) return
     if (event.key === 'Enter') { event.preventDefault(); return pick(items[marked]) }
-    const next = markedAfter(event.key, marked, items.length)
-    if (next === null) return
+    const to = markedAfter(event.key, marked, items.length)
+    if (to === null) return
     event.preventDefault()
-    setMarked(next)
-    list.current?.children[next]?.scrollIntoView({ block: 'nearest' })
+    setMarked(to)
+    list.current?.children[to]?.scrollIntoView({ block: 'nearest' })
   }
 
   return (
@@ -66,8 +64,8 @@ export default function AddThing({ role, onPick, onClose, busy, query = '', move
       </ul>
       {items.length === 0 ? <p className={styles.none}>{failed ?? (waiting ? ASK.searching : ASK.nothingFound)}{failed ? <> <button type="button" className={styles.quiet} onClick={() => setAttempt(attempt + 1)}>{ASK.retry}</button></> : null}</p> : null}
       <div className={styles.foot}>
-        <span>{total > items.length ? `${count(items.length)} of ${count(total)}` : ASK.anything}</span>
-        <Link href={labHref.measures()} prefetch={false} className={styles.quiet}>{LAB.everything}</Link>
+        <span>{ASK.anything}</span>
+        {next ? <span className={styles.paging}>{count(items.length)} of {count(total)} <button type="button" className={styles.quiet} onClick={more}>{ASK.more}</button></span> : null}
       </div>
       <p className="sr-only" role="status">{waiting ? '' : failed ?? `${count(total)} ${ASK.found}`}</p>
     </section>

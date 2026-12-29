@@ -22,6 +22,8 @@
 .plus { display: flex; color: var(--text); }
 .hint { padding: 9px 18px; border-top: 1px solid var(--line); color: var(--text-body); font-size: 0.8125rem; line-height: 18px; }
 .list:empty + .hint { border-top: 0; }
+.all { margin-top: 10px; }
+.paging { display: inline-flex; align-items: center; gap: 12px; }
 .open { overflow: hidden; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); }
 .find { display: flex; align-items: center; gap: 12px; padding: 6px 18px; border-bottom: 1px solid var(--line); }
 .find svg { flex: none; }

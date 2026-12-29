@@ -1,13 +1,12 @@
 'use client'
 
-import Link from 'next/link'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { buttonClass } from '@/components/ui/Button'
-import { labHref } from '@/lib/model-lab/ia'
 import { addMoves, holdsText, markedAfter, measureKey, pickable } from '@/lib/model-lab/question/find'
 import type { Measure, QuestionBoxProps } from '@/lib/model-lab/question/types'
 import { ASK, LAB, RIGHT_WORDS } from '@/lib/model-lab/question/words'
 import { cn } from '@/lib/utils'
+import AddThing from './AddThing'
 import { useMeasures } from './use-measures'
 import styles from './Box.module.css'
 
@@ -23,6 +22,9 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
   const [value, setValue] = useState(text)
   const [open, setOpen] = useState(false)
   const [marked, setMarked] = useState(-1)
+  /** The whole list, in place. */
+  const [all, setAll] = useState(false)
+  const everything = useRef<HTMLButtonElement>(null)
   const q = value.trim()
   const { found, waiting } = useMeasures(open && q ? q : null, SHOWN)
   const { items } = found
@@ -82,7 +84,7 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
           onChange={(event) => { setValue(event.target.value); setOpen(true); setMarked(-1) }}
           onKeyDown={onKeyDown}
         />
-        <Link href={labHref.measures()} prefetch={false} className={cn(buttonClass({ variant: 'secondary' }), styles.everything)}>{LAB.everything}</Link>
+        <button ref={everything} type="button" aria-expanded={all} className={cn(buttonClass({ variant: 'secondary' }), styles.everything)} onClick={() => { close(); setAll(!all) }}>{LAB.everything}</button>
       </div>
       <div className={styles.under} hidden={!shown}>
         <ul ref={list} id={`${id}-list`} role="listbox" aria-label={ASK.toPick} className={styles.list} data-lenis-prevent="">
@@ -98,6 +100,7 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
         </ul>
         <p className={styles.hint}>{items.length ? ASK.enterAsks : `${ASK.nothingFound}. ${ASK.enterAsks}.`}</p>
       </div>
+      {all ? <div className={styles.all}><AddThing role="about" busy={busy} onPick={(moves) => { setAll(false); onPick(moves) }} onClose={() => { setAll(false); everything.current?.focus() }} /></div> : null}
       <p className="sr-only" role="status">{shown && !waiting ? `${items.length} ${ASK.found}` : ''}</p>
     </div>
   )

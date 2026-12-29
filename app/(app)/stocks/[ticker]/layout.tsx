@@ -3,11 +3,13 @@ import InstrumentFrame from '@/components/instruments/InstrumentFrame'
 import { findInstrument } from '@/components/instruments/InstrumentRoute'
 import OwnTabs from '@/components/instruments/OwnTabs'
 import funds from '@/components/instruments/pages/fund'
+import ExploreThis from '@/components/model-lab/question/measures/ExploreThis'
 import StockLifecycleContent from '@/components/stocks/StockLifecycleContent'
 import StockTabsAuto from '@/components/stocks/StockTabsAuto'
 import TickerTabSwipe from '@/components/stocks/TickerTabSwipe'
 import TickerUniverse from '@/components/stocks/TickerUniverse'
 import { instrumentHref } from '@/lib/instruments/href'
+import { exploreOf } from '@/lib/model-lab/question/explore'
 import { brandedTitle, companyTabTemplate, tickerFromParam } from '@/lib/page-title'
 import { getStockTickerChromeData } from '@/lib/stock-ticker-chrome'
 import styles from './StockTickerLayout.module.css'
@@ -30,13 +32,13 @@ export default async function StockTickerLayout({ children, params }: StockTicke
   const { ticker: param } = await params
   const ticker = tickerFromParam(param), fund = await findInstrument(funds, ticker), page = instrumentHref('fund', ticker)
   if (fund) return <InstrumentFrame content={fund} basePath={page}><OwnTabs kind="fund" page={page}>{children}</OwnTabs></InstrumentFrame>
-  const chromeData = getStockTickerChromeData(param)
+  const chromeData = getStockTickerChromeData(param), explore = exploreOf({ kind: 'company', slug: ticker })
 
   return (
     <div className={styles.page} data-stock-ticker-layout="">
       <TickerUniverse />
       <StockTabsAuto chromeData={chromeData} />
-      <div className={styles.content} data-arrival-part="content"><StockLifecycleContent params={params}>{children}</StockLifecycleContent></div>
+      <div className={styles.content} data-arrival-part="content"><StockLifecycleContent params={params}>{children}</StockLifecycleContent>{explore ? <ExploreThis pair={explore} as="block" /> : null}</div>
       <TickerTabSwipe />
     </div>
   )
