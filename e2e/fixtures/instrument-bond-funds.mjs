@@ -32,7 +32,7 @@ const fund = (id, name, place, years, more = {}) => {
   return {
     cost: costOf(round(0.0003 + (place % 7) * 0.0004, 4)), netAssets: sizeOf(48_200_000_000 / (place + 1) ** 1.6, date), date,
     ...(years ? { years: years[0], yearsFrom: years[1], yearsTo: years[2] } : {}), currency: 'USD', missing: null, ...yearOf(place, years?.[0] ?? 5),
-    instrument: { id, kind: 'fund', name }, tie: null, weeks: 0, basis: null, ...more,
+    instrument: { id, kind: 'fund', name }, link: null, basis: null, ...more,
   }
 }
 const without = (row, ...keys) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)))

@@ -1,3 +1,4 @@
+import { linkAll, linkAt, linkOf } from './links.mjs'
 /**
  * Synthetic answers on invented funds, used ONLY by the Playwright backend stub and the unit tests of the
  * fund page. This is not production data and must never be imported by application code.
@@ -175,10 +176,10 @@ function related(id, currency) {
   return { status: 200, body: {
     instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [], ...mine,
     ...(mine ? { compared: comparedWith(id, currency) } : {}),
-    peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
-      ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), tie: round(0.96 - index * 0.055, 3), weeks: 52,
+    peers: linkAll([...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
+      ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), link: round(0.96 - index * 0.055, 3),
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
-    })),
+    })), 52),
   } }
 }
 
@@ -218,13 +219,13 @@ function exposure(id, currency) {
   const effect = (code, turn) => ({ currency: code, years: Array.from({ length: 10 }, (_, index) => { const own = round(8 + Math.sin(index) * 14, 1), rate = round(Math.cos(index + turn) * 5, 1); return { year: 2017 + index, own, effect: rate, total: round(own + rate, 1), to: index === 9 ? LAST : null } }) })
   return { status: 200, body: {
     instrument: instrument(id), traded: 'USD', currency, missing: null,
-    others: others.map(([other, name, tie, count]) => {
+    others: others.map(([other, name, link, count]) => {
       const dates = weeksOf(count), own = dates.map((_, index) => round(Math.sin(index * 1.7) * 2, 2))
       return {
         instrument: { id: other, kind: 'fund', name },
-        windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, tie: round(tie - index * 0.05, 3), weeks })),
-        through: dates.filter((_, index) => index >= 51 && (count - 1 - index) % 4 === 0).map((date, index) => { const at = round(tie * (0.8 + 0.2 * Math.sin(index / 9)), 3); return { date, tie: at, low: round(at - 0.12, 3), high: round(Math.min(1, at + 0.09), 3) } }),
-        weeks: { dates, own, other: own.map((move, index) => round(move * tie + Math.cos(index * 2.3), 2)) },
+        windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, link: linkOf(round(link - index * 0.05, 3), weeks, others.filter(([, , , held]) => weeks <= held).length) })),
+        through: dates.filter((_, index) => index >= 51 && (count - 1 - index) % 4 === 0).map((date, index) => { return { date, link: linkAt(round(link * (0.8 + 0.2 * Math.sin(index / 9)), 3)) } }),
+        weeks: { dates, own, other: own.map((move, index) => round(move * link + Math.cos(index * 2.3), 2)) },
       }
     }),
     effects: [effect('EUR', 0), effect('GBP', 1), effect('JPY', 2)].sort((a, b) => Number(b.currency === currency) - Number(a.currency === currency)),
@@ -234,8 +235,8 @@ function exposure(id, currency) {
 /** The fund that currencies and bonds are read with: its ties to two funds of bonds and one of shares, and its return in any money of the invented currencies. Late in francs. */
 const POLICY = ['EUR', 'GBP', 'JPY', 'CHF'], MONEYS = [...POLICY, 'USD', 'HKD', 'ISK', 'TWD', 'SEK']
 function tracker(currency) {
-  const { body } = exposure('QAFLC', currency), [, tie] = body.others, years = body.effects[0].years
-  const as = (id, name, turn) => ({ ...tie, instrument: { id, kind: 'fund', name }, windows: tie.windows.map((window) => ({ ...window, tie: round(window.tie * turn, 3) })) })
+  const { body } = exposure('QAFLC', currency), [, bonds] = body.others, years = body.effects[0].years
+  const as = (id, name, turn) => ({ ...bonds, instrument: { id, kind: 'fund', name }, windows: bonds.windows.map(({ key, link }) => ({ key, link: linkOf(round(link.value * turn, 3), link.rows, 3) })) })
   const codes = [...new Set([currency, ...POLICY])].filter((code) => code !== 'USD')
   return { status: 200, delayMs: currency === 'CHF' ? 3000 : 0, body: {
     ...body, instrument: { id: 'SPY', kind: 'fund', name: 'Qa Tracker of 500' }, others: [as('IWM', 'Qa Tracker of 2000', -2), as('TLT', 'Qa Tracker of Bonds', 1), as('AGG', 'Qa Tracker of All Bonds', -0.6)],

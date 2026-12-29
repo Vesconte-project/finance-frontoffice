@@ -18,10 +18,10 @@ test('the companies around a commodity come by how closely each moved with it, w
   const raw = await sent('related'), came = readCompaniesAround(raw, ID)!
   // Three have no prices to compare, and one too few weeks.
   assert.deepEqual([came.connections.length, came.held, came.line, came.counted], [20, 26, null, 'with dividends, in US dollars'])
-  const ties = came.connections.map(({ tie }) => Math.abs(tie!))
+  const ties = came.connections.map(({ link }) => Math.abs(link!.value))
   assert.deepEqual(ties, [...ties].sort((a, b) => b - a))
   // One that moves against it is as near as one that moves with it.
-  assert.equal(came.connections.find(({ key }) => key === 'QM07')!.tie, -0.71)
+  assert.equal(came.connections.find(({ key }) => key === 'QM07')!.link!.value, -0.71)
   const [first] = came.connections
   assert.deepEqual([first.kind, first.href, first.short, first.group, first.change!.basis], ['company', '/stocks/QM01', 'QM01', 'Metal & Ore E&P', 'with dividends, in US dollars'])
   assert.equal(came.note, 'The 20 closest of the 30 largest companies we follow today under “Metal & Ore E&P”. Qa metal may not be most of what each sells.')

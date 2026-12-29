@@ -10,7 +10,7 @@ import { pageHref } from './open'
 import { FUND_NAMES } from './companies'
 import { US, yieldToday } from './bonds'
 import { countryFigures, inflationPath } from './countries'
-import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, standing, STATISTIC_CHANGE, trendOver, usualMoves } from './derive'
+import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, standing, STATISTIC_CHANGE, trendOver, usualMoves, madeLink } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { MONEY_NAMES } from './reader-money'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries, withPayouts } from './seed'
@@ -183,8 +183,8 @@ function densityOf(points: readonly SeriesPoint[], key: string, label: string): 
 /* ---------- With shares ---------- */
 
 const MARKETS: readonly ShareMarket[] = [
-  { key: 'home', name: 'Qa Europe 50', money: 'euros', basis: 'without dividends', missing: null, months: { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 171, middle: 0.8 }, fell: { months: 163, middle: 1.1 }, better: null } },
-  { key: 'abroad', name: 'Qa America 500', money: 'US dollars', basis: 'without dividends', missing: null, months: { since: '1996-05', until: '2026-11', leftOut: 0, rose: { months: 188, middle: 1.6 }, fell: { months: 179, middle: 0.4 }, better: 'rose' } },
+  { key: 'home', name: 'Qa Europe 50', money: 'euros', basis: 'without dividends', missing: null, months: { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 171, middle: 0.8 }, fell: { months: 163, middle: 1.1 }, link: madeLink(-0.08, 2, 334) } },
+  { key: 'abroad', name: 'Qa America 500', money: 'US dollars', basis: 'without dividends', missing: null, months: { since: '1996-05', until: '2026-11', leftOut: 0, rose: { months: 188, middle: 1.6 }, fell: { months: 179, middle: 0.4 }, link: madeLink(0.24, 2, 367) } },
 ]
 
 /* ---------- Overview ---------- */
@@ -246,7 +246,7 @@ const inBasket = byDate(BASKET)
 const connectionsOf = (reader: Reader): Connection[] => RELATED.filter(([code]) => code !== reader).map(([code, group, basis, tie]) => {
   const [, name, slug] = LISTED.find((item) => item[0] === code)!
   const own = reader === 'EUR', price = rateBetween(code, reader), points = own ? price.flatMap(({ date, value }) => (inBasket.has(date) ? [{ date, value: value * inBasket.get(date)! }] : [])) : price
-  return { key: code, kind: 'currency', name, short: code, href: pageHref('currency', slug), basis, tie, group, ...trendOver(points, '1Y', { ...PRICE_CHANGE, basis: `price, in ${own ? '20 currencies by trade' : MONEY_NAMES[reader]}` }) }
+  return { key: code, kind: 'currency', name, short: code, href: pageHref('currency', slug), basis, link: madeLink(tie, RELATED.length), group, ...trendOver(points, '1Y', { ...PRICE_CHANGE, basis: `price, in ${own ? '20 currencies by trade' : MONEY_NAMES[reader]}` }) }
 })
 
 const overviews = new Map<Reader, CurrencyOverview>()

@@ -78,7 +78,7 @@ export type FundCost = {
 }
 
 /** Other funds: how closely they move with this one, beside its own last 12 months, and what they cost. */
-export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini']; /** Null when neither its cost nor its size is known. */ cost: FundCost | null }
+export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini']; /** Null when neither its cost nor its size is known. */ cost: FundCost | null; /** How many it was compared with: the wheel has the closest. */ held: number }
 
 /** The largest holdings on past dates, by company, sector or country. */
 export type DatedGrouping = { key: string; label: string; frames: readonly DatedFrame[] }

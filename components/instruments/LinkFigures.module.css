@@ -1,0 +1,13 @@
+.root {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.root p {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}

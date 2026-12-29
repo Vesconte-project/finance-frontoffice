@@ -6,6 +6,7 @@ import { companyHref } from './href'
 import type { MarketRelated } from './markets'
 import { dividendsOf, ON_THE_WHEEL } from './market-reader'
 import { peersIn, publishers } from './moving-reader'
+import { closestFirst } from './related'
 
 /** The one file that knows how the backend speaks of the companies of a commodity's industry (`companies` of `/related` and of `/exposure`). */
 
@@ -38,8 +39,8 @@ export function readCompaniesAround(payload: unknown, id: string): MarketRelated
     kind: 'company', group: industry, naming: publishers(raw.sources), shortOf: (key) => key,
     basis: (change, where) => (dividendsOf(change, where) === 'with dividends' ? COUNTED : refuse(`${where}.basis`)),
   })
-  const near = peers.flatMap(({ connection }) => (connection ? [connection] : [])).sort((a, b) => Math.abs(b.tie ?? 0) - Math.abs(a.tie ?? 0)), connections = near.slice(0, ON_THE_WHEEL)
-  if (!near.some(({ tie }) => tie)) return null
+  const near = closestFirst(peers.map(({ connection }) => connection)), connections = near.slice(0, ON_THE_WHEEL)
+  if (!near.length) return null
   return {
     connections, held: near.length, line: null, counted: COUNTED, said: inSentence(name), note: `${whoWords(who, connections.length, near.length > connections.length)}. ${mayBeOther(name)}`,
     sources: sourcesIn(raw.sources, { change_1w: 'Related companies' }),

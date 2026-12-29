@@ -3,7 +3,9 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { compareChart, testRows, type SelectionSummary } from '@/lib/atlas-pro'
-import type { AtlasCompare, AtlasTest } from '@/lib/atlas-pro-model'
+import { COMPARE_PERIODS, type AtlasCompare, type AtlasTest } from '@/lib/atlas-pro-model'
+import { doubtWords, linkValue, SCALE } from '@/lib/instruments/links'
+import LinkFigures from '@/components/instruments/LinkFigures'
 import { formatCap } from './atlas-format'
 import type { Remote } from './use-atlas-json'
 import styles from './AtlasPro.module.css'
@@ -126,13 +128,14 @@ export function AtlasDock({ kind, sources, a, b, onPick, onClose, compare, test,
   )
 }
 
+const PERIOD = { year: 'Year', firstHalf: 'First half', secondHalf: 'Second half', last3Months: 'Last 3 months' } as const
+
 function CompareBody({ compare, labelA, labelB, onNote }: { compare: Remote<AtlasCompare>; labelA: string; labelB: string; onNote: () => void }) {
   if (compare.status === 'loading' || compare.status === 'idle') return <p className={styles.muted} role="status">Loading…</p>
   if (compare.status === 'invalid') return <p className={styles.empty}>Pick two different sets.</p>
   if (compare.status !== 'ok') return <p className={styles.empty}>This comparison could not load.</p>
   const data = compare.data
-  const chart = compareChart(data.series.map((point) => point.value))
-  const number = (value: number | null, subject: string) => (value === null ? <MissingValue reason="Not calculated" subject={subject} /> : value.toFixed(2))
+  const chart = compareChart(data.series.map((point) => point.link.value))
   return (
     <>
       {chart ? (
@@ -147,15 +150,16 @@ function CompareBody({ compare, labelA, labelB, onNote }: { compare: Remote<Atla
           <text x="554" y="119" fontSize="9" textAnchor="end" fill="var(--text-muted)">today</text>
         </svg>
       ) : <p className={styles.empty}>Not enough shared history for a line.</p>}
-      <div className={styles.dockNumbers}>
-        <span>Year <b>{number(data.year, 'Year')}</b></span>
-        <span>First half <b>{number(data.firstHalf, 'First half')}</b></span>
-        <span>Second half <b>{number(data.secondHalf, 'Second half')}</b></span>
-        <span>Last 3 months <b>{number(data.last3Months, 'Last 3 months')}</b></span>
-        <span>{data.a.count} vs {data.b.count} companies</span>
-      </div>
+      <dl className={styles.dockLinks}>
+        {COMPARE_PERIODS.map((key) => {
+          const link = data.links[key]
+          return <div key={key}><dt>{PERIOD[key]}</dt><dd><b>{link ? linkValue(link.value) : <MissingValue reason="Not calculated" subject={PERIOD[key]} />}</b>{link ? <small>{doubtWords(link)}</small> : null}</dd></div>
+        })}
+      </dl>
+      <p className={styles.muted}>{data.a.count} vs {data.b.count} companies. {SCALE}.</p>
+      <LinkFigures caption={`Links of ${labelA} and ${labelB}`} each="Days" rows={COMPARE_PERIODS.flatMap((key) => { const link = data.links[key]; return link ? [{ key, name: PERIOD[key], link }] : [] })} />
       <p className={styles.dockFoot}>
-        Correlation of the two sets&apos; average daily move beyond the market, in three-month windows.{' '}
+        How closely the two sets&apos; average daily moves beyond the market went together, in three-month windows.{' '}
         <button type="button" className={styles.chip} onClick={onNote}>Note</button>
       </p>
     </>

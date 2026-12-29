@@ -6,6 +6,7 @@ import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import LinkFigures from '@/components/instruments/LinkFigures'
 import RankedBars from '@/components/instruments/RankedBars'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -15,6 +16,7 @@ import { Suspense, use, type ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
+import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
 import { recountedNote } from '@/lib/instruments/recounted'
 import { BETWEEN, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
 
@@ -165,7 +167,6 @@ export function DeliveriesChapter({ name, page, first, deliveries, waiting }: Bl
   )
 }
 
-const LINK = { kind: 'index', decimals: 2 } as const
 const BESIDE = { shares: 'Shares', bonds: 'Bonds' } as const
 
 /** In place of figures that will not come: why, and not that they are being built. */
@@ -199,21 +200,22 @@ export function QuartersBlock({ name, page, first, quarters, line, waiting }: Bl
 }
 
 const YEARS = { '5Y': '5 years', '10Y': '10 years' } as const
-/** The currencies that moved with or against the price beyond what chance finds among so many, or that there is none. Neither is said to move the other. */
+/** Every currency that was compared with the price, the closest first, with its range and its luck. Neither is said to move the other. */
 export function CurrenciesBlock({ name, page, currencies, line, waiting }: Omit<BlockAt, 'first'> & Placed & { currencies: Promise<Answer<CommodityBeside['currencies']>>; waiting: ReactNode }) {
-  const title = 'Linked currencies', room = line?.month?.front ? APART : 'var(--currencies-room)'
+  const title = 'Currencies and the price', room = line?.month?.front ? APART : 'var(--currencies-room)'
   return (
     <Answered answer={currencies} name={title} ticker={name} page={page} limit="instrument" minHeight={room} around={(inside) => <div className={styles.currenciesRoom}>{inside}</div>}>
       {(data) => (data && 'missing' in data ? <Apart from="currencies" room={room} within={styles.currenciesRoom} /> : data ? (
         <SwitchPanel
           metas={Object.fromEntries(data.windows.map(({ key, to, compared }) => [key, `${compared} currencies compared, each in US dollars, by month, to ${formatInstrumentDate(to)}. ${data.title}`]))}
           choices={[{ key: 'years', label: 'Period', defaultValue: data.windows[data.windows.length - 1].key, options: data.windows.map(({ key }) => ({ key, label: YEARS[key] })) }]}
-          views={Object.fromEntries(data.windows.map(({ key, compared, currencies: held }) => [key, held.length ? (
+          views={Object.fromEntries(data.windows.map(({ key, currencies: held }) => [key, (
             <div key={key} className={styles.said}>
-              <p>{held.length} of the {compared} moved with or against the price in these {YEARS[key]}, more than chance explains. 1 is always together, −1 always opposite.</p>
-              <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} wide={8} rows={held.map(({ id, name: label, href, tie }) => ({ key: id, name: label, href, value: tie }))} />
+              <p>{SCALE}</p>
+              <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} wide={8} rows={held.map(({ id, name: label, href, link }) => ({ key: id, name: label, href, value: link?.value ?? null, missing: 'Did not move', under: link ? doubtWords(link) : undefined }))} />
+              <LinkFigures caption={`Links of currencies with ${name}, ${YEARS[key]}`} each="Months" rows={held.flatMap(({ id, name: label, link }) => (link ? [{ key: id, name: label, link }] : []))} />
             </div>
-          ) : <p key={key} className={styles.none}>No currency was clearly linked to the price in these {YEARS[key]}. We compared {compared}.</p>]))}
+          )]))}
         />
       ) : waiting)}
     </Answered>

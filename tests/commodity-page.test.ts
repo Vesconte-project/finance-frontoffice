@@ -615,17 +615,17 @@ test('a quarter without inflation is neither above nor below, and is counted', (
   assert.deepEqual([none.high, none.beside[0].unknown, none.beside[0].quarters[0].high], [null, 0, null])
 })
 
-test('only the currencies that stand out among all that were compared are said, with their sign and their page', () => {
+test('every currency that was compared is there, the closest first, with its range, its luck and its page', () => {
   const raw = sent(`${OIL}/exposure`).currencies, { windows, title } = beside(OIL).currencies!, [five, ten] = windows
   assert.deepEqual([windows.map(({ key }) => key), ten.to, title], [['5Y', '10Y'], '2026-11', 'Qa light oil, average of the month'])
-  // None over five years, although some have a range of their own without zero.
-  assert.deepEqual([five.currencies, five.compared, ten.compared], [[], 7, 7])
-  assert.ok(raw[0].currencies.some(({ low, high }: Json) => low > 0 || high < 0))
-  const held = raw[1].currencies.filter(({ stands }: Json) => stands)
-  assert.ok(held.length > 2 && held.length < 7)
-  assert.deepEqual(ten.currencies.map((one) => ({ ...one })), held.map(({ instrument: { id, name }, tie }: Json) => ({ id, name, href: `/currencies/${id.split(':')[1]}`, tie })))
-  assert.ok(ten.currencies.some(({ tie }) => tie < 0))
-  assert.deepEqual(beside(COAL).currencies!.windows.map(({ currencies, compared }) => [currencies.length, compared]), [[0, 7], [0, 7]])
+  // Also the ones whose range holds 0: over five years, all of them.
+  assert.deepEqual([five.currencies.length, five.compared, ten.compared], [7, 7, 7])
+  assert.ok(five.currencies.every(({ link }) => link!.low! <= 0 && link!.high! >= 0 && link!.luck! > 5))
+  assert.deepEqual(ten.currencies, raw[1].currencies.map(({ instrument: { id, name }, link }: Json) => ({ id, name, href: `/currencies/${id.split(':')[1]}`, link })))
+  assert.ok(ten.currencies.some(({ link }) => link!.value < 0))
+  // In the order of the link, whatever the order sent.
+  assert.deepEqual(beside(OIL, (answer) => { answer.currencies[1].currencies.reverse() }).currencies!.windows[1].currencies.map(({ link }) => Math.abs(link!.value)), ten.currencies.map(({ link }) => Math.abs(link!.value)))
+  assert.deepEqual(beside(COAL).currencies!.windows.map(({ currencies, compared }) => [currencies.length, compared]), [[7, 7], [7, 7]])
 })
 
 test('a part the backend has not is null, and the other stays', () => {
@@ -648,7 +648,7 @@ test('when the rates of a fund could not be read, what does not need them stays'
 })
 
 test('quarters and links that do not add up are refused', () => {
-  const changes: ((answer: Json) => void)[] = [(a) => { a.quarters.own.pop() }, (a) => { a.quarters.beside[0].changes.pop() }, (a) => { a.quarters.inflation.above.pop() }, (a) => { a.quarters.ends[3] = '2015-11-01' }, (a) => { a.quarters.ends.reverse() }, (a) => { a.quarters.beside[0].key = 'gold' }, (a) => { Object.assign(a.currencies[0].currencies[0], { tie: 1.2, low: 0.9, high: 1.3 }) }, (a) => { delete a.currencies[0].currencies[0].stands }, (a) => { a.currencies[0].key = '3Y' }, (a) => { a.currencies[0].currencies[0].instrument.kind = 'fund' }]
+  const changes: ((answer: Json) => void)[] = [(a) => { a.quarters.own.pop() }, (a) => { a.quarters.beside[0].changes.pop() }, (a) => { a.quarters.inflation.above.pop() }, (a) => { a.quarters.ends[3] = '2015-11-01' }, (a) => { a.quarters.ends.reverse() }, (a) => { a.quarters.beside[0].key = 'gold' }, (a) => { Object.assign(a.currencies[0].currencies[0].link, { value: 1.2, low: 0.9, high: 1.3 }) }, (a) => { delete a.currencies[0].currencies[0].link }, (a) => { a.currencies[0].key = '3Y' }, (a) => { a.currencies[0].currencies[0].instrument.kind = 'fund' }]
   for (const change of changes) assert.throws(() => beside(OIL, change), AnswerError, String(change))
 })
 

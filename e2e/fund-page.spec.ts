@@ -329,7 +329,7 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
       await page.goto('/stocks/QAFLC/exposure')
       const opened = main(page).getByRole('region', { name: 'Large US companies' })
       await expect(async () => { if (!await opened.count()) await choose(page, /Large US companies/); await expect(opened).toBeVisible({ timeout: 500 }) }).toPass()
-      await expect(opened.getByText('Margin of error')).toBeVisible()
+      await expect(opened.getByText('Range', { exact: true })).toBeVisible()
       await expect(opened.getByText('+0.85 over 3 years')).toBeVisible()
       await expect(opened.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/stocks/SPY')
       const week = opened.getByRole('radio', { name: 'By week' })
