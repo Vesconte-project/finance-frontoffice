@@ -18,9 +18,9 @@ const TITLES: ReadonlyArray<readonly [path: string, title: string]> = [
   ['/stocks/QAM/valuation', 'QAM Valuation · Vesconte'],
   ['/stocks/QAS/relationships', 'QAS Relationships · Vesconte'],
   // One address, three jobs: the tab says the same as the heading.
-  ['/lab/new', 'New thesis · Vesconte'],
-  ['/lab/new?thesis=none&edit=1', 'Edit thesis · Vesconte'],
-  ['/lab/new?again=none', 'Test again · Vesconte'],
+  ['/lab/new/money', 'New thesis · Vesconte'],
+  ['/lab/new/money?thesis=none&edit=1', 'Edit thesis · Vesconte'],
+  ['/lab/new/money?again=none', 'Test again · Vesconte'],
   ['/calendar/no-such-kind', 'Not found · Vesconte'],
   ['/no-such-page', 'Not found · Vesconte'],
 ]

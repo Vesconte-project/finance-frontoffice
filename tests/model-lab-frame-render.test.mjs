@@ -39,9 +39,9 @@ const StepRail = load('components/model-lab/frame/StepRail.tsx', {
 
 test('StepRail marks the current step, ticks earlier ones, and renders links when steps have an address', () => {
   const steps = [
-    { key: 'job', label: 'Job', href: '/lab/new?step=job', value: 'Beat a benchmark' },
-    { key: 'stocks', label: 'Stocks', href: '/lab/new?step=stocks' },
-    { key: 'target', label: 'Target', href: '/lab/new?step=target' },
+    { key: 'job', label: 'Job', href: '/lab/new/money?step=job', value: 'Beat a benchmark' },
+    { key: 'stocks', label: 'Stocks', href: '/lab/new/money?step=stocks' },
+    { key: 'target', label: 'Target', href: '/lab/new/money?step=target' },
   ]
   const html = render(StepRail, { steps, current: 'stocks' })
   assert.match(html, /<nav aria-label="Steps"/)

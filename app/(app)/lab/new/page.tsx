@@ -1,136 +1,35 @@
-import type { Metadata } from 'next'
-import Link from 'next/link'
-import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
-import PageFrame from '@/components/model-lab/frame/PageFrame'
-import StatePrompt from '@/components/ui/StatePrompt'
-import { PricesTo } from '@/components/model-lab/composer/BoardParts'
-import { ResolvedDatasetProvider } from '@/components/model-lab/composer/ResolvedDataset'
-import { buttonClass } from '@/components/ui/Button'
-import { composerStart } from '@/lib/model-lab/composer-start'
-import { labContext, load } from '@/lib/model-lab/context'
-import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
-import { ideaByKey } from '@/lib/model-lab/ideas'
-import { doesOfJob, jobSelectable } from '@/lib/model-lab/composer-steps'
-import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
+import AskPage from '@/components/model-lab/question/ask/AskPage'
+import { load } from '@/lib/model-lab/context'
 import { labHref } from '@/lib/model-lab/ia'
+import { coinsOf, questionContext } from '@/lib/model-lab/question/server'
+import type { AskBody } from '@/lib/model-lab/question/types'
+import { isUuid } from '@/lib/model-lab/validate'
 import { surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
+type Search = Record<string, string | string[] | undefined>
+const one = (value: string | string[] | undefined) => (typeof value === 'string' && value ? value : null)
 
-type Search = { idea?: string; job?: string; thesis?: string; reuse?: string; edit?: string; step?: string; again?: string }
-
-const BACK = { href: labHref.home(), label: 'All theses' } as const
-
-const TITLE: Readonly<Record<ComposerInitial['mode'], string>> = { new: 'New thesis', again: 'Test again', edit: 'Edit thesis' }
-
-/** What the address asks for: a new thesis, or another run of one that exists. */
-function modeOf({ again, reuse, thesis, edit }: Search): ComposerInitial['mode'] {
-  if (again === undefined && reuse === undefined && thesis === undefined) return 'new'
-  return edit === '1' ? 'edit' : 'again'
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/new', { title: 'Ask' })
 }
 
-/** The tab says what the page's heading says, read from the address alone. */
-export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
-  return surfaceMetadata('/lab/new', { title: TITLE[modeOf(await searchParams)] })
+/** Where the address says that the question begins: a starter, or a run to try again. The question itself stays in the tab (`draft.ts`). */
+function beginning(query: Search): AskBody | null {
+  const start = one(query.start)
+  if (start && /^[a-z_]{1,64}$/.test(start)) return { question: null, from: null, dropped: [], typed: null, moves: [{ do: 'starter', starter: start }] }
+  const from = one(query.from)
+  const version = Number(one(query.version) ?? 1)
+  if (from && isUuid(from) && Number.isInteger(version) && version > 0) return { question: null, from: { test_id: from, version }, dropped: [], typed: null, moves: [] }
+  return null
 }
 
-/**
- * `/lab/new`: the composer as a stepper (FO-3). The page reads, on the server, the run it starts
- * from with every setting of it (`composerStart`), and the capabilities payload every step is
- * drawn from; the form is one client island (`Composer`). There is no form for a signal test, which has no
- * strategy. Without the payload there is no form either: a platform that does not serve it (404) gets an honest
- * page, any other failure the Lab's error prompt.
- */
-export default async function NewTestPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const query = await searchParams
-  const { source, viewer, fixtureState } = await labContext()
-
-  let initial: ComposerInitial = {
-    // The board's default job is Beat a benchmark (Composer1); `outperform` is served available.
-    sentence: ideaByKey(query.idea)?.sentence ?? { ...DEFAULT_SENTENCE, does: 'outperform' },
-    // Fixture review only: a long list of stocks already chosen ("States" → Composer → Long list).
-    assets: fixtureState?.composer === 'long-list' ? LONG_STOCK_LIST : [],
-    thesisId: null,
-    reuse: null,
-    mode: 'new',
-  }
-
-  const start = await load(() => composerStart(source, query))
-  if (!start.ok) return <Problem error={start.error} back={BACK} />
-  if (start.data?.kind === 'signal-test') {
-    const { thesisId } = start.data
-    const title = TITLE[modeOf(query)]
-    return (
-      <PageFrame title={title} path={{ steps: [{ label: title }] }}>
-        <StatePrompt
-          id="lab.composer.signal-test"
-          actions={(copy) => (
-            <>
-              <Link href={labHref.thesis(thesisId)} className={buttonClass()}>{copy.primary}</Link>
-              <Link href={labHref.newThesis()} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
-            </>
-          )}
-        />
-      </PageFrame>
-    )
-  }
-  if (start.data) {
-    const { thesisId, sentence, assets, settings, testId, context, title } = start.data
-    initial = {
-      sentence, assets, thesisId, context, settings,
-      reuse: query.reuse !== undefined ? { testId: query.reuse } : null,
-      mode: modeOf(query),
-      againOf: testId,
-      thesisTitle: title,
-    }
-  }
-  const defaults = start.data?.defaults ?? null
-
-  const capabilities = await load(() => source.capabilities())
-  if (!capabilities.ok) {
-    if (capabilities.error.code === 'not-found') {
-      return (
-        <StatePrompt
-          id="lab.composer.unavailable"
-          actions={(copy) => <Link href={labHref.home()} className={buttonClass()}>{copy.primary}</Link>}
-        />
-      )
-    }
-    return <Problem error={capabilities.error} back={BACK} />
-  }
-
-  // "Start by job" on the home: a new thesis opens on the job asked for, when the payload serves it as one a draft can say.
-  if (initial.mode === 'new' && initial.thesisId === null && query.idea === undefined && query.job !== undefined) {
-    const asked = capabilities.data.jobs.find((j) => j.id === query.job && jobSelectable(j))
-    const does = asked ? doesOfJob(asked) : null
-    if (does) initial = { ...initial, sentence: { ...initial.sentence, does } }
-  }
-
-  // B4.8: read on the server; a missing or unreadable catalogue leaves the model settings out.
-  const settings = initial.reuse ? null : await source.settings().catch(() => null)
-
-  return (
-    <ResolvedDatasetProvider>
-      <PageFrame
-        title={TITLE[initial.mode]}
-        path={{ steps: [{ label: TITLE[initial.mode] }] }}
-        // Composer boards: "Prices to Nov 11, 2026", the capabilities' research dataset cutoff (finance-backend #207) on every step, the resolution's once the stocks resolve (ENG-827).
-        actions={<PricesTo stamp={capabilities.data.dataset} />}
-      >
-        {defaults ? (
-          <div className="mb-6" data-composer-defaults={defaults}>
-            <StatePrompt
-              compact
-              id={defaults === 'no-run' ? 'lab.composer.defaults.no-run' : 'lab.composer.defaults.unread'}
-              actions={(copy) => (
-                <Link href={defaults === 'unread' && initial.againOf ? labHref.run(initial.againOf) : labHref.thesis(initial.thesisId!)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>
-              )}
-            />
-          </div>
-        ) : null}
-        <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} />
-      </PageFrame>
-    </ResolvedDatasetProvider>
-  )
+/** `/lab/new`: one page to ask about anything the Lab has. The server writes the question; the page sends a change and draws what comes back. */
+export default async function NewQuestionPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const { api, viewer } = await questionContext()
+  const start = await load(() => api.start())
+  if (!start.ok) return <Problem error={start.error} back={{ href: labHref.home(), label: 'Model Lab' }} />
+  const first = beginning(await searchParams)
+  return <AskPage key={JSON.stringify(first)} start={start.data} first={first} coins={coinsOf(viewer)} data={start.data.data.to} />
 }

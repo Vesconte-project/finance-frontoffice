@@ -2,6 +2,9 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import Link from 'next/link'
 import { ArrowLeftRight, ArrowRight } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
+import CompareQuestions from '@/components/model-lab/question/compare/CompareQuestions'
+import { readAnswersParam } from '@/lib/model-lab/question/compare'
+import { questionContext } from '@/lib/model-lab/question/server'
 import Problem from '@/components/model-lab/Problem'
 import ComparePrompt from '@/components/model-lab/compare/ComparePrompt'
 import { ConfigDiff, Difference, Facts, JobGuardLine, SideBySide, type CompareSideView } from '@/components/model-lab/compare/CompareView'
@@ -26,7 +29,7 @@ import { reasonText } from '@/lib/model-lab/results'
 import { periodsView, settingText } from '@/lib/model-lab/results-view'
 import { periodsDifferText } from '@/lib/model-lab/test-periods'
 import type { Job } from '@/lib/model-lab/jobs'
-import { type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
+import { ModelLabError, type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 import { surfaceMetadata } from '@/lib/surface-access'
@@ -91,11 +94,28 @@ const readTab = (x: unknown): CompareTab => (typeof x === 'string' && (COMPARE_T
 const withTab = (href: string, tab: CompareTab) => (tab === 'overview' ? href : `${href}${href.includes('?') ? '&' : '?'}tab=${tab}`)
 const FAMILY_OF_WHO: Readonly<Record<string, string>> = { momentum: 'Momentum', lowvol: 'Volatility', value: 'Value', quality: 'Quality', growth: 'Growth', liquid: 'Liquidity' }
 
-type CompareQuery = { runs?: string | string[]; tab?: string | string[]; q?: string | string[]; cursor?: string | string[]; trail?: string | string[] }
+type CompareQuery = { answers?: string | string[]; runs?: string | string[]; tab?: string | string[]; q?: string | string[]; cursor?: string | string[]; trail?: string | string[] }
+
+async function ComparedQuestions({ asked }: { asked: string | string[] }) {
+  const back = { href: labHref.questions(), label: 'Your questions' }
+  const sides = readAnswersParam(asked)
+  if (!sides) return <Problem error={new ModelLabError('not-found')} back={back} />
+  const { api } = await questionContext()
+  const [a, b, others] = await Promise.all([
+    load(() => api.answer(sides[0].testId, { version: sides[0].version })),
+    sides[1] ? load(() => api.answer(sides[1]!.testId, { version: sides[1]!.version })) : null,
+    sides[1] ? null : load(() => api.questions({ state: 'finished' })),
+  ])
+  const failed = !a.ok ? a.error : b && !b.ok ? b.error : null
+  if (failed) return <Problem error={failed} back={back} />
+  return <CompareQuestions a={a.ok ? a.data : null!} b={b?.ok ? b.data : null} others={others?.ok ? others.data : null} />
+}
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<CompareQuery> }) {
   const query = await searchParams
   const { source, viewer } = await labContext()
+  // Two questions stand side by side on their own view; two runs with money keep theirs.
+  if (query.answers) return <ComparedQuestions asked={query.answers} />
   // The picker's search and page (round-3 Compare "Search runs"), read as the Runs page reads its own.
   const pick = parseRunsView({ q: query.q, cursor: query.cursor, trail: query.trail })
   // A search or a page in the address pages by the address (Previous / Next); otherwise further pages load in place (MorePicks).

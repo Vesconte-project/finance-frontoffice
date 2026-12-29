@@ -135,7 +135,7 @@ test('a body without its ids is an upstream failure', () => {
 })
 
 /*
- * `/lab/new` for a thesis that exists (`composerStart`): one reader for every way in. The settings
+ * `/lab/new/money` for a thesis that exists (`composerStart`): one reader for every way in. The settings
  * are the named run's, or the newest run's; the defaults show only with their reason.
  */
 const NEWEST = '9d0c1a2b-0000-4000-8000-000000000002'

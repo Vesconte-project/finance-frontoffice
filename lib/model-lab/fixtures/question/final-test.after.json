@@ -1,0 +1,209 @@
+{
+ "state": "finished",
+ "length": "24 months",
+ "rows": 24,
+ "from": "2020-12-29",
+ "can_be_judged": 21,
+ "in_neither": 3,
+ "looks": 1,
+ "seen_before": {
+  "rows": 0,
+  "of": 21
+ },
+ "run_id": "356930e7-7135-51c3-930d-322bb8a9bb04",
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false
+ },
+ "only_apart": {
+  "rows": 21,
+  "first": "2020-12-31",
+  "last": "2022-08-31",
+  "separate": 3,
+  "miss": 0.757308,
+  "against": 0.51,
+  "hardest": "no_change",
+  "unit": "points",
+  "statement": {
+   "about": "closer",
+   "gain": -0.2473,
+   "unit": "points",
+   "luck": {
+    "alone_in_100": 84.45,
+    "counted_in_100": 84.45,
+    "tries": 1,
+    "directions": 1,
+    "cases": 3
+   },
+   "range": {
+    "alone": {
+     "low": -1.16,
+     "high": 0.6655
+    },
+    "counted": {
+     "low": -1.16,
+     "high": 0.6655
+    },
+    "right_in_100": 95
+   },
+   "next": {
+    "state": "not_measured_for_this_kind"
+   },
+   "cases_missing": {
+    "state": "no_gain"
+   },
+   "one_case": {
+    "best": "2021-05-31",
+    "without_it": -0.2703,
+    "one_more_like_the_worst": -0.2601
+   }
+  },
+  "list": [
+   {
+    "name": "no_change",
+    "miss": 0.51,
+    "gain": -0.2473,
+    "luck_in_100": 84.45,
+    "low": -1.16,
+    "high": 0.6655
+   },
+   {
+    "name": "halfway",
+    "miss": 0.533231,
+    "gain": -0.2241,
+    "luck_in_100": 82.48,
+    "low": -1.259,
+    "high": 0.8104
+   },
+   {
+    "name": "usual",
+    "miss": 0.556463,
+    "gain": -0.2008,
+    "luck_in_100": 80.68,
+    "low": -1.332,
+    "high": 0.9303
+   },
+   {
+    "name": "again",
+    "miss": 0.584762,
+    "gain": -0.1725,
+    "luck_in_100": 72.06,
+    "low": -0.9303,
+    "high": 0.5852
+   }
+  ]
+ },
+ "all": {
+  "rows": 332,
+  "first": "1995-01-31",
+  "last": "2022-08-31",
+  "separate": 54,
+  "miss": 0.3902,
+  "against": 0.36497,
+  "hardest": "no_change",
+  "unit": "points",
+  "statement": {
+   "about": "closer",
+   "gain": -0.02526,
+   "unit": "points",
+   "luck": {
+    "alone_in_100": 90.62,
+    "counted_in_100": 90.62,
+    "tries": 1,
+    "directions": 1,
+    "cases": 54
+   },
+   "range": {
+    "alone": {
+     "low": -0.0632,
+     "high": 0.01269
+    },
+    "counted": {
+     "low": -0.0632,
+     "high": 0.01269
+    },
+    "right_in_100": 95
+   },
+   "next": {
+    "state": "not_measured_for_this_kind"
+   },
+   "cases_missing": {
+    "state": "no_gain"
+   },
+   "one_case": {
+    "best": "2008-09-30",
+    "without_it": -0.02648,
+    "one_more_like_the_worst": -0.02677
+   }
+  },
+  "list": [
+   {
+    "name": "no_change",
+    "miss": 0.36497,
+    "gain": -0.02526,
+    "luck_in_100": 90.62,
+    "low": -0.0632,
+    "high": 0.01269
+   },
+   {
+    "name": "halfway",
+    "miss": 0.365874,
+    "gain": -0.02435,
+    "luck_in_100": 90.3,
+    "low": -0.06145,
+    "high": 0.01275
+   },
+   {
+    "name": "usual",
+    "miss": 0.370069,
+    "gain": -0.02016,
+    "luck_in_100": 84.74,
+    "low": -0.05912,
+    "high": 0.01881
+   },
+   {
+    "name": "again",
+    "miss": 0.52991,
+    "gain": 0.1397,
+    "luck_in_100": 0.04998,
+    "low": 0.07322,
+    "high": 0.2062
+   }
+  ]
+ },
+ "change": {
+  "before": -0.011363,
+  "on_these": -0.247308,
+  "difference": -0.235945,
+  "against": "no_change",
+  "unit": "points",
+  "luck_in_100": 8.55695,
+  "directions": 1
+ },
+ "at": "2022-12-28T11:40:03Z",
+ "looks_list": [
+  {
+   "number": 1,
+   "at": "2022-12-28T11:40:03Z",
+   "test_id": "3aec0bcd-85e0-593e-b6e0-73a9d5746a8d",
+   "part": "apart",
+   "to": "2022-08-31",
+   "rows": 21
+  }
+ ],
+ "can_look_again": true,
+ "stop": null,
+ "failure": null
+}

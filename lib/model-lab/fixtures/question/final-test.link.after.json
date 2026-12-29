@@ -1,0 +1,85 @@
+{
+ "state": "finished",
+ "length": "24 months",
+ "rows": 24,
+ "from": "2020-12-29",
+ "can_be_judged": 24,
+ "in_neither": 0,
+ "looks": 1,
+ "seen_before": {
+  "rows": 0,
+  "of": 24
+ },
+ "run_id": "29a44520-1d5b-5f7c-b5eb-996db1064fb5",
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false
+ },
+ "only_apart": {
+  "rows": 24,
+  "first": "2020-12-31",
+  "last": "2022-11-30",
+  "separate": 23,
+  "value": 0.0730435,
+  "unit": "link",
+  "same_side": {
+   "times": 14,
+   "of": 24,
+   "if_no_link": null
+  },
+  "luck_in_100": 80.4,
+  "low": -0.464,
+  "high": 0.573
+ },
+ "all": {
+  "rows": 393,
+  "first": "1990-03-31",
+  "last": "2022-11-30",
+  "separate": 371,
+  "value": 0.021045,
+  "unit": "link",
+  "same_side": {
+   "times": 193,
+   "of": 393,
+   "if_no_link": null
+  },
+  "luck_in_100": 73.0,
+  "low": -0.098,
+  "high": 0.14
+ },
+ "change": {
+  "before": 0.0247905,
+  "on_these": 0.0730435,
+  "difference": 0.048253,
+  "against": "no_link",
+  "unit": "link",
+  "luck_in_100": null,
+  "directions": 2
+ },
+ "at": "2022-12-28T12:01:30Z",
+ "looks_list": [
+  {
+   "number": 1,
+   "at": "2022-12-28T12:01:30Z",
+   "test_id": "e715b1e5-7a4e-51a3-b54f-a9754fe28c6b",
+   "part": "apart",
+   "to": "2022-11-30",
+   "rows": 24
+  }
+ ],
+ "can_look_again": true,
+ "stop": null,
+ "failure": null
+}

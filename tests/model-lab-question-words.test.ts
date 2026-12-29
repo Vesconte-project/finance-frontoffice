@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import test from 'node:test'
+import { example } from '../lib/model-lab/fixtures/question-source'
+import { drawn, inHundred, scaleEnd, sentenceText, timesInHundred, written } from '../lib/model-lab/question/numbers'
+import * as read from '../lib/model-lab/question/read'
+import * as words from '../lib/model-lab/question/words'
+import type { Stop, TechnicalKey } from '../lib/model-lab/question/types'
+
+const answer = (name: string) => read.readAnswer(example(name), name)
+/** Every fixed text of the words file, without the codes that name units and groups. */
+const TEXTS: string[] = (() => {
+  const { TECHNICAL_WORDS, ...others } = words
+  return [...Object.values(others).flatMap((v) => (typeof v === 'function' ? [] : all(v))), ...Object.values(TECHNICAL_WORDS).flatMap(({ name, says }) => [name, says])]
+})()
+function all(value: unknown): string[] {
+  return typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(all) : []
+}
+
+test('one function rounds, once: 0.36497 is 0.36', () => {
+  assert.equal(drawn(0.36497, 'points'), '0.36')
+  assert.equal(drawn(0.365, 'points'), '0.37')
+  assert.equal(drawn(1.005, 'points'), '1.01')
+  assert.equal(drawn(-0.004, 'link', { signed: true }), '0.00')
+  assert.equal(drawn(-0.083774, 'link', { signed: true }), '−0.08')
+  assert.equal(drawn(0.0000001, 'link'), '0.00')
+  assert.equal(drawn(15226, 'count'), '15,226')
+  assert.deepEqual([written(3.3144, 'percent'), written(0.3902, 'points'), written(1.06, 'USD'), written(-2, 'USD'), written(5, 'working days')], ['3.31%', '0.39 points', '$1.06', '−$2.00', '5 working days'])
+  assert.deepEqual([inHundred(0.9864), timesInHundred(0.9864), inHundred(0), inHundred(1.2), timesInHundred(1.2), inHundred(90.62)], ['under 1', 'time in 100', '0', '1', 'time in 100', '91'])
+  assert.deepEqual([scaleEnd(-0.098, 0.14, 'link'), scaleEnd(-0.0632, 0.01269, 'points'), scaleEnd(-4.7, 18.08, 'points of chance')], [0.3, 0.1, 20])
+})
+
+test('no file of a question rounds a number by itself', () => {
+  const root = join(process.cwd(), 'components', 'model-lab', 'question')
+  const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f))
+  assert.ok(files.length > 10)
+  for (const file of files) assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /\.toFixed\(|\.toLocaleString\(|\.toPrecision\(|Intl\.NumberFormat/, file)
+})
+
+test('the five numbers of the approved pictures', () => {
+  const five = (name: string, statement = 0) => {
+    const a = answer(name)
+    const made = words.fiveNumbers(a.trust!.statements[statement], a)
+    return [made.title, ...made.numbers.map((n) => ('missing' in n.value ? `[${n.value.missing}]` : [n.value.number, n.value.unit].filter(Boolean).join(' ')))]
+  }
+  assert.deepEqual(five('answer.link'), ['How far to trust the link, +0.02', '73 times in 100', '−0.10 to +0.14', '59 or 51 times in 100', 'a link of 0.17', '+0.01'])
+  assert.deepEqual(five('answer.link.second-try'), ['How far to trust the link, +0.04', '72 times in 100', '−0.08 to +0.16', '59 or 51 times in 100', 'a link of 0.17', '+0.03'])
+  assert.deepEqual(five('answer.number'), ['How far to trust it, against “no change”', '91 times in 100', '−0.06 to +0.01', '[Not measured yet]', '[Not calculated]', '0.03 further off'])
+  assert.deepEqual(five('answer.yes-no'), ['How far to trust it, against the usual share', '18 times in 100', '−5 to +18', '[Not measured yet]', 'over 100 years', '4.5 closer'])
+  const number = answer('answer.number')
+  const says = words.fiveNumbers(number.trust!.statements[0], number).numbers.map((n) => n.says)
+  assert.equal(says[0], 'A forecast that knows nothing does this well against “no change”, the hardest of 4 simple answers to beat.')
+  assert.equal(says[1], 'Points closer than “no change”: from 0.06 further off to 0.01 closer, if it was the same all along. Of 100 ranges made like this, 95 are right.')
+  assert.equal(says[3], 'The years it takes are counted for a gain. It missed by 0.03 points more than “no change”.')
+  assert.equal(sentenceText(number.now!.says), 'That is 0.37 points below the 3.68% of the day it was said. On Dec 16, 2022 the rate was 3.48%.')
+})
+
+test('every closed code has its words, and no raw word of the engine reaches the page', () => {
+  const stop = { facts: {} } as Stop
+  const tables: Record<string, readonly [readonly string[], Readonly<Record<string, unknown>>]> = {
+    kinds: [read.KINDS, words.KIND_WORDS], types: [read.TYPES, words.TYPE_WORDS], as: [read.ANSWERS_AS, words.AS_WORDS], roles: [read.ROLES, words.ROLE_WORDS], rows: [read.ROWS, words.ROW_WORDS], stops: [read.STOP_CODES, words.STOP_WORDS],
+    refusals: [read.REFUSALS, words.REFUSAL_WORDS], failures: [read.FAILURES, words.FAILURE_WORDS], unavailable: [read.UNAVAILABLE, words.UNAVAILABLE_WORDS], count: [read.COUNT_WHY, words.COUNT_WORDS], technical: [Object.keys(read.TECHNICAL), words.TECHNICAL_WORDS],
+  }
+  for (const [table, [codes, texts]] of Object.entries(tables)) assert.deepEqual(Object.keys(texts).sort(), [...codes].sort(), table)
+  const written = [...TEXTS, ...Object.values(words.STOP_WORDS).map((say) => say(stop))]
+  for (const text of written) assert.doesNotMatch(text, /[a-z]_[a-z]|—|\bnull\b|undefined/, text)
+})
+
+test('every technical number of an example has its name, its group and its kind of answer', () => {
+  for (const name of ['answer.link', 'answer.after', 'answer.number', 'answer.yes-no']) {
+    const a = answer(name)
+    for (const key of Object.keys(a.technical!) as TechnicalKey[]) {
+      assert.ok(words.TECHNICAL_WORDS[key].of.includes(a.type), `${name} ${key}`)
+      assert.ok(words.TECHNICAL_GROUPS[words.technicalGroup(key, a.type)], `${name} ${key}`)
+    }
+  }
+})
+
+test('FV-153: the page gives no opinion. A doubt is a number, never a bare warning, and no word judges a result', () => {
+  const judging = /\b(?:good|bad|great|poor|strong|weak|works?|proven?|proof|reliable|unreliable|careful|caution|beware|promising|significant|holds up|unclear|fails? to|cannot be trusted|recommend|should|guarantee\w*)\b/i
+  const said = [...TEXTS,
+    ...['answer.link', 'answer.link.second-try', 'answer.after', 'answer.number', 'answer.yes-no'].flatMap((n) => { const a = answer(n); return a.trust!.statements.flatMap((s) => all(words.fiveNumbers(s, a))) })]
+  assert.ok(said.length > 200)
+  for (const text of said) assert.doesNotMatch(text, judging, text)
+  // Whoever sees a result sees the five, in one order; what is not there says what it is.
+  for (const n of ['answer.link', 'answer.after', 'answer.number', 'answer.yes-no', 'answer.shared-by-another']) {
+    const a = answer(n)
+    for (const s of a.trust!.statements) {
+      const { numbers } = words.fiveNumbers(s, a)
+      assert.deepEqual(numbers.map((x) => x.id), ['luck', 'range', 'next', 'cases', 'one-case'])
+      for (const x of numbers) assert.ok(x.says.length > 20 && ('missing' in x.value || /\d/.test(x.value.number)), `${n} ${x.id}`)
+    }
+  }
+})

@@ -124,7 +124,7 @@ test('a page behind a feature asks before it returns anything', () => {
     const page = source.slice(source.indexOf('export default'))
     // The Lab home sends its loading shapes while it asks, as a `loading.tsx` does: no link in them.
     if (path === LAB_BASE && /^[^{]*\{\s*return \(\s*<Suspense fallback=\{<HomeSkeleton \/>\}>\s*<HomeBody \/>\s*<\/Suspense>/.test(page)) continue
-    const asked = page.search(/await (?:labContext|requireSurface)\(/)
+    const asked = page.search(/await (?:labContext|questionContext|requireSurface)\(/)
     assert.ok(asked > 0, `${file} never asks`)
     assert.doesNotMatch(page.slice(0, asked), /\breturn\b/, `${file} returns before it asks`)
   }

@@ -1,0 +1,123 @@
+{
+ "test_id": "d16ab051-fff7-5da8-a5d0-1099026b51d8",
+ "run_id": "05c53ade-e2ba-5f7f-8956-10f9803a1eff",
+ "question_id": "e461c4c8-379a-52ff-98ea-7daca6afbf5f",
+ "state": "finished",
+ "at": "2022-11-04T09:12:00Z",
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28",
+  "newer_to": null
+ },
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "title": "Do health shares move with the price of coffee?",
+ "short_name": "Coffee and health shares",
+ "under": null,
+ "changed": null,
+ "kind": "together",
+ "type": "link",
+ "version": {
+  "number": 1,
+  "of": 1
+ },
+ "try": {
+  "number": 1,
+  "luck_counts": 1
+ },
+ "period": {
+  "first": "1990-03-31",
+  "last": "2022-11-30",
+  "rows": 393,
+  "row_is": "month",
+  "separate": null,
+  "years": 33,
+  "things": 1
+ },
+ "now": null,
+ "shown": {
+  "value": 0.021045,
+  "unit": "link",
+  "same_side": null,
+  "size": null,
+  "says": []
+ },
+ "against": null,
+ "trust": null,
+ "parts": null,
+ "extras": [],
+ "estimated": null,
+ "counted": null,
+ "technical": {
+  "spearman": 0.021045,
+  "pearson": null,
+  "r2": null,
+  "groups": null,
+  "ten_steps": null,
+  "p_value": null,
+  "p_value_alone": null,
+  "interval_low": null,
+  "interval_high": null,
+  "interval_alone_low": null,
+  "interval_alone_high": null,
+  "effective_n": null,
+  "trials": null,
+  "kendall": null
+ },
+ "final_test": {
+  "state": "none_kept"
+ },
+ "tries": {
+  "columns": [],
+  "rows": [
+   {
+    "number": 1,
+    "test_id": "d16ab051-fff7-5da8-a5d0-1099026b51d8",
+    "run_id": "05c53ade-e2ba-5f7f-8956-10f9803a1eff",
+    "version": 1,
+    "state": "finished",
+    "at": "2022-11-04T09:12:00Z",
+    "values": [],
+    "shown": {
+     "value": 0.021045,
+     "unit": "link"
+    },
+    "luck": null
+   }
+  ]
+ },
+ "list": null,
+ "drawing": null,
+ "cases": null,
+ "question": null,
+ "withdrawn": [],
+ "files_removed_at": null,
+ "assumed": [],
+ "not_looked_at": [],
+ "ask_next": [],
+ "stop": null,
+ "kept_at": null,
+ "shared_at": null,
+ "can": [
+  "test_again",
+  "rename",
+  "delete"
+ ],
+ "unavailable": {
+  "shown.same_side": "old_run",
+  "shown.size": "old_run",
+  "against": "old_run",
+  "trust": "old_run",
+  "parts": "old_run",
+  "estimated": "old_run",
+  "counted": "old_run",
+  "technical": "old_run",
+  "drawing": "old_run",
+  "cases": "old_run",
+  "question": "old_run",
+  "period.separate": "old_run"
+ }
+}

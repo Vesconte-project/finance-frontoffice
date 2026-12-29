@@ -468,10 +468,10 @@ test('a block with other served parts stays open when one part is missing (Codex
 
 test('every way into the composer from a run names that run, so its settings are the ones shown (BE-41)', () => {
   const [thesis, run] = [fixtureId('thesis:winners'), fixtureId('test:one-1')]
-  assert.equal(labHref.newRun(thesis, { again: run }), `/lab/new?${new URLSearchParams({ thesis, again: run })}`)
+  assert.equal(labHref.newRun(thesis, { again: run }), `/lab/new/money?${new URLSearchParams({ thesis, again: run })}`)
   // With no run named, the page takes the thesis's newest (`composerStart`).
-  assert.equal(labHref.newRun(thesis, { again: null }), `/lab/new?${new URLSearchParams({ thesis })}`)
-  assert.equal(labHref.newRun(thesis, { edit: true }), `/lab/new?${new URLSearchParams({ thesis, edit: '1' })}`)
+  assert.equal(labHref.newRun(thesis, { again: null }), `/lab/new/money?${new URLSearchParams({ thesis })}`)
+  assert.equal(labHref.newRun(thesis, { edit: true }), `/lab/new/money?${new URLSearchParams({ thesis, edit: '1' })}`)
   for (const [file, calls] of [
     ['components/model-lab/run/report/RunReport.tsx', ['labHref.newRun(r.thesisId, { again: r.id })']],
     ['components/model-lab/ResultStates.tsx', ['labHref.newRun(results.thesisId, { again: results.id })']],

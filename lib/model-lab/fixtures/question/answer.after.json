@@ -1,0 +1,630 @@
+{
+ "test_id": "6b542aac-a9bb-5c8d-b64e-941ce0befdfd",
+ "run_id": "ec479d37-41c8-57d8-ab3d-8e284379e867",
+ "question_id": "0212f2e3-5559-5d2b-b334-4ab455be0111",
+ "state": "finished",
+ "at": "2022-12-28T10:44:09Z",
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28",
+  "newer_to": null
+ },
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "title": "What happens to the euro after its central bank moves its rate?",
+ "short_name": "Euro after its rate",
+ "under": "Dollars for one euro in the month after, 44 changes of the rate. Apr 9, 1999 to Nov 2, 2022.",
+ "changed": null,
+ "kind": "after",
+ "type": "after",
+ "version": {
+  "number": 1,
+  "of": 1
+ },
+ "try": {
+  "number": 1,
+  "luck_counts": 1
+ },
+ "period": {
+  "first": "1999-04-09",
+  "last": "2022-11-02",
+  "rows": 42,
+  "row_is": "bunch_of_events",
+  "separate": 42,
+  "years": 24,
+  "things": 1,
+  "events": 44,
+  "waiting": 1
+ },
+ "now": {
+  "said": "2022-12-29T00:00:00Z",
+  "happening": [],
+  "of": 1,
+  "says": [
+   {
+    "text": "On "
+   },
+   {
+    "day": "2022-12-29"
+   },
+   {
+    "text": " the rate of the central bank did not change."
+   }
+  ]
+ },
+ "shown": {
+  "value": 0.0573825,
+  "usual": 0.0078788,
+  "unit": "percent",
+  "median": -0.143264,
+  "usual_median": -0.095064,
+  "above_usual": {
+   "times": 21,
+   "of": 44
+  },
+  "says": [
+   {
+    "text": "The euro in the month after a change of the rate, on average."
+   }
+  ]
+ },
+ "against": {
+  "hardest": "usual",
+  "unit": "percent",
+  "rows": 8685,
+  "own": 0.0573825,
+  "list": [
+   {
+    "name": "usual",
+    "miss": null,
+    "value": 0.0078788,
+    "gain": 0.0495,
+    "luck_in_100": 92.08,
+    "low": -0.9499,
+    "high": 1.049
+   }
+  ]
+ },
+ "trust": {
+  "state": "counted",
+  "statements": [
+   {
+    "about": "more_than_usual",
+    "gain": 0.0495,
+    "unit": "percent",
+    "luck": {
+     "alone_in_100": 92.08,
+     "counted_in_100": 92.08,
+     "tries": 1,
+     "directions": 2,
+     "cases": 42
+    },
+    "range": {
+     "alone": {
+      "low": -0.9499,
+      "high": 1.049
+     },
+     "counted": {
+      "low": -0.9499,
+      "high": 1.049
+     },
+     "right_in_100": 95
+    },
+    "next": {
+     "state": "not_measured_for_this_kind"
+    },
+    "cases_missing": {
+     "state": "counted",
+     "rows_more": 26290,
+     "years_more": 15022.9,
+     "years_seen": 24,
+     "shown_in_100": 75,
+     "smallest_seen": null
+    },
+    "one_case": {
+     "best": "2008-11-12",
+     "without_it": -0.2361,
+     "one_more_like_the_worst": -0.1066
+    }
+   }
+  ]
+ },
+ "parts": null,
+ "extras": [],
+ "estimated": {
+  "rows_with": 0,
+  "of": 44,
+  "measures": [],
+  "several": null,
+  "note": null,
+  "corrected": null
+ },
+ "counted": {
+  "marks": {
+   "central_bank_rate:p1d-ecb-e81515e8": {
+    "values": 8730
+   },
+   "exchange_rate:p1d-ecb-40cbf47a": {
+    "values": 6136
+   }
+  },
+  "cases_with_marks": {
+   "list_of_today": 8729
+  },
+  "left_out_by_choice": 0,
+  "faults": [],
+  "left_out": 0,
+  "in_neither_part": 0,
+  "things_not_used": [],
+  "cases_written": [
+   8729,
+   8729
+  ]
+ },
+ "technical": {
+  "events": 44,
+  "bunches": 42,
+  "other_times": 8685,
+  "without_an_outcome_yet": 1,
+  "median": -0.143264,
+  "usual_median": -0.095064,
+  "above_usual": 0.477273,
+  "p_value": 0.9208,
+  "p_value_alone": 0.9208,
+  "interval_low": -0.9499,
+  "interval_high": 1.049,
+  "interval_alone_low": -0.9499,
+  "interval_alone_high": 1.049,
+  "effective_n": 42.0,
+  "trials": 1
+ },
+ "final_test": {
+  "state": "none_kept"
+ },
+ "tries": {
+  "columns": [],
+  "rows": [
+   {
+    "number": 1,
+    "test_id": "6b542aac-a9bb-5c8d-b64e-941ce0befdfd",
+    "run_id": "ec479d37-41c8-57d8-ab3d-8e284379e867",
+    "version": 1,
+    "state": "finished",
+    "at": "2022-12-28T10:44:09Z",
+    "values": [],
+    "shown": {
+     "value": 0.0573825,
+     "unit": "percent"
+    },
+    "luck": {
+     "alone_in_100": 92.08,
+     "counted_in_100": 92.08
+    }
+   }
+  ]
+ },
+ "list": null,
+ "drawing": {
+  "kind": "after",
+  "rows": 44,
+  "sent": 44,
+  "title": "The euro in the month after each change of the rate",
+  "a": {
+   "name": "Day of the change",
+   "short": "Day",
+   "unit": "day"
+  },
+  "b": {
+   "name": "Change of the euro in the month after, in %",
+   "short": "Euro, change in %",
+   "unit": "percent"
+  },
+  "so": null
+ },
+ "cases": {
+  "rows": 8729,
+  "written": 8729
+ },
+ "question": {
+  "name": "9bac513dd08b19adf54c876f034ec87cca7294bae4027eaa13c54dc6add12977",
+  "says": [
+   [
+    {
+     "text": "Each time since ",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": "Jan 1999",
+     "choice": 2,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": " that ",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": "the central bank of the euro area",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": " changes its rate: how much does ",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": "the euro",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": ", in dollars, change in the ",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": "month",
+     "choice": null,
+     "line": null,
+     "change": null
+    },
+    {
+     "text": " after?",
+     "choice": null,
+     "line": null,
+     "change": null
+    }
+   ]
+  ],
+  "choices": {
+   "count": 6,
+   "settings": 8,
+   "list": [
+    {
+     "number": 1,
+     "key": "judged_against",
+     "name": "Judged against",
+     "says": "What came after all other days",
+     "note": null,
+     "settings": []
+    },
+    {
+     "number": 2,
+     "key": "cases",
+     "name": "Cases",
+     "says": "Every day, to the newest",
+     "note": "Every event counts the same",
+     "settings": [
+      {
+       "path": "answer.cases.from",
+       "name": "From",
+       "kind": "day",
+       "value": "1999-01-05",
+       "options": [],
+       "suggested": []
+      },
+      {
+       "path": "answer.cases.to",
+       "name": "To",
+       "kind": "day",
+       "value": null,
+       "options": [],
+       "suggested": []
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "key": "values",
+     "name": "Values",
+     "says": "As known that day",
+     "note": null,
+     "settings": [
+      {
+       "path": "judge",
+       "name": "Judged by",
+       "kind": "one",
+       "value": "first",
+       "options": [
+        {
+         "value": "first",
+         "says": "As first told"
+        },
+        {
+         "value": "latest",
+         "says": "As corrected later"
+        }
+       ],
+       "suggested": []
+      },
+      {
+       "path": "corrected_values",
+       "name": "Values corrected later, with no first one",
+       "kind": "one",
+       "value": "keep",
+       "options": [
+        {
+         "value": "keep",
+         "says": "Keep"
+        },
+        {
+         "value": "leave_values_out",
+         "says": "Leave out"
+        }
+       ],
+       "suggested": []
+      },
+      {
+       "path": "undated",
+       "name": "Values with no day at all",
+       "kind": "one",
+       "value": "keep",
+       "options": [
+        {
+         "value": "keep",
+         "says": "Keep"
+        },
+        {
+         "value": "leave_out",
+         "says": "Leave out"
+        }
+       ],
+       "suggested": []
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "key": "reads",
+     "name": "How it reads them",
+     "says": "The euro in %",
+     "note": null,
+     "settings": [
+      {
+       "path": "lines.euro_after.how",
+       "name": "The euro",
+       "kind": "one",
+       "value": "own",
+       "options": [
+        {
+         "value": "own",
+         "says": "As the measure is said: in %"
+        },
+        {
+         "value": "difference",
+         "says": "In points"
+        },
+        {
+         "value": "ratio",
+         "says": "In %"
+        }
+       ],
+       "suggested": []
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "key": "apart",
+     "name": "Months kept apart for a final test",
+     "says": "None",
+     "note": "Hold-out",
+     "settings": [
+      {
+       "path": "apart",
+       "name": "Months kept apart",
+       "kind": "length",
+       "value": null,
+       "options": [],
+       "suggested": [
+        {
+         "value": null,
+         "says": "None"
+        },
+        {
+         "value": "12 months",
+         "says": "12 months"
+        },
+        {
+         "value": "24 months",
+         "says": "24 months"
+        },
+        {
+         "value": "36 months",
+         "says": "36 months"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "key": "expects",
+     "name": "You expect",
+     "says": "Nothing said: more and less than usual both count",
+     "note": null,
+     "settings": [
+      {
+       "path": "expects",
+       "name": "You expect",
+       "kind": "one",
+       "value": "nothing",
+       "options": [
+        {
+         "value": "nothing",
+         "says": "Nothing said"
+        },
+        {
+         "value": "up",
+         "says": "Up"
+        },
+        {
+         "value": "down",
+         "says": "Down"
+        }
+       ],
+       "suggested": []
+      }
+     ]
+    }
+   ]
+  },
+  "whole": {
+   "question": "vesconte.question.v1",
+   "said": "What happens to the euro after its central bank moves its rate?",
+   "estimated_days": "keep",
+   "corrected_values": "keep",
+   "undated": "keep",
+   "judge": "first",
+   "apart": null,
+   "expects": "nothing",
+   "lines": {
+    "rate": {
+     "op": "take",
+     "measure": "central_bank_rate:p1d-ecb-e81515e8",
+     "of": [
+      "country:ea"
+     ],
+     "speaks_of": "newest",
+     "in_currency": null
+    },
+    "rate_move": {
+     "op": "over",
+     "in": "rate",
+     "from": "-1 days",
+     "to": "+0 days",
+     "do": "change",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "same": {
+     "op": "calc",
+     "do": "equal",
+     "in": [
+      "rate_move",
+      0
+     ]
+    },
+    "moved": {
+     "op": "calc",
+     "do": "not",
+     "in": [
+      "same"
+     ]
+    },
+    "euro": {
+     "op": "take",
+     "measure": "exchange_rate:p1d-ecb-40cbf47a",
+     "of": [
+      "currency:eur"
+     ],
+     "speaks_of": "newest",
+     "in_currency": null
+    },
+    "euro_after": {
+     "op": "over",
+     "in": "euro",
+     "from": "+0 days",
+     "to": "+1 months",
+     "do": "change",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "its_euro": {
+     "op": "through",
+     "in": "euro_after",
+     "tie": "currency"
+    }
+   },
+   "answer": {
+    "type": "after",
+    "event": "moved",
+    "then": "its_euro",
+    "cases": {
+     "each": "none",
+     "every": "1 days",
+     "of": "rate",
+     "from": "1999-01-05",
+     "to": null
+    }
+   },
+   "tries": null
+  }
+ },
+ "withdrawn": [],
+ "files_removed_at": null,
+ "assumed": [
+  {
+   "code": "ties_of_today",
+   "says": "The countries that have the euro today"
+  }
+ ],
+ "not_looked_at": [
+  {
+   "code": "what_causes_what",
+   "says": "What causes what"
+  },
+  {
+   "code": "other_things_of_the_kind",
+   "says": "other currencies"
+  }
+ ],
+ "ask_next": [
+  {
+   "code": "another_thing",
+   "says": "Ask the same for another currency",
+   "from": {
+    "test_id": "6b542aac-a9bb-5c8d-b64e-941ce0befdfd",
+    "version": 1
+   },
+   "moves": [
+    {
+     "do": "other_thing",
+     "line": "euro",
+     "thing": null
+    }
+   ]
+  },
+  {
+   "code": "do_they_move_together",
+   "says": "Does the euro move with the size of the change?",
+   "from": {
+    "test_id": "6b542aac-a9bb-5c8d-b64e-941ce0befdfd",
+    "version": 1
+   },
+   "moves": [
+    {
+     "do": "kind",
+     "kind": "together"
+    }
+   ]
+  }
+ ],
+ "stop": null,
+ "kept_at": null,
+ "shared_at": null,
+ "can": [
+  "keep",
+  "test_again",
+  "download",
+  "rename",
+  "delete"
+ ],
+ "unavailable": {
+  "parts": "example_not_calculated"
+ }
+}

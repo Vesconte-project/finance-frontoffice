@@ -1,0 +1,280 @@
+{
+ "state": "counted",
+ "count_id": "8a0caf27-ddad-59da-b4f9-59e39dee0bc4",
+ "why": null,
+ "judged": {
+  "rows": 1,
+  "row_is": "month",
+  "first": "2022-11-30",
+  "last": "2022-11-30"
+ },
+ "to_learn": null,
+ "separate": null,
+ "events": null,
+ "apart": null,
+ "estimated": {
+  "measures": [
+   {
+    "line": "coffee",
+    "name": "Coffee, arabica",
+    "values": 515,
+    "estimated": 515,
+    "last_estimated": null,
+    "wait": {
+     "working_days": 5,
+     "after": "period_end",
+     "longest_seen": true
+    },
+    "rows_left_without": 0,
+    "kept": true,
+    "years": [
+     {
+      "year": 1980,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1981,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1982,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1983,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1984,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1985,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1986,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1987,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1988,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1989,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1990,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1991,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1992,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1993,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1994,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1995,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1996,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1997,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1998,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 1999,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2000,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2001,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2002,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2003,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2004,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2005,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2006,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2007,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2008,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2009,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2010,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2011,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2012,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2013,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2014,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2015,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2016,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2017,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2018,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2019,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2020,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2021,
+      "estimated": 12,
+      "known": 0
+     },
+     {
+      "year": 2022,
+      "estimated": 11,
+      "known": 0
+     }
+    ]
+   }
+  ],
+  "several": null,
+  "note": null,
+  "corrected": null
+ },
+ "stop": {
+  "kind": "cannot_be_calculated",
+  "code": "too_few_cases",
+  "found_by": "count",
+  "line": null,
+  "text": "Health shares and coffee",
+  "names": {},
+  "facts": {
+   "have": 1,
+   "need": 2
+  },
+  "source": null,
+  "asked_for": null,
+  "offers": [
+   {
+    "do": "change",
+    "says": "Change the first day",
+    "moves": [
+     {
+      "do": "set",
+      "path": "answer.cases.from",
+      "value": null
+     }
+    ]
+   }
+  ]
+ }
+}

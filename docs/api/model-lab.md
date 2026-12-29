@@ -2,6 +2,15 @@
 
 Status: **served by the backend**, except the alerts inbox. The `docs/model-lab-api.md` and `docs/api-contract.json` of `finance-backend` are the source of truth for what it serves. This document is the frontoffice's consumption note: `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. A route that is not served ends in `unavailable` or `not-found` and the page says so instead of inventing data.
 
+
+## A question
+
+The pages of a question read `/v1/model-lab/` `ask`, `counts/{id}`, `measures`, `data-asked-for`, `runs`, `runs/{id}`, `tests/{id}/answer`, `drawing`, `cases`, `files`, `final-test`, `keep`, and `questions`, `questions/{id}`, `questions/{id}/share`.
+`lib/model-lab/question/api.ts` lists every call with its strict reader (`read.ts`): a field, a code or a unit that is not in the contract is refused. Keys keep their spelling, because names of lines and of technical numbers are data; `camelizeKeys` is never used on them.
+The browser calls `/api/model-lab/question/...`, which passes the call on and gives the answer back as it was sent (`passage.ts`). A body of `ask` and of `runs` may have 278,528 bytes, any other 16,384.
+A run with money answers 404 on these routes, and a question answers 404 on the older ones, so each run has one way (`run-page.ts`).
+On test data the answers are the 85 examples of the contract, unchanged (`lib/model-lab/fixtures/question/`). The preview cookie picks a state by the names of its examples: `question=run.running,answer.yes-no`.
+
 ## Modes
 
 | Variable | Effect |

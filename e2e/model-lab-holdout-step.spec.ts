@@ -485,7 +485,7 @@ for (const width of WIDTHS) {
     const lines = page.locator('[data-review-quote] [data-composer-holdout]')
     const review = async (state: string, later: boolean) => {
       await cookie(page, state)
-      await page.goto('/lab/new?step=stocks')
+      await page.goto('/lab/new/money?step=stocks')
       await streamed(page)
       for (const symbol of ['QAS', 'QAM', 'QAL', 'QAK', 'QANEW']) {
         await page.getByLabel('Add a stock').fill(symbol)

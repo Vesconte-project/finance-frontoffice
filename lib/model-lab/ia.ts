@@ -59,15 +59,26 @@ const q = (params: Record<string, string | null | undefined>): string => {
 
 export const labHref = {
   home: (): string => LAB_BASE,
-  /** The composer for a new thesis. */
+  /** The page to ask. `start`: one of its starters. `from`: the test it begins from, to try again. */
+  ask: (params: Readonly<{ start?: string; from?: string; version?: number }> = {}): string => `${LAB_BASE}/new${q({ start: params.start, from: params.from, version: params.version ? String(params.version) : null })}`,
+  /** Every run of the reader's questions. */
+  questions: (): string => `${LAB_BASE}/questions`,
+  question: (id: string): string => `${LAB_BASE}/questions/${id}`,
+  /** One version of a question's run. */
+  answer: (testId: string, version?: number | null, part?: string): string => `${LAB_BASE}/runs/${testId}${q({ version: version ? String(version) : null })}${part ? `#${part}` : ''}`,
+  compareAnswers: (...sides: readonly Readonly<{ testId: string; version?: number | null }>[]): string => `${LAB_BASE}/compare${q({ answers: sides.map((s) => (s.version ? `${s.testId}:${s.version}` : s.testId)).join(',') })}`,
+  measures: (): string => `${LAB_BASE}/measures`,
+  /** One measure of one thing, with the questions that begin from it. */
+  measure: (of: Readonly<{ concept: string; thing: string; detail: Readonly<Record<string, string>> }>): string => `${LAB_BASE}/measures/${encodeURIComponent(of.concept)}${q({ thing: of.thing, detail: Object.entries(of.detail).map(([k, v]) => `${k}=${v}`).join(',') })}`,
+  /** The composer for a new thesis with money. */
   /** `job`: the composer opens on that job (a capability job id), when it is one a draft can say. */
-  newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea, job: params.job })}`,
+  newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new/money${q({ idea: params.idea, job: params.job })}`,
   /**
    * The composer for a new run of an existing thesis, filled with every setting of a run of it: the
    * run named in `again`, else the thesis's newest. `edit` makes a new version, `reuse` keeps a trained model.
    */
   newRun: (thesisId: string, params: Readonly<{ again?: string | null; edit?: boolean; reuse?: string }> = {}): string =>
-    `${LAB_BASE}/new${q({ thesis: thesisId, again: params.again, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
+    `${LAB_BASE}/new/money${q({ thesis: thesisId, again: params.again, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
   /** Every run, one job at a time (FO-5 fills it). */
   runs: (): string => `${LAB_BASE}/runs`,
   /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8). */

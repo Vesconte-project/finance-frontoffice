@@ -3,12 +3,17 @@ import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
+import type { Method } from '@/lib/model-lab/question/api'
+import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
+import { questionSend } from '@/lib/model-lab/question/server'
 import { surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const MAX_BODY_BYTES = 65536
+/** A question has its own passage: nothing in it is renamed, and it carries a whole question. */
+const QUESTION = 'question'
 const HEADERS = { 'Cache-Control': 'private, no-store' }
 
 function failure(error: ModelLabError) {
@@ -18,7 +23,7 @@ function failure(error: ModelLabError) {
   })
 }
 
-async function readBody(request: NextRequest): Promise<unknown> {
+async function readBody(request: NextRequest, limit: number): Promise<unknown> {
   if (request.method === 'GET') return undefined
   const reader = request.body?.getReader()
   const chunks: Uint8Array[] = []
@@ -28,7 +33,7 @@ async function readBody(request: NextRequest): Promise<unknown> {
       const item = await reader.read()
       if (item.done) break
       size += item.value.byteLength
-      if (size > MAX_BODY_BYTES) {
+      if (size > limit) {
         await reader.cancel()
         throw new ModelLabError('invalid')
       }
@@ -56,7 +61,13 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
     const { parts } = await context.params
-    const body = await readBody(request)
+    const forQuestion = parts[0] === QUESTION
+    const body = await readBody(request, forQuestion ? bodyLimit(parts) : MAX_BODY_BYTES)
+    if (forQuestion) {
+      const passed = await passQuestion(await questionSend(access.session), { method: request.method as Method, parts, query: request.nextUrl.searchParams, body, key: request.headers.get('idempotency-key') })
+      return NextResponse.json(passed.body, { status: passed.status, headers: { ...HEADERS, ...(passed.retryAfter ? { 'Retry-After': String(passed.retryAfter) } : {}) } })
+    }
+    if (request.method === 'PATCH') throw new ModelLabError('not-found')
     const { source } = await openModelLab(access.session)
     const result = await handleModelLabRequest(source, {
       method: request.method as BffMethod,
@@ -74,4 +85,4 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
   }
 }
 
-export { route as GET, route as POST }
+export { route as GET, route as POST, route as PATCH }

@@ -279,7 +279,7 @@ test('at 320 px an admin\'s thesis stays inside the screen', async ({ page }) =>
 
 async function startRun(page: Page) {
   test.setTimeout(120_000)
-  await page.goto('/lab/new?step=stocks')
+  await page.goto('/lab/new/money?step=stocks')
   await streamed(page)
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['AAPL', 'MSFT']) {

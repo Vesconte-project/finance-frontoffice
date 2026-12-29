@@ -1,0 +1,126 @@
+{
+ "question": {
+  "question": "vesconte.question.v1",
+  "said": "price of coffee and the US 10-year rate",
+  "lines": {
+   "coffee": {
+    "op": "take",
+    "measure": "commodity_price_month",
+    "of": [
+     "commodity:coffee"
+    ]
+   },
+   "rate": {
+    "op": "take",
+    "measure": "government_bond_yield",
+    "of": [
+     "country:us"
+    ],
+    "with": {
+     "tenor": "10y"
+    }
+   }
+  }
+ },
+ "name": null,
+ "title": "price of coffee and the US 10-year rate",
+ "from": null,
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "kinds": [
+  {
+   "kind": "together",
+   "opens": "here"
+  },
+  {
+   "kind": "first",
+   "opens": "here"
+  },
+  {
+   "kind": "after",
+   "opens": "here"
+  },
+  {
+   "kind": "forecast",
+   "opens": "here"
+  },
+  {
+   "kind": "money",
+   "opens": "money_form"
+  }
+ ],
+ "kind": null,
+ "answer_as": null,
+ "answers": [],
+ "parts": [
+  {
+   "line": "coffee",
+   "role": "about",
+   "name": "Coffee, arabica",
+   "how": "average price of the month",
+   "group": "commodity",
+   "from": "person",
+   "settings": []
+  },
+  {
+   "line": "rate",
+   "role": "about",
+   "name": "US 10-year rate",
+   "how": null,
+   "group": "rate",
+   "from": "person",
+   "settings": []
+  }
+ ],
+ "found": [
+  {
+   "text": "price of coffee",
+   "line": "coffee",
+   "others": []
+  },
+  {
+   "text": "US 10-year rate",
+   "line": "rate",
+   "others": [
+    {
+     "name": "US 10-year rate, average of the month",
+     "moves": [
+      {
+       "do": "measure",
+       "line": "rate",
+       "concept": "government_bond_yield_month",
+       "thing": "country:us",
+       "detail": {
+        "tenor": "10y"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "not_found": [],
+ "dropped": [],
+ "changes": [],
+ "says": [],
+ "choices": null,
+ "facts": null,
+ "tries": {
+  "this": 1,
+  "luck_counts": 1,
+  "columns": [],
+  "rows": []
+ },
+ "price": null,
+ "time": null,
+ "stop": null,
+ "refusal": null,
+ "hand_over": null,
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ }
+}

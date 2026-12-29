@@ -11,7 +11,7 @@ import { streamed } from './fixtures/streaming'
  */
 
 async function open(page: Page, step?: string) {
-  await page.goto(step ? `/lab/new?step=${step}` : '/lab/new')
+  await page.goto(step ? `/lab/new/money?step=${step}` : '/lab/new/money')
   await streamed(page)
   await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
 }
@@ -262,7 +262,7 @@ async function priced(page: Page) {
 
 test('without the capabilities payload there is no form, only an honest prompt', async ({ page }) => {
   await preview(page, 'capabilities=absent')
-  await page.goto('/lab/new')
+  await page.goto('/lab/new/money')
   await expect(page.getByRole('heading', { name: 'New theses can’t start', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Run test', exact: true })).toHaveCount(0)
@@ -335,7 +335,7 @@ test('stocks picked by hand are resolved for their prices on file (ENG-827)', as
   await preview(page, 'role=investor')
   const id = await thesisId(page)
   const asked = page.waitForRequest((request) => request.method() === 'POST' && request.url().includes('universes/resolve'))
-  await page.goto(`/lab/new?thesis=${id}&edit=1&step=stocks`)
+  await page.goto(`/lab/new/money?thesis=${id}&edit=1&step=stocks`)
   const body = JSON.parse((await asked).postData() ?? '{}')
   expect(body.rule).toEqual({ kind: 'list', ref: null, cap: null })
   expect(body.tickers).toEqual(['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY'])
@@ -1133,7 +1133,7 @@ for (const [name, state, hyper] of [
     await preview(page, state)
     const id = await againId(page)
     const bodies = quoteBodies(page)
-    await page.goto(`/lab/new?again=${id}&step=model`)
+    await page.goto(`/lab/new/money?again=${id}&step=model`)
     await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
     await priced(page)
     const served = await servedDraft(state, id)
@@ -1168,7 +1168,7 @@ test('Test again: a run whose settings list was not read sends its own settings 
   await preview(page, state)
   const id = await againId(page)
   const bodies = quoteBodies(page)
-  await page.goto(`/lab/new?again=${id}&step=model`)
+  await page.goto(`/lab/new/money?again=${id}&step=model`)
   await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
   await priced(page)
   await expect(page.locator('[data-again-held]')).toHaveCount(0)
@@ -1204,7 +1204,7 @@ test('Change run on a failed run opens the composer on what that run asked for',
   await page.setViewportSize({ width: 1440, height: 900 })
   await preview(page, 'role=investor;run=fail')
   const id = await againId(page)
-  await page.goto(`/lab/new?again=${id}&step=review`)
+  await page.goto(`/lab/new/money?again=${id}&step=review`)
   await priced(page)
   // One setting changed before the run: only the failed run has it.
   await page.locator('[data-composer-step="review"]').getByRole('radio', { name: /Quick/ }).first().click()
@@ -1227,7 +1227,7 @@ test('Test again: a run the platform will not repeat (409) opens on the default 
   await preview(page, 'role=investor;composer=again-refused')
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(`/lab/new?again=${id}`)
+    await page.goto(`/lab/new/money?again=${id}`)
     const notice = page.locator('[data-composer-defaults="unread"]')
     await expect(notice).toContainText('These are the default settings')
     await expect(notice.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', `/lab/runs/${id}`)
@@ -1243,7 +1243,7 @@ test('a signal test and its thesis open no strategy form, and say why', async ({
   await page.goto(`/lab/theses/${thesis}`)
   const again = await page.getByRole('link', { name: 'Test again', exact: true }).first().getAttribute('href')
   const edit = await page.getByRole('link', { name: 'Edit thesis', exact: true }).first().getAttribute('href')
-  for (const [href, title] of [[again!, 'Test again'], [edit!, 'Edit thesis'], [`/lab/new?again=${run}`, 'Test again']]) {
+  for (const [href, title] of [[again!, 'Test again'], [edit!, 'Edit thesis'], [`/lab/new/money?again=${run}`, 'Test again']]) {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(href)
@@ -1331,7 +1331,7 @@ for (const [plan, tried] of [['pro', 'value'], ['free', 'locked']] as const) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await preview(page, `role=investor;plan=${plan}`)
     const id = await thesisId(page)
-    await page.goto(`/lab/new?thesis=${id}&step=review`)
+    await page.goto(`/lab/new/money?thesis=${id}&step=review`)
     const context = page.locator('[data-board-element="composer-review.run-context"]')
     await expect(context).toHaveAttribute('data-run-context', 'served', { timeout: 30_000 })
     // The board names the thesis by its served title.
@@ -1353,7 +1353,7 @@ test('Review: changing the benchmark does not relabel the last run\'s result', a
   await page.setViewportSize({ width: 1440, height: 900 })
   await preview(page, 'role=investor')
   const id = await thesisId(page, /Quiet, low-volatility/)
-  await page.goto(`/lab/new?thesis=${id}&step=review`)
+  await page.goto(`/lab/new/money?thesis=${id}&step=review`)
   const result = page.locator('[data-board-element="composer-review.run-context"] [data-context-value="Last run result"]')
   await expect(result).toHaveText(/^[+−]\d+\.\d% vs benchmark [+−]\d+\.\d%$/, { timeout: 30_000 })
   const before = await result.textContent()

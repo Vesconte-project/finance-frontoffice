@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
  * a released feature.
  */
 const LAB_PAGES = [
-  '/lab', '/lab/new', '/lab/runs', '/lab/runs/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11', '/lab/compare', '/lab/features', '/lab/features/sets',
+  '/lab', '/lab/new', '/lab/new/money', '/lab/questions', '/lab/measures', '/lab/runs', '/lab/runs/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11', '/lab/compare', '/lab/features', '/lab/features/sets',
   '/lab/models', '/lab/models/panel', '/lab/models/ratings', '/lab/review', '/alerts',
   // An address the page itself refuses is closed like the others, before the page says anything.
   '/lab/theses/not-an-id', '/lab/runs/not-an-id', '/lab/models/not-an-id', '/lab/features/!!', '/lab/review/not-an-id',
@@ -72,7 +72,7 @@ test.describe('released, a reader with no session', () => {
   })
 
   test('every page sends to sign in and back to the address asked for, before it sends anything of its own', async ({ page: { request } }) => {
-    for (const path of [...LAB_PAGES, '/lab/new?job=beat&step=target', '/lab/runs?job=beat']) {
+    for (const path of [...LAB_PAGES, '/lab/new/money?job=beat&step=target', '/lab/runs?job=beat']) {
       const response = await request.get(path, { maxRedirects: 0 })
       expect(response.status(), path).toBe(307)
       expect(response.headers().location, path).toBe(`/sign-in?redirect_url=${encodeURIComponent(path)}`)
@@ -117,7 +117,7 @@ test.describe('released, a reader with no session', () => {
 
 test('released, an account with no plan finds the pages the visitor was shown, and what its plan leaves out', async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: 'model_lab_preview', value: 'plan=free', url: baseURL! }])
-  for (const path of ['/lab/new', '/lab/runs', '/alerts']) expect((await page.request.get(path)).status(), path).toBe(200)
+  for (const path of ['/lab/new/money', '/lab/runs', '/alerts']) expect((await page.request.get(path)).status(), path).toBe(200)
   const { links } = await (await page.request.get('/api/navigation')).json() as { links: { href: string }[] }
   expect(links.map(({ href }) => href)).toEqual(['/companies', '/alerts', '/lab'])
   // The address the sign-in returns to.

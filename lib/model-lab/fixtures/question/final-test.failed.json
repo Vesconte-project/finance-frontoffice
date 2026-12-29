@@ -1,0 +1,45 @@
+{
+ "state": "failed",
+ "length": "24 months",
+ "rows": 24,
+ "from": "2020-12-29",
+ "can_be_judged": 21,
+ "in_neither": 3,
+ "looks": 0,
+ "seen_before": {
+  "rows": 0,
+  "of": 21
+ },
+ "run_id": "356930e7-7135-51c3-930d-322bb8a9bb04",
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false
+ },
+ "only_apart": null,
+ "all": null,
+ "change": null,
+ "at": null,
+ "looks_list": [],
+ "can_look_again": true,
+ "stop": null,
+ "failure": {
+  "stage": "Answer",
+  "message": "No complete result was stored.",
+  "code": "question_time_limit",
+  "reason": null,
+  "unavailable": {},
+  "refunded": true
+ }
+}

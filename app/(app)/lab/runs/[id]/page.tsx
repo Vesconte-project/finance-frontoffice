@@ -1,7 +1,10 @@
 import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import Problem from '@/components/model-lab/Problem'
+import QuestionResult from '@/components/model-lab/question/answer/QuestionResult'
+import RunState from '@/components/model-lab/question/answer/RunState'
 import LabPath from '@/components/model-lab/LabPath'
 import { ExpiredResults, ResultsNotShown } from '@/components/model-lab/ResultStates'
 import RunProgress from '@/components/model-lab/RunProgress'
@@ -11,6 +14,8 @@ import RunWarnings from '@/components/model-lab/run/RunWarnings'
 import KeepVariant from '@/components/model-lab/run/KeepVariant'
 import OfferDelete from '@/components/model-lab/OfferDelete'
 import { PastDataNote } from '@/components/model-lab/ui'
+import { readQuestionRun } from '@/lib/model-lab/question/run-page'
+import { coinsOf } from '@/lib/model-lab/question/server'
 import { labContext, load, readLabRemovals } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
@@ -43,6 +48,11 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const [{ id }, query] = await Promise.all([params, searchParams])
   const page = one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null
   const run = await surfaceMetadata('/lab/runs/[id]', { title: RUN.title })
+  if (!page && isUuid(id)) {
+    const question = await readQuestionRun(id, one(query.version))
+    if (question?.state === 'answer') return { title: question.answer.short_name }
+    return run
+  }
   if (!page || !isUuid(id)) return run
   const results = await readResults(id)
   const thesis = results.ok ? await readThesis(results.data.thesisId) : null
@@ -66,6 +76,12 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   // Asked now and waited for only where it is drawn (`OfferDelete`).
   void readLabRemovals()
+  // A question has its own answer; a run with money answers 404 there, so each run has one way.
+  const question = await readQuestionRun(id, one(query.version))
+  if (question?.state === 'ended') redirect(question.href)
+  if (question?.state === 'run') return <RunState run={question.run} />
+  if (question?.state === 'answer') return <QuestionResult answer={question.answer} drawing={question.drawing} drawingFailed={question.drawingFailed} coins={coinsOf(viewer)} />
+  if (question?.state === 'failed') return <Problem error={question.error} back={back} />
   const results = await readResults(id)
 
   if (!results.ok) {

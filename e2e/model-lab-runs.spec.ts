@@ -131,7 +131,7 @@ test('states: not installed, failed, timed out, signed out, no runs at all', asy
   await preview(page, 'runIndex=served;account=empty')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'No runs yet' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toHaveAttribute('href', '/lab/new')
+  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toHaveAttribute('href', '/lab/new/money')
 })
 
 test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', async ({ page }) => {
