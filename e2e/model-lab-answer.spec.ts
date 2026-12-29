@@ -113,7 +113,6 @@ test('keep, download, and a question that follows', async ({ page }) => {
   expect((await asked).postDataJSON()).toEqual({ question: null, from: { test_id: TEST.number, version: 1 }, dropped: [], typed: null, moves: [{ do: 'use_inside' }] })
   await expect(page).toHaveURL(/\/lab\/new$/)
 })
-})
 
 test('a drawing that did not load is one block with a way to try again; the rest is whole', async ({ page }) => {
   // An answer that has a drawing, at an address whose drawing is not there.
