@@ -54,7 +54,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 3.75rem minmax(0, 1fr) auto auto;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.9rem;
   min-height: 3rem;
@@ -135,6 +135,11 @@
 @media (max-width: 30rem) {
   .row {
     grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  }
+
+  /* "Filed" over its day. */
+  .row time {
+    white-space: normal;
   }
 
   .code {

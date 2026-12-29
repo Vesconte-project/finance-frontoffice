@@ -98,7 +98,9 @@ export type LatestFundamentalsRow = {
 export type NextEarningsRow = {
   ticker: string
   earningsDate: string | null
-  earningsTime: string | null
+  resultId?: string | null
+  /** When, in the answers that say it (`lib/when.ts`). */
+  when?: unknown
   epsEstimate: number | null
   revenueEstimate: number | null
   fiscalPeriod: string | null
@@ -108,6 +110,8 @@ export type NextEarningsRow = {
 export type EarningsHistoryRow = {
   ticker: string
   earningsDate: string | null
+  resultId?: string | null
+  when?: unknown
   fiscalPeriod: string | null
   epsActual: number | null
   epsEstimate: number | null

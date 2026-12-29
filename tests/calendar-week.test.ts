@@ -3,12 +3,14 @@ import test from 'node:test'
 import { boardDays, boardEvent, countKinds, dayGroups, filterDays, firstOfGroups, namedCompany, openingDay, shortCompanyName, type BoardEvent } from '../lib/calendar-board'
 import { getWholeCalendarRange } from '../lib/calendar-events'
 import type { CalendarEvent } from '../lib/calendar-model'
+import { KIND_NAME, onDay, type WhenKind } from '../lib/when'
 import { daySky, miniatures } from '../lib/calendar-sky'
 
 const WEEK = '2026-11-02'
 
 function event(symbol: string | null, over: Partial<CalendarEvent> = {}): CalendarEvent {
-  return { id: `${over.category ?? 'earnings'}:${symbol ?? over.title}:${over.date ?? WEEK}`, date: WEEK, title: 'Earnings 2026Q3', category: 'earnings', symbol, source: null, detail: null, ...over }
+  const category = over.category ?? 'earnings', kind: WhenKind = over.kind ?? (category === 'earnings' ? 'results' : category === 'dividends' ? 'ex_dividend' : 'release')
+  return { id: `${category}:${symbol ?? over.title}:${over.date ?? WEEK}`, date: WEEK, title: 'Earnings 2026Q3', category, symbol, source: null, kind, kindName: KIND_NAME[kind], when: onDay(over.date ?? WEEK), again: false, ...over }
 }
 
 function board(events: CalendarEvent[], own: string[] = [], names: Record<string, string> = {}): BoardEvent[] {
@@ -211,4 +213,47 @@ test('a cut read is read in parts, even when the API does not say it was cut, an
       else process.env[key] = value
     }
   }
+})
+
+/** The events of one answer of the backend, as the calendar reads them. */
+async function eventsOf(rows: object[]): Promise<CalendarEvent[]> {
+  const original = { fetch: globalThis.fetch, base: process.env.BACKEND_BASE_URL }
+  process.env.BACKEND_BASE_URL = 'https://backend.example.test'
+  globalThis.fetch = async () => new Response(JSON.stringify({ available: true, reason: null, unavailableDomains: [], truncated: false, rows: rows.map((row) => ({ symbol: null, source: null, ...row })) }), { headers: { 'Content-Type': 'application/json' } })
+  try { return (await getWholeCalendarRange({ start: '2026-12-07', end: '2026-12-13' }, 'all', '2026-12-08')).events }
+  finally {
+    globalThis.fetch = original.fetch
+    if (original.base === undefined) delete process.env.BACKEND_BASE_URL
+    else process.env.BACKEND_BASE_URL = original.base
+  }
+}
+const WHEN = { day: '2026-12-10', hour: '08:30', until: null, lastDay: null, hourIs: 'usual', timezone: 'America/New_York', at: '2026-12-10T13:30:00Z', state: 'to_come', dayIs: 'scheduled', knownOn: '2026-12-08' }
+const RELEASE = { domain: 'economicReleases', eventId: 'macro:us-gdp:2026-10-01:2026-12-10', eventType: 'economic_release', title: 'US GDP', occursAt: '2026-12-10', kindName: 'Economic release', when: WHEN, again: false }
+
+test('a release and a meeting have their name, and say when only once opened', async () => {
+  const [first, full, bank, results] = board(await eventsOf([
+    RELEASE,
+    { ...RELEASE, eventId: 'macro:us-gdp:2026-09-01:2026-12-10', again: true },
+    { domain: 'centralBankMeetings', eventId: 'riksbank:2026-12-10', eventType: 'meeting', title: 'Riksbank', occursAt: '2026-12-10', kindName: 'Central bank meeting', when: { ...WHEN, hour: '09:30', hourIs: 'exact', timezone: 'Europe/Stockholm', at: '2026-12-10T08:30:00Z', dayIs: 'tentative' } },
+    { domain: 'earningsEvents', eventId: 'r', symbol: 'ACME', eventType: 'earnings', title: 'Earnings 2026Q4 estimated', occursAt: '2026-12-10', kindName: 'Results', when: { ...WHEN, hour: null, hourIs: 'not_known', timezone: null, at: null, dayIs: 'expected' } },
+  ]))
+  assert.deepEqual([first, full, bank].map((item) => [item.name, item.what, item.kind, item.line]), [
+    ['US GDP', 'Economic release', 'macro', 'Dec 10, 2026 · 08:30, New York time'],
+    ['US GDP, full figures', 'Economic release', 'macro', 'Dec 10, 2026 · 08:30, New York time'],
+    ['Riksbank', 'Central bank meeting', 'macro', 'Dec 10, 2026 · 09:30, Stockholm time · the day may still move'],
+  ])
+  assert.deepEqual([first.technical, first.left], ['13:30 UTC · usual hour of the source · read on Dec 8, 2026', { state: 'to_come', at: '2026-12-10T13:30:00Z', hourIs: 'usual' }])
+  assert.deepEqual([results.what, results.line, results.left], ['Results', 'Dec 10, 2026 · hour not known · expected day', null])
+  // The first estimate and the full figures of one day are two lines, and one release told twice is one.
+  assert.deepEqual(boardDays('2026-12-07', [first, first, full, bank])[3].releases.map((item) => item.name), ['Riksbank', 'US GDP', 'US GDP, full figures'])
+})
+
+test('an event is on the day of its place, and a block that cannot be read takes no event away', async () => {
+  const [tokyo, broken, ...rest] = await eventsOf([
+    { ...RELEASE, title: 'Japan GDP', occursAt: '2026-12-08T23:50:00Z', when: { ...WHEN, day: '2026-12-09', hour: '08:50', timezone: 'Asia/Tokyo', at: '2026-12-08T23:50:00Z' } },
+    { ...RELEASE, when: { ...WHEN, day: 'soon' } },
+    { ...RELEASE, domain: 'somethingNew' }, { ...RELEASE, occursAt: null },
+  ])
+  assert.deepEqual([tokyo.date, boardEvent(tokyo, {}, new Set()).line], ['2026-12-09', 'Dec 9, 2026 · 08:50, Tokyo time'])
+  assert.deepEqual([broken.date, boardEvent(broken, {}, new Set()).line, rest.length], ['2026-12-10', 'Dec 10, 2026', 0])
 })

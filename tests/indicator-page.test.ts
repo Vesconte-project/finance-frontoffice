@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { instantIn, timeZonePlace } from '../lib/format-date'
+import { timeZonePlace } from '../lib/format-date'
 import { findIndicator, indicatorCountries, indicatorLinks, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
 import { readCountryLinks } from '../lib/instruments/country-reader'
 import { readIndicatorCountries, readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
@@ -8,6 +8,7 @@ import { pastDays } from '../lib/instruments/indicator'
 import { AnswerError } from '../lib/instruments/contract'
 import { forgetListedFunds, othersOf } from '../lib/instruments/listed-funds'
 import { runsOf, timed } from '../lib/instruments/series'
+import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { instrumentIndicatorFixture, instrumentIndicatorRows } = require('../../e2e/fixtures/instrument-indicators.mjs') as { instrumentIndicatorFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentIndicatorRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -199,18 +200,15 @@ test('a reading nobody here knows is left out and logged; the chart stays', () =
 })
 
 test('the hour of the next release is the one where the agency is', () => {
-  assert.deepEqual(releases('qa-prices').next, { date: '2027-01-08', period: '2026-12', again: false, clock: { time: '09:30', place: 'Lisbon time', at: '2027-01-08T09:30:00.000Z' } })
-  assert.equal(instantIn('2027-01-06', '11:00', 'Europe/Luxembourg'), '2027-01-06T10:00:00.000Z')
-  assert.equal(instantIn('2026-07-14', '08:30', 'America/New_York'), '2026-07-14T12:30:00.000Z')
-  // The day the clocks go forward: 08:30 is already in summer time.
-  assert.equal(instantIn('2027-03-14', '08:30', 'America/New_York'), '2027-03-14T12:30:00.000Z')
-  assert.equal(instantIn('2027-01-06', '11:00', 'Europe/Nowhere'), null)
+  const { next } = releases('qa-prices')
+  assert.ok(next && next !== 'none')
+  assert.deepEqual([whenWords(next.when, 'release').line, next.when.at, next.period, next.again], ['Jan 8, 2027 · 09:30, Lisbon time', '2027-01-08T09:30:00Z', '2026-12', false])
   assert.equal(timeZonePlace('America/New_York'), 'New York')
   const unknown = sent('qa-prices', 'releases')
-  unknown.next.timezone = 'Europe/Nowhere'
+  unknown.next.when.timezone = '+01:00'
   assert.throws(() => readIndicatorReleases(unknown, 'macro:qa-prices'), AnswerError)
-  unknown.next = { ...unknown.next, time: null, timezone: null }
-  assert.deepEqual(readIndicatorReleases(unknown, 'macro:qa-prices')!.next, { date: '2027-01-08', period: '2026-12', again: false, clock: null })
+  delete unknown.next.when
+  assert.throws(() => readIndicatorReleases(unknown, 'macro:qa-prices'), AnswerError)
 })
 
 const daysOf = (slug: string) => pastDays(study(slug), releases(slug))
@@ -250,7 +248,7 @@ test('an answer that breaks the contract is refused whole', () => {
     ['instrument.id', 'study', (answer) => { answer.instrument.id = 'macro:other' }],
     ['ranges', 'study', (answer) => { answer.ranges[0].changes[0].unit = 'percent' }],
     ['knownFrom', 'releases', (answer) => { answer.knownFrom = 'yesterday' }],
-    ['next.time', 'releases', (answer) => { answer.next.time = '9 o’clock' }],
+    ['next.when', 'releases', (answer) => { answer.next.when.hour = '9 o’clock' }],
     ['releases', 'releases', (answer) => { answer.releases.reverse() }],
     ['value.early', 'study', (answer) => { delete answer.value.early }],
     ['now.early', 'releases', (answer) => { delete answer.releases[0].now.early }],

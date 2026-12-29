@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import DayLink from '@/components/calendar/DayLink'
 import { EventMark, KindMark, ReleaseMark } from '@/components/calendar/EventParts'
 import { Miniature } from '@/components/calendar/Sky'
 import { daysOf, type BoardEvent } from '@/lib/calendar-board'
@@ -21,9 +21,8 @@ function gridDates(month: string): string[] {
  * A month at a glance: each day its constellation, all on one scale, and on a wide screen its
  * first companies in the week's own order. A day opens in its week, where everything is listed.
  */
-export default function MonthBoard({ month, today, category, focus, events, partial }: {
+export default function MonthBoard({ month, category, focus, events, partial }: {
   month: string
-  today: string
   category: CalendarCategory
   focus: CalendarFocusQuery
   events: BoardEvent[]
@@ -46,13 +45,11 @@ export default function MonthBoard({ month, today, category, focus, events, part
         const count = holds(day)
         const first = [...day.companies, ...day.releases].slice(0, NAMES)
         return (
-          <Link
-            prefetch={false}
+          <DayLink
             key={day.date}
+            date={day.date}
             href={calendarHref({ category, view: 'week', week: weekStart(day.date), day: day.date, focus })}
             className={styles.monthDay}
-            data-today={day.date === today || undefined}
-            aria-current={day.date === today ? 'date' : undefined}
             aria-label={`${humanDate(day.date, true)}${count || !partial ? `, ${count} ${count === 1 ? 'event' : 'events'}` : ''}`}
             data-analytics-id="calendar_month_day"
           >
@@ -63,7 +60,7 @@ export default function MonthBoard({ month, today, category, focus, events, part
               {first.map((event) => <span key={event.id}>{event.symbol ? <EventMark event={event} /> : <KindMark kind="macro" />}<span className={styles.name}>{event.name}</span></span>)}
               {count > first.length ? <span className={styles.more}>{count - first.length} more</span> : null}
             </span>
-          </Link>
+          </DayLink>
         )
       })}
     </div>

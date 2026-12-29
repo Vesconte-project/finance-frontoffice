@@ -173,6 +173,7 @@
 }
 
 .referenceLine dt {
+  flex: none;
   color: var(--color-text-secondary);
   font-size: 11px;
 }

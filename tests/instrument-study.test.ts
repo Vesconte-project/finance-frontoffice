@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { marketMap } from '../lib/instruments/market-map'
 import { RANKED_ROWS } from '../lib/instruments/ranked'
+import { madeLink } from '../lib/instruments/examples/derive'
+import { countedWords, doubtWords, luckOf, shortDoubt, type Link } from '../lib/instruments/links'
 import { relatedGroups } from '../lib/instruments/related'
 import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry } from '../lib/relationship-orbit'
 import type { StudyView } from '../lib/instruments/study'
@@ -105,7 +107,7 @@ function covered(name: string, ties: Tied[], box: typeof WIDE_BOX, zoneOrder?: s
 
 test('every ball has its name, and none covers another, a ball or the edge, on a wide page or a phone', () => {
   for (const [name, connections] of PAGES) for (const box of [WIDE_BOX, COMPACT_BOX]) {
-    const groups = relatedGroups(connections), ties = groups.flatMap(({ key, items }) => items.map((item) => ({ symbol: item.short ?? item.name, zoneId: key, correlation: Math.abs(item.tie!) })))
+    const groups = relatedGroups(connections), ties = groups.flatMap(({ key, items }) => items.map((item) => ({ symbol: item.short ?? item.name, zoneId: key, correlation: Math.abs(item.link!.value) })))
     const { said, unnamed } = covered(name.slice(0, 12), ties, box, groups.map(({ key }) => key))
     assert.deepEqual([said, unnamed], [[], []], `${name}, ${box.width}`)
   }
@@ -133,15 +135,17 @@ test('where names have no room, as many as fit are written and none covers anoth
 })
 
 test('what moves against the centre has its own side, after what moves with it', () => {
-  const signs = relatedGroups(PAGES[1][1]).map(({ items }) => items.map((item) => Math.sign(item.tie!)))
+  const signs = relatedGroups(PAGES[1][1]).map(({ items }) => items.map((item) => Math.sign(item.link!.value)))
   for (const sector of signs) assert.equal(new Set(sector).size, 1)
   const order = signs.map(([sign]) => sign)
   assert.deepEqual(order, [...order].sort((a, b) => b - a))
   assert.ok(order.includes(-1) && order.includes(1))
 })
 
-test('a connection with no measured tie or no group is left out of the wheel', () => {
-  assert.deepEqual(relatedGroups([{ key: 'a', kind: 'company', name: 'A', basis: 'sells to it', group: 'Airlines' }, { key: 'b', kind: 'company', name: 'B', basis: 'sells to it', tie: 0, group: 'Airlines' }, { key: 'c', kind: 'company', name: 'C', basis: 'sells to it', tie: 0.4 }]), [])
+test('a connection with no measured link or no group is left out of the wheel', () => {
+  assert.deepEqual(relatedGroups([{ key: 'a', kind: 'company', name: 'A', basis: 'sells to it', group: 'Airlines' }, { key: 'b', kind: 'company', name: 'B', basis: 'sells to it', group: 'Airlines' }, { key: 'c', kind: 'company', name: 'C', basis: 'sells to it', link: madeLink(0.4, 1) }]), [])
+  // A link of 0 is a measured one.
+  assert.equal(relatedGroups([{ key: 'd', kind: 'company', name: 'D', basis: 'sells to it', link: madeLink(0, 1), group: 'Airlines' }])[0].items.length, 1)
 })
 
 type Spot = { x: number; y: number }
@@ -225,4 +229,17 @@ test('a share price is the same amount in every currency', () => {
   const amount = (text: string) => Number(text.replace(/[^\d.]/g, ''))
   const yen = countryRanking('japan', 'JPY').companies, dollars = countryRanking('japan', 'USD').companies, rate = rateOf('JPY', 'USD')[LAST_DAY]
   for (const [symbol, company] of Object.entries(yen)) assert.ok(Math.abs(amount(company.price!) * rate - amount(dollars[symbol].price!)) < 0.02, `${symbol}: ${company.price} and ${dollars[symbol].price}`)
+})
+
+test('a link says its range and how often luck does as much, and never that it is true or false', () => {
+  const link: Link = { value: -0.35, low: -0.62, high: 0.012, right: 95, luck: 5.4, compared: 4, rows: 52, cases: 47 }
+  assert.equal(doubtWords(link), 'Between \u22120.62 and +0.01. Luck alone gives a link at least this far from 0 in 5.4 of 100')
+  assert.equal(shortDoubt(link), '\u22120.35 (\u22120.62 to +0.01), luck 5.4 in 100')
+  // Under 10 the decimal stays: at 5 a range leaves 0 out, and at 5.4 it does not.
+  assert.deepEqual([0.1, 0.9, 1, 5, 5.4, 32.4, 99, 99.4, 100].map(luckOf), ['less than 1', 'less than 1', '1', '5', '5.4', '32', '99', 'more than 99', 'more than 99'])
+  assert.equal(doubtWords({ ...link, low: null, high: null, right: null, luck: null, compared: null, rows: 2, cases: null }), 'Only 2 in common, too few changes to measure its range or its luck')
+  assert.equal(countedWords([link, { ...link, right: 90 }]), 'The ranges and the luck count all 4 that were compared. In 90 to 95 of 100 lists like this one, every range holds its link.')
+  assert.match(countedWords([{ ...link, compared: 1 }])!, /^Each range and each luck count one comparison alone\. In 95 of 100 like it/)
+  // The made-up links of the drawn pages keep the promise of the real ones.
+  for (const value of [0, 0.1, 0.28, 0.33, -0.4, 0.99]) for (const compared of [1, 4, 30]) { const { low, high, luck } = madeLink(value, compared); assert.equal(low! > 0 || high! < 0, luck! <= 5, `${value} of ${compared}`) }
 })

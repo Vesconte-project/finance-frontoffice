@@ -834,17 +834,37 @@
   margin: 0.3rem 0 0.4rem;
 }
 
-.dockNumbers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 1.1rem;
-  color: var(--text-muted);
+.dockLinks {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.dockNumbers b {
+.dockLinks div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.dockLinks dt {
+  color: var(--text-muted);
+}
+
+.dockLinks dd {
+  margin: 0;
+}
+
+.dockLinks b {
   color: var(--text);
   font-weight: 600;
+}
+
+.dockLinks small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.4;
 }
 
 .dockFoot {

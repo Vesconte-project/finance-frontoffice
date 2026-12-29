@@ -117,7 +117,7 @@ export function RelatedBonds({ related, waiting, ...at }: At & { related: Promis
         if (!came) return waiting
         if (came.missing) return chapter(<InstrumentPanel><MissingValue variant="label" subject={label} reason={NONE[came.missing]} /></InstrumentPanel>)
         const name = `${came.own} 10-year`
-        return <Related label={label} name={name} said={`the ${name}`} line={came.line ?? undefined} connections={came.connections} note={`How alike the yields moved from month to month, ${formatInstrumentDate(came.from!)} to ${formatInstrumentDate(came.to!)}.${came.recounted ? ` ${recountedNote(came.recounted, name)}` : ''}`} />
+        return <Related each="Months" label={label} name={name} said={`the ${name}`} line={came.line ?? undefined} connections={came.connections} note={`How alike the yields moved from month to month, ${formatInstrumentDate(came.from!)} to ${formatInstrumentDate(came.to!)}.${came.recounted ? ` ${recountedNote(came.recounted, name)}` : ''}`} />
       }}
     </Answered>
   )

@@ -9,7 +9,7 @@ import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, TERMS, US, worldYie
 import { COMPANIES, FUND_NAMES, SECTORS, seedOf, type SectorKey } from './companies'
 import { SHORT_NAMES, countriesView, YEAR_ENDS } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
-import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
+import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver, madeLink } from './derive'
 import { INFLATION_12M, jobsDay } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
@@ -104,7 +104,7 @@ const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group,
   const row = WORLD.rows.find((item) => item.key === key)!, [before, now] = row.history.tenYear.slice(-2), months = lastDays(US[term]), ours = byDate(months)
   const own = (NEIGHBOURS as readonly string[]).includes(key) ? EXTRA[key as Neighbour][term].map(({ date, value }) => ({ date, value: round(ours.get(date)! - value) })) : null
   const tie = own ? tieOver(months, own) : typed!, { mini, change } = own ? trendOver(own, '1Y', RATE_CHANGE) : yieldBeside(US[term], tie, round((now! - before!) * MOVES[term]), 2201 + index * 7)
-  return { key, kind: 'yields', name: row.name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group, href: placeHref({ key, group }, term), basis, tie, mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
+  return { key, kind: 'yields', name: row.name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group, href: placeHref({ key, group }, term), basis, link: madeLink(tie, AROUND.length, 60), mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
 })
 const WEEK_AGO = '2026-12-11'
 const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {

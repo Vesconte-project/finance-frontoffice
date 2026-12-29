@@ -7,6 +7,7 @@ import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
+import OfficialComparison from '@/components/model-lab/composer/OfficialComparison'
 import SentenceBuilder, { benchmarkWord, orText, type SentenceOptionTag } from '@/components/model-lab/SentenceBuilder'
 import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
@@ -998,7 +999,17 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   </PhoneFold>
                 </div>
                 {/* A benchmark that only judges the result: its own quieter block, after a rule. */}
-                {bench?.place === 'after' ? <div className="border-t border-[var(--line)] pt-6">{benchList}</div> : null}
+                {bench?.place === 'after' ? (
+                  <div className="border-t border-[var(--line)] pt-6">
+                    <OfficialComparison
+                      name={sentence.benchmark === 'ticker' ? benchmarkSymbol ?? 'not chosen' : sentence.benchmark === 'cash' ? 'none' : benchmarkWord(sentence.benchmark)}
+                      later={job?.resultBlocks.includes('context.comparisons') ?? false}
+                      needed={symbolNeeded || findings.some((f) => BENCH_SETTINGS.has(f.setting))}
+                    >
+                      {benchList}
+                    </OfficialComparison>
+                  </div>
+                ) : null}
               </>
             ) : step === 'rules' ? (
               <>

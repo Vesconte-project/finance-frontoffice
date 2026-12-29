@@ -14,7 +14,7 @@ import type { Connection, InstrumentChange, InstrumentDate, InstrumentIdentity, 
 import { bankOf, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
 import { pageHref } from './open'
 import { SHORT_NAMES, countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
-import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
+import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS, madeLink } from './derive'
 import { inMoney as ofMoney } from './reader-money'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
@@ -587,7 +587,7 @@ function connections(slug: CountrySlug, { currency, known }: CountryChoice): Con
   return AROUND[slug].filter(([, basis]) => known === null || !/\d/.test(basis)).map(([key, basis, tie], index): Connection => {
     const { name, region } = countryFigures(key), own = held(key)
     return {
-      key, kind: 'country', name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group: PART_OF_WORLD[region] ?? region, href: pageHref('country', key), basis, tie,
+      key, kind: 'country', name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group: PART_OF_WORLD[region] ?? region, href: pageHref('country', key), basis, link: madeLink(tie, AROUND[slug].length),
       ...(own ? trend(upTo(own, known), '1Y', priceIn) : movesWith(upTo(marketIn(slug, currency), known), tie, rows.find((row) => row.key === key)!.history.year[at]!, 72 + index, priceIn)),
     }
   })

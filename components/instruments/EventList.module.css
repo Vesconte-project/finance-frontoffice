@@ -45,8 +45,10 @@
   white-space: nowrap;
 }
 
+/* The hour fills its column, so it keeps its distance from the words beside it. */
 .list tbody th {
-  width: 5.5rem;
+  width: 5.875rem;
+  padding-right: 0.375rem;
 }
 
 /* On the narrowest phone the word for a missing figure takes two lines, as the names do. */
@@ -62,6 +64,7 @@
 
   .list tbody th {
     width: 5rem;
+    padding-right: 0;
   }
 }
 

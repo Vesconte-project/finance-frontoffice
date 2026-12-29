@@ -1,3 +1,4 @@
+import { linkAll, linkOf } from './links.mjs'
 /**
  * Invented currencies, as the backend sends them (`/v1/instruments/<id>/study`, `/related`, `/exposure` and `/v1/instruments/values`):
  * no name and no figure here is a real one. Their codes are real, because the reader's money is one.
@@ -128,21 +129,21 @@ function related(id, money) {
   }
   const ownHeld = Boolean(CURRENCIES[id].held) && money === 'USD', peers = Object.keys(CURRENCIES).filter((one) => one !== id && CURRENCIES[one].code !== money).map((one) => {
     const why = ownHeld ? 'own_held' : CURRENCIES[one].held && money === 'USD' ? 'held' : null
-    return { ...counted, ...year(one), instrument: { id: one, kind: 'currency', name: CURRENCIES[one].name }, tie: why ? null : TIES[one] ?? 0.4, weeks: 53, basis: null, ...(why ? { noTie: why } : {}) }
+    return { ...counted, ...year(one), instrument: { id: one, kind: 'currency', name: CURRENCIES[one].name }, link: why ? null : TIES[one] ?? 0.4, basis: null, ...(why ? { noTie: why } : {}) }
   })
-  return { ...head, own: { ...counted, ...year(id) }, peers: peers.sort((a, b) => Number(a.tie === null) - Number(b.tie === null) || Math.abs(b.tie) - Math.abs(a.tie)), pending: [], sources: credit({ [ECB]: { figures: ['change_1y'], ours: ['change_1y'] }, ...(own ? { [BIS]: { figures: ['change_1y'], ours: ['change_1y'] } } : {}) }) }
+  return { ...head, own: { ...counted, ...year(id) }, peers: linkAll(peers, 53).sort((a, b) => Number(a.link === null) - Number(b.link === null) || Math.abs(b.link?.value) - Math.abs(a.link?.value)), pending: [], sources: credit({ [ECB]: { figures: ['change_1y'], ours: ['change_1y'] }, ...(own ? { [BIS]: { figures: ['change_1y'], ours: ['change_1y'] } } : {}) }) }
 }
 
 const MARKET = { harbour: ['index:qa-harbour-50', 'Qa Harbour 50', 'EUR', 'without_dividends'], five: ['index:qa-500', 'Qa 500', 'USD', 'without_dividends'], sen: ['index:qa-sen-225', 'Qa Sen 225', 'JPY', 'with_dividends'] }
-const NO_FIGURES = { since: null, until: null, leftOut: null, rose: null, fell: null, tie: null, low: null, high: null, stands: null }
+const NO_FIGURES = { since: null, until: null, leftOut: null, rose: null, fell: null, link: null }
 const few = (key) => [key, { missing: 'few_months', ...NO_FIGURES }]
-const beside = (key, since, [roseMonths, rose], [fellMonths, fell], [tie, low, high], stands, leftOut = 0) => [key, { missing: null, since, until: '2026-11-01', leftOut, rose: { months: roseMonths, middle: rose }, fell: { months: fellMonths, middle: fell }, tie, low, high, stands }]
+const beside = (key, since, [roseMonths, rose], [fellMonths, fell], value, compared, leftOut = 0) => [key, { missing: null, since, until: '2026-11-01', leftOut, rose: { months: roseMonths, middle: rose }, fell: { months: fellMonths, middle: fell }, link: linkOf(value, roseMonths + fellMonths, compared) }]
 /** What markets did in the months a currency rose and fell. The sen has a market of few months, `qa-slow` has one market, and each other one has a reason for none. */
 const SHARES = {
-  'currency:qa-mark': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], [-0.061, -0.17, 0.05], false, 3)],
-  'currency:qa-dollar': [beside('five', '1996-05-01', [184, 0.6218], [183, 1.8034], [-0.284, -0.38, -0.18], true), beside('harbour', '1999-02-01', [169, 0.9106], [165, 0.8821], [0.022, -0.09, 0.13], false), beside('sen', '1996-05-01', [184, 1.3307], [183, -0.4119], [0.262, 0.16, 0.36], true)],
-  'currency:qa-sen': [few('sen'), beside('five', '1996-05-01', [170, 0.7703], [194, 1.6118], [-0.202, -0.3, -0.1], true, 1)],
-  'currency:qa-partial': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], [-0.061, -0.17, 0.05], false, 3)],
+  'currency:qa-mark': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], -0.311, 2), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], -0.061, 2, 3)],
+  'currency:qa-dollar': [beside('five', '1996-05-01', [184, 0.6218], [183, 1.8034], -0.284, 3), beside('harbour', '1999-02-01', [169, 0.9106], [165, 0.8821], 0.022, 3), beside('sen', '1996-05-01', [184, 1.3307], [183, -0.4119], 0.262, 3)],
+  'currency:qa-sen': [few('sen'), beside('five', '1996-05-01', [170, 0.7703], [194, 1.6118], -0.202, 1, 1)],
+  'currency:qa-partial': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], -0.311, 2), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], -0.061, 2, 3)],
 }
 const NO_SHARES = { 'currency:qa-peg': { noShares: 'held', heldTo: 'USD', heldSince: '1996-04-01' }, 'currency:qa-plain': { noShares: 'no_basket' }, 'currency:qa-late': { noShares: 'no_market' } }
 const exposure = (id) => ({

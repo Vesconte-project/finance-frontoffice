@@ -1,4 +1,5 @@
 import { BANKS } from './instrument-rates.mjs'
+import { moment } from './when.mjs'
 
 /**
  * Invented meetings of central banks, as `/v1/instruments/<id>/events` sends them (`kind: meeting`). No figure or person here is a real one.
@@ -32,7 +33,7 @@ const NOT_HELD = { votes: null, votesMissing: 'not_held', names: [], namesMissin
 function meetingsOf(id) {
   const { like, name, from, every, before, votes } = MEETING_BANKS[id], { moves, rate, mainFrom } = BANKS[like]
   const instrument = { id, kind: 'central-bank', name, hasPage: true }, source = MEETING_SOURCE
-  const row = (date, meeting, clock = {}) => ({ date, time: null, timezone: null, kind: 'meeting', title: `The meetings of ${name}, as their source calls them`, instrument, source, release: null, rate: null, ...clock, meeting: { startsOn: votes ? plus(date, -1) : null, state: 'held', unscheduled: false, ...meeting } })
+  const row = (date, meeting, { time: hour = null, timezone: place = null } = {}) => ({ date, time: hour, timezone: place, ...moment('meeting', date, meeting.state === undefined ? 'out' : meeting.state === 'cancelled' ? null : 'to_come', { hour, place, dayIs: meeting.state }), kind: 'meeting', title: `The meetings of ${name}, as their source calls them`, instrument, source, release: null, rate: null, meeting: { startsOn: votes ? plus(date, -1) : null, state: 'held', unscheduled: false, ...meeting } })
   const took = moves.flatMap(([date, after], index) => (index && plus(date, -before) >= from ? [{ date: plus(date, -before), inForce: date, before: moves[index - 1][1], after }] : []))
   const days = took.map(({ date }) => date), all = [...days]
   for (let date = from; date <= LAST; date = plus(date, every)) if (!days.some((other) => Math.abs(Date.parse(other) - Date.parse(date)) < 21 * DAY)) all.push(date)
@@ -67,7 +68,7 @@ function meetingsOf(id) {
 /** The rows of a bank, its changes and its meetings, and what was looked at. */
 export function bankWithMeetings(id) {
   const { like, name } = MEETING_BANKS[id], { moves, rate } = BANKS[like], instrument = { id, kind: 'central-bank', name, hasPage: true }, meetings = meetingsOf(id)
-  const changes = moves.flatMap(([date, after], index) => (index && after !== moves[index - 1][1] ? [{ date, time: null, timezone: null, kind: 'rate_change', title: rate, instrument, source: 'Source: Qa Bank of Records, policy rates.', release: null, rate: { before: moves[index - 1][1], after, change: round(after - moves[index - 1][1]) }, meeting: null }] : []))
+  const changes = moves.flatMap(([date, after], index) => (index && after !== moves[index - 1][1] ? [{ date, time: null, timezone: null, ...moment('rate_change', date, 'out'), kind: 'rate_change', title: rate, instrument, source: 'Source: Qa Bank of Records, policy rates.', release: null, rate: { before: moves[index - 1][1], after, change: round(after - moves[index - 1][1]) }, meeting: null }] : []))
   const looked = (kind, dates, leavesOut, datesFrom) => ({ kind, instrument, dates, leavesOut, datesFrom, knownFrom: datesFrom, missing: null })
   return {
     name, rows: [...changes, ...meetings],

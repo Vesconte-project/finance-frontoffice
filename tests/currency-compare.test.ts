@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { compareFrom, percentTicks } from '../lib/currency-compare'
-import { convertedOhlcFromRows } from '../lib/display-currency'
+import { convertedClosesFromHistory, convertedOhlcFromRows } from '../lib/display-currency'
 
 test('currencies are compared from the same first day, on the same days only', () => {
   const result = compareFrom([
@@ -32,6 +32,9 @@ test('bars convert at each day’s rate; a day without a converted close is left
       money: { close: money(105, null) } },
   ]
   assert.deepEqual(convertedOhlcFromRows(rows, 'USD'), [{ price_basis: 'adjusted', date: '2026-01-02', open: 0.1, high: 0.11, low: null, close: 0.105, volume: 7 }])
+  // A bar of a week keeps its days, so an event stays on its week in every currency.
+  const week = [{ ...rows[0], firstDay: '2025-12-29', lastDay: '2026-01-02' }]
+  for (const [bar] of [convertedOhlcFromRows(week, 'USD'), convertedClosesFromHistory(week, 'USD')]) assert.deepEqual([bar.firstDay, bar.lastDay], ['2025-12-29', '2026-01-02'])
 })
 
 test('price-unit indicators take each day’s conversion; RSI does not change', async () => {

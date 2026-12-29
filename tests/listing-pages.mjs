@@ -6,6 +6,7 @@ import { Script } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { moment } from '../e2e/fixtures/when.mjs'
 
 /* Runs the company page's own tabs with the backend's answers in their place, and reads the figures they draw. */
 
@@ -51,7 +52,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
         row('market_cap', 'Market Cap', 5e9, market, into), row('net_cash', 'Net Cash', 2e9, accounts, into), row('revenue', 'Revenue', 7e9, accounts, into),
         row('total_assets', 'Total Assets', 6e9, accounts, into), row('dividend_rate', 'Dividend Rate', ...dividend, into), { ...row('payout_ratio_provenance', 'Payout Ratio Provenance', null, 'XXX'), valueDisplay: '{"validation_status": "reported"}' },
       ],
-      nextEarnings: { ticker, earningsDate: day(-20), fiscalPeriod: null, epsEstimate: null, revenueEstimate: 4e9, earningsTime: null, asOf: null },
+      nextEarnings: { ticker, earningsDate: day(-20), fiscalPeriod: null, epsEstimate: null, revenueEstimate: 4e9, asOf: null },
       earningsHistory: [1, 2].map((quarter) => ({
         ticker, earningsDate: day(90 * quarter), fiscalPeriod: `Q${quarter} 2025`, epsActual: 1, epsEstimate: 1, epsSurprisePct: 0, revenueActual: 4e9, revenueEstimate: 4e9, revenueSurprisePct: 0,
       })),
@@ -71,7 +72,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
     'financial-statements': () => rows([
       { lineItemId: 'revenue', displayLabel: 'Revenue', source: 'reported', value: 7e9, currency: accounts, periodType: 'annual', fiscalYear: 2025, periodEnd: '2025-12-31' },
     ]),
-    events: () => rows([{ domain: 'corporateActions', eventId: 'dividend', symbol: ticker, eventType: 'cash_dividend', title: 'Dividend', classification: 'declared', occursAt: exDate, occursAtRole: 'ex_date', knownAt: `${exDate}T00:00:00Z` }]),
+    events: () => rows([{ domain: 'corporateActions', eventId: 'dividend', symbol: ticker, eventType: 'cash_dividend', title: 'Dividend', classification: 'declared', occursAt: exDate, occursAtRole: 'ex_date', knownAt: `${exDate}T00:00:00Z`, ...moment('ex_dividend', exDate, 'out') }]),
     'corporate-actions': () => rows([{ eventId: 'dividend', symbol: ticker, actionType: 'dividend', exDate, cashAmount: dividend[0], currency: dividend[1] }]),
     disclosures: () => rows([]),
     'market-metrics': (_, metric) => rows((multiples[metric] ?? []).map(([daysAgo, value, emptyReason]) => ({

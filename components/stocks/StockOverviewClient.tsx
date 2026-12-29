@@ -43,7 +43,8 @@ import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 import StatePrompt from '@/components/ui/StatePrompt'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
-import { formatDay as formatCurrentYearDay, formatDayMonth, formatFullDay } from '@/lib/format-date'
+import { formatDayMonth, formatFullDay } from '@/lib/format-date'
+import { whenWords, type When } from '@/lib/when'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { dailyYearIsWholeHistory, rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
@@ -84,12 +85,6 @@ type OverviewSectorWeight = {
   weightPercent: number | null
 }
 
-type OverviewEarnings = {
-  date: string | null
-  time: string | null
-  fiscalPeriod: string | null
-}
-
 type StockOverviewClientProps = {
   ticker: string
   companyName: string
@@ -121,7 +116,7 @@ type StockOverviewClientProps = {
   displayCurrency?: string | null
   holdings: OverviewHolding[]
   sectorWeights: OverviewSectorWeight[]
-  nextEarnings: OverviewEarnings | null
+  nextResults: When | null
   relatedAssets: Promise<OverviewRelatedAsset[]>
   /** `signedOut` when the atlas keeps a company's ties for signed-in readers. */
   relationshipsGate?: 'signedOut' | null
@@ -467,7 +462,7 @@ export default function StockOverviewClient({
   marketCap,
   holdings,
   sectorWeights,
-  nextEarnings,
+  nextResults,
   relatedAssets: relatedAssetsPromise,
   relationshipsGate = null,
   scorecard,
@@ -626,18 +621,14 @@ export default function StockOverviewClient({
   // Full history and daily bars are already loaded; range changes are local.
   const selectHeroTimeframe = (timeframe: ChartTimeframe) => setHeroTimeframe(timeframe)
 
-  const nextEarningsReference = nextEarnings?.date
-    ? formatCurrentYearDay(nextEarnings.date)
-    : null
+  const next = nextResults && whenWords(nextResults, 'results')
   /** Once our score is gone a company has its figures under the chart; a fund has none. */
   const hasFigures = !scorecard && !isFund
   const referenceFacts = [
     // A newly listed company: when its prices start, so a short line reads as a short history.
     historySince ? { label: 'Prices since', value: formatFullDay(historySince) } : null,
     marketCap && !hasFigures ? { label: 'Market cap', value: marketCap } : null,
-    nextEarningsReference
-      ? { label: 'Next earnings', value: nextEarningsReference }
-      : null,
+    next ? { label: 'Next earnings', value: next.line } : null,
   ].filter((fact): fact is OverviewStat => fact !== null)
 
   const timingSection = (

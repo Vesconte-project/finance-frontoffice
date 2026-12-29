@@ -1,5 +1,6 @@
 import { formatMoney, normalizeMoneyValue } from './currency'
 import { sectorKey, weekDays, type CalendarCategory, type CalendarEvent, type SectorKey } from './calendar-model'
+import { whenWords, type When } from './when'
 
 /**
  * One week of the public calendar, ready to draw: which companies a day holds, in what
@@ -13,9 +14,11 @@ export type BoardEvent = {
   id: string
   date: string
   kind: CalendarEvent['category']
-  /** The listing, null for an economic release. */
+  /** What it is, by the name of its kind. */
+  what: string
+  /** The listing, null for an economic release and a meeting. */
   symbol: string | null
-  /** The name drawn: the company's without its legal form, or the release's title. */
+  /** The name drawn: the company's without its legal form, the release's or the bank's. */
   name: string
   /** The colour it is drawn in; null when its sector is not known. */
   sector: SectorKey | null
@@ -27,6 +30,11 @@ export type BoardEvent = {
   amount: string | null
   /** The earnings per share, reported or expected. */
   eps: string | null
+  /** When it happens and where that comes from. Only of an event opened: a list says who, never when. */
+  line: string
+  technical: string | null
+  /** Of one that is still to come at a known hour: that hour, for how long is left. */
+  left: Pick<When, 'state' | 'at' | 'hourIs'> | null
 }
 
 export type BoardDay = {
@@ -36,8 +44,6 @@ export type BoardDay = {
 }
 
 export type BoardKind = CalendarCategory
-
-export const KIND_LABEL: Record<BoardEvent['kind'], string> = { earnings: 'Earnings', dividends: 'Dividend', macro: 'Economy' }
 
 const LEGAL_FORM = /[\s,]+(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|llc|l\.?p|n\.?v|s\.?a|s\.?a\.?b|s\.?e|s\.?p\.?a|a\/s|asa|ab|ag|oyj)\.?$/i
 const SHARE_CLASS = /[\s,]+(?:class [a-c]|common stock|ordinary shares?|american depositary shares?|adr|ads)$/i
@@ -79,17 +85,23 @@ export function boardEvent(event: CalendarEvent, names: Record<string, string>, 
   const symbol = event.symbol?.toUpperCase() ?? null
   const name = symbol ? names[symbol] : undefined
   const size = event.marketCapUsd ?? null
+  const { state, at, hourIs } = event.when, { line, technical } = whenWords(event.when, event.kind)
   return {
     id: event.id,
     date: event.date,
     kind: event.category,
+    what: event.kindName,
     symbol,
-    name: symbol ? (name ? shortCompanyName(name) : symbol) : event.title,
+    // One month can have two releases, and the second is known by what it brings.
+    name: symbol ? (name ? shortCompanyName(name) : symbol) : event.again ? `${event.title}, full figures` : event.title,
     sector: symbol ? sectorKey(event.sector) : null,
     size: size !== null && size > 0 ? size : null,
     own: symbol !== null && watchlist.has(symbol),
     amount: event.category === 'dividends' && event.currency ? perShare(event.cashAmount, event.currency) : null,
     eps: event.category === 'earnings' ? epsText(event) : null,
+    line,
+    technical,
+    left: state === 'to_come' && at ? { state, at, hourIs } : null,
   }
 }
 

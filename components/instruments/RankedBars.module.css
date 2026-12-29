@@ -66,6 +66,14 @@
   text-align: right;
 }
 
+.under {
+  grid-column: 1 / -1;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
 .track {
   position: relative;
   grid-column: 1 / -1;
@@ -327,6 +335,12 @@ button.row:focus-visible {
   .list[data-spreads] :is(.zero, .reference) {
     inset-block: -0.5rem;
   }
+}
+
+/* The zero line stays beside its bar, clear of the words under it. */
+.list[data-under] .zero,
+.list[data-spreads][data-under] .zero {
+  inset-block: -4px;
 }
 
 @media (forced-colors: active) {

@@ -2,6 +2,7 @@ import type { Answer } from './answer'
 import type { EventRow, InstrumentEvents } from './events'
 import { formatInstrumentValue, formatSignedInstrumentValue } from './format'
 import type { InstrumentDate } from './view'
+import { onDay, type When } from '../when'
 
 /**
  * The auctions at which a government sells its bonds: what was sold, what the buyers accepted, how much they bid and who they were.
@@ -14,9 +15,10 @@ export type Auction = {
   date: InstrumentDate
   /** `tentative` can still move; `unknown` is a word of the backend that the site does not have yet. */
   state: 'tentative' | 'scheduled' | 'held' | 'cancelled' | 'unknown'
-  due: boolean
   /** When bidding closes. */
-  clock: EventRow['clock']
+  when: When
+  /** Still to come, or called off on a day that is not over. */
+  coming: boolean
   /** Null for a way that the site has no words for: its rate is then not read either. */
   pays: Pays | null
   /** Of the bond when it was new. Null, as the amounts and the money, where the source does not say. */
@@ -55,14 +57,13 @@ function sharesOf(buyers: Buyers): Map<keyof Buyers, number> {
 const money = (value: number, currency: string | null, decimals = 2) => formatInstrumentValue(value, currency ? { kind: 'money', currency, decimals } : { kind: 'index', decimals })
 
 export function auctionRow(auction: Auction, key: string): EventRow {
-  const { date, state, due, clock, pays, currency, offered, rate, cover, buyers, usual } = auction, way = pays && PAYS[pays], off = state === 'cancelled', shares = buyers && sharesOf(buyers)
-  const facts = [way?.note, off ? 'called off' : null, due && state === 'tentative' ? 'day may still move' : null, due && offered !== null && currency ? `${formatInstrumentValue(offered, { kind: 'money-compact', currency })} offered` : null].filter(Boolean).join(', ')
+  const { date, state, when, coming, pays, currency, offered, rate, cover, buyers, usual } = auction, way = pays && PAYS[pays], off = state === 'cancelled', shares = buyers && sharesOf(buyers)
+  const facts = [way?.note, off ? 'called off' : null, coming && !off && offered !== null && currency ? `${formatInstrumentValue(offered, { kind: 'money-compact', currency })} offered` : null].filter(Boolean).join(', ')
   return {
-    // The hour at which the bids of one that has been were closed says nothing.
-    key, date, kind: 'auction', due, clock: due && !off ? clock : null, since: false, href: null, name: called(auction),
+    key, date, kind: 'auction', when, coming, href: null, name: called(auction),
     note: facts ? `${facts[0].toUpperCase()}${facts.slice(1)}` : null,
     // Bidding closed, and nobody here can tell whether its result is out.
-    figure: way && rate !== null ? { text: way.write(rate), small: way.rate } : due || off ? null : { missing: state === 'scheduled' || state === 'tentative' ? 'Not available' : 'Not known' },
+    figure: way && rate !== null ? { text: way.write(rate), small: way.rate } : coming || off ? null : { missing: state === 'scheduled' || state === 'tentative' ? 'Not available' : 'Not known' },
     ...(off ? { none: 'Not held' } : {}),
     ...(cover === null ? {} : { also: [`${money(cover, currency)} bid for each ${money(1, currency, 0)}${usual ? `, usually ${money(usual.cover, currency)}` : ''}`] }),
     ...(shares ? { more: { ask: 'Buyers', lead: 'Of what was sold by bidding', lines: BUYERS.map(([who, words]) => ({ key: who, figure: formatInstrumentValue(shares.get(who)!, { kind: 'percent' }), words })) } } : {}),
@@ -78,7 +79,7 @@ export const auctionMarks = ({ auctions }: Pick<InstrumentEvents, 'auctions'>, d
 
 /** The next one that is announced for the bonds whose yield the page shows, by its maturity (`10y`): those that pay a fixed rate. */
 export function nextAuction(events: InstrumentEvents | null, line: string): { label: string; date: InstrumentDate } | null {
-  const next = events?.auctions.find(({ due, state, pays, months }) => due && state === 'scheduled' && pays === 'fixed' && months === Number.parseInt(line) * 12)
+  const next = events?.auctions.find(({ coming, state, pays, months }) => coming && state === 'scheduled' && pays === 'fixed' && months === Number.parseInt(line) * 12)
   return next?.months ? { label: `${termOf(next.months)} auction`, date: next.date } : null
 }
 
@@ -106,7 +107,7 @@ export function auctionNotes({ auctions, of }: Pick<InstrumentEvents, 'auctions'
   const days = new Set(rows.map(({ date }) => date)), counts = auctions.flatMap(({ date, cover, usual }) => (days.has(date) && cover !== null && usual ? [usual.auctions] : [])), least = Math.min(...counts), most = Math.max(...counts)
   return [
     ...(counts.length ? [`“Usually” is the middle of the last ${least === most ? most : `${least} to ${most}`} auctions of the same length and kind.`] : []),
-    ...(rows.some(({ clock }) => clock) ? ['The hour of an auction is when bidding closes.'] : []),
+    ...(rows.some(({ when }) => when.hour && when.state !== null && when.state !== 'due') ? ['The hour of an auction is when bidding closes.'] : []),
     ...(of.some(({ kind, bills }) => kind === 'auction' && bills) ? ['Bonds repaid within a year are left out.'] : []),
   ]
 }
@@ -119,10 +120,9 @@ export function auctionsLeft(events: InstrumentEvents, month: string): string[] 
   return rows.some(({ kind, date }) => kind === 'auction' && date.startsWith(month)) ? [] : ['Auctions are announced about a week before.']
 }
 
-const HELD: Auction = { date: '2026-05-28', state: 'held', due: false, clock: null, pays: 'fixed', months: 120, currency: 'USD', offered: null, rate: 5, cover: 2.5, buyers: { dealers: 0.1, direct: 0.2, indirect: 0.7 }, usual: { cover: 2.5, auctions: 6 } }
-const CLOCK = { time: '13:00', place: 'New York time', at: '2026-05-28T17:00:00.000Z' }
-const SOLD = [HELD, HELD, HELD, { ...HELD, due: true, clock: CLOCK }, HELD, HELD]
-const PLAIN = { date: HELD.date, due: false, since: false, href: null }, TIED = { called: null, missing: null, silence: false, recounted: false } as const
+const HELD: Auction = { date: '2026-05-28', state: 'held', when: { ...onDay('2026-05-28'), hour: '13:00', hourIs: 'exact', timezone: 'America/New_York' }, coming: false, pays: 'fixed', months: 120, currency: 'USD', offered: null, rate: 5, cover: 2.5, buyers: { dealers: 0.1, direct: 0.2, indirect: 0.7 }, usual: { cover: 2.5, auctions: 6 } }
+const SOLD = [HELD, HELD, HELD, HELD, HELD, HELD]
+const PLAIN = { date: HELD.date, when: HELD.when, coming: false, href: null }, TIED = { called: null, missing: null, silence: false, recounted: false } as const
 /**
  * The longest month with auctions as a list opens on it, for the room of one on its way. Nobody sees or reads it. It opens as the fullest months do, on a report and
  * three auctions of a fixed rate, and each column has the longest words that these have there: a column takes its width from its own words and leaves the rest to the
@@ -130,10 +130,10 @@ const PLAIN = { date: HELD.date, due: false, since: false, href: null }, TIED = 
  */
 export const LIKE_A_MONTH: InstrumentEvents = {
   rows: [
-    { ...PLAIN, key: 'report', kind: 'release', clock: CLOCK, name: 'US industrial production', note: 'May 2026, early estimate', figure: { text: '5.0%', small: 'as it stands today', late: true } },
+    { ...PLAIN, key: 'report', kind: 'release', when: { ...HELD.when, hourIs: 'usual' }, name: 'US industrial production', note: 'May 2026, early estimate', figure: { text: '5.0%', small: 'as it stands today', late: true } },
     ...SOLD.map((one, index) => auctionRow(one, String(index))),
-    { ...PLAIN, key: 'meeting', kind: 'meeting', clock: null, name: 'Federal Reserve meeting', note: 'Unchanged', figure: { text: '5.0%', small: null }, decided: { rate: 'Federal Reserve policy rate, middle of the target range', inForce: [] } },
+    { ...PLAIN, key: 'meeting', kind: 'meeting', name: 'Federal Reserve meeting', note: 'Unchanged', figure: { text: '5.0%', small: null }, decided: { rate: 'Federal Reserve policy rate, middle of the target range', inForce: [] } },
   ],
   of: [{ ...TIED, kind: 'release', name: 'US industrial production', from: HELD.date, bills: false }, { ...TIED, kind: 'auction', name: 'US government bond yields', from: HELD.date, bills: true }],
-  meetings: [], auctions: SOLD, changes: [], rate: null, more: false, on: null, today: HELD.date, sources: [],
+  meetings: [], auctions: SOLD, changes: [], rate: null, more: false, on: null, today: HELD.date, readAt: 0, sources: [],
 }

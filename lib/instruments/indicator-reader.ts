@@ -1,10 +1,10 @@
 import 'server-only'
-import { instantIn, timeZonePlace } from '../format-date'
 import { breaksOf, day, each, flag, headOf, maybe, month, monthly, NOT_PUBLISHED, number, object, oneOf, onlyRecounted, orNull, overPeriod, periodGaps as gapsOf, points, readingOf, refuse, sinceDay, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
 import { EARLY, type IndicatorCountries, type IndicatorCountry, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
 import type { StudyMeasure } from './study'
 import type { InstrumentChange, InstrumentDate, SeriesRange } from './view'
+import { readWhen } from '../when'
 
 /**
  * The one file that knows how the backend speaks of an indicator. It sends codes and figures; the words
@@ -79,13 +79,9 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
 }
 
 const figure: Read<ReleaseFigure> = (value, where) => { const raw = object(value, where); return { value: number(raw.value, `${where}.value`), early: flag(raw.early, `${where}.early`) } }
-const ZONE = /^[A-Za-z_]+(\/[A-Za-z_-]+)+$/, CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
-
-function nextOf(value: unknown, where: string): NextRelease {
-  const raw = object(value, where), date = day(raw.date, `${where}.date`), time = orNull(words)(raw.time, `${where}.time`), zone = orNull(words)(raw.timezone, `${where}.timezone`)
-  if ((time && !CLOCK.test(time)) || (zone && !ZONE.test(zone))) refuse(`${where}.time`)
-  const at = time && zone ? instantIn(date, time, zone) ?? refuse(`${where}.timezone`) : null
-  return { date, period: month(raw.period, `${where}.period`), again: flag(raw.again, `${where}.again`), clock: at ? { time: time!, place: `${timeZonePlace(zone!)} time`, at } : null }
+const nextOf: Read<NextRelease> = (value, where) => {
+  const raw = object(value, where)
+  return { when: readWhen(raw.when) ?? refuse(`${where}.when`), period: month(raw.period, `${where}.period`), again: flag(raw.again, `${where}.again`) }
 }
 
 /** What it published since its releases are followed, and what comes next. Null when nothing of it is held. */
@@ -110,7 +106,7 @@ export function readIndicatorReleases(payload: unknown, id: string): IndicatorRe
   })(raw.releases, 'releases')
   const next = orNull(nextOf)(raw.next, 'next'), planned = orNull(day)(raw.calendarFrom, 'calendarFrom'), on = orNull(day)(raw.knownOn, 'knownOn')
   if (rows.some((row, index) => index > 0 && row.period >= rows[index - 1].period)) refuse('releases')
-  return { name, unit: percentOf(raw.unit, 'unit'), next: next ?? (planned && (!on || planned <= on) ? 'none' : null), rows, from: orNull(day)(raw.knownFrom, 'knownFrom'), brought: [...seen], sources: sourcesIn(raw.sources, FIGURE) }
+  return { name, unit: percentOf(raw.unit, 'unit'), next: next ?? (planned && (!on || planned <= on) ? 'none' : null), rows, from: orNull(day)(raw.knownFrom, 'knownFrom'), brought: [...seen], readAt: Date.now(), sources: sourcesIn(raw.sources, FIGURE) }
 }
 
 /** The short names the site writes countries by. Throws for what is no code. */

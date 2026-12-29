@@ -72,7 +72,7 @@ function sums(dates: readonly string[], values: readonly number[], width: number
   return out
 }
 
-function episodes(dates: readonly string[], equity: readonly number[]): { rows: DetailEpisode[]; count: number } {
+export function episodes(dates: readonly string[], equity: readonly number[]): { rows: DetailEpisode[]; count: number } {
   const rows: DetailEpisode[] = []
   let peak = 0
   let trough: number | null = null

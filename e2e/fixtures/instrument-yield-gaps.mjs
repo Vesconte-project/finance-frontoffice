@@ -1,4 +1,5 @@
 import { countryPoints, instrumentCountriesFixture } from './instrument-countries.mjs'
+import { linkAll } from './links.mjs'
 
 /**
  * Two invented countries beside each other by what their governments pay for ten years, as the backend sends it: the
@@ -54,7 +55,7 @@ function related(id) {
       line: values.at(-1) === null ? null : { from: YEAR[0], to: TIED_TO, values: values.map((value) => (value === null ? null : round(value - values[0]))) },
     }
   }
-  const peers = all.filter((one) => one.id !== id).map((instrument, index) => ({ instrument, tie: TIES[index % TIES.length], months: instrument.id === 'country:qa-place-7' ? 58 : 60, ...year(instrument.id) })).sort((a, b) => Math.abs(b.tie) - Math.abs(a.tie))
+  const peers = linkAll(all.filter((one) => one.id !== id).map((instrument, index) => ({ instrument, link: TIES[index % TIES.length], ...year(instrument.id) })), ({ instrument }) => (instrument.id === 'country:qa-place-7' ? 58 : 60)).sort((a, b) => Math.abs(b.link.value) - Math.abs(a.link.value))
   return ok({ ...head, missing: null, tiedFrom: '2021-10-01', tiedTo: TIED_TO, own: year(id), peers, sources: [{ provider: 'qa_record', attribution: SOURCE, figures: ['change_1y'], ours: ['change_1y'] }] }, { 'country:qa-place-2': 2500, 'country:qa-place-9': 5000 }[id] ?? 0)
 }
 

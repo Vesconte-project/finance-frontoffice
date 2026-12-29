@@ -10,7 +10,7 @@ export async function chartEventsResponse(ticker: string): Promise<Response> {
     const today = new Date().toISOString().slice(0, 10)
     const events = await getTickerEvents(ticker, { startDate: '0001-01-01', endDate: today, latestOnly: true, limit: 200 })
     if (!events.available || !Array.isArray(events.rows)) throw new Error('Events unavailable')
-    return Response.json(buildEventMarkers(events.rows, today), { headers: { 'Cache-Control': 'private, no-store' } })
+    return Response.json(buildEventMarkers(events.rows), { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     const status = error instanceof BackendDataError && [429, 503].includes(error.status ?? 0) ? error.status! : 502
     return Response.json({ error: 'Chart events are temporarily unavailable.' }, { status,

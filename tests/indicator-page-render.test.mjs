@@ -122,7 +122,7 @@ test('on a past day the page says that day, and offers no date to save', () => {
   const html = draw(Releases, from('qa-year', { on: '2026-12-01' })), text = textOf(html)
   assert.match(text, /On Dec 1, 2026/)
   assert.match(rowsOf(html)[0], /^Nov 2026 \S+% Dec 1, 2026 \S+% Early estimate$/)
-  assert.match(text, /Dec 17, 2026 09:30, Lisbon time Full figures for Nov 2026 Last figure \S+% Nov 2026, early estimate/)
+  assert.match(text, /Dec 17, 2026 09:30, Lisbon time 09:30 UTC · usual hour of the source Full figures for Nov 2026 Last figure \S+% Nov 2026, early estimate/)
   assert.ok(!text.includes('Save date'))
   assert.match(textOf(draw(Releases, from('qa-year', { on: '2025-11-20' }))), /None of these releases was out on Nov 20, 2025/)
 })
@@ -142,6 +142,23 @@ test('two sources say which figure each is for, and one says nothing more', () =
 test('a saved date is the hour of the release, wherever the reader is', () => {
   const file = decodeURIComponent(/href="data:text\/calendar;charset=utf-8,([^"]*)"/.exec(draw(Overview, from('qa-prices')))[1])
   assert.match(file, /\r\nDTSTART:20270108T093000Z\r\nSUMMARY:Qa: Dec 2026\r\n/)
+})
+
+test('a release saved again after its day moved takes the place of the first, and the full figures are another entry', () => {
+  const saved = (change) => {
+    const list = read.readIndicatorReleases(answer('qa-prices', 'releases'), 'macro:qa-prices')
+    const html = draw(Overview, from('qa-prices', { releases: ready({ ...list, next: change(list.next) }) }))
+    const file = decodeURIComponent(/href="data:text\/calendar;charset=utf-8,([^"]*)"/.exec(html)[1])
+    return { file, entry: /\r\nUID:(\S+)/.exec(file)[1], reading: Number(/\r\nSEQUENCE:(\d+)/.exec(file)[1]) }
+  }
+  const first = saved((next) => ({ ...next, when: { ...next.when, knownOn: '2026-12-20' } }))
+  const moved = saved((next) => ({ ...next, when: { ...next.when, day: '2027-01-12', lastDay: '2027-01-12', at: '2027-01-12T09:30:00Z', knownOn: '2027-01-04' } }))
+  assert.match(moved.file, /\r\nDTSTART:20270112T093000Z\r\n/)
+  assert.equal(moved.entry, first.entry)
+  assert.deepEqual([first.reading, moved.reading], [20261220, 20270104])
+  const full = saved((next) => ({ ...next, again: true }))
+  assert.notEqual(full.entry, first.entry)
+  assert.match(full.file, /\r\nSUMMARY:Qa: Dec 2026\\, full figures\r\n/)
 })
 
 test('each failure is said once, in words that fit an indicator', () => {

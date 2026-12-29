@@ -5,7 +5,7 @@ import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-time'
 import { listed } from './format'
 import type { IndicatorSources } from './indicator'
-import type { Links } from './links'
+import type { Link, Links } from './links'
 import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
@@ -182,10 +182,10 @@ export type QuartersBeside = {
   }[]
   sources: IndicatorSources
 }
-/** The currencies that moved with a commodity by month, each in US dollars, beyond what chance finds among so many. A link, never a cause. */
+/** The currencies that moved with a commodity by month, each in US dollars: every one that was compared, the closest first. A link, never a cause. */
 export type LinkedCurrencies = {
   title: string
-  windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; tie: number }[] }[]
+  windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; /** Null for one that did not move. */ link: Link | null }[] }[]
   sources: IndicatorSources
 }
 /** The month is of the front contract, which also moves because the contract is another: it is set beside nothing. */

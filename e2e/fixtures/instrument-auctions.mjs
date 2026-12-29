@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { moment } from './when.mjs'
 
 /**
  * Auctions of government bonds, as `/v1/instruments/<id>/events?kind=auction` sends them, for the one page that asks (lib/instruments/shares-and-bonds.ts).
@@ -32,7 +33,7 @@ export function auctionsOf(id, name, query) {
   if (state === 'down') return { status: 500, body: { detail: 'fixture failure' } }
   if (state === 'limit') return { status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }
   const from = query.get('from'), to = query.get('to'), instrument = { id, kind: 'yields', name, hasPage: true }, missing = { apart: 'nothing_tied', soon: 'not_collected' }[state] ?? null
-  const events = missing ? [] : rowsNow().filter(({ date }) => (!from || date >= from) && (!to || date <= to)).map(({ auction, ...row }) => ({ ...row, kind: 'auction', title: 'Auctions of US Treasury notes and bonds', instrument, source: SOURCE, release: null, rate: null, meeting: null, auction }))
+  const events = missing ? [] : rowsNow().filter(({ date }) => (!from || date >= from) && (!to || date <= to)).map(({ auction, ...row }) => ({ ...row, ...moment('auction', row.date, auction.state === 'held' ? 'out' : 'to_come', { hour: row.time, place: row.timezone, dayIs: auction.state }), kind: 'auction', title: 'Auctions of US Treasury notes and bonds', instrument, source: SOURCE, release: null, rate: null, meeting: null, auction }))
   return { status: 200, delayMs: DELAY[state] ?? 0, body: {
     instrument, knownFrom: '1994-09-29', knownOn: null, more: false, events,
     of: [{ kind: 'auction', instrument: missing === 'nothing_tied' ? null : instrument, dates: 'held', leavesOut: ['bills'], datesFrom: missing === 'nothing_tied' ? null : '1994-09-28', knownFrom: missing === 'nothing_tied' ? null : '1994-09-29', missing }],

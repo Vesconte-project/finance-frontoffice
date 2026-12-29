@@ -7,7 +7,7 @@ import type { StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
 import { pageHref } from './open'
 import { nextDecision } from './banks'
-import { beside, changeOver, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, standing, trendOver, usualMove, usualMoves } from './derive'
+import { beside, changeOver, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, standing, trendOver, usualMove, usualMoves, madeLink } from './derive'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { bell, LAST_DAY, quantile, seeded, WORLD_SHARES } from './economy'
 import { rateBetween } from './prices'
@@ -337,7 +337,7 @@ const COINS: readonly (readonly [code: string, name: string, group: string, basi
 const connectionsIn = (currency: string): Connection[] => {
   const own = currency === 'USD' ? DAILY : convert(DAILY, currency), yearOfCoin = (points: readonly SeriesPoint[]) => 1 + changeOver(points, '1Y', PRICE_CHANGE)!.value / 100, rate = yearOfCoin(own) / yearOfCoin(DAILY)
   return COINS.map(([code, name, group, basis, tie, year], index) => ({
-    key: code.toLowerCase(), kind: 'crypto', name, short: code, group, href: pageHref('crypto', name.toLowerCase().replace(' ', '-')), basis, tie,
+    key: code.toLowerCase(), kind: 'crypto', name, short: code, group, href: pageHref('crypto', name.toLowerCase().replace(' ', '-')), basis, link: madeLink(tie, COINS.length),
     ...beside(own, tie, currency === 'USD' ? year : round(((1 + year / 100) * rate - 1) * 100, 1), 2301 + index, currency === 'USD' ? PRICE_CHANGE : { ...PRICE_CHANGE, basis: `price, in ${MONEY_NAMES[currency]}` }),
   }))
 }

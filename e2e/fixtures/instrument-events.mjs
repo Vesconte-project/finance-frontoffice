@@ -1,6 +1,7 @@
 import { auctionsOf, SOLD } from './instrument-auctions.mjs'
 import { bankWithMeetings, MEETING_BANKS, MEETING_SOURCE } from './instrument-meetings.mjs'
 import { BANKS } from './instrument-rates.mjs'
+import { moment } from './when.mjs'
 
 /**
  * Invented events, as the backend sends them (`/v1/instruments/<id>/events`): the shape of a kept answer, and no figure here is a real one.
@@ -27,7 +28,7 @@ const SOURCE = { [PRICES.id]: ['Source: Qa Land Statistics, prices (P-1).', 'cha
 
 const figure = (value, early = false) => ({ value, early })
 const release = (of, date, period, said, { time = '08:30', timezone = 'America/New_York' } = {}) => ({
-  date, time, timezone, kind: 'release', title: `The title of the source for ${of.name}`, instrument: of, source: (SOURCE[of.id])[0],
+  date, time, timezone, ...moment('release', date, said.missing === 'not_yet' ? 'to_come' : said.missing === 'not_out' ? 'due' : 'out', { hour: time, place: timezone, usual: true }), kind: 'release', title: `The title of the source for ${of.name}`, instrument: of, source: (SOURCE[of.id])[0],
   release: { period: `${period}-01`, again: false, says: SOURCE[of.id][1], unit: PERCENT, published: null, now: null, missing: null, ...said }, rate: null,
 })
 const DUE = { missing: 'not_yet' }
@@ -35,7 +36,7 @@ const UNION_CLOCK = { time: '11:00', timezone: 'Europe/Luxembourg' }
 const changesOf = (id, since = '') => {
   const { name, rate, moves } = BANKS[id]
   return moves.flatMap(([date, after], index) => (index && after !== moves[index - 1][1] && date >= since
-    ? [{ date, time: null, timezone: null, kind: 'rate_change', title: rate, instrument: head(id, name), source: SOURCE.bank[0], release: null, rate: { before: moves[index - 1][1], after, change: round(after - moves[index - 1][1]) } }] : []))
+    ? [{ date, time: null, timezone: null, ...moment('rate_change', date, 'out'), kind: 'rate_change', title: rate, instrument: head(id, name), source: SOURCE.bank[0], release: null, rate: { before: moves[index - 1][1], after, change: round(after - moves[index - 1][1]) } }] : []))
 }
 const of = (kind, instrument, more = {}) => ({ kind, instrument, dates: kind === 'release' ? 'published' : 'in_force', leavesOut: kind === 'release' ? [] : ['unchanged_decisions'], datesFrom: null, knownFrom: null, missing: instrument ? null : 'nothing_tied', ...more })
 const bankOf = (id, since, more = {}) => { const from = since ?? BANKS[id].moves[0][0]; return of('rate_change', head(id, BANKS[id].name), { datesFrom: from, knownFrom: from, ...more }) }
@@ -47,7 +48,7 @@ const REPORTS = [
   release(PRICES, '2026-12-17', '2026-11', { published: figure(2.8), now: figure(2.8), again: true }),
   release(JOBS, '2026-12-18', '2026-10', { missing: 'not_out' }),
   ...['2026-12', '2027-01', '2027-02', '2027-03'].flatMap((period, index) => [
-    release(JOBS, plus('2027-01-08', index * 28), period, DUE), release(PRICES, plus('2027-01-13', index * 28), period, DUE), release(PRICES, plus('2027-01-20', index * 28), period, DUE),
+    release(JOBS, plus('2027-01-08', index * 28), period, DUE), release(PRICES, plus('2027-01-13', index * 28), period, DUE), release(PRICES, plus('2027-01-20', index * 28), period, { ...DUE, again: true }),
   ]),
 ]
 const REPORTED = [of('release', PRICES, { datesFrom: '2026-10-14', knownFrom: '2026-10-01' }), of('release', JOBS, { datesFrom: '2026-12-04', knownFrom: '2026-12-01' })]
@@ -69,7 +70,7 @@ const ANSWERS = {
   'country:qa-isle': () => answer('country:qa-isle', 'Qa Isle', [], NONE),
   'country:hungary': () => answer('country:hungary', 'Qa Hungary', [], [of('release', null), of('rate_change', head('central-bank:qa-new', 'Qa New Bank', false), { missing: 'not_collected' })]),
   'country:vietnam': () => LAND('country:vietnam', 'Qa Vietnam'),
-  'index:qa-prices': (from) => answer('index:qa-prices', 'Qa Prices', [release(JOBS, plus(from, 9), '2026-12', DUE), release(PRICES, plus(from, 14), '2026-12', DUE), release(PRICES, plus(from, 21), '2026-12', DUE)], REPORTED),
+  'index:qa-prices': (from) => answer('index:qa-prices', 'Qa Prices', [release(JOBS, plus(from, 9), '2026-12', DUE), release(PRICES, plus(from, 14), '2026-12', DUE), release(PRICES, plus(from, 21), '2026-12', { ...DUE, again: true })], REPORTED),
   'index:qa-reward': (from) => answer('index:qa-reward', 'Qa Reward', [release(PRICES, plus(from, 14), '2026-12', DUE)], REPORTED),
   'index:qa-small': () => answer('index:qa-small', 'Qa Small', [], REPORTED),
   'index:qa-paid': () => answer('index:qa-paid', 'Qa Paid', [], [of('release', null)]),

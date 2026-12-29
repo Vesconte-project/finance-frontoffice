@@ -14,7 +14,7 @@ import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
 import { currencyUnit, formatMoney, formatSignedMoney } from '@/lib/currency'
-import { EVENT_CATEGORY_LABEL, markerBarIndex, type EventMarker } from '@/lib/event-markers'
+import { markerBarIndex, type EventMarker } from '@/lib/event-markers'
 import { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import {
   INTRADAY_RANGES,
@@ -186,14 +186,11 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   const compareStart = compareBars[rangeStartIndex(compareBars, range)]?.date ?? compareBars[0]?.date ?? ''
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null)
   const currentViewRef = useRef<ChartView>(viewRequest.view)
-  // Each event on its trading day; events outside the loaded prices are left out.
-  const placedEvents = useMemo(() => {
-    const dates = bars.map((item) => item.date)
-    return (events ?? []).flatMap((event) => {
-      const index = markerBarIndex(dates, event.date)
-      return index === null ? [] : [{ ...event, index }]
-    })
-  }, [bars, events])
+  // Each event on the bar that holds its day; events outside the loaded prices are left out.
+  const placedEvents = useMemo(() => (events ?? []).flatMap((event) => {
+    const index = markerBarIndex(bars, event.date)
+    return index === null ? [] : [{ ...event, index }]
+  }), [bars, events])
   const chartEvents = useMemo<ChartEvent[]>(
     () => placedEvents.map(({ id, index, category }) => ({ id, index, category })),
     [placedEvents],
@@ -431,10 +428,11 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
               <>
                 <div className={styles.eventText}>
                   <p className={styles.eventMeta}>
-                    <span className={styles.eventCategory} data-category={selected.category}>{EVENT_CATEGORY_LABEL[selected.category]}</span>
-                    <time dateTime={selected.date}>{formatDate(selected.date)}</time>
+                    <span className={styles.eventCategory} data-category={selected.category}>{selected.what}</span>
+                    <time dateTime={selected.words.stamp}>{selected.words.line}</time>
                   </p>
                   <p className={styles.eventTitle}>{selected.title}</p>
+                  {selected.words.technical ? <p className={styles.eventPending}>{selected.words.technical}</p> : null}
                   <p className={styles.eventPending} data-event-sentence=""><BeingBuiltBadge /> A sentence on what each event said is being added.</p>
                 </div>
                 <div className={styles.eventNav}>

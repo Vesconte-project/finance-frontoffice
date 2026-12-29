@@ -6,6 +6,7 @@
  * different lengths: the hero must adapt to whatever name the registry
  * supplies, from a few letters to a long legal name.
  */
+import { moment } from './when.mjs'
 
 const FIXTURE_TICKERS = {
   QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
@@ -174,14 +175,18 @@ export function tickerOhlcFixture(ticker, periodDays) {
 }
 
 /** Contiguous backward pages, matching the backend's weekly/600 contract.
- * Preserve the entire fixture, including 1991. Anchor weeks at the latest
- * close so the final row is also the latest quoted session.
+ * Preserve the entire fixture, including 1991. A bar has the day of its first
+ * session and the close of its last one; the final bar ends with the latest
+ * quoted session.
  */
 export function tickerPricePageFixture(ticker, resource, periodDays, endDate = '9999-12-31') {
   const rows = resource === 'ohlc' ? tickerOhlcFixture(ticker, periodDays) : tickerHistoryFixture(ticker, periodDays)
   if (Number(periodDays) > 0 && Number(periodDays) <= 365) return { rows: [...rows].reverse(), nextEnd: null, resolution: 'daily' }
-  const weekly = rows.filter((_, i) => (rows.length - 1 - i) % 5 === 0)
-    .filter(row => row.date <= endDate)
+  const weekly = rows.flatMap((row, i) => {
+    if ((rows.length - 1 - i) % 5 !== 0) return []
+    const first = rows[Math.max(0, i - 4)].date
+    return first <= endDate ? [{ ...row, date: first, firstDay: first, lastDay: row.date }] : []
+  })
   const page = weekly.slice(-600)
   const nextEnd = weekly.length > 600
     ? new Date(Date.parse(`${page[0].date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
@@ -290,21 +295,22 @@ export function tickerSummaryFixture(ticker) {
     latestFundamentals: tickerLatestFundamentalsFixture(ticker),
     nextEarnings: {
       ticker,
-      earningsDate: ticker === 'QAS' ? new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10)
+      earningsDate: ticker === 'QAS' ? nextQasResults().day
         : ticker === 'QAM' ? '2000-01-01' : '2026-11-03',
-      earningsTime: null,
+      // Those of the others have passed, so none of theirs is still to come.
+      ...(ticker === 'QAS' ? nextQasResults().said : { resultId: `${ticker}-next`, ...moment('results', ticker === 'QAM' ? '2000-01-01' : '2026-11-03', 'due') }),
       epsEstimate: null,
       revenueEstimate: null,
-      fiscalPeriod: null,
+      fiscalPeriod: ticker === 'QAS' ? '2027Q1' : null,
       asOf,
     },
     earningsHistory: ticker === 'QAS' ? [
-      { ticker, earningsDate: '2026-07-30', fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
+      { ticker, earningsDate: '2026-07-30', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
-      { ticker, earningsDate: '2026-04-30', fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
+      { ticker, earningsDate: '2026-04-30', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
       // No estimate this quarter: the table shows the missing-value mark with its reason.
-      { ticker, earningsDate: '2026-01-29', fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
+      { ticker, earningsDate: '2026-01-29', ...qasResults('2026-01-29', '2026Q1'), fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
     ] : [],
     ...(['QAS', 'QAM'].includes(ticker) ? { profile: {
@@ -377,6 +383,16 @@ function listingsFixture(ticker) {
   return {}
 }
 
+/** The results of a fiscal quarter of QAS, out on a day after its market closed. */
+const qasResults = (day, period) => ({ resultId: `qas-${period}`, ...moment('results', day, 'out', { hour: '16:30', place: 'America/New_York', knownOn: day }) })
+/** The next ones, always two days ahead of the clock. */
+function nextQasResults() {
+  const day = new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10)
+  return { day, said: { resultId: 'qas-2027Q1', ...moment('results', day, 'to_come', { hour: '16:30', place: 'America/New_York' }) } }
+}
+/** The fiscal quarter that many before 2026Q3. */
+const quarterBefore = (count) => `${2026 - Math.floor((count + 1) / 4)}Q${3 - count >= 1 ? 3 - count : 4 - ((count - 3) % 4)}`
+
 /**
  * Company events for the Events tab and the expanded chart's Events layer. Invented,
  * deterministic, and only for QAS: three years of quarterly results, on the days of
@@ -389,30 +405,29 @@ export function tickerEventsFixture(ticker) {
   const rows = []
   if (ticker === 'QAS') {
     const day = (offset) => new Date(LAST_DATE - offset * DAY_MS).toISOString().slice(0, 10)
+    const results = (eventId, period, status, occursAt, knownAt, said) => rows.push({
+      domain: 'earningsEvents', eventId, symbol: 'QAS', eventType: 'earnings', title: `Earnings ${period} ${status}`, classification: 'calendar_event',
+      occursAt, occursAtRole: 'report_date', knownAt: `${knownAt}T00:00:00Z`,
+      source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...said,
+    })
+    const next = nextQasResults()
+    results('qas-earnings-next', '2027Q1', 'scheduled', next.day, day(0), next.said)
+    // A day that passed without a figure.
+    results('qas-earnings-due', '2026Q4', 'estimated', '2026-11-17', day(0), { resultId: 'qas-2026Q4', ...moment('results', '2026-11-17', 'due') })
     for (let quarter = 0; quarter < 12; quarter += 1) {
-      const offset = 62 + quarter * 91
-      rows.push({
-        domain: 'earningsEvents', eventId: `qas-earnings-${quarter}`, symbol: 'QAS', eventType: 'earnings',
-        title: `QAS quarterly results (fixture ${12 - quarter})`, classification: 'scheduled',
-        occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
-      })
+      const occursAt = day(62 + quarter * 91), period = quarterBefore(quarter)
+      results(`qas-earnings-${quarter}`, period, 'reported', occursAt, occursAt, qasResults(occursAt, period))
     }
     for (const { eventId, exDate, knownAt } of tickerCorporateActionsFixture(ticker).rows.slice(0, 12)) {
       rows.push({
-        domain: 'corporateActions', eventId, symbol: 'QAS', eventType: 'cash_dividend',
-        title: 'QAS quarterly dividend (fixture)', classification: 'declared',
+        domain: 'corporateActions', eventId, symbol: 'QAS', eventType: 'dividend',
+        title: 'dividend ex-date', classification: 'calendar_event',
         occursAt: exDate, occursAtRole: 'ex_date', knownAt,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...moment('ex_dividend', exDate, 'out'),
       })
     }
-    // An earlier, superseded date for the latest results.
-    rows.push({
-      domain: 'earningsEvents', eventId: 'qas-earnings-0', symbol: 'QAS', eventType: 'earnings',
-      title: 'QAS quarterly results (fixture 12)', classification: 'scheduled',
-      occursAt: day(75), occursAtRole: 'event_date', knownAt: `${day(120)}T00:00:00Z`,
-      source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
-    })
+    // An earlier reading of the latest results, with the day that they had then.
+    results('qas-earnings-0-before', '2026Q3', 'scheduled', day(75), day(120), { resultId: 'qas-2026Q3', ...moment('results', day(75), 'due') })
   }
   // A suspended and a not-tracked listing keep the events that happened until their last
   // session, and none after it: nothing is scheduled for a listing that is not refreshed.
@@ -426,13 +441,13 @@ export function tickerEventsFixture(ticker) {
         domain: 'earningsEvents', eventId: `${ticker}-earnings-${quarter}`, symbol: ticker, eventType: 'earnings',
         title: `${ticker} quarterly results (fixture ${8 - quarter})`, classification: 'scheduled',
         occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, resultId: `${ticker}-${quarter}`, ...moment('results', day(offset), 'out'),
       })
       rows.push({
         domain: 'corporateActions', eventId: `${ticker}-dividend-${quarter}`, symbol: ticker, eventType: 'cash_dividend',
         title: `${ticker} quarterly dividend (fixture)`, classification: 'declared',
         occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...moment('ex_dividend', day(offset + 1), 'out'),
       })
     }
   }
@@ -1030,7 +1045,17 @@ export function tickerMarketMetricsFixture(ticker, metric) {
 
 /** Disclosures: the fixtures file none. */
 export function tickerDisclosuresFixture(ticker) {
-  return { available: true, reason: null, symbol: ticker, count: 0, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows: [] }
+  const filing = (id, documentType, day, hour, title = 'SEC filing') => ({
+    domain: 'filings', eventId: `${ticker}-filing-${id}`, symbol: ticker, eventType: 'filing', title, classification: 'issuer_disclosure', occursAt: day, occursAtRole: 'filing_date',
+    knownAt: `${day}T00:00:00Z`, source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, documentType,
+    documentUrl: `https://www.sec.gov/fixture/${id}`, quote: null, ...moment('filing', day, 'out', { hour, place: 'America/New_York', knownOn: day }),
+  })
+  // Newest first. Forms of one kind have one title, and the current report of an evening is the one of the results of that day.
+  const rows = ticker === 'QAS' ? [
+    filing('late', 'NT 10-Q', '2026-08-14', '17:20'), filing('q3', '10-Q', '2026-08-03', '16:45'),
+    filing('results', '8-K', '2026-07-30', '16:32'), filing('insider', '4', '2026-05-06', '18:01', 'FORM 4'), filing('q2', '10-Q', '2026-05-04', '16:45'),
+  ] : []
+  return { available: true, reason: null, symbol: ticker, count: rows.length, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
 }
 
 /**

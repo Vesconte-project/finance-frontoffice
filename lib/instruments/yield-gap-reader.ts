@@ -1,6 +1,7 @@
 import 'server-only'
-import { breaksOf, count, day, each, headOf, holesOf, inPeriods, lateIn, maybe, month, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Read } from './contract'
+import { breaksOf, day, each, headOf, holesOf, inPeriods, lateIn, maybe, month, number, object, oneOf, orNull, periodOf, points, refuse, sourcesIn, words, type Read } from './contract'
 import { placeOf } from './country-places'
+import { linkIn } from './links-reader'
 import { hrefOf } from './moving-reader'
 import { RECOUNTED, sinceWords } from './recounted'
 import type { Connection, InstrumentChange } from './view'
@@ -56,10 +57,10 @@ export function readBondsRelated(payload: unknown, id: string): BondsRelated | n
   const missing = orNull(oneOf('no_source', 'not_monthly', 'ended', 'few_countries'))(raw.missing, 'missing'), own = shortOf(id, name)
   if (missing) return { own, missing, connections: [], line: null, from: null, to: null, sources: [] }
   const connections = each((item, where): Connection => {
-    const peer = object(item, where), { id: key, name: called } = nameIn(peer.instrument, `${where}.instrument`), change = changeIn(peer.change, `${where}.change`), mini = lineIn(peer.line, `${where}.line`), { breaks } = breaksOf(peer, where, EVERY)
+    const peer = object(item, where), { id: key, name: called } = nameIn(peer.instrument, `${where}.instrument`), change = changeIn(peer.change, `${where}.change`), mini = lineIn(peer.line, `${where}.line`), { breaks } = breaksOf(peer, where, EVERY), link = orNull(linkIn)(peer.link, `${where}.link`)
     return {
       key, kind: 'country', name: called, short: shortOf(key, called), href: hrefOf('country', key), group: placeOf(key.split(':')[1])?.region ?? 'Other countries',
-      tie: number(peer.tie, `${where}.tie`), basis: [`${count(peer.months, `${where}.months`)} months`, ...(breaks && !change ? [`${RECOUNTED} ${sinceWords(breaks)}`] : [])].join(', '), ...(mini ? { mini } : {}), ...(change ? { change } : {}),
+      ...(link ? { link } : {}), basis: [link ? `${link.rows} months` : 'did not move', ...(breaks && !change ? [`${RECOUNTED} ${sinceWords(breaks)}`] : [])].join(', '), ...(mini ? { mini } : {}), ...(change ? { change } : {}),
     }
   })(raw.peers, 'peers')
   const mine = object(raw.own, 'own'), line = lineIn(mine.line, 'own.line'), { breaks } = breaksOf(mine, 'own', EVERY)

@@ -214,8 +214,8 @@ test('the page’s own row is there from the start, wherever the order puts it',
 test('the orbit says what each change counts, and marks the one that counts something else', async () => {
   const html = (await draw('index', 'qa-prices')).html, closest = between(textOf(html), 'Closest')
   assert.match(closest, /12 months, without dividends/)
-  assert.match(html, /Qa Reward<small>with dividends<\/small>/)
-  assert.doesNotMatch(html, /Qa Paid<small>/)
+  assert.match(html, /Qa Reward<small>[^<]+ luck [^<]+<\/small><small>with dividends<\/small>/)
+  assert.match(html, /Qa Paid<small>[^<]+<\/small><\/span>/)
   assert.doesNotMatch(html, /Qa Swings/)
 })
 
@@ -258,11 +258,14 @@ test('a coin without a portfolio says why, and what we lack is not said of the c
   assert.match(await slice('qa-bit', { portfolio: ready(null) }), /Being built/)
 })
 
-test('what a coin moved with has no headline, and a link that may be none says so', async () => {
+test('what a coin moved with has no headline, and each link has its range and its luck', async () => {
   const { html } = await draw('crypto', 'qa-bit'), others = chapterOf(html, 'others')
   assert.match(others, /Correlation Weekly moves, in US dollars/)
-  for (const said of ['Large US companies', 'US bonds', 'Gold', 'Qa Dollar', 'against other currencies', 'GLD, no clear link']) assert.ok(others.includes(said), said)
-  assert.equal(others.split('no clear link').length, 2)
+  for (const said of ['Large US companies', 'US bonds', 'Gold', 'Qa Dollar', 'against other currencies']) assert.ok(others.includes(said), said)
+  const links = sent('crypto:qa-bit/exposure').others.map(({ windows }) => windows[1].link)
+  assert.equal(others.match(/Between \S+ and \S+\. Luck alone gives a link at least this far from 0 in (less than 1|[\d.]+) of 100/g).length, links.length)
+  assert.match(others, /The ranges and the luck count all 4 that were compared\. In 95 of 100 lists like this one, every range holds its link\. Exact figures/)
+  assert.doesNotMatch(others, /clear link|confidence|significant|by chance/i)
   assert.match(chapterOf((await draw('crypto', 'qa-fresh')).html, 'others'), /Correlation: Not available now/)
   assert.match(chapterOf((await draw('crypto', 'qa-bit', { at: 'currency=KRW' })).html, 'others'), /Correlation: No rate/)
   const alone = textOf((await draw('crypto', 'qa-bit', { links: FAILED, portfolio: FAILED })).html)
@@ -472,7 +475,7 @@ test('a price by month says in every block what it is of, and is set beside noth
     assert.match(beside, /^and other assets .{0,60}The monthly price is of the front contract, and one contract gives way to the next\. Its changes include the step between the two, so they are not compared with shares or bonds\./, slug)
     assert.ok(!waiting(day.html).some((title) => /other assets/.test(title)), slug)
     const economy = await draw('commodity', slug, { tab: 'economy' })
-    assert.match(between(textOf(economy.html), 'Linked currencies'), /so they are not compared with currencies\./, slug)
+    assert.match(between(textOf(economy.html), 'Currencies and the price'), /so they are not compared with currencies\./, slug)
   }
   const hogs = await blocks('lean-hogs'), real = await blocks('lean-hogs', 'real'), month = await blocks('lean-hogs', undefined, { at: 'grade=monthly' })
   for (const text of [hogs.falls, real.falls, month.changes, month.falls]) assert.doesNotMatch(text, /two contracts/)
@@ -784,28 +787,29 @@ test('each quarter stands beside shares or bonds, says what each axis counts, an
   assert.match(textOf(html), /in 5 years, front contract/)
 })
 
-test('only the currencies that stand out are drawn, with how many were compared, and no block of the tab is lost', async () => {
+test('every currency that was compared is drawn, with its range and its luck, and no block of the tab is lost', async () => {
   const { html } = await draw('commodity', 'qa-oil', { tab: 'economy' }), text = textOf(html), raw = sent('commodity:qa-oil/exposure').currencies[1].currencies
   const block = html.slice(html.indexOf('data-research-chapter="currencies"'), html.indexOf('data-research-chapter="inflation"'))
-  for (const { instrument, tie, stands } of raw) {
-    assert.equal(block.includes(`href="/currencies/${instrument.id.split(':')[1]}"`), stands, instrument.id)
-    if (stands) assert.ok(textOf(block).includes(`${tie < 0 ? '\u2212' : '+'}${Math.abs(tie).toFixed(2)}`), instrument.id)
+  for (const { instrument, link: { value } } of raw) {
+    assert.ok(block.includes(`href="/currencies/${instrument.id.split(':')[1]}"`), instrument.id)
+    assert.ok(textOf(block).includes(`${value < 0 ? '\u2212' : '+'}${Math.abs(value).toFixed(2)}`), instrument.id)
   }
   assert.match(textOf(block), /7 currencies compared, each in US dollars, by month, to Nov 2026\. Qa light oil, average of the month/)
-  assert.match(textOf(block), new RegExp(`${raw.filter(({ stands }) => stands).length} of the 7 moved with or against the price in these 10 years, more than chance explains`))
+  assert.equal(textOf(block).match(/Luck alone gives a link at least this far from 0 in/g).length, 7)
+  assert.match(textOf(block), /The ranges and the luck count all 7 that were compared/)
   assert.doesNotMatch(block, /data-tone="(up|down)"/)
-  assert.doesNotMatch(textOf(block), /because|cause|drives?|moves? the|closest/i)
-  assert.match(text, /Linked currencies · Source: Qa Central Bank/)
+  assert.doesNotMatch(textOf(block), /because|cause|drives?|moves? the|clear/i)
+  assert.match(text, /Currencies and the price · Source: Qa Central Bank/)
   assert.equal(waiting(html).length, waiting((await draw('commodity', 'qa-corn', { tab: 'economy' })).html).length - 1)
   assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'economy', currencies: LIMIT })).html), /in about 4 minutes/)
-  // However many stand out, a wide screen opens on eight and a phone on five.
+  // However many there are, a wide screen opens on eight and a phone on five.
   const many = (await draw('commodity', 'qa-many', { tab: 'economy' })).html
-  assert.match(textOf(many), /22 of the 27 moved with or against the price in these 10 years/)
-  assert.deepEqual([many.match(/data-late="phone"/g)?.length, many.match(/data-late="always"/g)?.length], [3, 14])
-  // Where none stands out, no name and no figure is said, not even that of the closest.
+  assert.match(textOf(many), /The ranges and the luck count all 27 that were compared/)
+  assert.deepEqual([many.match(/data-late="phone"/g)?.length, many.match(/data-late="always"/g)?.length], [3, 19])
+  // Where every range holds 0, each is there all the same, and nothing says that there is no link.
   const none = (await draw('commodity', 'qa-coal', { tab: 'economy' })).html, said = none.slice(none.indexOf('data-research-chapter="currencies"'), none.indexOf('data-research-chapter="inflation"'))
-  assert.match(textOf(said), /No currency was clearly linked to the price in these 10 years\. We compared 7\./)
-  assert.doesNotMatch(said, /href="\/currencies|0\.\d/)
+  assert.equal(said.match(/href="\/currencies/g).length, 7)
+  assert.doesNotMatch(textOf(said), /clear|no link|no currency/i)
 })
 
 test('the companies that sell a commodity lead their tab, those that buy it wait, and nothing else of the tab changes', async () => {
@@ -966,7 +970,7 @@ test('an index that no report is tied to has no place for them, once that is kno
 })
 
 test('a report whose day has passed is not among those that are due, and the members ask for none', async () => {
-  const passed = (...one) => { const { settled: came } = events(...one), [first, ...rest] = came.data.rows; return ready({ ...came.data, rows: [{ ...first, name: 'Qa passed', due: false }, ...rest] }) }
+  const passed = (...one) => { const { settled: came } = events(...one), [first, ...rest] = came.data.rows; return ready({ ...came.data, rows: [{ ...first, name: 'Qa passed', coming: false }, ...rest] }) }
   const { html } = await draw('index', 'qa-prices', { events: passed })
   assert.ok(!dueOf(html).includes('Qa passed') && /Jan 8, 2027/.test(dueOf(html)))
   const asked = []
@@ -1092,7 +1096,7 @@ test('one that has both companies and a supply shows each in its own tab, and wa
   const both = { supply: () => supply('commodity:qa-maize') }, tab = async (tab) => (await draw('commodity', 'qa-metal', { tab, ...both })).html
   assert.match(textOf(await tab('supply-demand')), /World without China.*Rest of the world.*Change in stocks/)
   assert.match(textOf(await tab('companies')), /Share price reaction.*Qa Northern Metals/)
-  assert.match(textOf(await tab('economy')), /Imports more.*Linked currencies/)
+  assert.match(textOf(await tab('economy')), /Imports more.*Currencies and the price/)
   const overview = await tab('overview')
   for (const name of ['Deepest falls', 'Related companies']) assert.ok(headings(overview).includes(name), name)
   assert.match(textOf(overview), /Qa Northern Metals/)

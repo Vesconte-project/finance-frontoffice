@@ -18,6 +18,8 @@
  * - `qa-quiet`   known, with nothing held of it yet
  * - `qa-unread`  in the search list, unknown to these reads
  */
+import { moment } from './when.mjs'
+
 const PERCENT = { kind: 'percent', currency: null }
 const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-jobs': 'Qa Land jobs', 'qa-waits': 'Qa Waits jobs', 'qa-union': 'Qa Union jobs', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
 const SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1 (free to use with its name).', figures: ['change_12m'], ours: ['change_12m'] }
@@ -55,7 +57,7 @@ function studyOf(slug, { months, last = 0, gaps = [], pace = false, known = null
 }
 
 const figure = (value, early = false) => ({ value: round(value), early })
-const releasesOf = (slug, releases, next, known = null, knownFrom = '2025-11-20') => ({ instrument: { id: `macro:${slug}`, kind: 'macro', name: NAMES[slug] }, says: 'change_12m', unit: PERCENT, knownFrom, knownOn: known, calendarFrom: knownFrom, next, releases, sources: [SOURCE] })
+const releasesOf = (slug, releases, next, known = null, knownFrom = '2025-11-20') => ({ instrument: { id: `macro:${slug}`, kind: 'macro', name: NAMES[slug] }, says: 'change_12m', unit: PERCENT, knownFrom, knownOn: known, calendarFrom: knownFrom, next: next && { ...next, ...moment('release', next.date, 'to_come', { hour: next.time, place: next.timezone, usual: true }) }, releases, sources: [SOURCE] })
 const NEXT = { date: '2027-01-08', period: '2026-12-01', again: false, time: '09:30', timezone: 'Europe/Lisbon' }
 
 /** A month's early estimate on the 1st of the next one, and its full figures on the 17th. */

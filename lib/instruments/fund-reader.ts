@@ -7,7 +7,7 @@ import { count, day, each, flag, holesOf, isPending, lateIn, maybe, number, obje
 import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
-import { linksIn } from './links-reader'
+import { linkIn, linksIn } from './links-reader'
 import { moneyWords } from './money-words'
 import type { StudyMeasure } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity } from './view'
@@ -39,8 +39,6 @@ export const CONTRACTS_FROM = 0.05
 export const CLOSE_FROM = 5
 /** Days after which a list is old. Funds publish every quarter, up to two months after its end. */
 export const OLD_AFTER_DAYS = 200
-/** Over a year of weeks, a tie weaker than this is chance: such a fund is not related. */
-export const TIED_FROM = 0.3
 /** Names the wheel has room for. Every close fund is on it, then the ones that moved most like this one. */
 export const AROUND = 18
 /** Rows of a table before the reader asks for more. */
@@ -549,19 +547,19 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
   const peers = each((item, where) => {
     const one = object(item, where), basis = orNull(object)(one.basis, `${where}.basis`)
     if (basis) oneOf('shared_weight')(basis.code, `${where}.basis.code`)
-    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), tie: orNull(number)(one.tie, `${where}.tie`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
+    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), link: orNull(linkIn)(one.link, `${where}.link`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
   })(raw.peers, 'peers')
   const basis = basisIn(named ? mine?.currency ?? null : null)
-  const tied = peers.filter((peer) => peer.tie !== null && Math.abs(peer.tie) >= TIED_FROM).sort((a, b) => Math.abs(b.tie!) - Math.abs(a.tie!))
+  const tied = peers.flatMap(({ link, ...peer }) => (link ? [{ ...peer, link }] : [])).sort((a, b) => Math.abs(b.link.value) - Math.abs(a.link.value))
   const near = tied.filter((peer) => (peer.shared ?? 0) >= CLOSE_FROM), others = tied.filter((peer) => !near.includes(peer)).slice(0, Math.max(0, AROUND - near.length))
-  const connections = tied.filter((peer) => near.includes(peer) || others.includes(peer)).map(({ fund, change: moved, line, tie, shared }): Connection => ({
-    key: fund.id, kind: 'fund', name: fund.name ?? fund.id, short: fund.id, href: instrumentHref('fund', fund.id), tie: tie!,
+  const connections = tied.filter((peer) => near.includes(peer) || others.includes(peer)).map(({ fund, change: moved, line, link, shared }): Connection => ({
+    key: fund.id, kind: 'fund', name: fund.name ?? fund.id, short: fund.id, href: instrumentHref('fund', fund.id), link,
     group: shared !== null && shared >= CLOSE_FROM ? SHARING : OTHERS,
     basis: shared === null ? 'holdings not compared' : shared >= CLOSE_FROM ? `${Math.round(shared)}% in the same holdings` : `less than ${CLOSE_FROM}% in the same holdings`,
     ...(line ? { mini: line } : {}),
     ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', ...lateIn('1Y', moved.from, moved.to), tone: 'price', basis } } : {}),
   }))
-  return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false }
+  return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false, held: tied.length }
 }
 
 /** What each reading is, on its row and over its history. Those of the return count payouts, as the line does. */

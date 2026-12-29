@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { KIND_LABEL, tickerIsNumber, type BoardEvent } from '@/lib/calendar-board'
+import { tickerIsNumber, type BoardEvent } from '@/lib/calendar-board'
 import { CALENDAR_SECTORS } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
 
-/** An event's type by shape: a full dot for results, a ring for a dividend, a square on its corner for a release. */
+/** An event's type by shape: a full dot for results, a ring for a dividend, a square on its corner for a release or a meeting. */
 export function KindMark({ kind, sector }: { kind: BoardEvent['kind']; sector?: BoardEvent['sector'] }) {
   return <i className={styles.dot} data-kind={kind} data-sector={sector ?? undefined} aria-hidden="true" />
 }
@@ -19,7 +19,7 @@ export function StarMark({ hollow = false }: { hollow?: boolean }) {
 
 /** The mark before a company: its sector's colour, as a star when the reader watches it. The same is said in words. */
 export function EventMark({ event }: { event: BoardEvent }) {
-  const said = [KIND_LABEL[event.kind], CALENDAR_SECTORS.find((item) => item.key === event.sector)?.label, event.own ? 'on your watchlist' : null].filter(Boolean).join(', ')
+  const said = [event.what, CALENDAR_SECTORS.find((item) => item.key === event.sector)?.label, event.own ? 'on your watchlist' : null].filter(Boolean).join(', ')
   return (
     <span className={styles.mark} data-sector={event.sector ?? undefined}>
       {event.own ? <StarMark hollow={event.kind === 'dividends'} /> : <KindMark kind={event.kind} sector={event.sector} />}
@@ -33,10 +33,17 @@ export function ReleaseMark() {
   return <span className={styles.releaseMark}><KindMark kind="macro" /></span>
 }
 
-export function Releases({ events }: { events: readonly BoardEvent[] }) {
+/** Releases and meetings by name, on a wide screen. They have no page of their own to go to: a press opens the one. */
+export function Releases({ events, lit = null, onOpen }: { events: readonly BoardEvent[]; lit?: string | null; onOpen: (event: BoardEvent) => void }) {
   return events.length ? (
     <ul className={styles.releases}>
-      {events.map((event) => <li key={event.id}><KindMark kind="macro" /><span>{event.name}</span></li>)}
+      {events.map((event) => (
+        <li key={event.id}>
+          <button type="button" className={styles.row} data-lit={event.id === lit || undefined} onClick={() => onOpen(event)} data-analytics-id="calendar_release">
+            <EventMark event={event} /><span className={styles.name}>{event.name}</span>
+          </button>
+        </li>
+      ))}
     </ul>
   ) : null
 }

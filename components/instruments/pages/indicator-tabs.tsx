@@ -28,11 +28,11 @@ type From = { name: string; /** What its rate is called, or its own name until t
 const Foot = ({ study, releases }: Pick<From, 'study' | 'releases'>) => <SourceLines answers={[study, releases]} />
 
 /** The next release, with the last figure beside it. */
-function Next({ name, page, option, study, data: { next, unit } }: From & { data: IndicatorReleases }) {
+function Next({ name, page, option, study, data: { next, unit, readAt } }: From & { data: IndicatorReleases }) {
   const figures = use(study), value = figures.state === 'ready' ? figures.data.value : null
   if (!next) return null
   const last = value && value.value !== null ? { value: value.value, period: value.date, early: value.dateLabel === EARLY } : null
-  return <NextRelease name={name} page={page} next={next} last={last} unit={unit} past={option !== TODAY} />
+  return <NextRelease name={name} page={page} next={next} last={last} unit={unit} past={option !== TODAY} readAt={readAt} />
 }
 
 const nowOn = (option: string) => (option === TODAY ? 'Today' : `On ${formatInstrumentDate(option)}`)

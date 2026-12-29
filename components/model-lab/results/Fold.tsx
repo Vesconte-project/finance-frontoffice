@@ -14,8 +14,8 @@ export const FOLD_OPEN_EVENT = 'lab:fold-open'
  * box so each child is an item of the parent's grid), drawn by plain CSS in every browser; only
  * the phone's one-line button is hidden there. The button says whether it is open.
  */
-export default function Fold({ summary, from, contents, className, children }: { summary: string; from: 'md' | 'xl' | 'never'; contents?: boolean; className?: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
+export default function Fold({ summary, from, contents, opened = false, className, children }: { summary: string; from: 'md' | 'xl' | 'never'; contents?: boolean; /** Open from the start: something inside must be read. */ opened?: boolean; className?: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(opened)
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {

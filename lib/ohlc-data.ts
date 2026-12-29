@@ -1,9 +1,11 @@
+import { barDays, type BarDays } from './price-basis'
+
 export const STOCK_OHLC_CACHE_KEY = 'stock-ohlc-cache-adjusted-fx-v5-full-history'
 
 export const STOCK_DAILY_OHLC_CACHE_KEY = 'stock-ohlc-cache-adjusted-fx-v6-last-year'
 export type MarketResolution = 'daily' | 'weekly' | null
 
-export type OhlcPoint = {
+export type OhlcPoint = BarDays & {
   price_basis: 'adjusted'
   date: string
   open: number | null
@@ -55,6 +57,8 @@ function normalizeOhlcRow(value: unknown): OhlcPoint | null {
     low?: unknown
     close?: unknown
     volume?: unknown
+    firstDay?: unknown
+    lastDay?: unknown
   }
   const date = typeof row.date === 'string' && row.date.trim() ? row.date : null
   const close = numberOrNull(row.close)
@@ -67,6 +71,7 @@ function normalizeOhlcRow(value: unknown): OhlcPoint | null {
     low: numberOrNull(row.low),
     close: Number(close.toFixed(4)),
     volume: numberOrNull(row.volume),
+    ...barDays(row),
   }
 }
 

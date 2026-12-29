@@ -5,6 +5,7 @@
 }
 
 .next p,
+.next > span,
 .none {
   margin: 0;
   color: var(--text-body);
@@ -14,6 +15,11 @@
 
 .next span {
   display: block;
+}
+
+.next .technical {
+  color: var(--text-small);
+  font-size: 0.75rem;
 }
 
 .next strong {

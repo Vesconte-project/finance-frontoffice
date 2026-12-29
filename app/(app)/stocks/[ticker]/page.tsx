@@ -45,6 +45,7 @@ import {
   getTickerPageSummary,
   type SymbolCoverageRow,
 } from '@/lib/ticker-data'
+import { nextResults } from '@/lib/event-research'
 import { scorecardFromTickerSummary } from '@/lib/ticker-page-scorecard'
 import { canonicalTickerStats, marketCapCurrency, marketCapFromText } from '@/lib/ticker-page-stats'
 import { resolveStockAsset } from '@/lib/stock-asset-kind'
@@ -471,11 +472,7 @@ export default async function TickerPage({
         marketCap={marketCapValue}
         holdings={holdings}
         sectorWeights={fundamentals?.sectorWeights ?? []}
-        nextEarnings={tickerSummary.nextEarnings ? {
-          date: tickerSummary.nextEarnings.earningsDate,
-          time: tickerSummary.nextEarnings.earningsTime,
-          fiscalPeriod: tickerSummary.nextEarnings.fiscalPeriod,
-        } : null}
+        nextResults={nextResults(tickerSummary.nextEarnings)}
         relatedAssets={relatedAssetsPromise}
         relationshipsGate={relationshipsGate}
         scorecard={scorecard}

@@ -2,11 +2,11 @@
  * What a chosen event on the Events timeline can say beyond its kind, date and
  * title, from reads the page already has: the quarter's reported results for an
  * earnings date, the dividend's amount and dates, a split's ratio, and documents
- * filed that day. Values are shown as reported; nothing is computed.
+ * public that day. Values are shown as reported; nothing is computed.
  */
 import type { CorporateActionRow } from './canonical-research'
 import type { EarningsObservation } from './earnings-chart'
-import type { TimelineEvent } from './event-timeline'
+import type { EventMarker } from './event-markers'
 import { currencyUnit, normalizeMoneyValue } from './currency'
 import { formatFullDay } from './format-date'
 
@@ -15,6 +15,7 @@ export type EventDocument = { label: string; url: string }
 export type EventDetail = { facts: EventFact[]; documents: EventDocument[] }
 
 export type NextEarningsFacts = {
+  resultId: string | null
   date: string
   fiscalPeriod: string | null
   epsEstimate: number | null
@@ -59,8 +60,7 @@ const number = (value: number) => value.toLocaleString('en-US', { maximumFractio
 const surprise = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`
 const capital = (text: string) => text ? text[0].toUpperCase() + text.slice(1).replace(/_/g, ' ') : text
 
-export function eventDetails(events: readonly TimelineEvent[], context: {
-  today: string
+export function eventDetails(events: readonly EventMarker[], context: {
   earnings: readonly EarningsObservation[]
   next: NextEarningsFacts | null
   actions: readonly CorporateActionRow[]
@@ -71,15 +71,16 @@ export function eventDetails(events: readonly TimelineEvent[], context: {
   const details: Record<string, EventDetail> = {}
   for (const event of events) {
     const facts: EventFact[] = []
-    const upcoming = event.date > context.today
+    /** The same result by its name, or by its day in an answer that has no names. */
+    const same = (row: { resultId?: string | null }, day: string) => (event.resultId && row.resultId ? event.resultId === row.resultId : dayGap(day, event.date) <= 3)
     if (event.category === 'earnings') {
-      if (upcoming) {
-        const next = context.next && dayGap(context.next.date, event.date) <= 3 ? context.next : null
+      if (event.state !== 'out') {
+        const next = context.next && same(context.next, context.next.date) ? context.next : null
         if (next?.fiscalPeriod) facts.push({ label: 'Period', value: next.fiscalPeriod })
         if (next?.epsEstimate != null) facts.push({ label: 'EPS estimate', value: number(next.epsEstimate) })
         if (next?.revenueEstimate != null) facts.push({ label: 'Revenue estimate', value: context.compactMoney(next.revenueEstimate) })
       } else {
-        const row = nearest(context.earnings, event.date, (item) => item.earningsDate, 3)
+        const row = nearest(context.earnings.filter((item) => same(item, item.earningsDate)), event.date, (item) => item.earningsDate, 3)
         if (row?.fiscalPeriod) facts.push({ label: 'Period', value: row.fiscalPeriod })
         if (row?.epsActual != null) facts.push({ label: 'EPS reported', value: number(row.epsActual) })
         if (row?.epsEstimate != null) facts.push({ label: 'EPS estimate', value: number(row.epsEstimate) })

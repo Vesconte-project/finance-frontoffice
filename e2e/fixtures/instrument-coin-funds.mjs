@@ -22,7 +22,7 @@ export const coinFunds = (count, currency, rate) => ({ funds: FUNDS.slice(0, cou
     instrument: { id, kind, name, hasPage }, currency, missing: rate === null && year !== null ? 'no_rate' : null,
     change: known ? { value: year, unit: 'percent', ...from, basis: 'payouts' } : null,
     line: known ? { ...from, values: Array.from({ length: 40 }, (_, at) => round(100 + year * at / 39 + 14 * Math.sin(at / 5) * (1 - at / 39) + (at % 39 ? place / 10 : 0))) } : null,
-    tie: null, weeks: 0, basis: null, ...(cost ? { cost } : {}),
+    link: null, basis: null, ...(cost ? { cost } : {}),
     ...(size === null ? {} : { netAssets: rate === null ? { value: null, currency, date, missing: 'no_rate', source } : { value: size / rate, currency, date, missing: null, source } }),
   }
 }) })

@@ -1,8 +1,10 @@
 import 'server-only'
 
-import type { EarningsHistoryRow } from './ticker-data'
+import type { EarningsHistoryRow, NextEarningsRow } from './ticker-data'
+import { readWhen, type When } from './when'
 
 export type SafeEarningsObservation = {
+  resultId: string | null
   earningsDate: string
   fiscalPeriod: string | null
   epsActual: number | null
@@ -23,13 +25,16 @@ function finiteNumber(value: number | null): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** One result: by its name, or by its day and its period in an answer without names. */
+const keyOf = (row: Pick<EarningsHistoryRow, 'resultId' | 'earningsDate' | 'fiscalPeriod'>) => row.resultId ?? `${row.earningsDate!.slice(0, 10)}|${row.fiscalPeriod ?? ''}`
+
 export function normalizeEarningsHistory(rows: EarningsHistoryRow[]): EarningsHistoryNormalization {
   const duplicateKeys = new Set<string>()
   const seen = new Set<string>()
   const normalized = rows.flatMap((row) => {
     if (!row.earningsDate || Number.isNaN(Date.parse(row.earningsDate))) return []
-    const key = `${row.earningsDate.slice(0, 10)}|${row.fiscalPeriod ?? ''}`
-    // A repeated date and period means we cannot tell which row is
+    const key = keyOf(row)
+    // The same one twice means we cannot tell which row is
     // authoritative for that quarter, so that quarter is dropped. It used to
     // discard the entire history instead: one conflicting quarter and eleven
     // clean ones disappeared together, which is why nobody ever saw this.
@@ -39,6 +44,7 @@ export function normalizeEarningsHistory(rows: EarningsHistoryRow[]): EarningsHi
     }
     seen.add(key)
     return [{
+      resultId: row.resultId ?? null,
       earningsDate: row.earningsDate,
       fiscalPeriod: row.fiscalPeriod,
       epsActual: finiteNumber(row.epsActual),
@@ -53,31 +59,14 @@ export function normalizeEarningsHistory(rows: EarningsHistoryRow[]): EarningsHi
   normalized.sort((left, right) => Date.parse(right.earningsDate) - Date.parse(left.earningsDate))
 
   return {
-    rows: normalized.filter((row) => !duplicateKeys.has(`${row.earningsDate.slice(0, 10)}|${row.fiscalPeriod ?? ''}`)),
+    rows: normalized.filter((row) => !duplicateKeys.has(keyOf(row))),
     duplicateKeys: [...duplicateKeys],
     rawRows: rows.length,
   }
 }
 
-/** The selected earnings date belongs to the summary, not the generic calendar. */
-export function selectNextResearchEvent<T extends { row: { domain: string; occursAt: string | null } }>(
-  isFund: boolean,
-  earningsDate: string | null,
-  upcoming: readonly T[],
-  today = new Date().toISOString().slice(0, 10),
-): { entry: T | null; date: string | null } {
-  if (isFund) {
-    const entry = upcoming[0] ?? null
-    return { entry, date: entry?.row.occursAt ?? null }
-  }
-  const selectedDate = earningsDate
-    && /^\d{4}-\d{2}-\d{2}/.test(earningsDate)
-    && Number.isFinite(Date.parse(earningsDate))
-    && earningsDate.slice(0, 10) >= today
-    ? earningsDate : null
-  const entry = selectedDate ? upcoming.find((candidate) => (
-    candidate.row.domain === 'earningsEvents'
-    && candidate.row.occursAt?.slice(0, 10) === selectedDate.slice(0, 10)
-  )) ?? null : null
-  return { entry, date: selectedDate }
+/** When the next results are, from the summary: the backend names the ones that are next. Null when none are to come. */
+export function nextResults(row: NextEarningsRow | null): When | null {
+  const when = readWhen(row?.when)
+  return when?.state === 'to_come' ? when : null
 }
