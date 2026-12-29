@@ -29,7 +29,7 @@ export default function Known({ ask, facts, price, coins, canRun, short, childre
         <Row name={judged ? judgedWord(judged.row_is, learns) : ASK.cases} value={judged ? count(judged.rows) : missing} under={judged ? daysText(judged.first, judged.last, judged.row_is) : null} />
         {events ? <Row name={ASK.events} value={count(events.count)} under={events.separate === events.count ? null : `${count(events.separate)} ${ASK.separateEvents}`} /> : null}
         {apart ? (
-          <Row name={apartWord(rowIs)} value={count(apart.rows)} under={apart.can_be_judged === undefined ? null : <>{count(apart.can_be_judged)} can be judged today{apart.seen_before && apart.seen_before.rows > 0 ? <span className={styles.under}>You saw {count(apart.seen_before.rows)} of {count(apart.seen_before.of)} in other results</span> : null}</>} />
+          <Row name={apartWord(rowIs)} value={apart.rows === null ? missing : count(apart.rows)} under={apart.can_be_judged === undefined ? null : <>{count(apart.can_be_judged)} can be judged today{apart.seen_before && apart.seen_before.rows > 0 ? <span className={styles.under}>You saw {count(apart.seen_before.rows)} of {count(apart.seen_before.of)} in other results</span> : null}</>} />
         ) : null}
         {learn ? <Row name={learnWord(learn.row_is ?? rowIs)} value={count(learn.rows)} under={daysText(learn.first, learn.last, learn.row_is ?? rowIs)} /> : null}
         {separate ? <Row name={`${ASK.separate} ${separate.each}`} value={count(separate.count)} /> : null}

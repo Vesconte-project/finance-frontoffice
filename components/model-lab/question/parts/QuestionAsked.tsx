@@ -53,7 +53,7 @@ export default function QuestionAsked({ answer }: { answer: Answer }) {
       <dl className={styles.pairs}>
         <div><dt>{PART_TEXT.made}</dt><dd>{rowDay(at, 'day')}</dd></div>
         {([[PART_TEXT.name, question.name], [PART_TEXT.definition, made.definition], [PART_TEXT.engine, made.engine], [PART_TEXT.trust, made.trust], [PART_TEXT.data, data.name]] as const).map(([name, value]) => (
-          <div key={name}><dt className="shrink-0">{name}</dt><dd className="font-mono text-xs">{value}</dd></div>
+          <div key={name}><dt className="shrink-0">{name}</dt><dd className="font-mono text-xs">{value ?? <MissingValue reason={MISSING_REASON.notRecorded} variant="label" subject={name} />}</dd></div>
         ))}
       </dl>
     </div>

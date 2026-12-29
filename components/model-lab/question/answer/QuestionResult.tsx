@@ -149,7 +149,7 @@ export default function QuestionResult(props: QuestionResultProps) {
       <AskNext next={answer.ask_next} />
       <footer className={styles.foot}>
         <span>{answer.type === 'number' || answer.type === 'yes_no' ? LAB.forecastPast : LAB.past}</span>
-        <span>{dataTo(data.to)}{data.newer_to ? <> · {newerData(data.newer_to)} {answer.can.includes('test_again') ? <Link className={styles.quiet} href={labHref.ask({ from: answer.test_id, version: version?.number ?? 1 })}>{LAB.testAgain}</Link> : null}</> : null}</span>
+        <span>{data.to ? dataTo(data.to) : null}{data.newer_to ? <>{data.to ? ' · ' : null}{newerData(data.newer_to)} {answer.can.includes('test_again') ? <Link className={styles.quiet} href={labHref.ask({ from: answer.test_id, version: version?.number ?? 1 })}>{LAB.testAgain}</Link> : null}</> : null}</span>
       </footer>
     </div>
   )

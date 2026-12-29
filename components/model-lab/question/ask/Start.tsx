@@ -46,7 +46,7 @@ export default function Start({ start, text, busy, onAsk, onMove, children }: Re
           <ul className={styles.last}>
             {start.last.map((row) => (
               <li key={row.test_id}>
-                <Link href={row.opens === 'question' ? labHref.answer(row.test_id) : labHref.run(row.run_id)} className={styles.lastTitle}>{row.title}</Link>
+                <Link href={row.opens === 'question' ? labHref.answer(row.test_id) : labHref.run(row.run_id ?? row.test_id)} className={styles.lastTitle}>{row.title}</Link>
                 <span className={styles.lastFact}>{row.type_says}</span>
                 <span className={styles.lastFact}>{row.state === 'finished' && row.counted ? `${rowsText(row.counted.rows, row.counted.row_is)}${row.counted.judged ? ` ${ASK.judged}` : ''}` : RUN_STATE_WORDS[row.state]}</span>
                 <Link href={row.opens === 'question' ? labHref.ask({ from: row.test_id }) : labHref.newRun(row.question_id, { again: row.test_id })} className={styles.quiet} aria-label={`${LAB.testAgain}: ${row.title}`}>{LAB.testAgain}</Link>

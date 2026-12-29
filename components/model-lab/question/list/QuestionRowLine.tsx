@@ -4,8 +4,8 @@ import { labHref } from '@/lib/model-lab/ia'
 import type { QuestionRow } from '@/lib/model-lab/question/types'
 import { LAB, RUN_STATE_WORDS, rowsText } from '@/lib/model-lab/question/words'
 
-/** Where a row opens: a run on its way by its run, an ended one by its test. */
-export const rowHref = (row: QuestionRow): string => labHref.run(row.state === 'queued' || row.state === 'running' || row.state === 'failed' || row.state === 'cancelled' ? row.run_id : row.test_id)
+/** Where a row opens: a run on its way by its run, an ended one by its test. An old row has no run left, and opens by its test. */
+export const rowHref = (row: QuestionRow): string => labHref.run((row.state === 'queued' || row.state === 'running' || row.state === 'failed' || row.state === 'cancelled' ? row.run_id : null) ?? row.test_id)
 
 /** One run in a list: the question, its kind, what was counted, when. Never its result. */
 export default function QuestionRowLine({ row, now }: { row: QuestionRow; now?: Date }) {

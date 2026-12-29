@@ -68,7 +68,7 @@ export default function CompareQuestions({ a, b, others }: CompareQuestionsProps
           {others?.items.some((row) => row.opens === 'question' && row.state === 'finished' && row.test_id !== a.test_id) ? (
             <ul>
               {others.items.filter((row) => row.opens === 'question' && row.state === 'finished' && row.test_id !== a.test_id).map((row) => (
-                <li key={row.run_id} className="border-b border-[var(--line-soft)] py-2 last:border-b-0">
+                <li key={row.test_id} className="border-b border-[var(--line-soft)] py-2 last:border-b-0">
                   <Link prefetch={false} href={labHref.compareAnswers(side(a), { testId: row.test_id })} className={LINK}>{row.title}</Link>
                   <p className="text-caption text-content-muted">{row.type_says}</p>
                 </li>

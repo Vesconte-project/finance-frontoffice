@@ -9,7 +9,7 @@ import { ModelLabError } from '@/lib/model-lab/contract'
 import { QuestionError } from '@/lib/model-lab/question/api'
 import { question } from '@/lib/model-lab/question/client'
 import { runKey, type RunKey } from '@/lib/model-lab/question/draft'
-import { finalBlocks, keptFrom, lookWords } from '@/lib/model-lab/question/final-words'
+import { finalBlocks, keptFrom, lookWords, luckComing } from '@/lib/model-lab/question/final-words'
 import { count } from '@/lib/model-lab/question/numbers'
 import type { Drawing, FinalTestProps, FinalTestRead, QuestionRun } from '@/lib/model-lab/question/types'
 import { ASK_ERRORS, STOP_WORDS, failureWord, priceText, RUN_TEXT, rowWord, rowsText } from '@/lib/model-lab/question/words'
@@ -65,6 +65,20 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
       onFail: (why) => { if (why) setProblem({ text: why === 'signed-out' ? 'Your session ended.' : 'This final test is no longer here.', signIn: why === 'signed-out' }) },
     })
   }, [running, runId, readAgain, router])
+
+  // The result comes before its luck: read again until the luck is there.
+  const luckOnItsWay = test ? luckComing(test) : false
+  useEffect(() => {
+    if (!luckOnItsWay) return
+    return pollTab({
+      read: () => question.finalTest(testId, { version }),
+      onRead: (next) => {
+        setTest(next)
+        if (!luckComing(next)) setSaid('The luck of the final test is counted.')
+      },
+      onFail: (why) => { if (why) setProblem({ text: why === 'signed-out' ? 'Your session ended.' : 'This final test is no longer here.', signIn: why === 'signed-out' }) },
+    })
+  }, [luckOnItsWay, testId, version])
 
   useEffect(() => {
     if (!finished || answer.type === 'link' || answer.type === 'after') return

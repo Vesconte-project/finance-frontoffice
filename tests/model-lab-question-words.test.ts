@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { example } from '../lib/model-lab/fixtures/question-source'
 import { drawn, inHundred, scaleEnd, sentenceText, timesInHundred, written } from '../lib/model-lab/question/numbers'
-import { finalBlocks, finalLine } from '../lib/model-lab/question/final-words'
+import { finalBlocks, finalLine, luckComing } from '../lib/model-lab/question/final-words'
 import * as read from '../lib/model-lab/question/read'
 import * as words from '../lib/model-lab/question/words'
 import type { Stop, TechnicalKey } from '../lib/model-lab/question/types'
@@ -115,6 +115,38 @@ test('the final test: three results with their luck, and nothing where it has no
   assert.equal(link[0].number, '+0.07')
   assert.equal(link[2].says, 'The link was +0.02 before and is +0.07 on these months.')
   assert.deepEqual(finalBlocks(read.readFinalTest(example('final-test.before'), 'before'), 'number', 'month'), [])
+})
+
+test('the final test before its luck is counted: the results stand, and the luck says that it is coming', () => {
+  const counted = example('final-test.after') as unknown as Record<string, Record<string, unknown>>
+  const waits = (part: Record<string, unknown>) => ({ ...part, separate: null, against: null, hardest: null, statement: null })
+  const after = read.readFinalTest({ ...counted, only_apart: waits(counted.only_apart), all: waits(counted.all), change: null }, 'after')
+  const blocks = finalBlocks(after, 'number', 'month')
+  assert.deepEqual(blocks.map((b) => `${b.number} ${b.unit}`), ['0.76 points off, on average', '0.39 points off, on average'])
+  assert.equal(blocks[0].says, 'Its luck is being counted. 21 months.')
+  assert.equal(finalLine(after, 'number'), '0.76 points off, on average')
+  assert.equal(luckComing(after), true)
+  assert.equal(luckComing(read.readFinalTest(example('final-test.after'), 'after')), false)
+  const linkCounted = example('final-test.link.after') as unknown as Record<string, Record<string, unknown>>
+  const link = read.readFinalTest({ ...linkCounted, only_apart: { ...linkCounted.only_apart, separate: null, luck_in_100: null, low: null, high: null }, change: null }, 'link')
+  assert.match(finalBlocks(link, 'link', 'month')[0].says, /Its luck is being counted\. \d+ months\.$/)
+})
+
+test('the final test of what happens after: beside the usual, and never called a link', () => {
+  const link = example('final-test.link.after') as unknown as Record<string, Record<string, unknown>>
+  const part = { rows: 21, first: '2020-12-31', last: '2022-08-31', separate: 3, value: 1.2, against: 0.4, unit: 'percent', luck_in_100: 30, low: -1, high: 3 }
+  const after = read.readFinalTest({ ...link, only_apart: part, all: part, change: null }, 'after')
+  assert.match(finalBlocks(after, 'after', 'day')[0].says, /^[^.]+: \+0\.40%\. Luck alone/)
+  assert.match(finalLine(after, 'after')!, /^\+1\.20%, .* \+0\.40%$/)
+})
+
+test('an old row whose run is gone, and its answer, are read with what is left', () => {
+  const list = example('questions') as unknown as { items: Record<string, unknown>[] }
+  const rows = read.readQuestions({ ...list, items: list.items.map((row) => ({ ...row, run_id: null, data_to: null })) }, 'questions')
+  assert.ok(rows.items.length > 0 && rows.items.every((row) => row.run_id === null && row.data_to === null))
+  const old = example('answer.link') as unknown as Record<string, Record<string, unknown>>
+  const a = read.readAnswer({ ...old, made: { definition: null, engine: null, trust: null }, data: { ...old.data, name: null, to: null } }, 'answer')
+  assert.equal(a.made.engine, null)
 })
 
 test('a price is written to its last decimal, so that two prices never read the same', () => {

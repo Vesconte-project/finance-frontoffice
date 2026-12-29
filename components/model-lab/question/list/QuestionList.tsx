@@ -82,7 +82,7 @@ export default function QuestionList({ first }: QuestionListProps) {
           <p role="status" className="pt-3 text-caption text-content-muted">{busy ? 'Reading' : `${count(read.total)} ${read.total === 1 ? 'run' : 'runs'}, the newest first`}</p>
           {problem ? <StatePrompt compact id="lab.question.list-failed" params={{ name: problem }} actions={(copy) => <button type="button" onClick={() => void load(filter, null)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} />
             : nothing ? <StatePrompt compact id="lab.question.list-filtered" actions={(copy) => <button type="button" onClick={() => change(NONE)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} />
-              : <ul>{read.items.map((row) => <QuestionRowLine key={`${row.run_id}`} row={row} />)}</ul>}
+              : <ul>{read.items.map((row) => <QuestionRowLine key={row.test_id} row={row} />)}</ul>}
           {read.next_cursor && !problem ? <button type="button" onClick={() => void load(filter, read.next_cursor)} aria-disabled={busy || undefined} className={`${buttonClass({ variant: 'secondary', size: 'sm' })} mt-3`}>Show more</button> : null}
         </section>
       )}

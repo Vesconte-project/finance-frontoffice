@@ -53,7 +53,8 @@ const data = obj({ name: str, to: day })
 const priceUnit = obj({ one: str, many: str })
 const price = obj({ amount: num, each: num, versions: num, unit: priceUnit, fixed: bool, pricing_version: str, provisional: bool })
 const time = obj({ at_most_seconds: num, measured: bool })
-const made = obj({ definition: str, engine: str, trust: str })
+/** Null: the engine while a run goes on or after its files went, and all of it for a run of before. */
+const made = obj({ definition: orNull(str), engine: orNull(str), trust: orNull(str) })
 const from = either(obj({ starter: str }), obj({ test_id: uuid, version: num }))
 const lowHigh = obj({ low: num, high: num })
 
@@ -82,7 +83,7 @@ const FACTS = {
   state: oneOf(['counting', 'counted', 'not_counted']), why: orNull(oneOf(COUNT_WHY)), count_id: orNull(uuid),
   judged: orNull(obj({ rows: num, row_is: rowIs, first: day, last: day })), to_learn: orNull(obj({ rows: num, first: day, last: day }, { row_is: rowIs })),
   separate: orNull(obj({ count: num, each: str })), events: orNull(obj({ count: num, separate: num })),
-  apart: orNull(obj({ length: str, rows: num, from: day, price, time }, { can_be_judged: num, in_neither: num, in_neither_first: orNull(day), in_neither_last: orNull(day), seen_before: seenBefore })),
+  apart: orNull(obj({ length: str, rows: orNull(num), from: orNull(day), price, time }, { can_be_judged: num, in_neither: num, in_neither_first: orNull(day), in_neither_last: orNull(day), seen_before: seenBefore })),
   estimated: estimatedBefore,
 }
 export const readFacts = obj(FACTS)
@@ -103,8 +104,8 @@ const says = list(list(obj({ text: str, choice: orNull(num), line: orNull(str), 
 
 /** One row of `GET /questions`. */
 const questionRow = obj({
-  question_id: uuid, test_id: uuid, run_id: uuid, title: str, short_name: str, type: oneOf(TYPES), type_says: str, state: oneOf(ROW_STATES), at: moment, tries: num,
-  counted: orNull(obj({ rows: num, row_is: rowIs, judged: bool })), data_to: day, kept: bool, shared: bool, shared_by: orNull(str), opens: oneOf(['question', 'money_report']),
+  question_id: uuid, test_id: uuid, run_id: orNull(uuid), title: str, short_name: str, type: oneOf(TYPES), type_says: str, state: oneOf(ROW_STATES), at: moment, tries: num,
+  counted: orNull(obj({ rows: num, row_is: rowIs, judged: bool })), data_to: orNull(day), kept: bool, shared: bool, shared_by: orNull(str), opens: oneOf(['question', 'money_report']),
 })
 export const readQuestions = obj({ items: list(questionRow), next_cursor: orNull(str), total: num })
 
@@ -127,7 +128,7 @@ export const readExplore = obj({ data, concept: str, measure: str, thing: str, d
 export const readAsk = obj({
   kinds: KINDS_TO_ASK, question: orNull(kept), name: orNull(str), title: orNull(str), from: orNull(from), dropped: list(str), kind: orNull(oneOf(KINDS)), answer_as: orNull(oneOf(ANSWERS_AS)),
   answers: list(obj({ as: oneOf(ANSWERS_AS), says: str })),
-  parts: list(obj({ line: str, role: oneOf(ROLES), name: str, how: orNull(str), group: str, from: oneOf(['person', 'example']), settings: list(setting) })),
+  parts: list(obj({ line: str, role: oneOf(ROLES), name: str, how: orNull(str), group: orNull(str), from: oneOf(['person', 'example']), settings: list(setting) })),
   found: list(obj({ text: str, line: orNull(str), others: list(obj({ name: str, moves })) })), not_found: list(obj({ text: str, asked_for: orNull(day) })),
   changes: list(obj({ why: oneOf(['by_you', 'facts_changed']), path: str, name: str, was: str, now: str, undo: moves })),
   says, choices: orNull(choices), facts: orNull(readFacts),
@@ -168,8 +169,9 @@ const simpleList = list(obj({ name: simple, miss: orNull(num), gain: orNull(num)
 const sameSide = obj({ times: num, of: num, if_no_link: orNull(num) })
 
 const judgedApart = obj(
-  { rows: num, first: day, last: day, separate: num, unit },
-  { miss: num, against: num, hardest: simple, statement, list: simpleList, value: num, same_side: orNull(sameSide), luck_in_100: num, low: num, high: num }
+  // Its luck is counted after it ends: until then what counts it is null.
+  { rows: num, first: day, last: day, separate: orNull(num), unit },
+  { miss: num, against: orNull(num), hardest: orNull(simple), statement: orNull(statement), list: simpleList, value: num, same_side: orNull(sameSide), luck_in_100: orNull(num), low: orNull(num), high: orNull(num) }
 )
 /** `GET /tests/{test_id}/final-test`, and the same fields in an answer. */
 export const readFinalTest = obj(
@@ -232,7 +234,7 @@ const axis = obj({ name: str, short: str, unit: oneOf(COLUMN_UNITS) })
 
 /** `GET /tests/{test_id}/answer`. */
 export const readAnswer = obj({
-  test_id: uuid, run_id: uuid, question_id: uuid, state: oneOf(['finished', 'stopped', 'running']), at: moment, data: obj({ name: str, to: day, newer_to: orNull(day) }), made,
+  test_id: uuid, run_id: uuid, question_id: uuid, state: oneOf(['finished', 'stopped', 'running']), at: moment, data: obj({ name: orNull(str), to: orNull(day), newer_to: orNull(day) }), made,
   title: str, short_name: str, under: orNull(str), changed: orNull(obj({ from: uuid, says: str })), kind: oneOf(KINDS), type: oneOf(TYPES),
   version: orNull(obj({ number: num, of: num })), try: obj({ number: num, luck_counts: num }),
   period: orNull(obj({ first: day, last: day, rows: num, row_is: rowIs, separate: optionalNum, years: num, things: num }, { times: num, events: num, waiting: num })),

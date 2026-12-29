@@ -513,7 +513,7 @@ export function apartSays(facts: Pick<Facts, 'apart' | 'judged'>): readonly stri
   const { apart, judged } = facts
   if (!apart) return []
   const rowIs = judged?.row_is ?? 'month'
-  const says = [`The newest ${rowsText(apart.rows, rowIs)} stay out of the run, from ${rowDay(apart.from, 'day')}.`]
+  const says = [`The newest ${apart.rows === null ? apart.length : rowsText(apart.rows, rowIs)} stay out of the run${apart.from ? `, from ${rowDay(apart.from, 'day')}` : ''}.`]
   if (judged) says.push(`The run judges ${rowsText(judged.rows, rowIs)}, to ${rowDay(judged.last, rowIs)}.`)
   if (apart.can_be_judged !== undefined) says.push(`The final test can judge ${count(apart.can_be_judged)} today.`)
   if (apart.in_neither && apart.in_neither_first && apart.in_neither_last) says.push(`${rowsText(apart.in_neither, rowIs)}, ${daysText(apart.in_neither_first, apart.in_neither_last, rowIs)}, ${apart.in_neither === 1 ? 'is' : 'are'} in neither: the answer came after the cut.`)
