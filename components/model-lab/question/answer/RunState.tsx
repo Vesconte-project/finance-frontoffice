@@ -41,6 +41,7 @@ export default function RunState({ run: initial }: RunStateProps) {
   const [stopping, setStopping] = useState(false)
   const [stopFailed, setStopFailed] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const pressed = useRef(false)
   const id = initial.id
   const { state, receipt, failure, step, queue } = run
   const live = state === 'queued' || state === 'running'
@@ -60,6 +61,13 @@ export default function RunState({ run: initial }: RunStateProps) {
       },
     })
   }, [id, live, router])
+
+  // The button that was pressed is gone: the focus goes to what came of it, once that is drawn.
+  useEffect(() => {
+    if (live || !pressed.current) return
+    pressed.current = false
+    titleRef.current?.focus()
+  }, [live])
 
   // The answer opens by itself. One that is still being saved is asked for until it is there.
   const opens = state === 'completed' && !inPart
@@ -90,8 +98,9 @@ export default function RunState({ run: initial }: RunStateProps) {
     setStopping(true)
     setStopFailed(false)
     try {
-      setRun(await question.cancel(id))
-      requestAnimationFrame(() => titleRef.current?.focus())
+      const next = await question.cancel(id)
+      pressed.current = true
+      setRun(next)
     } catch (error) {
       const why = pollStop(error)
       if (why) setReading(why)
