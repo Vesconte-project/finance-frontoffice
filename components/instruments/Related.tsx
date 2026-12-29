@@ -6,9 +6,11 @@ import RelationshipOrbit from '@/components/atlas/RelationshipOrbit'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { changeTone, formatInstrumentChange } from '@/lib/instruments/format'
 import { hueOf } from '@/lib/instruments/hues'
-import { relatedGroups } from '@/lib/instruments/related'
+import { doubtWords, LUCK_IS, shortDoubt } from '@/lib/instruments/links'
+import { closestFirst, relatedGroups } from '@/lib/instruments/related'
 import type { Connection } from '@/lib/instruments/view'
 import LastYear from './LastYear'
+import LinkFigures from './LinkFigures'
 import styles from './Related.module.css'
 
 /** Rows beside the orbit, as many as stand by its side. The others are read on it. */
@@ -20,11 +22,11 @@ const LISTED = 8
  * one being read and the closest ones.
  *
  * It is a page's own chapter. Give it one kind only: what belongs to the instrument itself has
- * its own chapter. A connection without a measured `tie` is not drawn.
+ * its own chapter. A connection without a measured `link` is not drawn.
  *
  * Usage: `<Related label="Related countries" name="Portugal" line={lastYear} connections={countries} />`
  */
-export default function Related({ label, name, said = name, line, connections, counted: of, note }: {
+export default function Related({ label, name, said = name, line, connections, counted: of, each = 'Weeks', note }: {
   /** What is around the centre: "Related countries". */
   label: string
   /** The centre: "Portugal", "Oil". */
@@ -36,6 +38,8 @@ export default function Related({ label, name, said = name, line, connections, c
   connections: readonly Connection[]
   /** What the subject's own change counts: "without dividends". One of the others that counts something else says so. */
   counted?: string
+  /** What its links count: changes from month to month for a yield. */
+  each?: 'Weeks' | 'Months'
   /** What the wheel leaves out, and why. */
   note?: string
 }) {
@@ -46,8 +50,8 @@ export default function Related({ label, name, said = name, line, connections, c
   const zones: Record<string, OrbitZone> = Object.fromEntries(groups.map(({ key }) => [key, { label: key, hue: hueOf(key) }]))
   const ties = groups.flatMap(({ key, items }) => items.map((item): OrbitCompany & { item: Connection } => ({
     // A code opens by its code, a word cut short by its whole name.
-    item, symbol: item.short ?? item.name, said: /[a-z]/.test(item.short ?? '') ? item.name : undefined, name: item.short && item.short !== item.name ? item.name : null, zoneId: key, correlation: Math.abs(item.tie!), opposite: item.tie! < 0, href: item.href ?? null, basis: item.basis,
-    detail: <LastYear name={item.name} mini={item.mini} change={item.change} behind={line ? { name, mini: line } : undefined} />,
+    item, symbol: item.short ?? item.name, said: /[a-z]/.test(item.short ?? '') ? item.name : undefined, name: item.short && item.short !== item.name ? item.name : null, zoneId: key, correlation: Math.abs(item.link!.value), opposite: item.link!.value < 0, href: item.href ?? null, basis: item.basis,
+    detail: <><p className={styles.doubt}>{doubtWords(item.link!)}</p><LastYear name={item.name} mini={item.mini} change={item.change} behind={line ? { name, mini: line } : undefined} /></>,
   }))).sort((a, b) => b.correlation - a.correlation), against = ties.some((tie) => tie.opposite)
   return (
     <OrbitFocusProvider symbol={name} zoneId="" zones={zones} ties={ties} rest={ties[0].symbol}>
@@ -57,7 +61,7 @@ export default function Related({ label, name, said = name, line, connections, c
         aside={(
           <>
             <OrbitReading variant="aside" />
-            <ChapterCard title="Closest" meta={counted ? `12 months, ${counted}` : '12 months'}><Closest ties={ties.slice(0, LISTED)} counted={of} /></ChapterCard>
+            <ChapterCard title="Closest" meta={counted ? `12 months, ${counted}` : '12 months'}><Closest ties={ties.slice(0, LISTED)} counted={of} /><p className={styles.doubt}>{LUCK_IS}</p></ChapterCard>
           </>
         )}
       >
@@ -69,6 +73,7 @@ export default function Related({ label, name, said = name, line, connections, c
           {against ? <><span><i />Moves with {said}</span><span><i data-opposite="" />Moves against {said}</span><span>Nearer is stronger</span></> : <span>The nearer, the more it moves with {said}</span>}
           {note ? <span>{note}</span> : null}
         </p>
+        <LinkFigures caption={`Links with ${said}`} each={each} rows={closestFirst(connections).map(({ key, name: label, link }) => ({ key, name: label, link: link! }))} />
       </ResearchChapter>
     </OrbitFocusProvider>
   )
@@ -84,7 +89,7 @@ function Closest({ ties, counted }: { ties: readonly (OrbitCompany & { item: Con
         const row = (
           <>
             <i style={hueStyle(zones, tie.zoneId)} data-opposite={tie.opposite || undefined} aria-hidden="true" />
-            <span>{tie.item.name}{other ? <small>{other}</small> : null}</span>
+            <span>{tie.item.name}<small>{shortDoubt(tie.item.link!)}</small>{other ? <small>{other}</small> : null}</span>
             {change ? <strong data-tone={changeTone(formatInstrumentChange(change), change.tone)}>{formatInstrumentChange(change)}</strong> : null}
           </>
         )

@@ -7,18 +7,11 @@ const summary = (more: object) => ({ ticker: 'AIR', earningsDate: '2026-11-10', 
 const WHEN = { day: '2026-11-10', hour: '16:30', until: null, lastDay: null, hourIs: 'exact', timezone: 'America/New_York', at: '2026-11-10T21:30:00Z', state: 'to_come', dayIs: 'expected', knownOn: null }
 
 test('the next results are the ones that the answer calls next, whatever the day of the clock', () => {
-  for (const today of ['2026-10-01', '2026-11-10', '2026-11-11']) {
-    assert.equal(nextResults(summary({ when: WHEN }), today)?.at, '2026-11-10T21:30:00Z')
-    for (const state of ['due', 'out']) assert.equal(nextResults(summary({ when: { ...WHEN, state } }), today), null)
-  }
+  assert.equal(nextResults(summary({ when: WHEN }))?.at, '2026-11-10T21:30:00Z')
+  for (const state of ['due', 'out']) assert.equal(nextResults(summary({ when: { ...WHEN, state } })), null)
+  assert.equal(nextResults(null), null)
   // The day is the one of the event, not a cut of the instant.
-  assert.equal(nextResults(summary({ earningsDate: '2026-11-11', when: WHEN }), '2026-10-01')?.day, '2026-11-10')
-})
-
-test('an answer without the block has next results until their day has passed, and says only the day', () => {
-  assert.deepEqual(['2026-11-09', '2026-11-10', '2026-11-11'].map((today) => nextResults(summary({}), today)?.day ?? null), ['2026-11-10', '2026-11-10', null])
-  assert.equal(nextResults(summary({}), '2026-11-10')?.hourIs, null)
-  for (const row of [null, summary({ earningsDate: null }), summary({ earningsDate: 'invalid' })]) assert.equal(nextResults(row, '2026-11-01'), null)
+  assert.equal(nextResults(summary({ earningsDate: '2026-11-11', when: WHEN }))?.day, '2026-11-10')
 })
 
 test('description sources use an allowlist instead of exposing technical identifiers', () => {
@@ -28,7 +21,6 @@ test('description sources use an allowlist instead of exposing technical identif
     assert.equal(descriptionSourceLabel(value), null)
   }
 })
-
 
 test('distinct reported dates with a colliding fiscal label survive frontend normalization', () => {
   const row = (earningsDate: string) => ({ ticker: 'AIR', earningsDate, fiscalPeriod: '2014Q3',

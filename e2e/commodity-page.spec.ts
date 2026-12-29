@@ -399,7 +399,7 @@ test('the reader looks at each holder over time, by keyboard too', async ({ page
   await expect(held.getByText(/^(Higher|More|Less) than \d+% of reports in 20 years/)).toBeVisible()
 })
 
-test('the reader sets the price beside shares or bonds, and opens a currency that moved with it', async ({ page }) => {
+test('the reader sets the price beside shares or bonds, and opens one of the currencies compared with it', async ({ page }) => {
   await open(page, '/commodities/qa-oil')
   const quarters = chapter(page, 'when-others-fall')
   await expect(quarters.getByText('Qa World Shares ETF, return').first()).toBeVisible()
@@ -412,11 +412,17 @@ test('the reader sets the price beside shares or bonds, and opens a currency tha
   await expect(quarters.getByText('Qa World Shares ETF, return')).toHaveCount(0)
   await open(page, '/commodities/qa-oil/economy')
   const currencies = chapter(page, 'currencies')
-  await expect(currencies.getByText(/6 of the 7 moved with or against the price in these 10 years, more than chance explains/)).toBeVisible()
-  await expect(currencies.getByRole('link')).toHaveCount(6)
+  const each = currencies.getByText(/^Between .* Luck alone gives a link at least this far from 0 in ((less|more) than )?[\d.]+ of 100$/)
+  await expect(currencies.getByRole('link')).toHaveCount(7)
+  await expect(each).toHaveCount(7)
   await currencies.getByRole('radio', { name: '5 years' }).or(currencies.getByRole('button', { name: '5 years' })).first().click()
-  await expect(currencies.getByText('No currency was clearly linked to the price in these 5 years. We compared 7.')).toBeVisible()
-  await expect(currencies.getByRole('link')).toHaveCount(0)
+  // Over five years every range holds 0, and none is left out for it.
+  await expect(currencies.getByRole('link')).toHaveCount(7)
+  await expect(each).toHaveCount(7)
+  // One step below, the same links by their exact names.
+  await currencies.getByText('Exact figures').click()
+  await expect(currencies.getByRole('columnheader', { name: 'Rank correlation (Spearman)' })).toBeVisible()
+  await expect(currencies.getByRole('row')).toHaveCount(8)
   await currencies.getByRole('radio', { name: '10 years' }).or(currencies.getByRole('button', { name: '10 years' })).first().click()
   const link = currencies.getByRole('link').first(), href = await link.getAttribute('href')
   await link.click()
@@ -548,12 +554,12 @@ for (const width of [390, 1440]) test(`quarters and many currencies that come la
   expect([ring.fill, full.fill === ring.fill, full.fill === ring.stroke]).toEqual(['rgba(0, 0, 0, 0)', false, false])
   await page.goto('/commodities/qa-many/economy', { waitUntil: 'commit' })
   const block = chapter(page, 'currencies'), kept = await heightOf(page, 'currencies', true)
-  await expect(block.getByText(/22 of the 27 moved with or against the price in these 10 years/)).toBeVisible({ timeout: 10_000 })
+  await expect(block.getByText(/The ranges and the luck count all 27 that were compared/)).toBeVisible({ timeout: 10_000 })
   await expect.poll(async () => Math.abs(await heightOf(page, 'currencies', false) - kept) / kept).toBeLessThan(0.06)
   // The rest waits behind one button, the strongest first.
   await expect(block.getByRole('link')).toHaveCount(width < 768 ? 5 : 8)
-  await block.getByRole('button', { name: 'Show all 22' }).click()
-  await expect(block.getByRole('link')).toHaveCount(22)
+  await block.getByRole('button', { name: 'Show all 27' }).click()
+  await expect(block.getByRole('link')).toHaveCount(27)
 })
 
 test('one the backend lists and has no figure of waits, and one nobody has is no page', async ({ page }) => {

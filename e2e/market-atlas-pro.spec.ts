@@ -265,7 +265,8 @@ test('the tool rail compares, tests a link, selects, saves a group and keeps a n
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   const compare = page.getByRole('region', { name: 'Compare' })
   await expect(compare.getByRole('img', { name: /Correlation between/ })).toBeVisible({ timeout: 30_000 })
-  await expect(compare.getByText('Year')).toContainText('0.31')
+  await expect(compare.getByRole('definition').first()).toContainText(/^\+0\.31Between .* Luck alone gives a link at least this far from 0 in less than 1 of 100$/)
+  await expect(compare.getByRole('definition')).toHaveCount(4)
   await compare.getByLabel('B', { exact: true }).selectOption({ label: 'Fixture Gamma' })
   await expect(compare.getByText(/vs \d+ companies/)).toBeVisible()
 

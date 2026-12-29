@@ -9,6 +9,7 @@
  * so the screen has to align it. Values are deterministic.
  */
 import { AS_OF, CONTOURS, FIXTURE_THEMES, MEMBERS, ZONES, atlasCompanyFixture, atlasOverviewFixture } from './market-atlas.mjs'
+import { linkAt, linkOf } from './links.mjs'
 
 export const PRO = { tier: 'pro', maxLevel: 3, historyWeeks: 52, lines: true, bundleTies: true, truePositions: true, movement: true, pro: true }
 
@@ -173,8 +174,8 @@ function setLabel(key) {
 
 export function compareFixture(a, b) {
   if (!a || !b || a === b) return null
-  const series = Array.from({ length: 38 }, (_, k) => ({ asOf: WEEKS[Math.max(0, 37 - k)], value: round(0.25 + 0.2 * Math.sin(k / 5)) }))
-  return { asOf: AS_OF, access: PRO, a: setLabel(a), b: setLabel(b), series, year: 0.31, firstHalf: 0.22, secondHalf: 0.39, last3Months: 0.44 }
+  const series = Array.from({ length: 38 }, (_, k) => ({ asOf: WEEKS[Math.max(0, 37 - k)], link: linkAt(round(0.25 + 0.2 * Math.sin(k / 5)), 63) }))
+  return { asOf: AS_OF, access: PRO, a: setLabel(a), b: setLabel(b), series, links: { year: linkOf(0.31, 252, 1), firstHalf: linkOf(0.02, 126, 1), secondHalf: linkOf(0.39, 126, 1), last3Months: linkOf(0.44, 63, 1) } }
 }
 
 /** A selection's cohesion: a fixed synthetic mean for two or more fixture companies. */

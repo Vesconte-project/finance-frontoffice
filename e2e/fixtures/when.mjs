@@ -27,10 +27,3 @@ export function moment(kind, day, state, { hour = null, place = null, offset = 0
     },
   }
 }
-
-/** The same answer as a backend from before the block sends it. */
-export function older(answer) {
-  if (Array.isArray(answer)) return answer.map(older)
-  if (answer === null || typeof answer !== 'object') return answer
-  return Object.fromEntries(Object.entries(answer).flatMap(([key, value]) => (['when', 'kindName', 'resultId', 'firstDay', 'lastDay'].includes(key) ? [] : [[key, older(value)]])))
-}

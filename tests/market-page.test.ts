@@ -176,7 +176,7 @@ test('a market without a word on dividends is refused, and a change nobody has i
 test('the indexes around one are indexes of shares, and one that counts dividends when it does not says so', () => {
   const { connections, line, counted } = related(PRICES)!, reward = connections.find(({ name }) => name === 'Qa Reward')!, paid = connections.find(({ name }) => name === 'Qa Paid')!
   assert.equal(counted, 'without dividends')
-  assert.ok(connections.every(({ kind, group, tie }) => kind === 'index' && group === 'Share indexes' && typeof tie === 'number'))
+  assert.ok(connections.every(({ kind, group, link }) => kind === 'index' && group === 'Share indexes' && typeof link!.value === 'number'))
   assert.deepEqual([reward.change!.basis, reward.basis], ['with dividends', '53 weeks, with dividends'])
   assert.deepEqual([paid.change!.basis, paid.basis], ['without dividends', '53 weeks'])
   assert.equal(line!.length, 40)
@@ -189,7 +189,7 @@ test('the indexes around one are indexes of shares, and one that counts dividend
 test('the wheel holds the twenty that move most with it, for or against, and says how many there were', () => {
   const answer = sent(`${PRICES}/related`), [one] = answer.peers
   // Sent weakest first, and every third one moves against it.
-  answer.peers = Array.from({ length: 23 }, (_, place) => ({ ...one, instrument: { id: `index:qa-${place}`, kind: 'index', name: `Qa ${place}` }, tie: (place % 3 ? 1 : -1) * (0.2 + place * 0.03) }))
+  answer.peers = Array.from({ length: 23 }, (_, place) => ({ ...one, instrument: { id: `index:qa-${place}`, kind: 'index', name: `Qa ${place}` }, link: { ...one.link, low: -1, high: 1, value: (place % 3 ? 1 : -1) * (0.2 + place * 0.03) } }))
   const { connections, held } = related(PRICES, answer)!
   assert.equal(held, 23)
   assert.deepEqual(connections.map(({ name }) => name), Array.from({ length: 20 }, (_, place) => `Qa ${22 - place}`))
@@ -268,8 +268,10 @@ test('what a coin moved with has its window, its range and its page, in the mone
   assert.deepEqual(found!.factors.map(({ name, code, href }) => [name, code, href]), [
     ['Large US companies', 'SPY', '/stocks/SPY'], ['US bonds', 'AGG', '/stocks/AGG'], ['Gold', 'GLD', '/stocks/GLD'], ['Qa Dollar', 'against other currencies', '/currencies/qa-dollar'],
   ])
-  const { key, ...first } = raw[0].windows[0]
-  assert.deepEqual([key, { ...found!.factors[0].link['1Y'] }], ['1Y', first])
+  // The range and the luck come as they were sent, with how many were compared.
+  const { key, link } = raw[0].windows[0], sentThrough = raw[0].through.at(-1), { through } = found!.factors[0]
+  assert.deepEqual([key, found!.factors[0].link['1Y'], link.compared], ['1Y', link, 4])
+  assert.deepEqual([through.series.points.at(-1), through.range.at(-1), through.right], [{ date: sentThrough.date, value: sentThrough.link.value }, { date: sentThrough.date, low: sentThrough.link.low, high: sentThrough.link.high }, 95])
   assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['Correlation'], ['Correlation']]])
   // One of this year has moved with nothing for long enough.
   assert.deepEqual([besides('crypto:qa-fresh')!.links.found, besides('crypto:qa-fresh')!.links.missing], [null, null])
@@ -301,16 +303,17 @@ test('a coin without a portfolio says why, and only its own youth is said of the
   assert.equal(besides(BIT, 'USD', (answer) => { answer.missing = 'no_source' }), null)
 })
 
-/** Real answers of the backend, each under what was asked, with most of their points left out. */
+/**
+ * Real answers of the backend, each under what was asked, with most of their points left out. The `link` of a coin is worked out by the backend's own `app/trust.py` from the
+ * weeks recorded here. The months behind the currencies of a commodity are not in the file, so those currencies are not either.
+ */
 const RECORDED = JSON.parse(readFileSync('e2e/fixtures/calculated-answers.json', 'utf8')) as Record<string, Json>
 const recorded = (path: string): Json => structuredClone(RECORDED[path])
 test('real answers of the backend are read', () => {
   const coin = readCoinBeside(recorded('crypto:bitcoin/exposure?currency=EUR'), 'crypto:bitcoin', 'EUR')!, young = readCoinBeside(recorded('crypto:sui/exposure?currency=USD'), 'crypto:sui', 'USD')!
   assert.deepEqual([coin.links.found!.factors.length, coin.portfolio.mixes!.starts.map(({ year }) => year)], [5, [2022, 2023]])
   assert.deepEqual([young.links.found!.factors.length, young.portfolio.why], [5, 'few_years'])
-  const linked = (id: string) => { const { currencies } = readCommodityBeside(recorded(`${id}/exposure`), id); assert.ok(currencies && 'windows' in currencies); return currencies.windows.map(({ currencies }) => currencies.length) }
-  assert.deepEqual([linked('commodity:crude-oil'), linked('commodity:natural-gas')], [[0, 6], [0, 0]])
-  const { quarters } = readCommodityBeside(recorded('commodity:crude-oil/exposure'), 'commodity:crude-oil')
+  const { quarters } = readCommodityBeside({ ...recorded('commodity:crude-oil/exposure'), currencies: null }, 'commodity:crude-oil')
   assert.ok(quarters && 'beside' in quarters && quarters.beside.length === 2)
   assert.deepEqual(readDailyMoves(recorded(Object.keys(RECORDED).find((path) => path.startsWith('values'))!), 'crypto:bitcoin').rows.map(({ key }) => key), ['crypto:bitcoin', 'index:sp-500', 'crypto:sui'])
 })
@@ -325,7 +328,7 @@ test('the invented answers are made of what the real ones are', () => {
     const known = real(start)
     assert.ok(known.size > 10, start)
     // The contract lets a price have no inflation beside it, and none of the real ones is so.
-    assert.deepEqual([...new Set(invented.flatMap((answer) => madeOf(answer)))].filter((part) => !known.has(part) && part !== '.quarters.inflation: null'), [], start)
+    assert.deepEqual([...new Set(invented.flatMap((answer) => madeOf(answer)))].filter((part) => !known.has(part) && part !== '.quarters.inflation: null' && !part.startsWith('.currencies')), [], start)
   }
 })
 
@@ -334,7 +337,7 @@ test('ties and portfolios that are not what the page says of them are refused', 
     (a) => { a.portfolio.reset = 'month' }, (a) => { a.portfolio.without = ['costs'] }, (a) => { a.portfolio.currency = 'EUR' }, (a) => { a.currency = 'EUR' }, (a) => { a.portfolio.shares = [1, 2, 5, 10, 20] },
     (a) => { a.portfolio.starts[0].mixes.pop() }, (a) => { a.portfolio.starts[0].mixes.reverse() }, (a) => { a.portfolio.starts = [] }, (a) => { a.portfolio.starts[0].mixes[1].longest.to = '2020-01-03' },
     (a) => { a.noPortfolio = 'few_years' }, (a) => { delete a.portfolio }, (a) => { delete a.portfolio; a.noPortfolio = 7 },
-    (a) => { a.others[0].windows[0].low = 0.99 }, (a) => { delete a.others[0].windows[0].high }, (a) => { a.others[0].weeks.own.pop() }, (a) => { a.others[0].instrument.kind = 'crypto' },
+    (a) => { a.others[0].windows[0].link.low = 0.99 }, (a) => { delete a.others[0].windows[0].link.high }, (a) => { a.others[0].windows[0].link.luck = 0 }, (a) => { a.others[0].windows[0].link.compared = null }, (a) => { delete a.others[0].windows[0].link }, (a) => { delete a.others[0].through[0].link }, (a) => { a.others[0].windows[0].link.rows = 999 }, (a) => { a.others[0].weeks.own.pop() }, (a) => { a.others[0].instrument.kind = 'crypto' },
   ]
   for (const change of changes) assert.throws(() => besides(BIT, 'USD', change), AnswerError, String(change))
 })

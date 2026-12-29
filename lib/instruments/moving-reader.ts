@@ -4,6 +4,7 @@ import { breaksOf, count, day, each, flag, holesOf, inPeriods, lateIn, lateStart
 import { formatInstrumentDate, listed } from './format'
 import { companyHref, instrumentHref } from './href'
 import type { InstrumentKind } from './kinds'
+import { linkIn } from './links-reader'
 import type { WorldRow } from './markets'
 import type { StudyMeasure, StudyView } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
@@ -156,17 +157,17 @@ export function yearOf(value: unknown, where: string, counting: Counting): Dated
   return { ...dated, change: { ...dated.change, ...lateIn('1Y', dated.from, dated.to) } }
 }
 
-/** The others of its kind around it, by how closely each moved with it. One without a tie says why. */
+/** The others of its kind around it, by how closely each moved with it. One without a link says why. */
 export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...counting }: Counting & { kind: InstrumentKind; group: string | ((id: string) => string); shortOf?: (id: string) => string | undefined; /** What its line under the wheel says of its change. */ said?: (change: InstrumentChange, peer: Raw, where: string) => string | null }) {
   const until = orNull((sent, where) => day(object(sent, where).to, `${where}.to`))(own.change, 'own.change')
   return each((item, where) => {
     const peer = object(item, where), head = object(peer.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`), name = words(head.name, `${where}.instrument.name`)
     oneOf(kind)(head.kind, `${where}.instrument.kind`)
-    const tie = orNull(number)(peer.tie, `${where}.tie`), why = maybe(oneOf('held', 'own_held', 'few_weeks'))(peer.noTie, `${where}.noTie`), weeks = count(peer.weeks, `${where}.weeks`)
+    const link = orNull(linkIn)(peer.link, `${where}.link`), why = maybe(oneOf('held', 'own_held', 'few_weeks'))(peer.noTie, `${where}.noTie`)
     const change = orNull((sent, at) => yearOf(sent, at, counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change, peer, where)
-    const connection: Connection | null = tie === null ? null : {
-      key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, ...(maybe(flag)(head.hasPage, `${where}.instrument.hasPage`) === false ? {} : { href: hrefOf(kind, key) }), group: typeof group === 'string' ? group : group(key), tie, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
-      basis: [`${weeks} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.by ? [counting.naming(change.by)] : [])].join(', '),
+    const connection: Connection | null = !link ? null : {
+      key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, ...(maybe(flag)(head.hasPage, `${where}.instrument.hasPage`) === false ? {} : { href: hrefOf(kind, key) }), group: typeof group === 'string' ? group : group(key), link, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
+      basis: [`${link.rows} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.by ? [counting.naming(change.by)] : [])].join(', '),
     }
     return { name, why, connection }
   })(raw.peers, 'peers')

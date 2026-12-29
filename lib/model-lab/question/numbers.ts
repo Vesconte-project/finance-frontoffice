@@ -1,4 +1,5 @@
 import { formatFullDay, formatMonth } from '../../format-date'
+import { linkValue } from '../../instruments/links'
 import type { Piece, RowIs, Unit } from './types'
 
 /**
@@ -18,6 +19,8 @@ const grouped = (digits: string): string => {
 
 /** The digits alone. `signed` writes + too; `places` is for the one list or axis whose lines need more or fewer. */
 export function drawn(value: number, unit: WrittenUnit, { signed = false, places = PLACES[unit] ?? 2 }: Readonly<{ signed?: boolean; places?: number }> = {}): string {
+  // A link has one way of being written on the whole site (`lib/instruments/links.ts`).
+  if (unit === 'link' && signed && places === PLACES.link) return linkValue(value)
   // Half goes away from zero, on the number as it was sent and not on its binary neighbour.
   const digits = (Math.round(Number((Math.abs(value) * 10 ** places).toPrecision(12))) / 10 ** places).toFixed(places)
   const zero = Number(digits) === 0

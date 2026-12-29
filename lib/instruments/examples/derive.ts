@@ -1,3 +1,4 @@
+import type { Link } from '../links'
 import type {
   Connection, InstrumentChange, InstrumentDate, InstrumentRange, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange,
 } from '../view'
@@ -140,6 +141,16 @@ export function middleHalf(points: readonly SeriesPoint[]): { low: number; high:
 export function standing(points: readonly SeriesPoint[], usual = middleHalf(points)): Pick<StudyMeasure, 'usual' | 'place'> {
   const { low, high } = rangeOver(points, '20Y', { kind: 'index' })
   return { usual, place: { low, high, usual: [usual.low, usual.high] } }
+}
+
+/**
+ * The link of something made up, of `rows` changes and one of `compared`: its range and its luck by the arithmetic of a textbook, which agree on 0.
+ */
+export function madeLink(value: number, compared: number, rows = 52): Link {
+  // How often luck goes so many doubts from 0, either way, and the other way round.
+  const tail = (doubts: number) => Math.exp(-0.717 * doubts - 0.416 * doubts ** 2), reach = (part: number) => (Math.sqrt(0.717 ** 2 - 1.664 * Math.log(part)) - 0.717) / 0.832
+  const doubt = 1 / Math.sqrt(rows - 3), at = Math.atanh(Math.max(-0.995, Math.min(0.995, value))), side = doubt * reach(1 - 0.95 ** (1 / compared))
+  return { value, low: round(Math.min(value, Math.tanh(at - side)), 3), high: round(Math.max(value, Math.tanh(at + side)), 3), right: 95, luck: Math.max(0.1, round(100 * (1 - (1 - tail(Math.abs(at) / doubt)) ** compared), 1)), compared, rows, cases: rows }
 }
 
 /**

@@ -83,7 +83,7 @@ function ListingSwitch({ ticker, listings, onNavigate }: {
 export function CurrencyFace({ listing, selected, exact = false }: { listing: string; selected: string | null; /** The value exists in that currency (an exchange rate): nothing is converted. */ exact?: boolean }) {
   return (
     <>
-      {selected ? <span className={styles.faceFrom} aria-hidden="true">{listing}</span> : null}
+      {selected ? <span className={styles.faceFrom} data-currency-from="" aria-hidden="true">{listing}</span> : null}
       <span className={styles.facePill} data-real={selected ? undefined : ''} aria-hidden="true">
         {selected && !exact ? <span className={styles.approx}>≈</span> : null}
         {selected ?? listing}

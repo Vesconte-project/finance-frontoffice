@@ -28,14 +28,13 @@ const outcomeIn: Read<Meeting['outcome'] | 'unknown'> = (value, where) => {
   return fits ? { did: did as Did, rates } : refuse(`${where}.did`)
 }
 
-/** `whenIn` reads its moment, and is told what an answer without the block says of it here. `today` is the day the page is read on. */
-export function meetingIn(value: unknown, where: string, date: string, whenIn: (older: Partial<When>) => When, today: string): Meeting {
+/** `today` is the day the page is read on. */
+export function meetingIn(value: unknown, where: string, date: string, when: When, today: string): Meeting {
   const raw = object(value, where), state = stateIn(raw.state, `${where}.state`)
   const votes = orNull((one, at) => { const cast = object(one, at); return { for: count(cast.for, `${at}.for`), against: count(cast.against, `${at}.against`), absent: orNull(count)(cast.absent, `${at}.absent`) } })(raw.votes, `${where}.votes`)
   const votesMissing = orNull(unvoted)(raw.votesMissing, `${where}.votesMissing`), outcome = orNull(outcomeIn)(raw.outcome, `${where}.outcome`), outcomeMissing = orNull(noOutcome)(raw.outcomeMissing, `${where}.outcomeMissing`)
   if ((votes === null) !== (votesMissing !== null)) refuse(`${where}.votesMissing`)
   if ((outcome === null) !== (outcomeMissing !== null)) refuse(`${where}.outcomeMissing`)
-  const when = whenIn({ ...(state === 'held' ? { state: 'out' } : state === 'cancelled' ? { state: null } : {}), dayIs: state === 'tentative' && date >= today ? state : null })
   return {
     date, when, coming: isToCome(when, today), state, votes, votesMissing, startsOn: orNull(day)(raw.startsOn, `${where}.startsOn`), unscheduled: flag(raw.unscheduled, `${where}.unscheduled`),
     against: each((one, at) => { const person = object(one, at); return { name: words(person.name, `${at}.name`), side: words(person.side, `${at}.side`), wanted: orNull(words)(person.wanted, `${at}.wanted`) } })(raw.names, `${where}.names`).flatMap(({ name, side, wanted }) => (side === 'against' ? [{ name, wanted }] : [])),

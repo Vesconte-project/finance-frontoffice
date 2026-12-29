@@ -1,5 +1,6 @@
 import type { PageView, PageViews, ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
+import type { Link } from './links'
 
 /**
  * What the shared frame of an instrument page is drawn from. These shapes are the
@@ -194,6 +195,8 @@ export type RankedRow = {
   missing?: string
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
+  /** What is said of the value, in a line of its own under the row: how far it could be off. */
+  under?: string
   /** "Everything else": its value is written, with no bar, and does not set the scale. */
   rest?: boolean
   /** The value through time, oldest first, drawn beside the bar. */
@@ -217,8 +220,8 @@ export type Connection = {
   mini?: readonly (number | null)[]
   /** What `mini` draws, first value to last: percent for a price, points for a rate. */
   change?: InstrumentChange
-  /** How closely it moved with this instrument over one year, by weekly changes: 1 together, -1 opposite. `Related` draws only those that have it. */
-  tie?: number
+  /** How closely it moved with this instrument, with its range and its luck. `Related` draws only those that have it. */
+  link?: Link
   /** Its sector on the orbit: a part of the world for a country, an industry for a company. */
   group?: string
 }

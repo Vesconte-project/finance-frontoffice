@@ -90,7 +90,7 @@ test('each job leads with its own measure', async ({ page }) => {
 test('Gain before loss (ENG-1061): its headline, what came first and after how long; its return, falls and costs each a tab', async ({ page }) => {
   await open(page, BARRIER, 'role=investor;detail=v2')
   expect(await page.locator('[data-run-report] [data-result-block]').evaluateAll((els) => els.slice(0, 4).map((e) => e.getAttribute('data-result-block'))))
-    .toEqual(['outcome.headline', 'outcome.wins_losses', 'outcome.time_to_outcome', 'outcome.drawdowns'])
+    .toEqual(['outcome.headline', 'outcome.wins_losses', 'outcome.time_to_outcome', 'context.comparisons'])
   await expect(tabs(page)).toHaveText(['Overview', 'Return over time', 'Worst fall', 'Trades and costs', 'Checks'])
 
   const wins = block(page, 'outcome.wins_losses')

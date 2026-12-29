@@ -343,7 +343,7 @@ test('ENG-890: the benchmark block takes its words and place from the served ben
   for (const id of ['rise', 'barrier']) {
     const block = benchmarkBlock(jobs[id])
     assert.equal(block?.place, 'after')
-    assert.deepEqual([block?.words.label, block?.words.hint], ['Compared with', 'For the report. A hit stays the same.'])
+    assert.deepEqual([block?.words.label, block?.words.hint], ['Official comparison', 'The checks use this one.'])
     assert.equal(block?.words.options?.cash, 'Nothing')
   }
   assert.equal(benchmarkBlock(jobs.signal), null)

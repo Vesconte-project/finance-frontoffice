@@ -57,6 +57,7 @@ import { runsQueryString, type RunsQuery, type UniverseRule } from './read-model
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import type { PlatformSession } from '../platform-server'
 import { labRemovals, type LabRemovals } from './removals'
+import { choiceParams, parseRunView, viewRefusal, type RunViewAnswer, type RunViewChoice } from './run-view'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureBoard } from './feature-board'
@@ -196,6 +197,18 @@ export class BackendSource implements ModelLabSource {
       const response = await this.session.request(this.scoped(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/predictions${query}`))
       return parsePredictionSeries(await response.json())
     } catch (error) {
+      throw toResultsError(error)
+    }
+  }
+  /** ENG-1724. Read raw, as above. */
+  async runView(testId: string, variantId: string, choice: RunViewChoice): Promise<RunViewAnswer> {
+    const query = choiceParams(choice).toString()
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/view${query ? `?${query}` : ''}`))
+      return { outcome: 'served', view: parseRunView(await response.json()) }
+    } catch (error) {
+      const refusal = error instanceof PlatformError ? viewRefusal(error.status, error.detail) : null
+      if (refusal) return refusal
       throw toResultsError(error)
     }
   }

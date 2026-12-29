@@ -5,7 +5,7 @@ export const ADJUSTED_CHART_VERSION = 'adjusted-fx-v4'
 export type BarDays = { firstDay?: string; lastDay?: string }
 export type AdjustedHistoryPoint = BarDays & { date: string; close: number; price_basis: 'adjusted' }
 
-/** Those days as the answer has them. An answer from before them says only the date of the bar. */
+/** Those days as the answer has them. A daily bar has only its date. */
 export function barDays(row: { firstDay?: unknown; lastDay?: unknown }): BarDays {
   return typeof row.firstDay === 'string' && typeof row.lastDay === 'string' ? { firstDay: row.firstDay, lastDay: row.lastDay } : {}
 }

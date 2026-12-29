@@ -4,7 +4,7 @@
  * title. Nothing is inferred about its effect on the price.
  */
 import { eventCategory, eventKind } from './calendar-model'
-import { KIND_NAME, whenOf, whenWords, type When, type WhenWords } from './when'
+import { KIND_NAME, readWhen, whenWords, type When, type WhenWords } from './when'
 import type { BarDays } from './price-basis'
 
 export type EventMarkerCategory = 'earnings' | 'dividends' | 'company'
@@ -75,7 +75,7 @@ function titleOf(category: EventMarkerCategory, raw: string): string {
  * the version that we knew last. Market-wide releases and domains the site does not read are
  * left out.
  */
-export function companyEvents(rows: readonly EventRowLike[], today: string): EventMarker[] {
+export function companyEvents(rows: readonly EventRowLike[]): EventMarker[] {
   const latest = new Map<string, EventRowLike>()
   for (const row of rows) {
     if (!row.occursAt || !DAY.test(row.occursAt) || !row.title?.trim()) continue
@@ -87,8 +87,7 @@ export function companyEvents(rows: readonly EventRowLike[], today: string): Eve
   for (const [key, row] of latest) {
     const kind = eventKind(row.domain, row.eventType, row.title), category = kind && eventCategory(kind), title = row.title.trim()
     if (!kind || !category || category === 'macro') continue
-    // An answer without the block says in the title of a result whether it is out.
-    const when = whenOf(row, kind, row.occursAt!.slice(0, 10), today, / reported$/.test(title) ? { state: 'out' } : {})
+    const when = readWhen(row.when)
     if (when) events.push(eventMarker(key, category, titleOf(category, title), when, { what: row.kindName, resultId: row.resultId }))
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
@@ -100,7 +99,7 @@ export const withNext = (events: EventMarker[], next: EventMarker | null): Event
     : [...events, next].sort((a, b) => a.date.localeCompare(b.date)))
 
 /** Those that happened: what the price chart marks. */
-export const buildEventMarkers = (rows: readonly EventRowLike[], today: string): EventMarker[] => companyEvents(rows, today).filter(({ state }) => state === 'out')
+export const buildEventMarkers = (rows: readonly EventRowLike[]): EventMarker[] => companyEvents(rows).filter(({ state }) => state === 'out')
 
 export type EventBar = BarDays & { date: string }
 

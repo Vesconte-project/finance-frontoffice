@@ -191,7 +191,8 @@ export type CapabilityFeatures = Readonly<{
 export type CapabilityBlock = Readonly<{
   id: string
   /** Where the block's fields are served; null when not served yet. */
-  surface: 'results' | 'variant' | null
+  /** Which read serves it: the results, the variant detail, or the view of a finished run (`run-view.ts`). */
+  surface: 'results' | 'variant' | 'view' | null
   fields: readonly string[]
   plan: string | null
   availability: CapabilityAvailability
@@ -494,7 +495,7 @@ function readBlock(raw: Json): CapabilityBlock | typeof RETIRED {
   const state = readAvailability(raw.availability)
   if (state === RETIRED) return RETIRED
   if (raw.surface !== null && raw.surface !== undefined && !isText(raw.surface)) fail()
-  const surface = raw.surface === 'results' || raw.surface === 'variant' ? raw.surface : null
+  const surface = raw.surface === 'results' || raw.surface === 'variant' || raw.surface === 'view' ? raw.surface : null
   return { id: text(raw.id), surface, fields: texts(raw.fields), plan: textOrNull(raw.plan), availability: state, example: example(raw) }
 }
 

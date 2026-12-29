@@ -180,7 +180,8 @@ test('the reader chooses the year a fund with a part of the coin starts, and ope
   await expect(slice.getByText(/in US dollars, Dec 30, 2022 to/)).toBeVisible()
   await expect(slice.getByText(/not a forecast and not advice/)).toBeVisible()
   await others.getByRole('button', { name: /Large US companies/ }).click()
-  await expect(page.getByText(/^Between .* with about 95% confidence$/)).toBeVisible()
+  await expect(others.getByText(/Luck alone gives a link at least this far from 0 in/)).toHaveCount(4)
+  await expect(others.getByText(/Of 100 dates picked at random, the shaded range holds the link in 95/)).toBeVisible()
 })
 
 test('a coin without a portfolio says why, and a slow or failed calculation leaves the rest of the page', async ({ page }) => {
@@ -219,7 +220,7 @@ test('the weeks of a link are fetched only when they are asked for', async ({ pa
   await open(page, '/crypto/qa-bit')
   const others = chapter(page, 'others'), scripts: string[] = []
   await others.getByRole('button', { name: /Large US companies/ }).click()
-  await expect(others.getByText('Margin of error')).toBeVisible()
+  await expect(others.getByText('Range', { exact: true })).toBeVisible()
   await page.waitForLoadState('networkidle')
   page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(request.url()) })
   await others.getByRole('radio', { name: 'By week' }).click()

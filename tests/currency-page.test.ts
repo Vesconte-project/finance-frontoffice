@@ -156,8 +156,8 @@ test('a change without a figure is last and says so, and one of two publishers n
 test('the currencies around it are of one kind, by how closely each moved, counted in the reader’s money', () => {
   const { connections, still, own, line } = related(MARK), first = connections[0]
   assert.deepEqual([own, still], [true, ['Qa peg']])
-  assert.deepEqual([first.kind, first.name, first.short, first.href, first.group, first.tie, first.change!.basis], ['currency', 'Qa plain', 'ISK', '/currencies/qa-plain', 'Currencies', 0.71, 'price, in US dollars'])
-  assert.ok(connections.every(({ tie, group, key }) => typeof tie === 'number' && group === 'Currencies' && key !== PEG))
+  assert.deepEqual([first.kind, first.name, first.short, first.href, first.group, first.link!.value, first.change!.basis], ['currency', 'Qa plain', 'ISK', '/currencies/qa-plain', 'Currencies', 0.71, 'price, in US dollars'])
+  assert.ok(connections.every(({ link, group, key }) => typeof link!.value === 'number' && group === 'Currencies' && key !== PEG))
   assert.deepEqual([line!.length, first.mini!.length], [40, 40])
   assert.equal(connections.find(({ key }) => key === LATE)!.basis, '53 weeks, to Dec 18, 2026')
   assert.equal(first.basis, '53 weeks')
@@ -167,7 +167,7 @@ test('the currencies around it are of one kind, by how closely each moved, count
 
 test('one that is not drawn for another reason is not said to stand still', () => {
   const answer = sent(MARK, 'related', 'USD'), young = answer.peers.find((peer: Json) => peer.instrument.id === SEN)
-  Object.assign(young, { tie: null, noTie: 'few_weeks', weeks: 12 })
+  Object.assign(young, { link: null, noTie: 'few_weeks' })
   const { connections, still } = readCurrencyRelated(answer, MARK, { money: 'USD', codes: new Map() })
   assert.deepEqual([still, connections.some(({ key }) => key === SEN)], [['Qa peg'], false])
 })
@@ -238,16 +238,13 @@ test('the countries that use a currency are the ones the backend ties to it, and
 
 const shares = (id: string, change: (answer: Json) => void = () => undefined) => { const answer = sent(id, 'exposure'); change(answer); return readCurrencyShares(answer, id) }
 
-test('each market is told by its months, in its own money, and only what stands is said of a side', () => {
+test('each market is told by its months, in its own money, with how closely the two moved', () => {
   const { markets, none } = shares(MARK)!, [harbour, five] = markets
   assert.equal(none, null)
   assert.deepEqual([harbour.name, harbour.href, harbour.money, harbour.basis], ['Qa Harbour 50', '/indices/qa-harbour-50', 'euros', 'without dividends'])
-  assert.deepEqual(harbour.months, { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 161, middle: 0.4127 }, fell: { months: 173, middle: 1.4902 }, better: 'fell' })
-  assert.deepEqual([five.money, five.months!.leftOut, five.months!.better], ['US dollars', 3, null])
-  assert.deepEqual(shares(DOLLAR)!.markets.map(({ name, months }) => [name, months!.better]), [['Qa 500', 'fell'], ['Qa Harbour 50', null], ['Qa Sen 225', 'rose']])
-  const better = (rose: number, fell: number) => shares(MARK, (answer) => { const [market] = answer.shares.markets; market.rose.middle = rose; market.fell.middle = fell })!.markets[0].months!.better
-  // Of two falls the smaller is the better, and two that the page writes the same have no better one.
-  assert.deepEqual([better(-0.4, -1.2), better(-1.2, -0.4), better(0.4127, 0.4127), better(0.4127, 0.4499), better(-0.04, 0.04), better(0.4499, 0.4501)], ['rose', 'fell', null, null, null, 'fell'])
+  assert.deepEqual(harbour.months, { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 161, middle: 0.4127 }, fell: { months: 173, middle: 1.4902 }, link: sent(MARK, 'exposure').shares.markets[0].link })
+  assert.deepEqual([five.money, five.months!.leftOut, five.months!.link!.value], ['US dollars', 3, -0.061])
+  assert.deepEqual(shares(DOLLAR)!.markets.map(({ name, months }) => [name, months!.link!.value]), [['Qa 500', -0.284], ['Qa Harbour 50', 0.022], ['Qa Sen 225', 0.262]])
 })
 
 test('a market of few months has no figures and says so, and what has no words here costs its own line alone', () => {
@@ -279,7 +276,7 @@ test('a currency without such figures says why, and one that was held says to wh
 test('shares that are not what the contract says are refused whole', () => {
   const breaks: [string, string, (answer: Json) => void][] = [
     ['both', MARK, (answer) => { answer.noShares = 'no_rate' }], ['no market', MARK, (answer) => { answer.shares.markets = [] }], ['months', MARK, (answer) => { answer.shares.markets[0].rose.months = 1.5 }], ['side', MARK, (answer) => { answer.shares.markets[0].fell = null }],
-    ['stands', MARK, (answer) => { delete answer.shares.markets[0].stands }], ['until', MARK, (answer) => { answer.shares.markets[0].until = '1998-01-01' }],
+    ['link', MARK, (answer) => { delete answer.shares.markets[0].link }], ['until', MARK, (answer) => { answer.shares.markets[0].until = '1998-01-01' }],
     ['held to', PEG, (answer) => { delete answer.heldTo }], ['held to another', PEG, (answer) => { answer.heldTo = 'JPY' }], ['held since', PEG, (answer) => { delete answer.heldSince }], ['instrument', MARK, (answer) => { answer.instrument.id = SEN }],
   ]
   for (const [name, id, change] of breaks) assert.throws(() => shares(id, change), AnswerError, name)

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { CUT_WEEK, FAILED_WEEK, FULL_WEEK, OLDER_WEEK } from './fixtures/calendar.mjs'
+import { CUT_WEEK, FAILED_WEEK, FULL_WEEK } from './fixtures/calendar.mjs'
 
 /**
  * The public calendar: week and month views for everyone. Runs anonymously against the
@@ -285,17 +285,6 @@ test('releases and meetings have their name, and say when once they are opened',
     await expect(calendar.getByRole('link', { name: 'Open company' })).toHaveCount(0)
     await fits(page, width)
   }
-  expect(errors).toEqual([])
-})
-
-test('a week whose answer says only the days shows the days, and nothing of the hour', async ({ page }) => {
-  const errors = watchConsole(page)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`/calendar?week=${OLDER_WEEK}`)
-  const calendar = page.getByRole('region', { name: 'Event calendar' })
-  await calendar.getByRole('button', { name: 'Economic release: Synthetic labour release', exact: true }).filter({ visible: true }).click()
-  await expect(calendar.getByText(/^Economic release · [A-Z][a-z]{2} \d{1,2}, 20\d\d$/)).toBeVisible()
-  await expect(calendar.getByText(/UTC|not known ·|New York/)).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

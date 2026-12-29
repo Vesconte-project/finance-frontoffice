@@ -6,6 +6,7 @@ import { Script } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { moment } from '../e2e/fixtures/when.mjs'
 
 /* Runs the company page's own tabs with the backend's answers in their place, and reads the figures they draw. */
 
@@ -71,7 +72,7 @@ function backend({ ticker, listing, market, accounts, price, dividend, rate, com
     'financial-statements': () => rows([
       { lineItemId: 'revenue', displayLabel: 'Revenue', source: 'reported', value: 7e9, currency: accounts, periodType: 'annual', fiscalYear: 2025, periodEnd: '2025-12-31' },
     ]),
-    events: () => rows([{ domain: 'corporateActions', eventId: 'dividend', symbol: ticker, eventType: 'cash_dividend', title: 'Dividend', classification: 'declared', occursAt: exDate, occursAtRole: 'ex_date', knownAt: `${exDate}T00:00:00Z` }]),
+    events: () => rows([{ domain: 'corporateActions', eventId: 'dividend', symbol: ticker, eventType: 'cash_dividend', title: 'Dividend', classification: 'declared', occursAt: exDate, occursAtRole: 'ex_date', knownAt: `${exDate}T00:00:00Z`, ...moment('ex_dividend', exDate, 'out') }]),
     'corporate-actions': () => rows([{ eventId: 'dividend', symbol: ticker, actionType: 'dividend', exDate, cashAmount: dividend[0], currency: dividend[1] }]),
     disclosures: () => rows([]),
     'market-metrics': (_, metric) => rows((multiples[metric] ?? []).map(([daysAgo, value, emptyReason]) => ({

@@ -24,8 +24,8 @@ type StockPickerProps = {
   phoneOpenChips?: number
   /** The field's name; defaults to "One stock" or "My list". */
   label?: string
-  /** With nothing chosen, these words replace the no-stocks panel's (the benchmark ticker). */
-  emptyCopy?: StateId
+  /** With nothing chosen, these words replace the no-stocks panel's (the benchmark ticker); null draws nothing there. */
+  emptyCopy?: StateId | null
 }
 
 /**
@@ -191,7 +191,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
       </ul>
       {value.length > 0 ? (
         <Chosen value={value} onChange={onChange} countId={countId} phoneOpen={phoneOpenChips} />
-      ) : (
+      ) : emptyCopy === null ? null : (
         <NoStocks onAdd={onAddRequest} copyId={emptyCopy ?? (max === 1 ? 'lab.composer.no-stock' : 'lab.composer.no-stocks')} />
       )}
     </div>

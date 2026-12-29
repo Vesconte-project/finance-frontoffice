@@ -97,7 +97,7 @@ export default function RankedBars({
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
-      <ol data-spreads={flows || even ? undefined : ''} className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%`, '--rows': rows.length } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
+      <ol data-spreads={flows || even ? undefined : ''} className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%`, '--rows': rows.length } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-under={rows.some((row) => row.under) ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
         {rows.map((row) => {
           const bar = row.rest ? null : row.value
           const body = (
@@ -125,6 +125,7 @@ export default function RankedBars({
                   ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} />
                   : signed ? formatSignedInstrumentValue(row.value, unit) : formatInstrumentValue(row.value, unit)}
               </span>
+              {row.under ? <span className={styles.under}>{row.under}</span> : null}
             </>
           )
           return (

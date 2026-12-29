@@ -469,7 +469,7 @@ test('the related bonds are countries by part of the world, each with its change
   assert.deepEqual([own, missing, from, to, connections.length], ['Qa North', null, '2021-10', '2026-10', body.peers.length])
   assert.deepEqual(line, body.own.line.values)
   const [first] = connections, [raw] = body.peers
-  assert.deepEqual(first, { key: raw.instrument.id, kind: 'country', name: raw.instrument.name, short: raw.instrument.name, href: `/countries/${raw.instrument.id.split(':')[1]}`, group: 'Other countries', tie: raw.tie, basis: '60 months', mini: raw.line.values, change: { value: raw.change.value, unit: 'points', decimals: 2, period: 'in 12 months', tone: 'neutral' } })
+  assert.deepEqual(first, { key: raw.instrument.id, kind: 'country', name: raw.instrument.name, short: raw.instrument.name, href: `/countries/${raw.instrument.id.split(':')[1]}`, group: 'Other countries', link: raw.link, basis: '60 months', mini: raw.line.values, change: { value: raw.change.value, unit: 'points', decimals: 2, period: 'in 12 months', tone: 'neutral' } })
   assert.equal(connections.find(({ key }) => key === 'country:iceland')!.group, 'Europe')
   const late = connections.find(({ key }) => key === 'country:qa-place-7')!
   assert.deepEqual([late.change, late.mini, late.basis], [undefined, undefined, '58 months'])
