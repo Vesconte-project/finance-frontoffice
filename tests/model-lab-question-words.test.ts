@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { example } from '../lib/model-lab/fixtures/question-source'
 import { drawn, inHundred, scaleEnd, sentenceText, timesInHundred, written } from '../lib/model-lab/question/numbers'
+import { finalBlocks, finalLine } from '../lib/model-lab/question/final-words'
 import * as read from '../lib/model-lab/question/read'
 import * as words from '../lib/model-lab/question/words'
 import type { Stop, TechnicalKey } from '../lib/model-lab/question/types'
@@ -92,4 +93,18 @@ test('FV-153: the page gives no opinion. A doubt is a number, never a bare warni
       for (const x of numbers) assert.ok(x.says.length > 20 && ('missing' in x.value || /\d/.test(x.value.number)), `${n} ${x.id}`)
     }
   }
+})
+
+test('the final test: three results with their luck, and nothing where it has not run', () => {
+  const number = answer('answer.number')
+  const after = read.readFinalTest(example('final-test.after'), 'after')
+  const blocks = finalBlocks(after, number.type, 'month')
+  assert.deepEqual(blocks.map((b) => `${b.number} ${b.unit}`), ['0.76 points off, on average', '0.39 points off, on average', '0.24 points further off'])
+  assert.equal(blocks[0].says, '“No change”: 0.51. Luck alone does as well 84 times in 100, 1 look counted. 21 months, worth about 3 separate cases.')
+  assert.equal(blocks[2].says, 'Against “no change”: 0.01 further off before, 0.25 further off on these months. Luck alone gives a fall like this 9 times in 100.')
+  assert.equal(finalLine(after, number.type), '0.76 points off, “no change” 0.51')
+  const link = finalBlocks(read.readFinalTest(example('final-test.link.after'), 'link'), 'link', 'month')
+  assert.equal(link[0].number, '+0.07')
+  assert.equal(link[2].says, 'The link was +0.02 before and is +0.07 on these months.')
+  assert.deepEqual(finalBlocks(read.readFinalTest(example('final-test.before'), 'before'), 'number', 'month'), [])
 })

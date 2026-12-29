@@ -161,7 +161,7 @@ test.describe('the Lab frame', () => {
     const response = await request.get('/models/new?idea=momentum&edit=1', { maxRedirects: 0 })
     expect(response.status()).toBe(308)
     const location = new URL(response.headers()['location'] ?? '', 'http://x')
-    expect(location.pathname).toBe('/lab/new/money')
+    expect(location.pathname).toBe('/lab/new')
     expect(location.search).toBe('?idea=momentum&edit=1')
   })
 
