@@ -4,7 +4,7 @@ import { instrumentHref } from './href'
 import { EARLY, type IndicatorCountries, type IndicatorCountry, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
 import type { StudyMeasure } from './study'
 import type { InstrumentChange, InstrumentDate, SeriesRange } from './view'
-import { whenOf } from '../when'
+import { readWhen } from '../when'
 
 /**
  * The one file that knows how the backend speaks of an indicator. It sends codes and figures; the words
@@ -80,8 +80,8 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
 
 const figure: Read<ReleaseFigure> = (value, where) => { const raw = object(value, where); return { value: number(raw.value, `${where}.value`), early: flag(raw.early, `${where}.early`) } }
 const nextOf: Read<NextRelease> = (value, where) => {
-  const raw = object(value, where), date = day(raw.date, `${where}.date`)
-  return { when: whenOf(raw, 'release', date, date) ?? refuse(`${where}.when`), period: month(raw.period, `${where}.period`), again: flag(raw.again, `${where}.again`) }
+  const raw = object(value, where)
+  return { when: readWhen(raw.when) ?? refuse(`${where}.when`), period: month(raw.period, `${where}.period`), again: flag(raw.again, `${where}.again`) }
 }
 
 /** What it published since its releases are followed, and what comes next. Null when nothing of it is held. */

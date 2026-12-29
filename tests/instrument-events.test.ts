@@ -7,7 +7,6 @@ import { inHand, instrumentEvents } from '../lib/instruments/events-source'
 import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports -- the stub is an ES module of its own
-const { older } = require('../../e2e/fixtures/when.mjs') as { older: <T>(answer: T) => T } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* The events of an instrument on real answers: how they are read, and in which words. */
 
@@ -60,14 +59,6 @@ test('a day that passed without a figure is no longer to come, and says so in th
   assert.deepEqual([late.coming, late.figure, line(late)], [false, { missing: 'Not out yet' }, 'Expected Jan 8, 2027 · we have no figure yet'])
   assert.equal(pastOf(events)[0], late)
   assert.equal(line(on(read('country:qa-north').rows, '2026-12-18')), 'Expected Dec 18, 2026 · we have no figure yet')
-})
-
-test('an answer from before the block has its days and hours, and no word of an hour that it lacks', () => {
-  const north = readInstrumentEvents(older(sent('country:qa-north')), 'country:qa-north'), egypt = readInstrumentEvents(older(sent('country:egypt')), 'country:egypt')
-  assert.deepEqual([north.rows.length, comingOf(north).length], [read('country:qa-north').rows.length, comingOf(read('country:qa-north')).length])
-  assert.deepEqual([line(on(north.rows, '2026-10-14')), line(comingOf(north)[0]), line(on(north.rows, '2026-12-18'))], ['Oct 14, 2026 · 08:30, New York time', 'Jan 8, 2027 · 08:30, New York time', 'Dec 18, 2026 · 08:30, New York time'])
-  assert.equal(line(on(egypt.rows, '2026-12-22')), 'Dec 22, 2026')
-  assert.match(line(pastOf(egypt).find(({ kind }) => kind === 'rate_change')!), /^[A-Z][a-z]{2} \d+, \d{4} · first day in force$/)
 })
 
 test('a rate change says the level before and after and since when it is in force, never that it was decided', () => {
@@ -169,7 +160,8 @@ test('an answer that breaks the contract is refused whole', () => {
     (body) => { body.events.find((one: Json) => one.release?.published).release.missing = 'not_out' },
     (body) => { body.events.find((one: Json) => one.time).when.timezone = '-05:00' },
     (body) => { body.events.find((one: Json) => one.time).when = {} },
-    (body) => { const one = body.events.find((row: Json) => row.time); delete one.when; one.timezone = 'Nowhere/Land' },
+    // A day alone is no answer to when it happens.
+    (body) => { delete body.events.find((one: Json) => one.time).when },
     (body) => { delete body.of[0].leavesOut },
   ]
   for (const change of breaks) assert.throws(() => read('country:qa-north', change), AnswerError, String(change))

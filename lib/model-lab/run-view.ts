@@ -368,7 +368,7 @@ export function plainSentences(figures: RunFigures, measure: Measure): readonly 
   const { run, official, value } = figures
   if (run === null) return []
   return [
-    ...(measure.key === 'hitRate' && value !== null ? [`Of every 100 days with a stock held, ${Math.round(value * 100)} gained.`] : []),
+    ...(measure.key === 'hitRate' && value !== null ? [`Counting each stock’s held days, ${Math.round(value * 100)} in 100 gained.`] : []),
     `After costs, the run ${moved(run)}.`,
     official === null ? 'It was not compared with a fund.' : official.totalReturn === null ? '' : `${official.name} ${moved(official.totalReturn)} over the same days.`,
   ].filter(Boolean)

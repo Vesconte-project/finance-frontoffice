@@ -248,18 +248,6 @@ test('a release and a meeting have their name, and say when only once opened', a
   assert.deepEqual(boardDays('2026-12-07', [first, first, full, bank])[3].releases.map((item) => item.name), ['Riksbank', 'US GDP', 'US GDP, full figures'])
 })
 
-test('an answer without the block has the day, and says nothing of the hour', async () => {
-  const [release, results, paid] = board(await eventsOf([
-    { domain: 'economicReleases', eventId: 'GDP:2026-10', eventType: 'economic_release', title: 'US GDP', occursAt: '2026-12-10T13:30:00Z' },
-    { domain: 'earningsEvents', eventId: 'r', symbol: 'ACME', eventType: 'earnings', title: 'Earnings 2026Q4 estimated', occursAt: '2026-12-10' },
-    { domain: 'corporateActions', eventId: 'd', symbol: 'ACME', eventType: 'cash_dividend', title: 'cash_dividend ex-date', occursAt: '2026-12-07' },
-  ]))
-  assert.deepEqual([release, results].map((item) => [item.date, item.what, item.line, item.technical, item.left]), [
-    ['2026-12-10', 'Economic release', 'Dec 10, 2026', null, null], ['2026-12-10', 'Results', 'Dec 10, 2026', null, null],
-  ])
-  assert.deepEqual([paid.what, paid.line], ['Ex-dividend date', 'Dec 7, 2026 · ex-dividend date: whoever buys from this day on does not get it'])
-})
-
 test('an event is on the day of its place, and a block that cannot be read takes no event away', async () => {
   const [tokyo, broken, ...rest] = await eventsOf([
     { ...RELEASE, title: 'Japan GDP', occursAt: '2026-12-08T23:50:00Z', when: { ...WHEN, day: '2026-12-09', hour: '08:50', timezone: 'Asia/Tokyo', at: '2026-12-08T23:50:00Z' } },

@@ -68,7 +68,7 @@ test('without the view every figure is the stored one: none is mixed', () => {
 
 test('the first line is plain, and the official result stands beside another one', () => {
   const f = runFigures(served(body()), RISE, STORED)
-  assert.deepEqual(plainSentences(f, RISE), ['Of every 100 days with a stock held, 63 gained.', 'After costs, the run gained 1.3%.', 'EXS1.DE gained 1.5% over the same days.'])
+  assert.deepEqual(plainSentences(f, RISE), ['Counting each stock’s held days, 63 in 100 gained.', 'After costs, the run gained 1.3%.', 'EXS1.DE gained 1.5% over the same days.'])
   assert.deepEqual(moneySentences(f.view!), ['In euros.', 'Idle money earns the central bank rate.'])
   assert.equal(officialLine(f.view!, BEAT), 'Official result: −0.6 pts, each price in its own currency, without interest.')
   const own = parseRunView(body({ currency: null, currency_from: null, idle_money: { choice: 'own_rate', percent_a_year: 1.5, rate: null, unavailable: { reason: 'currency_choice_needed' } } }))

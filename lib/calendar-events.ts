@@ -3,7 +3,7 @@ import 'server-only'
 import { fetchBackendJson } from './backend'
 import { calendarHorizon, eventCategory, eventKind, shiftDay, weekStart, type CalendarCategory, type CalendarEvent } from './calendar-model'
 import { marketLimitNotice, type MarketLimitNotice } from './market-limit'
-import { KIND_NAME, whenOf } from './when'
+import { onDay, readWhen } from './when'
 
 type PublicRow = {
   domain: string
@@ -14,8 +14,8 @@ type PublicRow = {
   occursAt: string | null
   occursAtRole: string
   source: string | null
-  kindName?: string
-  when?: unknown
+  kindName: string
+  when: unknown
   again?: boolean
   marketCapUsd?: number | null
   sector?: string | null
@@ -54,7 +54,7 @@ type Range = { start: string; end: string }
 
 const number = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
 
-async function readRange({ start, end }: Range, category: CalendarCategory, today: string): Promise<CalendarResult> {
+async function readRange({ start, end }: Range, category: CalendarCategory): Promise<CalendarResult> {
   const params = new URLSearchParams({ startDate: start, endDate: end, category })
   try {
     const payload = await fetchBackendJson<PublicCalendarPayload>(`/v1/calendar?${params}`, {
@@ -71,10 +71,8 @@ async function readRange({ start, end }: Range, category: CalendarCategory, toda
         // Splits stay on the company's own Events tab; unknown domains are left out.
         const kind = eventKind(row.domain, row.eventType, row.title), category = kind && eventCategory(kind)
         if (!kind || !category || category === 'company') return []
-        const day = row.occursAt.slice(0, 10)
         // The event is not lost with a block that cannot be read: its day is known all the same.
-        const when = whenOf(row, kind, day, today) ?? whenOf({}, kind, day, today)
-        if (!when) return []
+        const when = readWhen(row.when) ?? onDay(row.occursAt.slice(0, 10))
         return [{
           id: `${row.domain}:${row.eventId ?? `${row.symbol ?? 'market'}:${row.title}:${row.occursAt}`}`,
           date: when.day,
@@ -83,7 +81,7 @@ async function readRange({ start, end }: Range, category: CalendarCategory, toda
           symbol: row.symbol,
           source: row.source,
           kind,
-          kindName: row.kindName ?? KIND_NAME[kind],
+          kindName: row.kindName,
           when,
           again: row.again === true,
           marketCapUsd: number(row.marketCapUsd),
@@ -117,11 +115,11 @@ function parts({ start, end }: Range): Range[] {
   return weeks
 }
 
-async function readWhole(range: Range, category: CalendarCategory, today: string): Promise<CalendarResult> {
-  const read = await readRange(range, category, today)
+async function readWhole(range: Range, category: CalendarCategory): Promise<CalendarResult> {
+  const read = await readRange(range, category)
   const pieces = read.truncated ? parts(range) : []
   if (!pieces.length) return read
-  const results = await Promise.all(pieces.map((piece) => readWhole(piece, category, today)))
+  const results = await Promise.all(pieces.map((piece) => readWhole(piece, category)))
   // A part that failed leaves the first read, still marked as cut.
   if (results.some((result) => !result.available)) return read
   return {
@@ -140,5 +138,5 @@ async function readWhole(range: Range, category: CalendarCategory, today: string
  */
 export async function getWholeCalendarRange({ start, end }: Range, category: CalendarCategory, today = new Date().toISOString().slice(0, 10)): Promise<CalendarResult> {
   const { first, last } = calendarHorizon(today)
-  return readWhole({ start: start < first ? first : start, end: end > last ? last : end }, category, today)
+  return readWhole({ start: start < first ? first : start, end: end > last ? last : end }, category)
 }

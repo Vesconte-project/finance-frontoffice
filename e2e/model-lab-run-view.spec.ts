@@ -39,7 +39,7 @@ test('the currency, idle money and one more comparison, by keyboard, with the of
   const written: string[] = []
   page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/model-lab/')) written.push(r.url()) })
   await open(page, RISE)
-  await expect(page.locator('[data-plain-result]')).toContainText('Of every 100 days with a stock held')
+  await expect(page.locator('[data-plain-result]')).toContainText('Counting each stock’s held days, ')
   await expect(page.locator('[data-view-money]')).toHaveText('In US dollars. Idle money earns no interest.')
   await expect(official(page)).toHaveCount(0)
   // The run, then its official comparison, then the others, and cash last.

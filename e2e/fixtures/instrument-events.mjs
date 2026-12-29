@@ -5,7 +5,6 @@ import { moment } from './when.mjs'
 
 /**
  * Invented events, as the backend sends them (`/v1/instruments/<id>/events`): the shape of a kept answer, and no figure here is a real one.
- * `older` (when.mjs) gives the same answers as they were before each event had its moment in one block.
  *
  * - `country:qa-north`, `yields:qa-land`   two reports with dates, past and due, and the changes of a bank's rate
  * - `country:qa-south`    in a union of money since 2010: the changes of the union's bank from that day, and the union's unemployment
