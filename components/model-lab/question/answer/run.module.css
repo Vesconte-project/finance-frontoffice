@@ -3,6 +3,7 @@
 .bar { height: 6px; margin-top: 18px; overflow: hidden; border-radius: 3px; background: var(--line-soft); }
 .bar span { display: block; height: 100%; background: var(--accent); }
 .stages { margin-top: 18px; border-top: 1px solid var(--line-soft); }
+.stages:first-child { margin-top: 0; border-top: 0; }
 .stages li { display: grid; grid-template-columns: 14px 104px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line-soft); font-size: 0.8125rem; line-height: 1.125rem; }
 .mark { width: 10px; height: 10px; border: 1.5px solid var(--line-strong); border-radius: 50%; }
 .stages [data-stage='done'] .mark { border-color: var(--text); background: var(--text); }

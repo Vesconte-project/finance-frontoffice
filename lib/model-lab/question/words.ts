@@ -371,7 +371,7 @@ export const removedText = (moment: string): string => `They were removed on ${r
 export const withdrawnTitle = (name: string): string => `${name}: its source ended our right`
 export const withdrawnText = (source: string, day: string, values: number): string => `${source}, ${rowDay(day, 'day')}. This result stays. ${count(values)} values can no longer be shown or read again.`
 export const stopSource = (source: NonNullable<Stop['source']>): string =>
-  `${source.name}${source.values === null ? '' : `: ${count(source.values)} values`}${source.since ? ` since ${rowDay(source.since, 'day')}` : ''}. ${source.covers === 'showing_only' ? 'It lets us show them only.' : 'It does not let us use or show them.'}`
+  `${source.name}${source.values === null ? '' : `: ${count(source.values)} values`}${source.since ? ` since ${rowDay(source.since, 'day')}` : ''}.`
 export const sizeText = (bytes: number): string => (bytes < 1000 ? `${count(bytes)} bytes` : bytes < 1_000_000 ? `${count(bytes / 1000)} KB` : `${drawn(bytes / 1_000_000, 'index')} MB`)
 
 /* ---------- behind this answer ---------- */
@@ -384,7 +384,7 @@ export const PART_WORDS: Readonly<Record<PartId, string>> = {
 export const PART_TEXT = {
   count: `${PARTS.length} parts`, fewer: 'Fewer parts', moreHint: 'compared with, every case, all technical numbers', back: 'Back', nothing: 'Nothing to say',
   hardestFirst: 'The first is the hardest to beat: luck does as well as this answer against it most often.', luckIn100: 'Luck, in 100', range: 'The range', miss: 'How far off', closer: 'Closer by', usual: 'The usual', difference: 'Difference', link: 'Link', value: 'Value', period: 'Period', cases: 'Cases', sameWay: 'Same way', came: 'Came',
-  luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', 
+  luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', allTries: 'This question and its tries', 
   casesFailed: 'The cases did not load', casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', notUsed: 'Things not used', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
   simple: 'Simple answer', choices: 'The choices', settings: 'Settings', whole: 'The whole question, as text', made: 'Made', name: 'Its mark', definition: 'Definition', engine: 'Calculation', trust: 'Count of the luck', data: 'Data',
 } as const

@@ -7,7 +7,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
 import { labHref } from '@/lib/model-lab/ia'
 import {
-  apartQuestion, dataTo, fiveCounting, fiveNumbers, LAB, newerData, removedText, RESULT, STOP_TITLES, STOP_WORDS, stopSource, timesUnder, unavailableWord, underText, withdrawnText, withdrawnTitle,
+  apartQuestion, dataTo, fiveCounting, fiveNumbers, LAB, newerData, PART_WORDS, removedText, RESULT, STOP_TITLES, STOP_WORDS, stopSource, timesUnder, unavailableWord, underText, withdrawnText, withdrawnTitle,
 } from '@/lib/model-lab/question/words'
 import type { Answer, Coins, Drawing } from '@/lib/model-lab/question/types'
 import ChanceBars from '../drawings/ChanceBars'
@@ -54,7 +54,7 @@ function Trust({ answer }: { answer: Answer }) {
             <b className={styles.strong}>{RESULT.secondWay} {apartQuestion(answer.period?.row_is ?? 'month')}</b>{' '}
             {shown && 'says' in shown ? <Said pieces={shown.says} /> : null}
             {second.luck ? <> {RESULT.luckAsWell} <b className={styles.strong}>{timesUnder(second.luck.counted_in_100)}</b>.</> : null}{' '}
-            <span className={styles.quiet}>{RESULT.secondFive}</span>
+            <span className={styles.open}>{RESULT.secondFive}</span>
           </summary>
           <div><FiveNumbers five={fiveNumbers(second, answer)} heading="h3" /></div>
         </details>
@@ -85,7 +85,7 @@ function Stopped({ answer, stop }: { answer: Answer; stop: NonNullable<Answer['s
         description={stop.text ? <><b className={styles.strong}>{stop.text}</b>: {why.charAt(0).toLowerCase() + why.slice(1)}</> : why}
         note={<>{stop.source ? <>{stopSource(stop.source)} </> : null}{RESULT.notATry}</>}
         actions={<StopOffers offers={stop.offers} from={{ test_id: answer.test_id, version: answer.version?.number ?? 1 }} text={stop.text ?? answer.title} questionId={answer.question_id} />} />
-      {answer.question ? <section className={`${styles.panel} p-5 md:p-6`}><QuestionAsked answer={answer} /></section> : null}
+      {answer.question ? <details className={`${styles.panel} ${styles.asked}`}><summary>{PART_WORDS.question}<ChevronRight aria-hidden="true" size={14} /></summary><div><QuestionAsked answer={answer} /></div></details> : null}
     </div>
   )
 }
@@ -95,6 +95,7 @@ function OneAnswer({ answer, drawing, apart, drawingFailed, coins }: QuestionRes
   const chances = answer.shown && 'bins' in answer.shown ? answer.shown.bins_title : null
   const bars = chances ? <><ChanceBars answer={answer} />{besides.map((x, i) => <p key={i} className={`${styles.fine} ${styles.beside}`}><Said pieces={x.says} /></p>)}</> : null
   // A relation has one estimated line across the page; a forecast has a small card under its five numbers.
+  const drawn = drawing !== null && answer.drawing !== null
   const across = answer.type === 'link' || answer.type === 'after'
   return (
     <>
@@ -105,12 +106,12 @@ function OneAnswer({ answer, drawing, apart, drawingFailed, coins }: QuestionRes
         </div>
       ))}
       <div className={styles.cols}>
-        <MainCard answer={answer} alone={false} />
+        <MainCard answer={answer} alone={!drawn} />
         <div className={styles.side}>
           <Trust answer={answer} />
           {across ? null : <Estimated answer={answer} />}
         </div>
-        <section aria-label={RESULT.drawing} className={`${styles.panel} ${styles.draw}`} data-drawing=""><DrawingPlace answer={answer} drawing={drawing} apart={apart} failed={drawingFailed} /></section>
+        <section aria-label={RESULT.drawing} className={drawn ? `${styles.panel} ${styles.draw}` : styles.notDrawn} data-drawing=""><DrawingPlace answer={answer} drawing={drawing} apart={apart} failed={drawingFailed} /></section>
         {chances ? (
           <div className={styles.low}>
             <div className={styles.wideOnly}>{bars}</div>
@@ -138,7 +139,7 @@ export default function QuestionResult(props: QuestionResultProps) {
   return (
     <div className={styles.page} data-question-result={answer.state}>
       <header className={styles.head}>
-        <LabPath steps={[{ label: LAB.runs, href: labHref.questions() }, { label: name }]} />
+        <LabPath steps={[{ label: LAB.runs, href: labHref.runs() }, { label: name }]} />
         <ResultActions key={`${answer.kept_at}:${answer.shared_at}`} of={{ test_id: answer.test_id, question_id: answer.question_id, title: answer.title, can: answer.can, kept_at: answer.kept_at, shared_at: answer.shared_at }} version={version?.number ?? null} canCompare={answer.state === 'finished'} />
         <div className={styles.words}>
           <h1 className={styles.title}>{answer.title}</h1>

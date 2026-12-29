@@ -91,7 +91,7 @@ export default function ResultActions({ of, version, canCompare }: Props) {
     if (busy) return
     setBusy(true)
     setProblem(null)
-    const refused = await remove('run', of.test_id, labHref.questions())
+    const refused = await remove('run', of.test_id, labHref.runs())
     if (!refused) return
     setBusy(false)
     setProblem(refused.text)
@@ -111,7 +111,7 @@ export default function ResultActions({ of, version, canCompare }: Props) {
       {canCompare ? <Link href={labHref.compareAnswers({ testId: of.test_id, version })} className={styles.quiet}>{RESULT.compare}</Link> : null}
       {can('keep') ? <button type="button" className={styles.quiet} aria-pressed={kept} aria-disabled={busy || undefined} onClick={() => void keep()}>{kept ? RESULT.kept : RESULT.keep}</button> : null}
       {items.length ? <div ref={moreRef}><Menu label={RESULT.more} items={items} align="end" className={styles.quiet}>{RESULT.more}</Menu></div> : null}
-      {can('test_again') ? <Link href={labHref.ask({ from: of.test_id, version: at })} className={buttonClass()}>{LAB.testAgain}</Link> : null}
+      {can('test_again') ? <Link href={labHref.ask({ from: of.test_id, version: at })} className={`${buttonClass()} ${styles.push}`}>{LAB.testAgain}</Link> : null}
       <p role="status" className={said.failed ? styles.said : 'sr-only'}>{said.text}</p>
 
       <Dialog open={open === 'files'} onClose={() => setOpen(null)} labelledBy={`${id}-files`} initialFocusRef={firstRef} returnFocusRef={returnTo}>

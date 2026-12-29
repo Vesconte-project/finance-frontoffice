@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { labHref } from '@/lib/model-lab/ia'
 import { count, drawn, inHundred, sentenceText } from '@/lib/model-lab/question/numbers'
 import { capital, COUNTING, gainText, ownMiss, PART_TEXT, rangeText, rowsText, simpleWord, spanText, stretchesText, timesUnder, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer, Unit } from '@/lib/model-lab/question/types'
@@ -86,7 +88,7 @@ export function LuckCounted({ answer, triesTable }: { answer: Answer; triesTable
           <p>{PART_TEXT.luckSays} {luck.directions === 2 ? PART_TEXT.bothWays : PART_TEXT.oneWay}</p>
         </>
       ) : trust?.state === 'counting' ? <MissingValue reason={COUNTING} variant="label" /> : <None answer={answer} field="trust" />}
-      {tries ? <><h4>{PART_TEXT.yourTries}</h4>{triesTable}</> : <p><MissingValue subject={PART_TEXT.yourTries} reason={unavailableWord(answer, 'tries')} variant="label" /></p>}
+      {tries ? <><h4>{PART_TEXT.yourTries}</h4>{triesTable}<p><Link className={styles.quiet} href={labHref.question(answer.question_id)}>{PART_TEXT.allTries}</Link></p></> : <p><MissingValue subject={PART_TEXT.yourTries} reason={unavailableWord(answer, 'tries')} variant="label" /></p>}
     </div>
   )
 }

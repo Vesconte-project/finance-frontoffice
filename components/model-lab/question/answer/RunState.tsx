@@ -113,7 +113,7 @@ export default function RunState({ run: initial }: RunStateProps) {
   return (
     <div className={`${styles.page} ${own.page}`} data-run-state={inPart ? 'in-part' : state}>
       <header className={styles.head}>
-        <LabPath steps={[{ label: LAB.runs, href: labHref.questions() }, { label: isFinal ? RUN_TEXT.finalTest : title }]} />
+        <LabPath steps={[{ label: LAB.runs, href: labHref.runs() }, { label: isFinal ? RUN_TEXT.finalTest : title }]} />
         <div className="col-span-full">
           <h1 className={styles.title}>{run.statement}</h1>
         </div>

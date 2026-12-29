@@ -37,7 +37,7 @@ function goTo(element: HTMLElement | null) {
   if (!element) return
   element.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
   const { top, bottom } = element.getBoundingClientRect()
-  if (top < 0 || bottom > window.innerHeight * 0.6) window.scrollTo({ top: Math.max(0, window.scrollY + top - 24), behavior: 'instant' })
+  if (top < 96 || bottom > window.innerHeight * 0.6) window.scrollTo({ top: Math.max(0, window.scrollY + top - 96), behavior: 'instant' })
 }
 
 /** "Behind this answer": the nine parts, one open at a time under its row. */
