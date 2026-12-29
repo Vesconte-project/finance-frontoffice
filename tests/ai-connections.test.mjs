@@ -177,7 +177,7 @@ test('the local route passes on a closed refusal and changes a connection for th
   const NextResponse = class extends Response { static json(body, init) { return Response.json(body, init) } }
   const route = (session) => load('app/api/platform/[...parts]/route.ts', {
     '@clerk/nextjs/server': { auth: async () => session }, 'next/server': { NextResponse }, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': { modelLabMode: () => 'backend' },
-    '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) }, '@/lib/assistant/tools-client': tools,
+    '@/lib/own-page': load('lib/own-page.ts'), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) }, '@/lib/assistant/tools-client': tools,
   }, { BACKEND_BASE_URL: base })
   const call = (handler, method, path, body) => {
     const url = `http://localhost/api/platform/${path}`

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createSign, generateKeyPairSync, randomUUID, randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -34,6 +34,7 @@ function load(file, imports, env, fetch, globals = {}) {
 const built = createRequire(import.meta.url)
 const { standingRemoval } = built('../.test-build/lib/account/removals.js')
 const { readRemovals } = built('../.test-build/lib/removals.js')
+const ownPage = load('lib/own-page.ts', {}, {})
 /** The Lab reads the backend, so its made-up worlds answer nothing here. */
 const labMode = { modelLabMode: () => 'backend' }
 
@@ -136,7 +137,7 @@ function setup(options = {}) {
   const research = load('lib/ai-research.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
   const next = { NextResponse: class extends Response { static json(body, init) { return Response.json(body, init) } } }
   const auth = { getViewerUserId: async () => options.anonymous ? null : 'user_synthetic001' }
-  const imports = { 'next/server': next, '@/lib/auth': auth, '@/lib/personal-server': personal }
+  const imports = { 'next/server': next, '@/lib/auth': auth, '@/lib/personal-server': personal, '@/lib/own-page': ownPage }
   const watch = load('app/api/watchlist/route.ts', { ...imports, '@/lib/watchlist': watchlist }, env, fetch)
   const ingest = load('lib/analytics-ingest.ts', {}, env, fetch)
   const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/account/closing': closing, '@/lib/analytics-ingest': ingest,
@@ -1085,7 +1086,7 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {},
       async () => Response.json(body, { status, headers }))
     const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
-      '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
     { BACKEND_BASE_URL: 'https://backend.example.invalid' })
     const request = { method: 'POST', headers: new Headers(), nextUrl: new URL('https://example.invalid/'), body: null }
@@ -1125,7 +1126,7 @@ test('on made-up data the Lab’s world answers for what it holds, and only the 
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {},
       async url => { sent.push(new URL(url).pathname); return Response.json({ from: 'backend' }) })
     const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
-      '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@/lib/model-lab/mode': { modelLabMode: () => mode },
       '@/lib/model-lab/server': { answerFixtureRemoval: async (path, read) => { asked.push([Array.from(path), { ...read }]); return made() } },
       '@clerk/nextjs/server': { auth: async () => ({ userId, getToken: async () => (userId ? 'synthetic' : null) }) } },
@@ -1163,6 +1164,33 @@ test('the relay changes nothing for a page of another origin', async () => {
     await send('POST', site)
     assert.notEqual((await send('POST', site)).status, 403, site)
   }
+})
+
+test('the watchlist and the Lab change nothing for a page of another origin', async () => {
+  const context = { params: Promise.resolve({ parts: ['viewer'] }) }, url = 'https://example.invalid/'
+  const asked = (method, site) => Object.assign(new Request(url, { method, headers: site ? { 'sec-fetch-site': site } : {}, body: JSON.stringify({ ticker: 'SYNTH' }) }), { nextUrl: new URL(url) })
+  const open = { features: authorized }
+  for (const site of ['same-site', 'cross-site', 'none']) {
+    const c = setup(open)
+    for (const method of ['POST', 'DELETE']) assert.equal((await c.watch[method](asked(method, site))).status, 403, site)
+    assert.equal(c.calls.length, 0)
+    assert.deepEqual([(await c.lab.POST(asked('POST', site), context)).status, c.opened], [403, []], site)
+  }
+  for (const site of ['same-origin', undefined]) {
+    const c = setup(open)
+    for (const method of ['POST', 'DELETE']) assert.equal((await c.watch[method](asked(method, site))).status, 200, site)
+    assert.equal((await c.lab.POST(asked('POST', site), context)).status, 200, site)
+  }
+})
+
+test('every route that changes something asks whether one of our own pages sent the request', () => {
+  // Stripe signs what it sends. Usage events change nothing of an account.
+  const others = ['app/api/webhooks/stripe/route.ts', 'app/api/analytics/event/route.ts']
+  const files = readdirSync('app', { recursive: true }).map(name => `app/${name}`).filter(name => /\/route\.tsx?$/.test(name))
+  const changing = files.filter(name => /\b(POST|PUT|PATCH|DELETE)\b/.test(ts.transpileModule(readFileSync(name, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, removeComments: true } }).outputText.match(/export [^;=(]*/g)?.join(' ') ?? ''))
+  for (const name of others) assert.ok(changing.includes(name), name)
+  assert.ok(changing.length > others.length)
+  assert.deepEqual(changing.filter(name => !others.includes(name) && !/if \(fromElsewhere\(request\)\)/.test(readFileSync(name, 'utf8'))), [])
 })
 
 const standing = state => ({ removals: [{ id: '00000000-0000-4000-8000-000000000002', kind: 'account', asked_at: '2026-12-24T08:00:00Z', erase_after: '2027-01-23T08:00:00Z', state }] })

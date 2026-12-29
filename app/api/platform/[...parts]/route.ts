@@ -5,6 +5,7 @@ import { modelLabMode } from '@/lib/model-lab/mode'
 import { AS_OF, createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '@/lib/platform-client'
 import { backendOriginHeaders } from '@/lib/backend-origin'
 import { parseToolRefusal } from '@/lib/assistant/tools-client'
+import { fromElsewhere } from '@/lib/own-page'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -33,12 +34,6 @@ function passedOn(error: PlatformError, resource: string): object | null {
   const reason = (detail as { reason?: unknown } | null)?.reason
   return REMOVAL_REASONS[status]?.includes(reason) ? { detail: { reason } } : null
 }
-
-/**
- * A page on another host of our domain can send a request with the reader's cookies. Only the site's
- * own pages may change something; a browser too old to say where a request comes from is let through.
- */
-const fromElsewhere = ({ method, headers }: NextRequest) => method !== 'GET' && !['same-origin', null].includes(headers.get('sec-fetch-site'))
 
 async function proxy(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
   const began = request.method === 'GET' ? Date.now() : null

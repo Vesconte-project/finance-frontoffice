@@ -4,6 +4,7 @@ import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
 import type { PlatformSession } from '@/lib/platform-server'
+import { fromElsewhere } from '@/lib/own-page'
 import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
@@ -75,6 +76,7 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       if (access.state === 'closed') return new NextResponse(null, { status: 404, headers: HEADERS })
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
+    if (fromElsewhere(request)) return NextResponse.json({ error: 'Request refused.' }, { status: 403, headers: HEADERS })
     const { parts } = await context.params
     const response = await answer(request, parts, await readBody(request), access.session)
     // While prepared tests are closed to the reader, this address does not exist. A body that cannot be read has one answer at every address.
