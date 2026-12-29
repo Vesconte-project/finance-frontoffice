@@ -43,7 +43,10 @@ test('two answers stand side by side with what differs, and no difference is mad
   await openQuestion(page, `/lab/compare?answers=${TEST.link},${TEST.secondTry}`)
   await expect(page.getByRole('heading', { name: 'What differs' })).toBeVisible()
   await expect(page.locator('dl')).toContainText('taken from the month before')
-  await expect(page.locator('main')).toContainText('There is no unit in common, so no difference.')
+  // Each side is named by what makes it different, never twice the same.
+  await expect(page.getByRole('heading', { name: 'Coffee’s month: the same month' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Coffee’s month: the month before' })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('no difference')
   await openQuestion(page, `/lab/compare?answers=${TEST.link}`)
   await expect(page.getByRole('heading', { name: 'Pick the second' })).toBeVisible()
 })
