@@ -80,7 +80,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const question = await readQuestionRun(id, one(query.version))
   if (question?.state === 'ended') redirect(question.href)
   if (question?.state === 'run') return <RunState run={question.run} />
-  if (question?.state === 'answer') return <QuestionResult answer={question.answer} drawing={question.drawing} drawingFailed={question.drawingFailed} coins={coinsOf(viewer)} />
+  if (question?.state === 'answer') return <QuestionResult answer={question.answer} drawing={question.drawing} apart={question.apart} drawingFailed={question.drawingFailed} coins={coinsOf(viewer)} />
   if (question?.state === 'failed') return <Problem error={question.error} back={back} />
   const results = await readResults(id)
 

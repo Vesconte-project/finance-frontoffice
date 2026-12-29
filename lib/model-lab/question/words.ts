@@ -384,7 +384,7 @@ export const PART_WORDS: Readonly<Record<PartId, string>> = {
 export const PART_TEXT = {
   count: `${PARTS.length} parts`, fewer: 'Fewer parts', moreHint: 'compared with, every case, all technical numbers', back: 'Back', nothing: 'Nothing to say',
   hardestFirst: 'The first is the hardest to beat: luck does as well as this answer against it most often.', luckIn100: 'Luck, in 100', range: 'The range', miss: 'How far off', closer: 'Closer by', usual: 'The usual', difference: 'Difference', link: 'Link', value: 'Value', period: 'Period', cases: 'Cases', sameWay: 'Same way', came: 'Came',
-  luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', triesLuck: 'Luck, in 100: by itself, and with every try counted.',
+  luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', 
   casesFailed: 'The cases did not load', casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', notUsed: 'Things not used', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
   simple: 'Simple answer', choices: 'The choices', settings: 'Settings', whole: 'The whole question, as text', made: 'Made', name: 'Its mark', definition: 'Definition', engine: 'Calculation', trust: 'Count of the luck', data: 'Data',
 } as const
@@ -413,9 +413,6 @@ export function partHint(id: PartId, answer: Answer): string {
     case 'final-test': {
       if (!final) return unavailableWord(answer, 'final_test')
       if (final.state === 'not_run' && final.length) return `${final.length} kept apart, not opened`
-      const seen = final.state === 'finished' ? final.only_apart : null
-      if (seen?.miss != null && seen.against != null && seen.hardest) return `${missText(seen.miss, seen.unit)}, ${rival(seen.hardest, type)} ${drawn(seen.against, seen.unit)}`
-      if (seen?.value != null) return `${gainText(seen.value, seen.unit)} in the ${final.length ?? 'months'} kept apart`
       return FINAL_TEST_WORDS[final.state]
     }
     case 'periods':
@@ -459,3 +456,27 @@ export const STAGE_STATE = { done: 'Done', now: 'Now', later: 'Not started', fai
 export const runsBefore = (n: number): string => (n === 1 ? 'run before yours' : 'runs before yours')
 export const versionsText = (versions: Readonly<{ ran: number; stopped: number; not_run: number }>): string =>
   [`${count(versions.ran)} ${plural(versions.ran, 'try', 'tries')} ran.`, versions.stopped ? `${count(versions.stopped)} stopped.` : '', versions.not_run ? `${count(versions.not_run)} did not run.` : ''].filter(Boolean).join(' ')
+
+/* ---------- tries, side by side ---------- */
+
+/** The head of the column with what a try gave. */
+export const missWord = (unit: Unit | null): string => (unit === 'link' ? 'Link' : unit === 'percent' ? 'Difference, in %' : unit === 'points of chance' ? 'Miss, in points of chance' : unit === 'points' ? 'Miss, in points' : 'Result')
+export const countedHead = (tries: number): string => `Luck, ${tries === 2 ? 'both' : `all ${count(tries)}`} counted`
+export const triesNote = (unit: Unit | null, tries: number): string => {
+  const what = unit === 'link' ? 'how often two things with no link end at least this far from zero' : 'how often luck alone does at least as well'
+  return `Luck, in 100: ${what}, in one try${tries > 1 ? `, and in the best of ${small(tries)}` : ''}.${tries > 1 ? ' Each earlier try is counted again too.' : ''}`
+}
+/** What stands beside the number furthest from zero in one run with several tries. */
+export const furthestText = (says: string, unit: Unit): string => (unit === 'link' ? `is the link furthest from zero, ${says}.` : `is the result furthest from zero, ${says}.`)
+export const furthestLuck = (tries: number, in100: number, unit: Unit): string =>
+  unit === 'link' ? `Among ${count(tries)} tries with no link at all, the furthest is this far or farther ${inHundred(in100)} ${timesInHundred(in100)}.` : `Among ${count(tries)} tries that know nothing, the furthest is this far or farther ${inHundred(in100)} ${timesInHundred(in100)}.`
+/** How many of a long list luck gives by itself. */
+export const underOneText = (list: NonNullable<Answer['list']>): string | null => {
+  const { under_one: u, ran } = list
+  if (!u) return null
+  return `Luck alone gives 1 time in 100 or less to ${count(u.seen)} of the ${count(ran)}, each by itself. In a list like this with nothing true in it, luck gives ${count(u.by_luck_low)} to ${count(u.by_luck_high)}, 90 times in 100.`
+}
+export const furthestByLuckText = (list: NonNullable<Answer['list']>): string | null => {
+  const f = list.furthest_by_luck
+  return f ? `With nothing true in it, the furthest lands ${drawn(f.usual, f.unit)} from zero most often, and ${drawn(f.one_in_twenty, f.unit)} or farther 1 time in 20.` : null
+}

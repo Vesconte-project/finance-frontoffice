@@ -3,6 +3,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import HashTarget from '@/components/model-lab/results/HashTarget'
+import { finalLine } from '@/lib/model-lab/question/final-words'
 import { moreParts, PARTS, PART_TEXT, PART_WORDS, partHint, LAB, type PartId } from '@/lib/model-lab/question/words'
 import type { PartsProps } from '@/lib/model-lab/question/types'
 import EveryCase from './EveryCase'
@@ -81,7 +82,7 @@ export default function Parts({ answer, finalTest, triesTable }: PartsProps) {
             <h3 key={id} id={`part-${id}`} className={`${first} ${folded}`} style={place}>
               <button type="button" className={styles.part} aria-expanded={isOpen} aria-controls={isOpen ? `body-${id}` : undefined} onClick={() => { setCameFrom(null); openPart(isOpen ? null : id) }}>
                 <span className={styles.name}>{PART_WORDS[id]}</span>
-                <span className={styles.hint} data-hint="">{partHint(id, answer)}</span>
+                <span className={styles.hint} data-hint="">{(id === 'final-test' && answer.final_test && finalLine(answer.final_test, answer.type)) || partHint(id, answer)}</span>
                 <ChevronRight aria-hidden="true" size={14} />
               </button>
             </h3>,

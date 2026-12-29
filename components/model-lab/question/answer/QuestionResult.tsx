@@ -29,7 +29,7 @@ import Said from './Said'
 import styles from './answer.module.css'
 
 /** A result, whatever its state. `drawing` is null when there is none to draw; `drawingFailed` when it did not load. */
-export type QuestionResultProps = Readonly<{ answer: Answer; drawing: Drawing | null; drawingFailed: boolean; coins: Coins }>
+export type QuestionResultProps = Readonly<{ answer: Answer; drawing: Drawing | null; /** The months that the final test opened. */ apart: Drawing | null; drawingFailed: boolean; coins: Coins }>
 
 const again = (answer: Answer) => (
   <Link href={labHref.ask({ from: answer.test_id, version: answer.version?.number ?? 1 })} className={buttonClass({ size: 'sm', variant: 'secondary' })}>{LAB.testAgain}</Link>
@@ -64,8 +64,8 @@ function Trust({ answer }: { answer: Answer }) {
 }
 
 /** The place of the drawing: the drawing, or why it is not there. */
-function DrawingPlace({ answer, drawing, failed }: { answer: Answer; drawing: Drawing | null; failed: boolean }) {
-  if (drawing && answer.drawing) return <QuestionDrawing drawing={drawing} about={answer.drawing} rowIs={answer.period?.row_is ?? 'day'} />
+function DrawingPlace({ answer, drawing, apart, failed }: { answer: Answer; drawing: Drawing | null; apart: Drawing | null; failed: boolean }) {
+  if (drawing && answer.drawing) return <QuestionDrawing drawing={drawing} about={answer.drawing} rowIs={answer.period?.row_is ?? 'day'} apart={apart} />
   if (failed) {
     return (
       <PromptPanel surface="inline" status="error" statusLabel={RESULT.failedLabel} title={RESULT.drawingFailed} headingLevel="h2" description={RESULT.restStays}
@@ -90,7 +90,7 @@ function Stopped({ answer, stop }: { answer: Answer; stop: NonNullable<Answer['s
   )
 }
 
-function OneAnswer({ answer, drawing, drawingFailed, coins }: QuestionResultProps) {
+function OneAnswer({ answer, drawing, apart, drawingFailed, coins }: QuestionResultProps) {
   const besides = answer.extras.filter((x) => x.extra === 'without_rows_already_so' && x.says.length)
   const chances = answer.shown && 'bins' in answer.shown ? answer.shown.bins_title : null
   const bars = chances ? <><ChanceBars answer={answer} />{besides.map((x, i) => <p key={i} className={`${styles.fine} ${styles.beside}`}><Said pieces={x.says} /></p>)}</> : null
@@ -110,7 +110,7 @@ function OneAnswer({ answer, drawing, drawingFailed, coins }: QuestionResultProp
           <Trust answer={answer} />
           {across ? null : <Estimated answer={answer} />}
         </div>
-        <section aria-label={RESULT.drawing} className={`${styles.panel} ${styles.draw}`} data-drawing=""><DrawingPlace answer={answer} drawing={drawing} failed={drawingFailed} /></section>
+        <section aria-label={RESULT.drawing} className={`${styles.panel} ${styles.draw}`} data-drawing=""><DrawingPlace answer={answer} drawing={drawing} apart={apart} failed={drawingFailed} /></section>
         {chances ? (
           <div className={styles.low}>
             <div className={styles.wideOnly}>{bars}</div>

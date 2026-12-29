@@ -1,0 +1,18 @@
+.figure { margin: 20px 0 0; min-width: 0; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; font-size: 13px; color: var(--text-body); }
+.key span { display: inline-flex; align-items: center; gap: 7px; }
+.what { margin-left: auto; color: var(--text-small); }
+.saidDot, .cameDot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.cameDot { background: var(--text); }
+.scroll { margin-top: 10px; overflow-x: auto; }
+.svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.grid { stroke: var(--line-soft); }
+.zero { stroke: var(--line-strong); }
+.axis { font: 12px var(--font-mono, monospace); fill: var(--text-small); }
+.join { stroke: var(--line-strong); stroke-width: 1.5; }
+.came { fill: var(--text); }
+.said { fill: var(--accent); }
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 18px 28px; }
+.number { font-size: 24px; line-height: 1.25; font-weight: 500; color: var(--text); }
+.number small { font-size: 16px; font-weight: 400; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
