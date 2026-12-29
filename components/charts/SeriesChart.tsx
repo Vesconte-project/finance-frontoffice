@@ -17,6 +17,21 @@ import { RECOUNTED, RECOUNTED_ALONE } from '@/lib/instruments/recounted'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
 
+/** A line that takes its look by name and not by its place: `faded` for the measure where it does not count yet, `solid` for dots in ink. `joins` draws it from the last point of another. */
+export type NamedLine = InstrumentSeries & { look?: (typeof LINES)[number] | 'faded' | 'solid'; joins?: string }
+/** What stands at the end of the plot, with its words at the right: a point with the two ends of what it may miss by, or, with no date, a level across. */
+export type SeriesEnd = { key: string; value: number; word?: string; look: 'measure' | 'ink' | 'reference'; date?: InstrumentDate; miss?: { low: number; high: number; words: readonly [low: string, high: string] } }
+
+/** Words one under the other keep a line between them, each as near to its place as that lets it. */
+function apartBy<T extends { y: number }>(words: readonly T[], least: number): T[] {
+  const placed = [...words].sort((a, b) => a.y - b.y)
+  for (let pass = 0; pass < placed.length; pass += 1) placed.forEach((word, index) => {
+    const before = placed[index - 1], short = before ? least - (word.y - before.y) : 0
+    if (short > 0) { placed[index - 1] = { ...before, y: before.y - short / 2 }; placed[index] = { ...word, y: word.y + short / 2 } }
+  })
+  return placed
+}
+
 const QUARTER = /Q\d$/, HALF_QUARTER = 45.7 * 86_400_000
 
 /**
@@ -75,9 +90,14 @@ export default function SeriesChart({
   domain,
   fill,
   height = 'clamp(15rem, 12rem + 12vw, 20rem)',
+  scaled,
+  ends = [],
+  legend = true,
+  ownDates = false,
+  write,
 }: {
   /** One to four. The first is the subject. */
-  series: readonly InstrumentSeries[]
+  series: readonly NamedLine[]
   unit: InstrumentUnit
   ariaLabel: string
   /** The large figure: `level` for what the title names today, `return` for a price, `none` when the block writes it above. */
@@ -117,7 +137,17 @@ export default function SeriesChart({
   fill?: 'floor' | 'zero' | 'none'
   /** Least height of the plot; it grows with its panel. */
   height?: string
+  /** The gridlines as the caller sets and writes them, on the left. The scale runs from the first to the last. */
+  scaled?: readonly { at: number; word: string }[]
+  ends?: readonly SeriesEnd[]
+  /** False for a caller that names the lines itself. */
+  legend?: boolean
+  /** Each line is read only on its own dates, and never by its last value before. */
+  ownDates?: boolean
+  /** How a value is written when it is read, in place of `unit`. */
+  write?: (value: number) => string
 }) {
+  const lookOf = (line: number) => series[line].look ?? LINES[line]
   const [ownRange, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
   const rangeKey = givenRange ?? ownRange
   const range = ranges.find((item) => item.key === rangeKey) ?? ranges.at(-1)
@@ -208,10 +238,10 @@ export default function SeriesChart({
       const gap = gapAt(gapsOf(shownGaps, item.key), stop.time)
       const steps = item.draw === 'steps', point = gap ? null : readAt(lines[line], stop.time, steps, gapsOf(shownGaps, item.key), recounts[line])
       const recounted = !gap && !point && recountedAt(lines[line], recounts[line], stop.time) !== null
-      if (!gap && !point && !recounted) return []
+      if ((!gap && !point && !recounted) || (ownDates && point?.date !== stop.date)) return []
       return [{
         key: item.key, label: item.label, line, point,
-        value: point ? (point.to === undefined ? formatInstrumentValue(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap ? gap.reason : RECOUNTED_ALONE,
+        value: point && write ? write(point.value) : point ? (point.to === undefined ? formatInstrumentValue(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap ? gap.reason : RECOUNTED_ALONE,
         recounted: point !== null && recounts[line].some(({ time }) => time === stop.time),
         // A figure in force is of that very day, until the last one it is known on.
         otherDate: !point || point.date === stop.date || (steps && stop.time <= (lines[line].at(-1)?.time ?? 0)) ? null : formatInstrumentDate(point.date),
@@ -247,6 +277,7 @@ export default function SeriesChart({
   const scale = (() => {
     const values = lines.flatMap((points) => points.map((point) => point.value))
     if (values.length === 0) return null
+    if (scaled?.length) return { floor: scaled[0].at, ceiling: scaled[scaled.length - 1].at, log: false, ticks: scaled.map((tick) => tick.at), labels: scaled.map((tick) => tick.word), crossesZero: false }
     if (reference) values.push(reference.value)
     if (band) values.push(band.low, band.high)
     if (domain) values.push(...domain)
@@ -290,13 +321,13 @@ export default function SeriesChart({
         </div>
       ) : null}
 
-      {unnamed.length > 0 || reference || band || area || shownSpans.length > 0 || expectedFrom ? (
+      {legend && (unnamed.length > 0 || reference || band || area || shownSpans.length > 0 || expectedFrom) ? (
         <ul className={styles.legend} aria-label="Lines">
           {area ? <li><i className={styles.swatch} data-line="area" data-own={'points' in area ? 'true' : undefined} aria-hidden="true" />{area.label}</li> : null}
           {area?.crossed ? <li><i className={styles.swatch} data-line="crossed" aria-hidden="true" />{area.crossed}</li> : null}
           {shownSpans.filter((span, index) => shownSpans.findIndex((other) => other.label === span.label) === index).map((span) => <li key={span.label}><i className={styles.swatch} data-line="span" data-look={span.look} aria-hidden="true" />{span.label}</li>)}
           {unnamed.map((index) => (
-            <li key={series[index].key}><i className={styles.swatch} data-line={LINES[index]} data-draw={series[index].draw} aria-hidden="true" />{series[index].label}</li>
+            <li key={series[index].key}><i className={styles.swatch} data-line={lookOf(index)} data-draw={series[index].draw} aria-hidden="true" />{series[index].label}</li>
           ))}
           {reference ? <li><i className={styles.swatch} data-line="reference" aria-hidden="true" />{reference.label}</li> : null}
           {band ? <li><i className={styles.bandSwatch} aria-hidden="true" />{band.label}</li> : null}
@@ -327,19 +358,24 @@ export default function SeriesChart({
             if (!scale) return null
             const { floor, ceiling, log, ticks, labels, crossesZero } = scale
             const right = letters * (compact ? 7.9 : 7.3) + 12
-            const box = { left: 4, top: 10, width: Math.max(1, width - 4 - right), height: Math.max(1, tall - 34) }
+            const words = ends.flatMap((end) => [end.word, ...(end.miss?.words ?? [])].map((word) => word?.length ?? 0))
+            const beside = Math.max(0, ...words) ? Math.max(...words) * (compact ? 7.9 : 7.3) + 16 : 10
+            const box = scaled
+              ? { left: right - 2, top: 10, width: Math.max(1, width - right + 2 - beside), height: Math.max(1, tall - 34) }
+              : { left: 4, top: 10, width: Math.max(1, width - 4 - right), height: Math.max(1, tall - 34) }
             const xOf = (time: number) => box.left + (to > from ? (time - from) / (to - from) : 0.5) * box.width
             const yOf = (value: number) => box.top + (1 - (log ? Math.log(value / floor) / Math.log(ceiling / floor) : (value - floor) / (ceiling - floor))) * box.height
             const baseline = shading === 'zero' || crossesZero ? yOf(0) : box.top + box.height
             const cut = expectedFrom ? timeOf(expectedFrom.date) : Infinity
-            const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key), recounts[line], series[line].draw === 'steps').map((run) => {
+            const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key), recounts[line], series[line].draw === 'steps').map((run, runIndex) => {
+              const lead = series[line].joins === undefined ? undefined : lines[series.findIndex((item) => item.key === series[line].joins)]?.at(-1)
               const stepped = series[line].draw === 'steps'
               const kept = thin(run, (time) => Math.round(xOf(time)))
               const place = (some: typeof kept) => pathOf(some.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })), stepped)
               const drawing = place(kept)
               const known = kept.filter((point) => point.time <= cut)
               return {
-                line: place(known),
+                line: place(lead && runIndex === 0 ? [lead, ...known] : known),
                 expected: known.length < kept.length ? place(kept.slice(Math.max(0, known.length - 1))) : null,
                 area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z`,
               }
@@ -396,13 +432,34 @@ export default function SeriesChart({
             }
             const readMark = stopIndex === null ? null : markAt(stopIndex, ((to - from) / box.width) * 9)
             const key = `${range?.key}:${stops.length}`
+            // The words of an end stand beside the plot; the ends of a miss keep their line over and under its value.
+            const endWords = apartBy(ends.flatMap(({ key: id, value, word, miss, date }) => {
+              const y = yOf(value), room = miss ? Math.max(14, y - yOf(miss.high)) : 0
+              return [...(word ? [{ id, y, word, main: date !== undefined }] : []), ...(miss ? [{ id: `${id}-low`, y: y + room, word: miss.words[0], main: false }, { id: `${id}-high`, y: y - room, word: miss.words[1], main: false }] : [])]
+            }), 14)
+            const endMarks = ends.length ? (
+              <g data-series-ends="">
+                {ends.map((end) => {
+                  const y = yOf(end.value)
+                  if (end.date === undefined) return <line key={end.key} x1={box.left} x2={box.left + box.width} y1={y} y2={y} className={end.look === 'reference' ? styles.reference : styles.across} data-line={end.look} />
+                  const x = xOf(timeOf(end.date))
+                  return (
+                    <g key={end.key}>
+                      {end.miss ? <path d={`M${x - 4} ${yOf(end.miss.high)}h8M${x} ${yOf(end.miss.high)}V${yOf(end.miss.low)}M${x - 4} ${yOf(end.miss.low)}h8`} className={styles.miss} data-line={end.look} /> : null}
+                      <circle cx={x} cy={y} r={end.look === 'measure' ? 6 : 4.5} className={styles.dot} data-line={end.look} />
+                    </g>
+                  )
+                })}
+                {endWords.map(({ id, y, word, main }) => <text key={id} x={box.left + box.width + 12} y={y + 4} className={temporal.axisValue} data-end-word={main ? 'main' : ''}>{word}</text>)}
+              </g>
+            ) : null
             return (
               <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
                 <svg width={width} height={tall} className={styles.svg} aria-hidden="true">
                   {ticks.map((tick, index) => (
                     <g key={tick}>
                       <line x1={box.left} x2={box.left + box.width} y1={yOf(tick)} y2={yOf(tick)} className={tick === 0 ? styles.zero : temporal.gridLine} />
-                      <text x={width - 2} y={yOf(tick) + 4} textAnchor="end" className={temporal.axisValue}>{labels[index]}</text>
+                      <text x={scaled ? box.left - 8 : width - 2} y={yOf(tick) + 4} textAnchor="end" className={temporal.axisValue}>{labels[index]}</text>
                     </g>
                   ))}
                   {band ? <rect x={box.left} y={yOf(band.high)} width={box.width} height={Math.max(1, yOf(band.low) - yOf(band.high))} className={styles.band} /> : null}
@@ -432,16 +489,17 @@ export default function SeriesChart({
                   <RecountMarks at={recounts.flat().map(({ time }) => xOf(time))} top={box.top} bottom={box.top + box.height} />
                   {reference ? <line x1={box.left} x2={box.left + box.width} y1={yOf(reference.value)} y2={yOf(reference.value)} className={styles.reference} /> : null}
                   {/* The subject is drawn last, over the others. */}
-                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => series[line].draw === 'dots' ? lines[line].map((point) => LINES[line] === 'dashed' ? (
+                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => series[line].draw === 'dots' ? lines[line].map((point) => lookOf(line) === 'dashed' ? (
                     <rect key={`${key}-${line}-${point.date}`} x={xOf(point.time) - 3.5} y={yOf(point.value) - 3.5} width={7} height={7} transform={`rotate(45 ${xOf(point.time)} ${yOf(point.value)})`} className={styles.spot} data-line="dashed" />
                   ) : (
-                    <circle key={`${key}-${line}-${point.date}`} cx={xOf(point.time)} cy={yOf(point.value)} r={compact ? 3 : 4} className={styles.spot} data-line={LINES[line]} />
+                    <circle key={`${key}-${line}-${point.date}`} cx={xOf(point.time)} cy={yOf(point.value)} r={compact ? 3 : 4} className={styles.spot} data-line={lookOf(line)} />
                   )) : runs.map((run, index) => (
                     <g key={`${key}-${line}-${index}`}>
-                      <path d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
-                      {run.expected ? <path d={run.expected} className={styles.expected} data-line={LINES[line]} /> : null}
+                      <path d={run.line} className={styles.line} data-line={lookOf(line)} pathLength={line === 0 ? 1 : undefined} />
+                      {run.expected ? <path d={run.expected} className={styles.expected} data-line={lookOf(line)} /> : null}
                     </g>
                   )))}
+                  {endMarks}
                   {names.map((name) => (
                     <g key={name.mark.key}>
                       <line x1={name.x} x2={name.x} y1={name.y - 9} y2={name.y0 - 7} className={styles.markStem} />
@@ -459,7 +517,7 @@ export default function SeriesChart({
                   ))}
                   {at ? <line x1={at.x} x2={at.x} y1={box.top} y2={box.top + box.height} className={styles.crosshair} /> : null}
                   {at ? marked.map((row) => (
-                    <circle key={row.key} cx={at.x} cy={row.y} r="4.5" className={styles.dot} data-line={LINES[row.line]} />
+                    <circle key={row.key} cx={at.x} cy={row.y} r="4.5" className={styles.dot} data-line={lookOf(row.line)} />
                   )) : null}
                   <rect
                     x={box.left}
@@ -478,7 +536,7 @@ export default function SeriesChart({
                     {sharedGap(stopIndex!) ? <p className={styles.readingGap}>{sharedGap(stopIndex!)!.reason}</p> : null}
                     {rows.map((row) => (
                       <p key={row.key} className={styles.readingRow}>
-                        {series.length > 1 ? <span><i className={styles.swatch} data-line={LINES[row.line]} data-draw={series[row.line].draw} />{row.label}</span> : null}
+                        {series.length > 1 ? <span><i className={styles.swatch} data-line={lookOf(row.line)} data-draw={series[row.line].draw} />{row.label}</span> : null}
                         <strong>{row.value}</strong>
                         {row.otherDate ? <small>{row.otherDate}</small> : null}
                         {row.recounted ? <small>{RECOUNTED_ALONE}</small> : null}

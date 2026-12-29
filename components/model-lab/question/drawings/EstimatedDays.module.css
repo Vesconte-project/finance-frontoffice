@@ -1,0 +1,242 @@
+.days {
+  min-width: 0;
+  color: var(--text);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.opener {
+  display: none;
+}
+
+.body {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.text {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Light with an edge: the light alone would not stand apart from the panel. */
+.key i,
+.bar i {
+  box-sizing: border-box;
+  height: 10px;
+  border: 1px solid var(--network-node);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--network-node) 30%, var(--surface));
+}
+
+.key i {
+  width: 14px;
+}
+
+.key i[data-known],
+.bar i[data-known] {
+  background: var(--network-node);
+}
+
+.table,
+.table thead,
+.table tbody {
+  display: grid;
+}
+
+.table {
+  font-size: 0.8125rem;
+  line-height: 18px;
+}
+
+.table tr {
+  display: grid;
+  grid-template-columns: 146px minmax(0, 1fr) 236px 118px;
+  align-items: center;
+  gap: 22px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.table[data-choice] tr {
+  grid-template-columns: 146px minmax(0, 1fr) 236px 118px 156px;
+}
+
+.table:not([data-choice]) .choice {
+  display: none;
+}
+
+.table th,
+.table td {
+  padding: 0;
+  text-align: left;
+}
+
+.table th {
+  font-weight: 500;
+}
+
+.table thead tr {
+  padding: 0 0 2px;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.table thead .years {
+  position: relative;
+  height: 18px;
+  font-family: var(--font-mono), monospace;
+}
+
+.table thead .years span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.table thead .years span[data-edge],
+.table thead .years span:last-child {
+  transform: none;
+}
+
+.which {
+  color: var(--text-body);
+}
+
+.which > span {
+  display: block;
+}
+
+.table b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.table tr[data-out] .bar {
+  opacity: 0.45;
+}
+
+.bar {
+  position: relative;
+  display: block;
+  height: 10px;
+  background: linear-gradient(var(--line-soft), var(--line-soft)) 0 50% / 100% 1.5px no-repeat;
+}
+
+.bar i {
+  position: absolute;
+  top: 0;
+}
+
+.narrow {
+  display: none;
+}
+
+@media (max-width: 1099.98px) {
+  .table tr,
+  .table[data-choice] tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+  }
+
+  .table thead th {
+    display: none;
+  }
+
+  .table thead .years {
+    grid-column: 1 / -1;
+  }
+
+  .table tbody .years,
+  .which,
+  .left {
+    grid-column: 1 / -1;
+  }
+
+  .table tbody .choice {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .narrow {
+    display: inline;
+    color: var(--text-body);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .days[data-folds] .title,
+  .days[data-folds] .body:not([data-open]) {
+    display: none;
+  }
+
+  .opener {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14px;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    color: var(--text-body);
+    font-size: 0.8125rem;
+    line-height: 19px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .opener b {
+    display: block;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .opener:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .opener[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+}
+
+@media (forced-colors: active) {
+  .bar i,
+  .key i {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .bar i[data-known],
+  .key i[data-known] {
+    background: CanvasText;
+  }
+}

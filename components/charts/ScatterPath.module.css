@@ -143,6 +143,47 @@
   stroke: var(--own);
 }
 
+/* Two ways to go: the same in the measure's colour, opposite in grey. */
+.root[data-ways] .yName {
+  padding-left: 2.25rem;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.root[data-ways] .xName {
+  padding-right: 10px;
+  color: var(--text);
+  font-weight: 500;
+  text-align: right;
+}
+
+.root[data-ways] .dot[data-way] {
+  fill: var(--network-node);
+  stroke: var(--surface);
+  stroke-width: 0.8;
+}
+
+.root[data-ways] .dot[data-way='same'] {
+  fill: var(--own);
+}
+
+.root[data-ways] .dot[data-lit='true'] {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.4;
+}
+
+.through {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
 .mark:focus-visible .dot {
   stroke: var(--accent);
   stroke-width: 3;
@@ -216,6 +257,8 @@
   }
 
   .trail,
+  .through,
+  .ring,
   .middle {
     stroke: CanvasText;
   }
