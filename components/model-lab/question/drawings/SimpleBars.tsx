@@ -16,7 +16,7 @@ export default function SimpleBars({ answer }: SimpleBarsProps) {
   return (
     <section className={styles.bars} data-simple-bars="">
       <header><h2>{DRAWING_WORDS.against}</h2><p>{missOf(against.unit, against.rows, period?.row_is ?? 'day')}</p></header>
-      <BarRows label={DRAWING_WORDS.against} rows={[row('own', ownWord(type), against.own, true), ...against.list.map((one) => row(one.name, capital(simpleWord(one.name, type)), one.miss))]} />
+      <BarRows label={DRAWING_WORDS.against} rows={[row('own', ownWord(type), against.own, true), ...against.list.map((one) => row(one.line ?? one.name, capital(simpleWord(one.name, type, one.called)), one.miss))]} />
     </section>
   )
 }

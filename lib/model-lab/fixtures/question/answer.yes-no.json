@@ -37,7 +37,8 @@
   "years": 26,
   "things": 1,
   "times": 3,
-  "waiting": 24
+  "waiting": 24,
+  "row_length": null
  },
  "now": {
   "said": "2022-11-30T12:30:00Z",
@@ -79,7 +80,12 @@
     "value": 0.1,
     "unit": "points"
    }
-  ]
+  ],
+  "usual_of": {
+   "cases": 102,
+   "first": "2014-06-30",
+   "last": "2022-11-30"
+  }
  },
  "shown": {
   "miss": 36.14,
@@ -219,7 +225,9 @@
     "gain": 4.848,
     "luck_in_100": 17.59,
     "low": -4.7,
-    "high": 18.08
+    "high": 18.08,
+    "line": null,
+    "called": null
    },
    {
     "name": "always_no",
@@ -227,7 +235,9 @@
     "gain": 8.153,
     "luck_in_100": 12.66,
     "low": -5.194,
-    "high": 31.52
+    "high": 31.52,
+    "line": null,
+    "called": null
    },
    {
     "name": "again",
@@ -235,9 +245,12 @@
     "gain": 23.61,
     "luck_in_100": 3.641,
     "low": -1.971,
-    "high": 59.74
+    "high": 59.74,
+    "line": null,
+    "called": null
    }
-  ]
+  ],
+  "hardest_line": null
  },
  "trust": {
   "state": "counted",
@@ -441,7 +454,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 311,
     "kept": true,
@@ -762,7 +776,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 311,
     "kept": true,
@@ -988,7 +1003,8 @@
     "wait": {
      "working_days": 37,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 311,
     "kept": true,
@@ -1325,7 +1341,24 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 0,
-  "things_not_used": {"count": 0, "written": 0, "because": {}}
+  "things_not_used": {
+   "count": 0,
+   "written": 0,
+   "because": {}
+  },
+  "cases_with_marks": {
+   "estimated": 393
+  },
+  "left_out_by_choice": 0,
+  "cases_written": [
+   393,
+   393
+  ],
+  "left_out_of_split_by_choice": 0,
+  "cut_short_by_choice": 0,
+  "split_not_known_yet": 0,
+  "monies": null,
+  "names": {}
  },
  "technical": {
   "learner": "logit",

@@ -35,7 +35,8 @@
   "row_is": "month",
   "separate": 54,
   "years": 28,
-  "things": 1
+  "things": 1,
+  "row_length": null
  },
  "now": null,
  "shown": {
@@ -57,7 +58,9 @@
     "gain": -0.02526,
     "luck_in_100": 90.62,
     "low": -0.0632,
-    "high": 0.01269
+    "high": 0.01269,
+    "line": null,
+    "called": null
    },
    {
     "name": "halfway",
@@ -65,7 +68,9 @@
     "gain": -0.02435,
     "luck_in_100": 90.3,
     "low": -0.06145,
-    "high": 0.01275
+    "high": 0.01275,
+    "line": null,
+    "called": null
    },
    {
     "name": "usual",
@@ -73,7 +78,9 @@
     "gain": -0.02016,
     "luck_in_100": 84.74,
     "low": -0.05912,
-    "high": 0.01881
+    "high": 0.01881,
+    "line": null,
+    "called": null
    },
    {
     "name": "again",
@@ -81,9 +88,12 @@
     "gain": 0.1397,
     "luck_in_100": 0.04998,
     "low": 0.07322,
-    "high": 0.2062
+    "high": 0.2062,
+    "line": null,
+    "called": null
    }
-  ]
+  ],
+  "hardest_line": null
  },
  "trust": {
   "state": "counted",
@@ -210,7 +220,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 0,
     "kept": true,
@@ -531,7 +542,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 332,
     "kept": true,
@@ -757,7 +769,8 @@
     "wait": {
      "working_days": 23,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 332,
     "kept": true,
@@ -1088,7 +1101,8 @@
     "wait": {
      "working_days": 37,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 332,
     "kept": true,
@@ -1434,7 +1448,16 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 0,
-  "things_not_used": {"count": 0, "written": 0, "because": {}}
+  "things_not_used": {
+   "count": 0,
+   "written": 0,
+   "because": {}
+  },
+  "left_out_of_split_by_choice": 0,
+  "cut_short_by_choice": 0,
+  "split_not_known_yet": 0,
+  "monies": null,
+  "names": {}
  },
  "technical": {
   "learner": "ridge",

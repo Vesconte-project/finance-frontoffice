@@ -120,7 +120,7 @@ test('the final test: three results with their luck, and nothing where it has no
 test('the final test before its luck is counted: the results stand, and the luck says that it is coming', () => {
   const counted = example('final-test.after') as unknown as Record<string, Record<string, unknown>>
   const waits = (part: Record<string, unknown>) => ({ ...part, separate: null, against: null, hardest: null, statement: null })
-  const after = read.readFinalTest({ ...counted, only_apart: waits(counted.only_apart), all: waits(counted.all), change: null }, 'after')
+  const after = read.readFinalTest({ ...counted, only_apart: waits(counted.only_apart), all: waits(counted.all), change: null, counting: true }, 'after')
   const blocks = finalBlocks(after, 'number', 'month')
   assert.deepEqual(blocks.map((b) => `${b.number} ${b.unit}`), ['0.76 points off, on average', '0.39 points off, on average'])
   assert.equal(blocks[0].says, 'Its luck is not counted yet. 21 months.')
@@ -128,7 +128,7 @@ test('the final test before its luck is counted: the results stand, and the luck
   assert.equal(luckComing(after), true)
   assert.equal(luckComing(read.readFinalTest(example('final-test.after'), 'after')), false)
   const linkCounted = example('final-test.link.after') as unknown as Record<string, Record<string, unknown>>
-  const link = read.readFinalTest({ ...linkCounted, only_apart: { ...linkCounted.only_apart, separate: null, luck_in_100: null, low: null, high: null }, change: null }, 'link')
+  const link = read.readFinalTest({ ...linkCounted, only_apart: { ...linkCounted.only_apart, separate: null, luck_in_100: null, low: null, high: null }, change: null, counting: true }, 'link')
   assert.match(finalBlocks(link, 'link', 'month')[0].says, /Its luck is not counted yet\. \d+ months\.$/)
 })
 
@@ -191,4 +191,39 @@ test('how many tries the luck counts is written only when the server says it', (
   assert.deepEqual([2, 7, null].map(words.countedHead), ['Luck, both counted', 'Luck, all 7 counted', 'Luck, every try counted'])
   assert.match(words.triesNote('link', null), /and with every try counted\. Each earlier try/)
   assert.doesNotMatch(words.triesNote('link', 1), /counted/)
+})
+
+test('a line that the person compares a forecast with has its own name, everywhere the hardest answer is said', () => {
+  const number = example('answer.number') as unknown as { against: { list: object[] } }
+  const mine = { ...number.against.list[0], name: 'compared_line', line: 'jobless', called: 'The jobless rate' }
+  const a = read.readAnswer({ ...number, against: { ...number.against, hardest: 'compared_line', hardest_line: 'jobless', list: [{ ...mine, line: 'other', called: 'Another line' }, mine, ...number.against.list] } }, 'answer')
+  assert.equal(words.hardestWords(a.against!, a.type), 'The jobless rate')
+  assert.match(words.fiveTitle(a.trust!.statements[0], a), /against The jobless rate$/)
+  // Which one is the hardest is counted with the tries: until then none is named.
+  const counting = read.readAnswer({ ...number, against: { ...number.against, hardest: null, hardest_line: null } }, 'answer')
+  assert.equal(words.hardestWords(counting.against!, 'number'), 'the simple answers')
+})
+
+test('a price of several tries says its sum, and a run that may not end in time says so', () => {
+  const ask = read.readAsk(example('ask.forecast.may-not-end'), 'ask')
+  assert.equal(words.priceSum(ask.price!), '2 tries x 2 coins + 1 try x 10 coins')
+  assert.equal(words.overText(ask.time!.over!), 'It may not end in time: about 21 minutes are expected, and the limit is 10 minutes. Expected to end in time: Ridge regression, Logistic regression.')
+  assert.equal(words.overText({ expected_seconds: 1200, limit_seconds: 60, in_time: ['new_model'] }), 'It may not end in time: about 20 minutes are expected, and the limit is 1 minute.')
+  assert.equal(words.priceSum(read.readAsk(example('ask.forecast'), 'ask').price!), null)
+})
+
+test('a row that has no name of its own is a case, with its length', () => {
+  assert.equal(words.rowsText(12, 'other'), '12 cases')
+  assert.equal(words.rowLength({ row_length: '5 sessions' }), 'One case every 5 trading days')
+  assert.equal(words.rowLength({ row_length: null }), null)
+})
+
+test('what a forecast says now: of several things, of a change alone, and hidden until the final test', () => {
+  const many = read.readAnswer(example('answer.number.many-things'), 'answer')
+  assert.ok(many.now && 'things' in many.now && many.now.things.length === 3 && many.now.things[2].value === null)
+  const number = example('answer.number') as unknown as { now: object }
+  const alone = read.readAnswer({ ...number, now: { ...number.now, value: null, level: null, low: null, high: null, until: null } }, 'answer')
+  assert.ok(alone.now && 'usual' in alone.now && alone.now.change !== null && alone.now.until === null)
+  const hidden = read.readAnswer({ ...number, now: null, unavailable: { now: 'hidden_until_the_final_test' } }, 'answer')
+  assert.equal(words.unavailableWord(hidden, 'now'), 'Hidden until the final test')
 })

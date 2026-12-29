@@ -37,11 +37,13 @@
   "years": 24,
   "things": 1,
   "events": 44,
-  "waiting": 1
+  "waiting": 1,
+  "row_length": null
  },
  "now": {
   "said": "2022-12-29T00:00:00Z",
-  "happening": [], "how_many": 0,
+  "happening": [],
+  "how_many": 0,
   "of": 1,
   "says": [
    {
@@ -84,9 +86,12 @@
     "gain": 0.0495,
     "luck_in_100": 92.08,
     "low": -0.9499,
-    "high": 1.049
+    "high": 1.049,
+    "line": null,
+    "called": null
    }
-  ]
+  ],
+  "hardest_line": null
  },
  "trust": {
   "state": "counted",
@@ -158,11 +163,20 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 0,
-  "things_not_used": {"count": 0, "written": 0, "because": {}},
+  "things_not_used": {
+   "count": 0,
+   "written": 0,
+   "because": {}
+  },
   "cases_written": [
    8729,
    8729
-  ]
+  ],
+  "left_out_of_split_by_choice": 0,
+  "cut_short_by_choice": 0,
+  "split_not_known_yet": 0,
+  "monies": null,
+  "names": {}
  },
  "technical": {
   "events": 44,

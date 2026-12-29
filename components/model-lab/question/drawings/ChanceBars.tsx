@@ -1,6 +1,8 @@
 'use client'
 
 import ChartTable from '@/components/charts/ChartTable'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 import { count, drawn } from '@/lib/model-lab/question/numbers'
 import type { Answer } from '@/lib/model-lab/question/types'
 import { DRAWING_WORDS, capital, chanceBin, rowWord } from '@/lib/model-lab/question/words'
@@ -22,7 +24,7 @@ export default function ChanceBars({ answer }: ChanceBarsProps) {
         value: bin.rows ? bin.came / bin.rows : 0, word: `${count(bin.came)} of ${count(bin.rows)}`, own: index === bins.length - 1,
       }))} />
       <ChartTable caption={title} head={[DRAWING_WORDS.said, capital(rowWord(period?.row_is ?? 'day', 2)), DRAWING_WORDS.came, DRAWING_WORDS.alreadySo, DRAWING_WORDS.saidOnAverage]}
-        rows={() => bins.map((bin) => ({ key: String(bin.from), cells: [chanceBin(bin.from, bin.to), count(bin.rows), count(bin.came), count(bin.already), drawn(bin.said_on_average, 'in_100', { places: 1 })] }))} />
+        rows={() => bins.map((bin) => ({ key: String(bin.from), cells: [chanceBin(bin.from, bin.to), count(bin.rows), count(bin.came), count(bin.already), bin.said_on_average === null ? <MissingValue key="said" variant="label" reason={MISSING_REASON.notCalculated} /> : drawn(bin.said_on_average, 'in_100', { places: 1 })] }))} />
     </section>
   )
 }

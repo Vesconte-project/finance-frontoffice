@@ -2,10 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { COUNTRY_PLACES } from '../lib/instruments/country-places'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { COUNT_ENDS_MS, countDelay, countPoll } from '../lib/model-lab/question/count-poll'
-import { COUNTRY_CODES, detailText, exploreOf } from '../lib/model-lab/question/explore'
+import { explorePage } from '../lib/model-lab/question/explore'
 import { addMoves, holdsText, isTries, lengthLike, markedAfter, numbersIn, partRows, pickable, settingOptions, valueKey, withValue } from '../lib/model-lab/question/find'
 import { readAsk, readMeasures } from '../lib/model-lab/question/read'
 import type { Setting } from '../lib/model-lab/question/types'
@@ -93,15 +92,10 @@ test('the count is read every second, slower after a failure, and not for ever',
   assert.equal(gone, 1)
 })
 
-test('a page of the site has a name in the Lab only where the contract shows one', () => {
-  assert.deepEqual(exploreOf({ kind: 'yields', slug: 'united-states' }), { concept: 'government_bond_yield', thing: 'country:us', detail: { tenor: '10y' } })
-  assert.equal(detailText({ tenor: '10y' }), 'tenor=10y')
-  assert.equal(detailText({}), null)
-  assert.equal(exploreOf({ kind: 'currency', slug: 'japanese-yen', code: 'JPY' })?.thing, 'currency:jpy')
-  assert.equal(exploreOf({ kind: 'commodity', slug: 'coffee' })?.thing, 'commodity:coffee')
-  assert.equal(exploreOf({ kind: 'commodity', slug: 'gold' })?.thing, 'market:gold')
-  assert.equal(exploreOf({ kind: 'company', slug: 'aapl' })?.thing, 'share:AAPL')
-  assert.equal(exploreOf({ kind: 'macro', slug: 'us-unemployment' })?.concept, 'unemployment_rate')
-  for (const [kind, slug] of [['yields', 'euro-area'], ['macro', 'euro-area-inflation'], ['index', 'sp-500'], ['credit', 'us'], ['central-bank', 'federal-reserve'], ['crypto', 'ethereum'], ['fund', 'SPY']] as const) assert.equal(exploreOf({ kind, slug }), null, `${kind} ${slug}`)
-  assert.deepEqual(Object.keys(COUNTRY_CODES).sort(), Object.keys(COUNTRY_PLACES).sort())
+test('a page of the site asks the Lab by its own name, and only when a question can be about its kind', () => {
+  assert.equal(explorePage({ kind: 'yields', slug: 'united-states' }), 'yields:united-states')
+  assert.equal(explorePage({ kind: 'currency', slug: 'euro' }), 'currency:euro')
+  assert.equal(explorePage({ kind: 'company', slug: 'aapl' }), 'company:AAPL')
+  assert.equal(explorePage({ kind: 'macro', slug: 'us-inflation' }), 'macro:us-inflation')
+  for (const [kind, slug] of [['credit', 'us'], ['fund', 'SPY'], ['commodity', ''], ['commodity', 'a/b']] as const) assert.equal(explorePage({ kind, slug }), null, `${kind} ${slug}`)
 })

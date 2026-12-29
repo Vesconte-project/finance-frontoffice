@@ -136,7 +136,8 @@
  "title": "Where will the US 10-year rate be in three months?",
  "from": {
   "test_id": "d818efb4-64c0-5377-9b11-05ad0173f204",
-  "version": 1
+  "version": 1,
+  "short_name": "x"
  },
  "data": {
   "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
@@ -210,7 +211,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "slope",
@@ -219,7 +223,10 @@
    "how": null,
    "group": "rate",
    "from": "example",
-   "settings": []
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "inflation",
@@ -246,7 +253,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "jobless_move",
@@ -277,7 +287,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   }
  ],
  "found": [],
@@ -816,7 +829,8 @@
      "wait": {
       "working_days": 8,
       "after": "value_day",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": null,
      "kept": true,
@@ -1137,7 +1151,8 @@
      "wait": {
       "working_days": 8,
       "after": "value_day",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": null,
      "kept": true,
@@ -1363,7 +1378,8 @@
      "wait": {
       "working_days": 23,
       "after": "period_end",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": null,
      "kept": true,
@@ -1694,7 +1710,8 @@
      "wait": {
       "working_days": 37,
       "after": "period_end",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": null,
      "kept": true,
@@ -2024,7 +2041,8 @@
    ],
    "several": null,
    "note": null,
-   "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that."
+   "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that.",
+   "rows_with": 1
   }
  },
  "tries": {
@@ -2043,11 +2061,13 @@
   },
   "fixed": true,
   "pricing_version": "2026-12-29",
-  "provisional": true
+  "provisional": true,
+  "sum": null
  },
  "time": {
   "at_most_seconds": 60,
-  "measured": false
+  "measured": false,
+  "over": null
  },
  "stop": null,
  "refusal": null,
@@ -2056,5 +2076,6 @@
   "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
   "engine": "example",
   "trust": "example"
- }
+ },
+ "question_id": null
 }

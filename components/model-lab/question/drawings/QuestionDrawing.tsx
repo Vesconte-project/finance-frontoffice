@@ -1,6 +1,7 @@
 'use client'
 
 import type { DrawingProps } from '@/lib/model-lab/question/types'
+import { DRAWING_WORDS } from '@/lib/model-lab/question/words'
 import AfterDrawing from './AfterDrawing'
 import ChancesDrawing from './ChancesDrawing'
 import ForecastDrawing from './ForecastDrawing'
@@ -14,10 +15,13 @@ export default function QuestionDrawing({ drawing, about, rowIs, apart = null }:
   if (!('said' in drawing) && drawing.day.length === 0) return null
   // The kept months alone have no level: they are drawn inside the answer's own drawing, or by the final test.
   const level = drawing.kind === 'forecast' ? drawing.level : null
+  // One line through several things would join what has nothing to do with each other.
+  const many = drawing.kind === 'forecast' ? !level?.day.length : drawing.kind === 'chances' && drawing.day.some((day, index) => day === drawing.day[index + 1])
+  if (many) return <p className="text-body-sm text-content-secondary" data-many-things="">{DRAWING_WORDS.manyThings}</p>
   return (
     <div className={styles.drawing} data-question-drawing={drawing.kind}>
       {drawing.kind === 'pairs' ? <PairsDrawing drawing={drawing} about={about} rowIs={rowIs} />
-        : drawing.kind === 'forecast' ? (level?.day.length ? <ForecastDrawing drawing={{ ...drawing, level }} about={about} rowIs={rowIs} apart={opened('forecast')} /> : null)
+        : drawing.kind === 'forecast' ? <ForecastDrawing drawing={{ ...drawing, level: level! }} about={about} rowIs={rowIs} apart={opened('forecast')} />
         : drawing.kind === 'chances' ? <ChancesDrawing drawing={drawing} about={about} rowIs={rowIs} apart={opened('chances')} />
         : drawing.kind === 'after' ? <AfterDrawing drawing={drawing} about={about} apart={opened('after')} />
         : <StepsDrawing drawing={drawing} about={about} rowIs={rowIs} />}

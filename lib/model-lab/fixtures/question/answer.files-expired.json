@@ -35,7 +35,8 @@
   "row_is": "month",
   "separate": 371,
   "years": 33,
-  "things": 1
+  "things": 1,
+  "row_length": null
  },
  "now": null,
  "shown": {
@@ -69,9 +70,12 @@
     "gain": null,
     "luck_in_100": 73.0,
     "low": -0.098,
-    "high": 0.14
+    "high": 0.14,
+    "line": null,
+    "called": null
    }
-  ]
+  ],
+  "hardest_line": null
  },
  "trust": {
   "state": "counted",
@@ -183,7 +187,8 @@
     "wait": {
      "working_days": 5,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 0,
     "kept": true,
@@ -429,11 +434,20 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 0,
-  "things_not_used": {"count": 0, "written": 0, "because": {}},
+  "things_not_used": {
+   "count": 0,
+   "written": 0,
+   "because": {}
+  },
   "cases_written": [
    393,
    393
-  ]
+  ],
+  "left_out_of_split_by_choice": 0,
+  "cut_short_by_choice": 0,
+  "split_not_known_yet": 0,
+  "monies": null,
+  "names": {}
  },
  "technical": {
   "spearman": 0.021045,

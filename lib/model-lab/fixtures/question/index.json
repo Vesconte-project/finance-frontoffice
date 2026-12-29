@@ -1896,6 +1896,69 @@
     "all of it"
    ],
    "engine_can_today": true
+  },
+  "answer.number.many-things": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a forecast of a number",
+   "pictures": [
+    "04",
+    "07"
+   ],
+   "calculated": {
+    "miss, simple answers, what it says now, folds": "trial",
+    "luck, range, cases, best month": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "drawing.number.many-things": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "what it said and what came",
+   "pictures": [
+    "04"
+   ],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [],
+   "engine_can_today": false
+  },
+  "ask.forecast.may-not-end": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "starter",
+      "starter": "rate_in_three_months"
+     }
+    ]
+   },
+   "state": "ready to run, counted",
+   "pictures": [
+    "02"
+   ],
+   "calculated": {
+    "question, name": "engine (form.py)",
+    "months judged, months left without a measure": "trial",
+    "values and years of each measure": "the frozen values"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time",
+    "the days we use"
+   ],
+   "engine_can_today": false
   }
  }
 }

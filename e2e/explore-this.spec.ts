@@ -54,7 +54,7 @@ test('a page that the Lab has no name for asks it nothing', async ({ page }) => 
   await signIn(page)
   const asked: string[] = []
   page.on('request', (request) => { if (request.url().includes('/question/ask')) asked.push(request.url()) })
-  await openQuestion(page, '/indices/qa-prices')
+  await openQuestion(page, '/credit/united-states')
   await expect(page.locator('h1')).toBeVisible()
   await page.waitForLoadState('networkidle').catch(() => undefined)
   expect(asked).toEqual([])

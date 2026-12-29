@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
-import { afterBig, DRAWING_WORDS, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
+import { afterBig, COUNTING, manyNow, DRAWING_WORDS, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer } from '@/lib/model-lab/question/types'
+import NowOfMany from './NowOfMany'
 import Said from './Said'
 import styles from './answer.module.css'
 
@@ -49,21 +50,25 @@ function forecastFacts(answer: Answer): Card | null {
   const rowIs = period?.row_is ?? 'month'
   let big: ReactNode = <MissingValue reason={unavailableWord(answer, 'now')} variant="label" />
   let lead: ReactNode = null
-  if (now && 'value' in now) {
+  if (now && 'things' in now) {
+    big = <>{count(now.how_many)} <small>things</small></>
+    lead = manyNow(now.how_many)
+  } else if (now && 'usual' in now) {
     if (now.unit === 'in_100') {
       const { unit, rest } = afterBig(now.says)
-      big = <>{inHundred(now.value)}{unit ? <small> {unit}</small> : null}</>
-      lead = <><Said pieces={rest} />{now.usual === null ? null : <> {`${simpleWord('usual', type).replace(/^t/, 'T')} is `}<b className={styles.strong}>{inHundred(now.usual)} in 100</b>.</>}</>
+      big = now.value === null ? big : <>{inHundred(now.value)}{unit ? <small> {unit}</small> : null}</>
+      lead = <><Said pieces={rest} />{now.usual === null || now.says.some((piece) => 'number' in piece && piece.number === now.usual) ? null : <> {`${simpleWord('usual', type).replace(/^t/, 'T')} is `}<b className={styles.strong}>{inHundred(now.usual)} in 100</b>.</>}</>
     } else {
-      big = written(now.value, now.unit)
-      lead = <>on {rowDay(now.until, 'day')}. <Said pieces={now.says} /></>
+      // The level that a change starts from may not be told yet: then the change is what it says.
+      big = now.value !== null ? written(now.value, now.unit) : now.change !== null ? written(now.change, now.change_unit, { signed: true }) : big
+      lead = <>{now.value === null && now.change !== null ? `${RESULT.changeAlone} ` : ''}{now.until ? `on ${rowDay(now.until, 'day')}. ` : ''}<Said pieces={now.says} /></>
     }
   }
   const facts: readonly Fact[] = 'over' in shown
     ? shown.over.map((over) => ({ id: `over-${over.from}`, value: <Of times={over.came} of={over.rows} what={rowWord(rowIs, over.rows)} />, label: <Said pieces={over.says} /> }))
     : [
         { id: 'miss', value: written(shown.miss, shown.unit), label: farOff(shown.rows, rowIs) },
-        ...(against ? [{ id: 'against', value: written(shown.against, shown.unit), label: farOffRival(against.hardest, type, rowIs) }] : []),
+        ...(against ? [{ id: 'against', value: shown.against === null ? <MissingValue reason={COUNTING} variant="label" /> : written(shown.against, shown.unit), label: farOffRival(against, type, rowIs) }] : []),
       ]
   return { big, lead, facts, over: RESULT.forecastSays }
 }
@@ -73,7 +78,7 @@ export default function MainCard({ answer, alone }: { answer: Answer; alone: boo
   const card = linkFacts(answer) ?? afterFacts(answer) ?? forecastFacts(answer)
   const { now, final_test: apart } = answer
   const over = card?.over ?? null
-  const learnedAll = now && 'value' in now && apart?.from !== undefined
+  const learnedAll = now && !('happening' in now) && apart?.from !== undefined
   return (
     <section aria-label="The answer" className={`${styles.panel} ${styles.answer} ${alone ? styles.alone : ''}`} data-answer={answer.type}>
       {card ? (
@@ -93,6 +98,7 @@ export default function MainCard({ answer, alone }: { answer: Answer; alone: boo
               ))}
             </div>
           ) : null}
+          {now && 'things' in now ? <NowOfMany now={now} /> : null}
           {now && 'happening' in now ? <p className={`${styles.fine} ${styles.note}`}><Said pieces={now.says} />{now.happening.length ? ` ${now.happening.join(', ')}${now.how_many > now.happening.length ? `. ${count(now.how_many)} in all` : ''}.` : ''}</p> : null}
           {learnedAll ? <p className={`${styles.fine} ${styles.note}`} data-live="">{RESULT.liveReadsAll}</p> : null}
         </>

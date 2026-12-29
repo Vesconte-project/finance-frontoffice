@@ -17,11 +17,10 @@ import styles from './EstimatedDays.module.css'
 export type EstimatedDaysProps = Readonly<{ estimated: Estimated; rowIs: RowIs | null; onMove?: (moves: readonly Move[]) => void; busy?: boolean; counting?: boolean }>
 type Measure = Estimated['measures'][number]
 
-/** What a measure counts by, from how many values a year has: the wait begins when that ends. */
-function periodOf({ wait, years }: Measure): string | null {
+/** What a measure counts by: the wait begins when that ends. */
+function periodOf({ wait }: Measure): string | null {
   if (wait.after === 'value_day') return null
-  const most = Math.max(0, ...years.map((year) => year.estimated + year.known))
-  return most === 12 ? 'month' : most === 4 ? 'quarter' : most === 1 ? 'year' : 'period'
+  return wait.period ?? 'period'
 }
 
 export default function EstimatedDays({ estimated, rowIs, onMove, busy = false, counting = false }: EstimatedDaysProps) {

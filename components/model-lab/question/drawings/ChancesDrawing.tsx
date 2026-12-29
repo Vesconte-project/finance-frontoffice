@@ -10,11 +10,13 @@ import DrawingKey from './DrawingKey'
 import { scaleWords } from './places'
 import styles from './drawings.module.css'
 
+const usualText = (value: number | null) => (value === null ? <MissingValue key="usual" variant="label" reason={DRAWING_WORDS.notYet} /> : drawn(value, 'in_100', { places: 1 }))
 type Chances = Extract<Drawing, { kind: 'chances' }>
 
 /** A yes or no: the chance it said on each day, lighter where the answer is not known yet, over the times when it was so. */
 export default function ChancesDrawing({ drawing, about, rowIs, apart }: { drawing: Chances; about: DrawingAbout; rowIs: RowIs; apart: Chances | null }) {
   const { day, value, usual, so, apart_from: cut } = drawing
+  const now = usual[usual.length - 1]
   const said = about.title, share = about.b?.name ?? DRAWING_WORDS.usual
   const points = (of: Chances, known: boolean) => of.day.flatMap((date, index) => ((of.came[index] !== null) === known ? [{ date, value: of.value[index] }] : []))
   const waits = points(drawing, false)
@@ -26,14 +28,14 @@ export default function ChancesDrawing({ drawing, about, rowIs, apart }: { drawi
   const spans = [...so.map(([from, to]) => ({ from, to, label: about.so ?? DRAWING_WORDS.yes })), ...(cut ? [{ from: cut, to: apart ? end : day[last], label: DRAWING_WORDS.apart }] : [])]
   return (
     <div className={styles.so}>
-      <DrawingKey items={[{ look: 'measure', label: said }, ...(waits.length ? [{ look: 'faded' as const, label: DRAWING_WORDS.waits }] : []), ...(so.length && about.so ? [{ look: 'so' as const, label: about.so }] : []), { look: 'dashed', label: share }]} />
+      <DrawingKey items={[{ look: 'measure', label: said }, ...(waits.length ? [{ look: 'faded' as const, label: DRAWING_WORDS.waits }] : []), ...(so.length && about.so ? [{ look: 'so' as const, label: about.so }] : []), ...(now === null ? [] : [{ look: 'dashed' as const, label: share }])]} />
       <SeriesChart
         series={lines} unit={{ kind: 'index' }} ariaLabel={said} headline="none" fill="none" legend={false} ownDates write={inHundred} spans={spans.filter((span) => span.from <= span.to)}
-        ends={[{ key: 'usual', look: 'reference', value: usual[last], word: inHundred(usual[last]) }, { key: 'said', look: 'measure', date: day[last], value: value[last], word: inHundred(value[last]) }]}
+        ends={[...(now === null ? [] : [{ key: 'usual', look: 'reference' as const, value: now, word: inHundred(now) }]), { key: 'said', look: 'measure', date: day[last], value: value[last], word: inHundred(value[last]) }]}
         scaled={scaleWords([0, 25, 50, 75, 100], 'in_100')} height="16rem"
       />
       <ChartTable caption={said} head={[capital(rowWord(rowIs, 1)), said, share, about.so ?? DRAWING_WORDS.came]} rows={() => [drawing, ...(apart ? [apart] : [])].flatMap((of) => of.day.map((date, index) => ({
-        key: date, cells: [rowDay(date, rowIs), drawn(of.value[index], 'in_100', { places: 1 }), drawn(of.usual[index], 'in_100', { places: 1 }), of.came[index] === null ? <MissingValue key="came" variant="label" reason={DRAWING_WORDS.notYet} /> : of.came[index] ? DRAWING_WORDS.yes : DRAWING_WORDS.no],
+        key: date, cells: [rowDay(date, rowIs), drawn(of.value[index], 'in_100', { places: 1 }), usualText(of.usual[index]), of.came[index] === null ? <MissingValue key="came" variant="label" reason={DRAWING_WORDS.notYet} /> : of.came[index] ? DRAWING_WORDS.yes : DRAWING_WORDS.no],
       })))} />
     </div>
   )

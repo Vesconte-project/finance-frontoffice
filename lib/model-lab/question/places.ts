@@ -17,7 +17,7 @@ const ANSWER: Readonly<Record<string, Place>> = {
   withdrawn: 'state', files_removed_at: 'state', assumed: 'part: assumed', not_looked_at: 'part: not looked at', ask_next: 'ask next', stop: 'state', kept_at: 'actions', shared_at: 'actions', can: 'actions', unavailable: 'key',
 }
 const ASK: Readonly<Record<string, Place>> = {
-  kinds: 'kinds', question: 'key', name: 'key', title: 'title', from: 'key', dropped: 'this will run', kind: 'kinds', answer_as: 'kinds', answers: 'kinds', parts: 'things', found: 'things', not_found: 'things', changes: 'this will run',
+  question_id: 'key', kinds: 'kinds', question: 'key', name: 'key', title: 'title', from: 'key', dropped: 'this will run', kind: 'kinds', answer_as: 'kinds', answers: 'kinds', parts: 'things', found: 'things', not_found: 'things', changes: 'this will run',
   says: 'this will run', choices: 'choices', 'facts.state': 'known before', 'facts.why': 'known before', 'facts.count_id': 'key', 'facts.judged': 'known before', 'facts.to_learn': 'known before', 'facts.separate': 'known before',
   'facts.events': 'known before', 'facts.apart': 'known before', 'facts.estimated': 'estimated days', tries: 'known before', price: 'known before', time: 'known before', stop: 'stop', refusal: 'state', hand_over: 'money', made: 'key',
   'data.name': 'key', 'data.to': 'foot',

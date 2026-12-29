@@ -139,3 +139,20 @@ test('a drawing that did not load is one block with a way to try again; the rest
   await expect(page.locator('[data-number]')).toHaveCount(5)
   await expect(page.locator('[data-parts] h3')).toHaveCount(9)
 })
+
+test('a forecast about more than one thing: a line for each thing, and no line joined through all of them', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await openQuestion(page, `/lab/runs/${TEST.number}`, 'answer.number.many-things,drawing.number.many-things')
+    const card = page.locator('[data-answer]')
+    await expect(card.locator('[data-big]')).toHaveText('3 things')
+    const rows = card.locator('[data-now-of-many] tbody tr')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(1)).toContainText('German 10-year rate')
+    // The level that this change starts from is not told: the change alone stands.
+    await expect(rows.nth(2)).toContainText('Not known')
+    await expect(rows.nth(2)).toContainText('−0.02 points')
+    await expect(page.locator('[data-many-things]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  }
+})

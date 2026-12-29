@@ -4,7 +4,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { labHref } from '@/lib/model-lab/ia'
 import { count, drawn, inHundred, sentenceText } from '@/lib/model-lab/question/numbers'
-import { capital, COUNTING, gainText, ownMiss, PART_TEXT, rangeText, rowsText, simpleWord, spanText, stretchesText, timesUnder, unavailableWord } from '@/lib/model-lab/question/words'
+import { capital, COUNTING, gainText, hardestRow, ownMiss, PART_TEXT, rangeText, rowsText, simpleWord, spanText, stretchesText, timesUnder, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer, Unit } from '@/lib/model-lab/question/types'
 import EstimatedDays from '../drawings/EstimatedDays'
 import styles from './parts.module.css'
@@ -36,7 +36,7 @@ export function ComparedWith({ answer }: { answer: Answer }) {
       {far && against.own !== null ? <p>{ownMiss(against.own, unit, type, period ? rowsText(against.rows, period.row_is) : count(against.rows))}</p> : null}
       <Table label="Compared with" head={[PART_TEXT.simple, ...(far ? [PART_TEXT.miss] : []), ...(value ? [PART_TEXT.value] : []), far ? PART_TEXT.closer : PART_TEXT.difference, PART_TEXT.luckIn100, PART_TEXT.range]}
         rows={list.map((x) => ({
-          id: x.name, name: capital(simpleWord(x.name, type)),
+          id: x.line ?? x.name, name: capital(simpleWord(x.name, type, x.called)),
           cells: [
             ...(far ? [x.miss === null ? <Lost key="miss" /> : drawn(x.miss, unit, { places: unit === 'points' ? 3 : undefined })] : []),
             ...(value ? [x.value == null ? <Lost key="value" /> : gainText(x.value, unit)] : []),
@@ -62,8 +62,8 @@ export function Periods({ answer }: { answer: Answer }) {
   const value = (n: number) => (compared ? drawn(n, unit) : gainText(n, unit))
   return (
     <div className={styles.stack}>
-      {parts.closer_in !== null && against ? <p>{stretchesText(parts.closer_in, parts.of, against.hardest, type)}</p> : null}
-      <Table label="Period by period" head={[PART_TEXT.period, PART_TEXT.cases, compared ? PART_TEXT.miss : type === 'link' ? PART_TEXT.link : PART_TEXT.value, ...(compared ? [capital(simpleWord(against.hardest, type))] : []), ...(same ? [PART_TEXT.sameWay] : []), ...(came ? [PART_TEXT.came] : [])]}
+      {parts.closer_in !== null && against ? <p>{stretchesText(parts.closer_in, parts.of, against, type)}</p> : null}
+      <Table label="Period by period" head={[PART_TEXT.period, PART_TEXT.cases, compared ? PART_TEXT.miss : type === 'link' ? PART_TEXT.link : PART_TEXT.value, ...(compared ? [capital(simpleWord(against.hardest, type, hardestRow(against)?.called))] : []), ...(same ? [PART_TEXT.sameWay] : []), ...(came ? [PART_TEXT.came] : [])]}
         rows={parts.list.map((p) => ({
           id: p.first, name: spanText(p.first, p.last, rowIs),
           cells: [count(p.rows), value(p.value), ...(compared ? [p.against === null ? <Lost key="against" /> : drawn(p.against, unit)] : []), ...(same ? [p.same_side === undefined ? <Lost key="same" /> : count(p.same_side)] : []), ...(came ? [p.came === undefined ? <Lost key="came" /> : count(p.came)] : [])],

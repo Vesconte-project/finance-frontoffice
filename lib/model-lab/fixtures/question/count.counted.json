@@ -6,7 +6,8 @@
   "rows": 332,
   "row_is": "month",
   "first": "1995-01-31",
-  "last": "2022-08-31"
+  "last": "2022-08-31",
+  "row_length": null
  },
  "to_learn": {
   "rows": 120,
@@ -30,7 +31,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 0,
     "kept": true,
@@ -351,7 +353,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 332,
     "kept": true,
@@ -577,7 +580,8 @@
     "wait": {
      "working_days": 23,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 332,
     "kept": true,
@@ -908,7 +912,8 @@
     "wait": {
      "working_days": 37,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 332,
     "kept": true,
@@ -1245,6 +1250,7 @@
    "rows_left_without": 260
   },
   "note": "Left out, prices in shops and the jobless rate come in only from 2000. Until then it reads the gap between the rates alone.",
-  "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that."
+  "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that.",
+  "rows_with": 1
  }
 }

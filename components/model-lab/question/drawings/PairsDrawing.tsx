@@ -6,7 +6,6 @@ import { drawn, rowDay, written } from '@/lib/model-lab/question/numbers'
 import type { Drawing, DrawingAbout, RowIs } from '@/lib/model-lab/question/types'
 import { DRAWING_WORDS, capital, oneDot, rowWord } from '@/lib/model-lab/question/words'
 import DrawingKey from './DrawingKey'
-import { lineThrough } from './places'
 import styles from './drawings.module.css'
 
 const hasSides = (values: readonly number[]) => values.some((value) => value < 0) && values.some((value) => value > 0)
@@ -19,7 +18,12 @@ export default function PairsDrawing({ drawing, about, rowIs }: { drawing: Extra
   const items = useMemo(() => day.map((at, index) => ({
     key: at, name: rowDay(at, rowIs), x: a[index], y: b[index], filled: !ways || Math.sign(a[index]) === Math.sign(b[index]), standsOut: marked.some((mark) => mark.day === at),
   })), [day, a, b, marked, rowIs, ways])
-  const line = useMemo(() => lineThrough(a, b), [a, b])
+  // The server sends the two ends of the line, with the slope that the answer says.
+  const line = useMemo(() => {
+    if (!drawing.line) return null
+    const { a: [from, to], b: [start, end] } = drawing.line
+    return to === from ? null : { slope: (end - start) / (to - from), start: start - (from * (end - start)) / (to - from) }
+  }, [drawing.line])
   const axis = (of: DrawingAbout['a'], values: readonly number[]) => {
     const unit = !of || of.unit === 'day' || of.unit === 'month' || of.unit === 'text' || of.unit === 'yes_no' ? 'index' : of.unit, signed = hasSides(values)
     return {

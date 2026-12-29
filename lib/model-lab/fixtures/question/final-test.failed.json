@@ -21,11 +21,13 @@
   },
   "fixed": true,
   "pricing_version": "2026-12-29",
-  "provisional": true
+  "provisional": true,
+  "sum": null
  },
  "time": {
   "at_most_seconds": 60,
-  "measured": false
+  "measured": false,
+  "over": null
  },
  "only_apart": null,
  "all": null,
@@ -41,5 +43,6 @@
   "reason": null,
   "unavailable": {},
   "refunded": true
- }
+ },
+ "counting": false
 }

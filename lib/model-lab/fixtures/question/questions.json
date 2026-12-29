@@ -14,7 +14,8 @@
    "counted": {
     "rows": 311,
     "row_is": "month",
-    "judged": true
+    "judged": true,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,
@@ -36,7 +37,8 @@
    "counted": {
     "rows": 332,
     "row_is": "month",
-    "judged": true
+    "judged": true,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,
@@ -58,7 +60,8 @@
    "counted": {
     "rows": 44,
     "row_is": "event",
-    "judged": false
+    "judged": false,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,
@@ -80,7 +83,8 @@
    "counted": {
     "rows": 393,
     "row_is": "month",
-    "judged": false
+    "judged": false,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,
@@ -156,7 +160,8 @@
    "counted": {
     "rows": 154,
     "row_is": "month",
-    "judged": false
+    "judged": false,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,

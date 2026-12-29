@@ -1,6 +1,6 @@
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/model-lab/question/types'
-import { TECHNICAL_GROUPS, TECHNICAL_LINES, TECHNICAL_WORDS, TYPE_WORDS, againstWords, otherNames, unavailableWord } from '@/lib/model-lab/question/words'
+import { TECHNICAL_GROUPS, TECHNICAL_LINES, TECHNICAL_WORDS, TYPE_WORDS, hardestWords, otherNames, unavailableWord } from '@/lib/model-lab/question/words'
 import { otherTechnical, technicalLines } from './technical-lines'
 import styles from './TechnicalNumbers.module.css'
 
@@ -16,7 +16,7 @@ export default function TechnicalNumbers({ answer }: TechnicalNumbersProps) {
       <div className={styles.groups}>
         {technicalLines({ ...answer, technical }).map(({ group, lines }) => (
           <section key={group}>
-            <h3>{TECHNICAL_GROUPS[group]}{group === 'luck' && against && (type === 'number' || type === 'yes_no') ? `, against ${againstWords(against.hardest, type)}` : ''}</h3>
+            <h3>{TECHNICAL_GROUPS[group]}{group === 'luck' && against && (type === 'number' || type === 'yes_no') ? `, against ${hardestWords(against, type)}` : ''}</h3>
             <dl>
               {lines.map(({ keys, name, values, says }) => (
                 <div key={`${keys[0]}-${name}`} data-keys={keys.join(' ')}>

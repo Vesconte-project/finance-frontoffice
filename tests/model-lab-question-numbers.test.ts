@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { lineThrough, scaleFor, scaleWords, spokenOf } from '../components/model-lab/question/drawings/places'
+import { scaleFor, scaleWords } from '../components/model-lab/question/drawings/places'
 import { placeOnStrip } from '../components/model-lab/question/numbers/strip'
 import { otherTechnical, technicalLines } from '../components/model-lab/question/parts/technical-lines'
 import { example } from '../lib/model-lab/fixtures/question-source'
@@ -74,11 +74,10 @@ test('the lines of the approved picture', () => {
 test('what it said stands at the day it is of, and never inside the months kept apart', () => {
   const number = drawing('drawing.number'), kept = drawing('drawing.number.months-kept-apart')
   assert.ok(number.kind === 'forecast' && kept.kind === 'forecast' && kept.apart_from)
-  const of = spokenOf(number, 'month')
-  assert.equal(of('2022-11-30'), number.now!.until)
-  assert.equal(of('1995-01-31'), number.level!.day[3])
-  const ofKept = spokenOf(kept, 'month')
-  assert.ok(kept.said.on.every((on) => ofKept(on) < kept.apart_from!))
+  assert.equal(number.said.on[0], '1995-01-31')
+  assert.equal(number.said.until[0], '1995-04-30')
+  assert.equal(number.said.until.length, number.said.on.length)
+  assert.ok(kept.said.until.every((day) => day! < kept.apart_from!))
 })
 
 test('the scale holds every value on round steps, and only its highest line has the unit', () => {
@@ -91,7 +90,7 @@ test('the scale holds every value on round steps, and only its highest line has 
 
 test('the line through the dots is the size that the answer says', () => {
   const pairs = drawing('drawing.link'), shown = answer('answer.link').shown
-  assert.ok(pairs.kind === 'pairs' && shown && 'size' in shown && shown.size)
-  assert.ok(Math.abs(lineThrough(pairs.a, pairs.b)!.slope * shown.size.when - shown.size.moves) < 0.001)
-  assert.equal(lineThrough([1, 1], [2, 3]), null)
+  assert.ok(pairs.kind === 'pairs' && pairs.line && shown && 'size' in shown && shown.size)
+  const { a: [from, to], b: [start, end] } = pairs.line
+  assert.ok(Math.abs(((end - start) / (to - from)) * shown.size.when - shown.size.moves) < 0.001)
 })

@@ -6,10 +6,10 @@ Status: **served by the backend**, except the alerts inbox. The `docs/model-lab-
 ## A question
 
 The pages of a question read `/v1/model-lab/` `ask`, `counts/{id}`, `measures`, `data-asked-for`, `runs`, `runs/{id}`, `tests/{id}/answer`, `drawing`, `cases`, `files`, `final-test`, `keep`, and `questions`, `questions/{id}`, `questions/{id}/share`.
-`lib/model-lab/question/api.ts` lists every call with its strict reader (`read.ts`): a field, a code or a unit that is not in the contract is refused. Keys keep their spelling, because names of lines and of technical numbers are data; `camelizeKeys` is never used on them.
+`lib/model-lab/question/api.ts` lists every call with its reader (`read.ts`). A field that is missing or of a wrong kind, and a code or a unit that the page does not know, refuses the answer. A field that no type names is left out and never shown, so a newer backend does not take the page away; in development one line in the console has the names. In the tests such a field in an example is a failure (`tests/model-lab-question-read.test.ts`), so nobody forgets it. Keys keep their spelling, because names of lines and of technical numbers are data; `camelizeKeys` is never used on them.
 The browser calls `/api/model-lab/question/...`, which passes the call on and gives the answer back as it was sent (`passage.ts`). A body of `ask` and of `runs` may have 278,528 bytes, any other 16,384.
 A run with money answers 404 on these routes, and a question answers 404 on the older ones, so each run has one way (`run-page.ts`).
-On test data the answers are the 85 examples of the contract, unchanged (`lib/model-lab/fixtures/question/`). The preview cookie picks a state by the names of its examples: `question=run.running,answer.yes-no`.
+On test data the answers are the 85 examples of the contract with the fields of the newest backend, and three states of ours: `answer.number.many-things`, `drawing.number.many-things` and `ask.forecast.may-not-end` (`lib/model-lab/fixtures/question/`). The preview cookie picks a state by the names of its examples: `question=run.running,answer.yes-no`.
 
 ## Modes
 

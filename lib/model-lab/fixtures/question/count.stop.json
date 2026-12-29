@@ -6,7 +6,8 @@
   "rows": 1,
   "row_is": "month",
   "first": "2022-11-30",
-  "last": "2022-11-30"
+  "last": "2022-11-30",
+  "row_length": null
  },
  "to_learn": null,
  "separate": null,
@@ -23,7 +24,8 @@
     "wait": {
      "working_days": 5,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 0,
     "kept": true,
@@ -248,7 +250,8 @@
   ],
   "several": null,
   "note": null,
-  "corrected": null
+  "corrected": null,
+  "rows_with": 1
  },
  "stop": {
   "kind": "cannot_be_calculated",

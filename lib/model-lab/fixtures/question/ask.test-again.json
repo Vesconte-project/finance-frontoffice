@@ -90,7 +90,8 @@
  "title": "Do health shares move with the price of coffee?",
  "from": {
   "test_id": "c8ecc22c-9bba-5e8f-b946-8a59de91b87a",
-  "version": 1
+  "version": 1,
+  "short_name": "x"
  },
  "data": {
   "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
@@ -129,7 +130,10 @@
    "how": "average price of the month",
    "group": "share",
    "from": "person",
-   "settings": []
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "coffee_move",
@@ -172,7 +176,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   }
  ],
  "found": [],
@@ -547,7 +554,8 @@
    "rows": 393,
    "row_is": "month",
    "first": "1990-03-31",
-   "last": "2022-11-30"
+   "last": "2022-11-30",
+   "row_length": null
   },
   "to_learn": null,
   "separate": null,
@@ -564,7 +572,8 @@
      "wait": {
       "working_days": 5,
       "after": "period_end",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": 0,
      "kept": true,
@@ -789,7 +798,8 @@
    ],
    "several": null,
    "note": null,
-   "corrected": null
+   "corrected": null,
+   "rows_with": 1
   }
  },
  "tries": {
@@ -843,11 +853,13 @@
   },
   "fixed": true,
   "pricing_version": "2026-12-29",
-  "provisional": true
+  "provisional": true,
+  "sum": null
  },
  "time": {
   "at_most_seconds": 60,
-  "measured": false
+  "measured": false,
+  "over": null
  },
  "stop": null,
  "refusal": null,
@@ -856,5 +868,6 @@
   "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
   "engine": "example",
   "trust": "example"
- }
+ },
+ "question_id": null
 }

@@ -1,5 +1,6 @@
 import { ModelLabError, errorFromStatus, refusalReason } from '../contract'
 import { readAnswer, readAsk, readAskStart, readAskedData, readCases, readCount, readDrawing, readExplore, readFiles, readFinalTest, readKept, readMeasures, readQuestion, readQuestions, readRenamed, readRun, readShared, readThingsNotUsed } from './read'
+import { reading } from './shape'
 import type { AskBody, Json } from './types'
 
 export type Method = 'GET' | 'POST' | 'PATCH'
@@ -29,10 +30,16 @@ type OfTest = Readonly<{ version?: number | null; part?: 'main' | 'apart' }>
 
 /** Every call about a question, with its strict reader. The same list serves the pages and the browser. */
 export function questionApi(send: Send) {
-  const at = <T>(name: string, read: (value: unknown, at: string) => T) => (value: unknown): T => read(value, name)
+  const at = <T>(name: string, read: (value: unknown, at: string) => T) => (value: unknown): T => {
+    const { value: answer, left } = reading(() => read(value, name))
+    // In development alone, and the names alone: a newer backend has something that the page does not show.
+    if (left.length && process.env.NODE_ENV === 'development') console.info(`Model Lab: fields that this page does not know, left out: ${[...new Set(left.map((path) => path.replace(/\[\d+\]/g, '[]')))].join(', ')}`)
+    return answer
+  }
   return {
     start: () => send('GET', '/ask', {}).then(at('ask', readAskStart)),
-    explore: (query: Readonly<{ concept: string; thing: string; detail: string | null }>) => send('GET', '/ask', { query }).then(at('ask', readExplore)),
+    /** "Explore this": what the page `kind:slug` of the site is about. */
+    explore: (page: string) => send('GET', '/ask', { query: { page } }).then(at('ask', readExplore)),
     ask: (body: AskBody, signal?: AbortSignal) => send('POST', '/ask', { body, signal }).then(at('ask', readAsk)),
     count: (id: string, signal?: AbortSignal) => send('GET', `/counts/${id}`, { signal }).then(at('count', readCount)),
     measures: (query: Page & Readonly<{ q?: string; kind?: string; thing?: string }>, signal?: AbortSignal) => send('GET', '/measures', { query, signal }).then(at('measures', readMeasures)),
@@ -42,7 +49,7 @@ export function questionApi(send: Send) {
     /** A run by its id, or null when it is one with money: those have their own reader. */
     questionRun: (id: string) => send('GET', `/runs/${id}`, {}).then((value) => {
       const kind = value && typeof value === 'object' ? (value as { kind?: unknown }).kind : null
-      return kind === 'question' || kind === 'final_test' ? readRun(value, 'run') : null
+      return kind === 'question' || kind === 'final_test' ? at('run', readRun)(value) : null
     }),
     cancel: (id: string) => send('POST', `/runs/${id}/cancel`, { body: {} }).then(at('run', readRun)),
     answer: (testId: string, query: Page & Readonly<{ version?: number | null; order?: string | null }> = {}, signal?: AbortSignal) => send('GET', `/tests/${testId}/answer`, { query, signal }).then(at('answer', readAnswer)),

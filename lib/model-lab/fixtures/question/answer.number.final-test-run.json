@@ -35,7 +35,8 @@
   "row_is": "month",
   "separate": 117,
   "years": 26,
-  "things": 1
+  "things": 1,
+  "row_length": null
  },
  "now": {
   "said": "2022-11-30T21:15:00Z",
@@ -101,7 +102,8 @@
     "value": 0.1,
     "unit": "points"
    }
-  ]
+  ],
+  "usual_of": null
  },
  "shown": {
   "miss": 0.3665,
@@ -122,7 +124,9 @@
     "gain": -0.01136,
     "luck_in_100": 85.44,
     "low": -0.03259,
-    "high": 0.009863
+    "high": 0.009863,
+    "line": null,
+    "called": null
    },
    {
     "name": "halfway",
@@ -130,7 +134,9 @@
     "gain": -0.01233,
     "luck_in_100": 81.97,
     "low": -0.03902,
-    "high": 0.01435
+    "high": 0.01435,
+    "line": null,
+    "called": null
    },
    {
     "name": "usual",
@@ -138,7 +144,9 @@
     "gain": -0.009755,
     "luck_in_100": 72.3,
     "low": -0.04244,
-    "high": 0.02293
+    "high": 0.02293,
+    "line": null,
+    "called": null
    },
    {
     "name": "again",
@@ -146,9 +154,12 @@
     "gain": 0.1626,
     "luck_in_100": 0.04998,
     "low": 0.09814,
-    "high": 0.227
+    "high": 0.227,
+    "line": null,
+    "called": null
    }
-  ]
+  ],
+  "hardest_line": null
  },
  "trust": {
   "state": "counted",
@@ -228,7 +239,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 0,
     "kept": true,
@@ -549,7 +561,8 @@
     "wait": {
      "working_days": 8,
      "after": "value_day",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 308,
     "kept": true,
@@ -775,7 +788,8 @@
     "wait": {
      "working_days": 23,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 308,
     "kept": true,
@@ -1106,7 +1120,8 @@
     "wait": {
      "working_days": 37,
      "after": "period_end",
-     "longest_seen": true
+     "longest_seen": true,
+     "period": "month"
     },
     "rows_left_without": 308,
     "kept": true,
@@ -1452,7 +1467,16 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 3,
-  "things_not_used": {"count": 0, "written": 0, "because": {}}
+  "things_not_used": {
+   "count": 0,
+   "written": 0,
+   "because": {}
+  },
+  "left_out_of_split_by_choice": 0,
+  "cut_short_by_choice": 0,
+  "split_not_known_yet": 0,
+  "monies": null,
+  "names": {}
  },
  "technical": {
   "learner": "ridge",
@@ -1517,11 +1541,13 @@
    },
    "fixed": true,
    "pricing_version": "2026-12-29",
-   "provisional": true
+   "provisional": true,
+   "sum": null
   },
   "time": {
    "at_most_seconds": 60,
-   "measured": false
+   "measured": false,
+   "over": null
   },
   "only_apart": {
    "rows": 21,
@@ -1573,7 +1599,9 @@
      "gain": -0.2473,
      "luck_in_100": 84.45,
      "low": -1.16,
-     "high": 0.6655
+     "high": 0.6655,
+     "line": null,
+     "called": null
     },
     {
      "name": "halfway",
@@ -1581,7 +1609,9 @@
      "gain": -0.2241,
      "luck_in_100": 82.48,
      "low": -1.259,
-     "high": 0.8104
+     "high": 0.8104,
+     "line": null,
+     "called": null
     },
     {
      "name": "usual",
@@ -1589,7 +1619,9 @@
      "gain": -0.2008,
      "luck_in_100": 80.68,
      "low": -1.332,
-     "high": 0.9303
+     "high": 0.9303,
+     "line": null,
+     "called": null
     },
     {
      "name": "again",
@@ -1597,9 +1629,12 @@
      "gain": -0.1725,
      "luck_in_100": 72.06,
      "low": -0.9303,
-     "high": 0.5852
+     "high": 0.5852,
+     "line": null,
+     "called": null
     }
-   ]
+   ],
+   "hardest_line": null
   },
   "all": {
    "rows": 332,
@@ -1651,7 +1686,9 @@
      "gain": -0.02526,
      "luck_in_100": 90.62,
      "low": -0.0632,
-     "high": 0.01269
+     "high": 0.01269,
+     "line": null,
+     "called": null
     },
     {
      "name": "halfway",
@@ -1659,7 +1696,9 @@
      "gain": -0.02435,
      "luck_in_100": 90.3,
      "low": -0.06145,
-     "high": 0.01275
+     "high": 0.01275,
+     "line": null,
+     "called": null
     },
     {
      "name": "usual",
@@ -1667,7 +1706,9 @@
      "gain": -0.02016,
      "luck_in_100": 84.74,
      "low": -0.05912,
-     "high": 0.01881
+     "high": 0.01881,
+     "line": null,
+     "called": null
     },
     {
      "name": "again",
@@ -1675,9 +1716,12 @@
      "gain": 0.1397,
      "luck_in_100": 0.04998,
      "low": 0.07322,
-     "high": 0.2062
+     "high": 0.2062,
+     "line": null,
+     "called": null
     }
-   ]
+   ],
+   "hardest_line": null
   },
   "change": {
    "before": -0.011363,
@@ -1686,7 +1730,8 @@
    "against": "no_change",
    "unit": "points",
    "luck_in_100": 8.55695,
-   "directions": 1
+   "directions": 1,
+   "against_line": null
   },
   "at": "2022-12-28T11:40:03Z",
   "looks_list": [
@@ -1701,7 +1746,8 @@
   ],
   "can_look_again": true,
   "stop": null,
-  "failure": null
+  "failure": null,
+  "counting": false
  },
  "tries": {
   "columns": [],

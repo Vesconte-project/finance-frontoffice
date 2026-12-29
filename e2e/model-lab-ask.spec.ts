@@ -270,3 +270,13 @@ test('a change pressed while another is on its way goes after it, once, on the q
   await expect(page.locator('[data-ask-page][aria-busy]')).toHaveCount(0)
   expect(sent).toEqual([[{ do: 'answer', as: 'yes_no' }], [{ do: 'answer', as: 'order' }]])
 })
+
+test('a run that may not end in time says so beside Run and can still run, and its price says its sum', async ({ page }) => {
+  await openQuestion(page, '/lab/new?from=d818efb4-64c0-5377-9b11-05ad0173f204', 'ask.forecast.may-not-end')
+  const known = page.locator('[data-ask-known]')
+  await expect(known).toContainText('2 tries x 2 coins + 1 try x 10 coins')
+  await expect(known).toContainText('14 coins')
+  await expect(known.locator('[data-may-not-end]')).toContainText('It may not end in time')
+  const run = known.getByRole('button', { name: 'Run', exact: true })
+  await expect(run).not.toHaveAttribute('aria-disabled', 'true')
+})

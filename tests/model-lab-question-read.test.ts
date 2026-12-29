@@ -8,6 +8,7 @@ import { bodyLimit, passQuestion } from '../lib/model-lab/question/passage'
 import { questionApi, QuestionError } from '../lib/model-lab/question/api'
 import { readAnswersParam } from '../lib/model-lab/question/compare'
 import { runKey } from '../lib/model-lab/question/draft'
+import { reading } from '../lib/model-lab/question/shape'
 import * as read from '../lib/model-lab/question/read'
 
 const FOLDER = join(process.cwd(), 'lib', 'model-lab', 'fixtures', 'question')
@@ -23,29 +24,33 @@ const readerOf = (name: string) => READERS.find(([pattern]) => pattern.test(name
 /** Refusals and what `/v1/removals` answers have their own readers. */
 const ELSEWHERE = /^(?:error\.|answer\.deleted$|removal$)/
 
+/** A field that the backend sends and no type here names makes this red: name it in `read.ts`, and draw it if a drawing has it. */
 test('every example of the contract is read, whole and unchanged', () => {
-  assert.equal(names.length, 85)
+  assert.equal(names.length, 88)
   for (const name of names) {
     const reader = readerOf(name)
     if (ELSEWHERE.test(name)) { assert.equal(reader, undefined, name); continue }
     assert.ok(reader, name)
     const sent = asServed(example(name))
     let got: unknown
-    try { got = reader(sent, name) } catch (error) { assert.fail(`${name}: ${String((error as Error).cause)}`) }
+    try {
+      const { value, left } = reading(() => reader(sent, name))
+      got = value
+      assert.deepEqual(left, [], `${name}: fields that no type names`)
+    } catch (error) { assert.fail(`${name}: ${String((error as Error).cause ?? error)}`) }
     assert.deepEqual(got, sent, name)
   }
 })
 
-test('the examples are the files of the contract, with the count of things not used as the backend sends it now', () => {
+test('the examples are the files of the contract, with the fields as the backend sends them now, and three states of its next version', () => {
   const all = createHash('sha256')
   for (const file of readdirSync(FOLDER).sort()) all.update(file).update(readFileSync(join(FOLDER, file)))
-  assert.equal(all.digest('hex'), 'a8481af792bed0713297cc5a44794f2e2d6964b284965c338cc36c438c5e6aa5')
+  assert.equal(all.digest('hex'), 'b8e41f3bed17a355e8f682a573e58ceb48aadadb38b96be5e85efc82236b5ce8')
 })
 
-test('a field, a code or a unit that the contract does not have is refused, and so is a missing field', () => {
+test('a code or a unit that the page does not know is refused, and so is a missing field or one of a wrong kind', () => {
   const link = example('answer.link') as Record<string, unknown> & { shown: Record<string, unknown> }
   for (const [what, value] of [
-    ['a new field', { ...link, verdict: 'good' }],
     ['a code', { ...link, type: 'relation' }],
     ['a unit', { ...link, shown: { ...link.shown, unit: 'percent points' } }],
     ['a missing field', Object.fromEntries(Object.entries(link).filter(([k]) => k !== 'trust'))],
@@ -56,6 +61,43 @@ test('a field, a code or a unit that the contract does not have is refused, and 
   assert.throws(() => read.move({ do: 'buy' }, 'move'))
   assert.throws(() => read.move({ do: 'remove', line: 'coffee', why: 'x' }, 'move'))
   assert.throws(() => read.readDrawing({ ...(example('drawing.link') as object), a: [1] }, 'drawing'), 'columns of different length')
+})
+
+test('a field that the page does not know is left out, wherever it is, and the answer is read', () => {
+  const link = asServed(example('answer.link')) as Record<string, unknown> & { shown: Record<string, unknown> }
+  const { value, left } = reading(() => read.readAnswer({ ...link, verdict: 'good', shown: { ...link.shown, colour: 'red' } }, 'answer'))
+  assert.deepEqual([...left].sort(), ['answer.shown.colour', 'answer.verdict'])
+  assert.deepEqual(value, read.readAnswer(link, 'answer'))
+  assert.ok(!JSON.stringify(value).includes('verdict'))
+  // Of two forms, the one that holds more of what came: a new field does not turn a yes or no into a number.
+  const chance = asServed(example('answer.yes-no')) as { shown: object; now: object }
+  const read2 = read.readAnswer({ ...chance, shown: { ...chance.shown, new: 1 }, now: { ...chance.now, new: 1 } }, 'answer')
+  assert.ok('bins' in read2.shown! && 'usual' in read2.now!)
+})
+
+test('in development one line names the fields that were left out, and nowhere else', async () => {
+  const said: string[] = [], info = console.info, before = process.env.NODE_ENV
+  const mode = (value: string | undefined) => Object.assign(process.env, { NODE_ENV: value })
+  const api = questionApi(async () => ({ id: 'c8ecc22c-9bba-5e8f-b946-8a59de91b87a', shared_at: null, secret: 'a value' }))
+  console.info = (line: string) => { said.push(line) }
+  try {
+    mode('production'); await api.share('x', true)
+    assert.deepEqual(said, [])
+    mode('development'); await api.share('x', true)
+  } finally { console.info = info; mode(before) }
+  assert.equal(said.length, 1)
+  assert.match(said[0], /question\.secret/)
+  assert.doesNotMatch(said[0], /a value/)
+})
+
+test('what is whole without one part: too few events, an erased try, a run whose data is gone', () => {
+  type Any = Record<string, never>
+  const a = asServed(example('answer.link')) as { trust: { statements: Any[] } }
+  const few = read.readAnswer({ ...a, trust: { ...a.trust, statements: a.trust.statements.map((one) => ({ ...one, next: null, cases_missing: null, luck: null, range: null, one_case: null })) } }, 'answer')
+  assert.equal(few.trust!.statements[0].next, null)
+  const after = example('final-test.after') as { looks_list: object[] }
+  const erased = read.readFinalTest({ ...after, price: null, time: null, looks_list: after.looks_list.map((look) => ({ ...look, test_id: null })) }, 'final')
+  assert.ok(erased.looks_list!.every((look) => look.test_id === null) && erased.price === null)
 })
 
 test('the question goes back as it came, with its keys and their order', () => {

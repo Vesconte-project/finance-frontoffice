@@ -3482,7 +3482,8 @@
     "rows": 45,
     "row_is": "event",
     "judged": false,
-    "says": "45 days a new rate began"
+    "says": "45 days a new rate began",
+    "row_length": null
    },
    "moves": [
     {
@@ -3507,7 +3508,8 @@
    "counted": {
     "rows": 311,
     "row_is": "month",
-    "judged": true
+    "judged": true,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,
@@ -3529,7 +3531,8 @@
    "counted": {
     "rows": 154,
     "row_is": "month",
-    "judged": false
+    "judged": false,
+    "row_length": null
    },
    "data_to": "2022-12-28",
    "kept": false,

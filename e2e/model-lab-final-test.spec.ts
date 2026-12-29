@@ -100,7 +100,7 @@ test('the luck comes after the result: the page reads again for a minute, then t
     const response = await route.fetch()
     const body = await response.json()
     const waits = (part: object) => ({ ...part, separate: null, against: null, hardest: null, statement: null })
-    return route.fulfill({ response, json: ready ? body : { ...body, only_apart: waits(body.only_apart), all: waits(body.all), change: null } })
+    return route.fulfill({ response, json: ready ? body : { ...body, only_apart: waits(body.only_apart), all: waits(body.all), change: null, counting: true } })
   })
   await openQuestion(page, PART, 'answer.number.final-test-run,final-test.after')
   const part = page.locator(final)

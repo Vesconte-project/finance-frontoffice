@@ -141,7 +141,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
         </div>
         <div className={styles.stack}>
           {known ? <Known ask={ask} facts={facts} price={price} coins={coins} canRun={canRun} short={short}>{runButton ? <div className={styles.wideRun}>{runButton}</div> : null}</Known> : null}
-          {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} onMove={move} onEdit={() => { setEdited(ask); window.scrollTo({ top: 0 }) }} /> : null}
+          {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} questionId={ask.question_id ?? null} onMove={move} onEdit={() => { setEdited(ask); window.scrollTo({ top: 0 }) }} /> : null}
         </div>
       </div>
       {known && !short && estimated.length ? <div className={styles.panel}><EstimatedDays estimated={facts.estimated} rowIs={facts.judged?.row_is ?? null} onMove={move} busy={busy} /></div> : null}

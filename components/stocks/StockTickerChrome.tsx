@@ -12,7 +12,7 @@ import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { currencyUnit, formatMoney } from '@/lib/currency'
 import type { StockTickerChromeData } from '@/lib/stock-ticker-chrome'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
-import { exploreOf } from '@/lib/model-lab/question/explore'
+import { explorePage } from '@/lib/model-lab/question/explore'
 import styles from './StockTickerChrome.module.css'
 import { formatFullDay } from '@/lib/format-date'
 
@@ -110,7 +110,7 @@ export default function StockTickerChrome({
   // The listing's own currency is no conversion.
   const displayCurrency = resolved.price !== null && requestedCurrency && requestedCurrency !== currencyUnit(resolved.currency)?.currency ? requestedCurrency : null
   const converted = useConvertedPrice(resolved.ticker, displayCurrency)
-  const explore = exploreOf({ kind: 'company', slug: resolved.ticker })
+  const explore = explorePage({ kind: 'company', slug: resolved.ticker })
 
   return (
     <section className={styles.chrome} data-ticker-hero="" data-ticker-chrome="ready" aria-label={`${resolved.ticker} research`}>
@@ -132,7 +132,7 @@ export default function StockTickerChrome({
                 <>
                   {/* On a phone these two move into the menu; the star stays in the band. */}
                   <span className={styles.wideActions}>
-                    {explore ? <ExploreThis pair={explore} as="button" /> : null}
+                    {explore ? <ExploreThis page={explore} as="button" /> : null}
                     {resolved.price === null ? null : (
                       <DisplayCurrencySelect
                         ticker={resolved.ticker}

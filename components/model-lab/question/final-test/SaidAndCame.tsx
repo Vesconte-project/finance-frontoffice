@@ -43,7 +43,7 @@ export default function SaidAndCame({ drawing }: { drawing: Forecast }) {
           {on.map((day, i) => {
             const c = came[i]
             return (
-              <g key={day}>
+              <g key={`${day}-${i}`}>
                 {c !== null ? <line x1={x(i)} x2={x(i)} y1={y(change[i])} y2={y(c)} className={styles.join} /> : null}
                 {c !== null ? <circle cx={x(i)} cy={y(c)} r={R} className={styles.came} /> : null}
                 <circle cx={x(i)} cy={y(change[i])} r={R} className={styles.said} />
@@ -53,7 +53,7 @@ export default function SaidAndCame({ drawing }: { drawing: Forecast }) {
           {[...new Set(labels)].map((i, n, list) => <text key={i} x={x(i)} y={H + 18} textAnchor={n === 0 ? 'start' : n === list.length - 1 ? 'end' : 'middle'} className={styles.axis}>{formatMonth(on[i])}</text>)}
         </svg>
       </div>
-      <ChartTable caption={drawing.title_of_change ?? drawing.title} head={['Month', 'It said', 'Came']} rows={() => on.map((day, i) => ({ key: day, cells: [formatMonth(day), drawn(change[i], unit, { signed: true }), came[i] === null ? 'Not known yet' : drawn(came[i]!, unit, { signed: true })] }))} />
+      <ChartTable caption={drawing.title_of_change ?? drawing.title} head={['Month', 'It said', 'Came']} rows={() => on.map((day, i) => ({ key: `${day}-${i}`, cells: [formatMonth(day), drawn(change[i], unit, { signed: true }), came[i] === null ? 'Not known yet' : drawn(came[i]!, unit, { signed: true })] }))} />
     </figure>
   )
 }

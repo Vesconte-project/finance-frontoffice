@@ -209,7 +209,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "slope",
@@ -218,7 +221,10 @@
    "how": null,
    "group": "rate",
    "from": "example",
-   "settings": []
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "inflation",
@@ -245,7 +251,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   },
   {
    "line": "jobless_move",
@@ -276,7 +285,10 @@
       }
      ]
     }
-   ]
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
   }
  ],
  "found": [],
@@ -794,7 +806,8 @@
    "rows": 308,
    "row_is": "month",
    "first": "1995-01-31",
-   "last": "2020-08-31"
+   "last": "2020-08-31",
+   "row_length": null
   },
   "to_learn": {
    "rows": 120,
@@ -828,11 +841,13 @@
     },
     "fixed": true,
     "pricing_version": "2026-12-29",
-    "provisional": true
+    "provisional": true,
+    "sum": null
    },
    "time": {
     "at_most_seconds": 60,
-    "measured": false
+    "measured": false,
+    "over": null
    }
   },
   "estimated": {
@@ -846,7 +861,8 @@
      "wait": {
       "working_days": 8,
       "after": "value_day",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": 0,
      "kept": true,
@@ -1167,7 +1183,8 @@
      "wait": {
       "working_days": 8,
       "after": "value_day",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": 308,
      "kept": true,
@@ -1393,7 +1410,8 @@
      "wait": {
       "working_days": 23,
       "after": "period_end",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": 308,
      "kept": true,
@@ -1724,7 +1742,8 @@
      "wait": {
       "working_days": 37,
       "after": "period_end",
-      "longest_seen": true
+      "longest_seen": true,
+      "period": "month"
      },
      "rows_left_without": 308,
      "kept": true,
@@ -2061,7 +2080,8 @@
     "rows_left_without": 236
    },
    "note": "Left out, prices in shops and the jobless rate come in only from 2000. Until then it reads the gap between the rates alone.",
-   "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that."
+   "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that.",
+   "rows_with": 1
   }
  },
  "tries": {
@@ -2080,11 +2100,13 @@
   },
   "fixed": true,
   "pricing_version": "2026-12-29",
-  "provisional": true
+  "provisional": true,
+  "sum": null
  },
  "time": {
   "at_most_seconds": 60,
-  "measured": false
+  "measured": false,
+  "over": null
  },
  "stop": null,
  "refusal": null,
@@ -2093,5 +2115,6 @@
   "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
   "engine": "example",
   "trust": "example"
- }
+ },
+ "question_id": null
 }

@@ -13,14 +13,14 @@ import styles from './Ask.module.css'
 const STATES: Readonly<Record<Stop['kind'], AskState>> = { not_held: 'lab.question.ask-not-held', no_right: 'lab.question.ask-no-right', cannot_be_calculated: 'lab.question.ask-not-calculated' }
 
 /** What stands in the place of Run when the question cannot run: the cause, and what can be done. */
-export default function StopPanel({ stop, onMove, onEdit }: Readonly<{ stop: Stop; onMove: (moves: readonly Move[]) => void; onEdit: () => void }>) {
+export default function StopPanel({ stop, questionId, onMove, onEdit }: Readonly<{ stop: Stop; questionId: string | null; onMove: (moves: readonly Move[]) => void; onEdit: () => void }>) {
   const [asked, setAsked] = useState<Readonly<{ on: string } | { failed: string } | 'asking'> | null>(stop.asked_for ? { on: stop.asked_for } : null)
   const on = asked && typeof asked === 'object' && 'on' in asked ? asked.on : null
   const askFor = async () => {
     if (asked === 'asking' || !stop.text) return
     setAsked('asking')
     try {
-      setAsked({ on: (await question.askForData({ text: stop.text, question_id: null })).asked_at })
+      setAsked({ on: (await question.askForData({ text: stop.text, question_id: questionId })).asked_at })
     } catch (error) {
       setAsked({ failed: describeError(error) })
     }

@@ -1,7 +1,7 @@
 import { MISSING_REASON } from '../../missing-value'
 import { coinsAmount, count, drawn, inHundred, rowDay, scaleEnd, timesInHundred, written, type WrittenUnit } from './numbers'
 import type * as read from './read'
-import type { Answer, AnswerType, Facts, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
+import type { Answer, AnswerType, Ask, Facts, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
 
 /**
  * Every word of the Lab's question pages that the site writes: fixed words with the server's numbers in
@@ -18,11 +18,13 @@ export const LAB = {
 } as const
 
 export const ROW_WORDS: Readonly<Record<RowIs, readonly [string, string]>> = {
-  day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'], quarter: ['quarter', 'quarters'], year: ['year', 'years'], event: ['event', 'events'], bunch_of_events: ['group of events', 'groups of events'],
+  day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'], quarter: ['quarter', 'quarters'], year: ['year', 'years'], event: ['event', 'events'], bunch_of_events: ['group of events', 'groups of events'], other: ['case', 'cases'],
 }
 export const rowWord = (rowIs: RowIs, n: number): string => ROW_WORDS[rowIs][n === 1 ? 0 : 1]
 /** `332 months`. */
 export const rowsText = (n: number, rowIs: RowIs): string => `${count(n)} ${rowWord(rowIs, n)}`
+/** How long one row is, for rows that have no name of their own: `5 trading days`. */
+export const rowLength = (of: Readonly<{ row_length?: string | null }> | null): string | null => (of?.row_length ? `One case every ${of.row_length.replace('sessions', 'trading days')}` : null)
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 export const KIND_WORDS: Codes<typeof read.KINDS> = {
@@ -40,15 +42,25 @@ export const EVERY_WORDS = { day: 'Every day', week: 'Every week', month: 'Every
 
 /** A simple answer, by the type of question it is set against. */
 const SIMPLE: Readonly<Record<SimpleAnswer, string>> = {
-  no_link: 'two things with no link', no_change: 'no change', usual: 'the usual change so far', halfway: 'half way between no change and the usual', again: 'the same change as last time', always_no: 'always no',
+  compared_line: 'the line you compared it with', no_link: 'two things with no link', no_change: 'no change', usual: 'the usual change so far', halfway: 'half way between no change and the usual', again: 'the same change as last time', always_no: 'always no',
 }
-export function simpleWord(name: SimpleAnswer, type: AnswerType): string {
+/** `called` is the name of a line that the person put there. No name: which one is the hardest is not counted yet. */
+export function simpleWord(name: SimpleAnswer | null, type: AnswerType, called: string | null = null): string {
+  if (name === null) return 'the simple answers'
+  if (name === 'compared_line') return called ?? SIMPLE.compared_line
   if (name === 'usual') return type === 'yes_no' ? 'the usual share' : type === 'after' ? 'the usual' : SIMPLE.usual
   if (name === 'again') return type === 'yes_no' ? 'the same as last time' : SIMPLE.again
   return SIMPLE[name]
 }
-const rival = (name: SimpleAnswer, type: AnswerType): string => (name === 'no_change' || name === 'halfway' || name === 'always_no' ? `“${simpleWord(name, type)}”` : simpleWord(name, type))
+const rival = (name: SimpleAnswer | null, type: AnswerType, called: string | null = null): string => (name === 'no_change' || name === 'halfway' || name === 'always_no' ? `“${simpleWord(name, type)}”` : simpleWord(name, type, called))
 export const againstWords = rival
+type Against = Pick<NonNullable<Answer['against']>, 'hardest' | 'hardest_line' | 'list'>
+type SimpleRow = Against['list'][number]
+/** The row of the hardest simple answer. Two lines of the person have one code, so the line says which. */
+export const hardestRow = (against: Readonly<{ hardest?: SimpleAnswer | null; hardest_line?: string | null; list?: Against['list'] }>): SimpleRow | null =>
+  against.list?.find((one) => one.name === against.hardest && (one.line ?? null) === (against.hardest_line ?? null)) ?? null
+/** The hardest simple answer in a sentence. */
+export const hardestWords = (against: Against, type: AnswerType): string => rival(against.hardest, type, hardestRow(against)?.called)
 /** What the answer calls itself in the list of the simple answers. */
 export const ownWord = (type: AnswerType): string => (type === 'number' || type === 'yes_no' ? 'This forecast' : 'This answer')
 
@@ -78,7 +90,7 @@ const RANGE_RIGHT = (n: number) => `Of 100 ranges made like this, ${drawn(n, 'in
 
 export function fiveTitle(statement: Statement, answer: Answer): string {
   if (statement.about === 'link') return `How far to trust the link, ${gainText(statement.gain, statement.unit)}`
-  if (statement.about === 'closer' && answer.against) return `How far to trust it, against ${rival(answer.against.hardest, answer.type)}`
+  if (statement.about === 'closer' && answer.against) return `How far to trust it, against ${hardestWords(answer.against, answer.type)}`
   if (statement.about === 'tells_apart') return `Whether it tells the ${answer.period ? rowWord(answer.period.row_is, 2) : 'cases'} apart`
   if (statement.about === 'more_than_usual') return `How far to trust the difference, ${gainText(statement.gain, statement.unit)}`
   return 'How far to trust it'
@@ -96,9 +108,9 @@ function luck(s: Statement, answer: Answer): FiveNumber {
   if (s.about === 'link') return { ...base, value, says: `Two things with no link${tries > 1 ? '' : ' at all'} end this far from zero, or farther${inOne}.${tried}` }
   if (s.about === 'tells_apart') return { ...base, value, says: `Chances said without knowing tell them apart this well${plainly}.${tried}` }
   if (s.about === 'closer' && answer.type === 'yes_no' && answer.against) {
-    return { ...base, value, says: `“${capital(simpleWord(answer.against.hardest, answer.type))}” is the hardest of ${count(rivals)} simple answers to beat. Chances said without knowing get this close${plainly}.${tried}` }
+    return { ...base, value, says: `“${capital(simpleWord(answer.against.hardest, answer.type, hardestRow(answer.against)?.called))}” is the hardest of ${count(rivals)} simple answers to beat. Chances said without knowing get this close${plainly}.${tried}` }
   }
-  if (s.about === 'closer' && answer.against) return { ...base, value, says: `A forecast that knows nothing does this well against ${rival(answer.against.hardest, answer.type)}, the hardest of ${count(rivals)} simple answers to beat${tries > 1 ? `, in one of ${small(tries)} tries` : ''}.${tried}` }
+  if (s.about === 'closer' && answer.against) return { ...base, value, says: `A forecast that knows nothing does this well against ${hardestWords(answer.against, answer.type)}, the hardest of ${count(rivals)} simple answers to beat${tries > 1 ? `, in one of ${small(tries)} tries` : ''}.${tried}` }
   if (s.about === 'more_than_usual') return { ...base, value, says: `Days picked without knowing end this far from the usual, or farther${inOne}.${tried}` }
   return { ...base, value, says: `Luck gets this far, or farther${inOne}.${tried}` }
 }
@@ -121,17 +133,18 @@ function range(s: Statement, answer: Answer): FiveNumber {
     const years = answer.period && tries === 1 && s.about === 'link' ? ` of these ${count(answer.period.years)} years` : ''
     return { ...base, value, strip, says: `Where the link${years} lies, ${same}${tail}` }
   }
-  if (s.about === 'closer' && answer.type === 'yes_no' && answer.against) return { ...base, value, strip, says: `Points of chance closer than ${rival(answer.against.hardest, answer.type)}, ${same}${all}. It was ${drawn(s.gain, s.unit)}.${byItself} ${RANGE_RIGHT(right)}` }
+  if (s.about === 'closer' && answer.type === 'yes_no' && answer.against) return { ...base, value, strip, says: `Points of chance closer than ${hardestWords(answer.against, answer.type)}, ${same}${all}. It was ${drawn(s.gain, s.unit)}.${byItself} ${RANGE_RIGHT(right)}` }
   if (s.about === 'closer' && answer.against) {
     const far = (v: number) => `${drawn(Math.abs(v), s.unit)} ${side(v)}`
-    return { ...base, value, strip, says: `${s.unit === null ? 'Closer' : `${capital(s.unit === 'points' || s.unit === 'percent' ? 'points' : s.unit)} closer`} than ${rival(answer.against.hardest, answer.type)}: from ${far(low)} to ${far(high)}, ${same}${tail}` }
+    return { ...base, value, strip, says: `${s.unit === null ? 'Closer' : `${capital(s.unit === 'points' || s.unit === 'percent' ? 'points' : s.unit)} closer`} than ${hardestWords(answer.against, answer.type)}: from ${far(low)} to ${far(high)}, ${same}${tail}` }
   }
   return { ...base, value, strip, says: `The difference from the usual, ${same}${tail}` }
 }
 
 function next(s: Statement, answer: Answer): FiveNumber {
   const base = { id: 'next', name: FIVE_NAMES.next, strip: null } as const
-  if (s.next.state === 'measured') {
+  // With too few events it was not measured, and the rest of the answer stands.
+  if (s.next?.state === 'measured') {
     const held = drawn(s.next.held_in_100, 'in_100')
     const none = drawn(s.next.held_when_nothing_in_100, 'in_100')
     return { ...base, value: { number: `${held} or ${none}`, unit: 'times in 100' }, says: `In ${count(s.next.stretches)} stretches of other real series, a link kept its direction in the years after ${held} times in 100 when there was one, and ${none} when there was none.` }
@@ -143,8 +156,9 @@ function next(s: Statement, answer: Answer): FiveNumber {
 function cases(s: Statement, answer: Answer): FiveNumber {
   const base = { id: 'cases', name: FIVE_NAMES.cases, strip: null } as const
   const c = s.cases_missing
+  if (!c) return { ...base, value: { missing: MISSING_REASON.notCalculated }, says: 'It takes more cases.' }
   if (c.state === 'no_gain') {
-    const missed = answer.against && s.about === 'closer' ? ` It missed by ${written(Math.abs(s.gain), s.unit)} more than ${rival(answer.against.hardest, answer.type)}.` : ''
+    const missed = answer.against && s.about === 'closer' ? ` It missed by ${written(Math.abs(s.gain), s.unit)} more than ${hardestWords(answer.against, answer.type)}.` : ''
     return { ...base, value: { missing: MISSING_REASON.notCalculated }, says: `The years it takes are counted for a gain.${missed}` }
   }
   if (c.smallest_seen !== null && s.unit === 'link') {
@@ -165,7 +179,7 @@ function oneCase(s: Statement, answer: Answer): FiveNumber {
   if (s.about === 'link' || s.about === 'tells_apart') return { ...base, value: { number: gainText(without, s.unit), unit: null }, says: `The link without ${best}, the ${one} that gives most of it.` }
   if (s.about === 'closer' && answer.against) {
     const value = { number: drawn(Math.abs(without), s.unit), unit: side(without) }
-    return { ...base, value, says: answer.type === 'yes_no' ? `Points of chance, on average, without ${best}, its best ${one}.` : `On average, against ${rival(answer.against.hardest, answer.type)}, without ${best}, its best ${one}.` }
+    return { ...base, value, says: answer.type === 'yes_no' ? `Points of chance, on average, without ${best}, its best ${one}.` : `On average, against ${hardestWords(answer.against, answer.type)}, without ${best}, its best ${one}.` }
   }
   return { ...base, value: { number: gainText(without, s.unit), unit: null }, says: `The difference from the usual without ${best}, the ${one} that gives most of it.` }
 }
@@ -248,6 +262,7 @@ export const technicalGroup = (key: TechnicalKey, type: AnswerType): TechnicalGr
   return typeof group === 'string' ? group : group[type] ?? 'luck'
 }
 /** A way of learning, by the engine's own name. */
+export const NOW_HEAD = { thing: 'Thing', says: 'It says', change: 'Change', until: 'For', none: 'The same day' } as const
 export const LEARNER_WORDS: Readonly<Record<string, string>> = { ridge: 'Ridge regression', logit: 'Logistic regression', gbm: 'Gradient boosting', forest: 'Random forest', svm: 'Support vector machine', knn: 'k-nearest neighbours' }
 
 /* ---------- stops, refusals, failures ---------- */
@@ -287,7 +302,7 @@ export const REFUSAL_WORDS: Codes<typeof read.REFUSALS> = {
 export const FAILURE_WORDS: Codes<typeof read.FAILURES> = { question_memory_limit: 'It needed more memory than one run may use.', question_time_limit: 'The time ended before the answer.', question_refused: 'The engine could not read the question.' }
 export const failureWord = (code: string): string => (FAILURE_WORDS as Readonly<Record<string, string>>)[code] ?? 'The run stopped before the answer.'
 export const UNAVAILABLE_WORDS: Codes<typeof read.UNAVAILABLE> = {
-  stopped: 'It did not run', open_a_version: 'Open one try', counting: COUNTING, files_expired: 'Files removed', no_new_value: 'No recent value', source_withdrawn: 'Source withdrawn', old_run: MISSING_REASON.notRecorded,
+  stopped: 'It did not run', open_a_version: 'Open one try', counting: COUNTING, files_expired: 'Files removed', no_new_value: 'No recent value', hidden_until_the_final_test: 'Hidden until the final test', source_withdrawn: 'Source withdrawn', old_run: MISSING_REASON.notRecorded,
   of_the_owner: 'Only its owner sees it', fewer_than_9_rows: 'Under 9 cases', too_few_for_luck: 'Too few cases', not_calculated: MISSING_REASON.notCalculated,
 }
 export const unavailableWord = (answer: Pick<Answer, 'unavailable'>, field: string): string => {
@@ -315,12 +330,22 @@ export const ASK_ERRORS: Readonly<Record<string, string>> = {
 }
 
 export const priceText = (price: Pick<Price, 'amount' | 'unit'>): string => `${coinsAmount(price.amount)} ${price.amount === 1 ? price.unit.one : price.unit.many}`
+/** What a run with several tries costs, when it is made of more than one: `3 tries x 2 coins`. */
+export const priceSum = ({ sum, versions, unit }: Pick<Price, 'sum' | 'versions' | 'unit'>): string | null =>
+  sum && versions > 1 ? sum.map((row) => `${count(row.versions)} ${plural(row.versions, 'try', 'tries')} x ${priceText({ amount: row.each, unit })}`).join(' + ') : null
+const minutes = (seconds: number): string => { const n = Math.max(1, Math.round(seconds / 60)); return `${count(n)} ${plural(n, 'minute')}` }
+/** The warning beside Run. It is a guess, so it stops nobody. */
+export function overText({ expected_seconds: expected, limit_seconds: limit, in_time: others }: NonNullable<Ask['time']>['over'] & object): string {
+  const names = others.flatMap((name) => (Object.hasOwn(LEARNER_WORDS, name) ? [LEARNER_WORDS[name]] : []))
+  return `It may not end in time: about ${minutes(expected)} are expected, and the limit is ${minutes(limit)}.${names.length ? ` Expected to end in time: ${names.join(', ')}.` : ''}`
+}
 export const timeText = (seconds: number): string => (seconds <= 60 ? 'under 1 minute' : `up to ${count(Math.ceil(seconds / 60))} minutes`)
 export const kindOf = (type: AnswerType): Kind => ({ link: 'together', after: 'after', number: 'forecast', yes_no: 'forecast', order: 'forecast', money: 'money' } as const)[type]
 
 /* ---------- the page of a result ---------- */
 
 export const RESULT = {
+  changeAlone: 'The change alone: the level it starts from is not told yet.',
   luckNotYet: 'The luck is not there yet.',
   readAgain: 'Read again',
   compare: 'Compare', keep: 'Keep', kept: 'Kept', more: 'More', share: 'Share with admins', unshare: 'Stop sharing', download: 'Download', rename: 'Rename', delete: 'Delete', seeDays: 'See the days', seeMeasures: 'See each measure', forecastSays: 'This forecast says',
@@ -350,7 +375,7 @@ export function underText(answer: Answer): string {
   const rows = rowsText(period.rows, period.row_is)
   const span = spanText(period.first, period.last, period.row_is)
   if (answer.type !== 'number' && answer.type !== 'yes_no') return `${before}${capital(rows)}, ${span}.`
-  const said = now && 'value' in now ? `Said on ${rowDay(now.said, 'day')}. ${now.next && answer.type === 'number' ? `The next one comes on ${rowDay(now.next, 'day')}. ` : ''}` : ''
+  const said = now && 'usual' in now ? `Said on ${rowDay(now.said, 'day')}. ${now.next && answer.type === 'number' ? `The next one comes on ${rowDay(now.next, 'day')}. ` : ''}` : ''
   const came = period.times === undefined ? '' : ` It came ${count(period.times)} ${plural(period.times, 'time')}.`
   const waits = period.waiting ? ` The last ${count(period.waiting)} wait for their answer.` : ''
   const kept = apart?.rows && apart.state !== 'none_kept' ? ` The newest ${rowsText(apart.rows, period.row_is)} are kept apart.` : ''
@@ -363,10 +388,14 @@ export function afterBig(says: readonly Piece[]): Readonly<{ unit: string | null
   return first && 'text' in first && first.text.startsWith('in 100 ') ? { unit: 'in 100', rest: [{ text: first.text.slice(7) }, ...rest] } : { unit: null, rest: says }
 }
 export const farOff = (rows: number, rowIs: RowIs): string => `How far off it was before, on average, in ${rowsText(rows, rowIs)}.`
-export const farOffRival = (name: SimpleAnswer, type: AnswerType, rowIs: RowIs): string => `How far off ${rival(name, type)} was, in the same ${rowWord(rowIs, 2)}.`
+export const farOffRival = (against: Against, type: AnswerType, rowIs: RowIs): string => `How far off ${hardestWords(against, type)} was, in the same ${rowWord(rowIs, 2)}.`
 export const linkThen = (number: number, value: number, unit: Unit | null): string => `The link, from −1 to +1. In try ${number} it was ${gainText(value, unit)}.`
 export const medianText = (usual: number, unit: Unit | null): string => `The middle one: half had more after them. Usual: ${gainText(usual, unit)}.`
 /** The first line about the estimated days; null when no answer read one. */
+/** How many of the rows before a run rest on a day that we estimated. */
+export const restText = (rows: number, of: number): string => `${count(rows)} of ${count(of)} use a day of publication we estimated`
+export const manyNow = (of: number): string => `What it says now of ${count(of)} things`
+export const seeThings = (of: number): string => `See all ${count(of)}`
 export const estimatedText = (rows: number, of: number): string | null => (rows === 0 ? null : `${rows === of ? `All ${count(of)}` : `${count(rows)} of ${count(of)}`} answers use a day of publication we estimated.`)
 export const apartQuestion = (rowIs: RowIs): string => `does it tell the ${rowWord(rowIs, 2)} apart?`
 /** `under 1 time in 100`. */
@@ -409,11 +438,11 @@ export function partHint(id: PartId, answer: Answer): string {
   switch (id) {
     case 'compared-with': {
       if (!against) return unavailableWord(answer, 'against')
-      const first = against.list.find((x) => x.name === against.hardest) ?? against.list[0]
+      const first = hardestRow(against) ?? against.list[0]
       if (type === 'link') return `${capital(simpleWord(against.hardest, type))}: 0`
-      if (type === 'after') return first?.value == null ? capital(simpleWord(against.hardest, type)) : `${capital(simpleWord(first.name, type))}: ${gainText(first.value, against.unit)}`
+      if (type === 'after') return first?.value == null ? capital(simpleWord(against.hardest, type)) : `${capital(simpleWord(first.name, type, first.called))}: ${gainText(first.value, against.unit)}`
       const many = `${count(against.list.length)} simple ${plural(against.list.length, 'answer')}`
-      return type === 'yes_no' && first?.miss != null ? `${many}, ${simpleWord(first.name, type)} ${missText(first.miss, against.unit)}` : many
+      return type === 'yes_no' && first?.miss != null ? `${many}, ${simpleWord(first.name, type, first.called)} ${missText(first.miss, against.unit)}` : many
     }
     case 'final-test': {
       if (!final) return unavailableWord(answer, 'final_test')
@@ -422,7 +451,7 @@ export function partHint(id: PartId, answer: Answer): string {
     }
     case 'periods':
       if (!parts) return unavailableWord(answer, 'parts')
-      if (parts.closer_in !== null && against) return `Closer than ${rival(against.hardest, type)} in ${count(parts.closer_in)} of ${count(parts.of)} stretches`
+      if (parts.closer_in !== null && against) return `Closer than ${hardestWords(against, type)} in ${count(parts.closer_in)} of ${count(parts.of)} stretches`
       return `${parts.list.map((p) => gainText(p.value, answer.shown ? answer.shown.unit : 'link')).join(', ')} in ${small(parts.list.length)} stretches`
     case 'luck': {
       const luck = trust?.statements[0]?.luck
@@ -443,7 +472,7 @@ export function partHint(id: PartId, answer: Answer): string {
       return question?.choices ? `${count(question.choices.count)} choices by us, ${count(question.choices.settings)} settings` : question ? 'In full' : unavailableWord(answer, 'question')
   }
 }
-export const stretchesText = (closer: number, of: number, name: SimpleAnswer, type: AnswerType): string => `Closer than ${rival(name, type)} in ${count(closer)} of ${count(of)} stretches of equal years.`
+export const stretchesText = (closer: number, of: number, against: Against, type: AnswerType): string => `Closer than ${hardestWords(against, type)} in ${count(closer)} of ${count(of)} stretches of equal years.`
 export const casesRead = (from: number, to: number, of: number): string => `${count(from)} to ${count(to)} of ${count(of)}`
 export const casesWritten = (written: number, rows: number): string => `The newest ${count(written)} of ${count(rows)} can be read here.`
 export const COUNTED_WORDS = {
@@ -495,7 +524,7 @@ export const ASK = {
   anotherMeasure: 'Another measure of', anotherThing: 'Another thing', remove: 'Remove', inThisQuestion: 'in this question', closeList: 'Close the list',
   undo: 'Undo the change', leftOut: 'Left out', notInIt: 'What was not found is not in it. The rest stays as you wrote it.', dataChanged: 'The data changed since that run',
   separate: 'Separate periods of', events: 'Events', separateEvents: 'separate', yourTry: 'This will be your try', onThis: 'on this question', triesCounted: 'Tries the luck will count', triesInRun: 'Tries in this run', finalLater: 'Final test, later',
-  time: 'Time', price: 'Price', examplePrice: 'Price, an example', anExamplePrice: 'An example price.', estimated: 'Days of publication estimated', cases: 'Cases', notCounted: 'Not counted',
+  time: 'Time', price: 'Price', examplePrice: 'Price, an example', example: 'an example price', anExamplePrice: 'An example price.', estimated: 'Days of publication estimated', cases: 'Cases', notCounted: 'Not counted',
   yourTries: 'Your tries on this question', tryNumber: 'Try', link: 'Link', resultColumn: 'Result', luckColumn: 'Luck, in 100',
   chosen: 'Chosen by us', seeAll: 'See all', closeAll: 'Close all', close: 'Close', severalTries: 'Try several', oneValue: 'Use one', otherLength: 'Another length', set: 'Set', noEnd: 'No limit', numbers: 'Two or more, with commas, are tries.',
   finalStep: 'The final test is a step of its own, after you see the result. Run it when you want, as often as you want. Each look is counted.',
@@ -537,6 +566,7 @@ export const inHundredOf = (luck: Readonly<{ alone_in_100: number; counted_in_10
 export const DRAWING_WORDS = {
   same: 'Same way', opposite: 'Opposite ways', miss: 'Its average miss', apart: 'Kept apart', waits: 'Not judged yet', said: 'What it said', came: 'What came', notYet: 'Not known yet',
   changeSaid: 'Change it said', changeCame: 'Change that came', average: 'The average after it', usual: 'The usual', eachTime: 'Each time', against: 'Against the simple answers', yes: 'Yes', no: 'No', alreadySo: 'Already so', saidOnAverage: 'Said on average', cases: 'Cases', group: 'Group',
+  manyThings: 'This answer is about more than one thing, so one line cannot show it. Each case is in “Every case”.', until: 'For', ownDay: 'The same day',
   noCurrency: 'Money whose currency is not known, or in more than one.',
 } as const
 export const oneDot = (rowIs: RowIs): string => `One dot, one ${rowWord(rowIs, 1)}`

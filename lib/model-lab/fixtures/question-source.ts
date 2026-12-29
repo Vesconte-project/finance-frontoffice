@@ -104,7 +104,7 @@ export function exampleSend(cookie: string | undefined): Send {
       if (name === 'drawing.final-test' ? query?.part !== 'apart' : path.endsWith('/drawing') && query?.part === 'apart') return false
       return route.startsWith(`${method} `) && pattern(route).test(path)
     })
-    const name = error ?? own ?? (path === '/ask' && query?.concept ? 'ask.explore' : usual(method, path, body, query?.part))
+    const name = error ?? own ?? (path === '/ask' && query?.page ? 'ask.explore' : usual(method, path, body, query?.part))
     if (!name) throw new ModelLabError('not-found')
     const { status } = examples()[name]
     const answer = example(name)

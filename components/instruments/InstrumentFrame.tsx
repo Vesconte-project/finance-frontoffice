@@ -7,7 +7,7 @@ import ExploreThis from '@/components/model-lab/question/measures/ExploreThis'
 import TickerUniverse from '@/components/stocks/TickerUniverse'
 import page from '@/components/instruments/InstrumentPage.module.css'
 import { tabsOf, type InstrumentContent } from '@/lib/instruments/page'
-import { exploreOf } from '@/lib/model-lab/question/explore'
+import { explorePage } from '@/lib/model-lab/question/explore'
 import { cn } from '@/lib/utils'
 
 /**
@@ -29,13 +29,13 @@ export default function InstrumentFrame({
 }) {
   const { identity, choices = {}, later, awaited, mark, unsure, laterLabels } = content
   // What the Model Lab can ask of it. Drawn after the page, and only for a reader who can open the Lab.
-  const explore = exploreOf({ kind: identity.kind, slug: basePath.split('/').at(-1) ?? '', code: identity.code })
+  const explore = explorePage({ kind: identity.kind, slug: basePath.split('/').at(-1) ?? '' })
   return (
     <OfferedChoices choices={choices} later={later} awaited={awaited} tabs={tabsOf(content)} unsure={unsure} laterLabels={laterLabels} basePath={basePath}>
       <div className={layout.page} data-stock-ticker-layout="" data-instrument-page={identity.kind}>
         <TickerUniverse node={identity.code ?? identity.name} />
-        <InstrumentBand identity={identity} basePath={basePath} mark={mark} actions={explore ? <ExploreThis pair={explore} as="button" /> : null} />
-        <div className={cn(layout.content, page.content)} data-arrival-part="content">{children}{explore ? <ExploreThis pair={explore} as="block" /> : null}</div>
+        <InstrumentBand identity={identity} basePath={basePath} mark={mark} actions={explore ? <ExploreThis page={explore} as="button" /> : null} />
+        <div className={cn(layout.content, page.content)} data-arrival-part="content">{children}{explore ? <ExploreThis page={explore} as="block" /> : null}</div>
         <InstrumentTabSwipe basePath={basePath} />
       </div>
     </OfferedChoices>
