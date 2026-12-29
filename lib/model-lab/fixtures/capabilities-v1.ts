@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit d05c13d (`vocabulary.reasons`: every reason code), copied as served:
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit d35c8f2 (`context.comparisons`, the view of a finished run), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -2525,6 +2525,7 @@ export const CAPABILITIES_V1: unknown = {
         "tradability.costs",
         "tradability.stress",
         "context.regimes",
+        "context.comparisons",
         "prediction.calibration",
         "why.importance",
         "data.folds",
@@ -2570,6 +2571,7 @@ export const CAPABILITIES_V1: unknown = {
         "tradability.stress",
         "context.regimes",
         "context.benchmarks",
+        "context.comparisons",
         "prediction.calibration",
         "why.importance",
         "data.folds",
@@ -2617,6 +2619,7 @@ export const CAPABILITIES_V1: unknown = {
         "tradability.stress",
         "context.regimes",
         "context.benchmarks",
+        "context.comparisons",
         "why.importance",
         "data.folds",
         "data.timing",
@@ -2970,6 +2973,20 @@ export const CAPABILITIES_V1: unknown = {
       "id": "context.benchmarks",
       "plan": null,
       "surface": "variant"
+    },
+    {
+      "availability": {
+        "reason": null,
+        "state": "available"
+      },
+      "fields": [
+        "run",
+        "lines",
+        "official"
+      ],
+      "id": "context.comparisons",
+      "plan": null,
+      "surface": "view"
     },
     {
       "availability": {
@@ -5254,6 +5271,7 @@ export const CAPABILITIES_V1: unknown = {
         "benchmark_completeness_unknown",
         "benchmark_daily_returns_invalid",
         "benchmark_day_count_unverified",
+        "benchmark_days_missing",
         "benchmark_incomplete",
         "benchmark_is_cash",
         "benchmark_is_hypothesis",
@@ -5279,6 +5297,8 @@ export const CAPABILITIES_V1: unknown = {
         "cost_assumptions_not_recorded",
         "counts_inconsistent",
         "coverage_mismatch",
+        "currency_choice_needed",
+        "currency_unknown",
         "cutoff_not_recorded",
         "daily_cost_reconciliation_not_exported",
         "daily_costs_unavailable",
@@ -5314,6 +5334,7 @@ export const CAPABILITIES_V1: unknown = {
         "feature_lag_not_recorded",
         "first_day_not_recorded",
         "folds_not_served",
+        "fx_rates_unavailable",
         "gross_series_invalid",
         "group_not_found",
         "guard_does_not_hold",
@@ -5368,6 +5389,7 @@ export const CAPABILITIES_V1: unknown = {
         "no_observations",
         "no_positions_simulated",
         "no_price_shard",
+        "no_rate",
         "no_research_permission",
         "no_rows",
         "no_runs",
@@ -5416,7 +5438,16 @@ export const CAPABILITIES_V1: unknown = {
         "period_boundaries_not_recorded",
         "period_schedule_not_recorded",
         "picked_after_results",
+        "policy_rate_has_a_gap",
+        "policy_rate_not_held",
+        "policy_rate_not_known_yet",
+        "policy_rate_starts_after_run",
+        "policy_rate_unavailable",
         "predictions_busy",
+        "prices_do_not_match",
+        "prices_end_before_run",
+        "prices_have_a_gap",
+        "prices_start_after_run",
         "pro_plan_required",
         "probabilities_not_reported",
         "read_budget_exhausted",
@@ -5427,6 +5458,7 @@ export const CAPABILITIES_V1: unknown = {
         "results_not_configured",
         "results_temporarily_unavailable",
         "results_unreadable",
+        "return_days_not_recorded",
         "rigor_not_recorded",
         "run_not_completed",
         "sealed_numbers_missing",
@@ -5529,6 +5561,10 @@ export const CAPABILITIES_V1: unknown = {
         "storage_held_by_runs",
         "storage_quota_exhausted",
         "too_many_variants"
+      ],
+      "refused_view": [
+        "benchmark_is_hypothesis",
+        "unsupported_idle_rate"
       ],
       "stopped": [
         "already_opened_elsewhere",

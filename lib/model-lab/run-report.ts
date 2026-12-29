@@ -6,6 +6,7 @@ import type { Job } from './jobs'
 import { RUN, labHref } from './ia'
 import { formatDay } from '../format-date'
 import { reasonText } from './results'
+import { choiceParams, type RunViewChoice } from './run-view'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks):
@@ -151,13 +152,14 @@ export function readReportTab(asked: unknown, isSet: boolean, layout?: ReportLay
   return reportTabs(layout).some((t) => t.key === asked) ? asked : 'overview'
 }
 
-/** A report address: the Overview is the bare run address; a set's chosen variant stays in it. */
-export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null; evidence?: EvidencePage | 'all' | null }> = {}): string {
+/** A report address: the Overview is the bare run address; a set's chosen variant and the chosen money stay in it. */
+export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null; evidence?: EvidencePage | 'all' | null; /** The money the page is read in, kept from one page of the run to the next. */ view?: RunViewChoice }> = {}): string {
   const q = new URLSearchParams()
   if (opts.evidence) q.set('tab', 'checks')
   else if (opts.tab && opts.tab !== 'overview') q.set('tab', opts.tab)
   if (opts.evidence) q.set('evidence', opts.evidence)
   if (opts.variant) q.set('variant', opts.variant)
+  if (opts.view) for (const [key, value] of choiceParams(opts.view)) q.set(key, value)
   const s = q.toString()
   return s ? `${labHref.run(id)}?${s}` : labHref.run(id)
 }
@@ -215,6 +217,7 @@ export const REPORT_BLOCKS: Readonly<Record<string, Readonly<{ title: string; pl
   'tradability.stress': { title: 'Under stress', place: 'overview' },
   'context.regimes': { title: 'Calm and rough markets', place: 'overview' },
   'context.benchmarks': { title: 'Other benchmarks', place: 'overview' },
+  'context.comparisons': { title: 'Compared with', place: 'overview' },
   'prediction.calibration': { title: 'Predicted against actual', place: 'overview' },
   'prediction.predicted_vs_actual': { title: 'Predicted vs actual', place: 'overview' },
   'prediction.error_by_size': { title: 'Error by size', place: 'overview' },
@@ -353,6 +356,9 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
       return onDetail(data, 'regimes')
     case 'context.benchmarks':
       return onDetail(data, 'benchmarks')
+    // Its own read (`run-view.ts`): the block says itself what that read could not give.
+    case 'context.comparisons':
+      return { present: true, reason: null }
     case 'prediction.calibration':
       if (!d) return onDetail(data, 'prediction')
       if (d.prediction === undefined) return { present: false, reason: 'envelope_not_served' }

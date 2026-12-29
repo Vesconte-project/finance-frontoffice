@@ -24,6 +24,7 @@ export default function BlockFrame({
   reason,
   tag,
   aside,
+  note,
   family,
   level = 2,
   plan,
@@ -39,6 +40,8 @@ export default function BlockFrame({
   tag?: Readonly<{ tag: AvailabilityTag; reason?: string | null }>
   /** Right of the title: a control that changes this block, or a fact such as a count. */
   aside?: React.ReactNode
+  /** One line under the title on what its figures are, where the page shows others beside them. */
+  note?: string | null
   /** A family whose hue draws the top rule. */
   family?: string
   level?: 2 | 3
@@ -61,13 +64,14 @@ export default function BlockFrame({
       className={cn('relative min-w-0 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] p-5', className)}
     >
       {family ? <span aria-hidden="true" className="absolute left-0 top-0 h-0.5 w-3/5" style={{ background: `linear-gradient(90deg, ${familyColor(family)}, transparent)` }} /> : null}
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+      <div className={cn('flex flex-wrap items-start justify-between gap-3', note && !locked ? 'mb-1' : 'mb-3')}>
         <Heading className="text-card-title text-content-primary">{title}</Heading>
         <div className="flex flex-wrap items-center gap-3">
           {locked ? null : aside}
           {shownTag ? <AvailTag tag={shownTag.tag} reason={shownTag.reason} /> : null}
         </div>
       </div>
+      {note && !locked ? <p className="mb-3 text-caption text-content-secondary" data-block-note="">{note}</p> : null}
       {state === 'ok' ? (
         children
       ) : state === 'not_evaluated' ? (
