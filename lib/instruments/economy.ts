@@ -16,7 +16,7 @@ export type Choices<T> = Readonly<Record<string, T>>
 
 export type MeetingOutcome = { key: string; label: string; move: string; now: number; before: number }
 
-/** Counted from the month of the first move: the rate against the month before it, shares against that month. */
+/** Counted from the month of the first move, each against the month before it. */
 export type RateCycle = { rate: readonly OverlayLine[]; shares: readonly OverlayLine[] }
 
 export type BankOverview = {

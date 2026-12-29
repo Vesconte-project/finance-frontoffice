@@ -6,68 +6,73 @@
  * different lengths: the hero must adapt to whatever name the registry
  * supplies, from a few letters to a long legal name.
  */
+import { moment } from './when.mjs'
 
 const FIXTURE_TICKERS = {
-  QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
   // Suspended listings whose dates move with the clock, so the review stays ahead
   // (pauseFixtureDates). FAIL's history does not load; NONE has no stored history.
-  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: 'DKK 2.1T', exchange: 'CPH', currency: 'DKK' },
-  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
-  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: '2100000000000', exchange: 'CPH', currency: 'DKK' },
+  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
+  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
   // Listings that are not tracked any more (registry inactive, removed): history only.
   // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
-  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '$310M' },
-  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '$90M' },
+  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '310000000' },
+  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '90000000' },
   // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
-  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '$2.4B' },
-  QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '2400000000' },
+  QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
   // Ten years of prices, a long gap, and trading again for the last ~100 days: it is not new.
-  QAREINST: {name:'Qa Reinstated Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
+  QAREINST: {name:'Qa Reinstated Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText: '1000000000'},
   // ENG-272: the complete history streams after the page. QASLOW's arrives late, QAFAIL's never.
-  QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
   // Its summary arrives late, and the overview's title waits for it (e2e/page-titles.spec.ts).
-  QAWAIT: {name:'Qa Late Summary Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  QAWAIT: {name:'Qa Late Summary Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
+  QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
   // Fundamentals by year and by quarter: a foreign private issuer (20-F) that reports years only.
-  QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '$62B' },
+  QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '62000000000' },
   // Fundamentals by year and by quarter: fifteen fiscal years with quarters, free cash flow negative in some quarters.
-  QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
+  QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
-  QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '$3.4B' },
-  // An ETF: the tabs draw a fund's chapters.
-  QAFUND: { name: 'Qa Broad Market ETF', price: 88.4, change: 0.2, changePercent: 0.23, marketCapText: null, assetType: 'etf' },
+  QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
   // In the search list, with no list of holdings: it keeps this page (instrument-funds.mjs).
   QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   QAFILED: { name: 'Qa Filing Fund ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
-  QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
-  QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
+  QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '4980000000000' },
+  QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '1030000000000' },
   QAL: {
     name: 'Quality Assurance Northern Atlantic Semiconductor Manufacturing Company Limited',
     price: 1284.5,
     change: 12.3,
     changePercent: 0.97,
-    marketCapText: '$812.4B',
+    marketCapText: '812400000000',
     // The longest exchange label the site renders.
     exchange: 'NYQ',
   },
   // A fund on the company pages' own route, by the registry's type.
-  QAFUND: { name: 'Qa World Shares', price: 128.4, change: -0.62, changePercent: -0.48, marketCapText: '$14.2B', assetType: 'etf' },
+  QAFUND: { name: 'Qa World Shares', price: 128.4, change: -0.62, changePercent: -0.48, marketCapText: '14200000000', assetType: 'etf' },
+  // A fund that pays more than it earns, with every dividend figure of its source.
+  QAYIELD: { name: 'Qa High Income Fund', price: 8.67, change: 0.04, changePercent: 0.46, marketCapText: '1300000000', assetType: 'etf' },
   // A won-listed company for the display-currency checks (lib/display-currency.ts).
   QAK: {
     name: 'Qa Korea Electronics Co., Ltd.',
     price: 75000,
     change: 1200,
     changePercent: 1.63,
-    marketCapText: '₩447.7T',
+    marketCapText: '447700000000000',
     exchange: 'KSC',
     currency: 'KRW',
+    region: 'KR',
   },
+  // A London company quoted in pence that reports in dollars.
+  QAP: { name: 'Qa Pence Quoted plc', price: 7500, change: 120, changePercent: 1.63, marketCapText: '5000000000', exchange: 'LSE', currency: 'GBp', region: 'GB' },
 }
 
-// A coherent current snapshot for the long-history/model fixture only.
+// A coherent current snapshot for the long-history/model fixtures only. QANEW ends with its quote, on
+// LAST_DATE: four months that moved with the clock would hold a 1 January, and so the year to date, from January to April.
 function modelCaptureTime() {
   const day = new Date()
   day.setUTCDate(day.getUTCDate()-1)
@@ -120,7 +125,7 @@ function suspensionFields(ticker) {
   return { lifecycle_state: 'active', suspension_reason: null, suspended_at: null, review_by: null }
 }
 
-/** The listing currency of a fixture ticker. */
+/** The label a fixture ticker is quoted in. */
 export function fixtureCurrency(ticker) {
   return FIXTURE_TICKERS[ticker]?.currency ?? 'USD'
 }
@@ -135,11 +140,12 @@ export function isFixtureTicker(ticker) {
 /** Deterministic weekday closes ending at the fixture's quoted price. */
 function closes(ticker, periodDays) {
   const { price } = FIXTURE_TICKERS[ticker]
-  const requestedDays = Math.max(30, Number(periodDays) || (ticker==='QA30'?13_000:ticker==='QAHIST'?Math.floor((modelCaptureTime().getTime()-Date.UTC(2000,0,3))/DAY_MS):3650))
+  const first = { QA30: Date.UTC(1991, 4, 22), QAHIST: Date.UTC(2000, 0, 3) }[ticker]
+  const requestedDays = Math.max(30, Number(periodDays) || (first ? Math.floor((modelCaptureTime().getTime() - first) / DAY_MS) : 3650))
   const days = ticker === 'QANEW' ? Math.min(requestedDays, 120) : requestedDays
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
-    const end = ['QA30', 'QANEW', 'QAHIST', 'QAREINST'].includes(ticker) ? modelCaptureTime().getTime()
+    const end = ['QA30', 'QAHIST', 'QAREINST'].includes(ticker) ? modelCaptureTime().getTime()
       : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime()
         : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : LAST_DATE
     // A reinstated listing has no sessions through its long suspension.
@@ -172,14 +178,18 @@ export function tickerOhlcFixture(ticker, periodDays) {
 }
 
 /** Contiguous backward pages, matching the backend's weekly/600 contract.
- * Preserve the entire fixture, including 1991. Anchor weeks at the latest
- * close so the final row is also the latest quoted session.
+ * Preserve the entire fixture, including 1991. A bar has the day of its first
+ * session and the close of its last one; the final bar ends with the latest
+ * quoted session.
  */
 export function tickerPricePageFixture(ticker, resource, periodDays, endDate = '9999-12-31') {
   const rows = resource === 'ohlc' ? tickerOhlcFixture(ticker, periodDays) : tickerHistoryFixture(ticker, periodDays)
   if (Number(periodDays) > 0 && Number(periodDays) <= 365) return { rows: [...rows].reverse(), nextEnd: null, resolution: 'daily' }
-  const weekly = rows.filter((_, i) => (rows.length - 1 - i) % 5 === 0)
-    .filter(row => row.date <= endDate)
+  const weekly = rows.flatMap((row, i) => {
+    if ((rows.length - 1 - i) % 5 !== 0) return []
+    const first = rows[Math.max(0, i - 4)].date
+    return first <= endDate ? [{ ...row, date: first, firstDay: first, lastDay: row.date }] : []
+  })
   const page = weekly.slice(-600)
   const nextEnd = weekly.length > 600
     ? new Date(Date.parse(`${page[0].date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)
@@ -234,20 +244,17 @@ export function tickerSummaryFixture(ticker) {
   const asOf = (ticker==='QA30'?modelCaptureTime():new Date(LAST_DATE)).toISOString()
   const asOfDate = asOf.slice(0, 10)
   const observedAt = new Date().toISOString()
+  // Still in the backend summary. No page may show it or send it to the browser (no-analyst-ratings.spec.ts).
   const analystConsensus = ticker === 'QAS' ? {
     version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
-    currency:'USD',targets:{low:300,median:400,mean:410,high:480},analystOpinionCount:12,
+    currency:'USD',targets:{low:401.37,median:402.91,mean:411.53,high:483.29},analystOpinionCount:12,
     recommendation:'buy',referencePrice:{value:320,currency:'USD',asOf:observedAt},medianUpside:.25,
-  } : ticker === 'QAM' ? {
-    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
-    currency:'EUR',targets:{low:75,median:null,mean:100,high:120},analystOpinionCount:null,
-    recommendation:null,referencePrice:null,medianUpside:null,
   } : null
   return {
     ticker, analystConsensus,
     ...suspensionFields(ticker),
     lifecycle_revision: 'synthetic-lifecycle-revision',
-    asset: { assetType: fixture.assetType ?? 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
+    asset: { assetType: fixture.assetType ?? 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.region ?? 'US' },
     quote: {
       price_basis: 'raw',
       ticker,
@@ -291,21 +298,22 @@ export function tickerSummaryFixture(ticker) {
     latestFundamentals: tickerLatestFundamentalsFixture(ticker),
     nextEarnings: {
       ticker,
-      earningsDate: ticker === 'QAS' ? new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10)
+      earningsDate: ticker === 'QAS' ? nextQasResults().day
         : ticker === 'QAM' ? '2000-01-01' : '2026-11-03',
-      earningsTime: null,
+      // Those of the others have passed, so none of theirs is still to come.
+      ...(ticker === 'QAS' ? nextQasResults().said : { resultId: `${ticker}-next`, ...moment('results', ticker === 'QAM' ? '2000-01-01' : '2026-11-03', 'due') }),
       epsEstimate: null,
       revenueEstimate: null,
-      fiscalPeriod: null,
+      fiscalPeriod: ticker === 'QAS' ? '2027Q1' : null,
       asOf,
     },
     earningsHistory: ticker === 'QAS' ? [
-      { ticker, earningsDate: '2026-07-30', fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
+      { ticker, earningsDate: '2026-07-30', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
-      { ticker, earningsDate: '2026-04-30', fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
+      { ticker, earningsDate: '2026-04-30', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
       // No estimate this quarter: the table shows the missing-value mark with its reason.
-      { ticker, earningsDate: '2026-01-29', fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
+      { ticker, earningsDate: '2026-01-29', ...qasResults('2026-01-29', '2026Q1'), fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
     ] : [],
     ...(['QAS', 'QAM'].includes(ticker) ? { profile: {
@@ -378,38 +386,51 @@ function listingsFixture(ticker) {
   return {}
 }
 
+/** The results of a fiscal quarter of QAS, out on a day after its market closed. */
+const qasResults = (day, period) => ({ resultId: `qas-${period}`, ...moment('results', day, 'out', { hour: '16:30', place: 'America/New_York', knownOn: day }) })
+/** The next ones, always two days ahead of the clock. */
+function nextQasResults() {
+  const day = new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10)
+  return { day, said: { resultId: 'qas-2027Q1', ...moment('results', day, 'to_come', { hour: '16:30', place: 'America/New_York' }) } }
+}
+/** The fiscal quarter that many before 2026Q3. */
+const quarterBefore = (count) => `${2026 - Math.floor((count + 1) / 4)}Q${3 - count >= 1 ? 3 - count : 4 - ((count - 3) % 4)}`
+
 /**
- * Company events for the expanded chart's Events layer. Invented, deterministic,
- * and only for QAS: quarterly results and dividends over three years, two events
- * a day apart (they must stack), and a results date that was revised (the later
- * revision must win). QAM and QAL report no events.
+ * Company events for the Events tab and the expanded chart's Events layer. Invented,
+ * deterministic, and only for QAS: three years of quarterly results, on the days of
+ * `earningsHistory`, with the dividends of `tickerCorporateActionsFixture` 7 to 11 days
+ * after them (close enough to stack; some fall on a weekend, which no real ex-dividend
+ * day does), and a results date that was revised (the later revision must win). QAM and
+ * QAL report no events.
  */
 export function tickerEventsFixture(ticker) {
   const rows = []
   if (ticker === 'QAS') {
     const day = (offset) => new Date(LAST_DATE - offset * DAY_MS).toISOString().slice(0, 10)
+    const results = (eventId, period, status, occursAt, knownAt, said) => rows.push({
+      domain: 'earningsEvents', eventId, symbol: 'QAS', eventType: 'earnings', title: `Earnings ${period} ${status}`, classification: 'calendar_event',
+      occursAt, occursAtRole: 'report_date', knownAt: `${knownAt}T00:00:00Z`,
+      source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...said,
+    })
+    const next = nextQasResults()
+    results('qas-earnings-next', '2027Q1', 'scheduled', next.day, day(0), next.said)
+    // A day that passed without a figure.
+    results('qas-earnings-due', '2026Q4', 'estimated', '2026-11-17', day(0), { resultId: 'qas-2026Q4', ...moment('results', '2026-11-17', 'due') })
     for (let quarter = 0; quarter < 12; quarter += 1) {
-      const offset = 68 + quarter * 91
+      const occursAt = day(62 + quarter * 91), period = quarterBefore(quarter)
+      results(`qas-earnings-${quarter}`, period, 'reported', occursAt, occursAt, qasResults(occursAt, period))
+    }
+    for (const { eventId, exDate, knownAt } of tickerCorporateActionsFixture(ticker).rows.slice(0, 12)) {
       rows.push({
-        domain: 'earningsEvents', eventId: `qas-earnings-${quarter}`, symbol: 'QAS', eventType: 'earnings',
-        title: `QAS quarterly results (fixture ${12 - quarter})`, classification: 'scheduled',
-        occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
-      })
-      rows.push({
-        domain: 'corporateActions', eventId: `qas-dividend-${quarter}`, symbol: 'QAS', eventType: 'cash_dividend',
-        title: 'QAS quarterly dividend (fixture)', classification: 'declared',
-        occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        domain: 'corporateActions', eventId, symbol: 'QAS', eventType: 'dividend',
+        title: 'dividend ex-date', classification: 'calendar_event',
+        occursAt: exDate, occursAtRole: 'ex_date', knownAt,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...moment('ex_dividend', exDate, 'out'),
       })
     }
-    // An earlier, superseded date for the latest results.
-    rows.push({
-      domain: 'earningsEvents', eventId: 'qas-earnings-0', symbol: 'QAS', eventType: 'earnings',
-      title: 'QAS quarterly results (fixture 12)', classification: 'scheduled',
-      occursAt: day(75), occursAtRole: 'event_date', knownAt: `${day(120)}T00:00:00Z`,
-      source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
-    })
+    // An earlier reading of the latest results, with the day that they had then.
+    results('qas-earnings-0-before', '2026Q3', 'scheduled', day(75), day(120), { resultId: 'qas-2026Q3', ...moment('results', day(75), 'due') })
   }
   // A suspended and a not-tracked listing keep the events that happened until their last
   // session, and none after it: nothing is scheduled for a listing that is not refreshed.
@@ -423,13 +444,13 @@ export function tickerEventsFixture(ticker) {
         domain: 'earningsEvents', eventId: `${ticker}-earnings-${quarter}`, symbol: ticker, eventType: 'earnings',
         title: `${ticker} quarterly results (fixture ${8 - quarter})`, classification: 'scheduled',
         occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, resultId: `${ticker}-${quarter}`, ...moment('results', day(offset), 'out'),
       })
       rows.push({
         domain: 'corporateActions', eventId: `${ticker}-dividend-${quarter}`, symbol: ticker, eventType: 'cash_dividend',
         title: `${ticker} quarterly dividend (fixture)`, classification: 'declared',
         occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
-        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, ...moment('ex_dividend', day(offset + 1), 'out'),
       })
     }
   }
@@ -949,49 +970,66 @@ export function tickerCorporateActionsFixture(ticker) {
   }
 }
 
+/** The unit that finance-feature-store gives each of these figures. A figure that is not here has none, and no page writes it. */
+const FIGURE_UNITS = {
+  operating_margin: 'fraction', net_margin: 'fraction', dividend_yield: 'fraction', payout_ratio: 'fraction',
+  market_cap: 'amount', net_cash: 'amount', dividend_rate: 'amount', trailing_annual_dividend_rate: 'amount',
+}
+
 /** Latest fundamentals for the summary: the figures the Overview and Fundamentals share. */
 export function tickerLatestFundamentalsFixture(ticker) {
   const rows = {
     QAS: [['operating_margin', 'Operating Margin', 0.302], ['net_margin', 'Net Margin', 0.241], ['net_cash', 'Net Cash', 42e9]],
     QAM: [['operating_margin', 'Operating Margin', 0.113], ['net_cash', 'Net Cash', -12.5e9]],
     QAK: [['operating_margin', 'Operating Margin', 0.121], ['net_cash', 'Net Cash', 82e12]],
+    QAP: [['operating_margin', 'Operating Margin', 0.214], ['net_cash', 'Net Cash', 2e9]],
+    // It paid nothing in the last year, and its source gives no payout ratio now.
+    QAFUND: [['dividend_rate', 'Dividend Rate', 0], ['dividend_yield', 'Dividend Yield', 0], ['payout_ratio', 'Payout Ratio', null, 'not_in_reply']],
+    QAYIELD: [['dividend_rate', 'Dividend Rate', 1.04], ['dividend_yield', 'Dividend Yield', 0.12], ['payout_ratio', 'Payout Ratio', 2.5],
+      ['trailing_annual_dividend_yield', 'Trailing Annual Dividend Yield', 0.12], ['trailing_annual_dividend_rate', 'Trailing Annual Dividend Rate', 1.04]],
   }[ticker] ?? []
-  return rows.map(([metric, metricLabel, valueNumber]) => ({
+  // The quote's market cap is this row's value. A price in pence has its company worth pounds.
+  const marketCap = ['market_cap', 'Market Cap', Number(FIXTURE_TICKERS[ticker].marketCapText)]
+  const currencies = { QAM: { net_cash: 'EUR' }, QAP: { market_cap: 'GBP', operating_margin: 'USD', net_cash: 'USD' } }[ticker]
+  return [marketCap, ...rows].map(([metric, metricLabel, valueNumber, emptyReason = null]) => ({
     ticker,
     metric,
     metricLabel,
     valueNumber,
     valueDisplay: null,
-    unit: null,
-    currency: ticker === 'QAM' && metric === 'net_cash' ? 'EUR' : fixtureCurrency(ticker),
+    unit: FIGURE_UNITS[metric] ?? null,
+    currency: currencies?.[metric] ?? fixtureCurrency(ticker),
     periodEnd: metric === 'net_cash' ? '2026-06-30' : '2025-09-30',
     asOf: metric === 'net_cash' ? '2026-09-30' : '2025-11-01',
+    emptyReason,
   }))
 }
 
 /**
- * Valuation multiples from market metrics. Invented. QAS reports three years of
- * weekly P/E and ten weeks of P/S; QAM ten weeks of P/E; QAL none. Rows come
- * newest first, as the read model orders them, with one day revised.
+ * Reported valuation multiples (ticker-research-views-prd-78 phase 4), invented. QAS has three years of
+ * weekly P/E and ten weeks of P/S; QAL none. QAM has ten weeks of P/E; its P/FCF has no value on its
+ * newest day and its P/S stopped forty days ago, each with a past chart: P/FCF rose to its highest value
+ * (`fall` below zero) and P/S fell to its lowest. Rows come newest first, as the read model orders them,
+ * with one day revised. They end today, for a value to be one of today.
  */
 export function tickerMarketMetricsFixture(ticker, metric) {
+  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS
   const plans = {
     QAS: { trailing_pe: { weeks: 156, base: 24, swing: 6 }, price_to_sales: { weeks: 10, base: 6.4, swing: 0.6 }, price_to_free_cash_flow: { weeks:1,base:30,swing:0 }, enterprise_value_to_ebitda: { weeks:1,base:20,swing:0 } },
-    QAM: { trailing_pe: { weeks: 10, base: 31, swing: 4 } },
+    QAM: {
+      trailing_pe: { weeks: 10, base: 31, swing: 4 }, price_to_sales: { weeks: 60, base: 9, swing: 1.4, fall: 0.4, end: today - 40 * DAY_MS },
+      price_to_free_cash_flow: { weeks: 60, base: 44, swing: 1, fall: -0.5, end: today - DAY_MS, missing: 'not_in_reply' },
+    },
     // Paused and not-tracked listings: multiples that stop at the last session (2026-09-23; ENDED_LAST_SESSION).
     QASUSP: { trailing_pe: { weeks: 60, base: 22, swing: 3, end: Date.UTC(2026, 8, 23) } },
     QAENDED: { trailing_pe: { weeks: 60, base: 14, swing: 2, end: Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) } },
   }
   const plan = plans[ticker]?.[metric]
   const rows = []
-  if (ticker === 'QAM' && metric === 'price_to_free_cash_flow') {
-    rows.push({symbol:ticker,metric,value:null,currency:null,observationDate:'2026-09-30',knownAt:'2026-09-30'},
-      {symbol:ticker,metric,value:20,currency:null,observationDate:'2026-09-29',knownAt:'2026-09-29'})
-  }
   if (plan) {
     for (let week = 0; week < plan.weeks; week += 1) {
-      const date = new Date((plan.end ?? LAST_DATE) - week * 7 * DAY_MS).toISOString().slice(0, 10)
-      const value = Number((plan.base + plan.swing * Math.sin(week / 9) + (week % 5) * 0.15).toFixed(2))
+      const date = new Date((plan.end ?? today) - week * 7 * DAY_MS).toISOString().slice(0, 10)
+      const value = Number((plan.base + plan.swing * Math.sin(week / 9) + (week % 5) * 0.15 + week * (plan.fall ?? 0)).toFixed(2))
       rows.push({
         symbol: ticker, metric, value, currency: null, observationDate: date,
         knownAt: `${date}T21:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
@@ -999,18 +1037,32 @@ export function tickerMarketMetricsFixture(ticker, metric) {
       })
     }
     // An earlier, superseded reading of the latest day: the later one must win.
-    if (rows.length) rows.push({ ...rows[0], value: rows[0].value - 3, knownAt: `${rows[0].observationDate}T12:00:00Z` })
+    rows.push({ ...rows[0], value: rows[0].value - 3, knownAt: `${rows[0].observationDate}T12:00:00Z` })
+    if (plan.missing) {
+      const date = new Date(today).toISOString().slice(0, 10)
+      rows.unshift({ ...rows[0], value: null, observationDate: date, knownAt: `${date}T21:00:00Z`, dataQualityFlags: { emptyReason: plan.missing } })
+    }
   }
   return { available: true, reason: rows.length ? null : 'no_market_metric_observations', symbol: ticker, count: rows.length, rows }
 }
 
-/** Disclosures: only QAFILED, a fund, has filed something. */
+/** Disclosures: only QAS, a company, and QAFILED, a fund, have filed something. */
 export function tickerDisclosuresFixture(ticker) {
   if (ticker === 'QAFILED') {
     const rows = [{ eventId: 'filing-1', symbol: ticker, domain: 'filings', eventType: 'filing', title: 'Annual report', occursAt: '2026-10-30', documentType: 'N-CSR', documentUrl: 'https://www.sec.gov/Archives/edgar/data/1/000000000026000001/report.htm' }]
     return { available: true, reason: null, symbol: ticker, count: 1, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
   }
-  return { available: true, reason: null, symbol: ticker, count: 0, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows: [] }
+  const filing = (id, documentType, day, hour, title = 'SEC filing') => ({
+    domain: 'filings', eventId: `${ticker}-filing-${id}`, symbol: ticker, eventType: 'filing', title, classification: 'issuer_disclosure', occursAt: day, occursAtRole: 'filing_date',
+    knownAt: `${day}T00:00:00Z`, source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, documentType,
+    documentUrl: `https://www.sec.gov/fixture/${id}`, quote: null, ...moment('filing', day, 'out', { hour, place: 'America/New_York', knownOn: day }),
+  })
+  // Newest first. Forms of one kind have one title, and the current report of an evening is the one of the results of that day.
+  const rows = ticker === 'QAS' ? [
+    filing('late', 'NT 10-Q', '2026-08-14', '17:20'), filing('q3', '10-Q', '2026-08-03', '16:45'),
+    filing('results', '8-K', '2026-07-30', '16:32'), filing('insider', '4', '2026-05-06', '18:01', 'FORM 4'), filing('q2', '10-Q', '2026-05-04', '16:45'),
+  ] : []
+  return { available: true, reason: null, symbol: ticker, count: rows.length, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
 }
 
 /**

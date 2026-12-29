@@ -10,7 +10,6 @@ import PriceLanes from '@/components/charts/PriceLanes'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
 import ChapterPair from '@/components/instruments/ChapterPair'
-import ExposureLedger from '@/components/instruments/ExposureLedger'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -188,8 +187,8 @@ function OilCompanies() {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Revenue and costs" meta="Oil and fuel, as filed">
-          <ExposureLedger ariaLabel="Oil's share of revenue and costs" rows={page.exposures} bySide homeLabel="Country" />
+        <InstrumentPanel title="Oil buyers" meta="Share of each company’s costs, as filed">
+          <RankedBars ariaLabel="Oil's share of costs" unit={WHOLE} rows={page.buyers} />
         </InstrumentPanel>
       )}
     >

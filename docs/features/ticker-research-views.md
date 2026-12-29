@@ -45,8 +45,12 @@ Who has it is the backend's to say, by its feature catalogue: `assistant.jumps` 
 
 - `/stocks/:ticker/business`; the old `/profile` path redirects permanently.
 - **Companies** have two chapters:
-  - **How the business works:** the reported description, with the company facts and identifiers beside it. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
-  - **What it depends on:** Being built.
+  - **How the business works:** the reported description, with the company facts and identifiers beside it. The last fact is a link to the company's own investor page, for companies in `lib/investor-pages.json`. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
+  - **What it depends on:** what the last annual report names as a country, a currency or a company, by share of all sales,
+    of profit as the company measures it and of debt (`/v1/instruments/{id}/dependencies`). What has no figures says which of these it is:
+    none found, could not be read, split by the company's own categories, or no other currency found in its debt.
+    A report that is too old to use is linked, without its figures. Suppliers, energy and
+    customers stay Being built, and so does the whole chapter while the backend has no such answer.
 - **Funds** have three chapters: What the fund holds (description, holdings, fund facts), Sector exposure, and Distributions and risk.
 
 ### Ownership & Capital buybacks (PRD-78, phase 5)
@@ -61,7 +65,9 @@ Who has it is the backend's to say, by its feature catalogue: `assistant.jumps` 
 - Revenue charts the reported annual revenue from the canonical financial statement contract. The five-year growth, the "% growth" view and the split by business are Being built (ENG-170, ENG-160).
 - Operating margin, net margin and net cash read the ticker summary's latest fundamentals, the same rows the Overview reads, so a fact has one value across the tabs. Their history, the sector median and the debt detail are Being built (ENG-90, ENG-91, ENG-88, ENG-168).
 - Dividends chart the reported dividend per share by ex-date from `/tickers/:ticker/corporate-actions`. The split-adjusted amount is used only when the source reports it for every payment in the window.
-- Funds keep Portfolio, Exposure, Distributions and Risk.
+- Funds keep Portfolio, Exposure, Distributions and Risk. The newest row of a figure decides: without a value it says "Not available now" and why, and no field of the profile takes its place.
+- A figure of the ticker summary is written by the unit that its row says (`fraction`, `percent`, `multiple`, `amount`, `price` or `shares`) and by nothing else: never by its size, its label or the name of its field (`lib/figure-unit.ts`; the words are explained in `docs/figure-units.md` of finance-feature-store, which says them). A number without a unit, or with another word, is not written. The fields of the profile whose unit the backend's contract fixes (`NAMED_FIGURES` in `lib/finance.ts`) speak for a figure that no row gives. The returns of a fund come only by their rows.
+- A dividend rate or yield of exactly zero, of a company or a fund, reads "No dividend in the last year" (`lib/dividend.ts`) wherever it is shown as the company's or the fund's own figure. One that would be printed as zero reads as less than the smallest step, "<0.01%". The "Trailing Annual Dividend Rate" of a fund comes from the source as it is and keeps its number. The trailing annual yield is not written, because its source does not say if it is a fraction or a percentage. A middle value, a scale and a payout ratio keep their numbers.
 
 ### Financials (PRD-78, phase 3)
 
@@ -87,13 +93,14 @@ Who has it is the backend's to say, by its feature catalogue: `assistant.jumps` 
 
 ## Valuation (PRD-78, phase 4)
 
-- Chapters, in the Spec's order: Multiples, last 10 years; Against its peers; What the price assumes; What analysts expect.
+- Chapters, in the Spec's order: Multiples, last 10 years; Against its peers; What the price assumes. The site shows no analyst rating and no price target.
 - **Multiples:**
   - The chart draws the reported observations of the chosen multiple from `/tickers/:ticker/market-metrics`, one value per day (the latest revision wins).
   - The highest observation and today's value are written on the line.
+  - The newest day alone gives today's value (`multipleReading` in `lib/valuation-reading.ts`). When that day has no value, or is more than 30 days old, the lead and the "All four" row say "Not available now" and why, no older value takes its place, and the chart of the past stays, with its last value and that value's day under it. For a paused listing or one not tracked any more, the 30 days count to the day it stopped.
   - The "All four" card lists P/E, P/S, P/FCF and EV/EBITDA with today's value; a row switches the chart. P/B is no longer shown: the Spec's card has four multiples.
   - The usual band, the median, ten years of history and the sector are Being built (ENG-89, ENG-91). No statistic is computed in the frontend.
-- **Peers, what the price assumes and analysts** are Being built (ENG-91, ENG-165, ENG-166).
+- **Peers and what the price assumes** are Being built (ENG-91, ENG-165).
   - The two "What the price assumes" steps are in place. They answer with an explicit message and compute nothing.
 - The section below describes the earlier slice and is kept as history.
 
@@ -113,7 +120,7 @@ Status: closed and visually approved. `/stocks/[ticker]/signals` is the single S
 - Signal history: validated `id`, date, direction, and reported horizon from the existing `/signals/history/:ticker` helper.
 - Price timeline: existing OHLC date and close rows from `/tickers/:ticker/ohlc`.
 - Technical readings: on the Overview only, from `technicalHistory` and `latestReadings` (`lib/technical-readings.ts`) over available OHLC.
-- Equity next earnings: date, time when supplied, fiscal period, EPS estimate, revenue estimate, and as-of metadata from the existing summary.
+- Equity next earnings: the moment in the words of `lib/when.ts`, fiscal period, EPS estimate, revenue estimate, and as-of metadata from the existing summary.
 - Fund event context: existing ex-distribution/ex-dividend field only when supplied by the profile normalizer.
 - The Events view reads earnings and corporate actions from the ticker-scoped calendar and filings from the disclosure stream; no other domain is shown.
 - Earnings history is shown only when server normalization finds no duplicate date/fiscal-period keys; otherwise it is a partial-coverage state.
@@ -151,7 +158,7 @@ Status: implemented and visually approved on 2026-07-22. This slice is limited t
 - The page distinguishes the canonical score, reported model signal, and OHLC-derived technical readings without adding new scoring or signal semantics.
 - It documents finance-backend as the product-data source, shows how timestamps and frequency are treated, and explains Available, Partial coverage, Preview, Unavailable, and Plan required states.
 - Equity and fund applicability is described separately; corporate concepts are not implied for funds.
-- Disclosures use only confirmed public destinations: `/product#limits` and `/faq`. No disclosures route was invented.
+- Disclosures link to confirmed public destinations: `/product#limits`, `/faq` and, once the legal documents are open (`lib/legal/`), `/legal/disclosures`.
 
 ## Phase 3 Relationships
 

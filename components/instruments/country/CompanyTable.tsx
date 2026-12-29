@@ -2,9 +2,11 @@
 
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
+import OwnFigure from '@/components/companies/OwnFigure'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { dividendText } from '@/lib/dividend'
 import type { CompanyList, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 
@@ -32,7 +34,7 @@ export default function CompanyTable({ list, sort, onSort, currency, country, sh
       drawing: (row) => <span data-bar="" aria-hidden="true"><i style={{ width: `${(row.value / list.largest) * 100}%` }} /></span>,
     },
     { key: 'salesHere', label: `Sales in ${country}`, numeric: true, value: (row) => row.salesHere, cell: (row) => (row.salesHere === null ? <MissingValue reason="Not disclosed" /> : formatInstrumentValue(row.salesHere, PERCENT)) },
-    { key: 'dividendYield', label: 'Dividend yield', numeric: true, value: (row) => row.dividendYield, cell: (row) => (row.dividendYield === null ? <MissingValue reason="Not reported" /> : row.dividendYield === 0 ? 'None paid' : formatInstrumentValue(row.dividendYield, PERCENT)) },
+    { key: 'dividendYield', label: 'Dividend yield', numeric: true, value: (row) => row.dividendYield, cell: (row) => (row.dividendYield === null ? <MissingValue reason="Not reported" /> : <OwnFigure written={dividendText(row.dividendYield, (value) => formatInstrumentValue(value, PERCENT))} />) },
     { key: 'nextResults', label: 'Next results', numeric: true, upFirst: true, value: (row) => row.nextResults, cell: (row) => (row.nextResults === null ? <MissingValue reason="No date" /> : formatInstrumentDate(row.nextResults)) },
   ]
   const hidden = list.total - list.rows.length

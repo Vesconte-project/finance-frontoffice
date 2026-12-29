@@ -2,10 +2,11 @@ import type { SplitPart, TreemapGroup } from '../charts'
 import type { EventLane, LaneEvent } from '../charts-time'
 import type {
   BigDays, CompanyList, CompanySet, CompanySort, CountryCalendar, CountryCompanies, CountryOverview, CountryLead, LineMark, ListedCompany, MarketFrame,
-  OutsideCompany, OutsideEarners, PastRelease, ReleaseHistory, ReleaseMoves, ReturnWindow, SectorPair, SplitRow,
+  PastRelease, ReleaseHistory, ReleaseMoves, ReturnWindow, SectorPair, SplitRow,
 } from '../country'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '../format'
 import type { MapIndustry } from '../market-map'
+import { SHARES_IN_A_YEAR } from '../parts'
 import type { StudyMeasure, StudyView } from '../study'
 import { asKnownOn, released } from '../known'
 import { timeOf } from '../series'
@@ -13,7 +14,7 @@ import type { Connection, InstrumentChange, InstrumentDate, InstrumentIdentity, 
 import { bankOf, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
 import { pageHref } from './open'
 import { SHORT_NAMES, countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
-import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
+import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS, madeLink } from './derive'
 import { inMoney as ofMoney } from './reader-money'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
@@ -251,8 +252,8 @@ const sizes = remember((slug: CountrySlug): Valued[] => {
 })
 
 
-/** `strong` is where the full shade begins: about the upper third of the companies' returns over that long. */
-export const RETURN_PERIODS = [{ key: '1Y', years: 1, period: 'in 1 year', strong: 20 }, { key: '5Y', years: 5, period: 'in 5 years', strong: 150 }, { key: '10Y', years: 10, period: 'in 10 years', strong: 300 }] as const
+/** `strong` is where the full shade begins. Over more than a year, about the upper third of the companies' returns. */
+export const RETURN_PERIODS = [{ key: '1Y', years: 1, period: 'in 1 year', strong: SHARES_IN_A_YEAR }, { key: '5Y', years: 5, period: 'in 5 years', strong: 150 }, { key: '10Y', years: 10, period: 'in 10 years', strong: 300 }] as const
 
 /** The market by sector and company at a year's end, shaded by the return that led there. */
 export const marketFrame = remember((slug: CountrySlug, currency: string, date: string, periodKey: string): MarketFrame => {
@@ -346,37 +347,25 @@ function resultsDay(slug: CountrySlug, code: string, today: string): string {
 }
 
 /** Foreign companies by what they sell in the country. */
-const OUTSIDE: Record<CountrySlug, readonly (readonly [code: string, name: string, sector: string, based: string, share: number, money: number, value: number, paid: number])[]> = {
-  // Sales here in US$ billions, market value in US$ billions.
+const OUTSIDE: Record<CountrySlug, readonly (readonly [code: string, name: string, sector: string, based: string, share: number, value: number, paid: number])[]> = {
+  // Market value in US$ billions.
   portugal: [
-    ['QAIB', 'Qa Banco Ibérico', BANKS, 'Spain', 21.4, 2.9, 38, 5.2], ['QAGI', 'Qa Gas Ibérica', 'Energy', 'Spain', 14.8, 4.1, 29, 5.6], ['QASU', 'Qa Supermercados Iberia', FOOD, 'Spain', 12.2, 3.6, 17, 3.9],
-    ['QAFO', 'Qa Fibre Networks', MEDIA, 'France', 9.6, 1.2, 9.4, 7.1], ['QAAR', 'Qa Aeroports', 'Industry', 'France', 8.9, 1.9, 62, 3.5], ['QAPR', 'Qa Parking', 'Industry', 'Germany', 7.1, 0.3, 3.1, 1.2],
-    ['QAWX', 'Qa Wood Panels', 'Materials', 'Austria', 6.8, 0.4, 2.4, 2.8], ['QATC', 'Qa Tyre and Cable', 'Industry', 'Germany', 5.9, 2.2, 14, 3.4], ['QAHE', 'Qa Hotels Ibéricos', 'Shops and leisure', 'Spain', 5.2, 0.2, 2.2, 1.6],
-    ['QAKL', 'Qa Kliniken Rhein', HEALTH, 'Germany', 4.4, 0.9, 11, 2.9], ['QAMR', 'Qa Motoren Rhein', 'Shops and leisure', 'Germany', 3.7, 5.2, 57, 6.4], ['QACN', 'Qa Card Network', BANKS, 'United States', 0.4, 0.1, 480, 0.6],
+    ['QAIB', 'Qa Banco Ibérico', BANKS, 'Spain', 21.4, 38, 5.2], ['QAGI', 'Qa Gas Ibérica', 'Energy', 'Spain', 14.8, 29, 5.6], ['QASU', 'Qa Supermercados Iberia', FOOD, 'Spain', 12.2, 17, 3.9],
+    ['QAFO', 'Qa Fibre Networks', MEDIA, 'France', 9.6, 9.4, 7.1], ['QAAR', 'Qa Aeroports', 'Industry', 'France', 8.9, 62, 3.5], ['QAPR', 'Qa Parking', 'Industry', 'Germany', 7.1, 3.1, 1.2],
+    ['QAWX', 'Qa Wood Panels', 'Materials', 'Austria', 6.8, 2.4, 2.8], ['QATC', 'Qa Tyre and Cable', 'Industry', 'Germany', 5.9, 14, 3.4], ['QAHE', 'Qa Hotels Ibéricos', 'Shops and leisure', 'Spain', 5.2, 2.2, 1.6],
+    ['QAKL', 'Qa Kliniken Rhein', HEALTH, 'Germany', 4.4, 11, 2.9], ['QAMR', 'Qa Motoren Rhein', 'Shops and leisure', 'Germany', 3.7, 57, 6.4], ['QACN', 'Qa Card Network', BANKS, 'United States', 0.4, 480, 0.6],
   ],
   japan: [
-    ['QALG', 'Qa Leather Goods', 'Cars and leisure', 'France', 9.4, 8.1, 341, 2.3], ['QASG', 'Qa Slot Games', 'Cars and leisure', 'United States', 26.1, 2.2, 7.8, 1.2], ['QALI', 'Qa Life Insurance', BANKS, 'United States', 51.6, 9.8, 58, 2.2],
-    ['QACE', 'Qa Chip Etching', TECH, 'United States', 9.8, 1.9, 212, 0.7], ['QAGC', 'Qa Coffee Shops', FOOD, 'United States', 7.2, 2.6, 96, 2.7], ['QAMT', 'Qa Medical Tools', HEALTH, 'United States', 6.1, 1.4, 138, 1],
-    ['QAWC', 'Qa Watches', 'Cars and leisure', 'Switzerland', 8.3, 0.7, 11, 3.2], ['QAJW', 'Qa Jewellery', 'Cars and leisure', 'Switzerland', 7.9, 1.8, 108, 1.7], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', TECH, 'Ireland', 6.4, 21.8, 2940, 0.4],
-    ['QAIO', 'Qa Iron Ore', 'Materials', 'Australia', 10.9, 5.9, 118, 5.8], ['QAGN', 'Qa Liquid Gas', 'Energy', 'Australia', 31.2, 4, 29, 6.6], ['QACZ', 'Qa Copper Mines', 'Materials', 'Chile', 12.7, 1, 34, 2.9],
-    ['QAPZ', 'Qa Phones', TECH, 'United States', 6.8, 27.4, 3810, 0.4], ['QABW', 'Qa Business Software', TECH, 'United States', 8.6, 3.2, 251, 0.6],
+    ['QALG', 'Qa Leather Goods', 'Cars and leisure', 'France', 9.4, 341, 2.3], ['QASG', 'Qa Slot Games', 'Cars and leisure', 'United States', 26.1, 7.8, 1.2], ['QALI', 'Qa Life Insurance', BANKS, 'United States', 51.6, 58, 2.2],
+    ['QACE', 'Qa Chip Etching', TECH, 'United States', 9.8, 212, 0.7], ['QAGC', 'Qa Coffee Shops', FOOD, 'United States', 7.2, 96, 2.7], ['QAMT', 'Qa Medical Tools', HEALTH, 'United States', 6.1, 138, 1],
+    ['QAWC', 'Qa Watches', 'Cars and leisure', 'Switzerland', 8.3, 11, 3.2], ['QAJW', 'Qa Jewellery', 'Cars and leisure', 'Switzerland', 7.9, 108, 1.7], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', TECH, 'Ireland', 6.4, 2940, 0.4],
+    ['QAIO', 'Qa Iron Ore', 'Materials', 'Australia', 10.9, 118, 5.8], ['QAGN', 'Qa Liquid Gas', 'Energy', 'Australia', 31.2, 29, 6.6], ['QACZ', 'Qa Copper Mines', 'Materials', 'Chile', 12.7, 34, 2.9],
+    ['QAPZ', 'Qa Phones', TECH, 'United States', 6.8, 3810, 0.4], ['QABW', 'Qa Business Software', TECH, 'United States', 8.6, 251, 0.6],
   ],
 }
 
 /** The same on the page's day. */
-const outsideOn = (slug: CountrySlug, known: string | null) => (known === null ? OUTSIDE[slug] : OUTSIDE[slug].map(([code, name, sector, based, share, money, value, paid]) => {
-  const then = shareThen(code, share)
-  return [code, name, sector, based, then, round(money * (then / share) * 0.92, 2), value * worldThen(known), shareThen(`${code}-paid`, paid)] as const
-}))
-
-export const outsideEarners = remember((slug: CountrySlug, choice: CountryChoice): OutsideEarners => {
-  const all = outsideOn(slug, choice.known), rate = rateOf('USD', choice.currency)[lastDay(choice)]
-  const largest = Math.max(...all.map((row) => row[6]))
-  const rows = all.map(([code, name, kind, based, share, money, value]): OutsideCompany => ({
-    key: code, name, sector: kind, based, share, money: Math.round(money * 1e9 * rate), value: Math.round(value * 1e9 * rate), size: round(value / largest, 4),
-  })).sort((a, b) => b.money - a.money)
-  return { rows, sectors: [...new Set(all.map((row) => row[2]))].sort() }
-})
+const outsideOn = (slug: CountrySlug, known: string | null) => (known === null ? OUTSIDE[slug] : OUTSIDE[slug].map(([code, name, sector, based, share, value, paid]) => [code, name, sector, based, shareThen(code, share), value * worldThen(known), shareThen(`${code}-paid`, paid)] as const))
 
 /** How many rows a reader without a paid plan sees; the others are counted and never sent. */
 export const FREE_ROWS = 20
@@ -386,7 +375,7 @@ export const companyList = remember((slug: CountrySlug, choice: CountryChoice, s
   const based: ListedCompany[] = listedOn(slug, choice.known).map(([code, name, kind, weight, home, paid]) => ({
     key: code, name, sector: kind, value: (whole * weight) / 100, salesHere: home, dividendYield: paid, nextResults: resultsDay(slug, code, today),
   }))
-  const outside: ListedCompany[] = outsideOn(slug, choice.known).map(([code, name, kind, country, share, , value, paid], index) => ({
+  const outside: ListedCompany[] = outsideOn(slug, choice.known).map(([code, name, kind, country, share, value, paid], index) => ({
     key: code, name, sector: kind, based: country, value: value * 1e9 * rate, salesHere: share, dividendYield: paid,
     nextResults: index % 6 === 5 ? null : weekdayOn(Number(today.slice(0, 4)) + 1, 2, 2 + ((index * 5) % 24)),
   }))
@@ -598,7 +587,7 @@ function connections(slug: CountrySlug, { currency, known }: CountryChoice): Con
   return AROUND[slug].filter(([, basis]) => known === null || !/\d/.test(basis)).map(([key, basis, tie], index): Connection => {
     const { name, region } = countryFigures(key), own = held(key)
     return {
-      key, kind: 'country', name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group: PART_OF_WORLD[region] ?? region, href: pageHref('country', key), basis, tie,
+      key, kind: 'country', name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group: PART_OF_WORLD[region] ?? region, href: pageHref('country', key), basis, link: madeLink(tie, AROUND[slug].length),
       ...(own ? trend(upTo(own, known), '1Y', priceIn) : movesWith(upTo(marketIn(slug, currency), known), tie, rows.find((row) => row.key === key)!.history.year[at]!, 72 + index, priceIn)),
     }
   })
@@ -813,9 +802,9 @@ export const biggestDays = remember((slug: CountrySlug, choice: CountryChoice, y
   const moves = [...dailyMoves(slug, choice.currency)].filter(([date]) => date > from && date <= day).sort((a, b) => b[1] - a[1])
   const mark = ([date, change]: [string, number]): LineMark => {
     const rule = RULES[slug].find((candidate) => datesOf(candidate, addDays(date, -4), date).some((out) => reactsOn(candidate, out) === date))
-    return { key: date, date, change, title: MARKETS[slug].shocks[date]?.[1] ?? rule?.name ?? 'Nothing scheduled' }
+    return { key: date, date, change, title: MARKETS[slug].shocks[date]?.[1] ?? rule?.name ?? 'Nothing scheduled', ...(MARKETS[slug].shocks[date] || rule ? {} : { quiet: true as const }) }
   }
-  return { from: points[0].date, points, up: moves.slice(0, 10).map(mark), down: moves.slice(-10).reverse().map(mark) }
+  return { points, up: moves.slice(0, 10).map(mark), down: moves.slice(-10).reverse().map(mark) }
 })
 
 export const countryCalendar = remember((slug: CountrySlug, choice: CountryChoice): CountryCalendar => {

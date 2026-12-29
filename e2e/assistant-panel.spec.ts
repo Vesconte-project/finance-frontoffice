@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { readyMessage } from '../components/assistant/frame/protocol'
 import { ASSISTANT_COPY } from '../lib/assistant-copy'
@@ -14,6 +15,9 @@ import { signIn, signInAs } from './fixtures/signed-in'
  * The assistant of a company page as a reader uses it. A reader to whom it is closed gets a page
  * that carries nothing of it; the rest runs with it open to the account.
  */
+/** The tools the frame has, and an answer of the backend about prices. */
+const OFFERED = JSON.parse(readFileSync('components/assistant/frame/tools.json', 'utf8')) as { name: string; description: string; inputSchema: object }[]
+const PRICES = JSON.parse(readFileSync('tests/fixtures/ai-tools/company_prices.json', 'utf8'))
 const LAB_TOOLS = ['prepare_lab_test', 'lab_vocabulary']
 const STUB = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
 
@@ -167,8 +171,8 @@ test.describe('finding a part', () => {
   const BEING_ADDED = 'not on Vesconte yet'
   const NOT_HERE = 'not on this page'
   const NOTHING: Record<string, string> = {
-    'equity events.documents': NOT_HERE, 'equity relationships.related-companies': BEING_ADDED,
-    'fund fundamentals.portfolio': BEING_ADDED, 'fund fundamentals.exposure': BEING_ADDED, 'fund fundamentals.distributions': BEING_ADDED, 'fund fundamentals.risk': BEING_ADDED,
+    'equity relationships.related-companies': BEING_ADDED,
+    'fund fundamentals.portfolio': BEING_ADDED, 'fund fundamentals.risk': BEING_ADDED,
     'fund valuation.multiples': BEING_ADDED, 'fund events.timeline': BEING_ADDED, 'fund events.documents': NOT_HERE,
     'fund relationships.related-companies': BEING_ADDED, 'fund business.what-it-holds': BEING_ADDED,
   }
@@ -972,6 +976,21 @@ test.describe('asking', () => {
     const sent = JSON.parse(provider.seen.find(({ path }) => path.endsWith('/chat/completions'))!.body)
     expect(sent.tools.map((tool: { function: { name: string } }) => tool.function.name)).toEqual(['search_companies', 'company_brief', 'company_financials', 'company_filings', ...LAB_TOOLS, 'go_to'])
     expect(sent.messages[0].content).toContain('Company: "Qa Short Inc."\nTicker: "QAS"\nTab: "fundamentals"')
+  })
+
+  test('a price of a data provider is written whole and names its source, once the tool is turned on', async ({ page, context }) => {
+    await setUp(page, context, [{ calls: [['company_prices', { ticker: 'AAPL' }]] }, { text: ['It closed at [[f1]], a change of [[f2]] from December 29, 2025 to December 29, 2026.'] }])
+    await context.route('**/api/platform/ai/tools', (route) => route.fulfill({ json: { version: 'fixture', tools: OFFERED.map(({ name, description, inputSchema }) => ({ name, title: name, description, inputSchema })) } }))
+    await context.route('**/api/platform/ai/tools/company_prices', (route) => route.fulfill({ json: PRICES }))
+    await openPanel(page)
+    await connect(page)
+    await ask(page, 'What did it do in a year?')
+    const frame = frameOf(page)
+    await expect(frame.locator('.fact')).toHaveText(['$263.30', '14.4%'])
+    await expect(frame.locator('.rows li')).toHaveText(['AAPL Last close Dec 29, 2026$263.30', 'AAPL Change of the close Dec 29, 2025 to Dec 29, 2026+14.4%'])
+    await expect(frame.locator('.answer')).toContainText('from December 29, 2025 to December 29, 2026.')
+    await expect(frame.locator('.rows .row').first()).toHaveAttribute('title', 'Data provider')
+    await expect(frame.locator('.rows .row').last()).toHaveAttribute('title', 'Calculated. Vesconte, from provider data')
   })
 
   test('the AI moves the page, says so, and leaves the focus in the field', async ({ page, context }) => {

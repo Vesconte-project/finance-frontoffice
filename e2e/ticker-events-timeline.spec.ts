@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * The Events tab (synthetic QAS fixtures from the backend stub): the next results
- * with how long until, events on the price, results drawn against the estimate,
- * and filings with plain names.
+ * with what is left until them, events on the price, results drawn against the
+ * estimate, and filings with plain names.
  */
 
 const capture = process.env.PLAYWRIGHT_CAPTURE
@@ -28,9 +28,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport)
     await page.goto('/stocks/QAS/events')
 
-    // Next results: a compact card in the timeline's side column, with how long until.
+    // Next results: a compact card in the timeline's side column, with what is left until its hour.
     await expect(page.locator('#timeline #next-event[data-next-event]')).toBeVisible()
-    await expect(page.locator('#next-event')).toContainText(/in 2 days|tomorrow/)
+    await expect(page.locator('#next-event')).toContainText(/, 20\d\din (2 days|\d\d hours)[A-Z][a-z]+day · 16:30, New York time · expected day/)
 
     // Events on the price, with a reading for the chosen one.
     const timeline = page.locator('[data-event-timeline]')
@@ -40,18 +40,41 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(page.locator('[data-timeline-reading]')).toBeVisible()
 
     // Only dividends: every marker left is a dividend.
-    await timeline.getByRole('button', { name: /^Dividend/ }).first().click()
+    await timeline.getByRole('button', { name: /^Ex-dividend date/ }).first().click()
     const kinds = await plot.getByRole('button').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-category')))
     expect(kinds.length).toBeGreaterThan(0)
     expect(new Set(kinds)).toEqual(new Set(['dividends']))
 
-    // A past event reads its next session.
-    const pastMarker = plot.locator('button:not([data-upcoming])').last()
+    // A past event says what was reported about it, and no move of the price.
+    const reading = page.locator('[data-timeline-reading]')
+    const pastMarker = plot.locator('button[data-state="out"]').last()
     await pastMarker.click()
     await expect(pastMarker).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('[data-timeline-reading]')).toContainText('Dividend')
-    // The chosen event says more than its title: here at least the day's close.
-    await expect(page.locator('[data-timeline-reading] [data-timeline-facts]')).toContainText('Close that day')
+    await expect(reading).toHaveText('Ex-dividend dateDividendAug 9, 2026 · ex-dividend date: whoever buys from this day on does not get itAmount per share$0.203FrequencyQuarterly')
+    await timeline.getByRole('button', { name: /^Results/ }).first().click()
+    await pastMarker.click()
+    await expect(reading).toHaveText('ResultsResults for 2026Q3Jul 30, 2026 · 16:30, New York time20:30 UTC · hour given by the source · read on Jul 30, 2026Period2026Q3EPS reported2EPS estimate1.8Current report ↗')
+
+    // Results whose day passed without a figure are not among those that happened: they touch no price.
+    await plot.locator('button[data-state="due"]').click()
+    await expect(reading).toHaveText('ResultsResults for 2026Q4Expected Nov 17, 2026 · we have no figure yetthe source gives no hour')
+
+    // The word on the line of today is whole.
+    const word = await plot.getByText('Today', { exact: true }).boundingBox()
+    const drawn = await plot.boundingBox()
+    expect((word?.x ?? 0) >= (drawn?.x ?? 0) && (word?.x ?? 0) + (word?.width ?? 0) <= (drawn?.x ?? 0) + (drawn?.width ?? 0) + 0.5).toBe(true)
+
+    // One line for each document, though two of them have the same form and title.
+    const documents = page.locator('[data-event-documents] li')
+    await expect(documents).toHaveCount(5)
+    await expect(documents.filter({ hasText: /Quarterly report/ })).toHaveText([/Filed Aug 3/, /Filed May 4/])
+    await expect(documents.first()).toHaveText(/Filed Aug 14Notice of a late quarterly report/)
+    // The day ends before the name of the document begins.
+    expect(await documents.evaluateAll((rows) => rows.filter((row) => {
+      const day = document.createRange()
+      day.selectNodeContents(row.querySelector('time')!)
+      return day.getBoundingClientRect().right > row.querySelector('strong')!.getBoundingClientRect().left
+    }).length)).toBe(0)
 
     // Wide: the reading sits beside the chart, not under it.
     if (viewport.width >= 900) {
@@ -77,4 +100,31 @@ test('reduced motion keeps the events tab at rest', async ({ page }) => {
   // Read until the page settles: the route navigates its frame twice on load,
   // and a node read during the second navigation reports an empty animation name.
   await expect.poll(() => actual.evaluate((node) => getComputedStyle(node).animationName)).toBe('none')
+})
+
+test('every reader has the same line of an event, wherever they are', async ({ browser }) => {
+  const lines: string[] = []
+  for (const timezoneId of ['Asia/Tokyo', 'America/New_York', 'Pacific/Pago_Pago']) {
+    const context = await browser.newContext({ timezoneId })
+    const page = await context.newPage()
+    const errors = trackErrors(page)
+    await page.goto('/stocks/QAS/events')
+    await expect(page.locator('#next-event time')).toBeVisible()
+    // Only what is left moves with the clock.
+    lines.push(await page.locator('[data-event-timeline]').evaluate((node) => [...node.querySelectorAll('time, button[aria-label]')].map((item) => `${item.getAttribute('datetime')} ${item.getAttribute('aria-label')} ${item.textContent}`).join('\n')))
+    expect(errors).toEqual([])
+    await context.close()
+  }
+  expect(lines[0]).toContain('16:30, New York time')
+  expect(new Set(lines).size).toBe(1)
+})
+
+test('results that came without an hour say so, and no hour is made up', async ({ page }) => {
+  const errors = trackErrors(page)
+  await page.goto('/stocks/QASUSP/events')
+  await expect(page.locator('[data-event-timeline]')).toBeVisible()
+  await page.locator('[data-event-timeline] button[data-category="earnings"]:visible').last().click()
+  await expect(page.locator('[data-timeline-reading]')).toHaveText(/^ResultsQASUSP quarterly results \(fixture 8\)Aug 13, 2026 · hour not knownthe source gives no hour$/)
+  await expect(page.locator('[data-event-timeline]')).not.toContainText(/\d\d:\d\d|UTC|New York time/)
+  expect(errors).toEqual([])
 })

@@ -112,10 +112,9 @@ test('protection is still decided by isProtectedRoute, not by the matcher', () =
   assert.equal(guarded.length, 1, 'the only auth.protect() must be guarded by isProtectedRoute')
 })
 
-test('optional analytics establish verified session context', () => {
+test('usage events never read a session', () => {
   const source = readProxySource()
-  assert.ok(matcherRoutes(source).includes('/api/analytics/event'))
-  assert.ok(!protectedRoutes(source).includes('/api/analytics/event'), 'anonymous telemetry remains public')
+  assert.ok(!matcherRoutes(source).some((route) => route.startsWith('/api/analytics')))
 })
 
 test('the Model Lab pages and BFF establish auth context without being protected', () => {

@@ -86,9 +86,9 @@ function withoutKnown(text: string, facts: Fact[], names: string[], stated: Read
     values.length ? from.replace(rule(`${START}(?:${among(values)})${end}`, 'giu'), place) : from
   const digits = (values: string[]) => values.filter((value) => /\p{N}/u.test(value))
 
-  const days = new Set(facts.flatMap((fact) => [fact.periodEnd, fact.period]).filter((date) => /^\d{4}-\d\d-\d\d$/.test(date)).map((date) => date.slice(5)))
+  const days = new Set(facts.flatMap((fact) => `${fact.period} ${fact.periodEnd}`.match(/(?<!\d)\d{4}-\d\d-\d\d(?!\d)/g) ?? []).map((date) => date.slice(5)))
   const isDay = (month: number, day: string) => days.has(`${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`)
-  const quarters = new Set(facts.flatMap((fact) => /^Q([1-4]) /.exec(fact.period)?.[1] ?? []))
+  const quarters = new Set(facts.flatMap((fact) => /(?<!\p{L})Q([1-4])(?!\d)/u.exec(fact.period)?.[1] ?? []))
   const years = [...new Set(facts.flatMap((fact) => `${fact.period} ${fact.periodEnd}`.match(/(?<!\d)(?:19|20)\d\d(?!\d)/g) ?? []))]
 
   // A name counts as it is written: whole, and by any word of it that has letters. One that reads as an amount ("3M") has to open the name.

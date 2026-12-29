@@ -339,7 +339,7 @@ function factRow(fact: Fact): HTMLElement {
   name.append(what, ' ', element('small', '', period))
   row.append(name, element('strong', '', factValue(fact)))
   if (fact.hasSource) row.append(icon(FORWARD))
-  row.title = [fact.kind === 'calculation' ? ANSWER.calculated : fact.source, fact.hasSource && ANSWER.openSource].filter(Boolean).join('. ')
+  row.title = [fact.kind === 'calculation' && ANSWER.calculated, fact.source, fact.hasSource && ANSWER.openSource].filter(Boolean).join('. ')
   nameCompanies(row)
   return row
 }

@@ -119,8 +119,13 @@ test.describe('a tab that turns out not to be there', () => {
 
   test('does not undo a choice of today', async ({ page }) => {
     await page.goto(`${PAGE}/releases${DAY}`, { waitUntil: 'commit' })
-    await band(page).getByRole('button', { name: 'As of: Dec 8, 2026' }).click()
-    await page.getByRole('link', { name: 'Today', exact: true }).click()
+    // The button is drawn before the page listens to it: pressed until it opens.
+    const today = page.getByRole('link', { name: 'Today', exact: true })
+    await expect(async () => {
+      if (!(await today.isVisible())) await band(page).getByRole('button', { name: 'As of: Dec 8, 2026' }).click({ timeout: 1_000 })
+      await expect(today).toBeVisible({ timeout: 500 })
+    }).toPass()
+    await today.click()
     const seen: string[] = []
     page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) seen.push(frame.url()) })
     await expect(page).toHaveURL(new RegExp(`${PAGE}$`), { timeout: 15_000 })
@@ -132,7 +137,7 @@ test.describe('a tab that turns out not to be there', () => {
 
 test('the rate leads its chapter whatever period is chosen or month is read', async ({ page }) => {
   await page.goto('/economy/qa-prices')
-  const chapter = page.locator('[data-research-chapter="study"]'), lead = chapter.locator('[data-lead-stat]')
+  const chapter = page.locator('[data-research-chapter="study"]').filter({ visible: true }), lead = chapter.locator('[data-lead-stat]')
   const rate = await band(page).locator('[data-instrument-value]').textContent()
   await expect(lead).toContainText(`${rate}Nov 2026`)
   await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 10 years/)
@@ -175,7 +180,7 @@ test('a month that was never published says so when it is read', async ({ page }
 })
 
 test('an address the backend does not know has no page', async ({ page }) => {
-  for (const slug of ['us-inflation', 'qa-unread', 'qa-quiet', 'qa-nobody']) expect((await page.goto(`/economy/${slug}`))!.status(), slug).toBe(404)
+  expect((await page.goto('/economy/qa-nobody'))!.status()).toBe(404)
   // A tab it does not have leads to the page.
   await page.goto('/economy/qa-prices/releases')
   await expect(page).toHaveURL(/\/economy\/qa-prices$/)
@@ -201,3 +206,69 @@ test('the search opens an indicator, on its releases when it has the tab', async
     await expect(page).toHaveURL(new RegExp(`${address}$`))
   }
 })
+
+for (const width of [1440, 360]) {
+  test(`a rate that is a level: its words, its releases and its country, ${width} wide`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-jobs')
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
+    await expect(band(page).getByText('Share of the labour force, aged 15 to 70, seasonally adjusted')).toBeVisible()
+    await expect(band(page)).toContainText(/pts since Oct 2026/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // The country says that this rate is of each month: its own list has the one of each year.
+    await page.getByRole('list', { name: 'Connected to' }).getByRole('link', { name: 'Qa North' }).press('Enter')
+    await expect(page).toHaveURL(/\/countries\/qa-north$/)
+    const back = page.getByRole('list', { name: 'Connected to' }).getByRole('listitem').filter({ hasText: 'Has its monthly unemployment rate' })
+    await back.getByRole('link', { name: 'Qa Land jobs' }).click()
+    await expect(page).toHaveURL(/\/economy\/qa-jobs$/)
+    expect(errors).toEqual([])
+  })
+}
+
+test('figures five seconds late come to the band and the tab, and of many countries it leads to none', async ({ page }) => {
+  // The band is as tall without its figures as with them; on a phone the last words of a line longer than usual are one line more.
+  for (const [width, more] of [[1440, 0], [360, 20]]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-waits', { waitUntil: 'commit' })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Waits jobs')
+    await expect(band(page).locator('[data-instrument-value]')).toHaveCount(0)
+    const tall = async () => (await band(page).boundingBox())!.height, before = await tall()
+    await expect(band(page).locator('[data-instrument-value]')).toHaveText(/%$/, { timeout: 12_000 })
+    await expect(band(page).getByRole('button', { name: 'As of: Today' })).toBeVisible()
+    expect(Math.abs(await tall() - before), `${width} wide`).toBeLessThanOrEqual(more)
+  }
+  await expect(band(page).getByText(/^Share of the labour force/)).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Unemployment rate' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Connected to' })).toHaveCount(0)
+})
+
+test('the page of the euro area keeps the place of its countries', async ({ page }) => {
+  await page.goto('/economy/euro-area-unemployment')
+  await expect(page.locator('[data-research-chapter="countries"]').filter({ visible: true })).toContainText(/Unemployment rate by country.*Being built/)
+  await page.goto('/economy/us-unemployment')
+  await expect(page.locator('[data-research-chapter="countries"]')).toHaveCount(0)
+})
+
+for (const width of [1440, 360]) {
+  test(`countries side by side: their order, their pages and one of them over the years, ${width} wide`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-union')
+    const chapter = page.locator('[data-research-chapter="countries"]').filter({ visible: true }), rows = chapter.getByRole('table', { name: 'Unemployment rate by country' }).getByRole('rowheader')
+    await expect(rows).toHaveCount(6, { timeout: 12_000 })
+    await expect(rows.last()).toHaveText('Latvia')
+    await expect(page.getByRole('heading', { name: 'Connected to' })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await chapter.getByRole('combobox', { name: 'Country' }).selectOption({ label: 'Estonia' })
+    await expect(page).toHaveURL(/country=EE/)
+    await expect(chapter.getByRole('slider', { name: 'Unemployment rate, Estonia and Qa union' })).toBeVisible()
+    await chapter.getByRole('link', { name: 'Qa North' }).click()
+    await expect(page).toHaveURL(/\/countries\/qa-north$/)
+    expect(errors).toEqual([])
+  })
+}

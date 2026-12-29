@@ -164,10 +164,19 @@ test('opening a hold-out is one closed write, and a refusal carries its detail',
   assert.deepEqual(seen, [`POST https://api.example.com/v1/model-lab/tests/${id}/variants/v001/holdout/open`])
   await assert.rejects(client(`/model-lab/tests/${id}/variants/v002/holdout/open`, { method: 'POST', body: {} }), (error: unknown) =>
     error instanceof PlatformError && error.status === 409 && (error.detail as { reason?: string }).reason === 'holdout_already_opened')
-  // Reads, other verbs, other names and the sealed numbers on their own stay closed.
-  for (const [path, method] of [[`/model-lab/tests/${id}/variants/v001/holdout/open`, 'GET'], [`/model-lab/tests/${id}/variants/v001/holdout/open`, 'PATCH'], [`/model-lab/tests/${id}/variants/best/holdout/open`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout/close`, 'POST']] as const)
+  // Reads of it, other verbs, other names and one variant's hold-out on its own stay closed.
+  for (const [path, method] of [[`/model-lab/tests/${id}/variants/v001/holdout/open`, 'GET'], [`/model-lab/tests/${id}/variants/v001/holdout/open`, 'PATCH'], [`/model-lab/tests/${id}/variants/best/holdout/open`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout/close`, 'POST'], [`/model-lab/tests/${id}/holdout`, 'POST'], [`/model-lab/tests/${id}/holdouts`, 'GET']] as const)
     await assert.rejects(client(path, { method, ...(method === 'GET' ? {} : { body: {} }) }), (error: unknown) => error instanceof PlatformError && error.status === 404)
   assert.equal(seen.length, 2)
+  // The run's hold-out alone is a read (ENG-504), followed while it waits or runs.
+  await client(`/model-lab/tests/${id}/holdout?account_id=${id}`)
+  assert.equal(seen[2], `GET https://api.example.com/v1/model-lab/tests/${id}/holdout?account_id=${id}`)
+})
+
+test('no usage event passes to the backend', async () => {
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async () => assert.fail('nothing is sent') })
+  await assert.rejects(client('/analytics/events', { method: 'POST', body: {} }), (error: unknown) => error instanceof PlatformError && error.status === 404)
 })
 
 test('deleting the account is a closed list of one read and two writes, and Clerk’s hint is kept whole', async () => {

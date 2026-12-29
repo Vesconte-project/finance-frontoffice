@@ -5,7 +5,7 @@ import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
 import ComparePrompt from '@/components/model-lab/compare/ComparePrompt'
 import { ConfigDiff, Difference, Facts, JobGuardLine, SideBySide, type CompareSideView } from '@/components/model-lab/compare/CompareView'
-import { BAheadHero, canOverlay, CompareReturn, GapEachYear, PickTwo, SideCard, type PickerSearch } from '@/components/model-lab/results/CompareBlocks'
+import { BAheadHero, CompareReturn, GapEachYear, PickTwo, SideCard, type PickerSearch } from '@/components/model-lab/results/CompareBlocks'
 import { nextView, parseRunsView, previousView, runsQueryOf, withPickerParams } from '@/lib/model-lab/runs-view'
 import { readRunSearch, searches } from '@/lib/model-lab/run-search'
 import type { RunsQuery } from '@/lib/model-lab/read-models'
@@ -19,11 +19,12 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { buttonClass } from '@/components/ui/Button'
 import { PastDataNote, Section, Tag } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
-import { differenceView, jobGuard, jobName, pickableRuns, readRunsParam } from '@/lib/model-lab/compare'
+import { comparedYears, differenceView, jobGuard, jobName, pickableRuns, readRunsParam, sharedAxis } from '@/lib/model-lab/compare'
 import MorePicks from '@/components/model-lab/results/MorePicks'
 import { jobEntry } from '@/lib/model-lab/run-report'
 import { reasonText } from '@/lib/model-lab/results'
-import { settingText } from '@/lib/model-lab/results-view'
+import { periodsView, settingText } from '@/lib/model-lab/results-view'
+import { periodsDifferText } from '@/lib/model-lab/test-periods'
 import type { Job } from '@/lib/model-lab/jobs'
 import { type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
@@ -216,6 +217,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   // reason locks it, any other reason says why it was not worked out (differenceView).
   const diff = differenceView(c)
   const planWithholds = diff.state === 'locked'
+  // Never re-based to fit: one axis only when every fact is the same and the runs share every day.
+  const axis = c.comparable ? sharedAxis(sa.detail, sb.detail, c.difference) : null
+  const yearsCount = comparedYears(sa.detail, sb.detail, c.difference)
   const heroState = diff.state
   const heroReason = diff.reason
   // The facts' durable rows are read from Pro up (MINIMUM_PLAN `compare_difference`): on Free the backend
@@ -226,6 +230,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <BlockFrame title={title} state="locked" reason={diff.state === 'locked' ? diff.reason : reasonText('internal_plan_required')} plan="pro" structure={{ chartHeight: 150 }} level={2} className="h-full" />
     </div>
   )
+  const periodsDiffer = periodsDifferText(c.a.testPeriods, c.b.testPeriods)
   const here = labHref.compare(a, b)
   const tabs = COMPARE_TABS.map((t) => ({ key: t, label: TAB_LABEL[t], href: withTab(here, t) }))
   const sentence = (
@@ -259,7 +264,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <BAheadHero difference={c.difference} state={heroState} reason={heroReason} />
         <Fold summary="Gap each year" from="md">
           {c.difference?.calendarYears.length ? (
-            <GapEachYear years={c.difference.calendarYears} />
+            <GapEachYear years={c.difference.calendarYears} counts={yearsCount} />
           ) : planWithholds ? (
             planLocked('Gap each year', 'compare.gap-years')
           ) : !c.difference ? (
@@ -272,16 +277,15 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           )}
         </Fold>
       </div>
-      {/* Never re-based to fit: one axis only when every fact is the same. */}
       <Fold summary="Growth of 1" from="md">
-        {c.comparable && canOverlay(sa.detail, sb.detail) ? <CompareReturn a={sa.detail} b={sb.detail} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
+        {axis ? <CompareReturn a={sa.detail} b={sb.detail} axis={axis} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
       </Fold>
     </div>
   )
   const body = tab === 'measures' ? (
     <div className="space-y-4">
       {factsWithheld ? planLocked('Comparable?') : <Facts comparison={c} />}
-      {withheld || planWithholds ? null : <Difference comparison={c} />}
+      {withheld || planWithholds ? null : <Difference comparison={c} yearsCount={yearsCount} />}
     </div>
   ) : tab === 'checks' ? (
     <BeingBuilt size="block" height={420} label="Checks side by side" headingLevel="h2">Each check’s mark for A and for B, row by row.</BeingBuilt>
@@ -298,11 +302,14 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <PageFrame title={TITLE} path={{ steps: [{ label: ra.statement, href: labHref.thesis(ra.thesisId) }, { label: 'Compare' }] }} sentence={sentence}>
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18.75rem] xl:items-start">
           <div className="min-w-0 space-y-4">
-            <ol className="flex flex-col items-stretch gap-3 md:flex-row md:items-center" aria-label="Runs compared">
-              <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} job={sa.job} variant={va} benchmark={benchmark} href={sa.href} /></li>
-              <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
-              <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} job={sb.job} variant={vb} benchmark={benchmark} href={sb.href} /></li>
-            </ol>
+            <div className="space-y-2">
+              <ol className="flex flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-3" aria-label="Runs compared">
+                <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} job={sa.job} periods={periodsView(c.a)} variant={va} removed={c.a.status === 'expired'} benchmark={benchmark} href={sa.href} /></li>
+                <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
+                <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} job={sb.job} periods={periodsView(c.b)} variant={vb} removed={c.b.status === 'expired'} benchmark={benchmark} href={sb.href} /></li>
+              </ol>
+              {periodsDiffer ? <p className="text-caption text-content-secondary md:text-body-sm" data-periods-differ="">{periodsDiffer}</p> : null}
+            </div>
             {!withheld && !planWithholds && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
             <LabTabs items={tabs} activeKey={tab} label="Compare" />
             {body}

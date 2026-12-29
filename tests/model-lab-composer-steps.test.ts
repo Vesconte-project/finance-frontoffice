@@ -191,7 +191,7 @@ test('long and short keeps its served tag and reason, never the generic "Not yet
   const direction = setting(caps(), 'direction')
   const short = optionAvailability(direction, 'long_short')
   assert.equal(short.state, 'not_yet')
-  assert.equal(short.reason, 'The research worker does not run this setting yet.')
+  assert.equal(short.reason, 'Long and short is built, but not open yet.')
   assert.equal(optionAvailability(direction, 'long_only').state, 'available')
 })
 
@@ -387,7 +387,12 @@ const served = (start: unknown) => parseCapabilities({ ...(CAPABILITIES_V1 as ob
 
 test('a new test starts from each served default, or from the platform\'s own start when it is given', () => {
   const c = caps()
-  assert.equal(c.start, null)
+  // The platform's export has the start it works from, and it is of the settings it serves.
+  const { start } = c
+  assert.ok(start?.hyper)
+  assert.deepEqual(Object.keys(start.values).filter((id) => !Object.hasOwn(initialValues(c), id)), [])
+  assert.deepEqual(startOf(c, start), start)
+  assert.equal(served(undefined), null)
   const local = startOf(c)
   assert.deepEqual(local, { rigor: 'standard', values: initialValues(c), families: initialFamilies(c), hyper: null, diagnostics: START.diagnostics })
   const own = startOf(c, served(START))

@@ -281,3 +281,25 @@ test('a failed events load offers Try again and recovers', async ({ page }) => {
   await expect(events).toHaveAttribute('aria-pressed', 'true')
   expect(errors.filter((error) => !/the server responded with a status of 500/.test(error))).toEqual([])
 })
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`an event on the chart says its kind, its moment and its title, and no move of the price (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    const { errors, watchConsole } = trackErrors(page)
+    const { dialog } = await openExpandedChart(page, watchConsole)
+    const events = dialog.locator('[data-events-toggle]')
+    await expect(events).toHaveText('Events')
+    await events.click()
+    const card = dialog.locator('[data-event-card]')
+    const said = card.locator('p').filter({ has: page.locator('time') })
+    await dialog.getByRole('button', { name: 'Latest event' }).click()
+    await expect(said).toHaveText('Ex-dividend dateAug 9, 2026 · ex-dividend date: whoever buys from this day on does not get it')
+    await expect(card).toContainText('Dividend')
+    if (capture) await page.screenshot({ path: `test-results/expanded-chart-event-${viewport.width}.png` })
+    await dialog.getByRole('button', { name: 'Previous event' }).click()
+    await expect(said).toHaveText('ResultsJul 30, 2026 · 16:30, New York time')
+    await expect(card).toContainText('Results for 2026Q3')
+    await expect(card).toContainText('20:30 UTC · hour given by the source · read on Jul 30, 2026')
+    expect(errors).toEqual([])
+  })
+}

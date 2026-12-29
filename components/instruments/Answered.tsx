@@ -12,8 +12,8 @@ import { formatInstrumentDate } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
 
 type Props<T> = {
-  /** Sent by the server while it is still being read. */
-  answer: Promise<Answer<T>>
+  /** Sent by the server while it is still being read. One that was here as the page was laid out is given as it is: it is then in the page from the start. */
+  answer: Promise<Answer<T>> | Answer<T>
   /** What does not load, in the state's words: "TLT", or the block's own title. */
   name: string
   /** Whose prices the block is drawn from: what the words name when they may not be shown. */
@@ -25,6 +25,10 @@ type Props<T> = {
   /** What the reader's limit counts, for its words. */
   limit?: 'company' | 'instrument'
   minHeight?: string
+  /** Says what went wrong in one band, for a place that is not tall. */
+  compact?: boolean
+  /** Draws nothing until its answer comes, for a block that may have nothing to say: a place that then goes away moves the page. */
+  quiet?: boolean
   /** What stands around the block in every state: its chapter, its panel's heading. */
   around?: (inside: ReactNode) => ReactNode
   /** The block itself, whole. Null for one with nothing to say: it is then not on the page. */
@@ -33,31 +37,36 @@ type Props<T> = {
 
 /**
  * One block that waits for its own answer, so a slow one holds back no other. Each way an answer can
- * fail is said in the site's own words, in the block's place.
+ * fail is said in the site's own words, in the block's place and with its room, so that nothing below it moves.
  *
  * Usage: `<Answered answer={related} name="Related funds" ticker="TLT" page={page}>{(data) => <Related {...data} />}</Answered>`
  */
 export default function Answered<T>(props: Props<T>) {
-  const { around = (inside) => inside, minHeight } = props
+  const { around = (inside) => inside, minHeight, quiet } = props
+  // One in hand waits for nothing, but a limit and a day without figures wait for what the first block says of them.
+  if ('state' in props.answer && !(props.first && (props.answer.state === 'limit' || props.answer.state === 'unkept'))) return <Came {...props} around={around} />
   return (
-    <Suspense fallback={around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
+    <Suspense fallback={quiet ? null : around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
       <Came {...props} around={around} />
     </Suspense>
   )
 }
 
-function Came<T>({ answer, name, ticker, page, first, limit, minHeight, around = (inside) => inside, children }: Props<T>) {
-  const came = use(answer)
+function Came<T>({ answer, name, ticker, page, first, limit, minHeight, compact, around = (inside) => inside, children }: Props<T>) {
+  const came = 'state' in answer ? answer : use(answer)
   if (came.state === 'ready') return children(came.data)
-  if (came.state === 'limit') return first && use(first).state === 'limit' ? null : <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} />
+  if (came.state === 'limit') return first && use(first).state === 'limit' ? null : around(
+    <InstrumentPanel state="notice" minHeight={minHeight}><MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} compact={compact} /></InstrumentPanel>,
+  )
   if (came.state === 'unkept') return first && use(first).state === 'unkept' ? null : around(
-    <InstrumentPanel minHeight={minHeight}>
-      <StatePrompt id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
+    <InstrumentPanel state="notice" minHeight={minHeight}>
+      <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
     </InstrumentPanel>,
   )
   return around(
-    <InstrumentPanel minHeight={minHeight}>
+    <InstrumentPanel state="notice" minHeight={minHeight}>
       <StatePrompt
+        compact={compact}
         {...(came.state === 'refused' ? { id: 'company.prices.failed', params: { ticker } } : { id: 'company.failed', params: { ticker: name } })}
         actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}
       />

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The thesis, results and run screens of the Model Lab on their synthetic fixtures:
@@ -33,6 +34,7 @@ async function preview(page: Page, state: string) {
 
 async function openThesis(page: Page, name: RegExp) {
   await page.goto('/lab')
+  await streamed(page)
   const link = page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first()
   // On a phone each job is a fold (HomePhone), only the first open, and later jobs and theses fold
   // behind "N more": open them all, as a reader would to reach the thesis.
@@ -278,6 +280,7 @@ test('at 320 px an admin\'s thesis stays inside the screen', async ({ page }) =>
 async function startRun(page: Page) {
   test.setTimeout(120_000)
   await page.goto('/lab/new?step=stocks')
+  await streamed(page)
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['AAPL', 'MSFT']) {
     await search.fill(symbol)
@@ -296,10 +299,26 @@ test('a failed run without a refund says so inline and never shows the backend m
   const prompt = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
   await expect(prompt).toContainText('No refund was made for this run.')
   await expect(page.locator('[data-stage-state="failed"]')).toContainText('Stopped here')
-  await expect(page.getByText('no signals were produced', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('No complete result was stored', { exact: false })).toHaveCount(0)
+  // This backend sends no code: the page says nothing about why.
+  await expect(page.locator('[data-failed-why]')).toHaveCount(0)
   await expect(prompt.getByRole('link', { name: 'Change run' })).toBeVisible()
   // No refund: the way on is support, not the thesis.
   await expect(prompt.getByRole('link', { name: 'Contact support' })).toHaveAttribute('href', /^mailto:/)
+})
+
+test('a failed run says why, under the stage that stopped', async ({ page }) => {
+  for (const [state, why] of [
+    ['run=fail-time', 'The time limit was reached before the work was done.'],
+    ['run=fail-room', 'The server ran out of room before the work was done. This is a limit of the server, not a mistake in the run.'],
+    ['run=fail;periods=missing', 'It failed during its main calculation. The reason was not recorded.'],
+    ['run=fail;periods=all', 'The chosen rules could not be applied.'],
+  ]) {
+    await preview(page, state)
+    await startRun(page)
+    await expect(page.getByRole('heading', { name: 'Run stopped', exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(page.locator('[data-stage-state="failed"] [data-failed-why]'), state).toHaveText(why)
+  }
 })
 
 test('a queued run waits, and cancelling it moves focus to the outcome', async ({ page }) => {
@@ -325,6 +344,23 @@ test('a run that stops answering keeps its last progress and says when it was re
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Run wasn’t cancelled' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(cancel).toBeFocused()
+})
+
+test('a run followed after the session ended says so, and offers the way to sign in and back', async ({ page }) => {
+  await preview(page, 'run=queued')
+  await startRun(page)
+  await expect(page.getByRole('heading', { name: 'Waiting to start' })).toBeVisible()
+  const run = new URL(page.url()).pathname
+  await page.route(/\/api\/model-lab\/runs\/[^/]+(\/cancel)?$/, (route) => route.fulfill({ status: 401, json: { error: 'unauthenticated' } }))
+  const line = page.locator('[data-run-stalled]')
+  await expect(line).toContainText('your session ended. Sign in again to follow or cancel it.', { timeout: 20_000 })
+  await expect(line.locator('[data-sign-in-again]')).toHaveAttribute('href', new RegExp(`^/sign-in\\?redirect_url=${encodeURIComponent(run)}`))
+  await expect(line).not.toContainText('reading again')
+  const cancel = page.getByRole('button', { name: 'Cancel run' })
+  await cancel.click()
+  await expect(page.getByRole('dialog', { name: 'Sign in again to cancel' })).toContainText('Nothing was cancelled.')
   await page.keyboard.press('Escape')
   await expect(cancel).toBeFocused()
 })

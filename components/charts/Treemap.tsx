@@ -4,18 +4,19 @@ import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type Po
 import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartTable from '@/components/charts/ChartTable'
-import { Reading } from '@/components/charts/chartKit'
+import { Reading, useFirstTap } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { TreemapGroup, TreemapMember } from '@/lib/instruments/charts'
 import { changeTone, formatAxisValue, formatInstrumentDate } from '@/lib/instruments/format'
 import { fallOf, restLast, signedStep, tileLabel } from '@/lib/instruments/parts'
-import { changeText, HEAD, treemapLayout, weightText } from '@/lib/instruments/treemap'
+import { changeText, HEAD, returnText, treemapLayout, weightText } from '@/lib/instruments/treemap'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import shades from '@/components/charts/PartShades.module.css'
 import { cn } from '@/lib/utils'
 import styles from './Treemap.module.css'
 
 const PERCENT = { kind: 'percent' } as const
+const NOT_KNOWN = 'Not known'
 const NONE: readonly TreemapGroup[] = []
 /** Four steps each way, as many as a tile's shade can be told apart by. */
 const STEPS = [-4, -3, -2, -1, 1, 2, 3, 4] as const
@@ -48,9 +49,9 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
   /** The smallest groups as one, two of them and up: "Smaller sectors". */
   smaller?: readonly TreemapGroup[]
   ariaLabel: string
-  /** The day the weights describe. */
-  date: InstrumentDate
-  /** What the returns cover, "in 1 year". Without it tiles carry no return. */
+  /** The day the weights describe, where they are all of one. */
+  date?: InstrumentDate
+  /** What the returns cover, "in 1 year". Without it tiles carry no return; the others of a group are plain where nobody has theirs together. */
   period?: string
   /** The panel's heading says the period, so the key leaves it out and keeps to one line on a phone. */
   periodInTitle?: boolean
@@ -66,7 +67,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
   const [stop, setStop] = useState(0)
   const [open, setOpen] = useState<string | null>(null)
   const tiles = useRef<(HTMLElement | null)[]>([])
-  const touched = useRef<number | null>(null)
+  const tap = useFirstTap(active)
   const groups = useMemo(() => given.map((group): TreemapGroup => ({ ...group, members: restLast(group.members) })), [given])
   const gathered = useMemo(() => smaller.map((group): TreemapGroup => ({ ...group, members: restLast(group.members) })), [smaller])
   const members = useMemo(() => groups.flatMap((group) => group.members.map((member) => ({ member, group }))), [groups])
@@ -75,10 +76,10 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
 
   const largest = Math.max(...groups.map((group) => group.weight))
   const step = (member: TreemapMember) =>
-    !period || member.kind === 'unknown' ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
+    !period || member.kind === 'unknown' || (member.kind === 'rest' && member.change === undefined) ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
   const shadeOf = (group: TreemapGroup) => (tint === 'group' && !period ? String(groups.indexOf(group) % 10) : undefined)
   const spoken = (member: TreemapMember) =>
-    [nameOf(member), homes.get(member.key)?.name, weightText(member.weight), !period || member.kind === 'unknown' ? null : typeof member.change === 'number' ? `${changeText(member.change)} ${period}` : 'return not known'].filter(Boolean).join(', ')
+    [nameOf(member), homes.get(member.key)?.name, weightText(member.weight), !period || member.kind === 'unknown' ? null : typeof member.change === 'number' ? returnText(member.change, member.late, period) : `return ${(member.why ?? NOT_KNOWN).toLowerCase()}`].filter(Boolean).join(', ')
 
   const onKeyDown = (event: KeyboardEvent) => {
     const last = members.length - 1
@@ -88,13 +89,8 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
     event.preventDefault()
     tiles.current[Math.max(0, Math.min(last, next))]?.focus()
   }
-  const press = (event: PointerEvent, index: number) => {
-    touched.current = event.pointerType === 'touch' && active !== index ? index : null
-  }
   const follow = (event: MouseEvent, index: number) => {
-    // The first tap reads the tile; the next one opens its page.
-    if (touched.current === index) event.preventDefault()
-    touched.current = null
+    if (tap.reads(index)) event.preventDefault()
     setActive(index)
   }
 
@@ -119,7 +115,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                 {map.heads.map(({ group, box, head }) => (head ? (
                   <p key={group.key} className={styles.head} data-tall={head.high > HEAD ? 'true' : undefined} style={{ left: box.x, top: box.y, width: box.width, height: head.high }}>
                     <span>{group.name}</span>
-                    <span>{head.figures.map((text) => (text === head.change ? <em key="change" data-tone={changeTone(group.change!, 'price')}>{text}</em> : <strong key="weight">{text}</strong>))}</span>
+                    <span>{head.figures.map((text) => (text === head.change ? <em key="change" data-tone={changeTone(text, 'price')}>{text}</em> : <strong key="weight">{text}</strong>))}</span>
                   </p>
                 ) : null))}
                 {map.tiles.map(({ member, group, box }, index) => {
@@ -145,9 +141,10 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     tabIndex: index === stop ? 0 : -1,
                     'aria-label': spoken(member),
                     onPointerEnter: (event: PointerEvent) => { if (event.pointerType === 'mouse') setActive(index) },
-                    onPointerDown: (event: PointerEvent) => press(event, index),
+                    onPointerDown: (event: PointerEvent) => tap.press(event, index),
+                    onPointerCancel: tap.cancel,
                     onClick: (event: MouseEvent) => follow(event, index),
-                    onFocus: () => { setStop(index); if (touched.current === null) setActive(index) },
+                    onFocus: () => { setStop(index); if (!tap.pressing()) setActive(index) },
                   }
                   const body = label.text ? (
                     <>
@@ -167,8 +164,8 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     title={nameOf(read.member)}
                     rows={[
                       { key: 'weight', label: homes.get(read.member.key)?.name ?? read.group.name, value: weightText(read.member.weight) },
-                      ...(period && read.member.kind !== 'unknown' ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : 'Not known' }] : []),
-                      { key: 'date', label: 'Weights', value: formatInstrumentDate(date) },
+                      ...(period && read.member.kind !== 'unknown' ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? returnText(read.member.change, read.member.late) : read.member.why ?? NOT_KNOWN }] : []),
+                      ...(date ? [{ key: 'date', label: 'Weights', value: formatInstrumentDate(date) }] : []),
                     ]}
                   />
                 ) : null}
@@ -186,7 +183,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
             <>
               <span className={styles.rowHead}>
                 <span className={single ? undefined : styles.opens}>{group.name}</span>
-                {period && typeof group.change === 'number' ? <em data-tone={changeTone(group.change, 'price')}>{changeText(group.change)}</em> : null}
+                {period && typeof group.change === 'number' ? <em data-tone={changeTone(changeText(group.change), 'price')}>{changeText(group.change)}</em> : null}
                 <strong>{weightText(group.weight)}</strong>
               </span>
               <span className={styles.stack} style={{ width: `${(group.weight / largest) * 100}%` }} aria-hidden="true">
@@ -208,8 +205,8 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                       <>
                         <span>{nameOf(member)}</span>
                         {period && member.kind !== 'unknown' ? (typeof member.change === 'number'
-                          ? <em data-tone={changeTone(member.change, 'price')}>{changeText(member.change)}</em>
-                          : <MissingValue variant="label" reason="Not known" />) : null}
+                          ? <em data-tone={changeTone(changeText(member.change), 'price')}>{returnText(member.change, member.late)}</em>
+                          : <MissingValue variant="label" reason={member.why ?? NOT_KNOWN} />) : null}
                         <strong>{weightText(member.weight)}</strong>
                       </>
                     )
@@ -224,7 +221,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
 
       <div className={styles.table}>
         <ChartTable
-          caption={`${ariaLabel}, ${formatInstrumentDate(date)}`}
+          caption={date ? `${ariaLabel}, ${formatInstrumentDate(date)}` : ariaLabel}
           head={[memberName, 'Group', 'Weight', ...(period ? [`Return ${period}`] : [])]}
           rows={() => members.map(({ member, group }) => ({
             key: member.key,
@@ -232,7 +229,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
               member.href ? <Link key="name" prefetch={false} href={member.href}>{member.name}</Link> : nameOf(member),
               group.name,
               weightText(member.weight),
-              ...(period ? [typeof member.change === 'number' ? changeText(member.change) : <MissingValue key="change" subject="Return" reason="Not known" />] : []),
+              ...(period ? [typeof member.change === 'number' ? returnText(member.change, member.late) : <MissingValue key="change" subject="Return" reason={member.why ?? NOT_KNOWN} />] : []),
             ],
           }))}
         />

@@ -3,13 +3,14 @@ import type { CompareSeries, MemberChange, MemberColumn, MemberRow, SpanGrouping
 import type { LaneEvent } from '../charts-time'
 import type { IndexMembers, IndexOverview } from '../fund'
 import { formatInstrumentValue } from '../format'
+import { SHARES_IN_A_YEAR } from '../parts'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint } from '../view'
 import { pageHref } from './open'
 import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, REST_HOMES, returnBetween, SECTORS, seedOf, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
 import { SHORT_NAMES, countriesView, countryFigures } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
-import { beside as movesWith, changeOver, latest, PRICE_CHANGE, PRICE_ONLY, standing, trendOver } from './derive'
+import { beside as movesWith, changeOver, latest, PRICE_CHANGE, PRICE_ONLY, standing, trendOver, madeLink } from './derive'
 import { expectedInflation, INFLATION_12M } from './economy'
 import { actsLike, begunTogether, byCurrency, daysBefore, happened, inCurrency, paidThrough, returnIn } from './index-views'
 import { inMoney } from './reader-money'
@@ -77,7 +78,7 @@ const movesIn = (currency: string): SpanGrouping[] => [
   },
 ]
 
-const MAP_PERIODS = [{ key: '1D', label: '1 day', strong: 1.5, from: '2026-12-17' }, { key: '1M', label: '1 month', strong: 8, from: '2026-11-18' }, { key: '1Y', label: '1 year', strong: 30, from: '2025-12-18' }] as const
+const MAP_PERIODS = [{ key: '1D', label: '1 day', strong: 1.5, from: '2026-12-17' }, { key: '1M', label: '1 month', strong: 8, from: '2026-11-18' }, { key: '1Y', label: '1 year', strong: SHARES_IN_A_YEAR, from: '2025-12-18' }] as const
 const ZONES = [...new Set(MEMBERS.map((member) => member.zone))]
 /** The members not listed, by sector and zone: each sector's, shared out as its listed ones are. */
 const UNLISTED = (() => {
@@ -358,7 +359,7 @@ function connectionsIn(currency: string): Connection[] {
   const held = (slug: string) => (slug === 'japan' || slug === 'portugal' ? marketIn(slug, currency) : slug === 'spain' || slug === 'china' ? besideMarket(slug, currency) : null)
   return INDEXES.map(([slug, name, group, tie], order) => {
     const { name: short, priced } = countryFigures(slug), points = held(slug)
-    return { key: slug, kind: 'index', name, short: SHORT_NAMES[slug] ?? short, group, href: pageHref('country', slug), basis: `priced at ${priced} times expected profit`, tie, ...(points ? trendOver(points, '1Y', style) : movesWith(own, tie, years.get(slug)!, 2301 + order, style)) }
+    return { key: slug, kind: 'index', name, short: SHORT_NAMES[slug] ?? short, group, href: pageHref('country', slug), basis: `priced at ${priced} times expected profit`, link: madeLink(tie, INDEXES.length), ...(points ? trendOver(points, '1Y', style) : movesWith(own, tie, years.get(slug)!, 2301 + order, style)) }
   })
 }
 

@@ -1,8 +1,9 @@
 import 'server-only'
 import { camelizeKeys, platformBody } from './case'
-import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
+import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail, readHoldOutJobStatus } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
+import { readRun } from './test-periods'
 import { parseViewer } from './quota'
 import { parseThesisSummary, parseThesisContext, parseTheses } from './theses'
 import {
@@ -11,15 +12,19 @@ import {
   ModelLabError,
   errorFromResultsStatus,
   errorFromStatus,
+  refusalReason,
   type AlertItem,
   type CompareRef,
   type RunComparison,
   type Draft,
+  type HoldOut,
+  type HoldOutCancel,
   type HoldOutOpening,
   type HoldOutOutcome,
   type HoldOutRefusalReason,
   type KeepOutcome,
   type KeepRecord,
+  type NotScored,
   type Quote,
   type Run,
   type TestResults,
@@ -52,6 +57,7 @@ import { runsQueryString, type RunsQuery, type UniverseRule } from './read-model
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import type { PlatformSession } from '../platform-server'
 import { labRemovals, type LabRemovals } from './removals'
+import { choiceParams, parseRunView, viewRefusal, type RunViewAnswer, type RunViewChoice } from './run-view'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { linkRefusal, parseOpenedLink, type LinkOutcome } from './draft-link'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
@@ -199,6 +205,18 @@ export class BackendSource implements ModelLabSource {
       throw toResultsError(error)
     }
   }
+  /** ENG-1724. Read raw, as above. */
+  async runView(testId: string, variantId: string, choice: RunViewChoice): Promise<RunViewAnswer> {
+    const query = choiceParams(choice).toString()
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/view${query ? `?${query}` : ''}`))
+      return { outcome: 'served', view: parseRunView(await response.json()) }
+    } catch (error) {
+      const refusal = error instanceof PlatformError ? viewRefusal(error.status, error.detail) : null
+      if (refusal) return refusal
+      throw toResultsError(error)
+    }
+  }
   compareRuns = async (a: CompareRef, b: CompareRef): Promise<RunComparison> => {
     const query = new URLSearchParams({ a: a.testId, b: b.testId })
     if (a.variantId) query.set('a_variant', a.variantId)
@@ -226,15 +244,33 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+  async openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome> {
     try {
-      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body: { account_id: this.session.account.id } })
-      const body = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
-      if (typeof body.created !== 'boolean') throw new ModelLabError('upstream')
-      return { outcome: 'opened', created: body.created, holdOut: parseHoldOut(body.holdOut) }
+      // A backend that asks for no price refuses a field it does not know, null included (ENG-504).
+      const body = { account_id: this.session.account.id, ...(cost === undefined ? {} : { cost }) }
+      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body })
+      const answer = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
+      if (typeof answer.created !== 'boolean') throw new ModelLabError('upstream')
+      const holdOut = parseHoldOut(answer.holdOut)
+      return { outcome: holdOut.status === 'opened' ? 'opened' : 'asked', created: answer.created, holdOut }
     } catch (error) {
       const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
       if (refusal) return refusal
+      throw toModelLabError(error)
+    }
+  }
+
+  holdOut = async (testId: string): Promise<HoldOut> => parseHoldOut(await this.read(`/model-lab/tests/${testId}/holdout`))
+
+  /** A hold-out is a job of the platform, cancelled as any other: the route is not under `/model-lab`. */
+  async cancelHoldOut(jobId: string): Promise<HoldOutCancel> {
+    try {
+      const response = await this.session.request(this.scoped(`/research/jobs/${jobId}/cancel`), { method: 'POST' })
+      const answer = camelizeKeys<{ status?: unknown; cancelRequested?: unknown }>(await response.json())
+      const status = readHoldOutJobStatus(answer.status)
+      if (!status || typeof answer.cancelRequested !== 'boolean') throw new ModelLabError('upstream')
+      return { status, cancelRequested: answer.cancelRequested }
+    } catch (error) {
       throw toModelLabError(error)
     }
   }
@@ -277,9 +313,9 @@ export class BackendSource implements ModelLabSource {
   }
 
   quote = (draft: Draft) => this.send<Quote>('/model-lab/quotes', draft)
-  submitRun = (draft: Draft, key: string) => this.send<Run>('/model-lab/runs', draft, key)
-  getRun = (id: string) => this.read<Run>(`/model-lab/runs/${id}`)
-  cancelRun = (id: string) => this.send<Run>(`/model-lab/runs/${id}/cancel`, {})
+  submitRun = async (draft: Draft, key: string) => readRun(await this.send<Run>('/model-lab/runs', draft, key))
+  getRun = async (id: string) => readRun(await this.read<Run>(`/model-lab/runs/${id}`))
+  cancelRun = async (id: string) => readRun(await this.send<Run>(`/model-lab/runs/${id}/cancel`, {}))
 
   /**
    * BE-42 (`GET /panels/who-can-join`). Read raw and strict (`panel-join.ts`). An older
@@ -317,7 +353,7 @@ export class BackendSource implements ModelLabSource {
       })
       return { outcome: 'proposed', ...parseProposal(camelizeKeys(await response.json())) }
     } catch (error) {
-      const reason = error instanceof PlatformError && error.status === 409 ? proposeRefusal(error.detail) : null
+      const reason = error instanceof PlatformError ? proposeRefusal(error.detail) : null
       if (reason) return { outcome: 'refused', reason }
       throw toModelLabError(error)
     }
@@ -327,7 +363,7 @@ export class BackendSource implements ModelLabSource {
       const response = await this.session.request(`/model-lab/models/${modelId}/withdraw`, { method: 'POST', body: { account_id: this.session.account.id } })
       return { outcome: 'withdrawn', ...parseProposal(camelizeKeys(await response.json())) }
     } catch (error) {
-      const reason = error instanceof PlatformError && error.status === 409 ? withdrawRefusal(error.detail) : null
+      const reason = error instanceof PlatformError ? withdrawRefusal(error.detail) : null
       if (reason) return { outcome: 'refused', reason }
       throw toModelLabError(error)
     }
@@ -376,16 +412,25 @@ export class BackendSource implements ModelLabSource {
 /** A keep refused with one of its closed reasons (finance-backend `KeepRefusal`); anything else is not a refusal. */
 export function keepRefusal(detail: unknown): KeepOutcome | null {
   const d = camelizeKeys<unknown>(detail)
-  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason) || !Array.isArray(d.guards)) return null
-  const guards = d.guards.filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
+  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason)) return null
+  // A role that only reads is refused before any guard is looked at: that answer carries none.
+  if (!Array.isArray(d.guards) && d.reason !== 'read_only_role') return null
+  const guards = (Array.isArray(d.guards) ? d.guards : []).filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
   return { outcome: 'refused', reason: d.reason as (typeof KEEP_REFUSALS)[number], guards: guards.map((g) => ({ id: g.id as string, state: g.state as 'does_not_hold' | 'not_evaluated', reason: typeof g.reason === 'string' ? g.reason : null })) }
 }
 
-/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else is not a refusal. */
+/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else, or a `not_scored` that does not fit, is not a refusal. */
 export function holdOutRefusal(detail: unknown): HoldOutOutcome | null {
   const d = camelizeKeys<unknown>(detail)
   if (!isRecord(d) || !(HOLDOUT_REFUSALS as readonly unknown[]).includes(d.reason)) return null
-  return { outcome: 'refused', reason: d.reason as HoldOutRefusalReason, opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null }
+  if (d.notScored !== undefined && d.notScored !== null && !isNotScored(d.notScored)) return null
+  return {
+    outcome: 'refused',
+    reason: d.reason as HoldOutRefusalReason,
+    opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null,
+    ...(d.notScored === undefined ? {} : { notScored: d.notScored as NotScored | null }),
+    ...(typeof d.cost === 'number' && Number.isFinite(d.cost) && d.cost > 0 ? { cost: d.cost } : {}),
+  }
 }
 
 function toResultsError(error: unknown): ModelLabError {
@@ -394,6 +439,6 @@ function toResultsError(error: unknown): ModelLabError {
 
 export function toModelLabError(error: unknown): ModelLabError {
   if (error instanceof ModelLabError) return error
-  if (error instanceof PlatformError) return errorFromStatus(error.status, error.retryAfter)
+  if (error instanceof PlatformError) return errorFromStatus(error.status, error.retryAfter, refusalReason(error.detail))
   return new ModelLabError('upstream')
 }

@@ -33,8 +33,9 @@ export default function InstrumentPanel({
   measure?: string
   /** The quiet line at the foot: source and date. */
   note?: ReactNode
-  state?: 'ready' | 'loading' | 'failed'
-  /** Height kept while loading and when it fails, as a CSS length, so the page does not move. */
+  /** `notice`: the children are what is said in place of the block, in the middle of its room. */
+  state?: 'ready' | 'loading' | 'failed' | 'notice'
+  /** Height kept while loading, when it fails and around a notice, as a CSS length, so the page does not move. */
   minHeight?: string
   children?: ReactNode
 }) {
@@ -61,7 +62,7 @@ export default function InstrumentPanel({
             actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}
           />
         </div>
-      ) : children}
+      ) : state === 'notice' ? <div className={styles.failed}>{children}</div> : children}
       {note && state === 'ready' ? <p className={styles.note}>{note}</p> : null}
     </section>
   )

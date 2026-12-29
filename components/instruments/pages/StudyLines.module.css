@@ -1,0 +1,18 @@
+.stack {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.line {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Two charts on the same months, one under the other: each has its own scale. */
+.under {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line-soft);
+}

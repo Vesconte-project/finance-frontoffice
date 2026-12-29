@@ -131,6 +131,30 @@ test('the note speaks of a waiver only when a cost shown is after one', () => {
   assert.match(textFor(['QAFXA']), /The cost of QAFXA is after a fee waiver that can end\./)
 })
 
+test('a size that is Yahoo’s is not said to be of a filing, nor of every share class', () => {
+  const textFor = (yahoo) => {
+    const sent = structuredClone(answer('QAFLC', 'related'))
+    for (const one of [{ ...sent, instrument: { id: 'QAFLC' } }, ...sent.compared]) if (one.netAssets && yahoo(one.instrument.id)) Object.assign(one.netAssets, { source: 'yahoo', date: '2026-12-23' })
+    return textOf(chapterOf('QAFLC', { related: ready(read.readRelated(sent, 'QAFLC', false, today)) }))
+  }
+  assert.match(textFor((id) => id === 'QAFLC'), /Size is the net assets of every share class, .*?2026\. The size of QAFLC is Yahoo’s figure, as of Dec 23, 2026\./)
+  const all = textFor(() => true)
+  assert.match(all, /Size is Yahoo’s figure, as of Dec 23, 2026\./)
+  assert.doesNotMatch(all, /net assets|every share class/)
+})
+
+test('while sizes cannot be read, a missing one says so and a missing cost is still not known', () => {
+  const textFor = (change) => { const sent = structuredClone(answer('QAFLC', 'related')); change(sent); return chapterOf('QAFLC', { related: ready(read.readRelated(sent, 'QAFLC', false, today)) }) }
+  const others = textFor((sent) => { sent.pending = ['net_assets']; for (const one of sent.compared) if (one.instrument.id === 'QAFXA') delete one.netAssets })
+  assert.match(others, /aria-label="Qa Neighbour 1 ETF: Not available now"/)
+  assert.match(others, /aria-label="Qa Neighbour 3 ETF: Not known"/)
+  // Its own: the place stays, and what the others have stays.
+  const own = textFor((sent) => { sent.pending = ['net_assets']; delete sent.netAssets })
+  assert.match(own, /aria-label="Qa Large Companies ETF: Not available now"/)
+  assert.match(textOf(own), /Yearly cost Size/)
+  assert.doesNotMatch(textFor((sent) => { delete sent.netAssets }), /Not available now/)
+})
+
 test('a filter says on and off, and a link says neither', () => {
   const chip = (props) => draw(FilterChip, { label: 'Loans', onClick: () => undefined, ...props })
   assert.match(chip({ active: true }), /aria-pressed="true"/)

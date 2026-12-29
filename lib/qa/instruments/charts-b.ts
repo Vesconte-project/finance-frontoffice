@@ -115,7 +115,7 @@ export const OIL_CURVES: CurveLine[] = [
   { key: 'month', label: 'A month ago', date: '2026-11-18', values: oil(65.2, 62.6, 9) },
   { key: 'year', label: 'A year ago', date: '2025-12-18', values: oil(59.8, 64.3, 8) },
 ]
-export const FORWARD_TERMS: CurveTerm[] = Array.from({ length: 10 }, (_, index) => ({ key: String(index), label: String(2027 + index), name: `1-year rate in ${2027 + index}`, at: index }))
+export const FORWARD_TERMS: CurveTerm[] = Array.from({ length: 10 }, (_, index) => ({ key: String(index), label: String(2027 + index), name: `1-year rate in ${2027 + index}`, at: index, to: index + 1 }))
 export const FORWARDS: CurveLine[] = [
   { key: 'now', label: 'Last close', date: LAST_DAY, values: Object.fromEntries([3.4, 3.2, 3.35, 3.6, 3.85, 4.1, 4.3, 4.45, 4.55, 4.6].map((value, index) => [index, value])) },
   { key: 'year', label: 'A year ago', date: '2025-12-18', values: Object.fromEntries([3.7, 3.3, 3.3, 3.45, 3.7, 3.95, 4.15, 4.3, 4.4, 4.5].map((value, index) => [index, value])) },

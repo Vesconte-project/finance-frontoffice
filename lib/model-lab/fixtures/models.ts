@@ -1,5 +1,5 @@
 import type { GuardChecks } from '../contract'
-import type { Candidate, CardLine, LineReason, ModelCard, ModelHoldOut, ModelSummary, SharedThesis } from '../models'
+import type { Candidate, CardLine, ModelCard, ModelHoldOut, ModelSummary, SharedThesis } from '../models'
 import { fixtureId, hash, hex } from './random'
 import { resultsId } from './sets'
 import { MODELS_BOARD_SPECS, specId, testId, THESIS_SPECS } from './theses'
@@ -90,10 +90,10 @@ export function ownModels(which: Lineup = 'standard'): readonly ModelSummary[] {
   return lineup(which).map(summaryOf).sort((a, b) => b.kept.keptAt.localeCompare(a.kept.keptAt))
 }
 
-const line = <T,>(value: T | null, source: string, reason: LineReason = 'not_recorded'): CardLine<T> =>
+const line = <T,>(value: T | null, source: string, reason = 'not_recorded'): CardLine<T> =>
   value === null ? { value: null, source, reason } : { value, source, reason: null }
 
-const nil = (source: string, reason: LineReason): CardLine<never> => ({ value: null, source, reason })
+const nil = (source: string, reason: string): CardLine<never> => ({ value: null, source, reason })
 
 const GUARDS: GuardChecks = {
   version: 1,
@@ -102,7 +102,7 @@ const GUARDS: GuardChecks = {
     { id: 'traded_after_signal', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'trades', sampleSize: 412, evidence: 'signal and trade times', reason: null },
     { id: 'costs_charged', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'days', sampleSize: 1190, evidence: 'daily costs', reason: null },
     { id: 'benchmark_priced_every_day', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'days', sampleSize: 1190, evidence: 'benchmark prices', reason: null },
-    { id: 'period_used_vs_asked', family: 'guard', state: 'holds', value: 1190, threshold: 1190, comparison: 'gte', scale: 'sessions', sampleSize: 1190, evidence: 'period asked and used', reason: null },
+    { id: 'period_used_vs_asked', family: 'guard', state: 'holds', value: 1190, threshold: 1190, comparison: 'eq', scale: 'sessions', sampleSize: 1190, evidence: 'period asked and used', reason: null },
     { id: 'snapshot_by_content_hash', family: 'guard', state: 'holds', value: 1, threshold: 1, comparison: 'gte', scale: 'hashes', sampleSize: null, evidence: 'dataset hash', reason: null },
   ],
 }
@@ -153,13 +153,13 @@ export function cardOf(modelId: string, candidate: Candidate | null): ModelCard 
   const record = 'model_lab_variant_results'
   const run = `GET /v1/model-lab/tests/${s.test}/variants/${s.variant}`
   const durable = <T,>(value: T) => (s.durable ? value : null)
-  const why: LineReason = 'durable_record_missing'
+  const why = 'durable_record_missing'
   return {
     ...summaryOf(s),
     unavailable: s.durable ? { 'durable.benchmarkTotal': 'not_reported' } : {},
     lines: {
       predicts: line({ statement: s.statement, assets: s.assets, label: 'outperform' }, 'model_lab_thesis_versions.statement, model_lab_tests.draft.sentence, model_lab_tests.family_*'),
-      settings: line(s.durable ? { model: 'gbm', conf: 55, horizon: 10 } : null, 'jobs.execution_json variants[].metadata.model_lab_choice', 'job_purged'),
+      settings: line(s.durable ? { model: 'gbm', conf: 55, horizon: 10, train: 504, test: 21 } : null, 'jobs.execution_json variants[].metadata.model_lab_choice', 'job_purged'),
       intendedUse: nil('none', 'not_recorded'),
       period: line(durable({ effectiveStart: '2021-01-04', effectiveEnd: '2025-09-29', tradingDays: 1190, entities: s.assets.length }), `${record}.effective_*`, why),
       snapshot: line(durable({ datasetSha256: hex(hash(`${s.key}:data`)) + hex(hash(`${s.key}:data2`)), datasetCutoff: '2026-11-11', lifecycleRevision: 'r14', eventDataCutoff: null }), `${record}.dataset_*`, why),

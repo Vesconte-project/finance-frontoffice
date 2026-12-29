@@ -41,7 +41,7 @@ export default function MeasureDots({ measures, own, others, ariaLabel }: {
                       {reference !== null ? <i className={styles.guide} style={{ left: place(reference, measure) }} /> : null}
                       {value !== null ? <i className={styles.dot} style={{ left: place(value, measure) }} /> : null}
                     </span>
-                    <span className={styles.value}>{value === null ? <MissingValue reason={item.missing ?? 'Not known'} subject={item.name} /> : measure.signed ? formatSignedInstrumentValue(value, measure.unit) : formatInstrumentValue(value, measure.unit)}</span>
+                    <span className={styles.value}>{value === null ? <MissingValue reason={item.missing ?? measure.missing ?? 'Not known'} subject={item.name} /> : measure.signed ? formatSignedInstrumentValue(value, measure.unit) : formatInstrumentValue(value, measure.unit)}</span>
                   </td>
                 )
               })}

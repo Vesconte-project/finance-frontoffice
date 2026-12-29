@@ -32,13 +32,13 @@
   display: none;
 }
 
-/* It draws nothing until there is something to say. */
+/* It draws nothing until there is something to say: what a page puts for a part on its way is a `template`. */
 .foot {
   grid-column: 1 / -1;
   min-width: 0;
 }
 
-.foot:empty {
+.foot:not(:has(> :not(template))) {
   display: none;
 }
 

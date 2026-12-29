@@ -2,10 +2,13 @@ import 'server-only'
 import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapMember } from './charts'
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
-import type { Factor, FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
-import { count, day, each, flag, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
+import { count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
+import { linkIn, linksIn } from './links-reader'
+import { moneyWords } from './money-words'
 import type { StudyMeasure } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity } from './view'
 
@@ -36,8 +39,6 @@ export const CONTRACTS_FROM = 0.05
 export const CLOSE_FROM = 5
 /** Days after which a list is old. Funds publish every quarter, up to two months after its end. */
 export const OLD_AFTER_DAYS = 200
-/** Over a year of weeks, a tie weaker than this is chance: such a fund is not related. */
-export const TIED_FROM = 0.3
 /** Names the wheel has room for. Every close fund is on it, then the ones that moved most like this one. */
 export const AROUND = 18
 /** Rows of a table before the reader asks for more. */
@@ -157,10 +158,6 @@ const names = (type: 'region') => new Intl.DisplayNames(['en'], { type, style: '
 function countryName(code: string | null): string {
   if (!code) return NOT_KNOWN
   try { return names('region').of(code) ?? NOT_KNOWN } catch { return NOT_KNOWN }
-}
-/** "euros", "Japanese yen", as the end of "with payouts, in …". */
-function moneyWords(code: string): string {
-  try { return new Intl.NumberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'name' }).formatToParts(2).find((part) => part.type === 'currency')?.value ?? code } catch { return code }
 }
 /** What a return counts, and in what money where it is not the fund's own. */
 const basisIn = (money: string | null): ChangeBasis => (money ? `with payouts, in ${moneyWords(money)}` : 'with payouts')
@@ -502,23 +499,27 @@ export function readOverlap(payload: unknown, symbol: string): FundOverlap | nul
 const SHARING = 'Shared holdings', OTHERS = 'Other funds'
 
 const COST = { key: 'cost', label: 'Yearly cost', unit: { kind: 'percent', decimals: 2 } } as const
-/** What one fund costs a year and its net assets, each left out of the answer when there is none. */
-const figuresOf = (raw: Raw, where: string) => ({
+/** What `pending` calls the sizes of funds that could not be read: one that is not in the answer may exist. */
+export const SIZES = 'net_assets'
+/** What one fund costs a year and its size, each left out of the answer when there is none. A backend that does not say whose figure a size is has only those of filed lists. */
+export const costAndSizeOf = (raw: Raw, where: string) => ({
   cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
-  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`) } })(raw.netAssets, `${where}.netAssets`),
+  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`), source: maybe(oneOf('filings', 'yahoo'))(one.source, `${at}.source`) ?? 'filings' } })(raw.netAssets, `${where}.netAssets`),
 })
-type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof figuresOf>
+type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof costAndSizeOf>
 
 /** The fund's cost and size beside those of the others. An amount in another currency than the fund's own is not put on one scale with it. */
 function costOf(raw: Raw, today: string): FundCost | null {
-  const figures = (one: Raw, where: string): Figures => ({ fund: head(one.instrument, `${where}.instrument`), ...figuresOf(one, where) })
+  const figures = (one: Raw, where: string): Figures => ({ fund: head(one.instrument, `${where}.instrument`), ...costAndSizeOf(one, where) })
   const mine = figures(raw, 'answer'), compared = maybe(each((item, where) => figures(object(item, where), where)))(raw.compared, 'compared')
-  const money = mine.size?.value != null ? mine.size.currency : null
-  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: READING.net_assets.label, unit: { kind: 'money-compact', currency: money } } as const] : [])]
+  const unread = isPending(raw, SIZES), counted = ({ size }: Figures) => (size?.value != null ? size.currency : null)
+  // While sizes cannot be read, those of the others still stand, and this one's place says that it is not here now.
+  const money = counted(mine) ?? (unread ? compared?.map(counted).find(Boolean) ?? null : null)
+  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: READING.net_assets.label, unit: { kind: 'money-compact', currency: money }, ...(unread ? { missing: SIZE_UNREAD } : {}) } as const] : [])]
   const sized = ({ fund, cost, size }: Figures): SizedFund => {
     const amount = size && size.currency === money ? size.value : null
     return {
-      key: fund.id, code: fund.id, name: fund.name ?? fund.id, href: instrumentHref('fund', fund.id), waived: cost?.waived ?? false, sized: amount === null ? null : size!.date,
+      key: fund.id, code: fund.id, name: fund.name ?? fund.id, href: instrumentHref('fund', fund.id), waived: cost?.waived ?? false, sized: amount === null ? null : { date: size!.date, source: size!.source },
       values: measures.map(({ key }) => (key === 'cost' ? cost?.value ?? null : amount)),
     }
   }
@@ -546,19 +547,19 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
   const peers = each((item, where) => {
     const one = object(item, where), basis = orNull(object)(one.basis, `${where}.basis`)
     if (basis) oneOf('shared_weight')(basis.code, `${where}.basis.code`)
-    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), tie: orNull(number)(one.tie, `${where}.tie`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
+    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), link: orNull(linkIn)(one.link, `${where}.link`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
   })(raw.peers, 'peers')
   const basis = basisIn(named ? mine?.currency ?? null : null)
-  const tied = peers.filter((peer) => peer.tie !== null && Math.abs(peer.tie) >= TIED_FROM).sort((a, b) => Math.abs(b.tie!) - Math.abs(a.tie!))
+  const tied = peers.flatMap(({ link, ...peer }) => (link ? [{ ...peer, link }] : [])).sort((a, b) => Math.abs(b.link.value) - Math.abs(a.link.value))
   const near = tied.filter((peer) => (peer.shared ?? 0) >= CLOSE_FROM), others = tied.filter((peer) => !near.includes(peer)).slice(0, Math.max(0, AROUND - near.length))
-  const connections = tied.filter((peer) => near.includes(peer) || others.includes(peer)).map(({ fund, change: moved, line, tie, shared }): Connection => ({
-    key: fund.id, kind: 'fund', name: fund.name ?? fund.id, short: fund.id, href: instrumentHref('fund', fund.id), tie: tie!,
+  const connections = tied.filter((peer) => near.includes(peer) || others.includes(peer)).map(({ fund, change: moved, line, link, shared }): Connection => ({
+    key: fund.id, kind: 'fund', name: fund.name ?? fund.id, short: fund.id, href: instrumentHref('fund', fund.id), link,
     group: shared !== null && shared >= CLOSE_FROM ? SHARING : OTHERS,
     basis: shared === null ? 'holdings not compared' : shared >= CLOSE_FROM ? `${Math.round(shared)}% in the same holdings` : `less than ${CLOSE_FROM}% in the same holdings`,
     ...(line ? { mini: line } : {}),
-    ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', tone: 'price', basis } } : {}),
+    ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', ...lateIn('1Y', moved.from, moved.to), tone: 'price', basis } } : {}),
   }))
-  return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false }
+  return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false, held: tied.length }
 }
 
 /** What each reading is, on its row and over its history. Those of the return count payouts, as the line does. */
@@ -574,9 +575,6 @@ const READING: Readonly<Record<'below_high' | 'usual_day' | 'year_return' | 'net
 export type FundValue = Pick<InstrumentIdentity, 'value' | 'change'>
 export type FundStudy = FundOverview & { band: FundValue }
 
-/** Whether part of `/study` or `/related` is still being worked out: a later answer has it. */
-export const isPending = (payload: unknown) => pendingOf(object(payload, 'answer')).length > 0
-
 /** `/study`: its return through time and its readings. `named` as in `readRelated`. */
 export function readStudy(payload: unknown, symbol: string, named: boolean): FundStudy {
   const raw = object(payload, 'answer')
@@ -589,43 +587,37 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
     return { value: number(one.value, `${where}.value`), unit: unitOf(one.unit, `${where}.unit`) ?? refuse(`${where}.unit`), date: day(one.date, `${where}.date`) }
   })(raw.value, 'value')
   const moved = orNull(change)(raw.change, 'change')
-  const band: FundValue = { value: price ? { ...price, dateLabel: 'Close' } : null, change: price && moved ? said(moved, 'in 1 day') : null }
+  const band: FundValue = { value: price ? { ...price, dateLabel: 'Close' } : null, change: price && moved ? said(moved, overPeriod('1D', moved.from, moved.to)) : null }
 
-  const series = each((item, where) => { const one = object(item, where); return { key: words(one.key, `${where}.key`), points: points(one.points, `${where}.points`) } })(raw.series, 'series')
+  const holes = maybe((value, where) => holesOf(value, where, 'day', 'No prices'))
+  const series = each((item, where) => { const one = object(item, where); return { key: words(one.key, `${where}.key`), points: points(one.points, `${where}.points`), gaps: holes(one.holes, `${where}.holes`) } })(raw.series, 'series')
   const ranges = each((item, where) => {
     const one = object(item, where), key = oneOf('1W', '1M', '6M', '1Y', '5Y', '10Y', 'All')(one.key, `${where}.key`), from = day(one.from, `${where}.from`)
     return {
       key, from,
       changes: each((each, at) => ({ ...change(each, at), series: words(object(each, at).series, `${at}.series`) }))(one.changes, `${where}.changes`)
-        .map((made) => ({ ...said(made, key === 'All' ? `since ${from.slice(0, 4)}` : PERIOD[key]), series: made.series })),
+        .map((made) => ({ ...said(made, key === 'All' ? `since ${from.slice(0, 4)}` : overPeriod(key, made.from, made.to)), series: made.series })),
     }
   })(raw.ranges, 'ranges')
-  const years = new Set<number>()
+  const ranged: { label: string; years: number }[] = []
   const measures = each((item, where): StudyMeasure[] => {
     const one = object(item, where), key = oneOf('below_high', 'usual_day', 'year_return', 'net_assets', 'largest_10')(one.key, `${where}.key`), unit = unitOf(one.unit, `${where}.unit`)
     const whole = orNull(oneOf('whole_fund'))(one.covers, `${where}.covers`) !== null, { of, years: over, ...drawn } = readingOf(one, where)
     // A figure of the holdings list says the day of that list: the line beside it goes on to today.
-    const name = [READING[key].name, whole ? 'all share classes' : null, drawn.draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', ')
-    const measure: Omit<StudyMeasure, 'unit'> = { key, label: READING[key].label, name, ...drawn }
+    const name = [READING[key].name, whole ? 'all share classes' : null, drawn.draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', '), gaps = holes(one.holes, `${where}.holes`)
+    const measure: Omit<StudyMeasure, 'unit'> = { key, label: READING[key].label, name, ...drawn, ...(gaps ? { gaps } : {}) }
     if (!unit) return []
-    if (drawn.usual) years.add(over)
+    if (drawn.usual) ranged.push({ label: READING[key].label, years: over })
     return [{ ...measure, unit }]
   })(raw.measures, 'measures').flat()
   if (!series.length || !ranges.length || !unit) return { band, study: null }
+  const gaps = series.flatMap((item) => item.gaps ?? [])
   return {
     band, context,
-    study: { series: series.map((item) => ({ ...item, label: 'With payouts' })), unit, ranges, measures, ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
+    study: { series: series.map(({ key, points }) => ({ key, points, label: 'With payouts' })), unit, ranges, measures, ...(gaps.length ? { gaps } : {}), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 
-/** What each fund that others are measured against stands for. One that is not here has its own name. */
-const STANDS_FOR: Readonly<Record<string, string>> = {
-  SPY: 'Large US companies', IWM: 'Smaller US companies', VGK: 'European companies', EWJ: 'Japanese companies', MCHI: 'Chinese companies',
-  TLT: 'Long US government bonds', AGG: 'US bonds', DBC: 'Commodities',
-}
-const WINDOW = { '1Y': '1 year', '3Y': '3 years', '10Y': '10 years' } as const
-const WEEKLY = { kind: 'percent' } as const
-const same = (rows: number): Read<number[]> => (value, where) => { const read = each(number)(value, where); return read.length === rows ? read : refuse(where) }
 /** "to Dec 23": how far a year that is still running goes. */
 const toDay = (date: string) => `to ${formatInstrumentDate(date).replace(/, \d{4}$/, '')}`
 
@@ -634,19 +626,7 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
   const traded = orNull(words)(raw.traded, 'traded'), counted = orNull(words)(raw.currency, 'currency') ?? traded
-  const factors = each((value, where): Factor => {
-    const one = object(value, where), fund = head(one.instrument, `${where}.instrument`), name = STANDS_FOR[fund.id] ?? fund.name ?? fund.id
-    const windows = each((item, at) => { const window = object(item, at); return { key: oneOf('1Y', '3Y', '10Y')(window.key, `${at}.key`), tie: number(window.tie, `${at}.tie`), weeks: count(window.weeks, `${at}.weeks`) } })(one.windows, `${where}.windows`)
-    const line = each((item, at) => { const point = object(item, at); return { date: day(point.date, `${at}.date`), value: number(point.tie, `${at}.tie`), low: number(point.low, `${at}.low`), high: number(point.high, `${at}.high`) } })(one.through, `${where}.through`)
-    const weeks = object(one.weeks, `${where}.weeks`), dates = each(day)(weeks.dates, `${where}.weeks.dates`), moves = same(dates.length)
-    if (!windows.length || windows.some((window) => window.weeks > dates.length)) refuse(`${where}.windows`)
-    return {
-      key: fund.id, code: fund.id, name, href: instrumentHref('fund', fund.id), axis: { label: name, unit: WEEKLY, signed: true },
-      link: Object.fromEntries(windows.map(({ key, ...window }) => [key, window])),
-      weeks: { dates, own: moves(weeks.own, `${where}.weeks.own`), other: moves(weeks.other, `${where}.weeks.other`) },
-      through: { series: { key: fund.id, label: 'Correlation', points: line.map(({ date, value }) => ({ date, value })) }, range: line.map(({ date, low, high }) => ({ date, low, high })) },
-    }
-  })(raw.others, 'others')
+  const link = linksIn(raw.others, symbol.toUpperCase())
   const effects = each((value, where) => {
     const one = object(value, where), code = words(one.currency, `${where}.currency`)
     let open: { year: number; to: string } | null = null
@@ -657,10 +637,9 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
     })(one.years, `${where}.years`)
     return { key: code, label: `In ${code}`, totalLabel: `Return in ${moneyWords(code)}, with payouts`, columns, open: open as { year: number; to: string } | null }
   })(raw.effects, 'effects')
-  const windows = Object.entries(WINDOW).map(([key, label]) => ({ key, label })).filter(({ key }) => factors.some((factor) => factor.link[key]))
   return {
     missing: orNull(words)(raw.missing, 'missing') !== null,
-    link: factors.length ? { ownAxis: { label: symbol.toUpperCase(), unit: WEEKLY, signed: true }, windows, factors, basis: basisIn(counted) } : null,
+    link: link && { ...link, basis: basisIn(counted) },
     currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects.find((effect) => effect.open)?.open ?? null, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
   }
 }
@@ -681,7 +660,7 @@ export function readIncome(payload: unknown, symbol: string): FundIncome | null 
     const one = object(value, where), key = oneOf('1Y', '5Y', '10Y', 'All')(one.key, `${where}.key`), from = day(one.from, `${where}.from`), changes = object(one.changes, `${where}.changes`)
     const line = each((item, at) => { const point = object(item, at); return { date: day(point.date, `${at}.date`), price: number(point.price, `${at}.price`), collected: number(point.collected, `${at}.collected`) } })(one.points, `${where}.points`)
     if (line.length < 2) refuse(`${where}.points`)
-    const period = key === 'All' ? `since ${from.slice(0, 4)}` : PERIOD[key], said = { unit: 'percent', tone: 'price', period } as const
+    const period = key === 'All' ? `since ${from.slice(0, 4)}` : overPeriod(key, from, line[line.length - 1].date), said = { unit: 'percent', tone: 'price', period } as const
     return {
       key, from,
       series: [{ key: 'both', label: 'With payouts as cash', points: line.map(({ date, collected }) => ({ date, value: collected })) }, { key: 'price', label: 'Price', points: line.map(({ date, price }) => ({ date, value: price })) }],

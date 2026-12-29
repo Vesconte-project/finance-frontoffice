@@ -1,4 +1,6 @@
+import { currencyUnit } from './currency'
 import { orderedPriceRows } from './full-history'
+import { barDays, type BarDays } from './price-basis'
 import { withViewParam } from './view-params'
 
 /**
@@ -80,17 +82,6 @@ function text(value: unknown): string | null {
 export function displayCurrencyCode(value: unknown): string | null {
   const candidate = Array.isArray(value) ? value[0] : value
   return typeof candidate === 'string' && CODE.test(candidate.trim()) ? candidate.trim() : null
-}
-
-/** The ISO parent of a listing label, for comparing with a display currency (GBp → GBP). */
-export function isoCurrency(label: string | null | undefined): string | null {
-  const raw = text(label)
-  if (!raw) return null
-  if (raw === 'GBp' || raw.toUpperCase() === 'GBX') return 'GBP'
-  if (raw === 'ZAc' || raw.toUpperCase() === 'ZAC') return 'ZAR'
-  if (raw.toUpperCase() === 'ILA') return 'ILS'
-  const upper = raw.toUpperCase()
-  return CODE.test(upper) ? upper : null
 }
 
 function parseReason(value: unknown): BackendUnconvertedReason | null {
@@ -228,7 +219,7 @@ export function parseTrackedListings(raw: unknown): TrackedListings | null {
       exchange: text(item.exchange),
       exchangeMic: text(item.exchangeMic)?.toUpperCase() ?? null,
       country: text(item.country)?.toUpperCase() ?? null,
-      currency: isoCurrency(text(item.currency)),
+      currency: currencyUnit(text(item.currency))?.currency ?? null,
       isPrimary: item.isPrimary === true,
       isCurrent: item.isCurrent === true,
     })
@@ -243,7 +234,7 @@ export function parseTrackedListings(raw: unknown): TrackedListings | null {
 /* ------------------------------------------------------------------ */
 
 /** A day's close as reported, and the backend's conversion of it (null when it has none). */
-export type ConvertedClose = {
+export type ConvertedClose = BarDays & {
   price_basis: 'adjusted'
   date: string
   close: number
@@ -271,7 +262,7 @@ export function convertedClosesFromHistory(rows: unknown, target: string): Conve
     if (!row || !date || close === null || close <= 0) continue
     if (row.price_basis !== 'adjusted') throw new Error('adjusted_price_input_invalid')
     const conversion = convertedValueOf(row, 'close', target)
-    points.push({ date, close, price_basis: 'adjusted', converted: conversion && conversion.value > 0 ? conversion.value : null })
+    points.push({ date, close, price_basis: 'adjusted', converted: conversion && conversion.value > 0 ? conversion.value : null, ...barDays(row) })
   }
   return orderedPriceRows(points)
 }
@@ -466,7 +457,7 @@ export function localizeSummary<S>(summary: S, target: string): { summary: S; co
  * chart draws such a bar in the neutral colour, as for any bar without an open).
  * Volume is a share count and stays as reported.
  */
-export function convertedOhlcFromRows(rows: unknown, target: string): Array<{
+export function convertedOhlcFromRows(rows: unknown, target: string): Array<BarDays & {
   price_basis: 'adjusted'
   date: string
   open: number | null
@@ -487,7 +478,7 @@ export function convertedOhlcFromRows(rows: unknown, target: string): Array<{
       const converted = convertedValueOf(row, field, target)?.value ?? null
       return converted !== null && converted > 0 ? converted : null
     }
-    points.push({ price_basis: 'adjusted', date, open: price('open'), high: price('high'), low: price('low'), close, volume: finite(row.volume) })
+    points.push({ price_basis: 'adjusted', date, open: price('open'), high: price('high'), low: price('low'), close, volume: finite(row.volume), ...barDays(row) })
   }
   return orderedPriceRows(points)
 }

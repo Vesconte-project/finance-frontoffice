@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * An address with a chapter's id (`/stocks/QAS/valuation#analysts`) opens on that chapter, both
+ * An address with a chapter's id (`/stocks/QAS/valuation#price-assumes`) opens on that chapter, both
  * loaded and reached inside the app, and stays there while the rest of the page comes in.
  * QAWAIT's summary and QASLOW's full history are late (scripts/e2e-backend-stub.mjs); QAFUND is a fund.
  */
@@ -41,8 +41,8 @@ for (const [size, use] of Object.entries(SIZES)) {
       test.use({ ...use, contextOptions: { reducedMotion } })
 
       test('a loaded address opens on its chapter', async ({ page }) => {
-        await page.goto('/stocks/QAS/valuation#analysts')
-        await expectAt(page, 'analysts')
+        await page.goto('/stocks/QAS/valuation#price-assumes')
+        await expectAt(page, 'price-assumes')
         // The summary is late: the chapter does not exist when the page first shows.
         await page.goto('/stocks/QAWAIT/ownership#shares-outstanding')
         await expectAt(page, 'shares-outstanding')
@@ -57,8 +57,8 @@ for (const [size, use] of Object.entries(SIZES)) {
         await openInApp(page, '/stocks/QAFUND/business#exposure')
         await expect(page.locator('#what-it-holds')).toBeAttached()
         await expectAt(page, 'exposure')
-        await openInApp(page, '/stocks/QAWAIT/valuation#analysts')
-        await expectAt(page, 'analysts')
+        await openInApp(page, '/stocks/QAWAIT/valuation#price-assumes')
+        await expectAt(page, 'price-assumes')
       })
     })
   }
@@ -86,8 +86,8 @@ for (const [size, use] of Object.entries(SIZES)) {
     test.use(use)
 
     test('a reload and Back keep the reader where they were', async ({ page }) => {
-      await page.goto('/stocks/QAS/valuation#analysts')
-      await expectAt(page, 'analysts')
+      await page.goto('/stocks/QAS/valuation#price-assumes')
+      await expectAt(page, 'price-assumes')
       const read = await readOnAt(page, 200)
       await page.reload()
       await expectKept(page, read)
@@ -98,7 +98,7 @@ for (const [size, use] of Object.entries(SIZES)) {
       await expect(page.locator('#who-owns')).toBeAttached()
       await page.waitForTimeout(500)
       await page.goBack()
-      await expect(page).toHaveURL(/\/valuation#analysts$/)
+      await expect(page).toHaveURL(/\/valuation#price-assumes$/)
       await expectKept(page, read)
     })
 
@@ -139,20 +139,20 @@ for (const [size, use] of Object.entries(SIZES)) {
     test('a link pressed after a reload or Back still opens on its chapter', async ({ page }) => {
       await page.goto('/stocks/QAS')
       await expect(page.locator(HEADER)).toBeVisible()
-      await openInApp(page, '/stocks/QAS/valuation#analysts')
-      await expectAt(page, 'analysts')
+      await openInApp(page, '/stocks/QAS/valuation#price-assumes')
+      await expectAt(page, 'price-assumes')
       await page.goBack()
       await expect(page).toHaveURL(/\/QAS$/)
       await page.reload()
       await page.waitForLoadState('networkidle')
       await page.evaluate(() => {
         const link = document.createElement('a')
-        link.addEventListener('click', () => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push('/stocks/QAS/valuation#analysts'))
+        link.addEventListener('click', () => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push('/stocks/QAS/valuation#price-assumes'))
         document.body.append(link)
         link.click()
       })
-      await expect(page).toHaveURL(/#analysts$/)
-      await expectAt(page, 'analysts')
+      await expect(page).toHaveURL(/#price-assumes$/)
+      await expectAt(page, 'price-assumes')
     })
   })
 }
@@ -204,8 +204,8 @@ test('every chapter of the page map is on its tab', async ({ page, request }) =>
   const { default: map } = await import('../lib/page-map.json', { with: { type: 'json' } })
   const tabs = new Map<string, string[]>()
   for (const { tab, chapter, kinds, id } of map.destinations) {
-    if (id === 'events.documents') continue // Only a company with filings has it, and no fixture does.
     for (const kind of kinds) {
+      if (id === 'events.documents' && kind === 'fund') continue // Only a listing with filings has it, and QAFUND has none.
       const path = `/stocks/${kind === 'fund' ? 'QAFUND' : 'QAS'}${tab === 'overview' ? '' : `/${tab}`}`
       tabs.set(path, [...(tabs.get(path) ?? []), chapter])
     }

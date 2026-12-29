@@ -12,7 +12,6 @@ import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
 import CompanyTable from '@/components/instruments/country/CompanyTable'
 import styles from '@/components/instruments/country/Country.module.css'
 import LeadBlock from '@/components/instruments/country/LeadBlock'
-import OutsideCompanies from '@/components/instruments/country/OutsideCompanies'
 import PastReleases from '@/components/instruments/country/PastReleases'
 import RecentChanges from '@/components/instruments/country/RecentChanges'
 import ReturnParts from '@/components/instruments/country/ReturnParts'
@@ -31,7 +30,7 @@ import { everyOption } from '@/lib/choice'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import {
-  RELEASE_MEASURES, RETURN_PERIODS, biggestDays, companyList, countryCalendar, countryCompanies, countryMap, countryOverview, countryRanking, countryStudy, countryViews, marketFrame, outsideEarners, releaseMoves, returnDates, returnWindow, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
+  RELEASE_MEASURES, RETURN_PERIODS, biggestDays, companyList, countryCalendar, countryCompanies, countryMap, countryOverview, countryRanking, countryStudy, countryViews, marketFrame, releaseMoves, returnDates, returnWindow, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
 } from '@/lib/instruments/examples/country'
 import { countryFigures } from '@/lib/instruments/examples/countries'
 import { MONEY_NAMES } from '@/lib/instruments/examples/reader-money'
@@ -106,13 +105,11 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   const frame = marketFrame(slug, choice.currency, date, years)
   const [sort, setSort] = useState<EarnedSort>('value')
   const [measure, setMeasure] = useState<'share' | 'money'>('share')
-  const [outSector, setOutSector] = useState('All')
   const [set, setSet] = useState<CompanySet>('based')
   const [sector, setSector] = useState('All')
   const [order, setOrder] = useState<CompanySort>('value')
   const [whole, ...companies] = view.earned
   const sorted = sort === 'home' ? [...companies].sort((a, b) => b.shares[0] - a.shares[0]) : companies
-  const outside = outsideEarners(slug, choice)
   const list = companyList(slug, choice, set, sector, order)
   // Each of these two is set beside another market by itself: the tab's main chart is not.
   const others = viewOptions(countryViews(slug).beside)
@@ -145,16 +142,6 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
       >
         <InstrumentPanel note={`Reported sales, ${view.salesYear}`}>
           <SplitRows ariaLabel="Sales by region" itemName="Company" parts={view.regions} rows={[whole, ...sorted]} written={0} unknown={view.regions.length - 1} money={measure === 'money' ? money : undefined} />
-        </InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter
-        id="outside"
-        label="Foreign companies"
-        measure={COLOURS.dividends}
-        actions={<ChoiceControl listed label="Sector" value={outside.sectors.includes(outSector) ? outSector : 'All'} options={everyOption(outside.sectors)} onChange={setOutSector} />}
-      >
-        <InstrumentPanel note={`Reported sales, ${view.salesYear}`}>
-          <OutsideCompanies country={country} rows={outside.rows} sector={outside.sectors.includes(outSector) ? outSector : undefined} currency={choice.currency} />
         </InstrumentPanel>
       </ResearchChapter>
       <ChapterPair>

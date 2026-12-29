@@ -12,6 +12,10 @@ const company = { ticker: 'AAPL', name: 'Apple Inc.', url: 'https://vesconte.com
 const fact = { id: 'f1', label: 'Revenue', item: 'revenue', value: 391035000000, unit: 'USD', period: 'FY2025', periodEnd: '2025-09-27', knownAt: '2025-10-31',
   kind: 'fact', source: 'SEC', sourceUrl: 'https://www.sec.gov/Archives/a.htm', destination: 'fundamentals.revenue' }
 const filing = { id: 'd1', form: '10-K', filedOn: '2025-10-31', periodEnd: '2025-09-27', url: 'https://www.sec.gov/Archives/a.htm' }
+const priced = { id: 'f1', label: 'Last close', item: 'last_close', value: 239.51, unit: 'USD', period: '2026-12-28', kind: 'fact', source: 'Data provider',
+  sourceUrl: 'https://vesconte.com/stocks/AAPL#price', destination: 'overview.price' }
+const expected = { ...priced, label: 'Expected earnings per share', item: 'expected_eps', value: 2.5, unit: 'per share, currency not stated', period: 'Q4 FY2025, 2027-01-29',
+  sourceUrl: 'https://vesconte.com/stocks/AAPL/events#reported-against-estimate', destination: 'events.reported-against-estimate' }
 const DATA: Record<ToolName, Record<string, unknown>> = {
   search_companies: { companies: [company] },
   company_brief: { company, latestAnnual: [fact], latestQuarter: [{ ...fact, id: 'f2' }], changes: [{ ...fact, id: 'f3', kind: 'calculation', source: 'Vesconte, from SEC data', note: 'Change from the same period a year earlier.' }], filings: [filing],
@@ -20,6 +24,9 @@ const DATA: Record<ToolName, Record<string, unknown>> = {
     columns: ['FY2025', 'FY2024'].map((period) => ({ period, periodEnd: '2025-09-27', knownAt: '2025-10-31', sourceUrl: fact.sourceUrl })),
     rows: [{ id: 'f1', item: 'revenue', label: 'Revenue', unit: 'USD', values: [1, null], kinds: ['fact', null] }] },
   company_filings: { filings: [filing] },
+  company_prices: { company, figures: [priced, { ...priced, id: 'f2', label: 'Change of the close', item: 'close_change', value: -0.021, unit: 'fraction', period: '2025-12-29 to 2026-12-28', kind: 'calculation', source: 'Vesconte, from provider data' }],
+    line: [{ days: ['2025-12-31', '2026-12-28'], closes: [244.6, 239.51] }] },
+  company_estimates: { company, next: [expected], past: [{ ...expected, id: 'f2', label: 'Reported revenue', item: 'reported_revenue', value: 102_466_000_000, unit: 'currency not stated', period: '2026-10-29' }] },
   prepare_lab_test: {
     status: 'ready', url: 'https://vesconte.com/lab/new#v=1&r=067c9373&outcome=outperform&stocks=ACME,%5EIDX&days=10,20&measures=Momentum&set.trading_cost_bps=10&model.svm.C=1.5&c=2effec',
     test: { tests: '2 tests. Each trains a model on momentum measures of ACME and ^IDX over the next 10 or 20 trading days.', trades: 'Holds a stock when the model is at least 55% sure. It does not sell after 10 or 20 days: that is only how far ahead the model predicts.', time: 'About the first 17 to 19 months only teach the model. Less history shortens the result.',
@@ -82,6 +89,24 @@ test('answers the backend writes are read whole, and each figure keeps its own f
   const astray = served('company_financials')
   astray.data.rows[2].sources[1] = 5
   assert.throws(() => filings(astray), refused('invalid_response'))
+})
+
+test('prices and estimates are read with nothing in them, and refused when a part does not fit', () => {
+  const { figures, line } = DATA.company_prices as { figures: object[]; line: { days: string[]; closes: number[] }[] }
+  const prices = (change: Record<string, unknown>) => parseToolResult('company_prices', answer('company_prices', { ...DATA.company_prices, ...change })).data
+  const day = (index: number) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10)
+  const long = (count: number) => [{ days: Array.from({ length: count }, (_, index) => day(index)), closes: Array(count).fill(1.5) }]
+  assert.deepEqual(prices({ figures: [], line: [] }), { company, figures: [], line: [] })
+  assert.equal(prices({ line: long(100) }).line[0].closes.length, 100)
+  const none = { company, next: [], past: [] }
+  assert.deepEqual(parseToolResult('company_estimates', answer('company_estimates', none)).data, none)
+  for (const [name, change] of [
+    ['more days than closes', { line: [{ ...line[0], closes: [1] }] }], ['more closes than days', { line: [{ ...line[0], days: ['2026-12-28'] }] }],
+    ['a line longer than any window', { line: long(101) }], ['two lines', { line: [...line, ...line] }], ['a close that is not a number', { line: [{ ...line[0], closes: [1, null] }] }],
+    ['a day that does not exist', { line: [{ ...line[0], days: ['2026-02-30', '2026-12-28'] }] }],
+    ['another source', { figures: [{ ...figures[0], source: 'SEC' }] }], ['a source off the site', { figures: [{ ...figures[0], sourceUrl: fact.sourceUrl }] }],
+    ['a figure without its day', { figures: [{ ...figures[0], period: undefined }] }],
+  ] as const) assert.throws(() => prices(change), refused('invalid_response'), name)
 })
 
 test('a row’s note may hold one sentence for each way its values were made', () => {
@@ -270,9 +295,9 @@ test('the AI paths are a closed list', async () => {
   for (const tool of TOOL_NAMES) await client(`/ai/tools/${tool}`, { method: 'POST', body: {} })
   await client(`/ai/connections/${ID}/block`, { method: 'POST' })
   await client(`/ai/connections/${ID}/allow`, { method: 'POST' })
-  assert.equal(seen.length, 10)
+  assert.equal(seen.length, 12)
   for (const [path, method] of [['/ai', 'GET'], ['/ai/tools/company_brief', 'GET'], ['/ai/tools', 'POST'], ['/ai/tools/other', 'POST'], ['/ai/tools/company_brief/x', 'POST'], ['/ai/connections', 'POST'],
     [`/ai/connections/${ID}`, 'DELETE'], ['/ai/connections/1/block', 'POST'], [`/ai/connections/${ID}/block`, 'PATCH'], [`/ai/connections/${ID}/delete`, 'POST'], ['/admin/ai-access/switches', 'GET']] as const)
     await assert.rejects(client(path, { method }), (error: unknown) => error instanceof PlatformError && error.status === 404, `${method} ${path}`)
-  assert.equal(seen.length, 10)
+  assert.equal(seen.length, 12)
 })

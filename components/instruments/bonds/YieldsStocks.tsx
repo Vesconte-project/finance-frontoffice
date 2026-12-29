@@ -15,10 +15,13 @@ import type { YieldsStocks as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { viewOptions, type ViewChoice } from '@/lib/view-params'
-import FundRows from './FundRows'
+import FundRows from '@/components/instruments/FundRows'
+import { YearsScale, YearsTrack } from './FundTracks'
 import styles from './Bonds.module.css'
 
 const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
+/** The years written over the funds. */
+const YEARS = [0, 10, 20, 30]
 const PROFIT = 'var(--accent)'
 const PAID = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
 
@@ -104,7 +107,10 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
         <ChoiceControl analyticsId="yields_funds" label="Maturity" value={band} onChange={setBand} options={[{ key: 'all', label: 'All' }, { key: 'short', label: 'Short' }, { key: 'middle', label: 'Middle' }, { key: 'long', label: 'Long' }]} />
       )}>
         <InstrumentPanel title="Years to repayment">
-          <FundRows ariaLabel="Funds that hold US government bonds" funds={funds} />
+          <FundRows
+            ariaLabel="Funds that hold US government bonds" funds={funds} drawing={{ head: <YearsScale scale={YEARS} />, of: (fund) => <YearsTrack scale={YEARS} from={fund.from} to={fund.to} ariaLabel={`Bonds of ${fund.from} to ${fund.to} years`} /> }}
+            figures={[{ label: 'Yield', cell: (fund) => formatInstrumentValue(fund.yield, YIELD) }, { label: 'Yearly cost', cell: (fund) => formatInstrumentValue(fund.cost, YIELD) }, { label: 'In these bonds', cell: (fund) => formatInstrumentValue(fund.share ?? 0, { kind: 'percent', decimals: 0 }) }]}
+          />
         </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>

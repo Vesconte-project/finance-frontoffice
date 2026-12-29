@@ -2,7 +2,9 @@ import { Equal, EqualNot, Minus } from 'lucide-react'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
-import { type JobGuard, FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { type JobGuard, FACT_LABEL, STATE_LABEL, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { changedEngines, enginesNote } from '@/lib/model-lab/engine-words'
+import { changedInputs, inputName } from '@/lib/model-lab/input-words'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -125,8 +127,6 @@ export function Facts({ comparison }: { comparison: RunComparison }) {
 
 /* ---------- 2. lines ---------- */
 
-const sameDates = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((d, i) => d === b[i])
-
 function sideLines(side: CompareSideView): { dates: readonly string[]; items: ChartItem[] } | null {
   const d = side.detail
   if (!d?.dates || !d.series?.netEquity) return null
@@ -138,24 +138,6 @@ function sideLines(side: CompareSideView): { dates: readonly string[]; items: Ch
 function NoLine({ side }: { side: CompareSideView }) {
   const why = side.detail === null ? 'detail_unread' : side.detail.unavailable.series ?? side.detail.unavailable.netEquity
   return <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={`${side.tag}, growth of 1`} />
-}
-
-/** Both runs on one axis: only when they cover the same dates. */
-export function Overlay({ a, b }: { a: CompareSideView; b: CompareSideView }) {
-  const la = sideLines(a)
-  const lb = sideLines(b)
-  if (!la || !lb || !sameDates(la.dates, lb.dates)) return <SideBySide a={a} b={b} />
-  const items: ChartItem[] = [
-    { name: `${a.tag} · after costs`, series: la.items[0].series, color: 'var(--text)', tag: 'A' },
-    { name: `${b.tag} · after costs`, series: lb.items[0].series, color: 'var(--text-muted)', tag: 'B' },
-  ]
-  return (
-    <Section title="Growth of 1">
-      <div data-overlay="">
-        <EquityChart dates={la.dates} items={items} label="A and B after costs, growth of 1, same dates" />
-      </div>
-    </Section>
-  )
 }
 
 /** Each run with its own axis and benchmark, side by side. */
@@ -186,7 +168,7 @@ function RangeRow({ label, estimate }: { label: string; estimate: IntervalEstima
     return (
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2">
         <span className="text-body-sm text-content-primary">{label}</span>
-        <MissingValue variant="label" reason={differenceReasonWord(why)} detail={differenceReasonText(why)} subject={label} />
+        <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={label} />
       </div>
     )
   }
@@ -216,7 +198,7 @@ function RangeRow({ label, estimate }: { label: string; estimate: IntervalEstima
         {range ? (
           <span className="text-content-muted"><span className="font-sans">90%</span> {signed(range[0])} to {signed(range[1])}</span>
         ) : (
-          <MissingValue variant="label" reason={differenceReasonWord(estimate.intervalUnavailable ?? undefined)} detail={differenceReasonText(estimate.intervalUnavailable ?? undefined)} subject={`${label}, 90% range`} />
+          <MissingValue variant="label" reason={reasonWord(estimate.intervalUnavailable ?? undefined)} detail={reasonText(estimate.intervalUnavailable ?? undefined)} subject={`${label}, 90% range`} />
         )}
       </span>
     </div>
@@ -311,7 +293,8 @@ function PairedYears({ years }: { years: readonly DifferenceYear[] }) {
   )
 }
 
-export function Difference({ comparison }: { comparison: RunComparison }) {
+/** `yearsCount` is what a calendar year counts, when the runs' own pages count theirs another way (`comparedYears`). */
+export function Difference({ comparison, yearsCount = null }: { comparison: RunComparison; yearsCount?: string | null }) {
   const d = comparison.difference
   if (!d) {
     const why = comparison.unavailable.difference
@@ -322,7 +305,7 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
     return (
       <Section title="A − B">
         <div className="space-y-2" data-no-difference={why ?? ''}>
-          <MissingValue variant="label" reason={differenceReasonWord(why)} detail={differenceReasonText(why)} subject="Difference" />
+          <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject="Difference" />
           {named ? <p className="text-body-sm text-content-secondary">{named}</p> : null}
         </div>
       </Section>
@@ -342,6 +325,7 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
           <div className="space-y-3">
             <h3 className="text-label-sm font-medium text-content-primary">By calendar year</h3>
             <PairedYears years={d.calendarYears} />
+            {yearsCount ? <p className="text-caption text-content-muted" data-compared-years="">{yearsCount}</p> : null}
           </div>
         ) : null}
         {d.aOnlyDays || d.bOnlyDays ? (
@@ -354,6 +338,33 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
 
 /* ---------- 4. settings that differ ---------- */
 
+/** A side's value as served; the inputs only that run has, one to a line in plain words. */
+function DiffValue({ row, value, side }: { row: ConfigDifference; value: string; side: 'A' | 'B' }) {
+  const engines = changedEngines(row.key, value)
+  if (engines) {
+    return (
+      <ul className="space-y-1.5" data-changed-engines="">
+        {engines.map(({ id, name, version }) => (
+          <li key={id} data-engine={id}>
+            {name} <span className="block text-caption text-content-muted">
+              {version ? <>version <span className="font-mono">{version}</span></> : <MissingValue reason={MISSING_REASON.notRecorded} subject={`${side}, ${name}`} variant="label" />}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  const inputs = changedInputs(row.key, value)
+  if (!inputs) return value
+  return (
+    <ul className="space-y-1.5" data-changed-inputs="">
+      {inputs.map((id) => <li key={id} data-input={id}>{inputName(id)}</li>)}
+    </ul>
+  )
+}
+
+const DIFF_ROW = 'max-sm:grid max-sm:grid-cols-2'
+
 export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[] | null; reason: string | undefined }) {
   return (
     <Section title="What changed" aside={rows ? `${rows.length}` : null}>
@@ -363,21 +374,26 @@ export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[]
       ) : rows.length === 0 ? (
         <p className="text-body-sm text-content-secondary">None.</p>
       ) : (
-        <table className="w-full table-fixed text-left" data-config-diff="">
-          <thead>
-            <tr className="text-caption text-content-muted">
-              <th scope="col" className="w-[40%] pb-2 font-normal">Setting</th>
-              <th scope="col" className="pb-2 font-normal"><span className="font-mono">A</span></th>
-              <th scope="col" className="pb-2 font-normal"><span className="font-mono">B</span></th>
+        // On a phone a setting's name has a line of its own over its two values: beside them, no width holds
+        // both the longest word of a name and the words of an input. The roles keep the table for a screen reader.
+        <table role="table" className="w-full table-fixed text-left max-sm:block" data-config-diff="">
+          <thead role="rowgroup" className="max-sm:block">
+            <tr role="row" className={cn(DIFF_ROW, 'text-caption text-content-muted')}>
+              <th role="columnheader" scope="col" className="pb-2 font-normal max-sm:sr-only sm:w-[40%]">Setting</th>
+              <th role="columnheader" scope="col" className="pb-2 font-normal"><span className="font-mono">A</span></th>
+              <th role="columnheader" scope="col" className="pb-2 font-normal"><span className="font-mono">B</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--line-soft,var(--line))]">
+          <tbody role="rowgroup" className="divide-y divide-[var(--line-soft,var(--line))] max-sm:block">
             {rows.map((row) => (
-              <tr key={row.key} className="align-top">
-                <th scope="row" className="py-2 pr-3 text-body-sm font-normal text-content-primary">{row.label}</th>
+              <tr key={row.key} role="row" className={cn(DIFF_ROW, 'align-top max-sm:py-2')}>
+                <th role="rowheader" scope="row" className="pr-3 text-body-sm font-normal text-content-primary max-sm:col-span-2 max-sm:text-content-secondary sm:py-2">
+                  {row.label}
+                  {enginesNote(row.key) ? <span className="block text-caption text-content-muted" data-engines-note="">{enginesNote(row.key)}</span> : null}
+                </th>
                 {[row.a, row.b].map((value, i) => (
-                  <td key={i} className="break-words py-2 pr-3 text-body-sm text-content-primary">
-                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} /> : value}
+                  <td key={i} role="cell" className="min-w-0 break-words pr-3 text-body-sm text-content-primary max-sm:pt-0.5 sm:py-2">
+                    {value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${i ? 'B' : 'A'}, ${row.label}`} variant="label" /> : <DiffValue row={row} value={value} side={i ? 'B' : 'A'} />}
                   </td>
                 ))}
               </tr>

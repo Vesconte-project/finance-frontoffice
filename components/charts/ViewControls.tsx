@@ -32,14 +32,23 @@ const drawn = (view: View) => (isCurrency(view) ? !view.codes || view.codes.some
  * A new choice is first named in `lib/view-params.ts`. The page reads it with `viewValue`.
  */
 export default function ViewControls({ views }: { views: PageViews }) {
-  const shown = views.filter((view) => drawn(view) || (!isCurrency(view) && view.days))
-  if (shown.length === 0) return null
   return (
     // Reading the address needs a boundary where a page is built ahead of time.
     <Suspense fallback={null}>
-      <Controls views={shown} />
+      <LiveViewControls views={views} />
     </Suspense>
   )
+}
+
+/**
+ * The same on a page that is made for each reader, as the instruments' are. Without a boundary it is there from the first
+ * paint: React may send what is inside one after the page, and capsules that come later move it.
+ * `places` are those that may still come: each keeps the place of its capsule, whether or not it does. One that is drawn has its own.
+ */
+export function LiveViewControls({ views, places = [], className }: { views: PageViews; places?: PageViews; /** Of the capsules' own box, which is there only with one in it. */ className?: string }) {
+  const shown = views.filter((view) => drawn(view) || (!isCurrency(view) && view.days))
+  if (shown.length === 0 && places.length === 0) return null
+  return <Controls views={shown} places={places} className={className} />
 }
 
 /** A day of the address stands among the options, newest first, so that the reader sees it and can leave it. */
@@ -50,11 +59,12 @@ function withAsked(view: ViewChoice, raw: string | null | undefined): ViewChoice
   return { ...view, options: [first, ...[...days, { value, label: formatInstrumentDate(value) }].sort((a, b) => (a.value < b.value ? 1 : -1))] }
 }
 
-function Controls({ views: given }: { views: readonly View[] }) {
+function Controls({ views: given, places: kept, className }: { views: readonly View[]; places: readonly View[]; className?: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const asked = useDisplayCurrencyParam()
   const views = given.flatMap<View>((view) => (isCurrency(view) ? [view] : [withAsked(view, searchParams?.get(view.param))].filter(drawn)))
+  const places = kept.filter(({ param }) => !views.some((view) => view.param === param))
   // Which list is open: one choice's, or `all` for the phone's sheet.
   const [open, setOpen] = useState<string | null>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
@@ -90,7 +100,7 @@ function Controls({ views: given }: { views: readonly View[] }) {
   // One capsule for all: the first choice, as on a page with one, then whatever the reader changed.
   const held = views.filter((view, index) => index === 0 || changed(view)).map(labelOf).join(', ')
 
-  if (!views.length) return null
+  if (!views.length && !places.length) return null
   const list = (view: View) => (isCurrency(view) ? (
     <CurrencyList
       listing={view.own}
@@ -128,7 +138,7 @@ function Controls({ views: given }: { views: readonly View[] }) {
   const listed = views.filter((view) => sheet || view.param === open)
 
   return (
-    <div className={styles.root} data-view-controls={views.length}>
+    <div className={cn(styles.root, className)} data-view-controls={views.length}>
       {views.map((view) => (
         <button
           key={view.param}
@@ -143,6 +153,7 @@ function Controls({ views: given }: { views: readonly View[] }) {
           {face(view)}
         </button>
       ))}
+      {places.map((view) => <span key={view.param} className={cn(currency.face, styles.place, views.length > 0 && styles.each)} data-view-place={view.param} aria-hidden="true"><span className={styles.name}>{nameOf(view)}</span>{face(view)}</span>)}
       {refused ? <span className={styles.refused}>{refused} not offered</span> : null}
       {views.length > 1 ? (
         <button type="button" className={cn(currency.face, styles.all)} aria-haspopup="dialog" aria-expanded={sheet} aria-label={`View: ${views.map((view) => `${nameOf(view)} ${labelOf(view)}`).join(', ')}`} onClick={(event) => show('all', event.currentTarget)}>

@@ -17,14 +17,6 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   // The names next.config.ts leaves out for their letter case.
   if (/^\/[^/]*[A-Z][^/]*$/.test(request.nextUrl.pathname))
     return NextResponse.next({ headers: { 'Content-Security-Policy': contentPolicy() } })
-  // Credential presence only selects the verifier; it never establishes an owner.
-  // Ordinary anonymous telemetry remains independent of Clerk availability.
-  if (request.nextUrl.pathname === '/api/analytics/event') {
-    const hasCredential = request.headers.has('authorization') || request.cookies.getAll().some(
-      cookie => Boolean(cookie.value) && (cookie.name === '__session' || cookie.name.startsWith('__session_')))
-    if (!hasCredential || !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || !process.env.CLERK_SECRET_KEY)
-      return NextResponse.next()
-  }
   return sessionMiddleware(request, event)
 }
 
@@ -74,7 +66,6 @@ export const config = {
     '/screener',
     '/sitemap.xml',
     '/api/watchlist(.*)',
-    '/api/analytics/event',
     '/api/platform(.*)',
     // The Model Lab resolves the platform session with auth() on every page and
     // BFF call. Unmatched, auth() throws before /v1/model-lab/* is ever sent and
@@ -91,7 +82,6 @@ export const config = {
     // The menu entries behind a feature: read from the access answer of the account, or for a
     // visitor from the released features.
     '/api/navigation',
-    // Telemetry stays public; only an authenticated session may forward to /v1.
     // A name with a capital letter, for its policy alone.
     '/([^/]*[A-Z][^/]*)',
   ],

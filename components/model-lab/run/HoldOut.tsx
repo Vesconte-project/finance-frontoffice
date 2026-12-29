@@ -1,11 +1,18 @@
+import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import Fold from '../results/Fold'
 import MissingValue from '@/components/ui/MissingValue'
 import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, hurdleText, onScale, valueText } from '@/lib/model-lab/checks'
-import type { CheckFamily, HoldOut as HoldOutView, HoldOutOpening } from '@/lib/model-lab/contract'
-import { holdOutNone, holdOutPhase, openings, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
+import type { CheckFamily, HoldOut as HoldOutView, HoldOutOpening, Unit } from '@/lib/model-lab/contract'
+import { holdOutDays } from '@/lib/model-lab/counted-days'
+import { NO_HOLDOUT_NUMBERS, NO_NUMBERS_SERVED, SEEN_BEFORE, holdOutNone, holdOutPhase, noNumbersText, openedElsewhere, openings, ownOpening, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
+import { askFacts, holdOutStep, openedCost, stepMark } from '@/lib/model-lab/holdout-step'
+import { shortVariant } from '@/lib/model-lab/results'
+import { reportHref } from '@/lib/model-lab/run-report'
 import { formatDayRange, formatFullDay, formatFullMoment } from '@/lib/format-date'
+import AskHoldOut from './AskHoldOut'
 import { StateMark } from './Checks'
+import HoldOutRunning from './HoldOutRunning'
 import OpenHoldOut from './OpenHoldOut'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { periodsView } from '@/lib/model-lab/results-view'
@@ -14,14 +21,21 @@ import { PeriodCount, PeriodsLeftOut } from './TestPeriods'
 /*
  * The hold-out in block 3 (docs/features/model-lab-checks.md §5):
  * the period bar with the reserved stretch hatched and a mark for each opening;
- * "kept, not opened" or "opened on <day> by you"; the log of openings; "seen before"
- * when these dates were already shown for the same stocks and rule; once opened,
- * each claim judged a second time on the sealed numbers beside its public row.
+ * "kept, not opened" or "opened on <day> by you", or by another run; the log of openings;
+ * "seen before" when the owner has already seen results on some of these dates; once opened,
+ * each claim judged a second time on its numbers beside its public row.
  * The same figures at every depth. Every opening is the owner's own: the platform
  * serves a run's hold-out to its owner only.
+ *
+ * ENG-504: where the platform runs the hold-out as a job of its own, the block also says what it
+ * costs and what happens next, offers it, and follows it until it ends (`holdOutStep`).
  */
 
 const LOG_ID = 'holdout-log'
+/** Where the hold-out stands and what comes next: focus lands here when the button that was pressed goes. */
+const SAID_ID = 'holdout-said'
+/** The state a page with its results removed has in the place of this block: focus lands there when it held none. */
+export const RESULTS_REMOVED_ID = 'results-removed'
 
 const HATCH = 'repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparent 1.5px 5px)'
 
@@ -63,7 +77,7 @@ function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOpening[
   )
 }
 
-function Status({ h }: { h: HoldOutView }) {
+function Status({ h, runId, cost }: { h: HoldOutView; runId: string; cost: string | null }) {
   const phase = holdOutPhase(h)
   if (phase === 'sealed') {
     return (
@@ -77,7 +91,8 @@ function Status({ h }: { h: HoldOutView }) {
     return (
       <span className="inline-flex items-center gap-1.5" data-holdout-status="opened">
         <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 bg-[var(--text)]" />
-        Opened on {formatFullDay(h.opened.openedAt)} by you
+        {/* Beside what this run's own hold-out came to: an opening of another run is not this one's. */}
+        {openedElsewhere(h, runId) ? `Opened by ${h.opened.testId === null ? 'a run you have since deleted' : 'another run'} on ${formatFullDay(h.opened.openedAt)}` : `Opened on ${formatFullDay(h.opened.openedAt)} by you${cost ? ` · ${cost}` : ''}`}
       </span>
     )
   }
@@ -89,8 +104,8 @@ function SeenBefore() {
   return (
     <p className="inline-flex flex-wrap items-center gap-x-2 text-caption text-content-primary" data-holdout-seen-before="">
       <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[var(--text)]" />
-      <span className="font-medium">Seen before</span>
-      <span className="text-content-muted">These dates were shown for the same stocks and rule.</span>
+      <span className="font-medium">{SEEN_BEFORE.word}</span>
+      <span className="text-content-muted">{SEEN_BEFORE.text}</span>
     </p>
   )
 }
@@ -158,10 +173,20 @@ function JudgedTwice({ claim, h }: { claim: CheckFamily; h: HoldOutView }) {
   )
 }
 
-export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStart, claim, foldRecord = false }: {
+/** Another variant of this run, by its name: the page its numbers, or its button, are on. */
+function ToVariant({ runId, id }: { runId: string; id: string }) {
+  return <Link href={reportHref(runId, { tab: 'checks', variant: id })} className="inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" data-holdout-to-variant={id}>{`Open ${shortVariant(id)}`}</Link>
+}
+
+export default function HoldOut({ h, runId, variantId, set, unit, kept, canOpen, publicStart, claim, foldRecord = false, paid = false }: {
   h: HoldOutView
   runId: string
-  variantId: string
+  /** Null for a run whose variants were removed after the retention period: only what was opened, or runs, is left. */
+  variantId: string | null
+  /** The run has more than one variant, so the hold-out is named after its own. */
+  set: boolean
+  /** What the hold-out's price counts. */
+  unit: Unit
   /** This variant stands for the thesis (its latest keep): the only one that may open. */
   kept: boolean
   /** The viewer's plan may open a hold-out (finance-backend MINIMUM_PLAN `hold_out_open`: internal). */
@@ -171,47 +196,85 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
   claim: CheckFamily | null
   /** Fold the record under the bar (seen before, the openings, the claims judged again) behind one line. */
   foldRecord?: boolean
+  /** The run paid for its hold-out inside its main test (`paidInRun`). */
+  paid?: boolean
 }) {
   const phase = holdOutPhase(h)
   const bar = phase === 'sealed' || phase === 'opened' ? periodBar(h, publicStart) : null
   const opened = openings(h)
-  const ownOpening = h.opened?.testId === runId
+  const own = ownOpening(h, runId, variantId)
+  // Opened in this run, for another of its variants.
+  const sibling = !own && h.opened?.testId === runId ? h.opened.variantId : null
+  const step = holdOutStep(h, { runId, variantId, set, unit })
   const periods = periodsView(h.results)
+  const days = h.results ? holdOutDays(h.results) : null
+  const noNumbers = variantId === null ? null : noNumbersText(h, variantId, paid)
+  // The step says that nothing was opened, and that the dates were seen before. Without it the record says both, but for
+  // a variant without numbers, which can then never be opened: with no opening of these dates it has no record to show.
+  const logged = (phase === 'sealed' || phase === 'opened') && (opened.length > 0 || (!step && !noNumbers))
+  const seenBefore = h.seenBefore && (!step || phase === 'opened')
   return (
     <div className="min-w-0 space-y-3" data-part="Hold-out" data-holdout={phase}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h3 className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm font-medium text-content-primary">
-          Hold-out
+          {/* On the run report the card already has this title. */}
+          <span className={step && foldRecord ? 'sr-only' : undefined}>Hold-out</span>
           <span className="text-caption font-normal">
-            <Status h={h} />
+            {noNumbers && !h.job ? <MissingValue variant="label" reason={NO_HOLDOUT_NUMBERS.title} subject="Hold-out" /> : <Status h={h} runId={runId} cost={openedCost(h, unit)} />}
           </span>
         </h3>
-        {phase === 'sealed' && kept && canOpen ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
+        {/* A backend without the step has the numbers already: the same button opens those an older run stored. */}
+        {variantId && (step ? step.ask?.stored : !noNumbers && phase === 'sealed' && kept && canOpen) ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} set={set} /> : null}
+        {/* Also while nothing can be asked: its dialog says what stopped the last ask, or that no answer came. */}
+        {step && variantId ? (
+          <AskHoldOut key={variantId} testId={runId} ask={step.ask?.stored ? null : step.ask} mark={stepMark(h)} name={set ? shortVariant(variantId) : 'this run'} facts={step.ask ? askFacts(h, step.ask, set) : []} unit={unit} again={step.again} saidId={SAID_ID} removedId={RESULTS_REMOVED_ID} />
+        ) : null}
+        {step?.job ? <HoldOutRunning testId={runId} jobId={step.job.id} mark={stepMark(h)} canCancel={step.canCancel} saidId={SAID_ID} /> : null}
+        {/* Why a variant has no numbers, though its run paid for them, and what that leaves standing. */}
+        {noNumbers ? <p className="basis-full text-caption text-content-secondary" data-holdout-no-numbers="">{noNumbers}</p> : null}
+        {/* Always there with the step, so that a change of it is announced. One element for both sentences: the first can
+            go while the focus is here, and the second then says why nothing can be asked. */}
+        {step ? (
+          <div id={SAID_ID} role="status" tabIndex={-1} className={cn('basis-full space-y-0.5 empty:absolute focus:outline-none', step.said ? null : '-mt-1.5')}>
+            {step.said ? <p className="text-body-sm text-content-primary" data-holdout-said="">{step.said}</p> : null}
+            {step.next ? (
+              <p className="text-caption text-content-secondary" data-holdout-next="">
+                {step.next}{step.elsewhere ? <> <ToVariant runId={runId} id={step.elsewhere} /></> : null}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {sibling ? (
+          <p className="basis-full text-caption text-content-secondary" data-holdout-other-variant="">
+            Its numbers are of {shortVariant(sibling)}, not of this variant. <ToVariant runId={runId} id={sibling} />
+          </p>
+        ) : null}
       </div>
-      {phase === 'sealed' && !kept && canOpen ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
+      {!step && !noNumbers && phase === 'sealed' && !kept && canOpen ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
       {bar ? <Bar bar={bar} opened={opened} /> : phase === 'sealed' || phase === 'opened' ? (
         <p className="font-mono text-[12px] text-content-muted">{h.from && h.to ? formatDayRange(h.from, h.to) : null}</p>
       ) : null}
       {(() => {
         const parts = (
           <>
-          {h.seenBefore ? <SeenBefore /> : null}
-          {phase === 'sealed' || phase === 'opened' ? <Log h={h} runId={runId} /> : null}
-          {phase === 'opened' && !ownOpening ? <p className="text-caption text-content-muted" data-holdout-other-run="">{h.opened?.testId === null ? 'Opened from a run you have since deleted.' : 'Opened from another run of the same stocks and rule.'}</p> : null}
-          {phase === 'opened' && ownOpening && claim ? <JudgedTwice claim={claim} h={h} /> : null}
-          {phase === 'opened' && ownOpening && h.results ? (
+          {seenBefore ? <SeenBefore /> : null}
+          {logged ? <Log h={h} runId={runId} /> : null}
+          {phase === 'opened' && !own && !sibling ? <p className="text-caption text-content-muted" data-holdout-other-run="">{h.opened?.testId === null ? 'Opened from a run you have since deleted.' : 'Opened from another run of the same stocks and rule.'}</p> : null}
+          {phase === 'opened' && own && claim ? <JudgedTwice claim={claim} h={h} /> : null}
+          {phase === 'opened' && own && h.results ? (
             <dl className="flex flex-wrap gap-x-8 gap-y-2" data-holdout-sealed="">
               {sealedMetricRows(h.results).map((m) => (
-                <div key={m.key} className="space-y-0.5">
+                <div key={m.key} className="space-y-0.5" data-holdout-metric={m.key}>
                   <dt className="text-caption text-content-muted">{m.name}</dt>
                   <dd className="font-mono text-[13px] tabular-nums text-content-primary">
-                    {m.value === null ? <MissingValue variant="label" reason="Not recorded" subject={m.name} /> : m.key === 'totalReturn' || m.key === 'maxDrawdown' ? `${m.value > 0 ? '+' : m.value < 0 ? '−' : ''}${Math.abs(m.value * 100).toFixed(1)}%` : m.key === 'excessPoints' ? onScale(m.value, 'points') : m.value.toFixed(2)}
+                    {m.text ?? <MissingValue variant="label" reason="Not recorded" subject={m.name} />}
+                    {m.text !== null && !m.unit ? <span className="font-sans text-caption text-content-muted"> unit not known</span> : null}
                   </dd>
                 </div>
               ))}
               <div className="space-y-0.5">
-                <dt className="text-caption text-content-muted">Days</dt>
-                <dd className="font-mono text-[13px] tabular-nums text-content-primary">{h.results.tradingDays === null ? <MissingValue variant="label" reason="Not recorded" subject="Days" /> : h.results.tradingDays.toLocaleString('en-US')}</dd>
+                <dt className="text-caption text-content-muted">Days counted</dt>
+                <dd className="font-mono text-[13px] tabular-nums text-content-primary" data-holdout-days="">{days?.counted ?? <MissingValue variant="label" reason="Not recorded" subject="Days counted" />}</dd>
               </div>
               {periods ? (
                 <div className="space-y-0.5" data-holdout-periods="">
@@ -221,16 +284,19 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
                 </div>
               ) : null}
             </dl>
-          ) : phase === 'opened' && ownOpening ? (
-            <p className="text-caption text-content-muted">Sealed numbers not served.</p>
+          ) : phase === 'opened' && own ? (
+            <p className="text-caption text-content-muted">{NO_NUMBERS_SERVED}</p>
           ) : null}
-          {phase === 'opened' && ownOpening && periods?.kind === 'value' ? <PeriodsLeftOut periods={periods.periods} className="max-w-md" /> : null}
+          {own && h.results?.enginesChanged ? <p className="max-w-md text-caption text-content-secondary" data-holdout-engines-changed="">The program changed after this test. The hold-out was measured with the newer version.</p> : null}
+          {phase === 'opened' && own && days?.why ? <p className="max-w-md text-caption text-content-secondary" data-holdout-days-why="">{days.why}</p> : null}
+          {phase === 'opened' && own && periods?.kind === 'value' ? <PeriodsLeftOut periods={periods.periods} className="max-w-md" /> : null}
           </>
         )
         if (!foldRecord || !(phase === 'sealed' || phase === 'opened')) return parts
         // On the run report the record under the bar is one line that opens: the block keeps the board's height (FV-35).
-        const words = [h.seenBefore ? 'Seen before' : null, 'Openings', phase === 'opened' && ownOpening && claim ? 'Claims on the hold-out' : null].filter(Boolean).join(' · ')
-        return <Fold summary={words} from="never"><div className="space-y-3">{parts}</div></Fold>
+        const read = phase !== 'opened' || !own ? null : h.results ? (claim ? 'Numbers and claims' : 'Numbers') : claim ? 'Claims' : null
+        const words = [read, seenBefore ? 'Seen before' : null, logged ? 'Openings' : null].filter(Boolean).join(' · ')
+        return words ? <Fold summary={words} from="never"><div className="space-y-3">{parts}</div></Fold> : null
       })()}
     </div>
   )

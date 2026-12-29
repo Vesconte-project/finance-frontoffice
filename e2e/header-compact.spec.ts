@@ -255,6 +255,7 @@ test.describe('compact header', () => {
     await page.addInitScript(() => {
       try {
         localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(['QANV-B.CO']))
+        localStorage.setItem('spy_recent_tickers_saved_v1', String(Date.now()))
       } catch {}
     })
     await withIndex(page)

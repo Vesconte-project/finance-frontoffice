@@ -9,16 +9,16 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { PricesTo } from '@/components/model-lab/composer/BoardParts'
 import { ResolvedDatasetProvider } from '@/components/model-lab/composer/ResolvedDataset'
 import { buttonClass } from '@/components/ui/Button'
+import { composerStart } from '@/lib/model-lab/composer-start'
 import { labContext, load } from '@/lib/model-lab/context'
-import { ModelLabError, type Draft } from '@/lib/model-lab/contract'
+import type { Draft } from '@/lib/model-lab/contract'
 import { OWN_START } from '@/lib/model-lab/draft-link'
 import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
 import { ideaByKey } from '@/lib/model-lab/ideas'
 import { doesOfJob, jobSelectable, startDraft, startOf } from '@/lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
-import { isUuid } from '@/lib/model-lab/validate'
 import { labHref } from '@/lib/model-lab/ia'
-import { unreadContext, type ThesisContext } from '@/lib/model-lab/theses'
+import type { ThesisContext } from '@/lib/model-lab/theses'
 import { openFeatures, surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
@@ -32,8 +32,8 @@ const TITLE: Readonly<Record<Mode, string>> = { new: 'New thesis', again: 'Test 
 
 /** What the address asks for, for the tab and the page's heading alike. */
 function modeOf({ again, reuse, thesis, edit }: Search): Mode {
-  if (reuse !== undefined || (again === undefined && thesis !== undefined)) return edit === '1' ? 'edit' : 'again'
-  return again !== undefined ? 'again' : 'new'
+  if (again === undefined && reuse === undefined && thesis === undefined) return 'new'
+  return edit === '1' ? 'edit' : 'again'
 }
 
 /** Whether prepared tests are open to the reader. Who may run one is the quota's to say. */
@@ -51,10 +51,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 /**
- * `/lab/new`: the composer as a stepper (FO-3). The page reads, on the server, the thesis
- * or run it starts from and the capabilities payload every step is drawn from; the form is
- * one client island (`Composer`). Without the payload there is no form: a platform that does
- * not serve it (404) gets an honest page, any other failure the Lab's error prompt.
+ * `/lab/new`: the composer as a stepper (FO-3). The page reads, on the server, the run it starts
+ * from with every setting of it (`composerStart`), and the capabilities payload every step is
+ * drawn from; the form is one client island (`Composer`). There is no form for a signal test, which has no
+ * strategy. Without the payload there is no form either: a platform that does not serve it (404) gets an honest
+ * page, any other failure the Lab's error prompt.
  */
 export default async function NewTestPage({ searchParams }: { searchParams: Promise<Search> }) {
   const query = await searchParams
@@ -71,60 +72,32 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   /** The thesis this test belongs to; null starts a new one. */
   let landsIn: string | null = null
 
-  let thesisId = query.thesis
-  // BE-41 "Test again": every setting of that run, read back from the platform, never guessed.
-  if (query.again !== undefined) {
-    if (!isUuid(query.again)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
-    const read = await load(() => source.runSettings(query.again!))
-    if (!read.ok) return <Problem error={read.error} back={BACK} />
-    if (read.data.outcome === 'refused') {
-      const results = await load(() => source.getTestResults(query.again!))
-      const thesisHref = results.ok ? labHref.thesis(results.data.thesisId) : null
-      return (
-        <PageFrame title={TITLE.again} path={{ steps: [{ label: TITLE.again }] }}>
-          <StatePrompt
-            id="lab.composer.again.refused"
-            actions={(copy) => (
-              <>
-                {thesisHref ? <Link href={thesisHref} className={buttonClass()}>{copy.primary}</Link> : null}
-                <Link href={labHref.newThesis()} className={buttonClass({ variant: thesisHref ? 'secondary' : 'primary' })}>{copy.secondary}</Link>
-              </>
-            )}
-          />
-        </PageFrame>
-      )
-    }
-    again = read.data.draft
-    sentence = again.sentence
-    assets = again.assets
-    landsIn = read.data.thesisId
-    origin = { kind: 'run', testId: read.data.testId, mode: 'again', thesisTitle: null }
-    thesisId = undefined
+  const read = await load(() => composerStart(source, query))
+  if (!read.ok) return <Problem error={read.error} back={BACK} />
+  const found = read.data
+  if (found?.kind === 'signal-test') {
+    const title = TITLE[modeOf(query)]
+    return (
+      <PageFrame title={title} path={{ steps: [{ label: title }] }}>
+        <StatePrompt
+          id="lab.composer.signal-test"
+          actions={(copy) => (
+            <>
+              <Link href={labHref.thesis(found.thesisId)} className={buttonClass()}>{copy.primary}</Link>
+              <Link href={labHref.newThesis()} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
+            </>
+          )}
+        />
+      </PageFrame>
+    )
   }
-  if (query.reuse !== undefined) {
-    if (!isUuid(query.reuse)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
-    const results = await load(() => source.getTestResults(query.reuse!))
-    if (!results.ok) return <Problem error={results.error} back={BACK} />
-    thesisId = results.data.thesisId
-    if (!again) origin = { kind: 'run', testId: query.reuse, mode: 'reuse', thesisTitle: null }
-  }
-
-  if (thesisId !== undefined) {
-    if (!isUuid(thesisId)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
-    const detail = await load(() => source.getThesis(thesisId!))
-    if (!detail.ok) return <Problem error={detail.error} back={BACK} />
-    const summary = detail.data.summary
-    sentence = summary.sentence
-    assets = summary.assets
-    landsIn = thesisId
-    context = detail.data.context ?? null
-    origin = origin.kind === 'run' ? { ...origin, thesisTitle: summary.statement } : { kind: 'thesis', thesisTitle: summary.statement }
-  } else if (landsIn !== null && origin.kind === 'run') {
-    // "Test again" read the run's settings, not its thesis: the run context is one more read, fail-open.
-    const id = landsIn
-    const detail = await load(() => source.getThesis(id))
-    context = detail.ok ? detail.data.context ?? null : unreadContext()
-    origin = { ...origin, thesisTitle: detail.ok ? detail.data.summary.statement : null }
+  if (found) {
+    again = found.settings
+    sentence = found.sentence
+    assets = found.assets
+    landsIn = found.thesisId
+    context = found.context
+    origin = { kind: 'thesis', testId: found.settings ? found.testId : null, thesisTitle: found.title }
   }
 
   const capabilities = await load(() => source.capabilities())
@@ -164,6 +137,17 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
         // Composer boards: "Prices to Nov 11, 2026", the capabilities' research dataset cutoff (finance-backend #207) on every step, the resolution's once the stocks resolve (ENG-827).
         actions={<PricesTo stamp={capabilities.data.dataset} first={arriving ? 'review' : undefined} />}
       >
+        {found?.defaults ? (
+          <div className="mb-6" data-composer-defaults={found.defaults}>
+            <StatePrompt
+              compact
+              id={found.defaults === 'no-run' ? 'lab.composer.defaults.no-run' : 'lab.composer.defaults.unread'}
+              actions={(copy) => (
+                <Link href={found.defaults === 'unread' && found.testId ? labHref.run(found.testId) : labHref.thesis(found.thesisId)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>
+              )}
+            />
+          </div>
+        ) : null}
         {/* A new page to a reader who came from another one: its keys scroll it and its name is read. */}
         {arriving ? <FocusOnArrival target="link" within="[data-page-frame] > header" /> : null}
         {arriving ? (

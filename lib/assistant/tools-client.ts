@@ -102,6 +102,11 @@ const calculation: Parser<Parsed<typeof fact>> = (value) => {
   const parsed = fact(value)
   return parsed.kind === 'calculation' ? parsed : refuse()
 }
+/** A number of a data provider, or one worked out from its numbers. No filing holds it, so its period says the day and its source is a page of this site. */
+const providerFigure = object({
+  id: itemId, label: text(120), item: slug, value: figure, unit: text(40), period, kind,
+  source: oneOf('Data provider', 'Vesconte, from provider data'), sourceUrl: vesconteUrl, destination,
+})
 const filing = object({ id: itemId, form: text(32), filedOn: nullable(day), periodEnd: nullable(day), url: sourceUrl })
 
 const brief = object({
@@ -133,6 +138,13 @@ const financials: Parser<Parsed<typeof table>> = (value) => {
         && (!sources || (missing ? from === null : [sourceUrl, ...otherSourceUrls][from ?? -1] !== undefined))
     }))
   return aligned ? parsed : refuse()
+}
+
+const line = object({ days: list(day, 100), closes: list(figure, 100) })
+/** One close for each day. */
+const closes: Parser<Parsed<typeof line>> = (value) => {
+  const parsed = line(value)
+  return parsed.days.length === parsed.closes.length ? parsed : refuse()
 }
 
 /* ---------- A prepared Model Lab test ---------- */
@@ -203,6 +215,8 @@ const DATA = {
   company_brief: brief,
   company_financials: financials,
   company_filings: object({ filings: list(filing, 20) }),
+  company_prices: object({ company, figures: list(providerFigure, 8), line: list(closes, 1) }),
+  company_estimates: object({ company, next: list(providerFigure, 4), past: list(providerFigure, 32) }),
   prepare_lab_test: preparedTest,
   lab_vocabulary: vocabulary,
 } satisfies Record<ToolName, Parser<unknown>>
@@ -218,6 +232,8 @@ export type ToolArguments = {
   company_brief: { ticker: string }
   company_financials: { ticker: string; statement: FinancialTable['statement']; period: FinancialTable['period']; periods?: number }
   company_filings: { ticker: string; form?: string; limit?: number }
+  company_prices: { ticker: string; window?: '1m' | '3m' | '1y' | '5y' }
+  company_estimates: { ticker: string }
   /** What the reader's AI wrote, by the tool's own schema: the backend reads every field and says what to change. */
   prepare_lab_test: Record<string, unknown>
   lab_vocabulary: Record<string, unknown>

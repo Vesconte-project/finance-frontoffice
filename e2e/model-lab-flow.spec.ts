@@ -92,11 +92,12 @@ test('a failed run says what happened and that the cost came back', async ({ pag
 test('a set of variants shows a grid and draws pinned cells', async ({ page }) => {
   await page.goto('/lab')
   // By name: the list's order follows how long ago each thesis was run, which moves with the clock.
-  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers among my quality stocks/ }).first().click()
+  // Its latest run is one variant over 5 days, and Test again starts from it.
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Cheap, profitable companies recover/ }).first().click()
   await page.getByRole('link', { name: 'Test again' }).first().click()
-  await page.getByRole('button', { name: '10 trading days' }).click()
+  await page.getByRole('button', { name: '5 trading days' }).click()
   await page.getByLabel('Compare several values').check()
-  await page.getByRole('button', { name: '5 trading days', exact: true }).click()
+  await page.getByRole('button', { name: '10 trading days', exact: true }).click()
   await page.getByRole('button', { name: '20 trading days', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'This run' })).toContainText('3 variants')
 })

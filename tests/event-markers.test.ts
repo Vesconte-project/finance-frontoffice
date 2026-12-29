@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildEventMarkers, markerBarIndex, stackMarkerLevels, type EventRowLike } from '../lib/event-markers'
+import { buildEventMarkers, companyEvents, eventMarker, markerBarIndex, stackMarkerLevels, withNext, type EventRowLike } from '../lib/event-markers'
+import { onDay } from '../lib/when'
 import { distanceFromAverage } from '../lib/technical-readings'
 
 const row = (overrides: Partial<EventRowLike>): EventRowLike => ({
@@ -10,6 +11,7 @@ const row = (overrides: Partial<EventRowLike>): EventRowLike => ({
   title: 'Q1 results',
   occursAt: '2026-01-20',
   knownAt: '2026-01-01T00:00:00Z',
+  when: onDay(overrides.occursAt ?? '2026-01-20'),
   ...overrides,
 })
 
@@ -18,37 +20,81 @@ test('one marker per event: the latest revision wins and its date moves with it'
     row({ eventId: 'e1', occursAt: '2026-01-27', knownAt: '2025-12-01T00:00:00Z' }),
     row({ eventId: 'e1', occursAt: '2026-01-20', knownAt: '2026-01-05T00:00:00Z' }),
     row({ eventId: 'e1', occursAt: '2026-01-20', knownAt: '2026-01-02T00:00:00Z' }),
-  ], '2026-10-04')
-  assert.deepEqual(markers, [{ id: 'e1', date: '2026-01-20', category: 'earnings', title: 'Q1 results' }])
+  ])
+  assert.deepEqual(markers.map(({ id, date, category, what, title, state, words }) => [id, date, category, what, title, state, words.line]), [['e1', '2026-01-20', 'earnings', 'Results', 'Q1 results', 'out', 'Jan 20, 2026']])
 })
 
 test('recurring events with the same title stay separate when they have their own ids', () => {
   const markers = buildEventMarkers([
     row({ domain: 'corporateActions', eventType: 'cash_dividend', title: 'Quarterly dividend', eventId: 'd1', occursAt: '2026-02-10' }),
     row({ domain: 'corporateActions', eventType: 'cash_dividend', title: 'Quarterly dividend', eventId: 'd2', occursAt: '2026-05-10' }),
-  ], '2026-10-04')
+  ])
   assert.deepEqual(markers.map((marker) => [marker.date, marker.category]), [['2026-02-10', 'dividends'], ['2026-05-10', 'dividends']])
 })
 
 test('future, undated, untitled, market-wide and unread events are left off the chart; a split is a company event', () => {
   const markers = buildEventMarkers([
-    row({ eventId: 'future', occursAt: '2026-11-01' }),
+    row({ eventId: 'future', occursAt: '2026-11-01', when: onDay('2026-11-01', { state: 'to_come' }) }),
     row({ eventId: 'undated', occursAt: null }),
     row({ eventId: 'untitled', title: '  ' }),
     row({ eventId: 'macro', domain: 'economicReleases', title: 'CPI' }),
     row({ eventId: 'unknown', domain: 'someOtherDomain', eventType: 'meeting', title: 'Annual meeting', occursAt: '2026-03-01' }),
     row({ eventId: 'split', domain: 'corporateActions', eventType: 'split', title: 'split ex-date', occursAt: '2026-04-01' }),
-  ], '2026-10-04')
+  ])
   assert.deepEqual(markers.map((marker) => [marker.id, marker.category]), [['split', 'company']])
 })
 
+const WHEN = { day: '2026-11-17', hour: null, until: null, lastDay: null, hourIs: 'not_known', timezone: null, at: null, state: 'to_come', dayIs: 'expected', knownOn: null }
+
+test('what is still to come, and what we have no figure of, is on no price', () => {
+  const rows = [
+    row({ eventId: 'a', resultId: 'r1', title: 'Earnings 2026Q3 reported', occursAt: '2026-10-29', kindName: 'Results', when: { ...WHEN, day: '2026-10-29', hour: '16:30', hourIs: 'exact', timezone: 'America/New_York', at: '2026-10-29T20:30:00Z', state: 'out', dayIs: null } }),
+    row({ eventId: 'b', resultId: 'r2', title: 'Earnings 2026Q4 estimated', occursAt: '2026-11-17', when: { ...WHEN, state: 'due', dayIs: null } }),
+    row({ eventId: 'c', resultId: 'r3', title: 'Earnings 2027Q1 scheduled', occursAt: '2027-02-02', when: { ...WHEN, day: '2027-02-02' } }),
+  ]
+  assert.deepEqual(buildEventMarkers(rows).map((marker) => marker.id), ['r1'])
+  assert.deepEqual(companyEvents(rows).map((event) => [event.title, event.words.line]), [
+    ['Results for 2026Q3', 'Oct 29, 2026 · 16:30, New York time'],
+    ['Results for 2026Q4', 'Expected Nov 17, 2026 · we have no figure yet'],
+    ['Results for 2027Q1', 'Feb 2, 2027 · hour not known · expected day'],
+  ])
+})
+
+test('one result known by two readings is one event, on the day of the last of them', () => {
+  const [only, ...rest] = companyEvents([
+    row({ eventId: 'first', resultId: 'r', occursAt: '2026-11-10', knownAt: '2026-09-01T00:00:00Z', when: { ...WHEN, day: '2026-11-10' } }),
+    row({ eventId: 'second', resultId: 'r', occursAt: '2026-11-17', knownAt: '2026-10-01T00:00:00Z', when: WHEN }),
+  ])
+  assert.deepEqual([only.id, only.date, rest.length], ['r', '2026-11-17', 0])
+})
+
+test('the next results are marked once, whatever day each of the two answers gives them', () => {
+  const next = (day: string, resultId: string | null) => eventMarker('next-results', 'earnings', 'Results for 2026Q4', onDay(day, { state: 'to_come' }), { resultId })
+  const list = [next('2027-01-05', 'r4')], days = (one: Parameters<typeof withNext>[1]) => withNext(list, one).map(({ date }) => date)
+  // The same result, read before its day moved; the same day without a name; another result; and none.
+  assert.deepEqual([days(next('2026-12-30', 'r4')), days(next('2027-01-05', null)), days(next('2026-12-30', 'r3')), days(null)], [['2027-01-05'], ['2027-01-05'], ['2026-12-30', '2027-01-05'], ['2027-01-05']])
+})
+
 test('an event lands on its own trading day, or the next session after a closed day', () => {
-  const dates = ['2026-01-16', '2026-01-20', '2026-01-21']
-  assert.equal(markerBarIndex(dates, '2026-01-20'), 1)
-  assert.equal(markerBarIndex(dates, '2026-01-18'), 1, 'a Sunday belongs to the next session')
-  assert.equal(markerBarIndex(dates, '2026-01-10'), null)
-  assert.equal(markerBarIndex(dates, '2026-01-22'), null)
+  const daily = ['2026-01-16', '2026-01-20', '2026-01-21'].map((date) => ({ date }))
+  assert.equal(markerBarIndex(daily, '2026-01-20'), 1)
+  assert.equal(markerBarIndex(daily, '2026-01-18'), 1, 'a Sunday belongs to the next session')
+  assert.equal(markerBarIndex(daily, '2026-01-10'), null)
+  assert.equal(markerBarIndex(daily, '2026-01-22'), null)
   assert.equal(markerBarIndex([], '2026-01-20'), null)
+})
+
+test('in weeks, an event lands on the week that holds its day', () => {
+  // Monday was a holiday in the second one, and the last has begun but not ended.
+  const weeks = [
+    { date: '2026-01-12', firstDay: '2026-01-12', lastDay: '2026-01-16' },
+    { date: '2026-01-20', firstDay: '2026-01-20', lastDay: '2026-01-23' },
+    { date: '2026-01-26', firstDay: '2026-01-26', lastDay: '2026-01-28' },
+  ]
+  const at = (day: string) => markerBarIndex(weeks, day)
+  assert.deepEqual(['2026-01-12', '2026-01-14', '2026-01-16'].map(at), [0, 0, 0])
+  assert.deepEqual(['2026-01-17', '2026-01-19', '2026-01-22'].map(at), [1, 1, 1])
+  assert.deepEqual(['2026-01-28', '2026-01-29', '2026-01-11'].map(at), [2, null, null])
 })
 
 test('markers closer than the gap stack upwards; distant ones stay on the first level', () => {
@@ -62,11 +108,4 @@ test('distance to an average is a signed percentage of the average', () => {
   assert.equal(distanceFromAverage(95, 100), -5)
   assert.equal(distanceFromAverage(null, 100), null)
   assert.equal(distanceFromAverage(100, 0), null)
-})
-
-test('the next session move is plain arithmetic', async () => {
-  const { nextSessionChange } = await import('../lib/event-markers')
-  assert.ok(Math.abs((nextSessionChange([100, 102, 99], 0) ?? 0) - 2) < 1e-9)
-  assert.ok(Math.abs((nextSessionChange([100, 102, 99], 1) ?? 0) + (300 / 102)) < 1e-9)
-  assert.equal(nextSessionChange([100, 102, 99], 2), null, 'the latest session has no next day yet')
 })

@@ -60,6 +60,8 @@ function everyRequest(page: Page): Sent[] {
   page.on('request', (request) => requests.push({ url: request.url(), body: request.postData() ?? '', referer: request.headers().referer ?? '' }))
   return requests
 }
+/** The site measures nothing of a visit in the browser (`BROWSER_MEASUREMENT` in lib/analytics.ts). */
+const isUsageEvent = ({ url }: Sent) => new URL(url).pathname.startsWith('/api/analytics/')
 /** The test is in the body of the Lab's own requests, and in nothing else that left the page. */
 function expectNoTestIn(requests: readonly Sent[]) {
   for (const r of requests) {
@@ -123,7 +125,7 @@ test.describe('open to the reader', () => {
     expect(opened).toHaveLength(1)
     expect(opened[0].postDataJSON()).toEqual({ link: PREPARED_LINK })
 
-    // The usage events of a visit that reads, edits and leaves.
+    // A visit that reads, edits and leaves.
     await page.getByRole('button', { name: 'Edit Trading cost' }).click()
     await removeFirstStock(page)
     await page.keyboard.press('Enter')
@@ -131,9 +133,7 @@ test.describe('open to the reader', () => {
     await page.goto('/lab')
     await expect(heading(page, 'Your theses')).toBeVisible()
     await page.waitForTimeout(2_000)
-    const events = requests.filter((r) => new URL(r.url).pathname === '/api/analytics/event')
-    expect(events.length).toBeGreaterThan(0)
-    expect(events.map((r) => r.body).join()).toContain('/lab/new')
+    expect(requests.filter(isUsageEvent)).toEqual([])
     expectNoTestIn(requests)
     expect((await history(page)).join()).not.toMatch(OF_THE_TEST)
     expect(runs).toHaveLength(0)
@@ -165,7 +165,7 @@ test.describe('open to the reader', () => {
     expect(opened[0].postDataJSON()).toEqual({ link: PREPARED_LINK })
     expect(await held(page)).toEqual(['vesconte:lab-draft:v1'])
     await page.waitForTimeout(2_000)
-    expect(requests.filter((r) => new URL(r.url).pathname === '/api/analytics/event').map((r) => r.body).join()).toContain('/sign-in')
+    expect(requests.filter(isUsageEvent)).toEqual([])
     expectNoTestIn(requests)
     expect((await history(page)).join()).not.toMatch(OF_THE_TEST)
   })

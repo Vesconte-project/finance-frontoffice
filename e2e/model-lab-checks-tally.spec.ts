@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { pageLength } from './fixtures/page-length'
 
 /*
  * The Checks tab after FV-41 (boards C2-checks-*, P4-*): the tally of three family counts read
@@ -408,7 +409,7 @@ test('Placebo and leakage on a phone: each group behind one line that keeps its 
     await expect(button.locator('[data-line-summary]')).not.toBeEmpty()
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   }
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1700)
+  expect(await pageLength(page, 390)).toBeLessThanOrEqual(1700)
   // Opened, every row is there (nothing dropped, FV-40).
   for (const line of await lines.all()) await line.locator('> h3 > button').click()
   const rows = await page.locator('[data-audit-test]').count()

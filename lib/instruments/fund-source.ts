@@ -1,31 +1,23 @@
 import 'server-only'
 import { cache } from 'react'
-import { BackendDataError, fetchBackendJson } from '../backend'
+import { fetchBackendJson } from '../backend'
+import { currencyUnit } from '../currency'
 import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
-import { isoCurrency } from '../display-currency'
 import { ready, type Answer } from './answer'
-import { answered, ask, BAND_MS, failure, later, notFound, readPath, TIMEOUT_MS } from './ask'
-import { isPending, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
+import { answered, ask, BAND_MS, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
+import { readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
 import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
 
 /** Reads what a fund's page draws, one request for each answer however many blocks use it. */
-
-/** What an answer says is still being worked out is asked for once more after this. */
-const PENDING_MS = 3_000
 
 const fetched = (symbol: string, end: string, context: string) => ask(symbol, end, `backend.fund.${context}`)
 
 /** The first answer of each read of a request: the band takes its price from it, whatever is still being worked out. */
 const first = cache((symbol: string, end: string, context: string) => fetched(symbol, end, context))
 /** With what was still being worked out, when a second answer has it; the first one otherwise. */
-async function whole(symbol: string, end: string, context: string): Promise<unknown> {
-  const answer = await first(symbol, end, context)
-  if (!isPending(answer)) return answer
-  await later(PENDING_MS)
-  return fetched(symbol, end, context).catch(() => answer)
-}
+const whole = async (symbol: string, end: string, context: string) => withPending(await first(symbol, end, context), () => fetched(symbol, end, context))
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -74,9 +66,6 @@ export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough>> 
 export const fundOverlap = cache((symbol: string): Promise<Answer<FundOverlap | null>> =>
   answer(async () => readOverlap(await fetched(symbol, 'overlap', 'overlap'), symbol)))
 
-/** The backend does not count in the currency it was asked for. */
-const unsupported = (error: unknown) => error instanceof BackendDataError && error.status === 422
-
 /** In the reader's currency when one is named. One it cannot be counted in leaves it in the fund's own. Either way the page names the one it shows. */
 export const fundStudy = cache((symbol: string, money: string | null): Promise<Answer<FundStudy>> => answer(async () => {
   const own = async () => readStudy(await whole(symbol, 'study', 'study'), symbol, money !== null)
@@ -85,7 +74,7 @@ export const fundStudy = cache((symbol: string, money: string | null): Promise<A
     const study = readStudy(await whole(symbol, withCurrencyQuery('study', money), 'study'), symbol, true)
     return study.study ? study : own()
   } catch (error) {
-    if (unsupported(error)) return own()
+    if (unsupportedMoney(error)) return own()
     throw error
   }
 }))
@@ -98,7 +87,7 @@ export const fundRelated = cache((symbol: string, money: string | null, traded: 
     const related = await read(money)
     return related.missing ? read(traded) : related
   } catch (error) {
-    if (unsupported(error)) return read(traded)
+    if (unsupportedMoney(error)) return read(traded)
     throw error
   }
 }))
@@ -117,7 +106,7 @@ export const fundMoves = cache((symbol: string, money: string | null, traded: st
     const moves = await read(money)
     return moves.missing ? read(traded) : moves
   } catch (error) {
-    if (unsupported(error)) return read(traded)
+    if (unsupportedMoney(error)) return read(traded)
     throw error
   }
 }))
@@ -136,7 +125,7 @@ export const fundIncome = cache((symbol: string, money: string | null): Promise<
     const answer = await added(symbol, 'income', money)
     return answer === null ? null : readIncome(answer, symbol) ?? own()
   } catch (error) {
-    if (unsupported(error)) return own()
+    if (unsupportedMoney(error)) return own()
     throw error
   }
 }))
@@ -149,7 +138,7 @@ export async function fundRows(symbol: string, date: string, page: number): Prom
 /** The currency an address asks for, when the backend counts in it and the fund does not trade in it. */
 export async function moneyAsked(asked: string | undefined, traded: string | null): Promise<string | null> {
   const money = await resolveDisplayCurrency(asked)
-  return money && money !== isoCurrency(traded) ? money : null
+  return money && money !== currencyUnit(traded)?.currency ? money : null
 }
 
 export type FoundFund = {
@@ -180,7 +169,7 @@ export async function findFund(symbol: string): Promise<FoundFund | null> {
     const known = () => (hadRead(read) ? had() : hadRead(read))
     return known() ?? ask().then(() => known() !== false)
   }
-  const exposure = has('exposure', () => hadPart(code, 'spread') || hadPart(code, 'moves'), () => fundMoves(code, null, isoCurrency(fund.currency)))
+  const exposure = has('exposure', () => hadPart(code, 'spread') || hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
   const income = has('income', () => hadPart(code, 'payouts'), () => fundIncome(code, null))
   const known = await Promise.race([study, soon])
   return { fund, band: known?.state === 'ready' ? known.data.band : { value: null, change: null }, has: { exposure, income } }

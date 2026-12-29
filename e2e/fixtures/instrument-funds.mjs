@@ -1,3 +1,4 @@
+import { linkAll, linkAt, linkOf } from './links.mjs'
 /**
  * Synthetic answers on invented funds, used ONLY by the Playwright backend stub and the unit tests of the
  * fund page. This is not production data and must never be imported by application code.
@@ -155,7 +156,7 @@ const RATE = { USD: 1, EUR: 0.9 }
 const yearIn = (currency, value) => ({ currency, missing: null, change: { value, unit: 'percent', from: '2025-12-18', to: LAST, basis: 'payouts' }, line: { from: '2025-12-18', to: LAST, values: Array.from({ length: 40 }, (_, index) => round(100 + (value * index) / 39 + Math.sin(index / 3) * 1.5, 2)) } })
 
 const costing = (value, afterWaivers = false) => ({ cost: { value, afterWaivers, prospectus: '2026-04-28' } })
-const sized = (value, currency, date = '2026-09-30') => ({ netAssets: { value: round(value * RATE[currency], 2), currency, date, missing: null } })
+const sized = (value, currency, date = '2026-09-30') => ({ netAssets: { value: round(value * RATE[currency], 2), currency, date, missing: null, source: 'filings' } })
 /** What a fund costs and its size, as `/related` says them of the fund asked for. */
 const ownFigures = (id, currency) => ({
   QAFLC: { ...costing(0.0009, true), ...sized(4.1e10, currency), costs: [['2012-05-11', 0.002, false], ['2016-05-12', 0.0014, false], ['2021-05-14', 0.0009, true]].map(([since, value, waived]) => ({ since, ...costing(value, waived).cost })), alike: ['QAFXB', 'QAFXA', 'QAFXC'] },
@@ -175,19 +176,21 @@ function related(id, currency) {
   return { status: 200, body: {
     instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [], ...mine,
     ...(mine ? { compared: comparedWith(id, currency) } : {}),
-    peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
-      ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), tie: round(0.96 - index * 0.055, 3), weeks: 52,
+    peers: linkAll([...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
+      ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), link: round(0.96 - index * 0.055, 3),
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
-    })),
+    })), 52),
   } }
 }
 
 const RANGES = [['1W', 7], ['1M', 30], ['6M', 182], ['1Y', 365], ['5Y', 1826], ['10Y', 3652], ['All', 4380]]
 function study(id, currency) {
-  const days = Array.from({ length: 627 }, (_, index) => 4382 - index * 7).filter((days) => days >= 0), rate = RATE[currency]
-  const line = days.map((ago, index) => ({ date: dayBefore(LAST, ago), value: round(rate * (40 + index * 0.16 + Math.sin(index / 17) * 6), 4) }))
+  const rate = RATE[currency], weeks = Array.from({ length: 627 }, (_, index) => 4382 - index * 7).filter((days) => days >= 0)
+  const closes = (days) => days.map((ago) => { const index = (4382 - ago) / 7; return { date: dayBefore(LAST, ago), value: round(rate * (40 + index * 0.16 + Math.sin(index / 17) * 6), 4) } })
+  // One close a week, and one on the day a period starts, as a line of daily closes has.
+  const weekly = closes(weeks), line = closes([...new Set([...weeks, ...RANGES.map(([, ago]) => ago)])].sort((a, b) => b - a))
   const measure = (key, unit, value, more = {}) => {
-    const points = line.slice(52).map(({ date }, index) => ({ date, value: round(value(index), 4) })), values = points.map((point) => point.value).sort((a, b) => a - b), part = (share) => values[Math.floor((values.length - 1) * share)]
+    const points = weekly.slice(52).map(({ date }, index) => ({ date, value: round(value(index), 4) })), values = points.map((point) => point.value).sort((a, b) => a - b), part = (share) => values[Math.floor((values.length - 1) * share)]
     return { key, unit, draw: 'line', covers: null, points, place: { date: points.at(-1).date, since: points[0].date, years: 11, low: values[0], high: values.at(-1), usual: { low: part(0.1), high: part(0.9) } }, ...more }
   }
   const percent = { kind: 'percent', currency: null }, last = line.at(-1).value
@@ -216,16 +219,28 @@ function exposure(id, currency) {
   const effect = (code, turn) => ({ currency: code, years: Array.from({ length: 10 }, (_, index) => { const own = round(8 + Math.sin(index) * 14, 1), rate = round(Math.cos(index + turn) * 5, 1); return { year: 2017 + index, own, effect: rate, total: round(own + rate, 1), to: index === 9 ? LAST : null } }) })
   return { status: 200, body: {
     instrument: instrument(id), traded: 'USD', currency, missing: null,
-    others: others.map(([other, name, tie, count]) => {
+    others: others.map(([other, name, link, count]) => {
       const dates = weeksOf(count), own = dates.map((_, index) => round(Math.sin(index * 1.7) * 2, 2))
       return {
         instrument: { id: other, kind: 'fund', name },
-        windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, tie: round(tie - index * 0.05, 3), weeks })),
-        through: dates.filter((_, index) => index >= 51 && (count - 1 - index) % 4 === 0).map((date, index) => { const at = round(tie * (0.8 + 0.2 * Math.sin(index / 9)), 3); return { date, tie: at, low: round(at - 0.12, 3), high: round(Math.min(1, at + 0.09), 3) } }),
-        weeks: { dates, own, other: own.map((move, index) => round(move * tie + Math.cos(index * 2.3), 2)) },
+        windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, link: linkOf(round(link - index * 0.05, 3), weeks, others.filter(([, , , held]) => weeks <= held).length) })),
+        through: dates.filter((_, index) => index >= 51 && (count - 1 - index) % 4 === 0).map((date, index) => { return { date, link: linkAt(round(link * (0.8 + 0.2 * Math.sin(index / 9)), 3)) } }),
+        weeks: { dates, own, other: own.map((move, index) => round(move * link + Math.cos(index * 2.3), 2)) },
       }
     }),
     effects: [effect('EUR', 0), effect('GBP', 1), effect('JPY', 2)].sort((a, b) => Number(b.currency === currency) - Number(a.currency === currency)),
+  } }
+}
+
+/** The fund that currencies and bonds are read with: its ties to two funds of bonds and one of shares, and its return in any money of the invented currencies. Late in francs. */
+const POLICY = ['EUR', 'GBP', 'JPY', 'CHF'], MONEYS = [...POLICY, 'USD', 'HKD', 'ISK', 'TWD', 'SEK']
+function tracker(currency) {
+  const { body } = exposure('QAFLC', currency), [, bonds] = body.others, years = body.effects[0].years
+  const as = (id, name, turn) => ({ ...bonds, instrument: { id, kind: 'fund', name }, windows: bonds.windows.map(({ key, link }) => ({ key, link: linkOf(round(link.value * turn, 3), link.rows, 3) })) })
+  const codes = [...new Set([currency, ...POLICY])].filter((code) => code !== 'USD')
+  return { status: 200, delayMs: currency === 'CHF' ? 3000 : 0, body: {
+    ...body, instrument: { id: 'SPY', kind: 'fund', name: 'Qa Tracker of 500' }, others: [as('IWM', 'Qa Tracker of 2000', -2), as('TLT', 'Qa Tracker of Bonds', 1), as('AGG', 'Qa Tracker of All Bonds', -0.6)],
+    effects: codes.map((code) => ({ currency: code, years: years.map((year, index) => { const effect = round(Math.cos(index * 1.3 + code.charCodeAt(0) + code.charCodeAt(1)) * 7, 1); return { ...year, effect, total: round(year.own + effect, 1) } }) })),
   } }
 }
 
@@ -255,6 +270,7 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   const [, asked, end] = /^\/v1\/instruments\/([^/]+)\/(members|members\/history|overlap|related|study|exposure|income)$/.exec(path) ?? []
   if (!asked) return null
   const id = decodeURIComponent(asked).toUpperCase(), currency = search.get('currency') ?? 'USD'
+  if (id === 'SPY' && end === 'exposure') return MONEYS.includes(currency) ? tracker(currency) : { status: 422, body: { detail: 'unsupported_currency' } }
   if (id === 'QAFNL' && end === 'members') return { status: 200, body: { instrument: instrument(id), dates: [], list: null } }
   if (id === 'QAFUN') return { status: 500, body: { detail: 'broken' } }
   if (!HELD[id]) return { status: 404, body: { detail: 'not_found' } }

@@ -1,7 +1,9 @@
+import type { SizeSource } from './held-funds'
 import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, StreamPart, StreamPoint, TreemapGroup } from './charts'
 import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, SpanGrouping, SpanPeriod, SpanStop } from './charts-funds'
-import type { EventLane, LaneEvent, ScatterAxis } from './charts-time'
+import type { EventLane, LaneEvent } from './charts-time'
+import type { Links } from './links'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
@@ -56,15 +58,15 @@ export type SizedFund = DotItem & {
   code: string
   /** Its cost is what is left after the manager waives a part. */
   waived: boolean
-  /** The day its size was counted, when its size is here. */
-  sized: InstrumentDate | null
+  /** The day of its size and whose figure it is, when its size is here. */
+  sized: { date: InstrumentDate; source: SizeSource } | null
 }
 
 /** What the fund costs a year and its size, whichever is known, beside others. */
 export type FundCost = {
   /** What the chapter is called: only what it has. */
   name: string
-  /** The measures the fund itself has a figure for. */
+  /** The measures the fund itself has a figure for, and its size while it could not be read. */
   measures: readonly Omit<DotMeasure, 'from' | 'to'>[]
   own: SizedFund
   /** Every other one with a figure for one of them, by ticker. */
@@ -76,7 +78,7 @@ export type FundCost = {
 }
 
 /** Other funds: how closely they move with this one, beside its own last 12 months, and what they cost. */
-export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini']; /** Null when neither its cost nor its size is known. */ cost: FundCost | null }
+export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini']; /** Null when neither its cost nor its size is known. */ cost: FundCost | null; /** How many it was compared with: the wheel has the closest. */ held: number }
 
 /** The largest holdings on past dates, by company, sector or country. */
 export type DatedGrouping = { key: string; label: string; frames: readonly DatedFrame[] }
@@ -142,26 +144,10 @@ export type FundRiver = {
   owed: FundMap['owed']
 }
 
-export type Factor = {
-  key: string
-  name: string
-  /** The fund it is measured by. */
-  code: string
-  href: string
-  axis: ScatterAxis
-  /** How closely the two moved together, −1 to 1, and over how many weeks, by window. A window its prices do not cover is left out. */
-  link: Readonly<Record<string, { tie: number; weeks: number }>>
-  /** The moves of both in every week they have in common. */
-  weeks: { dates: readonly InstrumentDate[]; own: readonly number[]; other: readonly number[] }
-  /** The same link over the year before each date, with the range it could lie in. */
-  through: { series: InstrumentSeries; range: readonly { date: InstrumentDate; low: number; high: number }[] }
-}
-
-export type FundLinks = { ownAxis: ScatterAxis; windows: readonly { key: string; label: string }[]; factors: readonly Factor[]; /** What the weekly moves count: "with payouts, in euros". */ basis: string }
-
 /** What moves it, from prices. Each part is null when nothing of it is known. */
 export type FundMoves = {
-  link: FundLinks | null
+  /** `basis`: what the weekly moves count, "with payouts, in euros". */
+  link: (Links & { basis: string }) | null
   /** Its return by year and what the exchange rate added, by currency, the reader's first. */
   currency: { series: readonly ColumnSeries[]; /** The year still running, and the last day it counts. */ open: { year: number; to: InstrumentDate } | null; views: readonly { key: string; label: string; totalLabel: string; columns: readonly ColumnItem[] }[] } | null
 }

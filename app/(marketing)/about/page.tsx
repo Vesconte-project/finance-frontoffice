@@ -4,7 +4,7 @@ import AboutPage from '@/components/marketing/AboutPage'
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'Learn about Vesconte and the product principles behind the weekly signal.',
+  description: 'What Vesconte is for and the principles behind it.',
 }
 
 export default function About() {

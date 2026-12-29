@@ -584,6 +584,7 @@
 .cell {
   position: relative;
   min-width: 0;
+  container: own-cell / inline-size;
 }
 
 .branch {
@@ -627,6 +628,26 @@
   background: var(--bg);
 }
 
+/* Words in the place of a number: over the dot, and under it in a column too narrow for two lines. */
+.wording {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% - 32px);
+  left: 0;
+  padding-right: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 12px / 14px var(--font-body), sans-serif;
+}
+
+.wording[data-tight] {
+  position: relative;
+  bottom: auto;
+  display: block;
+  width: fit-content;
+  margin: 46px 0 7px;
+}
+
 .missing {
   position: absolute;
   z-index: 3;
@@ -660,7 +681,7 @@
   animation: draw 620ms var(--motion-ease-soft) calc(var(--turn, 0) * 34ms) both;
 }
 
-[data-grows] :is(.branch circle, .value) {
+[data-grows] :is(.branch circle, .value, .wording) {
   animation: show 240ms ease calc(var(--turn, 0) * 34ms + 300ms) both;
 }
 
@@ -712,7 +733,7 @@
   white-space: normal;
 }
 
-.item[data-open] :is(.value[data-crosses], .reason > span) {
+.item[data-open] :is(.value[data-crosses], .wording, .reason > span) {
   background: var(--surface);
 }
 
@@ -1035,7 +1056,23 @@
   }
 
   [data-flat] .row {
-    grid-template-rows: auto 46px;
+    grid-template-rows: auto minmax(46px, auto);
+  }
+
+  /* Two lines at any width, however wide the screen draws a letter: a third would stand on the name (6.9 as in OpenCompany.module.css). */
+  .wording {
+    bottom: calc(100% - 26px);
+    font-size: min(11.5px, calc((100cqi - 4px) / 6.9));
+    line-height: 13px;
+  }
+
+  [data-flat] .wording {
+    position: static;
+    display: block;
+    margin-bottom: 15px;
+    padding: 0;
+    font-size: 11px;
+    line-height: 12px;
   }
 
   /* A line ends so far down the cells, which stand at the foot of the row. */

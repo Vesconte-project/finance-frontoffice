@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { RECENT_TICKERS_SAVED_KEY, RECENT_TICKERS_STORAGE_KEY, readRecentTickers, writeRecentTickers } from '../lib/recent-tickers'
 import {
   filterTickerIndexItems,
   isAllCapitals,
@@ -349,4 +350,25 @@ test('the index keeps only logos served from our own origin', () => {
   assert.equal(readOwnLogoPath(42), null)
   assert.equal(bySymbol.QAF.displayName, 'Qa F Holdings')
   assert.equal(tickerIndexItemToSearchResult(bySymbol.QAA).logo, '/logos/qa-a.svg')
+})
+
+test('the recent searches are forgotten after 90 days, and at once when they have no date', () => {
+  const kept = new Map<string, string>()
+  const localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value) }, removeItem: (key: string) => { kept.delete(key) } }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage } })
+  try {
+    writeRecentTickers(['AMD', 'country:japan'])
+    assert.deepEqual(readRecentTickers(), ['AMD', 'country:japan'])
+    kept.set(RECENT_TICKERS_SAVED_KEY, String(Date.now() - 91 * 86_400_000))
+    assert.deepEqual(readRecentTickers(), [])
+    assert.equal(kept.size, 0)
+    // A list from a version of the site that wrote no date.
+    kept.set(RECENT_TICKERS_STORAGE_KEY, '["AMD"]')
+    assert.deepEqual(readRecentTickers(), [])
+    assert.equal(kept.size, 0)
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'window', before)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
 })

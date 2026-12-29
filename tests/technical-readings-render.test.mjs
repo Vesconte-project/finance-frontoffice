@@ -315,7 +315,7 @@ async function companyPage(first) {
       await new Promise((done) => setImmediate(done))
     }
     const html = renderToStaticMarkup(tree)
-    return { chapter: part(html, '<section id="signals"', '</section>'), line: part(html, '<dl class="TechnicalReadings.line"', '</dl>') }
+    return { chapter: part(html, '<section id="signals"', '</section>'), line: part(html, '<dl class="TechnicalReadings.line"', '</dl>'), related: part(html, '<section id="relationships"', '</section>') }
   }
   const chapterOf = (node) => (Array.isArray(node) ? node.map(chapterOf).find(Boolean) : node?.type === TechnicalsChapter ? node : node?.props ? chapterOf(node.props.children) : undefined)
   return {
@@ -328,6 +328,18 @@ const everyWeek = (rows) => rows.filter((_, index) => index % 7 === 0)
 const history = (rows, resolution = 'weekly') => Promise.resolve({ rows, status: 'loaded', resolution })
 const older = rising.slice(-2_500), yearOf = (rows) => rows.slice(-365)
 const reasonsIn = (html) => [...new Set([...html.matchAll(/data-reason="([^"]+)"/g)].map(([, reason]) => reason))]
+
+test('the last move of a related company says its day, never "Today"', async () => {
+  const asset = (symbol, move) => ({ symbol, name: symbol, strength: 0.5, move })
+  // As React keeps a promise that it has already read.
+  const relatedAssets = Object.assign(Promise.resolve(), { status: 'fulfilled', value: [asset('QA1', { percent: 1.25, day: '2026-12-23' }), asset('QA2', { percent: -0.4, day: '2026-12-24' }), asset('QA3', null)] })
+  const { related } = await (await companyPage({ relatedAssets, fullOhlc: history(older, 'daily'), dailyOhlcData: yearOf(older), dailyResolution: 'daily' })).draw()
+  const rows = related.split('<li').slice(1).map((row) => row.replace(/<[^>]*>/g, ' '))
+  assert.match(rows[0], /Dec 23\s+\+1\.25%/)
+  assert.match(rows[1], /Dec 24\s+[−-]0\.4/)
+  assert.doesNotMatch(rows[2], /%|Dec/)
+  assert.doesNotMatch(related, /Today/)
+})
 
 test('the company page says when the prices did not load, on every timeframe that reads them', async () => {
   const nothing = await companyPage({ fullOhlc: Promise.reject(new Error('down')), dailyOhlcData: [], dailyResolution: null, historicalChartState: 'error' })

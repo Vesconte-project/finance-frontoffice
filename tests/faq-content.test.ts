@@ -283,23 +283,18 @@ test('the page renders one h1 and no skipped heading level', () => {
   assert.match(accordion, /<h3 className="m-0">/, 'each question trigger is wrapped in an h3')
 })
 
-/** The three answers that name AI, as they read until the assistant's chat is released to everyone. */
+/** The one answer that names AI, as it reads until the assistant's chat is released to everyone. */
 const UNTIL_RELEASED = {
-  'company-page': ['What can I find on a company page?', 'Depending on coverage, a company page includes price and market stats, signals, performance, financials, fundamentals, valuation, indicators, ownership, holdings and dividends, relationships, events, profile, methodology, and AI research.'],
-  'ai-analysis': ['What is the AI analysis?', "AI Analyst uses a ticker's signal context and available news to produce a research response. Treat it as generated context to check against the underlying data."],
-  'financial-advice': ['Is this financial advice?', 'No. Rankings, signals and AI analysis are general research, the same for every reader. They do not take your circumstances, objectives or holdings into account, and they are not personal advice or instructions to buy or sell.'],
+  'ai-analysis': ['What is the AI analysis?', 'Not available yet. When it opens, it will answer questions about a company and name the sources it used.'],
 } as const
 
-test('until the chat is released the public words stay as they were', () => {
+test('until the chat is released the public words promise no AI that is open', () => {
   const items = faqGroups(false).flatMap((group) => group.items)
   assert.deepEqual(faqGroups(false), FAQ_GROUPS)
-  assert.deepEqual(Object.fromEntries(items.filter(({ answer }) => /\bAI\b/.test(answer)).map((item) => [item.slug, [item.question, item.answer]])), UNTIL_RELEASED)
-  for (const [file, words] of [
-    ['app/layout.tsx', 'Explore market signals, company data, scorecards, relationships, watchlists, and AI research in Vesconte.'],
-    ['app/(marketing)/product/page.tsx', 'Explore Vesconte signals, ticker research, scorecards, comparisons, watchlists, and AI analysis.'],
-    ['components/marketing/ProductPage.tsx', 'Vesconte connects ticker search, market signals, company data, comparisons, saved names, and AI research in one practical flow.'],
-    ['components/marketing/site-config.ts', 'Market signals, company research, watchlists, and AI context in one workspace.'],
-  ]) assert.ok(readRepoFile(file).includes(words), file)
+  assert.deepEqual(Object.fromEntries(items.filter(({ question, answer }) => /\bAI\b/.test(`${question} ${answer}`)).map((item) => [item.slug, [item.question, item.answer]])), UNTIL_RELEASED)
+  for (const file of ['app/layout.tsx', 'app/(marketing)/product/page.tsx', 'components/marketing/ProductPage.tsx', 'components/marketing/site-config.ts']) {
+    assert.doesNotMatch(readRepoFile(file), /\bAI\b/, file)
+  }
   assert.equal(stateCopy('research.saved.empty').description, 'Ask a question on any company’s AI Research tab.')
 })
 
@@ -308,7 +303,7 @@ test('the AI question is answered as the chat is released, on the page and in th
   const { question, answer } = released.find(({ slug }) => slug === 'ai-analysis')!
   assert.equal(question, 'Can I ask AI about a company?')
   assert.match(answer, /^Yes\. Sign in, .* your own AI/)
-  // The AI Research tab leaves with it, and so does its name; the other answers do not depend on it.
+  // The other answers do not depend on it.
   assert.match(faqAnswerText(released.find(({ slug }) => slug === 'ai-analysis')!), /open Ask, in the corner of a company page/)
   for (const item of released) if (item.slug !== 'ai-analysis') assert.doesNotMatch(faqAnswerText(item), /\bAI\b/, item.slug)
   assert.deepEqual(released.map(({ slug }) => slug), FAQ_ITEMS.map(({ slug }) => slug))

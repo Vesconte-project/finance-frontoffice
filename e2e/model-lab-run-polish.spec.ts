@@ -51,13 +51,18 @@ test('guards that block a keep are one inline warning above the tally, and only 
     }
   }
   // The picture fills the warning's height, and the words stand clear of it.
-  await page.setViewportSize({ width: 390, height: 844 })
-  const { gap, short } = await page.locator('[data-report-checks] [data-prompt-panel][data-compact]').evaluate((panel) => {
+  const compact = page.locator('[data-report-checks] [data-prompt-panel][data-compact]')
+  await page.setViewportSize({ width: 640, height: 844 })
+  const { gap, short } = await compact.evaluate((panel) => {
     const picture = panel.firstElementChild!.getBoundingClientRect()
     return { gap: panel.lastElementChild!.getBoundingClientRect().left - picture.right, short: panel.clientHeight - picture.height }
   })
   expect(gap).toBeGreaterThanOrEqual(12)
   expect(Math.abs(short)).toBeLessThanOrEqual(1)
+  // On a phone the picture goes, and the words keep their distance from the edge.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(compact.locator(':scope > :first-child')).toBeHidden()
+  expect(await compact.evaluate((panel) => panel.lastElementChild!.getBoundingClientRect().left - panel.getBoundingClientRect().left - panel.clientLeft)).toBe(12)
   // At least one state had a blocking guard, so the warning and its link were really checked.
   expect(blockedSomewhere).toBeGreaterThan(0)
 })

@@ -2,13 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError } from '../lib/model-lab/contract'
-import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { CALENDAR_DAYS_PER_YEAR, aboutTime, calendarDaysText, servedSettingText } from '../lib/model-lab/calendar-days'
+import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, aboutTests, gapText, holdOutNotKept, learnsText, testsText } from '../lib/model-lab/composer-board'
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { inputWords } from '../lib/model-lab/input-words'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
-import { CREDIT_UNIT } from '../lib/model-lab/fixtures/quote'
+import { CREDIT_UNIT, quoteDraft } from '../lib/model-lab/fixtures/quote'
+import { defaultValues, formatParam, paramById } from '../lib/model-lab/params'
+import type { SearchDraft } from '../lib/model-lab/search'
 import { modelCardPrice, modelCardView } from '../lib/model-lab/model-card'
 import type { Quote } from '../lib/model-lab/contract'
 
@@ -64,12 +68,18 @@ test('catalogue on: one row per served source, one tick per served feature, in s
   assert.ok(used.every((id) => inRun.has(id)))
 })
 
-test('catalogue on: selected rows carry the served description', () => {
+test('catalogue on: selected rows say what each input measures in plain words, or the served description without them', () => {
   const c = withCatalogue()
   const rows = selectedFeatures(c.features.baseColumns, c.features.families, ['Momentum'], c.features.catalogue)
   const described = new Map(BE40_CATALOGUE.map((e) => [String(e.id), e.description] as const))
-  for (const r of rows) assert.equal(r.measures, described.has(r.id) ? described.get(r.id) : null)
-  assert.ok(rows.some((r) => r.measures !== null))
+  assert.ok(rows.length > 0)
+  for (const r of rows) assert.equal(r.measures, inputWords(r.id), r.id)
+  const slope = rows.find((r) => r.id === 'slope_sma_200_20_pct')
+  assert.equal(slope?.measures, 'Slope of the 200-day average, as a share of its level')
+  // An input with no words here: the served description. One the catalogue has no description of: none, as before.
+  const macro = [{ ...c.features.families[0], id: 'Other', columns: ['vix', 'ret_5d'] }]
+  const catalogue = c.features.catalogue!.map((e) => (e.id === 'ret_5d' ? { ...e, description: null } : e))
+  assert.deepEqual(selectedFeatures([], macro, ['Other'], catalogue).map((r) => r.measures), [described.get('vix'), null])
 })
 
 test('job facts: the served measure, classes and benchmark role, a reasoned mark when null, Being built from an older backend', () => {
@@ -133,21 +143,108 @@ test('report chips: the served result blocks the board names, with one Checks ch
   assert.ok(rest >= 0)
 })
 
-test('walk schedule: rolling windows from the served settings, newest kept, hold-out sealed', () => {
+test('walk schedule: calendar days, the gap inside the learning window, newest kept, the hold-out apart', () => {
+  const count = (historyYears: number, train: number, holdoutMonths: number | null, embargo = 5) => walkSchedule({ historyYears, train, test: 63, embargo, holdoutMonths })?.count
+  // The tests the platform makes with these settings (ENG-1723).
+  assert.equal(count(3, 504, null), 9)
+  assert.equal(count(4, 504, 12), 9)
+  assert.equal(count(3, 252, 12), 7)
+  // The gap is taken from the end of the learning window, so it moves no test.
+  assert.equal(count(3, 504, null, 0), 9)
+  assert.equal(count(3, 504, null, 60), 9)
   const plan = walkSchedule({ historyYears: 5, train: 504, test: 63, embargo: 5, holdoutMonths: 12 })
   assert.ok(plan)
-  assert.equal(plan.sealed, TRADING_DAYS_PER_YEAR)
-  assert.equal(plan.days, 4 * TRADING_DAYS_PER_YEAR)
-  assert.equal(plan.count, Math.floor((plan.days - 504 - 5 - 63) / 63) + 1)
-  const last = plan.steps[plan.steps.length - 1]
-  assert.ok(last.testTo <= plan.days)
-  for (const s of plan.steps) assert.equal(s.testTo - s.learnTo, 5 + 63)
+  assert.equal(CALENDAR_DAYS_PER_YEAR, 365)
+  assert.equal(plan.sealed, 365)
+  assert.equal(plan.days, 4 * 365)
+  assert.equal(plan.count, Math.floor((plan.days - 504) / 63))
+  assert.ok(plan.steps[plan.steps.length - 1].testTo <= plan.days)
+  // One test after the other: each starts where its learning ends, and where the test before it ended.
+  plan.steps.forEach((s, i) => {
+    assert.equal(s.testTo - s.learnTo, 63)
+    assert.equal(s.learnTo - s.learnFrom, 504)
+    if (i) assert.equal(s.learnTo, plan.steps[i - 1].testTo)
+  })
   // Too short a history makes no step at all; nonsense makes no plan.
-  assert.equal(walkSchedule({ historyYears: 1, train: 1260, test: 63, embargo: 5, holdoutMonths: null })?.count, 0)
+  assert.equal(count(1, 1260, null), 0)
   assert.equal(walkSchedule({ historyYears: 3, train: 0, test: 63, embargo: 5, holdoutMonths: null }), null)
   // At most `cap` steps drawn, the newest.
   const many = walkSchedule({ historyYears: 10, train: 252, test: 21, embargo: 0, holdoutMonths: null, cap: 24 })
   assert.ok(many && many.count > 24 && many.steps.length === 24)
+})
+
+test('how it is tested in words: calendar days for learning and tests, trading days for the gap only', () => {
+  const plan = walkSchedule({ historyYears: 3, train: 504, test: 63, embargo: 5, holdoutMonths: null })!
+  assert.equal(aboutTests(plan.count), 'About 9 tests, one after the other.')
+  assert.equal(aboutTests(1), 'About 1 test.')
+  assert.equal(learnsText(plan), 'Learns from 504 calendar days, about 17 months')
+  assert.equal(learnsText({ ...plan, expanding: true }), 'Learns from the first day')
+  assert.equal(testsText(plan), 'Tests on 63 calendar days, about 9 weeks')
+  assert.equal(gapText(plan.embargo), 'Gap of 5 trading days before each test')
+  assert.equal(gapText(1), 'Gap of 1 trading day before each test')
+  assert.equal(gapText(0), 'No gap before each test')
+  assert.deepEqual([BOARD_WORDS.train, BOARD_WORDS.test, BOARD_WORDS.embargo], [
+    { label: 'Learns from', hint: 'Calendar days each step learns on.' },
+    { label: 'Tests on', hint: 'Calendar days each step is tested on.' },
+    // The exact name stays beside the plain word, for a reader who looks for it.
+    { label: 'Gap (embargo)', hint: 'Last trading days before each test, not used to learn.' },
+  ])
+  // The fallback words of the same three settings: the same units.
+  for (const id of ['train', 'test']) assert.match(paramById(id)!.hint, /^Calendar days /)
+  assert.equal(paramById('embargo')!.hint, BOARD_WORDS.embargo.hint)
+})
+
+test('about how long a number of calendar days is: weeks, then months, then half years, and nothing under six weeks', () => {
+  const words: readonly (readonly [number, string | null])[] = [
+    [1, null], [21, null], [41, null],
+    [42, 'about 6 weeks'], [63, 'about 9 weeks'], [89, 'about 13 weeks'],
+    // 252 days are not a year: that is a year of trading days.
+    [90, 'about 3 months'], [126, 'about 4 months'], [252, 'about 8 months'], [365, 'about 12 months'], [504, 'about 17 months'], [729, 'about 24 months'],
+    [730, 'about 2 years'], [756, 'about 2 years'], [900, 'about 2.5 years'], [1260, 'about 3.5 years'], [2520, 'about 7 years'],
+  ]
+  for (const [days, about] of words) assert.equal(aboutTime(days), about, String(days))
+  // Never far from the days themselves: within a tenth in weeks, a sixth in months and an eighth in years.
+  const unit = { weeks: [7, 0.1], months: [365 / 12, 1 / 6], years: [365, 1 / 8] } as const
+  for (let days = 42; days <= 2520; days += 1) {
+    const [, n, of] = /^about ([\d.]+) (weeks|months|years)$/.exec(aboutTime(days)!)!
+    const [length, off] = unit[of as keyof typeof unit]
+    assert.ok(Math.abs(Number(n) * length - days) / days <= off, `${days}: ${aboutTime(days)}`)
+  }
+  // Nothing typed yet, or not a number.
+  for (const none of [0, -5, NaN]) assert.equal(aboutTime(none), null)
+  assert.equal(calendarDaysText(252), '252 calendar days, about 8 months')
+  assert.equal(calendarDaysText(21), '21 calendar days')
+  assert.equal(calendarDaysText(1), '1 calendar day')
+})
+
+test('the learning window and the test length are calendar days wherever they are read; the horizon and the gap are not', () => {
+  assert.equal(formatParam('train', 252), '252 calendar days, about 8 months')
+  assert.equal(formatParam('test', 21), '21 calendar days')
+  for (const id of ['horizon', 'embargo']) assert.equal(formatParam(id, 60), '60 days')
+  // The platform's label of the same value, and one it may word another way.
+  assert.equal(servedSettingText('train', '252 days'), formatParam('train', 252))
+  assert.equal(servedSettingText('test', '1 day'), '1 calendar day')
+  assert.equal(servedSettingText('train', 'All history'), 'All history')
+  for (const id of ['horizon', 'embargo', 'smooth']) assert.equal(servedSettingText(id, '60 days'), '60 days')
+})
+
+test('a hold-out asked for is not kept when the quote prices lines and none is its own', () => {
+  const line = (key?: string) => ({ ...(key ? { key } : {}), label: 'A line', amount: 1, note: null })
+  assert.equal(holdOutNotKept({ lines: [line('training'), line('checks')] }), true)
+  assert.equal(holdOutNotKept({ lines: [line('training'), line('holdout')] }), false)
+  // An older backend names no line, and before a quote nothing is known.
+  assert.equal(holdOutNotKept({ lines: [line(), line()] }), false)
+  assert.equal(holdOutNotKept({ lines: [] }), false)
+  assert.equal(holdOutNotKept(null), false)
+  // The synthetic quote keeps the platform's rule: 3 years of prices cannot learn 504 days, test 63 and keep 12 months apart; 4 can.
+  const draft: SearchDraft = {
+    sentence: DEFAULT_SENTENCE, assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V'], rigor: 'standard', values: { ...defaultValues(), train: [504], test: [63] }, families: ['Momentum'],
+    diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, holdout: { months: 12 }, reuseTestId: null, thesisId: null, registerCandidate: false,
+  }
+  const quoted = (history: number) => quoteDraft({ ...draft, values: { ...draft.values, history: [history] } }, 1000, 'ok', 'Jan 1')
+  assert.equal(holdOutNotKept(quoted(3)), true)
+  assert.ok(quoted(3).findings.some((f) => /keeps no hold-out/.test(f.detail)))
+  assert.equal(holdOutNotKept(quoted(4)), false)
 })
 
 test('walk schedule: "All history" keeps the same steps, each learning from the first day (ENG-890 U3)', () => {
@@ -210,7 +307,7 @@ test('the rail says each step in the boards\' words', () => {
   })
   assert.equal(rail.target, '10, 20 days')
   assert.equal(rail.features, '14 features')
-  assert.equal(rail.model, 'Boosting · sealed year')
+  assert.equal(rail.model, 'Boosting · 12 mo kept apart')
   assert.equal(rail.rules, 'In 55, 60% · out 50%')
   assert.equal(rail.review, 'Standard · 2.92')
   assert.match(rail.stocks ?? '', /· 2 stocks$/)
@@ -246,7 +343,7 @@ test('ENG-890: the benchmark block takes its words and place from the served ben
   for (const id of ['rise', 'barrier']) {
     const block = benchmarkBlock(jobs[id])
     assert.equal(block?.place, 'after')
-    assert.deepEqual([block?.words.label, block?.words.hint], ['Compared with', 'For the report. A hit stays the same.'])
+    assert.deepEqual([block?.words.label, block?.words.hint], ['Official comparison', 'The checks use this one.'])
     assert.equal(block?.words.options?.cash, 'Nothing')
   }
   assert.equal(benchmarkBlock(jobs.signal), null)

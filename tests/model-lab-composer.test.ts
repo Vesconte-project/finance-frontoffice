@@ -63,7 +63,7 @@ test('every refused Run code has a dialog entry from the catalog, and an unknown
   assert.equal(refusalStateId({ code: 'failed-verification' }, null), 'lab.composer.refused.upstream')
   assert.equal(refusalStateId({ code: 'quota' }, null), 'lab.composer.refused.quota')
   assert.equal(refusalStateId({ code: 'quota' }, 'Dec 3'), 'lab.composer.refused.quota.dated')
-  assert.equal(stateCopy('lab.composer.refused.quota.dated', { wait: 'on Dec 3' }).description, 'Nothing was charged; your allowance renews on Dec 3.')
+  assert.equal(stateCopy('lab.composer.refused.quota.dated', { wait: 'on Dec 3' }).description, 'Nothing was charged; a smaller run may fit, and your allowance renews on Dec 3.')
 })
 
 test('a closed refusal reason slots in only when the catalog has its entry; otherwise the code decides', () => {

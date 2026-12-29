@@ -11,7 +11,7 @@ import styles from './TechnicalReadings.module.css'
 export const UNIT: Record<TechnicalTimeframe, string> = { '1D': 'day', '1W': 'week', '1M': 'month' }
 const PLAIN: InstrumentUnit = { kind: 'index' }
 
-type Prices = { currency: string; /** The last day in them, or the first day of their last week. */ through: string | null; weekly: boolean }
+type Prices = { currency: string | null; /** The last day in them, or the first day of their last week. */ through: string | null; weekly: boolean }
 /** The row whose history is drawn, by its key: `average50`, `rsi14`. */
 type Choice = { chosen: string | null; onChoose: (key: string) => void }
 
@@ -22,9 +22,9 @@ export function pricesThrough({ through, weekly }: Pick<Prices, 'through' | 'wee
 }
 
 /** Under 1 of the currency, where cents would write a MACD as nothing: four decimals, and more where a price has fewer than three digits in them. */
-export function priceUnit({ close, averages }: TechnicalReadings, currency: string): InstrumentUnit {
+export function priceUnit({ close, averages }: TechnicalReadings, currency: string | null): InstrumentUnit {
   const low = normalizeMoneyValue(Math.min(...[close, ...averages.map((row) => row.simple)].filter((value) => value !== null)), currency).value
-  return { kind: 'money', currency, decimals: low < 1 ? Math.min(8, Math.max(4, Math.ceil(-Math.log10(low)) + 2)) : undefined }
+  return { kind: 'money', currency: currency ?? '', decimals: low < 1 ? Math.min(8, Math.max(4, Math.ceil(-Math.log10(low)) + 2)) : undefined }
 }
 
 const TOO_SHORT = 'Not enough price history'

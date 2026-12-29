@@ -138,7 +138,7 @@ export function Episodes({ rows, count }: { rows: readonly DetailEpisode[]; coun
       </div>
       <ul className="divide-y divide-[var(--line-soft,var(--line))]">
         {rows.map((r) => (
-          <li key={r.peakDate} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-2 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_minmax(0,1.4fr)]">
+          <li key={r.peakDate} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_minmax(0,1.4fr)]">
             <span className="font-mono text-caption text-content-primary">{formatFullDay(r.peakDate)}</span>
             <span className="flex items-center gap-2 sm:order-none">
               <span aria-hidden="true" className="relative block h-2 flex-1 rounded-[1px] bg-[var(--surface-soft)]">

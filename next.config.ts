@@ -5,6 +5,9 @@ import { LAB_REDIRECTS } from "./lib/model-lab/ia";
 
 const distDir = process.env.NEXT_DIST_DIR?.trim();
 
+// The addresses people try first for a legal page.
+const LEGAL_REDIRECTS = ["terms", "privacy", "cookies"].map((slug) => ({ source: `/${slug}`, destination: `/legal/${slug}`, permanent: false }));
+
 const nextConfig: NextConfig = {
   // Keep the development overlay from covering the atlas's bottom-left disclosure.
   devIndicators: false,
@@ -26,7 +29,7 @@ const nextConfig: NextConfig = {
   // reader gets a real 307 before the ticker layout starts streaming.
   // The Model Lab's old addresses (lib/model-lab/ia.ts) open their new place too.
   async redirects() {
-    return [...LAB_REDIRECTS, ...signalsRedirects()];
+    return [...LAB_REDIRECTS, ...LEGAL_REDIRECTS, ...signalsRedirects()];
   },
   // The page that ends the chat's login sends its own policy (components/assistant/frame/document.ts), so it
   // is left out here. The match ignores letter case; proxy.ts has the names with a capital letter.

@@ -120,20 +120,33 @@ test('the card: a year of closes, its change, and where the company stands in ea
   // The route has no entitlement check: the score is paid with the list and never leaves here.
   assert.doesNotMatch(JSON.stringify(card), /score|71/i)
   assert.equal(companyIsWhole(card), true)
-  // A company known to pay nothing says so, whatever a yield field holds.
-  assert.deepEqual(card.dividend, { none: true })
+  // The figure decides, whatever the reading says.
+  assert.equal(card.dividend, '1.20%')
 })
 
 test('the card says since when for a short history, and leaves out what it could not read', () => {
   assert.match(rankingCompany('QAA', sources({ history: history(90, 100, 90) })).change!.span, /^since /)
   assert.deepEqual(rankingCompany('QAA', sources({ history: [] })).line, [], 'no history is empty')
   const bare = rankingCompany('QAA', sources({ history: null, readings: null }))
-  assert.deepEqual([bare.line, bare.change, bare.standings, bare.dividend], [null, null, null, { yield: '1.20%' }])
+  assert.deepEqual([bare.line, bare.change, bare.standings, bare.dividend], [null, null, null, '1.20%'])
   // An answer with a failed piece is not one to keep.
   assert.equal(companyIsWhole(bare), false)
   assert.match(readRepoFile('app/api/stocks/[ticker]/card/route.ts'), /companyIsWhole\(company\) \? 'private, max-age=300' : 'no-store'/)
   assert.equal(rankingCompany('QAA', sources({ history: history(10, 0, 5) })).change, null, 'no change from a zero close')
   assert.deepEqual(thinned([1, 2, 3, 4, 5], 3), [1, 3, 5])
+})
+
+test('the card says a dividend of exactly zero in words, and only that one', () => {
+  const { summary, readings } = sources()
+  const dividend = (dividendYield: number | null, over: Partial<CompanyCardSources> = {}) =>
+    rankingCompany('QAA', sources({ summary: { ...summary, profile: { ...summary.profile!, dividendYield } }, ...over })).dividend
+  assert.equal(dividend(0), 'No dividend in the last year')
+  assert.equal(dividend(0.004), '<0.01%')
+  // The reading speaks only for a company whose yield is not known.
+  assert.equal(dividend(null), 'No dividend in the last year')
+  const others = { ...(readings as object), readings: (readings as { readings: { reading: string }[] }).readings.map((item) => (item.reading === 'income' ? { ...item, absenceReason: 'missing_inputs' } : item)) }
+  assert.equal(dividend(null, { readings: others }), null)
+  assert.equal(dividend(null, { readings: null }), null)
 })
 
 test('the card of a paused company has no price of today, and is a whole answer', () => {

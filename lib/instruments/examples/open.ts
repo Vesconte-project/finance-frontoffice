@@ -1,6 +1,9 @@
 import { tabHref } from '../../research-tabs'
-import type { BeingBuiltKind as Kind } from '../being-built'
+import type { BeingBuiltKind } from '../being-built'
 import { INSTRUMENT_KINDS } from '../kinds'
+
+/** The kinds with an example page. The page of an indicator is real. */
+export type Kind = Exclude<BeingBuiltKind, 'macro'>
 
 /**
  * The pages a link on an example page may open, by kind: the other example pages, and only them.

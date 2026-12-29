@@ -142,7 +142,7 @@
 .factList {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0;
+  gap: 0 1.5rem;
   margin: 0;
   border-top: 1px solid var(--line-soft);
 }
@@ -169,7 +169,17 @@
   font-size: 0.875rem;
   color: var(--text);
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* Why a figure is not there now, under its mark. */
+.factList dd small {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-body);
 }
 
 /* An amount stays with its sign; the name beside it wraps. */

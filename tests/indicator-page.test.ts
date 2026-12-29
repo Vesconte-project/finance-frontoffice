@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { instantIn, timeZonePlace } from '../lib/format-date'
-import { findIndicator, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
-import { readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
+import { timeZonePlace } from '../lib/format-date'
+import { findIndicator, indicatorCountries, indicatorLinks, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
+import { readCountryLinks } from '../lib/instruments/country-reader'
+import { readIndicatorCountries, readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
 import { pastDays } from '../lib/instruments/indicator'
 import { AnswerError } from '../lib/instruments/contract'
-import { forgetListedFunds, indicatorsOf } from '../lib/instruments/listed-funds'
+import { forgetListedFunds, othersOf } from '../lib/instruments/listed-funds'
 import { runsOf, timed } from '../lib/instruments/series'
+import { whenWords } from '../lib/when'
 // The answers of the stub backend.
 const { instrumentIndicatorFixture, instrumentIndicatorRows } = require('../../e2e/fixtures/instrument-indicators.mjs') as { instrumentIndicatorFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentIndicatorRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -78,6 +80,113 @@ test('the rate has a name of its own, and a reading of another month says which'
   assert.equal(readIndicatorStudy(answer, 'macro:qa-gap')!.view.measures[0].of, '2026-10')
 })
 
+test('a rate that is a level says what it is a share of, and in whose definition', () => {
+  const { label, line, change, value, view, sources } = study('qa-jobs')
+  assert.deepEqual([label, line], ['Unemployment rate', 'Share of the labour force, aged 15 to 70, seasonally adjusted'])
+  // The place is in the page's name, but not how many countries it is.
+  assert.equal(study('qa-waits').line, 'Share of the labour force, aged 15 to 70, seasonally adjusted: Qa Waits, its 21 countries')
+  assert.deepEqual([value!.date, value!.unit, change!.unit, change!.tone, change!.period], ['2026-11', { kind: 'percent' }, 'points', 'neutral', 'since Oct 2026'])
+  assert.deepEqual([view.measures, view.gaps!.map(({ from, reason }) => [from, reason])], [[], [['2025-10', 'Not published']]])
+  assert.deepEqual(sources, [{ words: 'Source: Qa Statistics Office, table QA-3 (free to use with its name).', figures: ['Rate'], ours: [] }])
+  assert.equal(releases('qa-jobs').rows.length, 13)
+  // One without words here has those of its title.
+  const other = sent('qa-jobs', 'study'), read = () => { const { label, line } = readIndicatorStudy(other, 'macro:qa-jobs')!; return [label, line] }
+  other.rate.name = 'Vacancy rate, seasonally adjusted: Qa Land'
+  assert.deepEqual(read(), ['Vacancy rate', 'Vacancy rate, seasonally adjusted'])
+  other.rate = null
+  assert.throws(read, AnswerError)
+})
+
+test('an indicator leads to the country its figures are of, and one of many countries to none', () => withBackend(whole, async (asked) => {
+  const tied = await indicatorLinks('macro:qa-jobs'), none = await indicatorLinks('macro:qa-waits')
+  assert.deepEqual(tied, { state: 'ready', data: { links: [{ key: 'country:qa-north', kind: 'Country', name: 'Qa North', href: '/countries/qa-north', reason: 'The country of these figures' }] } })
+  assert.deepEqual(none, { state: 'ready', data: { links: [] } })
+  assert.deepEqual(asked, ['/v1/instruments/macro:qa-jobs/links', '/v1/instruments/macro:qa-waits/links'])
+  assert.equal((await indicatorLinks('macro:qa-down')).state, 'failed')
+  // A backend that has no such read, or no such instrument, knows of no tie: that is no failure.
+  assert.deepEqual(await indicatorLinks('macro:qa-nobody'), { state: 'ready', data: { links: [] } })
+  assert.throws(() => readCountryLinks(instrumentIndicatorFixture('/v1/instruments/macro:qa-jobs/links')!.body, 'macro:qa-waits'), AnswerError)
+}))
+
+const UNION = 'macro:qa-union', countriesOf = (query = ''): Json => structuredClone(instrumentIndicatorFixture('/v1/instruments/values', new URLSearchParams(`instrument=${UNION}&every=month${query}`))!.body)
+test('countries are compared in the month they all have, and each says its own newest', () => {
+  const came = readIndicatorCountries(countriesOf(), UNION)!
+  assert.deepEqual([came.title, came.label, came.month], ['Unemployment rate by country', 'Unemployment rate', '2026-09'])
+  assert.deepEqual(came.rows.map(({ key, name, href, whole }) => [key, name, href, whole]), [
+    ['whole', 'Qa union', null, true], ['QN', 'Qa North', '/countries/qa-north', false], ['QS', 'Qa South', '/countries/qa-south', false], ['EE', 'Estonia', null, false], ['HR', 'Croatia', null, false], ['LV', 'Latvia', null, false],
+  ])
+  const raw = countriesOf(), north = came.rows[1]
+  assert.deepEqual([north.value, north.change!.value, north.change!.tone], [raw.rows[1].atNewestOfAll.value, raw.rows[1].atNewestOfAll.change.value, 'neutral'])
+  raw.rows[1].atNewestOfAll.early = true
+  assert.deepEqual(readIndicatorCountries(raw, UNION)!.rows.map(({ early }) => early), [false, true, false, false, false, false])
+  assert.deepEqual(north.newest, { value: raw.rows[1].newest.value, of: '2026-11', early: true })
+  // Nothing is said to be missing from before a country's first month.
+  const late = countriesOf()
+  late.rows[2].values.fill(null, 0, 40)
+  assert.deepEqual(readIndicatorCountries(late, UNION)!.rows[2].gaps, [])
+  const east = came.rows[3]
+  assert.deepEqual([east.gaps, east.points.at(-1)!.date], [[{ from: '2025-10', to: '2025-10', reason: 'Not published', series: 'EE' }], '2026-10'])
+})
+
+test('a country whose figures ended stands beside none, and says its own last month', () => {
+  const answer = countriesOf(), latvia = () => readIndicatorCountries(answer, UNION)!.rows[5]
+  assert.deepEqual([latvia().stopped, latvia().value, latvia().change, latvia().newest.of], [true, null, null, '2024-05'])
+  assert.deepEqual(readIndicatorCountries(answer, UNION)!.rows.filter(({ stopped }) => stopped).length, 1)
+  assert.equal(readIndicatorCountries(answer, UNION)!.before, '2026-08')
+  // One that goes on has a figure in the month of all of them.
+  delete answer.rows[5].stopped
+  assert.throws(latvia, AnswerError)
+})
+
+test('a country without a page is named from its code, never from a title', () => {
+  const answer = countriesOf()
+  answer.rows[3].rate.name = 'Unemployment rate, north and south: other words'
+  assert.equal(readIndicatorCountries(answer, UNION)!.rows[3].name, 'Estonia')
+  for (const code of ['??', 'QZ']) {
+    answer.rows[3].line = code
+    assert.throws(() => readIndicatorCountries(answer, UNION), AnswerError, code)
+  }
+})
+
+test('a country without a page has no link, and an answer of one line has no countries', () => {
+  const answer = countriesOf(), read = () => readIndicatorCountries(answer, UNION)
+  answer.rows[1].country.hasPage = false
+  assert.deepEqual([read()!.rows[1].name, read()!.rows[1].href], ['Qa North', null])
+  // Without a month of all, nothing is compared: each keeps its newest.
+  delete answer.newestOfAll
+  for (const row of answer.rows) delete row.atNewestOfAll
+  assert.deepEqual([read()!.month, read()!.rows.map(({ value }) => value)], [null, [null, null, null, null, null, null]])
+  answer.newestOfAll = '2026-09-01'
+  assert.throws(read, AnswerError)
+  const mixed = countriesOf()
+  mixed.rows[1].atNewestOfAll.change.from = '2026-07-01'
+  assert.throws(() => readIndicatorCountries(mixed, UNION), AnswerError, 'changes over different times')
+  const other = countriesOf()
+  other.rows[1].atNewestOfAll.date = '2026-08-01'
+  assert.throws(() => readIndicatorCountries(other, UNION), AnswerError)
+  answer.rows.splice(1)
+  assert.equal(read(), null)
+  answer.rows = []
+  assert.equal(read(), null)
+  assert.throws(() => readIndicatorCountries(countriesOf(), 'macro:other'), AnswerError)
+})
+
+test('the countries are asked for on the day of the page, from the year the comparison begins', () => withBackend(whole, async (asked) => {
+  assert.equal((await indicatorCountries(UNION, '2026-12-01')).state, 'ready')
+  assert.deepEqual(asked, [`/v1/instruments/values?instrument=${encodeURIComponent(UNION)}&every=month&from=2000-01-01&known_on=2026-12-01`])
+  assert.deepEqual(await indicatorCountries(UNION, '2020-01-01'), { state: 'unkept', day: '2020-01-01' })
+  for (const slug of ['qa-jobs', 'qa-prices', 'qa-nobody']) assert.deepEqual(await indicatorCountries(`macro:${slug}`, null), { state: 'ready', data: null }, slug)
+  assert.equal((await indicatorCountries('macro:qa-down', null)).state, 'failed')
+}))
+
+test('a day before a backend has countries at all is no day that is not kept', () => withBackend(() => ({ status: 404, body: {} }), async () => {
+  assert.deepEqual(await indicatorCountries(UNION, '2020-01-01'), { state: 'ready', data: null })
+}))
+
+test('of many countries, the table of them is the way to each', () => withBackend(whole, async () => {
+  assert.deepEqual(await indicatorLinks(UNION), { state: 'ready', data: { links: [] } })
+}))
+
 test('a reading nobody here knows is left out and logged; the chart stays', () => {
   const answer = sent('qa-gap', 'study'), keep = console.error, said: string[] = []
   answer.measures.push({ ...answer.measures[0], key: 'pace_6m' })
@@ -91,18 +200,15 @@ test('a reading nobody here knows is left out and logged; the chart stays', () =
 })
 
 test('the hour of the next release is the one where the agency is', () => {
-  assert.deepEqual(releases('qa-prices').next, { date: '2027-01-08', period: '2026-12', again: false, clock: { time: '09:30', place: 'Lisbon time', at: '2027-01-08T09:30:00.000Z' } })
-  assert.equal(instantIn('2027-01-06', '11:00', 'Europe/Luxembourg'), '2027-01-06T10:00:00.000Z')
-  assert.equal(instantIn('2026-07-14', '08:30', 'America/New_York'), '2026-07-14T12:30:00.000Z')
-  // The day the clocks go forward: 08:30 is already in summer time.
-  assert.equal(instantIn('2027-03-14', '08:30', 'America/New_York'), '2027-03-14T12:30:00.000Z')
-  assert.equal(instantIn('2027-01-06', '11:00', 'Europe/Nowhere'), null)
+  const { next } = releases('qa-prices')
+  assert.ok(next && next !== 'none')
+  assert.deepEqual([whenWords(next.when, 'release').line, next.when.at, next.period, next.again], ['Jan 8, 2027 · 09:30, Lisbon time', '2027-01-08T09:30:00Z', '2026-12', false])
   assert.equal(timeZonePlace('America/New_York'), 'New York')
   const unknown = sent('qa-prices', 'releases')
-  unknown.next.timezone = 'Europe/Nowhere'
+  unknown.next.when.timezone = '+01:00'
   assert.throws(() => readIndicatorReleases(unknown, 'macro:qa-prices'), AnswerError)
-  unknown.next = { ...unknown.next, time: null, timezone: null }
-  assert.deepEqual(readIndicatorReleases(unknown, 'macro:qa-prices')!.next, { date: '2027-01-08', period: '2026-12', again: false, clock: null })
+  delete unknown.next.when
+  assert.throws(() => readIndicatorReleases(unknown, 'macro:qa-prices'), AnswerError)
 })
 
 const daysOf = (slug: string) => pastDays(study(slug), releases(slug))
@@ -142,7 +248,7 @@ test('an answer that breaks the contract is refused whole', () => {
     ['instrument.id', 'study', (answer) => { answer.instrument.id = 'macro:other' }],
     ['ranges', 'study', (answer) => { answer.ranges[0].changes[0].unit = 'percent' }],
     ['knownFrom', 'releases', (answer) => { answer.knownFrom = 'yesterday' }],
-    ['next.time', 'releases', (answer) => { answer.next.time = '9 o’clock' }],
+    ['next.when', 'releases', (answer) => { answer.next.when.hour = '9 o’clock' }],
     ['releases', 'releases', (answer) => { answer.releases.reverse() }],
     ['value.early', 'study', (answer) => { delete answer.value.early }],
     ['now.early', 'releases', (answer) => { delete answer.releases[0].now.early }],
@@ -244,8 +350,9 @@ test('an answer still being prepared is asked for once more', async () => {
   })
 })
 
-test('of the search list only indicators give a name to an indicator’s page', () => {
-  assert.deepEqual([...indicatorsOf({ items: [{ kind: 'macro', id: 'macro:qa', name: 'Qa' }, { kind: 'country', id: 'country:qa', name: 'Qa Land' }, { kind: 'macro', id: 'macro:other' }] })], [['macro:qa', 'Qa']])
+test('the search list names what is no listing, by an id that says its kind and its address', () => {
+  const items = [{ kind: 'macro', id: 'macro:qa', slug: 'qa', name: 'Qa', line: 'Indicator' }, { kind: 'country', id: 'country:qa', slug: 'qa', code: 'QA', name: 'Qa Land' }, { kind: 'macro', id: 'macro:other', slug: 'other' }, { kind: 'country', id: 'currency:qa', slug: 'qa', name: 'Wrong kind' }, { kind: 'company', id: 'QAA', name: 'Qa A' }, null]
+  assert.deepEqual([...othersOf({ items })], [['macro:qa', { name: 'Qa', code: null, line: 'Indicator' }], ['country:qa', { name: 'Qa Land', code: 'QA', line: null }]])
 })
 
 test('a past day is asked of both reads, and one that is not kept is said to be so', () => withBackend(whole, async (asked) => {

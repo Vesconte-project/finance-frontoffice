@@ -20,7 +20,7 @@ export default function PickReadingRail({
   filters: PickFilters
 }) {
   const content = PICK_READING_CONTENT[reading]
-  // Income's parts carry no fixed weights; they are drawn as equal and say so.
+  // Income's parts are multiplied, not added, so they have no share each; they are drawn as equal.
   const shares = content.measures.map((measure) => (measure.weight ? Number.parseFloat(measure.weight) : 1))
 
   return (

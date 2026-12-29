@@ -44,6 +44,16 @@
   min-width: 0;
 }
 
+/* The place of a figure on its way: a line of it, empty. */
+.room {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.room::before {
+  content: '\00a0';
+}
+
 .words {
   display: grid;
   gap: 1px;
@@ -60,6 +70,23 @@
 
 .control {
   flex: none;
+}
+
+/* The row of tabs before its second one comes. */
+.tabsPlace {
+  visibility: hidden;
+}
+
+/* Here a name, a figure and the choices fill about one line. The choices have one of their own, under the other two, so that
+   neither a wider letter nor a choice that comes later breaks it. */
+@media (768px <= width < 1024px) {
+  [data-instrument-band] div:has(> .meta > .control) {
+    display: contents;
+  }
+
+  .meta:has(> .control) {
+    flex-basis: 100%;
+  }
 }
 
 @media (max-width: 767.98px) {
@@ -90,6 +117,12 @@
   .change,
   .words > span {
     background-color: var(--page-bg);
+  }
+
+  /* A country's figures are chosen one after another: its change and its day have a line each, whatever their length,
+     so that the page under the band stays where it is. */
+  [data-instrument-band='country'] :is(.change, .words > span) {
+    flex-basis: 100%;
   }
 
   /* A third line under the quote; it folds away with the name. */

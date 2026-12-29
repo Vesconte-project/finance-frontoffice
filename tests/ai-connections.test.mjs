@@ -113,9 +113,21 @@ test('no connection is an empty list, and a failed read is a failure, never an e
 })
 
 test('the fixture backend answers every tool in the shape the site accepts', async () => {
-  await scenario('on')
   const client = tools.createToolsClient(request())
-  assert.deepEqual(plain((await client.list()).tools.map(({ name }) => name)), plain(tools.TOOL_NAMES))
+  const code = (tool, input) => client.run(tool, input).then(() => null, (error) => [error.code, error.retryAfter])
+  const names = async () => plain((await client.list()).tools.map(({ name }) => name))
+  await scenario('all')
+  assert.deepEqual(await names(), plain(tools.TOOL_NAMES))
+  for (const window of ['1m', '3m', '1y', '5y']) {
+    const { figures, line: [{ days, closes }] } = (await client.run('company_prices', { ticker: 'QAS', window })).data
+    assert.deepEqual([figures[0].value, figures[0].period], [closes.at(-1), days.at(-1)], window)
+  }
+  const { next, past } = (await client.run('company_estimates', { ticker: 'QAS' })).data
+  assert.deepEqual([next.length, past.map(({ item, value }) => [item, value])[0]], [0, ['expected_eps', 1.8]])
+  // Until someone turns them on, prices and estimates are not in the list, and asking for one is refused.
+  await scenario('on')
+  assert.deepEqual(await names(), plain(tools.TOOL_NAMES.filter((name) => !['company_prices', 'company_estimates'].includes(name))))
+  assert.deepEqual(plain(await code('company_prices', { ticker: 'QAS' })), ['unknown_tool', null])
   assert.equal((await client.run('search_companies', { query: 'qa short' })).data.companies[0].ticker, 'QAS')
   for (const statement of ['income_statement', 'balance_sheet', 'cash_flow']) for (const period of ['annual', 'quarterly'])
     assert.ok((await client.run('company_financials', { ticker: 'QAS', statement, period, periods: 4 })).data.columns.length === 4, `${statement} ${period}`)
@@ -124,7 +136,6 @@ test('the fixture backend answers every tool in the shape the site accepts', asy
   assert.deepEqual(plain(rows.find(({ item }) => item === 'operating_income').values), [5.3e9, -2.4e9, 3.2e9, null])
   assert.deepEqual(plain((await client.run('company_brief', { ticker: 'QAL' })).data.latestAnnual), [])
   assert.equal((await client.run('company_filings', { ticker: 'QAS', form: '10-Q' })).data.filings.length, 3)
-  const code = (tool, input) => client.run(tool, input).then(() => null, (error) => [error.code, error.retryAfter])
   assert.deepEqual(plain(await code('company_brief', { ticker: 'AILIMIT' })), ['budget_exceeded', 10_800])
   assert.deepEqual(plain(await code('company_brief', { ticker: 'NOPE' })), ['company_not_found', null])
   assert.deepEqual(plain(await code('company_brief', { ticker: 'QAS', account: 'x' })), ['invalid_arguments', null])

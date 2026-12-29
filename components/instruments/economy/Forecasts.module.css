@@ -1,0 +1,52 @@
+/* Whose forecasts they are, under the heading that names what they are of. */
+.whose {
+  margin: -0.25rem 0 0.875rem;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* The credit comes right after the title at every width: the title alone may not say whose they are. */
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: -0.5rem 0 0.25rem;
+}
+
+.under .whose {
+  margin: 0;
+}
+
+/* What followed, under the picture of what was expected. */
+.said {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+/* The room a block is given while its answer is on its way, kept whatever it turns out to be, so that nothing under it moves. */
+.room {
+  --notice: calc(var(--room-phone) - 6rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: var(--room-phone);
+}
+
+/* Where two panels stand side by side (PanelPair). */
+@container instrument-page (width >= 60rem) {
+  .room {
+    --notice: calc(var(--room) - 6rem);
+    min-height: var(--room);
+  }
+}

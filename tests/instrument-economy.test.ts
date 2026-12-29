@@ -16,9 +16,8 @@ const history = (study: StudyView, key: string) => study.measures.find((measure)
 const reading = (study: StudyView, key: string) => last(history(study, key)).value
 
 test('a turn of the policy rate starts in the month it moved', () => {
-  for (const [side, { rate, shares }] of Object.entries(FED_OVERVIEW.cycles)) {
+  for (const [side, { rate }] of Object.entries(FED_OVERVIEW.cycles)) {
     for (const { key, path } of rate) assert.ok(side === 'cuts' ? path[0].value < 0 : path[0].value > 0, `${side} ${key}: ${path[0].value}`)
-    for (const { path } of shares) assert.equal(path[0].value, 0)
   }
 })
 

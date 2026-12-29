@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { pageLength } from './fixtures/page-length'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
 /*
@@ -235,19 +237,23 @@ test('the picker reads further run-index pages through the local route, with the
   await expect(rows.last().getByRole('link', { name: /as B$/ })).toHaveAttribute('href', new RegExp(`^/lab/compare\\?runs=${runA}`))
 })
 
-// FV-35: the compare page keeps one fold of length on every plan, at the board's two widths.
+// FV-35: the compare page keeps one fold of length on every plan, at the board's two widths, with the lines on the test periods (ENG-1579).
 for (const plan of ['free', 'pro', 'internal'] as const) {
-  test(`compare on ${plan} stays within 1800 px at 1440 and 1700 px at 390`, async ({ page }) => {
-    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;plan=${plan};detail=v2`), url: BASE }])
-    const set = fixtureId('results:set-1')
-    for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
-      await streamed(page)
-      await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollHeight), `${plan} at ${width}`).toBeLessThanOrEqual(max)
-    }
-  })
+  for (const periods of ['left-out', 'missing'] as const) {
+    test(`compare on ${plan} stays within 1800 px at 1440 and 1700 px at 390 (periods=${periods})`, async ({ page }) => {
+      await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;plan=${plan};detail=v2;periods=${periods}`), url: BASE }])
+      const set = fixtureId('results:set-1')
+      for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
+        await streamed(page)
+        await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
+        await expect(page.locator('[data-side-periods]')).toHaveCount(2)
+        await expect(page.locator('[data-periods-differ]')).toHaveCount(periods === 'left-out' ? 1 : 0)
+        expect(await pageLength(page, width), `${plan} at ${width}`).toBeLessThanOrEqual(max)
+      }
+    })
+  }
 }
 
 test('a side card with no points ahead says the variant\'s served reason, as the variants grid does', async ({ page }) => {
@@ -301,4 +307,107 @@ test('a year with no figure says why', async ({ page }) => {
   await streamed(page)
   const first = page.locator('[data-gap-years] [data-gap-year]').first()
   await expect(first.locator('[data-missing-value]')).toHaveAttribute('data-reason', 'Not calculated')
+})
+
+/** The compared pair with one run from before the inputs changed (`tables`), or with other families chosen (`families`). */
+async function withInputs(page: Page, inputs: 'tables' | 'families') {
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`thesis=full;inputs=${inputs}`), url: BASE }])
+  await runOf(page, WINNERS)
+  await page.locator('[data-compare-entry]').click()
+  await page.locator('[data-run-picker] [data-picker-run]').filter({ hasNotText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).first().click()
+  await streamed(page)
+  return page.locator('[data-config-diff] tbody tr').filter({ has: page.getByRole('rowheader', { name: 'Inputs', exact: true }) })
+}
+
+test('two runs with other inputs say so in plain words, one input to a line, and fit every width', async ({ page }) => {
+  const row = await withInputs(page, 'tables')
+  const sides = row.locator('[data-changed-inputs]')
+  await expect(sides).toHaveCount(2)
+  await expect(sides.nth(0).getByRole('listitem')).toHaveText(['Slope of the 200-day average, in price units', 'Shares traded a day, 20-day average'])
+  await expect(sides.nth(1).getByRole('listitem')).toHaveText(['Slope of the 200-day average, as a share of its level', 'Rank against other stocks by average money traded over 20 days'])
+  // The longest row the backend can name: one side alone took two families more.
+  const long = await withInputs(page, 'families')
+  await expect(long.getByRole('cell').first()).toHaveText('No other inputs')
+  await expect(long.getByRole('listitem')).toHaveCount(6)
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0)
+    const cut = await page.locator('[data-config-diff] tbody :is(th, td)').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent))
+    expect(cut, `${width}px`).toEqual([])
+    // No word is broken in the middle: each is drawn on one line.
+    const broken = await page.locator('[data-config-diff] tbody :is(th, td)').evaluateAll((cells) => cells.flatMap((cell) => {
+      const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      const words: string[] = []
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) for (const word of node.textContent!.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange()
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) words.push(word[0])
+      }
+      return words
+    }))
+    expect(broken, `${width}px`).toEqual([])
+  }
+})
+
+/** Every name finance-backend can put in a row of "What changed" (`config_diff`): the settings of its export, a model's own setting by its key, then its own four rows. */
+const SETTING_NAMES = [
+  ...(CAPABILITIES_V1 as { sections: { settings: { label: string }[] }[] }).sections.flatMap((s) => s.settings.map((x) => x.label)),
+  'gbm.learning_rate', 'Assets', 'Inputs', 'Learning days whose outcome falls in the test', 'Calculation engines',
+]
+
+test('the name of a setting never runs over the values beside it, whatever setting differs', async ({ page }) => {
+  expect(SETTING_NAMES).toEqual(expect.arrayContaining(['Regularisation strength', 'Calibrate probabilities', 'Benchmark']))
+  const row = await withInputs(page, 'tables')
+  // The table is still one for a screen reader when a phone lays its rows out in another way.
+  const table = page.locator('[data-config-diff]')
+  for (const width of [320, 360, 390, 639, 640, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(table.getByRole('columnheader')).toHaveText(['Setting', 'A', 'B'])
+    const over = await row.evaluate((tr, names) => {
+      const header = tr.querySelector('th')!
+      const served = header.textContent
+      const cells = [...tr.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect())
+      const right = tr.getBoundingClientRect().right
+      const found = names.filter((name) => {
+        header.textContent = name
+        const text = document.createRange()
+        text.selectNodeContents(header)
+        const values = [...tr.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect())
+        return [...text.getClientRects()].some((line) => line.right > right + 0.5
+          || values.some((v) => line.right > v.left + 0.5 && line.left < v.right - 0.5 && line.bottom > v.top + 0.5 && line.top < v.bottom - 0.5))
+      })
+      header.textContent = served
+      return { found, sideBySide: Math.abs(cells[0].top - cells[1].top) < 1 && cells[0].right <= cells[1].left + 0.5 }
+    }, SETTING_NAMES)
+    expect(over, `${width}px`).toEqual({ found: [], sideBySide: true })
+  }
+})
+
+test('two runs calculated by other engine versions say so in plain words, and keep their difference (ENG-1567)', async ({ page }) => {
+  const compared = async (engines: string) => {
+    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`thesis=full;engines=${engines}`), url: BASE }])
+    await runOf(page, WINNERS)
+    await page.locator('[data-compare-entry]').click()
+    await page.locator('[data-run-picker] [data-picker-run]').filter({ hasNotText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).first().click()
+    await streamed(page)
+    return page.locator('[data-config-diff] tbody tr').filter({ has: page.locator('[data-engines-note]') })
+  }
+  const row = await compared('differ')
+  await expect(row.getByRole('rowheader')).toHaveText('Calculation enginesCan change the numbers on its own.')
+  await expect(row.locator('[data-changed-engines]').nth(0).getByRole('listitem')).toHaveText([/^Backtest engine version 8a703b6a4df0$/, /^Model engine version 067f1a29f439$/, /^Run engine version 9478cc07ab31$/])
+  await expect(row.locator('[data-changed-engines]').nth(1).getByRole('listitem')).toHaveCount(3)
+  // Every name the platform serves has plain words: a repository's name never reaches the reader.
+  await expect(row).not.toContainText('finance-')
+  await expect(page.locator('[data-gap-years]').first()).toBeVisible()
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0)
+    const cut = await page.locator('[data-config-diff] tbody :is(th, td)').evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent))
+    expect(cut, `${width}px`).toEqual([])
+  }
+  const one = await compared('not-recorded')
+  // In words, not in a tip: a run that recorded no engine is not the same as the other.
+  await expect(one.getByRole('cell').nth(0)).toHaveText('A, Calculation engines: Not recorded')
+  await expect(one.getByRole('cell').nth(1).getByRole('listitem')).toHaveText([/^Backtest engine/, /^Model engine/, /^Run engine/, /^Rules engine/])
 })

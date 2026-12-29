@@ -32,7 +32,8 @@
   stroke-width: 1;
 }
 
-.mark circle {
+.mark circle,
+.mark path {
   fill: var(--chapter-measure, var(--accent));
   stroke: var(--surface);
   stroke-width: 2;
@@ -44,15 +45,16 @@
   font-weight: 600;
 }
 
-.mark[data-tone='up'] circle {
+.mark[data-tone='up'] :is(circle, path) {
   fill: var(--up);
 }
 
-.mark[data-tone='down'] circle {
+.mark[data-tone='down'] :is(circle, path) {
   fill: var(--down);
 }
 
-.mark[data-on] circle {
+.mark[data-on] circle,
+.mark[data-on] path {
   stroke: var(--text);
 }
 
@@ -62,7 +64,8 @@
     stroke: CanvasText;
   }
 
-  .mark circle {
+  .mark circle,
+  .mark path {
     fill: Highlight;
   }
 

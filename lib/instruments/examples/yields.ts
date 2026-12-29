@@ -9,7 +9,7 @@ import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, TERMS, US, worldYie
 import { COMPANIES, FUND_NAMES, SECTORS, seedOf, type SectorKey } from './companies'
 import { SHORT_NAMES, countriesView, YEAR_ENDS } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
-import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
+import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver, madeLink } from './derive'
 import { INFLATION_12M, jobsDay } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
@@ -47,8 +47,8 @@ export const IDENTITY: InstrumentIdentity = {
 /* ---------- Overview ---------- */
 
 const EXTRA = byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => extraOver(place, term)))
-/** When the state next sells bonds of each length. */
-const NEXT_AUCTION: Record<Maturity, string> = { '2y': '2026-12-22', '5y': '2026-12-23', '10y': '2027-01-12', '30y': '2027-01-14' }
+/** When the state next sells bonds of each length, where that is announced: days are only known about a week ahead. */
+const NEXT_AUCTION: Partial<Record<Maturity, string>> = { '2y': '2026-12-22', '5y': '2026-12-23' }
 /** What moved US yields, on the day it became known. */
 const HAPPENED: readonly (readonly [date: string, label: string])[] = [
   ['1994-02-04', 'Surprise rate rise'], ['1998-08-17', 'Russia defaults'], ['2008-09-15', 'Banking crisis'], ['2010-11-03', 'Fed adds more bonds'], ['2013-05-22', 'Fed to add fewer bonds'], ['2020-03-16', 'Rate cut to zero'],
@@ -83,7 +83,7 @@ function measuresOf(term: Maturity): StudyMeasure[] {
 }
 const studyOf = (term: Maturity): StudyView => {
   const { series, ranges } = line(term, labelOf(term), US[term])
-  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: [{ label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }, { label: 'US jobs report', date: jobsDay('2027-01') }].sort((a, b) => a.date.localeCompare(b.date))[0], measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
+  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: [...(NEXT_AUCTION[term] ? [{ label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }] : []), { label: 'US jobs report', date: jobsDay('2027-01') }].sort((a, b) => a.date.localeCompare(b.date))[0], measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
 }
 
 /** How closely two monthly lines moved over their last 12 months, −1 to 1. */
@@ -104,7 +104,7 @@ const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group,
   const row = WORLD.rows.find((item) => item.key === key)!, [before, now] = row.history.tenYear.slice(-2), months = lastDays(US[term]), ours = byDate(months)
   const own = (NEIGHBOURS as readonly string[]).includes(key) ? EXTRA[key as Neighbour][term].map(({ date, value }) => ({ date, value: round(ours.get(date)! - value) })) : null
   const tie = own ? tieOver(months, own) : typed!, { mini, change } = own ? trendOver(own, '1Y', RATE_CHANGE) : yieldBeside(US[term], tie, round((now! - before!) * MOVES[term]), 2201 + index * 7)
-  return { key, kind: 'yields', name: row.name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group, href: placeHref({ key, group }, term), basis, tie, mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
+  return { key, kind: 'yields', name: row.name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group, href: placeHref({ key, group }, term), basis, link: madeLink(tie, AROUND.length, 60), mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
 })
 const WEEK_AGO = '2026-12-11'
 const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {
@@ -184,11 +184,10 @@ function cushion(term: TermKey, years: number, held: number): number {
 }
 const risks = (from: number, value: (term: TermKey, years: number) => number): BondRisk[] => LONG.filter(([, , , years]) => years > from).map(([key, label, name, years]) => ({ term: label, name, value: value(key, years) }))
 
-const forward = (date: string): CurveLine['values'] => Object.fromEntries(Array.from({ length: 9 }, (_, index) => {
-  const years = index + 1, near = 1 + yieldOn(date, years) / 100, far = 1 + yieldOn(date, years + 1) / 100
-  return [String(years), round((far ** (years + 1) / near ** years - 1) * 100)]
-}))
-const FORWARD_NOW: CurveLine = { key: 'now', label: 'Last close', date: LAST_DAY, values: forward(LAST_DAY) }
+/** The first and the last of the years that one rate is for. */
+const STRETCHES = [[1, 1], [2, 2], [3, 3], [4, 5], [6, 7], [8, 10]] as const
+const impliedOn = (key: string, label: string, date: string, rates: readonly number[]): CurveLine => ({ key, label, date, values: Object.fromEntries(rates.map((rate, index) => [String(STRETCHES[index][1]), rate])) })
+const PAST_RATES: ByChoice<readonly number[]> = { '1M': [3.62, 3.41, 3.55, 3.86, 4.31, 4.78], '1Y': [4.18, 3.92, 3.97, 4.12, 4.4, 4.71], '5Y': [0.32, 0.94, 1.38, 1.66, 1.89, 2.04], '2007': [4.96, 4.88, 4.97, 5.06, 5.17, 5.29] }
 
 export const CURVE: YieldsCurve = {
   kinds: [nominal, kind('real', 'After inflation', REAL, '1999-02')],
@@ -204,16 +203,15 @@ export const CURVE: YieldsCurve = {
   },
   cushion: { '1': risks(1, (term, years) => cushion(term, years, 1)), '3': risks(3, (term, years) => cushion(term, years, 3)) },
   fall: byKey(['0.5', '1', '2'] as const, (size) => risks(0, (term, years) => { const paid = latest(US[term]).value; return round(priceOf(paid, years, paid + Number(size)) - 100, 1) })),
-  forwards: {
-    terms: Array.from({ length: 9 }, (_, index) => ({ key: String(index + 1), label: `${index + 1}`, name: `For the year that starts in ${index + 1} year${index ? 's' : ''}`, at: index + 1 })),
-    now: FORWARD_NOW,
-    past: PAST.map(([key, label, date]) => ({ key, label, date, values: forward(date) })),
-    today: latest(US['1y']).value,
+  implied: {
+    terms: STRETCHES.map(([from, to]) => ({ key: String(to), label: from === to ? `${to}` : `${from}–${to}`, name: from === to ? `Year ${to}` : `Years ${from} to ${to}`, at: from - 1, to })),
+    now: impliedOn('now', 'Last close', LAST_DAY, [3.58, 3.36, 3.52, 3.83, 4.35, 4.86]),
+    past: PAST.map(([key, label, date]) => impliedOn(key, label, date, PAST_RATES[key])),
   },
   terms: TERMS.map(([key, , name]): TermRow => {
     const { low, high, position } = rangeOver(US[key], '10Y', YIELD)
     const by = (period: '1D' | '1M' | '1Y') => changeOver(US[key], period, RATE_CHANGE)!.value
-    return { key, name, yield: latest(US[key]).value, day: by('1D'), month: by('1M'), year: by('1Y'), low, high, position }
+    return { key, name, yield: latest(US[key]).value, day: by('1D'), month: by('1M'), year: by('1Y'), range: { low, high, position } }
   }),
 }
 

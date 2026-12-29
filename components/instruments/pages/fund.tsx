@@ -1,4 +1,4 @@
-import { isoCurrency } from '@/lib/display-currency'
+import { currencyUnit } from '@/lib/currency'
 import { mapAnswer, ready } from '@/lib/instruments/answer'
 import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
@@ -57,7 +57,7 @@ const source: InstrumentSource = {
     const found = await findFund(slug)
     if (!found) return null
     const { fund, band, has } = found, code = fund.symbol, page = instrumentHref('fund', code)
-    const traded = isoCurrency(fund.currency ?? (band.value && 'currency' in band.value.unit ? band.value.unit.currency : null))
+    const traded = currencyUnit(fund.currency ?? (band.value && 'currency' in band.value.unit ? band.value.unit.currency : null))?.currency ?? null
     const unsure = Object.fromEntries(Object.entries(has).flatMap(([key, answer]) => (typeof answer === 'boolean' ? [] : [[key, answer]])))
     const own: Fund = { code, page, traded }, money = traded ? [{ param: 'currency' as const, own: traded, note: 'Traded price' }] : null
     return {

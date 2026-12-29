@@ -317,7 +317,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 910, height: 90 }, tablet: { width: 714, height: 90 }, phone: { width: 324, height: 90 } },
     },
     {
-      // Learns from, Tests on, Embargo, Features delayed by, Window (served); Sealed final year (round 3).
+      // Learns from, Tests on, Gap, Features delayed by, Window (served); Sealed final year (round 3).
       id: 'composer-model.testing-fields', name: 'Testing fields', board: 'Composer5 · Model', served: { setting: 'train' },
       at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
     },

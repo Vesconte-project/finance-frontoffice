@@ -262,9 +262,38 @@ test('the frame writes values as the site does, in the units of the tools', () =
   assert.deepEqual([change(2_000_000_000, 'USD'), change(1.2, 'USD/shares')], ['+$2B', '+$1.20'])
 })
 
+test('a figure of a data provider is written whole, in the money it states, and says where it comes from', () => {
+  const figure = { id: 'f1', label: 'Last close', item: 'last_close', value: 239.51, unit: 'USD', period: '2026-12-28', kind: 'fact', source: 'Data provider', sourceUrl: 'https://vesconte.com/stocks/EXM#price' }
+  const read = (change: Record<string, unknown>) => numberFacts({ data: { company: { ticker: 'EXM' }, figures: [{ ...figure, ...change }] } }, 'EXM', () => 'f1', (url) => url)
+  const as = (value: number, unit: string, item: string) => factValue(read({ value, unit, item }).facts[0].fact)
+  assert.deepEqual([as(239.51, 'USD', 'last_close'), as(1234.5, 'USD', 'highest_close'), as(0.42, 'EUR', 'lowest_close')], ['$239.51', '$1234.50', '€0.42'])
+  // Pence are a part of the pound.
+  assert.deepEqual([as(23_951, 'GBp', 'last_close'), as(55.34, 'GBp', 'lowest_close')], ['£239.51', '£0.5534'])
+  // Without a currency there is the number, and no currency in its place.
+  assert.equal(as(239.51, 'currency not known', 'last_close'), '239.51')
+  assert.deepEqual([as(2.5, 'per share, currency not stated', 'expected_eps'), as(-0.4, 'per share, currency not stated', 'reported_eps')], ['2.50', '−0.40'])
+  assert.equal(as(102_466_000_000, 'currency not stated', 'expected_revenue'), '102B')
+  assert.deepEqual([as(0.1984, 'fraction', 'close_change'), as(-0.021, 'fraction', 'close_change')], ['+19.8%', '−2.1%'])
+  const { result, facts: [{ fact, url }] } = read({})
+  assert.deepEqual([fact.source, fact.period, fact.periodEnd, url], ['Data provider', '2026-12-28', '', figure.sourceUrl])
+  // What a value is made of stays with the AI; the source of one that names none is never made up.
+  assert.match(JSON.stringify(result), /"unit":"USD"/)
+  assert.equal(read({ source: undefined }).facts[0].fact.source, '')
+  // The frame takes every one of them.
+  for (const change of [{}, { unit: 'per share, currency not stated', item: 'expected_eps' }, { unit: 'currency not known', source: 'Vesconte, from provider data', kind: 'calculation' }])
+    assert.ok(parsePageMessage({ type: 'tool_result', callId: 'c1', result: read(change).result, facts: [read(change).facts[0].fact], test: null, toChange: null, counts: [], error: null }))
+  // The line of closes is for the AI to describe: its numbers are no facts of their own.
+  const line = [{ days: ['2026-12-24', '2026-12-28'], closes: [238, 239.51] }]
+  const drawn = numberFacts({ data: { company: { ticker: 'EXM' }, figures: [figure], line } }, 'EXM', () => 'f1', (url) => url)
+  assert.equal(drawn.facts.length, 1)
+  assert.deepEqual((drawn.result as { data: { line: unknown } }).data.line, line)
+})
+
 test('a figure is listed by its name and its period', () => {
   assert.deepEqual(factName(revenue), { label: 'Revenue', period: 'FY2025' })
   assert.deepEqual(factName({ ...revenue, period: '' }), { label: 'Revenue', period: 'Sep 27, 2025' })
+  const at = (period: string) => factName({ ...revenue, period, periodEnd: '' }).period
+  assert.deepEqual([at('2026-12-28'), at('2025-12-29 to 2026-12-28'), at('2026Q4, 2027-01-29'), at('')], ['Dec 28, 2026', 'Dec 29, 2025 to Dec 28, 2026', '2026Q4, Jan 29, 2027', ''])
   const filing: Fact = { ...revenue, kind: 'filing', label: '10-K', value: null, unit: '', period: '2025-10-31' }
   assert.deepEqual([factValue(filing), factName(filing)], ['10-K', { label: 'Filing', period: 'Oct 31, 2025' }])
 })

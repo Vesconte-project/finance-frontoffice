@@ -4,6 +4,7 @@
  * malformed entry is dropped, a missing number stays `null`, nothing is invented.
  * Themes are for every signed-in reader; the rest answers Pro readers only.
  */
+import type { Link } from './instruments/links'
 import { parseAccess, parseNodes, type AtlasAccess, type AtlasNode, type AtlasPoint } from './atlas-model'
 
 type Raw = Record<string, unknown>
@@ -271,12 +272,19 @@ export type AtlasSetSummary = { label: string; count: number }
 export type AtlasCompare = {
   a: AtlasSetSummary
   b: AtlasSetSummary
-  /** Correlation of the two sets' average daily move beyond the market, 63-session windows, oldest first. */
-  series: Array<{ asOf: string | null; value: number }>
-  year: number | null
-  firstHalf: number | null
-  secondHalf: number | null
-  last3Months: number | null
+  /** How closely the two sets' average daily moves beyond the market went together, 63-session windows, oldest first. */
+  series: Array<{ asOf: string | null; link: { value: number } }>
+  /** The same over each period, with its range and its luck. Null where one of the two did not move. */
+  links: Record<(typeof COMPARE_PERIODS)[number], Link | null>
+}
+export const COMPARE_PERIODS = ['year', 'firstHalf', 'secondHalf', 'last3Months'] as const
+
+/** A link whose range or luck does not hold together is none: half of it would say too much. */
+function link(value: unknown): Link | null {
+  const raw = record(value), held = correlation(raw?.value), low = correlation(raw?.low), high = correlation(raw?.high), luck = finite(raw?.luck), right = whole(raw?.right), compared = whole(raw?.compared), rows = whole(raw?.rows)
+  const ranged = low !== null && high !== null && right !== null && held !== null && low <= held && held <= high, counted = luck !== null && compared !== null && luck > 0 && luck <= 100
+  if (held === null || rows === null || (!ranged && (low !== null || high !== null)) || (!counted && (luck !== null || compared !== null))) return null
+  return { value: held, low, high, right, luck, compared, rows, cases: whole(raw?.cases) }
 }
 
 function summary(value: unknown): AtlasSetSummary | null {
@@ -293,11 +301,12 @@ export function parseCompare(value: unknown): AtlasCompare | null {
   const series = list(raw.series)
     .map((entry) => {
       const item = record(entry)
-      const number = correlation(item?.value)
-      return number === null ? null : { asOf: date(item?.asOf), value: number }
+      const value = correlation(record(item?.link)?.value)
+      return value === null ? null : { asOf: date(item?.asOf), link: { value } }
     })
-    .filter((item): item is { asOf: string | null; value: number } => item !== null)
-  return { a, b, series, year: correlation(raw.year), firstHalf: correlation(raw.firstHalf), secondHalf: correlation(raw.secondHalf), last3Months: correlation(raw.last3Months) }
+    .filter((item): item is AtlasCompare['series'][number] => item !== null)
+  const links = record(raw.links)
+  return { a, b, series, links: { year: link(links?.year), firstHalf: link(links?.firstHalf), secondHalf: link(links?.secondHalf), last3Months: link(links?.last3Months) } }
 }
 
 export type AtlasTestValue = { value: number | null; pass: boolean | null }

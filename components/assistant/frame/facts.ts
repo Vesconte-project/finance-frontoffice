@@ -16,6 +16,16 @@ type Row = Record<string, unknown>
 const NOT_FOR_THE_MODEL = new Set(['id', 'url', 'sourceUrl'])
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/**
+ * The unit of a fact as `factValue` reads it: `USD`, or `USD/shares` for what one share costs or earns.
+ * A provider's figure that states no currency keeps none.
+ */
+function unitOf(row: Row): string {
+  const unit = cleanText(row.unit, 40)
+  const stated = /currency not (?:known|stated)$/.test(unit) ? '' : unit
+  return cleanText(/_close$/.test(String(row.item)) || unit.startsWith('per share') ? `${stated}/shares` : stated, 20)
+}
+
 /** `asked` is the company the tool was called for; `addressOf` gives the address the page may open for a source, or null. */
 export function numberFacts(result: unknown, asked: unknown, nextId: () => string, addressOf: (url: string) => string | null): { result: unknown; facts: StoredFact[] } {
   const facts: StoredFact[] = []
@@ -30,10 +40,10 @@ export function numberFacts(result: unknown, asked: unknown, nextId: () => strin
       ticker,
       label: cleanText(kind === 'filing' ? row.form : row.label, 120),
       value,
-      unit: cleanText(row.unit, 20),
+      unit: unitOf(row),
       period: cleanText(kind === 'filing' ? row.filedOn : row.period, 40),
       periodEnd: cleanText(row.periodEnd, 40),
-      source: cleanText(row.source, 40) || 'SEC',
+      source: cleanText(row.source, 40),
       hasSource: address !== null,
       change: /_(?:growth|change|difference)(?:_|$)/.test(String(row.item)),
     }
@@ -51,7 +61,7 @@ export function numberFacts(result: unknown, asked: unknown, nextId: () => strin
       const addresses = [column.sourceUrl, ...(Array.isArray(column.otherSourceUrls) ? column.otherSourceUrls : [])]
       const source = addresses[Array.isArray(row.sources) ? row.sources[index] : 0]
       const kind = Array.isArray(row.kinds) && row.kinds[index] === 'fact' ? 'fact' : 'calculation'
-      return [{ id: keep({ ...row, ...column, label: row.label }, kind, value, source), period: column.period, value }]
+      return [{ id: keep({ ...row, ...column, label: row.label, source: kind === 'fact' ? 'SEC' : 'Vesconte, from SEC data' }, kind, value, source), period: column.period, value }]
     }),
   }))
 
@@ -63,7 +73,7 @@ export function numberFacts(result: unknown, asked: unknown, nextId: () => strin
       return { id: keep(value, value.kind === 'fact' ? 'fact' : 'calculation', value.value, value.sourceUrl), ...rest }
     }
     if (typeof value.form === 'string' && typeof value.filedOn === 'string') {
-      return { id: keep(value, 'filing', null, value.url), ...rest }
+      return { id: keep({ ...value, source: 'SEC' }, 'filing', null, value.url), ...rest }
     }
     const { columns, rows, ...others } = rest
     const isTable = Array.isArray(columns) && Array.isArray(rows)
@@ -76,7 +86,7 @@ export function numberFacts(result: unknown, asked: unknown, nextId: () => strin
   return { result: walk(result), facts }
 }
 
-/** The value of a fact as the site writes it: `$391B`, `$6.08`, `46.2%`, and a change as `+5.6%`. */
+/** The value of a fact as the site writes it: `$391B`, `$6.08`, `46.2%`, and a change as `+5.6%`. Without a currency it is the number alone. */
 export function factValue(fact: Fact): string {
   if (fact.kind === 'filing') return fact.label
   const { unit } = fact
@@ -85,14 +95,14 @@ export function factValue(fact: Fact): string {
   if (/^[A-Z]{3}$/.test(unit)) return `${plus}${formatChartMoney(value, unit)}`
   const amount = Math.abs(value)
   const sign = value < 0 ? '−' : plus
-  if (unit.endsWith('/shares')) return `${sign}${formatMoney(amount, unit.slice(0, 3))}`
+  if (unit.endsWith('/shares')) return `${sign}${formatMoney(amount, unit.slice(0, -'/shares'.length))}`
   if (unit === 'fraction') return `${sign}${(amount * 100).toFixed(1)}%`
-  return `${sign}${new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(amount)} ${unit}`
+  return `${sign}${new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(amount)} ${unit}`.trimEnd()
 }
 
-/** What a fact is, and of when. */
+/** What a fact is, and of when: a period may name days, as a price does. */
 export function factName(fact: Fact): { label: string; period: string } {
   return fact.kind === 'filing'
     ? { label: ANSWER.filing, period: formatFullDay(fact.period) ?? '' }
-    : { label: fact.label, period: fact.period || (formatFullDay(fact.periodEnd) ?? '') }
+    : { label: fact.label, period: (fact.period || fact.periodEnd).replace(/\d{4}-\d\d-\d\d/g, (day) => formatFullDay(day) ?? day) }
 }

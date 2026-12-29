@@ -1,5 +1,6 @@
 import { ModelLabError } from './contract'
 import { parseModels, type ModelSummary } from './models'
+import { reasonWord as sharedWord } from './results'
 
 /*
  * "Used by" (finance-backend BE-40, ENG-353): `GET /v1/model-lab/features/used-by`
@@ -20,25 +21,15 @@ import { parseModels, type ModelSummary } from './models'
  * "Used by"; the composer may read the same call through `source.featureUse(null)`.
  */
 
-/** Each closed reason in the reader's words (1–3 words; `lib/missing-value.ts` style). An unknown word reads "Not read". */
+/** Where the word stands alone, without its detail, these say more than the shared one (`results.ts` `reasonWord`). */
 const REASON_WORDS: Readonly<Record<string, string>> = {
   results_expired: 'Results expired',
   bundle_v1: 'Older run',
-  not_exported: 'Not recorded',
-  export_invalid: 'Not recorded',
-  no_importance: 'Not recorded',
   importance_sources_differ: 'Not comparable',
   bundle_not_published: 'Not published',
-  variant_failed: 'Run failed',
-  stored_results_invalid: 'Failed checks',
-  storage_unavailable: 'Not loaded',
-  not_read_in_list: 'Not read',
-  run_not_completed: 'Still running',
-  results_temporarily_unavailable: 'Not loaded',
-  importance_all_zero: 'No weights',
   importance_negative: 'Not comparable',
 }
-export const reasonWord = (reason: string | null | undefined): string => (reason ? REASON_WORDS[reason] ?? 'Not read' : 'Not read')
+export const reasonWord = (reason: string | null | undefined): string => (reason ? REASON_WORDS[reason] ?? sharedWord(reason) : 'Not read')
 
 /** `PARAMS['model']` ids to their names, as the composer names them (`lib/model-lab/params.ts`). */
 const MODEL_NAMES: Readonly<Record<string, string>> = {

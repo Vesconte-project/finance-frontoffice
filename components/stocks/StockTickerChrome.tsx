@@ -9,8 +9,7 @@ import WatchlistButton from '@/components/WatchlistButton'
 import StockDataExportButton from '@/components/stocks/StockDataExportButton'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
-import { formatMoney } from '@/lib/currency'
-import { isoCurrency } from '@/lib/display-currency'
+import { currencyUnit, formatMoney } from '@/lib/currency'
 import type { StockTickerChromeData } from '@/lib/stock-ticker-chrome'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
 import styles from './StockTickerChrome.module.css'
@@ -114,7 +113,7 @@ export default function StockTickerChrome({
   useEffect(() => setJumpState({ company: { ticker, kind, name: displayName } }), [ticker, kind, displayName])
   const requestedCurrency = useDisplayCurrencyParam()
   // The listing's own currency is no conversion.
-  const displayCurrency = resolved.price !== null && requestedCurrency && requestedCurrency !== isoCurrency(resolved.currency) ? requestedCurrency : null
+  const displayCurrency = resolved.price !== null && requestedCurrency && requestedCurrency !== currencyUnit(resolved.currency)?.currency ? requestedCurrency : null
   const converted = useConvertedPrice(resolved.ticker, displayCurrency)
 
   return (

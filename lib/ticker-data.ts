@@ -1,5 +1,4 @@
 import { cache } from 'react'
-import type { AnalystConsensus } from './analyst-consensus'
 import { BackendDataError, fetchBackendJson } from './backend'
 import { fetchInDisplayCurrency } from './display-currency-server'
 
@@ -39,11 +38,6 @@ export type MarketStatsSnapshot = {
 export type TickerProfileSummary = {
   // Snapshot/as-of value, sourced from report-dated fundamentals.
   marketCap: number | null
-  // Latest descriptive metadata is intentionally separate and must not be
-  // used for an as-of card or scorecard/model interpretation.
-  latestMarketCap: number | null
-  latestMarketCapUpdatedAt: string | null
-  latestMarketCapSource: 'feature_store.instrument' | null
   trailingPe: number | null
   /** In percent, as the company page prints it. */
   dividendYield?: number | null
@@ -88,6 +82,7 @@ export type LatestFundamentalsRow = {
   metricLabel: string
   valueNumber: number | null
   valueDisplay: string | null
+  /** What the number is, in the words of `lib/figure-unit.ts`. Null: it is not known, and the number is not written. */
   unit: string | null
   periodEnd: string | null
   asOf: string | null
@@ -103,7 +98,9 @@ export type LatestFundamentalsRow = {
 export type NextEarningsRow = {
   ticker: string
   earningsDate: string | null
-  earningsTime: string | null
+  resultId?: string | null
+  /** When, in the answers that say it (`lib/when.ts`). */
+  when?: unknown
   epsEstimate: number | null
   revenueEstimate: number | null
   fiscalPeriod: string | null
@@ -113,6 +110,8 @@ export type NextEarningsRow = {
 export type EarningsHistoryRow = {
   ticker: string
   earningsDate: string | null
+  resultId?: string | null
+  when?: unknown
   fiscalPeriod: string | null
   epsActual: number | null
   epsEstimate: number | null
@@ -128,7 +127,6 @@ export type TickerPageSummary = Partial<import('./listing-lifecycle').Lifecycle>
 
   earningsModelInputs?: unknown
   ticker: string
-  analystConsensus?: AnalystConsensus | null
   asset?: {
     /** `ticker_registry.instrument_type`: equity, adr, etf, country_fund, index_proxy or unknown. */
     assetType?: string | null

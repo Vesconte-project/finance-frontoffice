@@ -60,7 +60,8 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
     if (value === null || value === undefined || value === NOT_KNOWN) return <MissingValue reason={row.missing ?? NOT_KNOWN} subject={`${row.name}, ${column.label}`} />
     if (column.date) return formatInstrumentDate(String(value).slice(0, 7))
     if (typeof value === 'string' || !column.unit) return value
-    return <span data-tone={column.signed === 'price' ? changeTone(value, 'price') : undefined}>{column.signed ? formatSignedInstrumentValue(value, column.unit) : formatInstrumentValue(value, column.unit)}</span>
+    const written = (column.signed ? formatSignedInstrumentValue : formatInstrumentValue)(value, column.unit)
+    return <span data-tone={column.signed === 'price' ? changeTone(written, 'price') : undefined}>{written}</span>
   }
   const columnsOf = (which: readonly MemberColumn[]) => which.map((column): SortColumn<MemberRow> => ({ key: column.key, label: column.label, numeric: Boolean(column.unit || column.date), upFirst: column.date, value: (row) => row.cells[column.key] ?? null, cell: (row) => cell(row, column) }))
   const shown: SortColumn<MemberRow>[] = [

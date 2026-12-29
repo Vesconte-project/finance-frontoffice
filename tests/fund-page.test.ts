@@ -4,10 +4,11 @@ import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
-import { AROUND, CLOSE_FROM, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
+import { AROUND, CLOSE_FROM, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST } from '../lib/instruments/fund-reader'
 import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
 import { AnswerError } from '../lib/instruments/contract'
 import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
+import { runsOf, timed } from '../lib/instruments/series'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */
 
@@ -158,7 +159,7 @@ test('what moves a fund: the figures of the answer, under the site’s names', (
   assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/stocks/SPY'], ['Long US government bonds', 'TLT', '/stocks/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/stocks/QAFXC']])
   assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.link)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
   assert.equal(link!.basis, 'with payouts, in euros')
-  assert.deepEqual([link!.factors[1].link['3Y'].tie, link!.factors[1].weeks.other], [answer.others[1].windows[1].tie, answer.others[1].weeks.other])
+  assert.deepEqual([link!.factors[1].link['3Y'], link!.factors[1].weeks.other], [answer.others[1].windows[1].link, answer.others[1].weeks.other])
   assert.deepEqual(currency!.views.map((view) => view.key), ['EUR', 'GBP', 'JPY'])
   assert.deepEqual(currency!.series, [{ key: 'own', name: 'In US dollars' }, { key: 'rate', name: 'Exchange rate' }])
   const last = currency!.views[0].columns.at(-1)!, year = answer.effects[0].years.at(-1)
@@ -203,7 +204,7 @@ test('a year that cannot be measured leaves the note of the open one, and a year
 test('answers on moves and payouts that are not the contract’s are refused', () => {
   const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), AnswerError) }
   broken('exposure', readMoves, (answer) => { answer.others[0].weeks.own.pop() })
-  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].weeks = 9999 })
+  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].link.rows = 9999 })
   broken('exposure', readMoves, (answer) => { answer.instrument.id = 'QAX' })
   broken('exposure', readMoves, (answer) => { delete answer.effects[0].years[0].to })
   broken('income', readIncome, (answer) => { answer.years[0].quarters.pop() })
@@ -338,12 +339,13 @@ test('only funds that share enough are near, and none is an answer too', () => {
 })
 
 test('the wheel holds funds, the ones that share their holdings apart from the others', () => {
-  const { connections } = readRelated(sent('QAFLC', 'related'), 'QAFLC', false, TODAY)
+  const { connections, held } = readRelated(sent('QAFLC', 'related'), 'QAFLC', false, TODAY)
   assert.ok(connections.length <= AROUND)
-  assert.ok(connections.every((item) => Math.abs(item.tie) >= TIED_FROM))
+  assert.ok(held >= connections.length && connections.every((item) => item.link))
   const loose = sent('QAFLC', 'related')
-  for (const peer of loose.peers) peer.tie = 0.1
-  assert.deepEqual(readRelated(loose, 'QAFLC', false, TODAY).connections, [])
+  // A weak link is no reason to leave a fund out: its range and its luck say how weak.
+  for (const peer of loose.peers) Object.assign(peer.link, { value: 0.02, low: -0.3, high: 0.34, luck: 99.9 })
+  assert.equal(readRelated(loose, 'QAFLC', false, TODAY).connections.length, connections.length)
   assert.deepEqual([...new Set(connections.map((item) => item.kind))], ['fund'])
   assert.deepEqual(connections.filter((item) => item.group === 'Shared holdings').map((item) => item.short), ['QAFXA', 'QAFXB'])
   assert.equal(connections.find((item) => item.short === 'QAFXA')!.basis, '62% in the same holdings')
@@ -358,7 +360,7 @@ test('what a fund costs and its size, beside those of the others', () => {
   const large = cost('QAFLC')!, of = (key: string) => large.others.find((item) => item.key === key)
   assert.deepEqual(large.measures.map((measure) => measure.label), ['Yearly cost', 'Size'])
   close(large.own.values[0]!, 0.09, 1e-9, 'cost')
-  assert.deepEqual([large.own.values[1], large.own.waived, large.own.sized], [4.1e10, true, '2026-09-30'])
+  assert.deepEqual([large.own.values[1], large.own.waived, large.own.sized], [4.1e10, true, { date: '2026-09-30', source: 'filings' }])
   assert.deepEqual(large.alike, ['QAFXB', 'QAFXA', 'QAFXC'])
   // Every one with a figure, those too that are not among the closest; nothing of it is read from `peers`.
   assert.ok(of('QAFZZ') && !sent('QAFLC', 'related').peers.some((peer: Json) => peer.instrument.id === 'QAFZZ'))
@@ -389,6 +391,19 @@ test('what a fund costs and its size, beside those of the others', () => {
   for (const spoil of [(answer: Json) => { answer.cost.value = '0.09%' }, (answer: Json) => { delete answer.compared.find((peer: Json) => peer.cost).cost.afterWaivers }, (answer: Json) => { answer.netAssets.date = null }]) assert.throws(() => cost('QAFLC', spoil), AnswerError)
 })
 
+test('days without prices break the line of a fund and each of its readings, as on the page of a market', () => {
+  const answer = sent('QAFLC', 'study'), dates = answer.series[0].points.map(({ date }: Json) => date), hole = { from: dates[500], to: dates[520] }
+  answer.series[0].points = answer.series[0].points.filter((_: Json, index: number) => index <= 500 || index >= 520)
+  answer.series[0].holes = [hole]
+  answer.measures[0].holes = [hole]
+  answer.measures[1].holes = []
+  const { series, gaps, measures } = readStudy(answer, 'QAFLC', false).study!, runs = runsOf(timed(series[0].points, -Infinity), gaps!)
+  assert.deepEqual([runs.length, runs[0].at(-1)!.date, runs[1][0].date, gaps![0].reason], [2, hole.from, hole.to, 'No prices'])
+  assert.deepEqual(measures.map((measure) => measure.gaps?.length), [1, 0, undefined, undefined, undefined])
+  assert.deepEqual(measures[0].gaps, gaps)
+  assert.throws(() => readStudy({ ...answer, series: [{ ...answer.series[0], holes: [{ from: hole.to, to: hole.from }] }] }, 'QAFLC', false), AnswerError)
+})
+
 test('the first chapter: the line, its changes and its readings as they came', () => {
   const answer = sent('QAFLC', 'study'), { study, band, context } = readStudy(answer, 'QAFLC', false)
   assert.equal(band.value!.value, answer.value.value)
@@ -405,6 +420,7 @@ test('the first chapter: the line, its changes and its readings as they came', (
   // A reading that could not be worked out is not in the answer, nor on the page.
   assert.deepEqual(readStudy({ ...answer, measures: answer.measures.slice(2, 3) }, 'QAFLC', false).study!.measures.map((measure) => measure.key), ['year_return'])
   assert.equal(readStudy({ ...answer, measures: [] }, 'QAFLC', false).study!.measures.length, 0)
+  assert.ok(!('gaps' in study!) && study!.measures.every((measure) => !('gaps' in measure)))
   assert.equal(readStudy({ ...answer, series: [], ranges: [], measures: [], unit: null }, 'QAFLC', false).study, null)
   assert.equal(readStudy({ ...answer, value: null, change: null }, 'QAFLC', false).band.value, null)
 })
@@ -733,7 +749,7 @@ test('a currency without a rate leaves the related funds in the fund’s own, as
   const answer = whole(path, search)
   if (!path.endsWith('/related') || search.get('currency') !== 'EUR') return answer
   const body = structuredClone((answer as Sent).body) as { own: object; peers: object[] }
-  for (const year of [body.own, ...body.peers]) Object.assign(year, { missing: 'no_rate', change: null, line: null, tie: null })
+  for (const year of [body.own, ...body.peers]) Object.assign(year, { missing: 'no_rate', change: null, line: null, link: null })
   return { status: 200, body }
 }, async (asked) => {
   const related = await fundRelated('QAFLC', 'EUR', 'USD')

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Check, Minus, X, History } from 'lucide-react'
 import type { CheckState } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
@@ -46,6 +47,11 @@ export function Section({ title, aside, children, className, level = 2 }: { titl
   )
 }
 
+/** An input's column name, free to go to a second line after an underscore: a long one never leaves a phone or its tile. */
+export function ColumnName({ id }: { id: string }) {
+  return id.split(/(?<=_)/).map((piece, index) => <Fragment key={index}>{index > 0 ? <wbr /> : null}{piece}</Fragment>)
+}
+
 /**
  * A Model Lab page's title and its actions. There is no lede under the title (the
  * copy budget in `docs/design/design-system.md`, "Copy").
@@ -58,7 +64,7 @@ export function PageTitle({ title, actions }: {
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <h1 className="text-page-title text-content-primary">{title}</h1>
+      <h1 className="text-page-title text-content-primary"><ColumnName id={title} /></h1>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )

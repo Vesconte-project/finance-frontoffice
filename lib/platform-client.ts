@@ -14,9 +14,9 @@ const messages: Record<number, string> = {
 }
 export class PlatformError extends Error {
   /**
-   * The JSON `detail` of a refusal, when the platform sent one (a keep's `{reason, guards}`, an AI
-   * tool's `{code, reference}`); never shown as is. For Clerk's request to prove who is asking, the
-   * body as Clerk's window reads it.
+   * The JSON `detail` of a refusal, when the platform sent one (`{reason}`, a keep's `{reason, guards}`,
+   * an AI tool's `{code, reference}`); never shown as is. For Clerk's request to prove who is asking,
+   * the body as Clerk's window reads it.
    */
   constructor(readonly status: number, readonly retryAfter: number | null = null, readonly detail: unknown = null, readonly asOf: number | null = null) {
     super(messages[status] || 'The service could not complete this request.')
@@ -47,10 +47,13 @@ export function isAccountClosing(error: unknown): boolean {
   return error instanceof PlatformError && error.status === 403 && error.detail === ACCOUNT_CLOSING
 }
 
+/** The statuses whose body can say why: what ran out (402), who may (403), what is in the way (409, 422). */
+const REFUSALS: ReadonlySet<number> = new Set([402, 403, 409, 422])
+
 // The closed allowlist: a path outside its method's list is refused here as a 404 and never sent.
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|variants/v[0-9]{3}(?:/predictions)?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
-const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|analytics/events|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
+const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|holdout|variants/v[0-9]{3}(?:/(?:predictions|view))?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
+const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
   let base: string
@@ -96,7 +99,7 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
         const milliseconds = retryAfterMs(raw)
         const retryAfter = milliseconds === null ? null : Math.ceil(milliseconds / 1000)
         let detail: unknown = null
-        if (response.status === 403 || response.status === 409 || route.startsWith('/ai/')) {
+        if (REFUSALS.has(response.status) || route.startsWith('/ai/')) {
           try {
             const body = (await response.json()) as { detail?: unknown }
             detail = isReverificationHint(body) ? { clerk_error: body.clerk_error } : body?.detail ?? null

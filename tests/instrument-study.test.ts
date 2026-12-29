@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { marketMap } from '../lib/instruments/market-map'
 import { RANKED_ROWS } from '../lib/instruments/ranked'
+import { madeLink } from '../lib/instruments/examples/derive'
+import { countedWords, doubtWords, luckOf, shortDoubt, type Link } from '../lib/instruments/links'
 import { relatedGroups } from '../lib/instruments/related'
 import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry } from '../lib/relationship-orbit'
 import type { StudyView } from '../lib/instruments/study'
@@ -82,36 +84,68 @@ for (const [name, connections] of PAGES) {
   })
 }
 
-test('no name on a wheel covers another name or a ball, on a wide page or a phone', () => {
-  for (const [name, connections] of PAGES) for (const [box, size] of [[WIDE_BOX, 0.9], [COMPACT_BOX, 0.56]] as const) {
-    const groups = relatedGroups(connections), ties = groups.flatMap(({ key, items }) => items.map((item) => ({ symbol: item.short ?? item.name, zoneId: key, correlation: Math.abs(item.tie!) })))
-    const { nodes } = orbitGeometry({ zoneId: '', ties, hidden: 0, zoneOrder: groups.map(({ key }) => key), scale: 'even' }, box)
-    assert.equal(nodes.length, ties.length)
-    for (const node of nodes) assert.equal(node.correlation, ties.find((tie) => tie.symbol === node.symbol)!.correlation, 'a trade of places changes no strength')
-    // The letters alone, without the room around them.
-    const names = nodes.map((node) => {
-      const { side, dx, dy } = nameFrom(node, true), wide = (node.symbol.length * 6.9) / size, from = node.x + dx / size, left = side === 'start' ? from + 4 / size : side === 'end' ? from - wide - 4 / size : from - wide / 2
-      return { left, right: left + wide, top: node.y + (dy - 5) / size, bottom: node.y + (dy + 5) / size }
-    })
-    names.forEach((one, index) => nodes.forEach((node, other) => {
-      if (other === index) return
-      const second = names[other], away = Math.hypot(node.x - Math.max(one.left, Math.min(one.right, node.x)), node.y - Math.max(one.top, Math.min(one.bottom, node.y)))
-      assert.ok(away >= node.radius * 0.7, `${name}, ${box.width}: ${nodes[index].symbol} covers the ball of ${node.symbol}`)
-      assert.ok(one.right <= second.left || second.right <= one.left || one.bottom <= second.top || second.bottom <= one.top, `${name}, ${box.width}: ${nodes[index].symbol} covers ${node.symbol}`)
-    }))
+type Tied = { symbol: string; zoneId: string; correlation: number }
+/** What covers what on a wheel at every size it is drawn at, by the room that each name takes on screen. */
+function covered(name: string, ties: Tied[], box: typeof WIDE_BOX, zoneOrder?: string[]) {
+  const { nodes, named, centre, core } = orbitGeometry({ zoneId: '', ties, hidden: 0, zoneOrder, scale: 'even', name }, box), said: string[] = []
+  assert.equal(nodes.length, ties.length)
+  for (const node of nodes) assert.equal(node.correlation, ties.find((tie) => tie.symbol === node.symbol)!.correlation, 'a trade of places changes no strength')
+  for (const size of box === COMPACT_BOX ? [0.4867, 0.55, 0.5833, 0.65] : [0.52, 0.56, 0.6, 0.636, 0.66, 0.7, 0.76, 0.9, 1]) {
+    type Rect = { of: string; left: number; right: number; top: number; bottom: number }
+    const rect = (of: string, left: number, top: number, wide: number, tall: number): Rect => ({ of, left, right: left + wide, top, bottom: top + tall }), meet = (one: Rect, two: Rect) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 0.5 && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 0.5
+    // Its own ball may touch the ground that a name stands on, never its letters.
+    const lettersOf = (one: Rect): Rect => ({ ...one, left: one.left + 4, right: one.right - 4, top: one.top + 3, bottom: one.bottom - 3 })
+    const touches = (one: Rect, ball: Rect) => { const x = (ball.left + ball.right) / 2, y = (ball.top + ball.bottom) / 2; return Math.hypot(x - Math.min(Math.max(x, one.left), one.right), y - Math.min(Math.max(y, one.top), one.bottom)) < (ball.right - ball.left) / 2 - 0.5 }
+    const names = nodes.filter((node) => !node.unnamed).map((node) => { const { side, dx, dy } = nameFrom(node, true), wide = node.symbol.length * 6.92 + 8, x = node.x * size + dx; return rect(node.symbol, side === 'start' ? x : side === 'end' ? x - wide : x - wide / 2, node.y * size + dy - 7.7, wide, 15.4) })
+    const balls = nodes.map((node) => rect(`the ball of ${node.symbol}`, (node.x - node.radius) * size, (node.y - node.radius) * size, node.radius * 2 * size, node.radius * 2 * size)), wide = name.length * 7.88 + 9.6
+    const middle = named !== null && size >= named ? [rect('the centre', centre.x * size - wide / 2, (centre.y + core + 14) * size, wide, 20)] : []
+    for (const one of names) if (one.left < -0.5 || one.right > box.width * size + 0.5) said.push(`${one.of} runs over the edge at ${size}`)
+    for (const [index, one] of [...names, ...middle].entries()) for (const other of [...balls, ...[...names, ...middle].slice(index + 1)]) if (other.of === `the ball of ${one.of}` ? touches(lettersOf(one), other) : meet(one, other)) said.push(`${one.of} covers ${other.of} at ${size}`)
+  }
+  return { said, unnamed: nodes.filter((node) => node.unnamed).map(({ symbol }) => symbol), named }
+}
+
+test('every ball has its name, and none covers another, a ball or the edge, on a wide page or a phone', () => {
+  for (const [name, connections] of PAGES) for (const box of [WIDE_BOX, COMPACT_BOX]) {
+    const groups = relatedGroups(connections), ties = groups.flatMap(({ key, items }) => items.map((item) => ({ symbol: item.short ?? item.name, zoneId: key, correlation: Math.abs(item.link!.value) })))
+    const { said, unnamed } = covered(name.slice(0, 12), ties, box, groups.map(({ key }) => key))
+    assert.deepEqual([said, unnamed], [[], []], `${name}, ${box.width}`)
   }
 })
 
+test('18 countries have their names however alike they moved, and the centre leaves its own where a ball is under it', () => {
+  const names = ['Austria', 'Finland', 'Netherlands', 'Ireland', 'Belgium', 'Spain', 'Denmark', 'Portugal', 'Luxembourg', 'France', 'Italy', 'Sweden', 'Greece', 'Cyprus', 'Czechia', 'Poland']
+  for (const [first, step] of [[0.985, 0.004], [0.79, 0.008], [0.9, 0.04]]) for (const box of [WIDE_BOX, COMPACT_BOX]) {
+    const { said, unnamed } = covered('Germany 10-year', [...names.map((symbol, at) => ({ symbol, zoneId: 'Europe', correlation: first - at * step })), { symbol: 'Japan', zoneId: 'Asia Pacific', correlation: 0.4 }, { symbol: 'United States', zoneId: 'North America', correlation: 0.76 }], box)
+    assert.deepEqual([said, unnamed], [[], []], `from ${first}, ${box.width}`)
+  }
+  const two = (name: string) => covered(name, [{ symbol: 'A', zoneId: 'a', correlation: 0.8 }, { symbol: 'B', zoneId: 'a', correlation: 0.8 }], COMPACT_BOX).named
+  assert.equal(two('Qa Bit'), 0, 'with room it stays')
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.8 })), COMPACT_BOX).named, null)
+  // On a large drawing there is room again, the later the nearer the balls are.
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.8 })), WIDE_BOX).named, 0.72)
+  assert.equal(covered('US 10-year', names.map((symbol) => ({ symbol, zoneId: 'a', correlation: 0.85 })), WIDE_BOX).named, 0.9)
+})
+
+test('where names have no room, as many as fit are written and none covers another', () => {
+  const long = ['Dow Jones Industrial Average', 'S&P/TSX Composite', 'STOXX Europe 600', 'OMX Stockholm 30', 'SMI', 'CAC 40', 'MSCI ACWI', 'Nasdaq Composite', 'EURO STOXX 50', 'FTSE All-Share']
+  const { said, unnamed } = covered('S&P 500', long.flatMap((symbol, at) => [0.95, 0.7].map((from, half) => ({ symbol: half ? `${symbol} B` : symbol, zoneId: 'a', correlation: from - at * 0.02 }))), COMPACT_BOX)
+  assert.deepEqual(said, [])
+  assert.ok(unnamed.length > 0 && unnamed.length <= 10, `${unnamed.length} without a name`)
+})
+
 test('what moves against the centre has its own side, after what moves with it', () => {
-  const signs = relatedGroups(PAGES[1][1]).map(({ items }) => items.map((item) => Math.sign(item.tie!)))
+  const signs = relatedGroups(PAGES[1][1]).map(({ items }) => items.map((item) => Math.sign(item.link!.value)))
   for (const sector of signs) assert.equal(new Set(sector).size, 1)
   const order = signs.map(([sign]) => sign)
   assert.deepEqual(order, [...order].sort((a, b) => b - a))
   assert.ok(order.includes(-1) && order.includes(1))
 })
 
-test('a connection with no measured tie or no group is left out of the wheel', () => {
-  assert.deepEqual(relatedGroups([{ key: 'a', kind: 'company', name: 'A', basis: 'sells to it', group: 'Airlines' }, { key: 'b', kind: 'company', name: 'B', basis: 'sells to it', tie: 0, group: 'Airlines' }, { key: 'c', kind: 'company', name: 'C', basis: 'sells to it', tie: 0.4 }]), [])
+test('a connection with no measured link or no group is left out of the wheel', () => {
+  assert.deepEqual(relatedGroups([{ key: 'a', kind: 'company', name: 'A', basis: 'sells to it', group: 'Airlines' }, { key: 'b', kind: 'company', name: 'B', basis: 'sells to it', group: 'Airlines' }, { key: 'c', kind: 'company', name: 'C', basis: 'sells to it', link: madeLink(0.4, 1) }]), [])
+  // A link of 0 is a measured one.
+  assert.equal(relatedGroups([{ key: 'd', kind: 'company', name: 'D', basis: 'sells to it', link: madeLink(0, 1), group: 'Airlines' }])[0].items.length, 1)
 })
 
 type Spot = { x: number; y: number }
@@ -195,4 +229,17 @@ test('a share price is the same amount in every currency', () => {
   const amount = (text: string) => Number(text.replace(/[^\d.]/g, ''))
   const yen = countryRanking('japan', 'JPY').companies, dollars = countryRanking('japan', 'USD').companies, rate = rateOf('JPY', 'USD')[LAST_DAY]
   for (const [symbol, company] of Object.entries(yen)) assert.ok(Math.abs(amount(company.price!) * rate - amount(dollars[symbol].price!)) < 0.02, `${symbol}: ${company.price} and ${dollars[symbol].price}`)
+})
+
+test('a link says its range and how often luck does as much, and never that it is true or false', () => {
+  const link: Link = { value: -0.35, low: -0.62, high: 0.012, right: 95, luck: 5.4, compared: 4, rows: 52, cases: 47 }
+  assert.equal(doubtWords(link), 'Between \u22120.62 and +0.01. Luck alone gives a link at least this far from 0 in 5.4 of 100')
+  assert.equal(shortDoubt(link), '\u22120.35 (\u22120.62 to +0.01), luck 5.4 in 100')
+  // Under 10 the decimal stays: at 5 a range leaves 0 out, and at 5.4 it does not.
+  assert.deepEqual([0.1, 0.9, 1, 5, 5.4, 32.4, 99, 99.4, 100].map(luckOf), ['less than 1', 'less than 1', '1', '5', '5.4', '32', '99', 'more than 99', 'more than 99'])
+  assert.equal(doubtWords({ ...link, low: null, high: null, right: null, luck: null, compared: null, rows: 2, cases: null }), 'Only 2 in common, too few changes to measure its range or its luck')
+  assert.equal(countedWords([link, { ...link, right: 90 }]), 'The ranges and the luck count all 4 that were compared. In 90 to 95 of 100 lists like this one, every range holds its link.')
+  assert.match(countedWords([{ ...link, compared: 1 }])!, /^Each range and each luck count one comparison alone\. In 95 of 100 like it/)
+  // The made-up links of the drawn pages keep the promise of the real ones.
+  for (const value of [0, 0.1, 0.28, 0.33, -0.4, 0.99]) for (const compared of [1, 4, 30]) { const { low, high, luck } = madeLink(value, compared); assert.equal(low! > 0 || high! < 0, luck! <= 5, `${value} of ${compared}`) }
 })

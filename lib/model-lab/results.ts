@@ -1,9 +1,11 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type UnscoredTail, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type HoldOutJob, type HoldOutJobStatus, type JointBar, type NotScored, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type UnscoredTail, type Variant, type VariantDetail } from './contract'
 import { readCheckSummary } from './check-summary'
 import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
 import { withRunContext } from './run-context'
+import { servedSettingText } from './calendar-days'
+import { withDatedBy, withHoldOutDays } from './counted-days'
 import { readReasonCode, withPeriodReason, withTestPeriods } from './test-periods'
 
 
@@ -197,12 +199,22 @@ export function keptVariantId(results: TestResults): string | null {
   return results.variants.some((v) => v.id === kept.variantId) ? kept.variantId : null
 }
 
+/** A variant as the pages name it: "v3" for `v003`. */
+export const shortVariant = (id: string): string => id.replace(/^v0*/, 'v')
+
 const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
+const HOLDOUT_JOB_STATUSES: readonly HoldOutJobStatus[] = ['queued', 'running', 'completed', 'failed', 'cancelled']
 
 /** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. The run it names is null once that run is deleted. */
 export function isHoldOutOpening(o: unknown): boolean {
   return isRecord(o) && textOrNull(o.testId) && textOrNull(o.variantId) && (o.keepIndex === null || isCount(o.keepIndex)) && isText(o.openedBy) && isText(o.openedAt) && !Number.isNaN(Date.parse(o.openedAt))
     && isDay(o.from) && isDay(o.to) && isCount(o.configurationsSeen) && typeof o.seenBefore === 'boolean'
+}
+
+/** Why one variant has no hold-out numbers (ENG-1695); false when any field is off. A null reason always says why it is null. */
+export function isNotScored(row: unknown): boolean {
+  return isRecord(row) && isText(row.variantId) && textOrNull(row.failureCode) && textOrNull(row.failureStage) && textOrNull(row.failureReason)
+    && isRecord(row.unavailable) && Object.values(row.unavailable).every(isText) && (row.failureReason !== null || isText(row.unavailable.failureReason))
 }
 
 /**
@@ -218,6 +230,7 @@ function checkHoldOut(value: unknown): void {
   for (const key of ['from', 'to'] as const) if (value[key] !== undefined && value[key] !== null && !isDay(value[key])) fail()
   if (value.seenBefore !== undefined && value.seenBefore !== null && typeof value.seenBefore !== 'boolean') fail()
   if (value.opened !== undefined && value.opened !== null && !isHoldOutOpening(value.opened)) fail()
+  if (value.notScored !== undefined && !listOf(value.notScored, isNotScored)) fail()
   const r = value.results
   if (r !== undefined && r !== null) {
     if (!isRecord(r) || !isText(r.variantId) || !(r.tradingDays === null || isCount(r.tradingDays)) || !isRecord(r.metrics)) fail()
@@ -228,15 +241,58 @@ function checkHoldOut(value: unknown): void {
   if (value.status === 'opened' && !isRecord(value.opened)) fail()
 }
 
-/** The hold-out as served, its sealed numbers with their test periods read alone (ENG-1570). */
-function withSealedPeriods(value: unknown): unknown {
-  return isRecord(value) && isRecord(value.results) ? { ...value, results: withTestPeriods(value.results) } : value
+/* What can be asked and the last job (ENG-504), each read alone: absent stays absent, a shape that does not fit is null and offers nothing, never a failed page. */
+
+const isMoment = (value: unknown): value is string => isText(value) && !Number.isNaN(Date.parse(value))
+
+/** A price goes with a job of its own, and none with stored numbers, which open free. */
+function isHoldOutAsk(ask: unknown): boolean {
+  return isRecord(ask) && isText(ask.variantId) && typeof ask.stored === 'boolean' && (ask.stored ? ask.cost === null : isNumber(ask.cost) && ask.cost > 0)
+    && (ask.estimatedSeconds === null || (isNumber(ask.estimatedSeconds) && ask.estimatedSeconds >= 0)) && (ask.mayNotFinish === null || typeof ask.mayNotFinish === 'boolean') && (ask.until === null || isMoment(ask.until))
+}
+
+/** The jobs of the platform are written `canceled`, its runs and this job `cancelled`: one word here. */
+export function readHoldOutJobStatus(value: unknown): HoldOutJobStatus | null {
+  const status = value === 'canceled' ? 'cancelled' : value
+  return HOLDOUT_JOB_STATUSES.find((known) => known === status) ?? null
+}
+
+function readHoldOutJob(job: unknown): HoldOutJob | null {
+  if (!isRecord(job) || !isText(job.id) || !isText(job.variantId) || !isMoment(job.askedAt) || typeof job.cancelRequested !== 'boolean' || !isNumber(job.cost) || job.cost < 0) return null
+  const status = readHoldOutJobStatus(job.status)
+  // A reason that does not fit is one this page cannot read: the job still ended, and still cost what it says.
+  return status && { id: job.id, variantId: job.variantId, status, askedAt: job.askedAt, cancelRequested: job.cancelRequested, cost: job.cost, failure: isNotScored(job.failure) ? (job.failure as unknown as NotScored) : null }
+}
+
+/** The longest it may run is said when it is known: absent stays absent, and anything but a length of time is not known. */
+const withLimit = (ask: unknown): unknown => (isRecord(ask) && ask.limitSeconds !== undefined && !(isNumber(ask.limitSeconds) && ask.limitSeconds > 0) ? { ...ask, limitSeconds: null } : ask)
+
+function withHoldOutStep(value: Record<string, unknown>): Record<string, unknown> {
+  const { ask, askUnavailable, job, ...rest } = value
+  const misfit = ask !== undefined && ask !== null && !isHoldOutAsk(ask)
+  return {
+    ...rest,
+    ...(ask === undefined ? {} : { ask: misfit ? null : withLimit(ask) }),
+    ...(misfit ? { askUnavailable: 'detail_part_unreadable' } : askUnavailable === undefined ? {} : { askUnavailable: askUnavailable === null || isText(askUnavailable) ? askUnavailable : 'detail_part_unreadable' }),
+    ...(job === undefined ? {} : { job: readHoldOutJob(job) }),
+  }
+}
+
+/** Whether another program measured the hold-out (ENG-504): absent stays absent, and anything but yes or no is not known. */
+const withEnginesChanged = (results: Record<string, unknown>): Record<string, unknown> =>
+  results.enginesChanged === undefined || typeof results.enginesChanged === 'boolean' ? results : { ...results, enginesChanged: null }
+
+/** The hold-out as served, with its step read alone, and so its numbers' test periods (ENG-1570) and days (ENG-1723). */
+function withSealedParts(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const step = withHoldOutStep(value)
+  return isRecord(step.results) ? { ...step, results: withEnginesChanged(withHoldOutDays(withTestPeriods(step.results))) } : step
 }
 
 /** The `hold_out` of an opening's answer, read as on the results. */
 export function parseHoldOut(value: unknown): HoldOut {
   checkHoldOut(value)
-  return withSealedPeriods(value) as HoldOut
+  return withSealedParts(value) as HoldOut
 }
 
 /* ---------- stage counts and honest set results (finance-backend #164, #173; R5 G1, G2, D6) ---------- */
@@ -355,7 +411,12 @@ export function parseTestResults(value: unknown): TestResults {
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
   // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
   if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && textOrNull(f.failureStage))) fail()
-  return withPeriods(withJobs(withSetParts(value))) as unknown as TestResults
+  return withPeriods(withJobs(withSettingWords(withSetParts(value)))) as unknown as TestResults
+}
+
+/** The compared settings, with the lengths in calendar days in the site's words (`servedSettingText`). */
+function withSettingWords(value: Json): Json {
+  return { ...value, dimensions: (value.dimensions as Json[]).map((d) => ({ ...d, labels: (d.labels as string[]).map((label) => servedSettingText(d.id as string, label)) })) }
 }
 
 /** ENG-1570: each variant's test periods, the hold-out's, and why a failed variant's training stopped. */
@@ -364,7 +425,7 @@ function withPeriods(value: Json): Json {
   return {
     ...value,
     variants: (value.variants as Json[]).map(withTestPeriods),
-    holdOut: withSealedPeriods(value.holdOut),
+    holdOut: withSealedParts(value.holdOut),
     ...(failed ? { failedVariants: failed.map((f) => (readReasonCode(f.failureReason) === f.failureReason ? f : { ...f, failureReason: null })) } : {}),
   }
 }
@@ -454,7 +515,7 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   checkReasons(value.unavailable)
   // The Checks tally (FV-41): absent stays absent, null keeps its reason, a misfit is unavailable; never thrown.
   const summary = readCheckSummary(value.checkSummary, isRecord(value.unavailable) ? value.unavailable.checkSummary : undefined, 'checkSummary' in value)
-  return withBlocks(withRunContext(withPhase4(withPeriodReasons(withTestPeriods({ ...value, job: readJob(value.job), checkSummary: summary }))))) as unknown as VariantDetail
+  return withBlocks(withRunContext(withPhase4(withPeriodReasons(withTestPeriods(withDatedBy({ ...value, job: readJob(value.job), checkSummary: summary })))))) as unknown as VariantDetail
 }
 
 /** Each period's `reason` in the two lists that carry it (ENG-1570). */
@@ -842,6 +903,9 @@ function withPhase4(value: Json): Json {
   return out
 }
 
+/** The retention took it: one word for the run, its results and its receipt, whichever of them the code names. */
+const REMOVED = { word: 'Removed', detail: 'Removed after its retention period.' } as const
+
 /*
  * Why a value is missing, in two parts (FV-19): a reason of one to three words for
  * the dashed mark, and a short detail in the reader's words for its tip. The detail
@@ -852,6 +916,21 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   benchmark_is_cash: { word: MISSING_REASON.notCalculated, detail: 'Compared with cash, which has no benchmark line.' },
   benchmark_completeness_unknown: { word: MISSING_REASON.notKnown, detail: 'Benchmark prices are not confirmed for every day.' },
   benchmark_days_missing: { word: MISSING_REASON.notCalculated, detail: 'The benchmark had days without a price.' },
+  // The view of a finished run (ENG-1724, `run-view.ts` `missingText`, which adds the stock and the days).
+  return_days_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run is from before its days were kept.' },
+  currency_choice_needed: { word: 'Choose a currency', detail: 'The stocks are in several currencies, so one must be chosen.' },
+  currency_unknown: { word: MISSING_REASON.notKnown, detail: 'The currency of one stock is not known.' },
+  no_rate: { word: MISSING_REASON.notKnown, detail: 'An exchange rate is missing on one of the days.' },
+  fx_rates_unavailable: { word: MISSING_REASON.notAvailableNow, detail: 'The exchange rates cannot be read right now.' },
+  prices_start_after_run: { word: MISSING_REASON.notKnown, detail: 'Its prices start after this test does.' },
+  prices_end_before_run: { word: MISSING_REASON.notKnown, detail: 'Its prices end before this test does.' },
+  prices_have_a_gap: { word: MISSING_REASON.notKnown, detail: 'Its prices have a gap inside this test.' },
+  prices_do_not_match: { word: MISSING_REASON.notCalculated, detail: 'The prices held now do not match those of this run.' },
+  policy_rate_not_held: { word: MISSING_REASON.notKnown, detail: 'There is no central bank rate here for this currency.' },
+  policy_rate_starts_after_run: { word: MISSING_REASON.notKnown, detail: 'The central bank rate starts after this test does.' },
+  policy_rate_has_a_gap: { word: MISSING_REASON.notKnown, detail: 'The central bank rate has a gap inside this test.' },
+  policy_rate_not_known_yet: { word: MISSING_REASON.notKnown, detail: 'The central bank rate is not known yet to the end of this test.' },
+  policy_rate_unavailable: { word: MISSING_REASON.notAvailableNow, detail: 'The central bank rates cannot be read right now.' },
   benchmark_series_invalid: { word: MISSING_REASON.notKnown, detail: 'The benchmark line does not match its total.' },
   benchmark_incomplete: { word: MISSING_REASON.notReported, detail: 'Some variants have no benchmark line.' },
   daily_series_incomplete: { word: MISSING_REASON.notReported, detail: 'Some variants have no daily series.' },
@@ -863,7 +942,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   symbol_summary_invalid: { word: MISSING_REASON.notKnown, detail: 'The per-stock summary cannot be read.' },
   undefined_no_volatility: { word: MISSING_REASON.notCalculated, detail: 'Daily returns never moved, so the ratio has no value.' },
   no_activity: { word: MISSING_REASON.notCalculated, detail: 'The strategy never held a position.' },
-  test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  test_purged: REMOVED,
   not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
   not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
   // The report page names this block but has no drawing for it yet.
@@ -898,7 +977,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   internal_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Not shown on your plan.' },
   pro_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Pro plan and above.' },
   premium_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Premium plan and above.' },
-  results_expired: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  results_expired: REMOVED,
   durable_result_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run kept no durable record.' },
   not_reported: { word: MISSING_REASON.notReported, detail: 'The engine did not report it.' },
   not_completed: { word: MISSING_REASON.notRecorded, detail: 'The run did not complete this part.' },
@@ -976,6 +1055,12 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   not_binary: { word: MISSING_REASON.notCalculated, detail: 'The target is not up or down.' },
   several_model_roles: { word: MISSING_REASON.notCalculated, detail: 'Predictions from more than one model.' },
   predictions_too_large: { word: MISSING_REASON.notCalculated, detail: 'Too many predictions to read here.' },
+  // The platform reads the predictions of only a few runs at a time (finance-backend app/model_lab_stored_predictions.py).
+  predictions_busy: { word: MISSING_REASON.notLoaded, detail: 'Other runs are being read right now. Open this page again in a minute.' },
+  // What came first in a "Gain before loss" run (finance-backend app/model_lab_outcome.py, ENG-1061).
+  not_this_job: { word: MISSING_REASON.notCalculated, detail: 'Only a “Gain before loss” run has a gain and a loss to reach.' },
+  outcomes_not_exported: { word: MISSING_REASON.notRecorded, detail: 'This run did not keep the day each answer came.' },
+  exchange_sessions_unavailable: { word: MISSING_REASON.notKnown, detail: 'The exchange’s trading days could not be read.' },
   deflated_sharpe_variance_undefined: { word: MISSING_REASON.notCalculated, detail: 'The daily returns give no spread to test.' },
   // Stress (finance-backend B2.4) and check families (B2.5, app/model_lab_checks.py).
   no_rows: { word: MISSING_REASON.notCalculated, detail: 'No days to simulate.' },
@@ -994,7 +1079,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   check_policy_version_unknown: { word: MISSING_REASON.notKnown, detail: 'The criteria are a newer version.' },
   rigor_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The rigor was not recorded for this run.' },
   // A keep refused (finance-backend #155): the closed reasons.
-  run_not_completed: { word: MISSING_REASON.notCalculated, detail: 'The run has not finished.' },
+  run_not_completed: { word: 'Not finished', detail: 'The run has not finished.' },
   guard_does_not_hold: { word: MISSING_REASON.notCalculated, detail: 'A guard does not hold.' },
   guard_not_evaluated: { word: MISSING_REASON.notKnown, detail: 'A guard was not evaluated.' },
   guards_incomplete: { word: MISSING_REASON.notReported, detail: 'The guards were not served.' },
@@ -1008,7 +1093,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   // results route may serve in place of its generic `not_exported` (finance-backend #161).
   no_model_trained: { word: MISSING_REASON.notCalculated, detail: 'No model was trained in this run.' },
   no_model_audit: { word: MISSING_REASON.notCalculated, detail: 'No model, so no look-ahead audit ran.' },
-  no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No positions were simulated in this run.' },
+  no_positions_simulated: { word: 'No positions', detail: 'No positions were simulated in this run.' },
+  // Written by this site for a field that an older backend does not send (`NOT_SERVED`, run-index.ts and theses.ts).
+  not_served: { word: MISSING_REASON.notKnown, detail: 'Not known on this page yet.' },
   distinct_dates_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Only separate windows were counted, not days.' },
   bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
   // ENG-367: the thesis read for the composer's run context failed.
@@ -1020,6 +1107,114 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   series_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily series cannot be read.' },
   durable_record_missing: { word: MISSING_REASON.notRecorded, detail: 'This run’s durable record has no figure for it.' },
   bundle_not_published: { word: MISSING_REASON.notKnown, detail: 'The results were not published when recorded.' },
+  // The daily curve and the periods of a variant (finance-backend `model_lab_results`, `model_lab_envelope`).
+  net_series_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily returns do not match the run’s total.' },
+  gross_series_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily returns before costs do not match their total.' },
+  daily_series_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The daily series was not kept for this run.' },
+  period_schedule_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The test periods were not recorded.' },
+  no_eligible_oos_sessions: { word: MISSING_REASON.notCalculated, detail: 'No trading day of the test counted.' },
+  feature_lag_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The days between the inputs and the trade were not recorded.' },
+  signal_execution_invalid: { word: MISSING_REASON.notKnown, detail: 'A signal or trade date cannot be read.' },
+  calendar_not_versioned: { word: MISSING_REASON.notRecorded, detail: 'The trading calendar has no version number yet.' },
+  no_event_inputs: { word: MISSING_REASON.notCalculated, detail: 'This run used no dated events.' },
+  no_symbol_summary: { word: MISSING_REASON.notRecorded, detail: 'The per-stock summary was not kept.' },
+  backtest_not_rerun_per_seed: { word: MISSING_REASON.notTested, detail: 'Only the model is refitted per seed; the trades are not.' },
+  time_budget: { word: MISSING_REASON.notTested, detail: 'The time for this check ran out.' },
+  variant_failed: { word: 'Variant failed', detail: 'This variant has no result.' },
+  not_a_training_failure: { word: MISSING_REASON.notKnown, detail: 'It did not fail while the model was training.' },
+  // The end of the public test (`UnscoredTail`) and the training rows left out (`TrainingRowFilter`).
+  hold_out_cut: { word: 'Kept for the hold-out', detail: 'The days after this one are kept for the hold-out.' },
+  data_end: { word: 'Data ends', detail: 'The research data ends here.' },
+  test_window_past_run_end: { word: MISSING_REASON.notScored, detail: 'The next test period would end after the run does.' },
+  coverage_mismatch: { word: MISSING_REASON.notKnown, detail: 'The predictions do not match the run’s days.' },
+  entity_not_in_run: { word: 'Not in this run', detail: 'The stock is not in this run.' },
+  missing_feature_label_or_lag: { word: 'Incomplete row', detail: 'An input, the outcome or the lag was missing.' },
+  not_in_a_completed_test_window: { word: 'Outside the test', detail: 'It is outside every finished test period.' },
+  no_model_trained_no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No model was trained and no positions were simulated.' },
+  // How the predictions compare with chance (`model_lab_luck`) and day by day (`model_lab_prediction_series`).
+  too_many_predictions: { word: MISSING_REASON.notCalculated, detail: 'This run has too many predictions to compare with chance here.' },
+  label_horizon_unknown: { word: MISSING_REASON.notKnown, detail: 'The horizon of the outcome is not known.' },
+  timestamps_not_exported: { word: MISSING_REASON.notRecorded, detail: 'The predictions were kept without their dates.' },
+  one_class: { word: MISSING_REASON.notCalculated, detail: 'Every outcome was the same, so there is nothing to tell apart.' },
+  one_class_in_fold: { word: MISSING_REASON.notCalculated, detail: 'Every outcome in this period was the same.' },
+  too_few_windows: { word: MISSING_REASON.notCalculated, detail: 'Too few separate stretches of days.' },
+  too_few_folds: { word: MISSING_REASON.notCalculated, detail: 'Needs at least two test periods.' },
+  null_degenerate: { word: MISSING_REASON.notCalculated, detail: 'Too few of the chance draws have a value.' },
+  resamples_degenerate: { word: MISSING_REASON.notCalculated, detail: 'Too many resampled paths have no value.' },
+  folds_not_served: { word: MISSING_REASON.notReported, detail: 'The test periods were not served.' },
+  in_sample_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The score on the days it learned from was not kept.' },
+  symbol_not_in_run: { word: MISSING_REASON.notScored, detail: 'This stock has no predictions in this run.' },
+  dates_invalid: { word: MISSING_REASON.notKnown, detail: 'The dates of the daily series cannot be read.' },
+  dates_repeat: { word: MISSING_REASON.notKnown, detail: 'Some days have more than one prediction.' },
+  // A check marked down (`why` of a claim).
+  hurdle_rose_with_trials: { word: 'Higher bar', detail: 'More variants were tried, so the bar is higher.' },
+  picked_after_results: { word: 'Picked after', detail: 'The variant was picked after the results were seen.' },
+  // The hold-out of a run and of a model.
+  not_opened: { word: 'Not opened', detail: 'The hold-out has not been opened.' },
+  opened_once: { word: 'Opened', detail: 'The hold-out was opened.' },
+  not_applied: { word: MISSING_REASON.notTested, detail: 'No dates were kept aside.' },
+  not_enough_history: { word: 'Too short', detail: 'The history was too short to keep dates aside.' },
+  holdout_not_kept: { word: 'No hold-out', detail: 'This run kept no dates aside.' },
+  sealed_numbers_missing: { word: MISSING_REASON.notReported, detail: 'The hold-out numbers did not arrive.' },
+  not_in_sealed_numbers: { word: MISSING_REASON.notReported, detail: 'The hold-out numbers do not have this figure.' },
+  not_judged_on_hold_out: { word: 'Not judged here', detail: 'This claim is not judged on the hold-out.' },
+  check_policy_unreadable: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run cannot be read.' },
+  // The model card, a panel of models and the inputs they use (`model_lab_models`, `model_lab_panels`, `model_lab_feature_use`).
+  served_by_run_route: { word: 'On the run page', detail: 'The run page shows it.' },
+  not_put_forward: { word: 'Not proposed', detail: 'This model has not been proposed.' },
+  submit_to_live_not_built: { word: MISSING_REASON.notBuilt, detail: 'Sending a model to live is not built yet.' },
+  backoffice_decision_not_built: { word: MISSING_REASON.notBuilt, detail: 'The decision on a proposal is not built yet.' },
+  no_active_model: { word: 'No active model', detail: 'No model is active, so there is none to compare with.' },
+  nothing_kept: { word: 'None kept', detail: 'No variant has been kept.' },
+  job_purged: { word: 'Run removed', detail: 'The run’s files were removed after their retention period.' },
+  choice_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The run does not record this for the variant.' },
+  horizon_not_whole_days: { word: 'Not whole days', detail: 'The horizon is not a whole number of trading days.' },
+  not_read_in_list: { word: 'Not read', detail: 'There are too many to read at once.' },
+  read_budget_exhausted: { word: 'Not read', detail: 'Reading them took too long. Try again.' },
+  daily_inference_not_available: { word: MISSING_REASON.notBuilt, detail: 'Daily calls are not built yet.' },
+  test_calls_not_served: { word: MISSING_REASON.notReported, detail: 'The calls on past test days are not served.' },
+  importance_all_zero: { word: 'No weights', detail: 'The model gave no weight to any input.' },
+  importance_negative: { word: MISSING_REASON.notCalculated, detail: 'Some weights are below zero, so they have no shares.' },
+  // The run index, a thesis and its latest run (`model_lab_run_index`, `model_lab_api`).
+  not_finished: { word: 'Still running', detail: 'The run has not finished.' },
+  not_in_durable_record: { word: MISSING_REASON.notRecorded, detail: 'This run’s durable record has no figure for it.' },
+  no_assets: { word: MISSING_REASON.notRecorded, detail: 'The run records no stocks.' },
+  several_benchmarks_compared: { word: MISSING_REASON.notKnown, detail: 'The run compares more than one benchmark.' },
+  no_runs: { word: MISSING_REASON.notTested, detail: 'No run has been started yet.' },
+  no_completed_test: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
+  test_expired: REMOVED,
+  // Of a run that is still there, beside one that is not (`model_lab_compare`): only the other one was removed.
+  other_run_expired: { word: 'Not compared', detail: 'The other run was removed, so nothing is compared.' },
+  changed_while_read: { word: MISSING_REASON.notLoaded, detail: 'It changed while it was being read. Reload the page.' },
+  results_not_configured: { word: MISSING_REASON.notAvailableNow, detail: 'The stored results cannot be reached right now.' },
+  results_temporarily_unavailable: { word: MISSING_REASON.notLoaded, detail: 'The results did not load.' },
+  results_unreadable: { word: MISSING_REASON.notKnown, detail: 'The stored results cannot be read.' },
+  stored_results_invalid: { word: 'Failed checks', detail: 'The stored results failed their checks.' },
+  // Two runs side by side (`model_lab_compare`). `jobs_differ` and `job_not_recorded` come from a backend that kept the job apart from the other facts.
+  not_comparable: { word: MISSING_REASON.notCalculated, detail: 'The runs differ on a fact above.' },
+  comparability_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'A fact above was not recorded for one run.' },
+  no_shared_dates: { word: MISSING_REASON.notCalculated, detail: 'The runs share no dates.' },
+  jobs_differ: { word: MISSING_REASON.notCalculated, detail: 'These runs do different jobs, so their results are not compared.' },
+  job_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'One run has no recorded job, so results are not compared.' },
+  // The composer: a job’s facts, the size of a run, the allowance and who may use it (`model_lab_capabilities`, `model_lab_api`).
+  job_not_built: { word: MISSING_REASON.notBuilt, detail: 'This job is not built yet.' },
+  measure_not_named: { word: MISSING_REASON.notNamed, detail: 'The figure this job is judged on is not named yet.' },
+  needs_history: { word: MISSING_REASON.notCalculated, detail: 'The size is known once the run is priced.' },
+  research_data_unavailable: { word: MISSING_REASON.notAvailableNow, detail: 'The research data cannot be read right now.' },
+  draft_blocked: { word: MISSING_REASON.notCalculated, detail: 'Something in this draft has to change first.' },
+  not_compiled: { word: MISSING_REASON.notCalculated, detail: 'This draft could not be prepared as a run.' },
+  internal_budget_not_configured: { word: MISSING_REASON.notAvailableNow, detail: 'No allowance has been set up for this month.' },
+  usage_policy_unavailable: { word: MISSING_REASON.notAvailableNow, detail: 'The allowance cannot be read right now.' },
+  research_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Your plan does not include runs.' },
+  internal_research_permission_required: { word: 'No permission', detail: 'Your role can’t start runs.' },
+  no_research_permission: { word: 'No permission', detail: 'Your role can’t read the numbers of this run.' },
+  admin_required: { word: 'No permission', detail: 'Only an administrator can read this.' },
+  // The Feature Lab’s evidence (`feature_evidence_routes`).
+  not_produced: { word: MISSING_REASON.notCalculated, detail: 'No evidence has been worked out for this yet.' },
+  map_not_served: { word: MISSING_REASON.notReported, detail: 'Evidence is served for one outcome at a time.' },
+  group_not_found: { word: MISSING_REASON.notKnown, detail: 'This evidence has no such group.' },
+  artifact_store_not_bound: { word: MISSING_REASON.notAvailableNow, detail: 'The stored evidence cannot be reached right now.' },
+  not_stated: { word: MISSING_REASON.notKnown, detail: 'The evidence does not say how prices were adjusted.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const

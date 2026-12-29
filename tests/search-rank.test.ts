@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
-import { WITHOUT_FIGURES, withPagesBeingBuilt } from '../lib/instruments/without-figures'
+import { KINDS_READ, WITHOUT_FIGURES, withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { instrumentHref, type PageKind } from '../lib/instruments/href'
 import { searchHref } from '../lib/search/href'
 import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
@@ -18,6 +18,7 @@ import {
 } from '../lib/ticker-search'
 import { allStockResearchItems } from '../components/stocks/stock-nav-config'
 import { examplePages } from './fixtures/example-pages'
+import { MORE_CURRENCIES, SERVED_CURRENCIES } from './fixtures/currency-rows'
 import { OTHER_ROWS } from './fixtures/search-rows'
 
 /* Real names, because the ranking is about how real things are named. No values. */
@@ -97,8 +98,56 @@ test('6. things that are not companies, and pairs of currencies', () => {
     const [top] = searchIndexItems(index.items, pair)
     assert.equal(top.item.id, 'currency:euro', pair)
     assert.equal(top.against, 'USD', pair)
-    assert.equal(searchHref(top), '/currencies/euro?against=USD', pair)
+    assert.equal(searchHref(top), '/currencies/euro?currency=USD', pair)
   }
+})
+
+test('a word many currencies end in is the one the index calls by it alone, in every pair and language', async () => {
+  // Through the site's own route, which writes each currency's code, and with no ranks: as a reader's browser gets them.
+  const listed = async (rows: readonly { name: string }[]) => normalizeTickerIndexPayload(await (await withPagesBeingBuilt(new Request('https://site.test/api'), async () => Response.json({ items: rows }))).json(), null)!.items.filter(({ kind }) => kind === 'currency')
+  const served = await listed(SERVED_CURRENCIES), all = await listed([...SERVED_CURRENCIES, ...MORE_CURRENCIES].sort((a, b) => (a.name < b.name ? -1 : 1)))
+  assert.deepEqual([served.length, all.length], [31, 58])
+  const page = (slug: string, money?: string) => `/currencies/${slug}${money ? `?currency=${money}` : ''}`
+  const one: Array<[string, string]> = [
+    ['dollar', page('us-dollar')], ['us dollar', page('us-dollar')], ['dólar', page('us-dollar')], ['dollars', page('us-dollar')],
+    ['euro dollar', page('euro', 'USD')], ['dólar euro', page('euro', 'USD')], ['pound dollar', page('british-pound', 'USD')],
+    ['dollar yen', page('japanese-yen', 'USD')], ['yen dollar', page('japanese-yen', 'USD')], ['usd cad', page('canadian-dollar', 'USD')],
+    // A dollar is what each of these is: its name, not a pair.
+    ['NT dollar', page('taiwan-dollar')], ['kiwi dollar', page('new-zealand-dollar')], ['aussie dollar', page('australian-dollar')], ['nzd dollar', page('new-zealand-dollar')], ['hong kong dollar', page('hong-kong-dollar')],
+    ['pound', page('british-pound')], ['libra', page('british-pound')], ['pound euro', page('british-pound', 'EUR')], ['libra euro', page('british-pound', 'EUR')],
+    ['franc', page('swiss-franc')], ['franc euro', page('swiss-franc', 'EUR')], ['franken euro', page('swiss-franc', 'EUR')],
+    ['rupee', page('indian-rupee')], ['rupee euro', page('indian-rupee', 'EUR')], ['real', page('brazilian-real')], ['real euro', page('brazilian-real', 'EUR')], ['reais', page('brazilian-real')],
+    ['koruna', page('czech-koruna')], ['koruna euro', page('czech-koruna', 'EUR')], ['lira euro', page('turkish-lira', 'EUR')], ['won dollar', page('south-korean-won', 'USD')],
+    // Two names of one currency are no pair of it with itself.
+    ['pound sterling', page('british-pound')], ['swedish krona', page('swedish-krona')], ['danish krone', page('danish-krone')], ['mexican peso', page('mexican-peso')],
+  ]
+  // The index gives these words to nobody alone, so every currency that goes by one stands there, in the pair too.
+  const several = (rows: typeof served, word: string) => rows.filter(({ name }) => name.endsWith(` ${word}`)).map(({ id }) => id.slice('currency:'.length))
+  for (const [size, items] of [['31', served], ['58', all]] as const) {
+    for (const [query, href] of one) assert.equal(searchHref(searchIndexItems(items, query)[0]), href, `${size}: ${query}`)
+    for (const [word, count] of [['krone', [2, 2]], ['krona', [2, 2]], ['peso', [2, 6]], ['dinar', [0, 3]]] as const) {
+      const slugs = several(items, word), lead = (query: string) => new Set(searchIndexItems(items, query).slice(0, slugs.length).map(searchHref))
+      assert.equal(slugs.length, count[size === '31' ? 0 : 1], `${size}: ${word}`)
+      if (slugs.length === 0) continue
+      assert.deepEqual(lead(word), new Set(slugs.map((slug) => page(slug))), `${size}: ${word}`)
+      for (const query of [`${word} euro`, `euro ${word}`]) assert.deepEqual(lead(query), new Set(slugs.map((slug) => page(slug, 'EUR'))), `${size}: ${query}`)
+      assert.deepEqual(lead(`${word} dollar`), new Set(slugs.map((slug) => page(slug, 'USD'))), `${size}: ${word} dollar`)
+    }
+  }
+  const named = (query: string) => new Set(searchIndexItems(served, query).map(({ item }) => item.id))
+  assert.deepEqual(named('coroa euro'), new Set(['danish-krone', 'norwegian-krone', 'swedish-krona', 'icelandic-krona', 'czech-koruna', 'euro'].map((slug) => `currency:${slug}`)))
+  // Two words that several go by name no pair at all.
+  assert.ok(searchIndexItems(served, 'krone krona').every(({ against }) => against === undefined))
+  // In another language too the money is before a company or a fund that has the word in its name.
+  const beside = [...served, ...normalizeTickerIndexPayload({ items: [
+    { id: 'FNV', kind: 'company', name: 'Franco-Nevada Corporation', exchange: 'NYQ', rank: 400 }, { id: 'LIBR', kind: 'fund', name: 'Libra Income Fund', exchange: 'PCX', rank: 900 }, { id: 'LBRA', kind: 'company', name: 'Libra Holdings', exchange: 'NYQ', rank: 950 },
+  ] }, null)!.items]
+  for (const [query, href] of [['libra', page('british-pound')], ['franco', page('swiss-franc')]]) assert.equal(searchHref(searchIndexItems(beside, query)[0]), href, query)
+})
+
+test('a coin and a currency with one word have it by who has it as a code, whichever is listed first', () => {
+  const rows: SearchableRow[] = [{ id: 'currency:peruvian-sol', kind: 'currency', name: 'Peruvian sol', code: 'PEN', aliases: ['PEN'] }, { id: 'crypto:solana', kind: 'crypto', name: 'Solana', code: 'SOL' }, { id: 'currency:us-dollar', kind: 'currency', name: 'US dollar', code: 'USD', aliases: ['USD', 'dollar'] }]
+  for (const order of [rows, [...rows].reverse()]) assert.deepEqual(rankRows(prepare(order), 'sol usd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['crypto:solana', 'USD']])
 })
 
 test('7. an ambiguous word shows its meanings first', () => {
@@ -111,7 +160,7 @@ test('7. an ambiguous word shows its meanings first', () => {
 
 test('8. a second word opens the tab that answers it', () => {
   for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'], ['spy dividends', '/stocks/SPY/income'], ['spy exposure', '/stocks/SPY/exposure'],
-    ['germany inflation', '/countries/germany/economy'], ['euro companies', '/currencies/euro/companies'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
+    ['germany inflation', '/countries/germany/economy'], ['euro rates', '/currencies/euro/rates'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
   const [apple] = searchIndexItems(index.items, 'apple')
@@ -173,22 +222,41 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
 const asSent = (answer: (asked: string | null) => Response, held?: string) =>
   withPagesBeingBuilt(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
 
-test('the search lists every page that is being built, each of which has its drawn page in the gallery', async () => {
+test('the search lists every page that is being built, whether or not its kind already asks for figures', async () => {
   const body = await (await asSent(() => Response.json({ version: 'v', items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }] }))).json()
   assert.equal(body.version, 'v')
   const { items } = normalizeTickerIndexPayload(body, null)!
   assert.equal(items.length, WITHOUT_FIGURES.length + 1)
-  const pages = Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
+  // One whose kind asks for figures keeps its row and its page until the backend lists it. Indicators have no drawn page.
+  const pages = [...Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug))), '/economy/us-inflation', '/economy/euro-area-inflation', '/economy/us-unemployment', '/economy/euro-area-unemployment']
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
   // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
   // None of them is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
-  for (const [typed, id] of [['gold', 'commodity:gold'], ['treasuries', 'yields:united-states'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['high yield', 'credit:united-states'], ['portug', 'country:portugal'], ['s&p 500', 'index:sp-500'], ['treasuries', 'yields:united-states'], ['fed', 'central-bank:federal-reserve'], ['cpi', 'macro:us-inflation'], ['us unemployment', 'macro:us-unemployment'], ['jobless rate', 'macro:us-unemployment'], ['eurozone unemployment', 'macro:euro-area-unemployment'], ['desemprego', 'macro:euro-area-unemployment']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
-  // An indicator is found once the backend lists it, and only then.
-  assert.deepEqual(items.filter(({ kind }) => kind === 'macro'), [])
+})
+
+test('unemployment has the names of the catalogue, so its row says the same once the backend sends it', () => {
+  // `instruments` of reference_series.json in finance-data-ops.
+  const CATALOGUE = {
+    'macro:us-unemployment': ['US unemployment', 'US unemployment rate', 'unemployment rate', 'United States unemployment', 'American unemployment', 'USA unemployment', 'US jobless rate', 'jobless rate', 'US joblessness'],
+    'macro:euro-area-unemployment': ['Euro area unemployment', 'euro area unemployment rate', 'eurozone unemployment', 'eurozone unemployment rate', 'euro zone unemployment', 'euro area jobless rate', 'eurozone jobless rate'],
+  }
+  assert.deepEqual(Object.fromEntries(WITHOUT_FIGURES.filter(({ id }) => id.endsWith('-unemployment')).map(({ id, name, aliases }) => [id, [name, ...aliases]])), CATALOGUE)
+})
+
+test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
+  const sent = [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'QAF', kind: 'fund', name: 'Qa Fund' }, ...(Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => kind !== 'company' && kind !== 'fund').map((kind) => ({ id: `${kind}:qa`, kind, slug: 'qa', name: 'Qa' }))]
+  const items = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!.items.slice(0, sent.length)
+  assert.deepEqual(items.filter((item) => !item.beingBuilt).map(({ id }) => id).sort(), ['QAA', 'QAF', ...KINDS_READ.map((kind) => `${kind}:qa`)].sort())
+})
+
+test('the backend’s own row of a country takes the place of ours, and no longer says «Being built»', async () => {
+  const { items } = await (await asSent(() => Response.json({ items: [{ id: 'country:portugal', kind: 'country', slug: 'portugal', name: 'Portugal' }] }))).json() as { items: { id: string; beingBuilt?: true }[] }
+  assert.deepEqual(items.filter(({ id }) => id.startsWith('country:')).map(({ id, beingBuilt }) => [id, beingBuilt]), [['country:portugal', undefined], ['country:japan', true]])
 })
 
 test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {
@@ -295,7 +363,7 @@ test('searches that went wrong once open the right page on both shapes', () => {
   for (const [query, page] of [
     ['dollar tr', '/stocks/DLTR'], ['saudi ar', '/stocks/2222.SR'], ['novo-b', '/stocks/NVO'], ['solar', '/stocks/SEDG'], ['bund', '/yields/de'],
     ['gold price today', '/commodities/gold'], ['how much is gold today', '/commodities/gold'], ['price of gold', '/commodities/gold'],
-    ['ouro hoje', '/commodities/gold'], ['preço do ouro hoje', '/commodities/gold'], ['eurusd', '/currencies/eur?against=USD'],
+    ['ouro hoje', '/commodities/gold'], ['preço do ouro hoje', '/commodities/gold'], ['eurusd', '/currencies/eur?currency=USD'],
   ] as const) assert.equal(opens(every, query), page, query)
   const [dividend] = searchIndexItems(every, 'best dividend etf')
   assert.equal(dividend.item.kind, 'fund')
@@ -327,7 +395,7 @@ test('a question with several extra words finds its subject and the tab that ans
   ])
   checkPages(EVERY, [
     ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'],
-    ['ienes para euros', '/currencies/jpy?against=EUR'], ['libras em reais', '/currencies/gbp?against=BRL'],
+    ['ienes para euros', '/currencies/jpy?currency=EUR'], ['libras em reais', '/currencies/gbp?currency=BRL'],
   ])
   const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)
   assert.deepEqual(new Set(both), new Set(['V', 'MA']))

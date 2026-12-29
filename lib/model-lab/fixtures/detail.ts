@@ -24,6 +24,7 @@ import type {
 } from '../contract'
 import { EXECUTION_MODES, type TimingAt, type TimingPart, type TimingResolution, type TimingRole } from '../contract'
 import { gauss, rng, round } from './random'
+import { datedBy, servedDates, type DaysFixture } from './counted-days'
 import { periodFolds, plannedPeriods, type PeriodsFixture } from './test-periods'
 
 /*
@@ -36,14 +37,15 @@ import { periodFolds, plannedPeriods, type PeriodsFixture } from './test-periods
  */
 
 const MAX_EPISODES = 10
-const FEATURES = ['momentum_20d', 'volatility_20d', 'return_5d', 'volume_ratio', 'rsi_14', 'distance_52w_high']
+const FEATURES = ['ret_20d', 'rolling_vol_20', 'slope_sma_200_20_pct', 'cs_rank_traded_value_20', 'rsi_14', 'relative_volume_20']
 const CONTEXT = ['spy_trend_200d']
 
 /**
  * What the bundle holds: v1, v2 (the optional engine exports), or v2 with the leakage audit of a thorough run.
  * `no-lag` is a bundle whose config recorded no feature lag, so no input has a used or traded session (finance-backend `app/model_lab_timing.py`).
+ * `no-series` is a run whose daily series was not kept, in its results as in its detail.
  */
-export type DetailFixture = 'v1' | 'v2' | 'audit' | 'no-lag'
+export type DetailFixture = 'v1' | 'v2' | 'audit' | 'no-lag' | 'no-series'
 const OPTIONAL = ['folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions'] as const
 
 function periodReturns(dates: readonly string[], equity: readonly number[], width: number) {
@@ -70,7 +72,7 @@ function sums(dates: readonly string[], values: readonly number[], width: number
   return out
 }
 
-function episodes(dates: readonly string[], equity: readonly number[]): { rows: DetailEpisode[]; count: number } {
+export function episodes(dates: readonly string[], equity: readonly number[]): { rows: DetailEpisode[]; count: number } {
   const rows: DetailEpisode[] = []
   let peak = 0
   let trough: number | null = null
@@ -352,9 +354,10 @@ export function predictionOf(members: { folds: readonly DetailFold[]; foldMetric
   return { prediction: { version: 1, folds: foldTable(members.folds, members.foldMetrics), importanceRanges: ranges, importanceFolds: folds, reliability: reliabilityOf(seed, members.folds.length) }, unavailable }
 }
 
-export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle: DetailFixture; periods: PeriodsFixture }): VariantDetail {
+export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle: DetailFixture; periods: PeriodsFixture; days?: DaysFixture }): VariantDetail {
   const base = { id: results.id, thesisId: results.thesisId, variantId: v.id, status: 'completed' as const, values: v.values, returnBasis: v.returnBasis ?? 'price_return', matchesLabelBasis: v.matchesLabelBasis ?? null, benchmarkSymbol: v.benchmarkSymbol }
-  const dates = v.dates ?? results.dates
+  // The day of each signal: what joins the files of a run, and two runs compared (`compare.ts`).
+  const signals = v.dates ?? results.dates
   const net = v.series
   const unavailable: Record<string, string> = {}
   // ENG-1570: the count the results serve for this variant; absent on an older backend.
@@ -364,7 +367,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   const exec = EXECUTION_MODES.find((mode) => mode === v.values.exec) ?? null
   const timing = timingOf(exec, opts.bundle !== 'no-lag')
   const noV2 = Object.fromEntries(OPTIONAL.map((k) => [k, null])) as Record<(typeof OPTIONAL)[number], null>
-  if (!net || !dates) {
+  if (!net || !signals) {
     const reason = v.unavailable.series ?? 'daily_series_not_exported'
     for (const k of ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost']) unavailable[`series.${k}`] = reason
     for (const k of ['monthly', 'calendarYears', 'drawdownEpisodes', ...OPTIONAL]) unavailable[k] = reason
@@ -373,6 +376,8 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
     unavailable.prediction = reason
     return { ...base, ...testPeriods, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, timing, rowsByFilter: null, leakageAudit: null, prediction: null, unavailable }
   }
+  const days = opts.days ?? 'absent'
+  const dates = servedDates(signals, days, exec)
   const seed = [...v.id].reduce((a, c) => a + c.charCodeAt(0), 0) + net.length
   const bench = v.benchmarkSeries ?? results.benchmarkSeries
   if (!bench) unavailable['series.benchmarkEquity'] = v.unavailable.benchmarkSeries ?? 'not_recorded'
@@ -415,7 +420,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   let rowsByFilter: DetailRowFilter[] | null = null
   let leakageAudit: LeakageAudit | null = null
   if (v2) {
-    const built = v2Members(dates, seed, v.netReturn ?? 0, v.id, opts.periods)
+    const built = v2Members(signals, seed, v.netReturn ?? 0, v.id, opts.periods)
     members = built
     rowsByFilter = rowsByFilterOf(built.trainingRows)
     if (opts.bundle === 'audit') leakageAudit = auditOf(seed, built.trainingRows.testRows)
@@ -429,7 +434,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   const p = predictionOf(v2 ? (members as ReturnType<typeof v2Members>) : null, seed)
   Object.assign(unavailable, p.unavailable)
   // ENG-667: the data ends; the last session has signals without a return, the last two predictions without a label.
-  const last = dates[dates.length - 1]
-  const unscoredTail: UnscoredTail = { version: 1, reason: 'data_end', lastSession: last, lastBookedSession: dates[dates.length - 2] ?? null, sessionsWithoutReturn: 1, signalRowsWithoutReturn: 3, lastLabelledSession: dates[dates.length - 3] ?? null, sessionsWithoutLabel: 2, predictionRowsWithoutLabel: 6 }
-  return { ...base, ...testPeriods, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unscoredTail, unavailable }
+  const last = signals[signals.length - 1]
+  const unscoredTail: UnscoredTail = { version: 1, reason: 'data_end', lastSession: last, lastBookedSession: signals[signals.length - 2] ?? null, sessionsWithoutReturn: 1, signalRowsWithoutReturn: 3, lastLabelledSession: signals[signals.length - 3] ?? null, sessionsWithoutLabel: 2, predictionRowsWithoutLabel: 6 }
+  return { ...base, ...testPeriods, ...datedBy(days), dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unscoredTail, unavailable }
 }

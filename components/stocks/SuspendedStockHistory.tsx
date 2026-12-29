@@ -5,7 +5,7 @@ import { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research
 import PausedPriceHistory from '@/components/stocks/lifecycle/PausedPriceHistory'
 import PauseTimeline from '@/components/stocks/lifecycle/PauseTimeline'
 import styles from '@/components/stocks/lifecycle/PausedListing.module.css'
-import { formatMoney } from '@/lib/currency'
+import { currencyUnit, formatMoney, priceLabel } from '@/lib/currency'
 import { BACKEND_HISTORY_PERIOD_DAYS_MAX, getHistoricalData } from '@/lib/finance'
 import { formatFullDay } from '@/lib/format-date'
 import { calendarDay, endedEvents, historyThrough, pauseEvents, type LifecycleView } from '@/lib/listing-lifecycle'
@@ -27,22 +27,26 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
 }) {
   const paused = lifecycle.state === 'suspended'
   let points: { date: string; value: number }[] = []
+  let lastSession: string | null = null
   let failed = false
   try {
     const rows = await getHistoricalData(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX)
-    points = (paused ? historyThrough(rows, lifecycle.since) : rows).map((point) => ({ date: point.date, value: point.close }))
+    const kept = paused ? historyThrough(rows, lifecycle.since) : rows, bar = kept.at(-1)
+    points = kept.map((point) => ({ date: point.date, value: point.close }))
+    // The last bar can hold the sessions of a week, and has the close of the last of them.
+    lastSession = bar ? bar.lastDay ?? bar.date : null
   } catch { failed = true }
 
-  const currency = summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? null
+  const currency = priceLabel(ticker, summary.asset?.currency)
   const last = points.at(-1) ?? null
   const noHistory = !failed && points.length === 0
   const today = new Date().toISOString().slice(0, 10)
   // A history that did not load leaves the coverage's own days, when it has them.
   const events = paused
-    ? pauseEvents({ lastSession: last?.date ?? null, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
+    ? pauseEvents({ lastSession, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
     : endedEvents({
       firstSession: points[0]?.date ?? (failed ? calendarDay(summary.coverage?.firstPriceDate) : null),
-      lastSession: last?.date ?? (failed ? calendarDay(summary.coverage?.lastPriceDate) : null),
+      lastSession: lastSession ?? (failed ? calendarDay(summary.coverage?.lastPriceDate) : null),
       today,
     })
   const lastClose = last ? formatMoney(last.value, currency) : null
@@ -75,10 +79,10 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
             through={today}
             tailLabel={paused ? 'Paused' : 'Not tracked'}
             analyticsId={paused ? 'suspended_history_range' : 'ended_history_range'}
-            lead={lastClose && last ? (
-              <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
+            lead={lastClose && lastSession ? (
+              <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(lastSession)}`} />
             ) : undefined}
-            note={<ChapterNote>Adjusted prices{currency ? `, in ${currency}` : ''}.</ChapterNote>}
+            note={<ChapterNote>Adjusted prices{currency ? `, in ${currencyUnit(currency)?.currency ?? currency}` : ''}.</ChapterNote>}
           >
             {failed ? (
               <StatePrompt

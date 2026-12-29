@@ -346,9 +346,8 @@ export function dividendHistory(
 
 /**
  * A latest-fundamentals figure from the ticker summary, the same source the
- * Overview reads, so a fact has one value across the tabs. Ratios arrive as
- * fractions or as percentages; the Overview's convention (≤ 1.5 is a fraction)
- * is kept so both pages print the same number.
+ * Overview reads, so a fact has one value across the tabs: a percentage, from the
+ * unit of the row. A row without a unit has no known percentage.
  */
 export function summaryPercent(
   rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null }>,
@@ -357,7 +356,7 @@ export function summaryPercent(
   const row = rows.find((candidate) => pattern.test(candidate.metricLabel || candidate.metric.replace(/_/g, ' ')))
   const value = row?.valueNumber
   if (value === null || value === undefined || !Number.isFinite(value)) return null
-  return row?.unit === 'fraction' ? value * 100 : Math.abs(value) <= 1.5 ? value * 100 : value
+  return row?.unit === 'fraction' ? value * 100 : row?.unit === 'percent' ? value : null
 }
 
 type SummaryRowLike = { metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null; emptyReason?: string | null }
@@ -380,12 +379,12 @@ export function summaryFigure(rows: ReadonlyArray<SummaryRowLike>, pattern: RegE
 }
 
 export function summaryAmount(
-  rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null }>,
+  rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null }>,
   pattern: RegExp,
 ): number | null {
   const row = rows.find((candidate) => pattern.test(candidate.metricLabel || candidate.metric.replace(/_/g, ' ')))
   const value = row?.valueNumber
-  return value === null || value === undefined || !Number.isFinite(value) ? null : value
+  return row?.unit !== 'amount' || value === null || value === undefined || !Number.isFinite(value) ? null : value
 }
 
 /**
@@ -427,12 +426,19 @@ export function largestAnnualChanges(series: IncomeSeries, periodEnd: string): A
   }).sort((left, right) => Math.abs(right.value) - Math.abs(left.value) || left.label.localeCompare(right.label)).slice(0, 4)
 }
 
-
-export function summaryCurrency(
-  rows: ReadonlyArray<{ metric: string; metricLabel: string; currency?: string | null }>,
+/**
+ * The currency label of a company amount in the summary: its own row's, or the summary block's when
+ * the amount has no row. Null when it is not sent. The label of the listing is for prices only.
+ */
+export function amountCurrency(
+  summary: {
+    latestFundamentals?: ReadonlyArray<{ metric: string; metricLabel: string; currency?: string | null }> | null
+    fundamentalsSummary?: { currency?: string | null } | null
+  },
   pattern: RegExp,
 ): string | null {
-  return rows.find((row) => pattern.test(row.metricLabel || row.metric.replace(/_/g, ' ')))?.currency ?? null
+  const row = summary.latestFundamentals?.find((item) => pattern.test(item.metricLabel || item.metric.replace(/_/g, ' ')))
+  return (row ?? summary.fundamentalsSummary)?.currency ?? null
 }
 
 /** Where a published value comes from, as the backend states it. Nothing is inferred. */
@@ -520,7 +526,8 @@ export function emptyReasonText(reason: string): string {
 /**
  * Why a current headline figure (a margin, a multiple, net cash) is empty, in a few words.
  * The codes are the closed vocabulary of feature-store `CURRENT_EMPTY_REASONS`
- * (docs/financial-ratios-lot3.md, "Empty reasons"), grouped into a handful of messages.
+ * (docs/financial-ratios-lot3.md, "Empty reasons") and those of a figure its source does not
+ * give now (`not_in_reply`, `replies_disagree`, `out_of_date`), grouped into a handful of messages.
  * No code: null, and the place says only that the figure is not available now. An unknown
  * code is still shown as missing, never as zero.
  */
@@ -537,6 +544,12 @@ export function currentEmptyReasonText(reason: string | null | undefined): strin
       return 'Needs four complete quarters'
     case 'missing_input':
       return 'A figure it needs is missing'
+    case 'not_in_reply':
+      return 'Our source gives no figure now'
+    case 'replies_disagree':
+      return 'Our sources do not agree on this figure'
+    case 'out_of_date':
+      return 'No figure from our source for a month'
     case 'mixed_sources':
     case 'definition_changed':
     case 'definition_unknown':

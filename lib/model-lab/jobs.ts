@@ -23,6 +23,9 @@ export function readJob(value: unknown): Job | null {
 
 export const isKnownJob = (job: Job | null | undefined): job is KnownJob => !!job && (KNOWN_JOBS as readonly string[]).includes(job)
 
+/** A signal test (finance-backend kind K1) measures one signal. It has no strategy, and neither has the thesis it starts. */
+export const isSignalTest = (of: Readonly<{ job?: Job | null }>): boolean => of.job === 'signal'
+
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** A thesis as served, with its `job` read: a job word or null, whatever an older or newer backend sends. */

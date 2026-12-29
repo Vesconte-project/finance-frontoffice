@@ -123,7 +123,7 @@ async function reader(body: unknown, status = 200) {
 async function exportStatus() {
   const { getViewerAccess } = await import('../lib/billing')
   const response = await exportTicker(new Request('http://localhost/api/stocks/QAS/export?dataset=prices'), 'QAS', {
-    access: getViewerAccess, read: async () => new Response(null, { status: 503 }),
+    access: getViewerAccess, listing: async () => ({ state: 'available', currency: 'USD' }), read: async () => new Response(null, { status: 503 }),
   })
   return response.status
 }

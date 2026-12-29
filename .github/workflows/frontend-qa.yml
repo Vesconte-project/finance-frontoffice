@@ -98,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Eighteen shards keep each under Playwright's 10-minute global timeout.
+        # Eighteen shards, under Playwright's global timeout (playwright.config.ts).
         # On main 4cd7c16 (1 December 2026) one worker needed 18 minutes in all
         # and the slowest shard 6.6, half of it a benchmark since moved out of CI
         # (docs/qa/browser-qa.md, "CI time budget"). By 2db7259 (5 December) the
@@ -107,10 +107,29 @@ jobs:
         # On PR #231 (7 December) the fifth of six, mostly Model Lab report pages,
         # reached the timeout with 7 tests left, so six became eight.
         # On PR #305 (24 December) two of eight took 10 minutes on runners up to 1.5
-        # times slower than main's, one with 21 tests left, so eight became twelve.
-        # The specs of the assistant and of prepared tests came with eighteen.
-        # Shards split by test count, not duration: check the slowest shard
-        # before adding a long test.
+        # times slower than main's, one with 21 tests left. With twelve the slowest
+        # needs about 6 minutes on main's runners, and 9 on one that slow.
+        # On PR #327 (25 December) the first reached the timeout with 11 tests left,
+        # while others needed under 4 minutes: Playwright splits by number of tests.
+        # PWTEST_SHARD_WEIGHTS below gives each shard its part of that number, so
+        # that all take about the same time: 6 to 7 minutes on the two runs measured.
+        # New tests move the boundaries of every shard after them: 30 in a file
+        # sorted first take the slowest from 6.9 to 8.6 minutes. When a shard
+        # passes 8 minutes, measure and write the weights again, as in
+        # docs/qa/browser-qa.md, "CI time budget".
+        # On main c5ce2dc and PR #331 (26 December) the sixth reached the timeout,
+        # with 1 and 14 tests left. On PR #334 (26 December) two of twelve passed 8
+        # minutes, so twelve became thirteen. With 1763 tests thirteen needed about
+        # 7 and a half minutes each, and one took 9 on PR #343 (27 December), so
+        # thirteen became fourteen, at about 7 minutes each.
+        # On 27 December the third needed 6.5 minutes on two runs and reached the
+        # 10-minute timeout on PR #353, with one test left and nothing hung: that
+        # runner was one and a half times slower. The timeout is there for a run that
+        # hangs, so it is now 15 minutes, twice what a shard needs. The weights of
+        # those three runs (1824 tests) gave about 7 and a half minutes each.
+        # The specs of the assistant and of prepared tests came with eighteen. The weights
+        # below are an estimate: those three runs for the tests of before, and one local
+        # run for the new ones. Write them again from the first two runs here.
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v4
@@ -203,7 +222,7 @@ jobs:
           echo "Packages for the cache: $(ls "$DEBS" | wc -l)"
 
       - name: Check browser runtime and interface
-        timeout-minutes: 12
+        timeout-minutes: 17
         env:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_CI_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_CI_SECRET_KEY }}
@@ -211,6 +230,10 @@ jobs:
           PLAYWRIGHT_SERVER_MODE: production
           PLAYWRIGHT_CAPTURE: '1'
           BROWSER_SHARD: ${{ matrix.shard }}
+          # One weight per shard, in order. Without it the shards are equal in
+          # number of tests, and every test still runs once. It is a variable internal
+          # to Playwright: check that it still works when Playwright is upgraded.
+          PWTEST_SHARD_WEIGHTS: '197:135:82:62:66:92:224:77:104:131:136:137:181:130:116:128:137:137'
         run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/18"
 
       - name: Keep browser report and failure evidence for review

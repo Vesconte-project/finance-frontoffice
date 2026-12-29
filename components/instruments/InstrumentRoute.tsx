@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
 import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
 import LeaveWithout from '@/components/instruments/LeaveWithout'
+import { Said } from '@/components/instruments/OfferedChoices'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
@@ -45,12 +46,12 @@ export async function InstrumentTab({ basePath, content, tab, searchParams }: { 
   if (!found) notFound()
   const asked = await searchParams
   // The first of two, as the browser reads them.
-  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null })
+  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null }, content.awaited)
   const page = carryViewParams(basePath, held), has = found.drawn && content.unsure?.[found.drawn.key]
   if (!found.drawn) redirect(page)
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
-  const drawn = found.drawn.draw(view)
-  if (!has) return <>{drawn}</>
+  const drawn = <>{await found.drawn.draw(view)}{content.says ? <Suspense><Said {...content.says(view)} /></Suspense> : null}</>
+  if (!has) return drawn
   // Whether the page has the tab is an answer of today: a past day does not wait for it.
   return <>{held.get('known') !== null ? drawn : <Suspense fallback={<InstrumentLoading />}><Once has={has}>{drawn}</Once></Suspense>}<LeaveWithout has={has} to={page} /></>
 }
@@ -91,7 +92,7 @@ export function tabMetadata(content: InstrumentContent | null, tab: readonly str
   const found = content && tab.length <= 1 ? tabOf(content, tab[0]) : null
   if (!content || !found) return { title: 'Not found', ...NOT_INDEXED }
   const { name } = content.identity
-  return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.mark ? NOT_INDEXED : {}) }
+  return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.description ? { description: content.description } : {}), ...(content.mark ? NOT_INDEXED : {}) }
 }
 
 export type FundProps = { params: Promise<{ ticker: string }>; searchParams: Asked }

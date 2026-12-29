@@ -5,20 +5,21 @@ import { StateMark } from '@/components/model-lab/run/Checks'
 import { PeriodCount } from '@/components/model-lab/run/TestPeriods'
 import { formatFullDay, formatFullMoment } from '@/lib/format-date'
 import type { GuardCheck } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardThreshold, guardValue, notApplicableLine } from '@/lib/model-lab/guards'
+import { holdOutDays } from '@/lib/model-lab/counted-days'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardNumbers, guardWhy, notApplicableLine } from '@/lib/model-lab/guards'
 import { CHECK_WORDS } from '@/lib/model-lab/check-policy'
 import { labHref } from '@/lib/model-lab/ia'
+import { formatParam } from '@/lib/model-lab/params'
 import { periodsView } from '@/lib/model-lab/results-view'
 import {
-  CLAIM_REASON_WORD,
   HOLDOUT_STATUS_WORD,
-  LINE_REASON_WORD,
   type CardLine,
   type ModelCard,
   type ModelHoldOut,
   type OutOfSample,
   type SealedClaim,
 } from '@/lib/model-lab/models'
+import { reasonWord } from '@/lib/model-lab/results'
 
 /*
  * The model card (B5.1), in the card's own order. Every line shows its value with its
@@ -30,12 +31,12 @@ const n = (x: number) => x.toLocaleString('en-US')
 
 /** A null line: the dashed mark with its reason, the source in the tip. */
 export function NullLine({ line, subject }: { line: Extract<CardLine<unknown>, { value: null }>; subject: string }) {
-  return <MissingValue variant="label" reason={LINE_REASON_WORD[line.reason]} subject={subject} detail={line.source} />
+  return <MissingValue variant="label" reason={reasonWord(line.reason)} subject={subject} detail={line.source} />
 }
 
 function Block({ title, source, children, id }: { title: string; source?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="scroll-mt-24 rounded-md border border-[var(--line)] bg-[var(--surface)]">
+    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="min-w-0 scroll-mt-24 rounded-md border border-[var(--line)] bg-[var(--surface)]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] px-4 py-3">
         <h2 id={id ? `${id}-title` : undefined} className="text-card-title text-content-primary">{title}</h2>
         {source ? <p className="max-w-full truncate font-mono text-xs text-content-muted" title={source}>{source}</p> : null}
@@ -69,6 +70,10 @@ function plain(value: unknown): string {
 function recordFacts(value: Readonly<Record<string, unknown>>, missing: string): (readonly [string, React.ReactNode])[] {
   return Object.entries(value).map(([key, item]) => [key, item === null ? <MissingValue reason={missing} subject={key} /> : plain(item)] as const)
 }
+
+/** The variant's settings, each value as the setting says it ("504 calendar days, about 17 months"); one this site does not list stays as recorded. */
+const inWords = (settings: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(Object.entries(settings).map(([id, v]) => [id, typeof v === 'string' || typeof v === 'number' ? formatParam(id, v) : v]))
 
 const day = (value: string | null, subject: string) => (value ? formatFullDay(value) ?? value : <MissingValue reason="Not recorded" subject={subject} />)
 const fraction = (value: number | null, subject: string) => (value === null ? <MissingValue reason="Not reported" subject={subject} /> : pct(value))
@@ -104,12 +109,13 @@ function CostTrack({ o }: { o: OutOfSample }) {
 }
 
 function GuardRow({ g }: { g: GuardCheck }) {
-  const value = guardValue(g)
+  const why = guardWhy(g)
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       {g.state === 'not_evaluated' ? <MissingValue reason={GUARD_STATE_WORD.not_evaluated} subject={GUARD_WORDS[g.id].question} detail={g.reason} /> : g.state === 'not_applicable' ? <StateMark state="not_applicable" /> : <CheckMark state={g.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
       <span className="text-[14px] text-content-primary">{GUARD_WORDS[g.id].question}</span>
-      <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto" data-guard-state={g.state}>{g.state === 'not_applicable' ? notApplicableLine(g) : value ? `${value} · ${guardThreshold(g)}` : guardThreshold(g)}</span>
+      <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto" data-guard-state={g.state}>{g.state === 'not_applicable' ? notApplicableLine(g) : guardNumbers(g)}</span>
+      {why ? <span className="col-start-2 text-caption text-content-secondary sm:col-end-[-1]" data-check-why={g.evidence}>{why}</span> : null}
     </li>
   )
 }
@@ -121,7 +127,7 @@ export function ClaimRow({ c }: { c: SealedClaim }) {
   const q = claimQuestion(c.id)
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]" data-claim={c.id} data-claim-state={c.state}>
-      {c.state === 'not_evaluated' ? <MissingValue reason={c.reason ? CLAIM_REASON_WORD[c.reason] : 'Not evaluated'} subject={q} /> : <CheckMark state={c.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
+      {c.state === 'not_evaluated' ? <MissingValue reason={c.reason ? reasonWord(c.reason) : 'Not evaluated'} subject={q} /> : <CheckMark state={c.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
       <span className="text-[14px] text-content-primary">{q}</span>
       <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto">
         {c.value !== null ? n(Math.round(c.value * 100) / 100) : '·'} {c.threshold !== null ? `vs > ${n(c.threshold)}` : null}
@@ -134,15 +140,21 @@ export function ClaimRow({ c }: { c: SealedClaim }) {
 export function HoldOutLog({ h }: { h: ModelHoldOut }) {
   const o = h.opened
   const periods = periodsView(h.results)
+  const days = h.results ? holdOutDays(h.results) : null
   return (
     <Facts
       items={[
         ['Status', HOLDOUT_STATUS_WORD[h.status]],
         ['Dates', `${formatFullDay(h.from) ?? h.from} – ${formatFullDay(h.to) ?? h.to}`],
-        ['Opened', o?.openedAt ? formatFullMoment(o.openedAt) ?? o.openedAt : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Opened" />],
-        ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Settings seen first" />],
-        ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Seen before" />],
-        ['Sealed days', h.results?.tradingDays != null ? n(h.results.tradingDays) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : 'Sealed'} subject="Sealed days" />],
+        ['Opened', o?.openedAt ? formatFullMoment(o.openedAt) ?? o.openedAt : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Opened" />],
+        ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Settings seen first" />],
+        ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? HOLDOUT_STATUS_WORD.sealed : 'Not recorded'} subject="Seen before" />],
+        ['Days counted', days ? (
+          <span key="days" className="block space-y-1" data-holdout-days="">
+            <span className="block">{days.counted ?? <MissingValue reason="Not recorded" subject="Days counted" />}</span>
+            {days.why ? <span className="block font-sans text-caption text-content-secondary" data-holdout-days-why="">{days.why}</span> : null}
+          </span>
+        ) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : HOLDOUT_STATUS_WORD.sealed} subject="Days counted" />],
         ...(periods ? [['Hold-out periods', <PeriodCount key="periods" view={periods} subject="Hold-out periods" />] as const] : []),
       ]}
     />
@@ -180,7 +192,7 @@ export default function ModelCardView({ card }: { card: ModelCard }) {
       </Block>
 
       <Block title="Settings" source={l.settings.source} id="settings">
-        {l.settings.value ? <Facts items={recordFacts(l.settings.value, 'Not recorded')} /> : <NullLine line={l.settings} subject="Settings" />}
+        {l.settings.value ? <Facts items={recordFacts(inWords(l.settings.value), 'Not recorded')} /> : <NullLine line={l.settings} subject="Settings" />}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
           <span>Intended use</span>
           {l.intendedUse.value === null ? <NullLine line={l.intendedUse} subject="Intended use" /> : null}

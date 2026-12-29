@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 // stubbed or loaded from the real source, and an unlisted import fails the test.
 function load(file, imports) {
   const code = ts.transpileModule(readFileSync(file, 'utf8'), {
+    fileName: file,
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const exports = {}
@@ -244,6 +245,7 @@ const missingValue = load('lib/missing-value.ts', {})
 const Missing = ({ reason, detail, subject }) => React.createElement('b', { 'data-mark': subject }, `${reason}. ${detail ?? ''}`)
 const { FoldPairs, FoldTable, BaseRates } = load('components/model-lab/run/Prediction.tsx', {
   ...react, '@/components/ui/MissingValue': { default: Missing, __esModule: true }, '@/lib/format-date': { formatDayRange: (a, b) => `${a} to ${b}` }, '@/lib/missing-value': missingValue,
+  '@/lib/model-lab/input-words': load('lib/model-lab/input-words.ts', { './feature-lab': { isFeatureId: () => true } }),
   '@/lib/model-lab/results-view': {}, '@/lib/model-lab/test-periods': load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue }), '@/lib/utils': { cn },
   './charts': { INK_BAR: null, OUTLINE_BAR: null, Legend: () => null },
 })
@@ -288,4 +290,77 @@ test('a period whose outcomes are still to come keeps its numbers in sample and 
   // An older backend gives no reason: each missing number says it was not recorded, as before.
   const older = render(FoldTable, { folds: [{ ...pending, reason: undefined }] })
   assert.deepEqual(marks(older).map(([, word]) => word), ['Not recorded. ', 'Not calculated. ', 'Not recorded. ', 'Not calculated. ', 'Not recorded. '])
+})
+
+// The Feature Lab catalogue's words around its table, read through the real readers from the engine's fixtures.
+const contract = load('lib/model-lab/contract.ts', {})
+const stats = load('lib/model-lab/feature-stats.ts', { './contract': contract, './feature-use': { USE_LOCKED_REASON: '' } })
+const nothing = () => null
+const catalogue = load('components/model-lab/features/CatalogueParts.tsx', {
+  ...react, 'next/link': Link, 'lucide-react': { ChevronRight: nothing }, '@/components/ui/BeingBuilt': { default: nothing, BeingBuiltCell: nothing },
+  '@/components/ui/MissingValue': nothing, '@/lib/model-lab/board-elements': { boardElement: (id) => ({ 'data-board-element': id }) },
+  '@/lib/format-date': { formatMonth: (day) => day }, '@/lib/model-lab/feature-catalogue': load('lib/model-lab/feature-catalogue.ts', { './feature-stats': stats }),
+  '@/lib/model-lab/feature-lab': {}, '@/lib/model-lab/ia': {}, '@/lib/model-lab/input-words': load('lib/model-lab/input-words.ts', { './feature-lab': {} }),
+  '@/lib/missing-value': { MISSING_REASON: {} }, '@/lib/utils': { cn }, '@/lib/model-lab/phone-fold': {}, './FeatureLabParts': {},
+})
+const words = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ ([.,:])/g, '$1').trim()
+const evidence = () => structuredClone(load('lib/model-lab/fixtures/feature-evidence.ts', {}).FEATURE_EVIDENCE_SYNTHETIC)
+const mapFixture = () => structuredClone(load('lib/model-lab/fixtures/feature-map.ts', {}).FEATURE_MAP_SYNTHETIC)
+
+test('what cannot be told apart is the groups of one family, with the bound inside families and never the whole table\'s', () => {
+  const served = evidence()
+  assert.notEqual(served.shrinkage.within_family_spread.upper_bound.toFixed(3), served.shrinkage.total_spread.upper_bound.toFixed(3))
+  assert.equal(render(catalogue.ToldApart, { table: stats.parseFeatureEvidence(served).shrinkage }), '')
+  served.shrinkage.within_family_cannot_be_told_apart = true
+  served.shrinkage.within_family_spread.upper_bound = 0.0112
+  assert.equal(words(render(catalogue.ToldApart, { table: stats.parseFeatureEvidence(served).shrinkage })),
+    'Groups of the same family cannot be told apart: the spread between them is below 0.011 (90% bound, all families taken together). All groups together −0.003.')
+})
+
+test('the key to the link chart says what the range covers, and what "Stands apart" risks only when a row has the mark', () => {
+  const key = (marked) => words(render(catalogue.LinkKey, { shifts: null, horizon: 21, marked }))
+  assert.match(key(false), /^Corrected, range about 80–90%, less for the strongest and the marked groups Measured/)
+  assert.doesNotMatch(key(false), /Stands apart|chance/i)
+  assert.match(key(true), /Stands apart Chance alone marks a group in at most about 1 table of 10/)
+})
+
+test('the trust line names the prices the map reads in words, and one without words as served', () => {
+  const read = (change = () => {}) => {
+    const served = mapFixture()
+    change(served)
+    return stats.parseFeatureMap(served)
+  }
+  const html = render(catalogue.TrustLine, { map: read() })
+  assert.ok(words(html).includes('Adjusted close · Rank by money traded · Share volume'))
+  assert.doesNotMatch(html, /cs_rank_traded_value_20/)
+  // The list of names wraps: a tile that cuts it would hide the prices after the first.
+  const tile = html.match(/<span class="([^"]*)">Adjusted close · /)
+  assert.ok(tile)
+  assert.doesNotMatch(tile[1], /truncate|nowrap/)
+  const other = read((m) => { m.price_reads[0].column = 'open_price' })
+  assert.ok(words(render(catalogue.TrustLine, { map: other })).includes('open_price'))
+})
+
+/* ---------- the days of a hold-out on a model's card (ENG-1514) ---------- */
+
+const { HoldOutLog } = load('components/model-lab/models/ModelCardView.tsx', {
+  ...react, 'next/link': { default: Link, __esModule: true }, '@/components/ui/MissingValue': { default: Missing, __esModule: true },
+  '@/components/model-lab/ui': {}, '@/components/model-lab/run/Checks': {}, '@/components/model-lab/run/TestPeriods': {}, '@/lib/format-date': load('lib/format-date.ts', {}),
+  '@/lib/model-lab/counted-days': load('lib/model-lab/counted-days.ts', { './test-periods': load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue }) }),
+  '@/lib/model-lab/guards': {}, '@/lib/model-lab/check-policy': {}, '@/lib/model-lab/ia': {}, '@/lib/model-lab/params': {}, '@/lib/model-lab/results-view': { periodsView: () => null },
+  '@/lib/model-lab/models': { HOLDOUT_STATUS_WORD: { sealed: 'Sealed', opened: 'Opened' } }, '@/lib/model-lab/results': {},
+})
+
+test('a model whose hold-out did not record its days says so, with a count or without one', () => {
+  const daysOf = (results, status = 'opened') => {
+    const html = render(HoldOutLog, { h: { status, from: '2025-12-01', to: '2026-11-30', opened: null, results } })
+    return html.slice(html.indexOf('Days counted</dt>')).replace(/^.*?<dd[^>]*>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  }
+  const unrecorded = { version: 1, sessions: null, counted: null, countedWithoutPrediction: null, afterLastPeriod: null, noPrediction: null }
+  const why = 'This run did not record how many trading days its hold-out has, nor which were left out. Returns into the first sessions are not counted.'
+  assert.equal(daysOf({ tradingDays: 243, days: unrecorded }), `243 ${why}`)
+  assert.equal(daysOf({ tradingDays: null, days: unrecorded }), `Not recorded. ${why}`)
+  // An older backend does not say whether the run recorded them: the count alone.
+  assert.equal(daysOf({ tradingDays: 243 }), '243')
+  assert.match(daysOf(null, 'sealed'), /^Sealed\./)
 })

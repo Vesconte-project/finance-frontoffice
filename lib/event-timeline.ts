@@ -1,33 +1,26 @@
 /**
  * The Events tab's timeline: a company's price over a chosen window with its
- * events on the days they happened, and the scheduled ones after today.
+ * events on the days they happened, and those still to come.
  *
  * Everything placed comes from the backend: reported closes, and events at
- * their own dates. The only arithmetic is the next session's move, the same
- * reported-close change the expanded chart's events layer shows.
+ * their own dates.
  */
-import { markerBarIndex, nextSessionChange, stackMarkerLevels, type EventMarkerCategory } from './event-markers'
+import { markerBarIndex, stackMarkerLevels, type EventBar, type EventMarker } from './event-markers'
 
 export type TimelineRange = '1Y' | '2Y' | '5Y'
 export const TIMELINE_RANGES: readonly TimelineRange[] = ['1Y', '2Y', '5Y']
 const MAX_LANES = 4
 const RANGE_DAYS: Record<TimelineRange, number> = { '1Y': 365, '2Y': 730, '5Y': 1826 }
 
-export type TimelineClose = { date: string; close: number }
-export type TimelineEvent = { id: string; date: string; category: EventMarkerCategory; title: string }
+export type TimelineClose = EventBar & { close: number }
 
-export type PlacedEvent = TimelineEvent & {
+export type PlacedEvent = EventMarker & {
   /** Position across the plot, 0–width. */
   x: number
   /** Stack level above the price line, so close events never overlap. */
   level: number
-  /** The close the stem points at; null for a scheduled event. */
+  /** The close the stem points at; null for an event that we have nothing of. */
   y: number | null
-  upcoming: boolean
-  /** Next session's close against the event day's, in percent; null when unknown or scheduled. */
-  nextSession: number | null
-  /** Whole days from today to a scheduled event. */
-  daysAway: number | null
 }
 
 export type TimelineGeometry = {
@@ -40,8 +33,10 @@ export type TimelineGeometry = {
   start: string
   end: string
   today: string
-  /** x of today; everything right of it is scheduled. */
+  /** x of today; everything right of it is still to come. */
   todayX: number
+  /** The word `Today` has no room on the right of its line. */
+  todayOnLeft: boolean
   line: string
   area: string
   low: number
@@ -55,18 +50,13 @@ const DAY_MS = 86_400_000
 const toTime = (date: string) => Date.parse(`${date.slice(0, 10)}T00:00:00Z`)
 const toDate = (time: number) => new Date(time).toISOString().slice(0, 10)
 
-export function daysBetween(from: string, to: string): number {
-  return Math.round((toTime(to) - toTime(from)) / DAY_MS)
-}
-
 /**
- * The window shown: the range back from today, and forward to the last scheduled
- * event (at least a month, at most a year), so what is coming has room too.
+ * The window shown: the range back from today, and forward to the last event to come (at least a month, at most a year), so what is coming has room too.
  */
-export function timelineWindow(range: TimelineRange, today: string, upcoming: readonly TimelineEvent[]): { start: string; end: string } {
+export function timelineWindow(range: TimelineRange, today: string, events: readonly { date: string }[]): { start: string; end: string } {
   const start = toDate(toTime(today) - RANGE_DAYS[range] * DAY_MS)
-  const furthest = upcoming.reduce((latest, event) => (event.date > latest ? event.date : latest), today)
-  const ahead = Math.min(365, Math.max(30, daysBetween(today, furthest) + 14))
+  const furthest = events.reduce((latest, event) => (event.date > latest ? event.date : latest), today)
+  const ahead = Math.min(365, Math.max(30, Math.round((toTime(furthest) - toTime(today)) / DAY_MS) + 14))
   return { start, end: toDate(toTime(today) + ahead * DAY_MS) }
 }
 
@@ -74,8 +64,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 export function timelineGeometry(input: {
   closes: readonly TimelineClose[]
-  past: readonly TimelineEvent[]
-  upcoming: readonly TimelineEvent[]
+  events: readonly EventMarker[]
   range: TimelineRange
   today: string
   width: number
@@ -84,20 +73,16 @@ export function timelineGeometry(input: {
   gap: number
 }): TimelineGeometry {
   const { width, height, today } = input
-  const { start, end } = timelineWindow(input.range, today, input.upcoming)
+  const { start, end } = timelineWindow(input.range, today, input.events)
   const t0 = toTime(start)
   const span = Math.max(1, toTime(end) - t0)
   // Room at both ends so a marker on the first or last day is not cut in half.
   const edge = Math.max(10, input.gap * 0.6)
   const xOf = (date: string) => edge + ((toTime(date) - t0) / span) * (width - edge * 2)
   const closes = input.closes.filter((point) => point.date >= start && point.date <= today && Number.isFinite(point.close))
-  const dates = closes.map((point) => point.date)
   const prices = closes.map((point) => point.close)
-  const inWindow = [
-    ...input.past.filter((event) => event.date >= start && event.date <= today).map((event) => ({ event, upcoming: false })),
-    ...input.upcoming.filter((event) => event.date > today && event.date <= end).map((event) => ({ event, upcoming: true })),
-  ]
-  const xs = inWindow.map(({ event }) => xOf(event.date))
+  const inWindow = input.events.filter((event) => event.date >= start && event.date <= end)
+  const xs = inWindow.map((event) => xOf(event.date))
   const levels = stackMarkerLevels(xs, input.gap)
   // Only as many marker lanes as the stacking needs (at least two), so few events leave little empty space.
   const lanes = Math.min(MAX_LANES, Math.max(2, ...levels.map((level) => level + 1), 0))
@@ -115,16 +100,13 @@ export function timelineGeometry(input: {
     ? `${path} L ${round(xOf(closes[closes.length - 1].date))} ${bottom} L ${round(xOf(closes[0].date))} ${bottom} Z`
     : ''
 
-  const events: PlacedEvent[] = inWindow.map(({ event, upcoming }, index) => {
-    const bar = upcoming ? null : markerBarIndex(dates, event.date)
+  const events: PlacedEvent[] = inWindow.map((event, index) => {
+    const bar = event.state === 'out' ? markerBarIndex(closes, event.date) : null
     return {
       ...event,
       x: round(xs[index]),
       level: Math.min(lanes - 1, levels[index]),
       y: bar === null ? null : round(yOf(prices[bar])),
-      upcoming,
-      nextSession: bar === null ? null : nextSessionChange(prices, bar),
-      daysAway: upcoming ? daysBetween(today, event.date) : null,
     }
   })
 
@@ -153,6 +135,7 @@ export function timelineGeometry(input: {
     end,
     today,
     todayX: round(xOf(today)),
+    todayOnLeft: width - xOf(today) < input.gap * 2.75,
     line: path,
     area,
     low,

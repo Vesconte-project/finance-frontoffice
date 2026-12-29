@@ -15,13 +15,19 @@ const packages = createRequire(import.meta.url)
 const loaded = new Map()
 /** An answer that has come, for a server drawing in one pass. */
 const settled = (value) => ({ settled: value })
+/** One that has not. */
+const COMING = new Promise(() => {})
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has at it. */
-let address = '', found = null
+let address = '', found = null, listed = null
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }) },
+  '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }), indicatorLinks: (id) => ({ read: 'links', id }), indicatorCountries: (id, on) => ({ read: 'countries', id, on }) },
+  // Its forecasts have a test of their own (forecasts-render.test.mjs).
+  '@/lib/instruments/forecasts-source': { hasForecasts: async () => false },
+  '@/lib/instruments/events-source': { inHand: (answer) => answer },
+  '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -48,6 +54,7 @@ function load(file) {
 
 const { Overview, Releases } = load('components/instruments/pages/indicator-tabs.tsx')
 const read = load('lib/instruments/indicator-reader.ts')
+const { readCountryLinks } = load('lib/instruments/country-reader.ts')
 const answer = (slug, end, on) => structuredClone(instrumentIndicatorFixture(`/v1/instruments/macro:${slug}/${end}`, new URLSearchParams(on ? { known_on: on } : {})).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
@@ -56,7 +63,7 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 const rowsOf = (html) => [...html.matchAll(/<tr>(.*?)<\/tr>/g)].slice(1).map((match) => textOf(match[1]).trim())
 const from = (slug, { on = null, ...other } = {}) => ({
   name: 'Qa', page: `/economy/${slug}`, here: `/economy/${slug}${on ? `?known=${on}` : ''}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
-  study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), ...other,
+  study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), countries: ready(read.readIndicatorCountries(instrumentIndicatorFixture('/v1/instruments/values', new URLSearchParams(`instrument=macro:${slug}&every=month${on ? `&known_on=${on}` : ''}`)).body, `macro:${slug}`)), links: ready(readCountryLinks(answer(slug, 'links'), `macro:${slug}`)), ...other,
 })
 /** The pieces of the first line: each starts with its own move. */
 const pieces = (html) => [...html.matchAll(/<path d="([^"]*)" class="InstrumentHero\.line"/g)].map((match) => match[1].split('M').length - 1)
@@ -115,7 +122,7 @@ test('on a past day the page says that day, and offers no date to save', () => {
   const html = draw(Releases, from('qa-year', { on: '2026-12-01' })), text = textOf(html)
   assert.match(text, /On Dec 1, 2026/)
   assert.match(rowsOf(html)[0], /^Nov 2026 \S+% Dec 1, 2026 \S+% Early estimate$/)
-  assert.match(text, /Dec 17, 2026 09:30, Lisbon time Full figures for Nov 2026 Last figure \S+% Nov 2026, early estimate/)
+  assert.match(text, /Dec 17, 2026 09:30, Lisbon time 09:30 UTC · usual hour of the source Full figures for Nov 2026 Last figure \S+% Nov 2026, early estimate/)
   assert.ok(!text.includes('Save date'))
   assert.match(textOf(draw(Releases, from('qa-year', { on: '2025-11-20' }))), /None of these releases was out on Nov 20, 2025/)
 })
@@ -128,12 +135,30 @@ test('without a planned date the panel says so; without a calendar it is not the
 
 test('two sources say which figure each is for, and one says nothing more', () => {
   assert.match(textOf(draw(Overview, from('qa-gap'))), /Inflation rate · Source: Qa Statistics Office, table QA-1 .* Last 3 months · Source: Qa Statistics Office, table QA-2/)
-  assert.ok(!textOf(draw(Overview, from('qa-prices'))).includes('·'))
+  assert.match(textOf(draw(Overview, from('qa-prices'))), / Source: Qa Statistics Office, table QA-1 \(free to use with its name\) · our calculation $/)
+  assert.ok(!textOf(draw(Overview, from('qa-prices'))).includes('Inflation rate · Source'))
 })
 
 test('a saved date is the hour of the release, wherever the reader is', () => {
   const file = decodeURIComponent(/href="data:text\/calendar;charset=utf-8,([^"]*)"/.exec(draw(Overview, from('qa-prices')))[1])
   assert.match(file, /\r\nDTSTART:20270108T093000Z\r\nSUMMARY:Qa: Dec 2026\r\n/)
+})
+
+test('a release saved again after its day moved takes the place of the first, and the full figures are another entry', () => {
+  const saved = (change) => {
+    const list = read.readIndicatorReleases(answer('qa-prices', 'releases'), 'macro:qa-prices')
+    const html = draw(Overview, from('qa-prices', { releases: ready({ ...list, next: change(list.next) }) }))
+    const file = decodeURIComponent(/href="data:text\/calendar;charset=utf-8,([^"]*)"/.exec(html)[1])
+    return { file, entry: /\r\nUID:(\S+)/.exec(file)[1], reading: Number(/\r\nSEQUENCE:(\d+)/.exec(file)[1]) }
+  }
+  const first = saved((next) => ({ ...next, when: { ...next.when, knownOn: '2026-12-20' } }))
+  const moved = saved((next) => ({ ...next, when: { ...next.when, day: '2027-01-12', lastDay: '2027-01-12', at: '2027-01-12T09:30:00Z', knownOn: '2027-01-04' } }))
+  assert.match(moved.file, /\r\nDTSTART:20270112T093000Z\r\n/)
+  assert.equal(moved.entry, first.entry)
+  assert.deepEqual([first.reading, moved.reading], [20261220, 20270104])
+  const full = saved((next) => ({ ...next, again: true }))
+  assert.notEqual(full.entry, first.entry)
+  assert.match(full.file, /\r\nSUMMARY:Qa: Dec 2026\\, full figures\r\n/)
 })
 
 test('each failure is said once, in words that fit an indicator', () => {
@@ -149,8 +174,25 @@ test('each failure is said once, in words that fit an indicator', () => {
   assert.match(textOf(draw(Overview, from('qa-prices', { releases: FAILED }))), /Releases didn’t load/)
 })
 
+test('a rate that is a level leads to its country, and has no reading or word of prices', () => {
+  const html = draw(Overview, from('qa-jobs', { tab: true })), text = textOf(html)
+  assert.deepEqual(headings(html), ['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
+  assert.match(text, /Connected to Country Qa North The country of these figures/)
+  assert.match(html, /href="\/countries\/qa-north"/)
+  assert.match(text, /\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts in 10 years/)
+  assert.doesNotMatch(text, /inflation|prices|key readings|our calculation/i)
+  // Of many countries, it is tied to none: no heading over nothing.
+  assert.deepEqual(headings(draw(Overview, from('qa-waits', { tab: true }))), ['Unemployment rate', 'Next release', 'Latest releases'])
+  // Nobody knows yet whether there is one, so nothing stands there to go away again.
+  for (const slug of ['qa-jobs', 'qa-waits']) assert.ok(!headings(draw(Overview, from(slug, { links: COMING }))).includes('Connected to'), slug)
+  assert.match(textOf(draw(Overview, from('qa-jobs', { links: FAILED }))), /Connected to Error Connected to didn’t load/)
+  assert.ok(!headings(draw(Overview, from('qa-jobs', { study: LIMIT, releases: LIMIT, links: LIMIT }))).includes('Connected to'))
+  // A limit is said once for the page, and here when only this block reached it.
+  assert.match(textOf(draw(Overview, from('qa-jobs', { links: LIMIT }))), /Connected to .*More pages like this open in about 4 minutes/)
+})
+
 test('no code of an answer reaches the page', () => {
-  for (const slug of ['qa-prices', 'qa-year', 'qa-gap']) for (const Tab of [Overview, Releases]) assert.doesNotMatch(textOf(draw(Tab, from(slug))), /_|undefined|null|NaN|flash|macro:/, slug)
+  for (const slug of ['qa-prices', 'qa-year', 'qa-gap', 'qa-jobs']) for (const Tab of [Overview, Releases]) assert.doesNotMatch(textOf(draw(Tab, from(slug))), /_|undefined|null|NaN|flash|macro:/, slug)
 })
 
 const { default: ReleaseTable } = load('components/instruments/economy/ReleaseTable.tsx')
@@ -219,12 +261,28 @@ test('a day in the address is the day that is asked for, whatever came of today�
   }
 })
 
+test('the page asks for the ties of its own instrument', async () => {
+  const { tabs } = await contentOf({})
+  assert.deepEqual({ ...tabs.overview({}).props.links }, { read: 'links', id: 'macro:qa' })
+  assert.deepEqual({ ...tabs.overview({ known: '2026-12-01' }).props.countries }, { read: 'countries', id: 'macro:qa', on: '2026-12-01' })
+})
+
 test('the days that come after the page are offered when they come', async () => {
   const offered = (choices) => Object.values(choices).map(([{ options }]) => [...options.map(({ value }) => value)])
   const { choices, later } = await contentOf({ days: Promise.resolve(['2026-12-08']) })
   assert.deepEqual(offered(choices), [['today'], ['today']])
   assert.deepEqual(offered(await later), [['today', '2026-12-08'], ['today', '2026-12-08']])
-  assert.equal((await contentOf({})).later, undefined)
+  const whole = await contentOf({})
+  assert.deepEqual([whole.later, whole.awaited], [undefined, undefined])
+  // Until then the band keeps their place, on each tab that has them.
+  assert.deepEqual(offered((await contentOf({ days: Promise.resolve([]) })).awaited), [['today'], ['today']])
+})
+
+test('figures on their way have the room of a usual line, and one that came has its own', async () => {
+  const drawn = (more) => draw(InstrumentBand, { identity: { kind: 'macro', name: 'Qa', code: null, line: 'Indicator', value: null, change: null, follows: { param: 'known', label: 'As of', options: [{ value: 'today', label: 'Today' }], days: true }, ...more }, basePath: '/economy/qa' }), rooms = (html) => (html.split('data-instrument-line')[1].match(/InstrumentBand\.room/g) ?? []).length
+  // Ten words after the one that is known, and the day.
+  assert.deepEqual([rooms(drawn({ late: true })), rooms(drawn({}))], [11, 0])
+  assert.match(textOf(drawn({ late: true })), /Indicator/)
 })
 
 test('releases that are still coming leave their tab unsure', async () => {
@@ -234,13 +292,24 @@ test('releases that are still coming leave their tab unsure', async () => {
   assert.deepEqual(Object.keys((await contentOf({ tab: false })).tabs), ['overview'])
 })
 
+test('a row of tabs that waits for its second one keeps its place, unread, and a page that can only have one has no row', () => {
+  const Offered = load('components/instruments/OfferedChoices.tsx').default, Tabs = load('components/instruments/InstrumentTabs.tsx').default
+  const TABS = [{ key: 'overview', label: 'Overview', path: '' }, { key: 'expected', label: 'Forecasts', path: '/expected' }, { key: 'releases', label: 'Releases', path: '/releases' }], coming = new Promise(() => {})
+  const row = (tabs, unsure) => draw(Offered, { choices: {}, tabs, unsure, basePath: '/economy/qa', children: React.createElement(Tabs, { name: 'Qa', basePath: '/economy/qa' }) })
+  assert.match(row(TABS, { expected: coming, releases: coming }), /^<div class="InstrumentBand\.tabsPlace" aria-hidden="true">.*Overview/)
+  assert.doesNotMatch(row(TABS, { expected: coming, releases: coming }), /Forecasts|Releases/)
+  assert.equal(row(TABS.slice(0, 1), {}), '')
+  // With two that are sure, the row is there and the third joins it.
+  assert.doesNotMatch(row(TABS, { releases: coming }), /tabsPlace|Releases/)
+})
+
 test('the band says no figure of today on a past day, and has room for the ones to come', async () => {
   const { identity } = await contentOf({})
   assert.match(bandOf(identity, ''), /Nov 2026/)
   for (const at of ['known=2026-12-08', 'known=2026-12-01']) assert.doesNotMatch(bandOf(identity, at), /%|Nov 2026/)
   // Its figures were too slow for the band: the tab tells it when they come.
   address = ''
-  assert.match(draw(InstrumentBand, { identity: (await contentOf({ study: null })).identity, basePath: '/economy/qa' }), /data-ticker-quote/)
+  assert.match(draw(InstrumentBand, { identity: (await contentOf({ study: null, late: true })).identity, basePath: '/economy/qa' }), /InstrumentBand\.room/)
 })
 
 test('the lower pane has no figure in a month its reading lacks', () => {
@@ -257,7 +326,75 @@ test('the lower pane has no figure in a month its reading lacks', () => {
 test('an indicator the backend does not know has no page, and one it knows is not being built', async () => {
   found = null
   for (const slug of ['us-inflation', 'euro-area-inflation']) assert.equal(await macro.find(slug), null, slug)
+  // One in the search list without a figure held of it has its page, with its name and no figure.
+  listed = { name: 'Qa Land jobs', code: null, line: 'Indicator' }
+  const waiting = await macro.find('qa-jobs')
+  listed = null
+  assert.deepEqual([waiting.identity.name, waiting.identity.value, Object.keys(waiting.tabs), waiting.description], ['Qa Land jobs', null, ['overview'], 'Qa Land jobs: this page is being built.'])
+  const html = renderToStaticMarkup(waiting.tabs.overview({}))
+  assert.equal(html.split('data-being-built="true"').length - 1, 4)
+  assert.doesNotMatch(textOf(html), /\d/)
   const { identity, mark } = await contentOf()
   assert.equal(identity.name, here.name)
   assert.equal(mark, undefined)
+})
+
+test('the page of the euro area says that its countries are being built, and no other does', async () => {
+  const PLACE = /Unemployment rate by country Being built The unemployment rate of each country of the euro area/
+  const pageOf = async (slug) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = (await macro.find(slug)).tabs.overview({}); return textOf(draw(type, { ...props, tab: false, study: ready(here.study), releases: FAILED, links: ready({ links: [] }), countries: ready(null) })) }
+  assert.match(await pageOf('euro-area-unemployment'), PLACE)
+  for (const slug of ['us-unemployment', 'euro-area-inflation']) assert.doesNotMatch(await pageOf(slug), /Being built/, slug)
+  // Before it has figures too, after the blocks of every indicator.
+  found = null; listed = { name: 'Euro area unemployment', code: null, line: 'Indicator' }
+  const waiting = await macro.find('euro-area-unemployment'), html = renderToStaticMarkup(waiting.tabs.overview({}))
+  listed = null
+  assert.match(textOf(html), PLACE)
+  assert.equal(html.split('data-being-built="true"').length - 1, 5)
+})
+
+test('the countries stand side by side in one month, the whole among them, each with the way to its page', () => {
+  const html = draw(Overview, from('qa-union', { tab: true, links: ready({ links: [] }) })), text = textOf(html), table = /<table[^>]*aria-label="Unemployment rate by country"[^]*?<\/table>/.exec(html)[0]
+  assert.deepEqual(headings(html), ['Unemployment rate', 'Next release', 'Latest releases', 'Unemployment rate by country', 'Unemployment rate over time'])
+  assert.match(text, /Rate, Sep 2026.*Change, Aug to Sep 2026.*Newest figure/)
+  const { countries } = from('qa-union', {}), over = draw(Overview, from('qa-union', { tab: true, countries: ready({ ...countries.settled.data, month: '2026-01', before: '2025-12' }) }))
+  assert.match(textOf(over), /Change, Dec 2025 to Jan 2026/)
+  const names = [...table.matchAll(/<th scope="row"[^>]*>(.*?)<\/th>/g)].map((match) => textOf(match[1]).trim())
+  assert.deepEqual([...names].sort(), ['Croatia', 'Estonia', 'Latvia', 'Qa North', 'Qa South', 'Qa union'])
+  const values = [...table.matchAll(/data-lead="true"([^]*?)<\/td>/g)].flatMap((match) => [.../(\d+\.\d)%/.exec(textOf(match[1])) ?? []].slice(1).map(Number))
+  assert.equal(values.length, 5)
+  assert.deepEqual(values, [...values].sort((a, b) => b - a), 'the highest first')
+  assert.equal(names.at(-1), 'Latvia', 'one that ended is last, with its own month')
+  assert.match(textOf(table), /Latvia .*Ended .*\d% May 2024/)
+  assert.equal(table.match(/data-bar/g).length, 5, 'no bar where there is no figure')
+  assert.match(table, /<strong[^>]*>Qa union<\/strong>/)
+  assert.deepEqual([...table.matchAll(/href="([^"]*)"/g)].map((match) => match[1]).sort(), ['/countries/qa-north', '/countries/qa-south'])
+  assert.match(textOf(table), /% Nov 2026 Early estimate/)
+  assert.doesNotMatch(text, /Being built/)
+})
+
+test('an early rate says so where it is ranked, and one that ended is never the country drawn first', () => {
+  const { countries } = from('qa-union'), data = countries.settled.data, shown = (change, more = {}) => draw(Overview, from('qa-union', { countries: ready({ ...data, ...more, rows: data.rows.map((row) => ({ ...row, ...change(row) })) }) }))
+  const early = shown((row) => (row.key === 'QN' ? { early: true } : {}))
+  assert.equal(early.match(/data-lead="true"[^]*?<\/td>/g).filter((cell) => /Early estimate/.test(cell)).length, 1)
+  // Its last figure is the highest of all.
+  const drawn = shown((row) => (row.stopped ? { newest: { ...row.newest, value: 40 } } : {}))
+  assert.match(drawn, /aria-label="Unemployment rate, Croatia and Qa union"/)
+  // All of one month: its own newest is said only where one is early.
+  const all = (one) => textOf(draw(Overview, from('qa-union', { countries: ready({ ...data, rows: data.rows.filter((row) => !row.stopped).map((row) => ({ ...row, newest: { value: row.value, of: data.month, early: one && row.key === 'QN' } })) }) })))
+  assert.match(all(true), /Newest figure/)
+  assert.doesNotMatch(all(false), /Newest figure/)
+})
+
+test('a line that has no figure in the last month is read with its own month', () => {
+  const { countries } = from('qa-union')
+  const html = draw(Overview, from('qa-union', { countries: ready({ ...countries.settled.data, rows: countries.settled.data.rows.filter((row) => row.whole || row.key === 'QN') }) }))
+  assert.match(html, /aria-valuetext="Nov 2026: Qa North \d+\.\d%, Qa union \d+\.\d% \(Oct 2026\)"/)
+})
+
+test('an indicator without countries keeps no place for them, and one that will have them does', () => {
+  const none = ready(null), drawn = (countries, waits) => draw(Overview, from('qa-prices', { countries, ...(waits ? { waits: { title: 'Qa by country', place: 'the place' } } : {}) }))
+  for (const countries of [none, COMING, FAILED]) assert.doesNotMatch(textOf(drawn(countries)), /by country|Countries/)
+  assert.match(drawn(none, true), /the place/)
+  for (const countries of [COMING, FAILED]) assert.ok(headings(drawn(countries, true)).includes('Qa by country'))
+  assert.match(textOf(drawn(FAILED, true)), /didn’t load/)
 })

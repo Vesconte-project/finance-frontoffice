@@ -510,7 +510,7 @@ function PositionsGroupServed({ settings, ctx }: { settings: readonly Capability
 }
 
 /**
- * Composer5's six testing fields, open: the served learning window, test length, embargo,
+ * Composer5's six testing fields, open: the served learning window, test length, gap,
  * feature delay and window kind, and the sealed final year (the hold-out the platform takes, as months).
  */
 export function TestingFields(props: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {
@@ -527,17 +527,17 @@ function TestingFieldsServed({ settings, ctx, holdout, onHoldout, holdoutMonths 
       ))}
       <div className="min-w-0 space-y-2 py-3" data-setting-row="holdout">
         <div>
-          <h3 className="text-card-title text-content-primary">Sealed final year</h3>
-          <p className="text-body-sm text-content-muted">Unseen until opened once.</p>
+          <h3 className="text-card-title text-content-primary">Months kept apart</h3>
+          <p className="text-body-sm text-content-muted">The last months, left out of this test’s results.</p>
         </div>
-        <BoardSlot link={{ field: 'holdout' }} placeholder={{ kind: 'cell', subject: 'Sealed final year', height: 36, className: 'w-full max-w-[16rem]' }}>
+        <BoardSlot link={{ field: 'holdout' }} placeholder={{ kind: 'cell', subject: 'Months kept apart', height: 36, className: 'w-full max-w-[16rem]' }}>
           {() => onHoldout ? (
             <SegmentedControl
               options={['off', ...holdoutMonths.map(String)]}
               optionDetails={Object.fromEntries([['off', { label: 'Off' }], ...holdoutMonths.map((m) => [String(m), { label: `${m} mo` }])])}
               value={holdout === null ? 'off' : String(holdout)}
               onChange={(next) => onHoldout(next === 'off' ? null : Number(next))}
-              ariaLabel="Sealed final year"
+              ariaLabel="Months kept apart"
               analyticsId="model-lab-sealed-year"
             />
           ) : null}

@@ -2,7 +2,7 @@ import 'server-only'
 import { calendarDay, lifecycleView, listingMark, type ListingMark } from '@/lib/listing-lifecycle'
 
 import { getViewerUserId } from '@/lib/auth'
-import { currencyForTicker } from '@/lib/currency'
+import { priceLabel } from '@/lib/currency'
 import { parseTrackedListings, type TrackedListings } from '@/lib/display-currency'
 import { figuresAreOpen } from '@/lib/figures-open'
 import { isAccountClosing } from '@/lib/platform-client'
@@ -17,7 +17,8 @@ export type StockTickerChromeData = {
   assetBadgeLabel: StockAssetBadge
   /** Company or fund, as the tabs draw it; null when the summary did not load. */
   kind: StockAssetKind | null
-  currency: string
+  /** The label of the listing's prices (`priceLabel`). */
+  currency: string | null
   exchange: string | null
   price: number | null
   dailyMoveAmount: number | null
@@ -77,7 +78,7 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     displayName,
     assetBadgeLabel: asset?.badge ?? 'Equity',
     kind: asset?.kind ?? null,
-    currency: summary?.asset?.currency ?? summary?.fundamentalsSummary?.currency ?? currencyForTicker(ticker),
+    currency: priceLabel(ticker, summary?.asset?.currency),
     exchange: summary?.asset?.exchange ?? null,
     price: current ? quote?.price ?? summary?.marketStats?.lastPrice ?? null : null,
     dailyMoveAmount: current ? quote?.change ?? null : null,

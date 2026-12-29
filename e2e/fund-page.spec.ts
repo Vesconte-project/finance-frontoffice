@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /** A fund's page as a reader meets it, from the stub's invented funds (`e2e/fixtures/instrument-funds.mjs`). */
 
@@ -219,7 +220,8 @@ test('the price study reads in the reader’s currency, the holdings do not chan
   await page.goto('/stocks/QAFLC?currency=EUR')
   await expect(main(page).getByText(/with payouts, in euros/).first()).toBeVisible()
   await expect(page.getByRole('list', { name: 'Key readings' }).getByText(/€/).first()).toBeVisible()
-  await expect(main(page).getByText('As of Sep 30, 2026').first()).toBeVisible()
+  // The invented list keeps its day, so in time the page calls it old: either word stands before the same day.
+  await expect(main(page).getByText(/^(As of|No newer list than) Sep 30, 2026/).first()).toBeVisible()
 })
 
 test('a fund whose prices are being checked still shows its holdings', async ({ page }) => {
@@ -327,13 +329,13 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
       await page.goto('/stocks/QAFLC/exposure')
       const opened = main(page).getByRole('region', { name: 'Large US companies' })
       await expect(async () => { if (!await opened.count()) await choose(page, /Large US companies/); await expect(opened).toBeVisible({ timeout: 500 }) }).toPass()
-      await expect(opened.getByText('Margin of error')).toBeVisible()
+      await expect(opened.getByText('Range', { exact: true })).toBeVisible()
       await expect(opened.getByText('+0.85 over 3 years')).toBeVisible()
       await expect(opened.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/stocks/SPY')
       const week = opened.getByRole('radio', { name: 'By week' })
       if (touch) await week.tap()
       else { await week.focus(); await page.keyboard.press('Enter') }
-      await expect(opened.getByLabel('Weeks of the fund and of Large US companies').first()).toBeVisible()
+      await expect(opened.getByLabel('Weeks of QAFLC and of Large US companies').first()).toBeVisible()
       // Two years of prices have no three: that fund is only in the shortest window.
       await expect(main(page).getByText('Qa Neighbour 3 ETF')).toHaveCount(0)
       await choose(page, '1 year', 'radio')
@@ -473,10 +475,13 @@ test('a fund is drawn and styled before any script file arrives', async ({ page 
   await page.goto('/stocks/QAFLB')
   const styled = () => heads(page).evaluateAll((all) => all.map((head) => `${head.textContent} ${getComputedStyle(head).fontSize}`))
   await expect(chapter(page, 'Holdings')).toBeVisible()
+  // The chapters come into the page a few at a time: one still on its way is in neither list.
+  await streamed(page)
   const whole = await styled()
   // What draws a fund is fetched on its own (components/instruments/pages/fund-lazy.tsx): its styles must come with the page.
   await page.route('**/*.js', (route) => route.abort())
   await page.goto('/stocks/QAFLB', { waitUntil: 'domcontentloaded' })
   await expect(chapter(page, 'Holdings')).toBeVisible()
+  await streamed(page)
   expect(await styled()).toEqual(whole)
 })

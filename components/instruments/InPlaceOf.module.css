@@ -1,0 +1,47 @@
+.root {
+  --panel-min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.root > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.place {
+  display: grid;
+  visibility: hidden;
+}
+
+.root > [data-instrument-panel] {
+  align-content: center;
+}
+
+/* What went wrong is the place itself, not a card in a card. */
+.root > [data-instrument-panel='notice'] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  align-content: stretch;
+  background: none;
+}
+
+.root > [data-instrument-panel='notice']::before {
+  display: none;
+}
+
+.root > [data-instrument-panel='notice'] > * {
+  align-items: stretch;
+}
+
+.root > [data-instrument-panel='notice'] > * > :not([data-prompt-panel]) {
+  display: grid;
+}
+
+@media (min-width: 480px) {
+  .root > [data-instrument-panel='notice'] [data-prompt-panel] {
+    padding-inline: 1rem;
+  }
+}

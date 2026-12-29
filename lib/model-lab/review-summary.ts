@@ -57,8 +57,10 @@ export function reviewRows(args: Readonly<{
   capabilities: Capabilities
   job: CapabilityJob | null
   settings: SettingsCatalogue | null
+  /** The quote says that the months asked for are not kept apart. */
+  notKept?: boolean
 }>): readonly ReviewRow[] {
-  const { draft, start, capabilities, job, settings } = args
+  const { draft, start, capabilities, job, settings, notKept = false } = args
   const { values, sentence } = draft
   const reused = draft.reuseTestId !== null
   const served = new Map<string, Readonly<{ setting: CapabilitySetting; step: ComposerStep }>>()
@@ -132,7 +134,7 @@ export function reviewRows(args: Readonly<{
     const found = row(id)
     if (found && (barrier && (id === 'gain' || id === 'loss') || found.note || added || !sameValues(standing(id, values), standing(id, start.values)))) changed.push(found)
   }
-  if (draft.holdout) changed.push({ id: 'holdout', label: 'Sealed at the end', text: `${draft.holdout.months} months`, step: 'model' })
+  if (draft.holdout) changed.push({ id: 'holdout', label: 'Months kept apart', text: notKept ? 'None: the history is too short' : `${draft.holdout.months} months`, step: 'model' })
   if (draft.rigor !== start.rigor) changed.push({ id: 'rigor', label: 'Check depth', text: RIGOR_WORDS[draft.rigor].label, step: 'review' })
   const checks = (['scout', 'decay', 'robust', 'lookahead'] as const).filter((key) => draft.diagnostics[key] !== start.diagnostics[key])
   if (checks.length > 0) changed.push({ id: 'diagnostics', label: 'Extra checks', text: listText(checks.map((key) => `${CHECK_NAME[key]} ${draft.diagnostics[key] ? 'on' : 'off'}`)), step: null })

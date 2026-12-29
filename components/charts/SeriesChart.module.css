@@ -130,6 +130,13 @@
   font-size: 0.75rem;
 }
 
+.side {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 .swatch {
   display: inline-block;
   flex: none;
@@ -258,7 +265,7 @@
   }
 
   /* The drawing keeps its own space above the highest value. */
-  .plot {
+  .frame {
     margin-top: -0.75rem;
   }
 
@@ -305,10 +312,19 @@
   }
 }
 
+.frame {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .plot {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 4.5rem;
   border-radius: 6px;
   outline-offset: 4px;
 }

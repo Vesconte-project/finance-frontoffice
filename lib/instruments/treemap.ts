@@ -10,6 +10,8 @@ const LINE = 16
 
 export const weightText = (weight: number) => formatInstrumentValue(weight, PERCENT)
 export const changeText = (value: number) => formatInstrumentChange({ value, unit: 'percent' })
+/** The return of one member wherever the map writes it, with its period where that is not said beside it, and the day it starts on where it starts early. */
+export const returnText = (value: number, late?: string, period?: string) => [period ? `${changeText(value)} ${period}` : changeText(value), late].filter(Boolean).join(', ')
 /** Characters of 12 px Plex Mono, with the space between two figures. */
 const figures = (texts: readonly string[]) => texts.reduce((sum, text) => sum + text.length * 7.3 + 8, 0)
 

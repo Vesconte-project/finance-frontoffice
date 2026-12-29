@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dailyYearIsWholeHistory, calendarDay, endedEvents, historyThrough, lifecycleView, listingMark, listingWords, pauseEvents, rangesForHistory, shortHistoryStart } from '../lib/listing-lifecycle'
+import { dailyYearIsWholeHistory, calendarDay, endedEvents, figuresDay, historyThrough, lifecycleView, listingMark, listingWords, pauseEvents, rangesForHistory, shortHistoryStart } from '../lib/listing-lifecycle'
 const suspended = { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z', lifecycle_revision: 'synthetic' }
 test('a suspension carries its UTC days and a dated historical boundary, never the source reason', () => {
   const view = lifecycleView(suspended)
@@ -25,6 +25,14 @@ test('the pause reads in date order, with days still ahead marked', () => {
   assert.deepEqual(keys(unknown), ['last-session', 'paused', 'today'])
   assert.equal(unknown[0]!.day, null)
 })
+test('figures speak for today, and those of a stopped listing for the day it stopped', () => {
+  const day = (value: unknown, lastSession: string | null) => figuresDay(lifecycleView(value as Parameters<typeof lifecycleView>[0]), lastSession, '2026-12-27')
+  assert.equal(day({ lifecycle_state: 'active' }, '2026-09-22'), '2026-12-27')
+  assert.equal(day(suspended, '2026-09-22'), '2026-09-23')
+  assert.equal(day({ lifecycle_state: 'inactive' }, '2026-07-31'), '2026-07-31')
+  assert.equal(day({ lifecycle_state: 'inactive' }, null), '2026-12-27')
+  assert.equal(day({ lifecycle_state: 'unknown' }, '2026-07-31'), '2026-12-27')
+})
 test('a listing that is not tracked any more is history only, dated by its sessions', () => {
   for (const state of ['inactive', 'removed', 'rejected']) assert.deepEqual(lifecycleView({ lifecycle_state: state }), { state: 'ended' })
   // Still refreshed or never registered: the page stays current.
@@ -36,9 +44,11 @@ test('a listing that is not tracked any more is history only, dated by its sessi
   assert.equal(calendarDay('2026-07-31T22:00:00Z'), '2026-07-31')
   assert.equal(calendarDay('soon'), null)
 })
-test('the mark says the same wherever a price would stand', () => {
+test('the mark says the same wherever a price would stand', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) }) // a day of the year it runs in is said without its year
   assert.deepEqual(listingWords({ kind: 'paused', since: '2026-09-23' }), { state: 'Paused since Sep 23', lastSession: null, full: 'Current figures paused since Sep 23, 2026' })
   assert.deepEqual(listingWords({ kind: 'ended', lastSession: '2026-07-31' }), { state: 'Not tracked', lastSession: 'Last session Jul 31', full: 'Last session Jul 31, 2026' })
+  assert.equal(listingWords({ kind: 'paused', since: '2025-09-23' }).state, 'Paused since Sep 23, 2025')
   assert.deepEqual(listingWords({ kind: 'ended', lastSession: null }), { state: 'Not tracked', lastSession: null, full: null })
 })
 test('a short history offers only the ranges it fills, and ALL always', () => {

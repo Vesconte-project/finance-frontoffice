@@ -16,6 +16,7 @@ import styles from './Histogram.module.css'
  * value drawn across them: is today high or low for this, and how many are past it. The side
  * of the marker that is the point carries the colour. The bar the marker cuts is coloured only
  * as far as its own count past it (`past`), so the colour adds up to the figure said beside it.
+ * The last bar can have all the rest (`open`), and says so.
  * Those that have none of it (`none`: no dividend) stand apart, before the axis begins.
  *
  * `Columns` has one column for a named thing; here the columns touch, the axis is the measure
@@ -43,10 +44,11 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
   const [index, setIndex] = useState<number | null>(null)
   const clear = useCallback(() => setIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
-  const from = bins[0]?.from ?? 0, to = bins[bins.length - 1]?.to ?? 1
+  // A value that is lower than all of them is on the axis too.
+  const from = Math.min(bins[0]?.from ?? 0, marker?.value ?? Infinity), to = bins[bins.length - 1]?.to ?? 1
   const most = Math.max(1, none?.count ?? 0, ...bins.map((bin) => bin.count))
-  const cut = (bin: HistogramBin) => marker !== undefined && side !== undefined && bin.past !== undefined && bin.from < marker.value && marker.value < bin.to
-  const nameOf = (bin: HistogramBin) => `${formatInstrumentValue(bin.from, unit, true).replace('%', '')}\u2013${formatInstrumentValue(bin.to, unit)}`
+  const cut = (bin: HistogramBin) => marker !== undefined && side !== undefined && bin.past !== undefined && bin.from <= marker.value && (bin.open === true || marker.value < bin.to)
+  const nameOf = (bin: HistogramBin) => bin.open ? `${formatInstrumentValue(bin.from, unit)} or more` : `${formatInstrumentValue(bin.from, unit, true).replace('%', '')}\u2013${formatInstrumentValue(bin.to, unit)}`
   // The reading steps through what is drawn, from the left.
   const stops = [...(none ? [{ name: none.label, count: none.count, past: null }] : []), ...bins.map((bin) => ({ name: nameOf(bin), count: bin.count, past: cut(bin) ? bin.past! : null }))]
   /** How many of a bar stand on the side that is the point. */
@@ -55,7 +57,8 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
     if (cut(bin)) return bin.past!
     return (side === 'above' ? (bin.from + bin.to) / 2 > marker.value : (bin.from + bin.to) / 2 < marker.value) ? bin.count : 0
   }
-  const said = (stop: (typeof stops)[number]) => `${stop.count} ${counted}${stop.past === null ? '' : `, ${stop.past} ${side}`}`
+  const beyond = ({ past }: (typeof stops)[number]) => (past === null ? '' : `, ${past.toLocaleString('en-US')} ${side}`)
+  const said = (stop: (typeof stops)[number]) => `${stop.count.toLocaleString('en-US')} ${counted}${beyond(stop)}`
   const spoken = (at: number) => (stops[at] ? `${stops[at].name}: ${said(stops[at])}` : '')
   return (
     <div className={styles.root}>
@@ -81,7 +84,7 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
           {({ width, height: tall }) => {
             const compact = width <= 519
             const counts = niceTicks(0, most, 3).filter((tick) => tick > 0 && Number.isInteger(tick))
-            const right = Math.max(1, ...counts.map((tick) => String(tick).length)) * 7.6 + 12
+            const right = Math.max(1, ...counts.map((tick) => tick.toLocaleString('en-US').length)) * 7.6 + 12
             const box = { left: 4, right: width - right, top: marker ? 24 : 8, bottom: tall - 24 }
             const apart = none ? { left: box.left + 6, width: Math.max(18, (box.right - box.left) / (bins.length + 3)) } : null
             const start = apart ? apart.left + apart.width + (compact ? 14 : 22) : box.left
@@ -105,7 +108,7 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
                   {counts.map((tick) => (
                     <g key={tick}>
                       <line x1={box.left} x2={box.right} y1={y(tick)} y2={y(tick)} className={temporal.gridLine} />
-                      <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{tick}</text>
+                      <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{tick.toLocaleString('en-US')}</text>
                     </g>
                   ))}
                   {bins.map((bin, order) => (bin.count === 0 ? null : (
@@ -134,7 +137,7 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
         </ChartContainer>
       </div>
       <p className={styles.axisName}>{axisLabel}</p>
-      <ChartTable caption={ariaLabel} head={[axisLabel, counted[0].toUpperCase() + counted.slice(1)]} rows={() => stops.map((stop) => ({ key: stop.name, cells: [stop.name, stop.count] }))} />
+      <ChartTable caption={ariaLabel} head={[axisLabel, counted[0].toUpperCase() + counted.slice(1)]} rows={() => stops.map((stop) => ({ key: stop.name, cells: [stop.name, `${stop.count.toLocaleString('en-US')}${beyond(stop)}`] }))} />
     </div>
   )
 }

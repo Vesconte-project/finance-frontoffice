@@ -1,4 +1,4 @@
-import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
+import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /**
  * What the charts of time, ranges and distributions are drawn from. As in `view.ts`, every
@@ -60,6 +60,12 @@ export type CurveTerm = {
   name: string
   /** Distance from today on one true scale (years, months or days to maturity). */
   at: number
+  /** Where its step ends, on the same scale, for a value that holds over a stretch. */
+  to?: number
+  /** Its values are estimates or projections: the lines come to them dashed. */
+  open?: boolean
+  /** Not of the same thing as those before it, in words: no line comes to it. */
+  apart?: string
 }
 
 export type CurveLine = {
@@ -72,6 +78,8 @@ export type CurveLine = {
 }
 
 /** A past date of the first line, for the slider. */
+/** A line whose terms are themselves in time, as crop years are: it is of no one day. */
+export type UndatedLine = Omit<CurveLine, 'date'> & { date?: undefined }
 export type CurveSnapshot = Pick<CurveLine, 'date' | 'values'>
 
 /* ---------- FallsChart and OverlayChart ---------- */
@@ -80,8 +88,8 @@ export type CurveSnapshot = Pick<CurveLine, 'date' | 'values'>
 export type OverlayLine = {
   key: string
   label: string
-  /** Steps since the start (days or months) and the value there. */
-  path: readonly { step: number; value: number }[]
+  /** Steps since the start (days or months) and the value there. `opens`: nothing is known just before it, so no line comes to it. */
+  path: readonly { step: number; value: number; opens?: true }[]
   /** Still running: drawn as the subject. */
   current?: boolean
 }
@@ -96,6 +104,8 @@ export type Fall = {
   low: InstrumentDate
   /** Date of the new high, or of half of it regained (`FallsData.back`); null while the fall goes on. */
   recovered: InstrumentDate | null
+  /** The last month of the line, where the fall goes on and the line is not drawn or ends before it. */
+  until?: InstrumentDate
   monthsDown: number
   /** From the low to that date; null while the fall goes on. */
   monthsBack: number | null
@@ -103,15 +113,19 @@ export type Fall = {
   now: number | null
   /** The price itself went under zero, which is how a fall can pass 100%. */
   belowZero?: true
-  /** The same fall counted in months since its peak, for the overlay. */
-  path: OverlayLine['path']
+  /** The same fall counted in months since its peak, for the overlay. Absent where only its ends are known. */
+  path?: OverlayLine['path']
 }
 
 export type FallsData = {
   /** What ends a fall: the old high again, or half of what was lost, for a price that may never see its high again. */
   back?: 'high' | 'half'
-  /** Percent below the last high, zero or less, oldest first. */
+  /** Percent below the last high, zero or less, oldest first. Empty where only the falls are known: they are then listed. */
   points: readonly SeriesPoint[]
+  /** The first and the last month of the drawing, where the points do not reach both. */
+  span?: readonly [from: InstrumentDate, to: InstrumentDate]
+  /** Where the line has no value: it is broken there. */
+  gaps?: readonly SeriesGap[]
   /** The deepest first, at most five drawn. */
   falls: readonly Fall[]
   /** A second line to compare with. */
@@ -177,6 +191,8 @@ export type ExpectedLine = {
   /** When it was published. */
   asOf: InstrumentDate
   points: readonly ExpectedPoint[]
+  /** The date of what happened that its first point comes right after, null when there is none: then nothing joins them. Without it a path starts where that line stood on the day it was published. */
+  after?: InstrumentDate | null
 }
 
 export type ExpectedData = {
@@ -187,6 +203,25 @@ export type ExpectedData = {
   rangeLabels?: readonly string[]
   /** Earlier editions, oldest first: one is lit, the others stay faint behind what happened. */
   earlier?: readonly ExpectedLine[]
+}
+
+/* ---------- RangeColumns ---------- */
+
+export type RangeColumn = {
+  key: string
+  /** Under the column, short. */
+  label: string
+  /** Where it is read, when `label` is not enough. */
+  name?: string
+  middle: number | null
+  /** Most of the range, and all of it. */
+  inner: { low: number; high: number } | null
+  outer: { low: number; high: number } | null
+  /** What came true of this column alone. */
+  met?: number
+  /** Of no date: after the others, behind a rule. */
+  apart?: true
+  note?: string
 }
 
 /* ---------- HeatStrip and SpreadColumns ---------- */
@@ -230,6 +265,10 @@ export type HeatRow = {
   cells: readonly (HeatCell & { date?: InstrumentDate } | null)[]
   /** A fact at the end of the row: its total, or the episode it belongs to. */
   end?: string
+  /** The day of `end`, where it is older than the row's last column. */
+  endOf?: InstrumentDate
+  /** What the row's figures are, where its name says less. Said under the rows, while this one is among them. */
+  note?: string
 }
 
 /** One day: the share of members in each band, in the order of `bands`, adding to 100. */

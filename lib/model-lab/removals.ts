@@ -43,9 +43,10 @@ export function labRemovals(body: unknown): LabRemovals | undefined {
 
 /** Each closed refusal in one short sentence. The same press would only meet it again. */
 export const REMOVAL_REFUSED: Readonly<Record<string, string>> = {
-  run_active: 'The run is still queued or running.',
+  // The hold-out of a finished run is a job of its own (ENG-504), and the backend refuses with the same code while it is open.
+  run_active: 'The run, or its hold-out, is still queued or running. Cancel it or wait, then delete.',
   run_model_proposed: 'Its model is proposed. Withdraw the proposal first.',
-  thesis_run_active: 'One of its runs is still queued or running.',
+  thesis_run_active: 'One of its runs or hold-outs is still queued or running. Cancel it or wait, then delete.',
   thesis_model_proposed: 'Its model is proposed. Withdraw the proposal first.',
   read_only_role: 'Your role can only read.',
   erasing: 'It is being erased and can’t come back.',

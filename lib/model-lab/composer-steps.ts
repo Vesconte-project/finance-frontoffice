@@ -651,7 +651,7 @@ export function railValues(args: Readonly<{
     stocks: assets.length === 0 ? UNIVERSE_WORDS[kind] : `${UNIVERSE_WORDS[kind]} · ${assets.length} ${assets.length === 1 ? 'stock' : 'stocks'}`,
     target: `${sentence.horizons.map(String).join(', ')} days`,
     features: families.length === 0 ? null : features !== null ? `${features} features` : `${families.length} ${families.length === 1 ? 'family' : 'families'}`,
-    model: models.length === 0 ? null : [models.join(', '), holdout !== null ? (holdout === 12 ? 'sealed year' : `sealed ${holdout} mo`) : null].filter(Boolean).join(' · '),
+    model: models.length === 0 ? null : [models.join(', '), holdout !== null ? `${holdout} mo kept apart` : null].filter(Boolean).join(' · '),
     rules: conf && exit ? `In ${conf}% · out ${exit}%` : null,
     review: total ? `${level} · ${total}` : level,
   }

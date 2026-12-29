@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHorizon, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, monthBounds, shiftDay, weekStart } from '../lib/calendar-model'
+import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHorizon, calendarHref, eventCategory, eventKind, humanWeek, keepCompanies, keepSector, sectorKey, resolveCalendarWindow, monthBounds, shiftDay, weekStart } from '../lib/calendar-model'
 
 /** The sector names of the market data, as the backend lists them (`app/weekly_ranking.py`). */
 const MARKET_SECTORS = ['Technology', 'Healthcare', 'Financial Services', 'Consumer Defensive', 'Industrials', 'Energy', 'Consumer Cyclical', 'Communication Services', 'Utilities', 'Basic Materials', 'Real Estate']
@@ -68,13 +68,12 @@ test('calendar links keep the view and the week', () => {
   assert.equal(calendarHref({ category: 'all', view: 'week', week: '2026-10-05' }), '/calendar?week=2026-10-05')
   assert.equal(calendarHref({ category: 'earnings', view: 'month', month: '2026-10', day: '2026-10-08' }), '/calendar/earnings?view=month&month=2026-10&day=2026-10-08')
   assert.equal(calendarHref({ category: 'earnings', view: 'week', week: '2026-10-05', day: '2026-10-08' }), '/calendar/earnings?week=2026-10-05&day=2026-10-08')
-  assert.equal(readableTitle('cash_dividend ex-date'), 'Cash dividend ex-date')
 })
 
 test('public calendar windows are fetched and the full index stays on the server', () => {
   const landing = readRepoFile('components/calendar/CalendarLanding.tsx')
   // A week is read whole and once; its types are chosen in the browser.
-  assert.match(landing, /getWholeCalendarRange\(range, 'all'\)/)
+  assert.match(landing, /getWholeCalendarRange\(range, isMonth \? category : 'all', frame\.today\)/)
   assert.doesNotMatch(landing, /shown\.locked|calendar_locked_sign_up/)
   assert.match(readRepoFile('lib/calendar-names.ts'), /^import 'server-only'/)
 })
@@ -120,13 +119,15 @@ test('a stored sector is one of six colours, and an unknown one has none', () =>
   assert.equal(calendarHref({ category: 'all', view: 'week', week: '2026-10-05', focus: { sector: 'tech' } }), '/calendar?sector=tech&week=2026-10-05')
 })
 
-test('the calendar reads earnings, dividends and releases; splits stay on the company page and other domains are left out', () => {
-  assert.equal(eventCategory('earningsEvents', 'earnings', 'Earnings 2026Q3'), 'earnings')
-  assert.equal(eventCategory('corporateActions', 'cash_dividend', 'cash_dividend ex-date'), 'dividends')
-  assert.equal(eventCategory('corporateActions', 'split', 'split ex-date'), 'company')
-  assert.equal(eventCategory('economicReleases', 'release', 'CPI'), 'macro')
+test('the calendar reads results, dividends, releases and meetings; splits stay on the company page and other domains are left out', () => {
+  const placed = (domain: string, type: string, title: string) => { const kind = eventKind(domain, type, title); return [kind, kind && eventCategory(kind)] }
+  assert.deepEqual(placed('earningsEvents', 'earnings', 'Earnings 2026Q3'), ['results', 'earnings'])
+  assert.deepEqual(placed('corporateActions', 'cash_dividend', 'cash_dividend ex-date'), ['ex_dividend', 'dividends'])
+  assert.deepEqual(placed('corporateActions', 'split', 'split ex-date'), ['split', 'company'])
+  assert.deepEqual(placed('economicReleases', 'economic_release', 'US inflation'), ['release', 'macro'])
+  assert.deepEqual(placed('centralBankMeetings', 'meeting', 'Federal Reserve'), ['meeting', 'macro'])
   for (const domain of ['investorEvents', 'fundDistributions', 'fundRebalances', 'guidance', 'somethingNew']) {
-    assert.equal(eventCategory(domain, 'earnings', 'Earnings call'), null)
+    assert.equal(eventKind(domain, 'earnings', 'Earnings call'), null)
   }
   assert.deepEqual(CALENDAR_CATEGORIES.map((item) => item.key), ['all', 'earnings', 'dividends', 'macro'])
 })

@@ -5,13 +5,16 @@ import {
   type CompareFactName,
   type CompareRef,
   type JobFact,
+  type PairedDifference,
   type RunComparison,
+  type VariantDetail,
 } from './contract'
+import { servedSettingText } from './calendar-days'
 import { readJob } from './jobs'
-import { MISSING_REASON } from '../missing-value'
-import { reasonText, reasonWord } from './results'
+import { reasonText } from './results'
 import { LOCKED_REASONS } from './run-report'
 import type { RunIndexItem } from './run-index'
+import { withTestPeriods } from './test-periods'
 
 /*
  * Compare two runs (finance-backend #156, `app/model_lab_compare.py`): the check made
@@ -120,7 +123,15 @@ export function parseComparison(value: unknown): RunComparison {
   // Comparable means every served fact `same`, and only then is there a difference figure: never re-based to fit.
   if (value.comparable !== (facts !== null && facts.every((f) => f.state === 'same'))) fail()
   if (value.difference !== null && !value.comparable) fail()
-  return { ...value, jobFact: jobFactOf(facts, separate) } as unknown as RunComparison
+  // The lengths in calendar days in the site's words, as on the run's own page.
+  const words = (row: Json, shown: unknown) => (isText(shown) ? servedSettingText(row.key as string, shown) : null)
+  return {
+    ...value,
+    a: withTestPeriods(value.a as Json),
+    b: withTestPeriods(value.b as Json),
+    configDiff: (value.configDiff as Json[] | null)?.map((row) => ({ ...row, a: words(row, row.a), b: words(row, row.b) })) ?? null,
+    jobFact: jobFactOf(facts, separate),
+  } as unknown as RunComparison
 }
 
 /** The job guard from either shape, or null while neither is served. */
@@ -228,19 +239,6 @@ export function jobGuard(comparison: RunComparison): JobGuard {
 export const FACT_LABEL: Readonly<Record<CompareFactName, string>> = { period: 'Period', snapshot: 'Data snapshot', benchmark: 'Benchmark', costs: 'Costs', job: 'Job' }
 export const STATE_LABEL: Readonly<Record<CompareFact['state'], string>> = { same: 'Same', differs: 'Differs', unknown: 'Not recorded' }
 
-/** Why no difference figure is shown, short. Other codes fall back to the shared reason words. */
-const DIFFERENCE_REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }>>> = {
-  not_comparable: { word: MISSING_REASON.notCalculated, detail: 'The runs differ on a fact above.' },
-  comparability_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'A fact above was not recorded for one run.' },
-  no_shared_dates: { word: MISSING_REASON.notCalculated, detail: 'The runs share no dates.' },
-  // The job guard (finance-backend BE-2): served while `comparable` stays on the four facts.
-  jobs_differ: { word: MISSING_REASON.notCalculated, detail: 'These runs do different jobs, so their results are not compared.' },
-  job_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'One run has no recorded job, so results are not compared.' },
-}
-
-export const differenceReasonWord = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.word) || reasonWord(code)
-export const differenceReasonText = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.detail) || reasonText(code)
-
 /**
  * How the page draws the difference, read from what the backend served (finance-backend
  * `compare` and the plan gate `compare_difference`): served, it is drawn; withheld with a plan
@@ -253,7 +251,49 @@ export function differenceView(c: Pick<RunComparison, 'difference' | 'unavailabl
   if (c.difference) return { state: 'ok', reason: null }
   const code = c.unavailable.difference
   if (code && LOCKED_REASONS.has(code)) return { state: 'locked', reason: reasonText(code) }
-  return { state: 'not_evaluated', reason: differenceReasonText(code) }
+  return { state: 'not_evaluated', reason: reasonText(code) }
+}
+
+/* ---------- two runs on one axis, and in the same years ---------- */
+
+type Dated = Pick<VariantDetail, 'dates' | 'series' | 'datedBy'>
+
+/** The days both curves are drawn on, and why they are not the runs' own dates; null when they are. */
+export type SharedAxis = Readonly<{ dates: readonly string[]; note: string | null }>
+
+const endsRecorded = (run: Pick<VariantDetail, 'datedBy'> | null) => run?.datedBy === 'return_end'
+
+/**
+ * One axis for two runs, or null when each keeps its own chart. The day of the signal joins two runs
+ * (finance-backend `difference.dates` and its `a_only_days`, `b_only_days`), and only when they share every
+ * day: never re-based to fit. The dates each run serves cannot join them (ENG-1723): the same day of
+ * signal is dated by the end of its return in one run, and by the signal in a run that did not record the
+ * end, or ends later in a run that trades at another moment. Served alike, those dates stay the axis.
+ */
+export function sharedAxis(a: Dated | null, b: Dated | null, difference: PairedDifference | null): SharedAxis | null {
+  if (!a?.dates || !b?.dates || !a.series?.netEquity || !b.series?.netEquity) return null
+  const alike = a.dates.length === b.dates.length && a.dates.every((day, i) => day === b.dates![i])
+  // No difference was served (a plan withholds it): only the same dates, meaning the same thing, are known to join.
+  if (!difference) return alike && endsRecorded(a) === endsRecorded(b) ? { dates: a.dates, note: null } : null
+  const days = difference.dates.length
+  if (difference.aOnlyDays || difference.bOnlyDays || a.dates.length !== days || b.dates.length !== days) return null
+  if (alike) return { dates: a.dates, note: null }
+  const silent = !endsRecorded(a) ? 'A' : !endsRecorded(b) ? 'B' : null
+  return { dates: difference.dates, note: `By the day of each signal: ${silent ? `run ${silent} did not record when its returns end` : 'the returns of A and B end on different days'}.` }
+}
+
+/**
+ * What a year of the comparison counts, when a run's own page counts its years another way; null when they
+ * agree. The comparison dates its years by the signal, and a run that recorded when its returns end dates
+ * them by that. Read from the days served, so it goes when the comparison dates its years by the returns too.
+ */
+export function comparedYears(a: Pick<VariantDetail, 'datedBy'> | null, b: Pick<VariantDetail, 'datedBy'> | null, difference: PairedDifference | null): string | null {
+  const first = difference?.calendarYears[0]?.firstDate
+  if (!first || first !== difference?.dates[0]) return null
+  const [inA, inB] = [endsRecorded(a), endsRecorded(b)]
+  if (!inA && !inB) return null
+  const page = inA && inB ? 'The page of each run' : `The page of run ${inA ? 'A' : 'B'}`
+  return `Here a year counts the returns of the signals given in it. ${page} counts the returns that end in it, so there the signals of the last one or two trading days of a year count in the next one.`
 }
 
 /**

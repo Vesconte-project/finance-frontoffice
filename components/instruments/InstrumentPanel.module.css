@@ -54,11 +54,6 @@
 }
 
 @media (max-width: 767.98px) {
-  .panel {
-    gap: 0.375rem;
-    padding: 0.875rem;
-  }
-
   /* The touch area of a table's name is taller than its words: its own room ends the card. */
   .panel:not(:has(> .note)) > :last-child :global([data-chart-table]:last-child),
   .panel > :global([data-chart-table]:last-child) {
@@ -89,7 +84,18 @@
 }
 
 .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
   margin-left: auto;
+}
+
+/* What waits for its answer can have nothing to say in the end. */
+.meta:empty,
+.note:empty {
+  display: none;
 }
 
 /* With no heading to stand across from, controls start where the chart does. */
@@ -113,6 +119,12 @@
 
 .waiting {
   justify-items: center;
+}
+
+/* A word alone is read where the block would begin. */
+.failed > [data-reason] {
+  align-self: start;
+  justify-self: start;
 }
 
 .note {

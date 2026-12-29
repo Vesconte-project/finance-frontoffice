@@ -58,7 +58,10 @@ test('a computer shows the whole week, and a day opens in place', async ({ page 
   await page.getByRole('button', { name: /^Dividends/ }).click()
   await expect(page).toHaveURL(/\/calendar\/dividends\?week=/)
   await expect(calendar.getByText('$0.42').first()).toBeVisible()
-  await expect(calendar.getByText('No match').first()).toBeVisible()
+  // A dividend is known here only once it starts: a coming day without one is not a day without dividends.
+  await expect(calendar.getByText('We only have dividends once they start.')).toBeVisible()
+  await expect(calendar.getByText('Not known yet').first()).toBeVisible()
+  await expect(calendar.getByText('No match')).toHaveCount(0)
   await page.getByRole('button', { name: /^All/ }).click()
   // So does a colour of the key, which is a company's sector.
   await page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' }).click()
@@ -130,7 +133,7 @@ test('a week that failed to load says so, and never that it is empty', async ({ 
   await page.goto(`/calendar?week=${FAILED_WEEK}`)
   await expect(page.getByRole('heading', { name: 'The calendar didn’t load' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
-  await expect(page.getByText(/^0$|Nothing scheduled|0 events/)).toHaveCount(0)
+  await expect(page.getByText(/^0$|Nothing we know of|0 events/)).toHaveCount(0)
   // The next week is still one press away.
   await page.getByRole('link', { name: 'Next week' }).click()
   await expect(page).not.toHaveURL(new RegExp(`week=${FAILED_WEEK}`))
@@ -257,4 +260,64 @@ test('the sectors are open to a signed-out reader, in the month too', async ({ p
   await page.goto('/calendar?view=month&sector=health')
   await expect(page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('region', { name: 'Event calendar' }).locator('a[href*="day="]').first()).toBeVisible()
+})
+
+test('releases and meetings have their name, and say when once they are opened', async ({ page }) => {
+  const errors = watchConsole(page)
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/calendar/macro?week=${monday(1)}`)
+    const calendar = page.getByRole('region', { name: 'Event calendar' })
+    const row = (name: string) => calendar.getByRole('button', { name, exact: true }).filter({ visible: true })
+    if (width < 1024) await calendar.getByRole('button', { name: /^Thursday, / }).click()
+    // The list says who, never when.
+    for (const name of ['Economic release: Synthetic labour release', 'Economic release: Synthetic growth report', 'Economic release: Synthetic growth report, full figures', 'Central bank meeting: Synthetic Central Bank of the Northern Islands']) await expect(row(name)).toBeVisible()
+    await expect(calendar.getByText(/New York time|Stockholm time/)).toHaveCount(0)
+    // A long name takes another line. It is never cut: the end is what tells the full figures from the first estimate.
+    for (const name of await calendar.getByText(/^Synthetic (growth report, full figures|Central Bank of the Northern Islands)$/).filter({ visible: true }).all()) expect(await name.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
+    await fits(page, width)
+
+    await row('Central bank meeting: Synthetic Central Bank of the Northern Islands').press('Enter')
+    await expect(calendar.getByText(/^Central bank meeting · [A-Z][a-z]{2} \d{1,2}, 20\d\d · 09:30, Stockholm time · the day may still move$/)).toBeVisible()
+    await expect(calendar.getByText(/^0[78]:30 UTC · hour given by the source · read on /)).toBeVisible()
+    await row('Economic release: Synthetic growth report, full figures').click()
+    await expect(calendar.getByText(/^Economic release · .+ · 08:30, New York time$/)).toBeVisible()
+    await expect(calendar.getByRole('link', { name: 'Open company' })).toHaveCount(0)
+    await fits(page, width)
+  }
+  expect(errors).toEqual([])
+})
+
+test('Today is the day of the reader, from the first paint', async ({ browser }) => {
+  // The browser's clock, at an instant that is Wednesday in New York and Thursday in Tokyo.
+  const wednesday = `${new Date(Date.parse(`${monday(1)}T12:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10)}T23:00:00Z`
+  for (const [timezoneId, day] of [['America/New_York', 'Wednesday'], ['Asia/Tokyo', 'Thursday']] as const) {
+    const context = await browser.newContext({ timezoneId, viewport: { width: 1440, height: 900 } })
+    const page = await context.newPage()
+    const errors = watchConsole(page)
+    await page.clock.setFixedTime(wednesday)
+    // Our own code is held back: until it comes, what is marked is marked by the page of the server.
+    const held: Array<() => void> = []
+    let hold = true
+    await page.route(/\/_next\/static\/.+\.js/, async (route) => {
+      if (hold) await new Promise<void>((go) => held.push(go))
+      await route.continue()
+    })
+    await page.goto(`/calendar?week=${monday(1)}`, { waitUntil: 'commit' })
+    const names = page.getByRole('group', { name: 'Days of the week' }).getByRole('button')
+    await expect(names).toHaveCount(5)
+    const marked = () => names.evaluateAll((nodes) => nodes.filter((node) => (node as HTMLElement).innerText.includes('Today')).map((node) => node.getAttribute('aria-label')))
+    const boxes = () => names.evaluateAll((nodes) => nodes.map((node) => JSON.stringify(node.getBoundingClientRect())))
+    const only = [expect.stringMatching(new RegExp(`^${day}, `))]
+    expect(await marked()).toEqual(only)
+    expect(await page.locator('button[aria-current="date"]').count()).toBe(0)
+    const before = await boxes()
+    hold = false
+    for (const go of held) go()
+    await expect(page.locator('button[aria-current="date"]')).toHaveAccessibleName(new RegExp(`^${day}, `))
+    expect(await marked()).toEqual(only)
+    expect(await boxes()).toEqual(before)
+    expect(errors).toEqual([])
+    await context.close()
+  }
 })

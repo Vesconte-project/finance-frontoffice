@@ -1,5 +1,5 @@
 import { goToClosingPage, saysAccountClosing } from '../account/closing'
-import { ModelLabError, errorFromStatus, MODEL_LAB_ERROR_MESSAGES, type ModelLabErrorCode } from './contract'
+import { ModelLabError, errorFromStatus, refusalReason, MODEL_LAB_ERROR_MESSAGES, type ModelLabErrorCode } from './contract'
 
 type Options = { method?: 'GET' | 'POST'; body?: unknown; idempotencyKey?: string; signal?: AbortSignal }
 
@@ -31,14 +31,16 @@ export async function labFetch<T>(path: string, options: Options = {}): Promise<
     const retry = response.headers.get('Retry-After')
     const retryAfter = retry && /^\d{1,9}$/.test(retry) ? Number(retry) : null
     let code: ModelLabErrorCode | null = null
+    let reason: string | null = null
     try {
       const json = (await response.json()) as { error?: unknown }
       if (saysAccountClosing(response.status, json)) return await goToClosingPage()
       if (typeof json.error === 'string' && (CODES as string[]).includes(json.error)) code = json.error as ModelLabErrorCode
+      reason = refusalReason(json)
     } catch {
       /* the status alone decides */
     }
-    throw code ? new ModelLabError(code, retryAfter) : errorFromStatus(response.status, retryAfter)
+    throw code ? new ModelLabError(code, retryAfter, reason) : errorFromStatus(response.status, retryAfter)
   }
   try {
     return (await response.json()) as T

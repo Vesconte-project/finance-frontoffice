@@ -1,4 +1,4 @@
-import type { CountriesView, CountryBubble, CountryMeasure, CountryRow } from '../country'
+import type { CountriesView, CountryShade, CountryBubble, CountryMeasure, CountryRow } from '../country'
 import type { SeriesPoint } from '../view'
 import { policyOn } from './banks'
 import { pageHref } from './open'
@@ -148,6 +148,12 @@ function measuresOf(currency: string): CountryMeasure[] {
   ]
 }
 
+const shadesOf = (currency: string): CountryShade[] => [
+  { key: 'year', label: 'Return', name: 'Return', note: `Return in the year, ${currency}`, unit: { kind: 'percent' }, signed: true, steps: [[-15, '-2', 'Below −15%'], [0, '-1', '−15% to 0%'], [15, '1', '0% to 15%'], [30, '2', '15% to 30%'], [Infinity, '3', 'Above 30%']] },
+  { key: 'inflation', label: 'Inflation', name: 'Inflation', note: 'Prices over 12 months', unit: { kind: 'percent' }, signed: false, steps: [[1, 'a1', 'Below 1%'], [3, 'a2', '1% to 3%'], [6, 'a3', '3% to 6%'], [Infinity, 'a4', 'Above 6%']] },
+  { key: 'real', label: 'Real yield', name: 'Real yield', note: '10-year yield less inflation', unit: { kind: 'points', decimals: 1 }, signed: true, steps: [[0, 'a1', 'Below 0'], [1, 'a2', '0 to 1'], [3, 'a3', '1 to 3'], [Infinity, 'a4', 'Above 3 points']] },
+]
+
 const cache = new Map<string, CountriesView>()
 
 /** The Countries page in one reader's currency. */
@@ -202,10 +208,10 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>, 
     return [key, sorted[Math.floor(sorted.length / 2)]]
   }))
   const sizes = ([['value', 'Market', { kind: 'money-compact', currency }], ['output', 'Output', { kind: 'money-compact', currency }], ['people', 'People', { kind: 'count' }]] as const).map(([key, label, unit]) => {
-    const totals = YEARS.map((_, index) => bubbles.reduce((sum, bubble) => sum + bubble.sizes[key][index], 0))
+    const totals = YEARS.map((_, index) => bubbles.reduce((sum, bubble) => sum + bubble.sizes[key][index]!, 0))
     return { key, label, unit, totals, most: Math.max(...totals) }
   })
-  const view = { sizes, regions: [EUROPE, AMERICAS, ASIA, SOUTH], years: YEAR_ENDS, measures, middles, rows, bubbles }
+  const view = { sizes, regions: [EUROPE, AMERICAS, ASIA, SOUTH], years: YEAR_ENDS, measures, middles, rows, bubbles, shades: shadesOf(currency) }
   cache.set(currency, view)
   return view
 }

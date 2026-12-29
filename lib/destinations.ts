@@ -126,7 +126,7 @@ const ASIDE = new Set(('open see view jump find section tab page chapter chart g
  * The place a text names and says nothing else about, so that Enter can go there; null when the
  * text asks something, or holds a word the place does not account for. The company's own name and
  * a few words that only point ("latest", "chart") are allowed beside it. A label typed from its
- * start ("What analysts expect") is a name, though it opens like a question.
+ * start ("What the price ass") is a name, though it opens like a question.
  */
 export function namedDestination(text: string, kind: CompanyKind | null, company?: { ticker: string; name: string }): Destination | null {
   const typed = words(text.slice(0, 200))

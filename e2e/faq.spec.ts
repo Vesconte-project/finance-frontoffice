@@ -70,7 +70,7 @@ test('FAQ states the current availability contract', async ({ page }) => {
   await marketWide.click()
   const marketWideAnswer = page.locator('#market-wide-monitoring')
   await expect(marketWideAnswer).toContainText('Not yet.')
-  await expect(marketWideAnswer).toContainText('rather than extended from the earlier screener')
+  await expect(marketWideAnswer).toContainText('they stay closed')
 
   // Paid plans are described as the plans page describes them: not on sale, with what Pro opens.
   const planQuestion = page.getByRole('button', { name: 'What do I get with a paid plan?' })
@@ -180,15 +180,21 @@ test('FAQ opens the answer a question anchor points at', async ({ page }) => {
   await expect(alertsQuestion).toBeFocused()
 })
 
-test('FAQ emits view_faq', async ({ page }) => {
+test('reading and using the FAQ sends no usage events', async ({ page }) => {
   const events: string[] = []
   page.on('request', (request) => {
-    if (!request.url().includes('/api/analytics/event')) return
-    events.push(request.postData() ?? '')
+    if (request.url().includes('/api/analytics/')) events.push(request.url())
   })
 
   await page.goto('/faq', { waitUntil: 'load' })
-  await expect.poll(() => events.some((body) => body.includes('view_faq'))).toBe(true)
+  await page.getByRole('button', { name: 'Can I set up alerts?' }).click()
+  // Longer than the 1.5 s the event queue waited before it sent a batch.
+  await page.waitForTimeout(2_000)
+  await page.goto('/pricing', { waitUntil: 'load' })
+
+  expect(events).toEqual([])
+  const kept = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)])
+  expect(kept.filter((key) => /analytics|anonymous|session_id/i.test(key))).toEqual([])
 })
 
 test('FAQ removes accordion transitions for reduced motion', async ({ page }) => {
@@ -256,7 +262,7 @@ test('internal marketing headers use the larger search and homepage scroll pill'
 })
 
 test('the AI question is answered as the chat is released, in the page and in its structured data', async ({ page, context, baseURL }) => {
-  const UNTIL_RELEASED = ['What is the AI analysis?', /^AI Analyst uses a ticker's signal context/] as const
+  const UNTIL_RELEASED = ['What is the AI analysis?', /^Not available yet\. When it opens/] as const
   const RELEASED = ['Can I ask AI about a company?', /^Yes\. Sign in/] as const
   const reads = async ([question, starts]: typeof UNTIL_RELEASED | typeof RELEASED, state: string) => {
     await page.goto('/faq')

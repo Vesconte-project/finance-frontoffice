@@ -1,4 +1,4 @@
-import { fixtureCurrency, tickerFinancialStatementsFixture } from './ticker-page.mjs'
+import { fixtureCurrency, tickerFinancialStatementsFixture, tickerHistoryFixture, tickerSummaryFixture } from './ticker-page.mjs'
 import map from '../../lib/page-map.json' with { type: 'json' }
 
 /**
@@ -27,6 +27,10 @@ export const AI_TOOLS = [
   { name: 'company_filings', title: 'Company filings', description: 'Lists the most recent SEC filings of one company, newest first.',
     inputSchema: object({ ticker, form: { anyOf: [{ type: 'string', enum: ['10-K', '10-K/A', '10-Q', '10-Q/A', '8-K', '8-K/A', '20-F', '20-F/A', '40-F', '40-F/A', '6-K', '6-K/A', 'DEF 14A'] }, { type: 'null' }], default: null },
       limit: { type: 'integer', minimum: 1, maximum: 20, default: 10 } }, ['ticker']) },
+  { name: 'company_prices', title: 'Company prices', description: 'Closing prices of one company from a data provider.',
+    inputSchema: object({ ticker, window: { type: 'string', enum: ['1m', '3m', '1y', '5y'], default: '1y' } }, ['ticker']) },
+  { name: 'company_estimates', title: 'Company estimates', description: 'What analysts expect of one company, from a data provider.',
+    inputSchema: object({ ticker }, ['ticker']) },
   { name: 'prepare_lab_test', title: 'Prepare a Model Lab test', description: 'Checks a test of an idea on past prices and returns a link that opens it filled in. It runs nothing.',
     inputSchema: object({
       outcome: { type: 'string', enum: ['rise', 'outperform', 'barrier'] },
@@ -38,8 +42,12 @@ export const AI_TOOLS = [
     inputSchema: object({ topic: { type: 'string', enum: ['job', 'stocks', 'target', 'features', 'model', 'model_settings', 'rules', 'review'], default: 'job' } }, []) },
 ]
 
-export function aiToolsFixture() {
-  return { version: 'features.0123456789ab', tools: AI_TOOLS }
+/** The tools that stay off until someone turns them on, and what each answers that the others leave out. */
+const TURNED_ON = { company_prices: 'prices', company_estimates: 'estimates' }
+const offered = (all) => AI_TOOLS.filter(({ name }) => all || !TURNED_ON[name])
+
+export function aiToolsFixture(all = false) {
+  return { version: 'features.0123456789ab', tools: offered(all) }
 }
 
 const kindOf = (symbol) => symbol === 'QAFUND' ? 'fund' : 'equity'
@@ -94,11 +102,11 @@ const filings = (symbol) => [
 /** Ids go on from one list of an answer to the next. */
 function numbered(data) {
   let count = 0
-  const lists = ['latestAnnual', 'latestQuarter', 'changes', 'filings', 'rows']
+  const lists = ['latestAnnual', 'latestQuarter', 'changes', 'filings', 'figures', 'next', 'past', 'rows']
   return Object.fromEntries(Object.entries(data).map(([name, value]) => [name, lists.includes(name) ? value.map((item) => ({ id: `f${++count}`, ...item })) : value]))
 }
 
-const WITHHELD = [['prices', 'overview.price'], ['readings', 'overview.technicals'], ['estimates', 'valuation.analysts']]
+const WITHHELD = [['prices', 'overview.price'], ['readings', 'overview.technicals'], ['estimates', 'events.reported-against-estimate']]
 
 const LONGEST = 120
 const listed = (items, last) => items.length > 1 ? `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}` : `${items[0]}`
@@ -135,7 +143,36 @@ function preparedTest({ outcome, stocks, days, measures, settings = {} }) {
   }
 }
 
+const WINDOW_DAYS = { '1m': 31, '3m': 92, '1y': 365, '5y': 1826 }
+/** The figures of a data provider, each with the day it is of. */
+const provided = (symbol, id, rows) => rows.filter(([, , value]) => value !== null).map(([item, label, value, unit, period, calculated]) => ({
+  item, label, value, unit, period, kind: calculated ? 'calculation' : 'fact', source: calculated ? 'Vesconte, from provider data' : 'Data provider',
+  destination: id, sourceUrl: place(symbol, id)[0].url,
+}))
+const resultsOf = (symbol, rows) => provided(symbol, 'events.reported-against-estimate', rows.flatMap(({ fiscalPeriod, earningsDate, epsEstimate, revenueEstimate, epsActual = null, revenueActual = null }) => {
+  const period = [fiscalPeriod, earningsDate].filter(Boolean).join(', ')
+  return [['expected_eps', 'Expected earnings per share', epsEstimate, 'per share, currency not stated', period], ['expected_revenue', 'Expected revenue', revenueEstimate, 'currency not stated', period],
+    ['reported_eps', 'Reported earnings per share', epsActual, 'per share, currency not stated', period], ['reported_revenue', 'Reported revenue', revenueActual, 'currency not stated', period]]
+}))
+
 const DATA = {
+  company_prices: ({ window = '1y' }, _companies, company) => {
+    const rows = tickerHistoryFixture(company.ticker, WINDOW_DAYS[window])
+    const [first, last] = [rows[0], rows.at(-1)]
+    const unit = fixtureCurrency(company.ticker) ?? 'currency not known'
+    const by = [...rows].sort((a, b) => a.close - b.close)
+    // One close in so many that 60 are left at the most, the last one always.
+    const step = Math.ceil(rows.length / 60)
+    const kept = rows.filter((_, index) => (rows.length - 1 - index) % step === 0)
+    return { company, figures: provided(company.ticker, 'overview.price', [
+      ['last_close', 'Last close', last.close, unit, last.date], ['close_change', 'Change of the close', last.close / first.close - 1, 'fraction', `${first.date} to ${last.date}`, true],
+      ['highest_close', 'Highest close', by.at(-1).close, unit, by.at(-1).date], ['lowest_close', 'Lowest close', by[0].close, unit, by[0].date],
+    ]), line: [{ days: kept.map(({ date }) => date), closes: kept.map(({ close }) => close) }] }
+  },
+  company_estimates: (_input, _companies, company) => {
+    const { nextEarnings, earningsHistory } = tickerSummaryFixture(company.ticker)
+    return { company, next: resultsOf(company.ticker, [nextEarnings]), past: resultsOf(company.ticker, earningsHistory.slice(0, 4)) }
+  },
   prepare_lab_test: preparedTest,
   lab_vocabulary: ({ topic = 'job' }) => ({
     topic, about: 'What counts as success, over how long and against what.',
@@ -186,6 +223,8 @@ const DATA = {
 }
 
 const NOTICES = {
+  company_estimates: 'Estimates and results from a data provider, not from the SEC. General information, not advice.',
+  company_prices: 'Prices from a data provider, not from the SEC. General information, not advice.',
   prepare_lab_test: 'Nothing was run or saved. The person reviews this test and its cost in Vesconte and decides whether to run it. A test of the past is hypothetical performance, not advice.',
   lab_vocabulary: 'What the Model Lab can test today. General information, not advice.',
 }
@@ -227,10 +266,11 @@ function valid({ properties, required }, input) {
 
 /**
  * One tool call. `rows` are those of the search list; the tools know its companies only. A refusal can be asked for by ticker:
+ * `all` also has the tools that stay off until someone turns them on.
  * AILIMIT (budget_exceeded, three hours), AIBUSY (busy, five seconds), AIDOWN (data_unavailable).
  */
-export function aiToolAnswer(name, input, rows) {
-  const tool = AI_TOOLS.find((item) => item.name === name)
+export function aiToolAnswer(name, input, rows, all = false) {
+  const tool = offered(all).find((item) => item.name === name)
   if (!tool) return aiRefusal('unknown_tool')
   if (!valid(tool.inputSchema, input)) return aiRefusal('invalid_arguments')
   const known = rows.filter(({ kind }) => kind === 'company').map(({ id, name: title }) => ({ ticker: id, name: title, url: `${SITE}/stocks/${id}` }))
@@ -242,7 +282,7 @@ export function aiToolAnswer(name, input, rows) {
   if (symbol && !company) return aiRefusal('company_not_found')
   return { status: 200, body: {
     tool: name, reference: REFERENCE, asOf: AS_OF, data: numbered(DATA[name](input, known, company)),
-    withheld: (symbol ? WITHHELD : []).flatMap(([topic, id]) => place(symbol, id).map(({ destination, url }) => ({ topic, destination, url }))),
+    withheld: (symbol ? WITHHELD : []).filter(([topic]) => topic !== TURNED_ON[name]).flatMap(([topic, id]) => place(symbol, id).map(({ destination, url }) => ({ topic, destination, url }))),
     notice: NOTICES[name] ?? 'Figures reported to the SEC or calculated from them. General information, not advice.', truncated: false, omitted: [],
   } }
 }

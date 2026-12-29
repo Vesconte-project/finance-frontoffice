@@ -6,19 +6,18 @@ import FilterChip from '@/components/ui/FilterChip'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { labelPosition } from '@/lib/chart-labels'
 import type { EventDetail } from '@/lib/event-details'
-import { EVENT_CATEGORY_LABEL, type EventMarkerCategory } from '@/lib/event-markers'
+import TimeLeft from '@/components/ui/TimeLeft'
+import { EVENT_CATEGORY_LABEL, type EventMarker, type EventMarkerCategory } from '@/lib/event-markers'
 import {
   TIMELINE_RANGES,
   laneY,
   timelineGeometry,
   type PlacedEvent,
   type TimelineClose,
-  type TimelineEvent,
   type TimelineGeometry,
   type TimelineRange,
 } from '@/lib/event-timeline'
 import styles from './EventTimeline.module.css'
-import { formatFullDay, formatWeekday } from '@/lib/format-date'
 
 const WIDE = { width: 1000, height: 330 }
 const COMPACT = { width: 600, height: 460 }
@@ -26,41 +25,26 @@ const COMPACT = { width: 600, height: 460 }
 const MARKER_GAP_PX = 22
 const CATEGORIES: EventMarkerCategory[] = ['earnings', 'dividends', 'company']
 
-function formatDate(date: string, weekday = false): string {
-  const day = formatFullDay(date) ?? date
-  return weekday ? `${formatWeekday(date) ?? ''}, ${day}` : day
-}
-
-function formatMove(value: number): string {
-  const rounded = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(Math.abs(value))
-  return `${value >= 0 ? '+' : '−'}${rounded}%`
-}
-
-function inDays(days: number): string {
-  if (days === 0) return 'today'
-  if (days === 1) return 'tomorrow'
-  return `in ${days} days`
-}
-
 /**
  * The company's price over a chosen window with its events on the days they
- * happened, and what is scheduled after today. A marker is a button: choosing
- * one reads it below the chart, with the next session's move for a past event.
+ * happened, and what is still to come after today. A marker is a button: choosing
+ * one reads it beside the chart, or below it on a narrow screen.
  */
 export default function EventTimeline({
   ticker,
   closes,
-  past,
-  upcoming,
+  events: all,
   today,
+  now,
   details,
   side,
 }: {
   ticker: string
   closes: TimelineClose[]
-  past: TimelineEvent[]
-  upcoming: TimelineEvent[]
+  events: EventMarker[]
   today: string
+  /** The instant at which the server wrote the page. */
+  now: number
   /** What each event can say beyond its title, keyed by event id. */
   details: Record<string, EventDetail>
   /** Shown at the top of the side column: the next results. */
@@ -70,13 +54,11 @@ export default function EventTimeline({
   const [shown, setShown] = useState<EventMarkerCategory | 'all'>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const shownPast = useMemo(() => (shown === 'all' ? past : past.filter((event) => event.category === shown)), [past, shown])
-  const shownUpcoming = useMemo(() => (shown === 'all' ? upcoming : upcoming.filter((event) => event.category === shown)), [upcoming, shown])
+  const ofKind = useMemo(() => (shown === 'all' ? all : all.filter((event) => event.category === shown)), [all, shown])
   const geometries = useMemo(() => {
     const build = (box: { width: number; height: number }, pixels: number) => timelineGeometry({
       closes,
-      past: shownPast,
-      upcoming: shownUpcoming,
+      events: ofKind,
       range,
       today,
       width: box.width,
@@ -84,20 +66,20 @@ export default function EventTimeline({
       gap: MARKER_GAP_PX * (box.width / pixels),
     })
     return { wide: build(WIDE, 900), compact: build(COMPACT, 360) }
-  }, [closes, shownPast, shownUpcoming, range, today])
+  }, [closes, ofKind, range, today])
   const { wide, compact } = geometries
 
   // Counts per kind in the chosen window, whatever kind is shown.
   const counts = useMemo(() => {
-    const all = timelineGeometry({ closes: [], past, upcoming, range, today, width: 1, height: 1, gap: 0 }).events
+    const inWindow = timelineGeometry({ closes: [], events: all, range, today, width: 1, height: 1, gap: 0 }).events
     const byCategory = new Map<EventMarkerCategory, number>()
-    for (const event of all) byCategory.set(event.category, (byCategory.get(event.category) ?? 0) + 1)
-    return { total: all.length, byCategory }
-  }, [past, upcoming, range, today])
+    for (const event of inWindow) byCategory.set(event.category, (byCategory.get(event.category) ?? 0) + 1)
+    return { total: inWindow.length, byCategory }
+  }, [all, range, today])
 
   const events = wide.events
-  // Default reading: the next scheduled event, else the latest one that happened.
-  const fallback = events.find((event) => event.upcoming) ?? [...events].reverse().find((event) => !event.upcoming) ?? null
+  // Default reading: the next event to come, else the latest one.
+  const fallback = events.find((event) => event.state === 'to_come') ?? events.at(-1) ?? null
   const selected = events.find((event) => event.id === selectedId) ?? fallback
 
   const plot = (geometry: TimelineGeometry, variant: 'wide' | 'compact') => (
@@ -129,7 +111,7 @@ export default function EventTimeline({
           </div>
           <SegmentedControl options={TIMELINE_RANGES} value={range} onChange={setRange} ariaLabel="Time shown" analyticsId="events-timeline-range" />
         </div>
-        <ChartFrame ariaLabel={`${ticker}'s price with its events, ${range === '1Y' ? 'over the last year' : `over the last ${range.slice(0, -1)} years`}, and what is scheduled`}>
+        <ChartFrame ariaLabel={`${ticker}'s price with its events, ${range === '1Y' ? 'over the last year' : `over the last ${range.slice(0, -1)} years`}, and what is still to come`}>
           {plot(wide, 'wide')}
           {plot(compact, 'compact')}
         </ChartFrame>
@@ -137,8 +119,8 @@ export default function EventTimeline({
       <aside className={styles.side} aria-label="Next results and the chosen event">
         {/* `side` usually comes from a server component; a keyed wrapper keeps React from asking for a key on it. */}
         <Fragment key="side">{side}</Fragment>
-        {selected ? <Reading event={selected} detail={details[selected.id]} /> : (
-          <p className={styles.empty}>No {shown === 'all' ? '' : `${EVENT_CATEGORY_LABEL[shown].toLowerCase()} `}events in this window.</p>
+        {selected ? <Reading event={selected} detail={details[selected.id]} now={now} /> : (
+          <p className={styles.empty}>No events{shown === 'all' ? '' : ' of this kind'} in this window.</p>
         )}
       </aside>
     </div>
@@ -158,7 +140,7 @@ function Drawing({ geometry, selectedId }: { geometry: TimelineGeometry; selecte
       </defs>
       {/* Lanes for the markers, above the price. */}
       <line x1={0} x2={width} y1={plotTop - 4} y2={plotTop - 4} className={styles.laneRule} />
-      {/* What is scheduled: right of today. */}
+      {/* What is still to come: right of today. */}
       <rect x={todayX} y={0} width={Math.max(0, width - todayX)} height={bottom} className={styles.future} />
       {geometry.ticks.map((tick) => (
         <line key={`${tick.x}-${tick.label}`} x1={tick.x} x2={tick.x} y1={plotTop} y2={bottom} className={styles.tick} />
@@ -177,7 +159,7 @@ function Drawing({ geometry, selectedId }: { geometry: TimelineGeometry; selecte
           className={styles.stem}
           data-category={event.category}
           data-selected={event.id === selectedId ? 'true' : undefined}
-          data-upcoming={event.upcoming ? 'true' : undefined}
+          data-state={event.state}
         />
       ))}
       {geometry.events.filter((event) => event.y !== null).map((event) => (
@@ -196,19 +178,19 @@ function Labels({ geometry, selectedId, onSelect }: { geometry: TimelineGeometry
           {tick.label}
         </span>
       ))}
-      <span className={styles.todayLabel} style={labelPosition(box, geometry.todayX, geometry.plotTop + 4, 'start', 'start')}>Today</span>
+      <span className={styles.todayLabel} data-left={geometry.todayOnLeft || undefined} style={labelPosition(box, geometry.todayX, geometry.plotTop + 4, geometry.todayOnLeft ? 'end' : 'start', 'start')}>Today</span>
       {geometry.events.map((event) => (
         <button
           key={event.id}
           type="button"
           className={styles.marker}
           data-category={event.category}
-          data-upcoming={event.upcoming ? 'true' : undefined}
+          data-state={event.state}
           data-selected={event.id === selectedId ? 'true' : undefined}
           aria-pressed={event.id === selectedId}
           style={labelPosition(box, event.x, laneY(geometry, event.level), 'middle', 'middle')}
           onClick={() => onSelect(event.id)}
-          aria-label={`${EVENT_CATEGORY_LABEL[event.category]}, ${formatDate(event.date)}${event.upcoming ? ', scheduled' : ''}: ${event.title}`}
+          aria-label={`${event.what}, ${event.words.line}: ${event.title}`}
         >
           <span aria-hidden="true" />
         </button>
@@ -217,27 +199,17 @@ function Labels({ geometry, selectedId, onSelect }: { geometry: TimelineGeometry
   )
 }
 
-function Reading({ event, detail }: { event: PlacedEvent; detail?: EventDetail }) {
+function Reading({ event, detail, now }: { event: PlacedEvent; detail?: EventDetail; now: number }) {
   return (
     <div className={styles.reading} data-category={event.category} data-timeline-reading="" aria-live="polite">
       <div className={styles.readingHead}>
         <i className={styles.dot} data-category={event.category} aria-hidden="true" />
-        <span className={styles.readingKind}>{EVENT_CATEGORY_LABEL[event.category]}</span>
-        {event.upcoming && event.daysAway !== null ? <span className={styles.badge}>Scheduled · {inDays(event.daysAway)}</span> : null}
+        <span className={styles.readingKind}>{event.what}</span>
+        {event.left ? <TimeLeft when={event.left} now={now} className={styles.badge} /> : null}
       </div>
       <p className={styles.readingTitle}>{event.title}</p>
-      <time className={styles.readingDate} dateTime={event.date}>{formatDate(event.date, true)}</time>
-      {!event.upcoming ? (
-        event.nextSession === null ? (
-          <p className={styles.readingNote}>No next-session close yet.</p>
-        ) : (
-          <p className={styles.readingMove}>
-            <span>Next session</span>
-            <strong data-tone={event.nextSession >= 0 ? 'up' : 'down'}>{formatMove(event.nextSession)}</strong>
-            <small>its close against the event day&rsquo;s close</small>
-          </p>
-        )
-      ) : null}
+      <time className={styles.readingDate} dateTime={event.words.stamp}>{event.words.line}</time>
+      {event.words.technical ? <p className={styles.technical}>{event.words.technical}</p> : null}
       {detail?.facts.length ? (
         <dl className={styles.facts} data-timeline-facts="">
           {detail.facts.map((fact) => (

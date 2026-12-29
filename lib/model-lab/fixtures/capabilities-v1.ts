@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit 9bfa1f2 (PR #321: the listings come from `feature_store.instrument`), copied as served:
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit c201cd1f (`start` and the reasons of a refused link), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -248,9 +248,9 @@ export const CAPABILITIES_V1: unknown = {
           "reason": null,
           "state": "available"
         },
-        "description": "20-day rolling linear-regression slope of SMA 200; raw slope is stored rather than the monolith's normalized ratio.",
+        "description": "Slope of SMA 200 over 20 sessions as a share of SMA 200: slope_sma_200_20 / sma_200 of the same day. Unit: ratio per session (0.001 is 0.1% of the average per session). Calculated when the matrix is exported, not stored. Null when either column is null.",
         "group": "Momentum",
-        "id": "slope_sma_200_20",
+        "id": "slope_sma_200_20_pct",
         "in_runs": true,
         "lookback_days": 220,
         "minimum_lag_days": 1,
@@ -353,10 +353,25 @@ export const CAPABILITIES_V1: unknown = {
           "reason": null,
           "state": "available"
         },
-        "description": "20-day average daily volume with half-window warmup availability, matching the original Finance builder.",
+        "description": "Percentile rank, across the research population of the day, of the mean raw close x volume of the last 20 stored sessions (at least 10 usable), in US dollars at the newest rate dated at or before the day minus 10 business days. Unit: percentile, above 0 and up to 1; 1 is the most traded. Null outside the population, with too few usable sessions, or without a currency or rate. A rate its provider revises changes the ranks when the day is next ranked.",
         "group": "Liquidity",
-        "id": "adv_20",
+        "id": "cs_rank_traded_value_20",
         "in_runs": true,
+        "lookback_days": 20,
+        "minimum_lag_days": 1,
+        "source": "cross_sectional",
+        "table": "feature_store.cross_sectional_features_daily"
+      },
+      {
+        "asof_timing": "close_t",
+        "availability": {
+          "reason": "Runs pool stocks, and this measure is a share count, so it is not comparable across them.",
+          "state": "not_yet"
+        },
+        "description": "20-day average daily volume with half-window warmup availability, matching the original Finance builder.",
+        "group": "outside",
+        "id": "adv_20",
+        "in_runs": false,
         "lookback_days": 20,
         "minimum_lag_days": 1,
         "source": "technical",
@@ -443,11 +458,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Year-over-year core CPI inflation. Null when the upstream source series is unavailable.",
+        "description": "Change of the core CPI since the same month one year before, as a fraction (0.03 is 3%). Null when the series is unavailable or the figure of that month was never published.",
         "group": "outside",
         "id": "corecpi_yoy",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -473,11 +488,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Three-month annualized headline CPI inflation. Null when the upstream source series is unavailable.",
+        "description": "Change of the headline CPI since the month three months before, at a yearly rate, as a fraction. Null when the series is unavailable or the figure of that month was never published.",
         "group": "outside",
         "id": "cpi_3m_annualized",
         "in_runs": false,
-        "lookback_days": 63,
+        "lookback_days": 66,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -488,11 +503,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Year-over-year headline CPI inflation. Null when the upstream source series is unavailable.",
+        "description": "Change of the headline CPI since the same month one year before, as a fraction (0.03 is 3%). Null when the series is unavailable or the figure of that month was never published.",
         "group": "outside",
         "id": "cpi_yoy",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -938,11 +953,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Year-over-year percent change in initial jobless claims. Null when the upstream source series is unavailable.",
+        "description": "Change of initial jobless claims since the same week one year before, as a fraction. Null when the series is unavailable or the figure of that week was never shown.",
         "group": "outside",
         "id": "icsa_yoy",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -1653,36 +1668,6 @@ export const CAPABILITIES_V1: unknown = {
         "table": "feature_store.macro_features_daily"
       },
       {
-        "asof_timing": "close_t",
-        "availability": {
-          "reason": "No family a run can choose takes this measure yet.",
-          "state": "not_yet"
-        },
-        "description": "Metric-layer alias for daily_return.",
-        "group": "outside",
-        "id": "metric_daily_return",
-        "in_runs": false,
-        "lookback_days": 1,
-        "minimum_lag_days": 0,
-        "source": "return_metric",
-        "table": "metric_store.return_metrics_daily"
-      },
-      {
-        "asof_timing": "close_t",
-        "availability": {
-          "reason": "No family a run can choose takes this measure yet.",
-          "state": "not_yet"
-        },
-        "description": "Metric-layer alias for log_return.",
-        "group": "outside",
-        "id": "metric_log_return",
-        "in_runs": false,
-        "lookback_days": 1,
-        "minimum_lag_days": 0,
-        "source": "return_metric",
-        "table": "metric_store.return_metrics_daily"
-      },
-      {
         "asof_timing": "macro_asof_t",
         "availability": {
           "reason": "No family a run can choose takes this measure yet.",
@@ -1748,11 +1733,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "10-year Treasury yield minus year-over-year CPI inflation.",
+        "description": "10-year Treasury yield minus year-over-year CPI inflation, in percentage points.",
         "group": "outside",
         "id": "realrate_10y_minus_cpi",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -1803,19 +1788,19 @@ export const CAPABILITIES_V1: unknown = {
         "table": "feature_store.contextual_features_daily"
       },
       {
-        "asof_timing": "static",
+        "asof_timing": "close_t",
         "availability": {
-          "reason": "No family a run can choose takes this measure yet.",
+          "reason": "Runs pool stocks, and this measure is in price units, so it is not comparable across them.",
           "state": "not_yet"
         },
-        "description": "Static raw vendor sector from market_quotes.sector; null for ETFs and indices.",
+        "description": "20-day rolling linear-regression slope of SMA 200, as it is stored. Unit: price per session, in the currency of the listing; slope_sma_200_20_pct is the same slope as a share of SMA 200.",
         "group": "outside",
-        "id": "sector",
+        "id": "slope_sma_200_20",
         "in_runs": false,
-        "lookback_days": null,
-        "minimum_lag_days": 0,
-        "source": "entity_attribute",
-        "table": "feature_store.instrument"
+        "lookback_days": 220,
+        "minimum_lag_days": 1,
+        "source": "technical",
+        "table": "feature_store.technical_features_daily"
       },
       {
         "asof_timing": "close_t",
@@ -1906,36 +1891,6 @@ export const CAPABILITIES_V1: unknown = {
         "minimum_lag_days": 1,
         "source": "technical",
         "table": "feature_store.technical_features_daily"
-      },
-      {
-        "asof_timing": "close_t",
-        "availability": {
-          "reason": "No family a run can choose takes this measure yet.",
-          "state": "not_yet"
-        },
-        "description": "20-day compounded trailing return metric.",
-        "group": "outside",
-        "id": "trailing_return_20d",
-        "in_runs": false,
-        "lookback_days": 20,
-        "minimum_lag_days": 0,
-        "source": "return_metric",
-        "table": "metric_store.return_metrics_daily"
-      },
-      {
-        "asof_timing": "close_t",
-        "availability": {
-          "reason": "No family a run can choose takes this measure yet.",
-          "state": "not_yet"
-        },
-        "description": "5-day compounded trailing return metric.",
-        "group": "outside",
-        "id": "trailing_return_5d",
-        "in_runs": false,
-        "lookback_days": 5,
-        "minimum_lag_days": 0,
-        "source": "return_metric",
-        "table": "metric_store.return_metrics_daily"
       },
       {
         "asof_timing": "macro_asof_t",
@@ -2425,24 +2380,14 @@ export const CAPABILITIES_V1: unknown = {
         "in_runs": 0
       },
       {
-        "definitions": 45,
+        "definitions": 46,
         "id": "technical",
-        "in_runs": 14
+        "in_runs": 13
       },
       {
-        "definitions": 10,
+        "definitions": 11,
         "id": "cross_sectional",
-        "in_runs": 0
-      },
-      {
-        "definitions": 4,
-        "id": "return_metric",
-        "in_runs": 0
-      },
-      {
-        "definitions": 3,
-        "id": "entity_attribute",
-        "in_runs": 0
+        "in_runs": 1
       },
       {
         "definitions": 2,
@@ -2452,6 +2397,11 @@ export const CAPABILITIES_V1: unknown = {
       {
         "definitions": 2,
         "id": "contextual",
+        "in_runs": 0
+      },
+      {
+        "definitions": 2,
+        "id": "entity_attribute",
         "in_runs": 0
       }
     ],
@@ -2470,7 +2420,7 @@ export const CAPABILITIES_V1: unknown = {
           "ret_10d",
           "ret_20d",
           "dist_sma_200",
-          "slope_sma_200_20",
+          "slope_sma_200_20_pct",
           "rsi_14"
         ],
         "id": "Momentum",
@@ -2515,10 +2465,10 @@ export const CAPABILITIES_V1: unknown = {
         },
         "columns": [
           "relative_volume_20",
-          "adv_20"
+          "cs_rank_traded_value_20"
         ],
         "id": "Liquidity",
-        "table": "feature_store.technical_features_daily"
+        "table": null
       },
       {
         "availability": {
@@ -2537,14 +2487,14 @@ export const CAPABILITIES_V1: unknown = {
       "ret_10d",
       "ret_20d",
       "dist_sma_200",
-      "slope_sma_200_20",
+      "slope_sma_200_20_pct",
       "rsi_14",
       "rolling_vol_20",
       "rolling_vol_60",
       "atr_norm_14",
       "bb_width_20_2",
       "relative_volume_20",
-      "adv_20"
+      "cs_rank_traded_value_20"
     ]
   },
   "jobs": [
@@ -2575,6 +2525,7 @@ export const CAPABILITIES_V1: unknown = {
         "tradability.costs",
         "tradability.stress",
         "context.regimes",
+        "context.comparisons",
         "prediction.calibration",
         "why.importance",
         "data.folds",
@@ -2620,6 +2571,7 @@ export const CAPABILITIES_V1: unknown = {
         "tradability.stress",
         "context.regimes",
         "context.benchmarks",
+        "context.comparisons",
         "prediction.calibration",
         "why.importance",
         "data.folds",
@@ -2667,6 +2619,7 @@ export const CAPABILITIES_V1: unknown = {
         "tradability.stress",
         "context.regimes",
         "context.benchmarks",
+        "context.comparisons",
         "why.importance",
         "data.folds",
         "data.timing",
@@ -2693,8 +2646,8 @@ export const CAPABILITIES_V1: unknown = {
       "derived_from": null,
       "id": "size",
       "measure": null,
-      "name": "How much it moves",
-      "question": "How far will it move?",
+      "name": "Predict the return",
+      "question": "What return will it make?",
       "result_blocks": [
         "prediction.predicted_vs_actual",
         "prediction.error_by_size"
@@ -2708,7 +2661,7 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "The severe-fall target and its report are not built yet.",
+        "reason": "Its run, its checks and its report are not built yet.",
         "state": "not_yet"
       },
       "benchmark_role": null,
@@ -2732,7 +2685,7 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "The swing target and its report are not built yet.",
+        "reason": "Its run, its checks and its report are not built yet.",
         "state": "not_yet"
       },
       "benchmark_role": null,
@@ -2754,7 +2707,7 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Ranking targets and their report are not built yet. Holding the top N (rotation) is a rule of this job and waits for a decision.",
+        "reason": "Its run, its checks and its report are not built yet. Holding only the top stocks is already a setting of the other jobs.",
         "state": "not_yet"
       },
       "benchmark_role": null,
@@ -2778,7 +2731,7 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Built, and switched off until it is approved.",
+        "reason": "Built, but not open yet.",
         "state": "not_yet"
       },
       "benchmark_role": "none",
@@ -2802,7 +2755,7 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Our scores are not in the research data with their dated history.",
+        "reason": "It will test our scores as one signal, once they are in the research data with their dates.",
         "state": "needs_data"
       },
       "benchmark_role": null,
@@ -2822,8 +2775,8 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Needs a definition of the fall and the bounce.",
-        "state": "needs_decision"
+        "reason": "It will be a ready-made setup of Gain before loss. It is not built yet.",
+        "state": "not_yet"
       },
       "benchmark_role": null,
       "classes": null,
@@ -2842,8 +2795,8 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "No definition of fair value yet, and no dated fundamentals.",
-        "state": "needs_decision"
+        "reason": "The research data does not have the companies' accounts with their dates yet.",
+        "state": "needs_data"
       },
       "benchmark_role": null,
       "classes": null,
@@ -2955,6 +2908,30 @@ export const CAPABILITIES_V1: unknown = {
         "state": "available"
       },
       "fields": [
+        "wins_losses"
+      ],
+      "id": "outcome.wins_losses",
+      "plan": null,
+      "surface": "variant"
+    },
+    {
+      "availability": {
+        "reason": null,
+        "state": "available"
+      },
+      "fields": [
+        "time_to_outcome"
+      ],
+      "id": "outcome.time_to_outcome",
+      "plan": null,
+      "surface": "variant"
+    },
+    {
+      "availability": {
+        "reason": null,
+        "state": "available"
+      },
+      "fields": [
         "cost_grid"
       ],
       "id": "tradability.costs",
@@ -2996,6 +2973,20 @@ export const CAPABILITIES_V1: unknown = {
       "id": "context.benchmarks",
       "plan": null,
       "surface": "variant"
+    },
+    {
+      "availability": {
+        "reason": null,
+        "state": "available"
+      },
+      "fields": [
+        "run",
+        "lines",
+        "official"
+      ],
+      "id": "context.comparisons",
+      "plan": null,
+      "surface": "view"
     },
     {
       "availability": {
@@ -3159,7 +3150,7 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Built, and switched off until it is approved.",
+        "reason": "Built, but not open yet.",
         "state": "not_yet"
       },
       "fields": [
@@ -3168,26 +3159,6 @@ export const CAPABILITIES_V1: unknown = {
       "id": "signal.result",
       "plan": null,
       "surface": "results"
-    },
-    {
-      "availability": {
-        "reason": "Not served yet.",
-        "state": "not_yet"
-      },
-      "fields": [],
-      "id": "outcome.wins_losses",
-      "plan": null,
-      "surface": null
-    },
-    {
-      "availability": {
-        "reason": "Not served yet.",
-        "state": "not_yet"
-      },
-      "fields": [],
-      "id": "outcome.time_to_outcome",
-      "plan": null,
-      "surface": null
     },
     {
       "availability": {
@@ -4631,7 +4602,7 @@ export const CAPABILITIES_V1: unknown = {
             },
             {
               "availability": {
-                "reason": "The research worker does not run this setting yet.",
+                "reason": "Long and short is built, but not open yet.",
                 "state": "not_yet"
               },
               "id": "long_short",
@@ -5158,6 +5129,126 @@ export const CAPABILITIES_V1: unknown = {
     "sha256": "703977efafd62d1e39ac5aef4286cc0878c01daa4db165773b4135950a597ffa",
     "version": 1
   },
+  "start": {
+    "diagnostics": {
+      "decay": true,
+      "lookahead": true,
+      "robust": true,
+      "scout": false
+    },
+    "families": [
+      "Momentum",
+      "Volatility",
+      "Liquidity"
+    ],
+    "hyper": {
+      "catalogue": 1,
+      "preset": "prudent",
+      "values": {}
+    },
+    "rigor": "standard",
+    "values": {
+      "alpha": [
+        1
+      ],
+      "bench": [
+        "market"
+      ],
+      "calib": [
+        "none"
+      ],
+      "cash": [
+        "scale"
+      ],
+      "conf": [
+        55
+      ],
+      "cool": [
+        0
+      ],
+      "cost": [
+        5
+      ],
+      "decay": [
+        "ignore"
+      ],
+      "direction": [
+        "long_only"
+      ],
+      "embargo": [
+        5
+      ],
+      "exec": [
+        "next_close"
+      ],
+      "exitgap": [
+        50
+      ],
+      "gain": [
+        5
+      ],
+      "history": [
+        3
+      ],
+      "horizon": [
+        10
+      ],
+      "label": [
+        "outperform"
+      ],
+      "lag": [
+        1
+      ],
+      "loss": [
+        3
+      ],
+      "margin": [
+        0
+      ],
+      "maxexp": [
+        100
+      ],
+      "minhold": [
+        0
+      ],
+      "model": [
+        "gbm"
+      ],
+      "pmode": [
+        "target"
+      ],
+      "portfolio": [
+        "every_signal"
+      ],
+      "regime": [
+        "any"
+      ],
+      "sizing": [
+        "constant"
+      ],
+      "slip": [
+        2
+      ],
+      "smooth": [
+        5
+      ],
+      "test": [
+        63
+      ],
+      "topn": [
+        5
+      ],
+      "train": [
+        504
+      ],
+      "trees": [
+        300
+      ],
+      "window": [
+        "rolling"
+      ]
+    }
+  },
   "universes": [
     {
       "availability": {
@@ -5260,6 +5351,393 @@ export const CAPABILITIES_V1: unknown = {
       "needs_data",
       "needs_decision",
       "locked_plan"
-    ]
+    ],
+    "reasons": {
+      "audit": [
+        "audit_not_available",
+        "engine_error",
+        "label_not_shiftable",
+        "label_rebuilt_by_fitter",
+        "metric_undefined",
+        "no_fold_fitted",
+        "no_prediction_rows",
+        "not_walk_forward",
+        "over_compute_budget",
+        "refit_limit",
+        "too_few_rows"
+      ],
+      "dropped": [
+        "market_cap_unknown",
+        "market_unknown",
+        "not_a_company",
+        "not_in_dataset",
+        "other_market",
+        "over_cap",
+        "over_cap_by_total_assets",
+        "thin_history",
+        "total_assets_unknown",
+        "unclassified"
+      ],
+      "missing": [
+        "admin_required",
+        "artifact_store_not_bound",
+        "audit_counts_incomplete",
+        "audit_counts_not_recorded",
+        "audits_not_validated",
+        "availability_not_exported",
+        "backoffice_decision_not_built",
+        "backtest_not_rerun_per_seed",
+        "base_variant_failed",
+        "benchmark_completeness_unknown",
+        "benchmark_daily_returns_invalid",
+        "benchmark_day_count_unverified",
+        "benchmark_days_missing",
+        "benchmark_incomplete",
+        "benchmark_is_cash",
+        "benchmark_is_hypothesis",
+        "benchmark_series_invalid",
+        "benchmark_series_unavailable",
+        "beyond_grid",
+        "bundle_not_published",
+        "bundle_read_deadline",
+        "bundle_unavailable",
+        "bundle_unreadable",
+        "bundle_v1",
+        "calendar_not_versioned",
+        "chance_line_not_served",
+        "changed_while_read",
+        "check_policy_invalid",
+        "check_policy_unreadable",
+        "check_policy_version_unknown",
+        "choice_not_recorded",
+        "comparability_not_recorded",
+        "completed_trial_count_unknown",
+        "constant_return",
+        "constant_signal",
+        "cost_assumptions_not_recorded",
+        "counts_inconsistent",
+        "coverage_mismatch",
+        "currency_choice_needed",
+        "currency_unknown",
+        "cutoff_not_recorded",
+        "daily_cost_reconciliation_not_exported",
+        "daily_costs_unavailable",
+        "daily_gross_unavailable",
+        "daily_inference_not_available",
+        "daily_returns_invalid",
+        "daily_returns_unavailable",
+        "daily_series_incomplete",
+        "daily_series_invalid",
+        "daily_series_not_exported",
+        "daily_series_not_recorded",
+        "data_end",
+        "dataset_bars_unreadable",
+        "dataset_not_published",
+        "dataset_unreadable",
+        "dates_invalid",
+        "dates_repeat",
+        "days_not_recorded",
+        "days_or_horizon_not_recorded",
+        "deflated_sharpe_variance_undefined",
+        "distinct_dates_not_exported",
+        "draft_blocked",
+        "durable_record_missing",
+        "durable_result_not_recorded",
+        "engine_default_not_recorded",
+        "entities_not_recorded",
+        "entity_not_in_run",
+        "equity_not_positive",
+        "excess_negative_at_zero_cost",
+        "exchange_sessions_unavailable",
+        "export_invalid",
+        "family_ingredients_not_recorded",
+        "feature_lag_not_recorded",
+        "first_day_not_recorded",
+        "folds_not_served",
+        "fx_rates_unavailable",
+        "gross_series_invalid",
+        "group_not_found",
+        "guard_does_not_hold",
+        "guard_not_evaluated",
+        "guards_incomplete",
+        "historical_outcome_not_recorded",
+        "hold_out_cut",
+        "holdout_not_kept",
+        "horizon_not_whole_days",
+        "hurdle_rose_with_trials",
+        "importance_all_zero",
+        "importance_negative",
+        "importance_sources_differ",
+        "importance_unsigned",
+        "in_sample_not_recorded",
+        "insufficient_observations",
+        "internal_budget_not_configured",
+        "internal_plan_required",
+        "internal_research_permission_required",
+        "intervals_not_built",
+        "intervals_not_served",
+        "job_not_built",
+        "job_purged",
+        "label_horizon_not_recorded",
+        "label_horizon_unknown",
+        "labels_not_matured",
+        "long_short_not_comparable",
+        "map_not_served",
+        "measure_not_named",
+        "missing_feature_label_or_lag",
+        "model_has_no_seed",
+        "model_seed_has_no_effect",
+        "needs_history",
+        "net_series_invalid",
+        "no_active_model",
+        "no_active_positions",
+        "no_activity",
+        "no_assets",
+        "no_assumed_cost",
+        "no_benchmark",
+        "no_completed_test",
+        "no_eligible_oos_sessions",
+        "no_event_inputs",
+        "no_folds",
+        "no_importance",
+        "no_interval",
+        "no_kept_variant",
+        "no_market_context",
+        "no_model_audit",
+        "no_model_trained",
+        "no_model_trained_no_positions_simulated",
+        "no_observations",
+        "no_positions_simulated",
+        "no_price_shard",
+        "no_rate",
+        "no_research_permission",
+        "no_rows",
+        "no_runs",
+        "no_shared_dates",
+        "no_skill_to_retain",
+        "no_symbol_summary",
+        "no_turnover",
+        "nonfinite_estimate",
+        "not_a_training_failure",
+        "not_applied",
+        "not_binary",
+        "not_built",
+        "not_comparable",
+        "not_compiled",
+        "not_completed",
+        "not_described",
+        "not_enough_history",
+        "not_exported",
+        "not_finished",
+        "not_for_this_draft",
+        "not_in_a_completed_test_window",
+        "not_in_dataset",
+        "not_in_durable_record",
+        "not_in_run",
+        "not_in_sealed_numbers",
+        "not_judged_on_hold_out",
+        "not_opened",
+        "not_produced",
+        "not_put_forward",
+        "not_read_in_list",
+        "not_recorded",
+        "not_reported",
+        "not_requested",
+        "not_stated",
+        "not_this_job",
+        "nothing_kept",
+        "null_degenerate",
+        "one_class",
+        "one_class_in_fold",
+        "one_distinct_result",
+        "one_trial_null",
+        "oof_predictions_not_exported",
+        "opened_once",
+        "other_run_expired",
+        "outcomes_not_exported",
+        "period_boundaries_not_recorded",
+        "period_schedule_not_recorded",
+        "picked_after_results",
+        "policy_rate_has_a_gap",
+        "policy_rate_not_held",
+        "policy_rate_not_known_yet",
+        "policy_rate_starts_after_run",
+        "policy_rate_unavailable",
+        "predictions_busy",
+        "prices_do_not_match",
+        "prices_end_before_run",
+        "prices_have_a_gap",
+        "prices_start_after_run",
+        "pro_plan_required",
+        "probabilities_not_reported",
+        "read_budget_exhausted",
+        "resamples_degenerate",
+        "research_data_unavailable",
+        "research_plan_required",
+        "results_expired",
+        "results_not_configured",
+        "results_temporarily_unavailable",
+        "results_unreadable",
+        "return_days_not_recorded",
+        "rigor_not_recorded",
+        "run_not_completed",
+        "sealed_numbers_missing",
+        "seed_variance_off",
+        "series_invalid",
+        "served_by_run_route",
+        "several_benchmarks_compared",
+        "several_model_roles",
+        "signal_execution_invalid",
+        "signal_execution_timestamps_not_exported",
+        "simulation_failed",
+        "single_variant",
+        "snapshot_hash_not_recorded",
+        "storage_unavailable",
+        "stored_config_unreadable",
+        "stored_results_invalid",
+        "submit_to_live_not_built",
+        "symbol_not_in_run",
+        "symbol_summary_invalid",
+        "test_calls_not_served",
+        "test_expired",
+        "test_is_a_set",
+        "test_purged",
+        "test_window_past_run_end",
+        "time_budget",
+        "timestamps_not_exported",
+        "too_few_days",
+        "too_few_folds",
+        "too_few_seeds",
+        "too_few_trading_days",
+        "too_few_trading_days_for_blocks",
+        "too_few_windows",
+        "trading_day_limit_exceeded",
+        "trading_days_not_recorded",
+        "trial_index_not_recorded",
+        "trial_sharpe_variance_unavailable",
+        "undefined_bootstrap_resamples",
+        "undefined_no_volatility",
+        "usage_policy_unavailable",
+        "variant_dates_differ",
+        "variant_failed",
+        "variants_use_different_benchmarks_or_periods",
+        "variants_use_different_periods"
+      ],
+      "refused_again": [
+        "draft_not_resubmittable"
+      ],
+      "refused_deletion": [
+        "erasing",
+        "parent_deleted",
+        "read_only_role",
+        "run_active",
+        "run_model_proposed",
+        "thesis_model_proposed",
+        "thesis_run_active"
+      ],
+      "refused_hold_out": [
+        "holdout_not_kept",
+        "holdout_results_missing",
+        "holdout_running",
+        "internal_plan_required",
+        "price_not_confirmed",
+        "read_only_role",
+        "results_expired",
+        "run_not_completed",
+        "run_not_repeatable",
+        "variant_not_kept"
+      ],
+      "refused_keep": [
+        "guard_does_not_hold",
+        "guard_not_evaluated",
+        "guards_incomplete",
+        "internal_plan_required",
+        "read_only_role",
+        "results_expired",
+        "run_not_completed"
+      ],
+      "refused_link": [
+        "link_damaged",
+        "link_out_of_date",
+        "too_many_tests",
+        "unknown_symbol"
+      ],
+      "refused_proposal": [
+        "check_policy_unreadable",
+        "consent_text_outdated",
+        "durable_record_missing",
+        "holdout_claim_not_judged",
+        "holdout_not_kept",
+        "holdout_not_opened",
+        "holdout_results_missing",
+        "not_proposed",
+        "proposal_withdrawn",
+        "read_only_role"
+      ],
+      "refused_run": [
+        "draft_blocked",
+        "draft_invalid",
+        "duplicate_variants",
+        "internal_cap_exhausted",
+        "internal_research_permission_required",
+        "quota_exhausted",
+        "research_plan_required",
+        "run_exceeds_storage",
+        "storage_held_by_runs",
+        "storage_quota_exhausted",
+        "too_many_variants"
+      ],
+      "refused_view": [
+        "benchmark_is_hypothesis",
+        "unsupported_idle_rate"
+      ],
+      "stopped": [
+        "another_manifest",
+        "another_name",
+        "backtest_failed",
+        "broken_block",
+        "broken_header",
+        "cancelled",
+        "dataset_download_failed",
+        "dataset_verification_failed",
+        "disk_floor",
+        "evidence_memory_limit",
+        "evidence_prices_unmatched",
+        "evidence_time_limit",
+        "features_failed",
+        "file_of_no_publication",
+        "internal_error",
+        "look_ahead_check_failed",
+        "machine_ran_out",
+        "model_fit_failed",
+        "no_learning_days",
+        "no_outcomes_yet",
+        "no_periods_planned",
+        "no_test_days",
+        "no_usable_inputs",
+        "not_complete",
+        "not_enough_time",
+        "not_recorded",
+        "not_your_forecast",
+        "other_error",
+        "outcome_missing_in_learning",
+        "outcome_seen_once",
+        "periods_differ",
+        "policy_rejected",
+        "question_memory_limit",
+        "question_refused",
+        "question_time_limit",
+        "request_refused",
+        "results_invalid",
+        "scratch_unavailable",
+        "settings_search_failed",
+        "step_after_learning_failed",
+        "strategy_failed",
+        "timeout",
+        "training_failed",
+        "unknown",
+        "unknown_definition"
+      ]
+    }
   }
 }

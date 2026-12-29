@@ -1124,7 +1124,7 @@ test('a growth is said without its plus, and listed with it; a figure without a 
   await expect(rows(frame)).toHaveText([`${GROWTH} FY2025+9.0%`, 'Cost change FY2025−3.4%'])
   await expect(frame.locator('article').getByRole('button')).toHaveCount(0)
   await expect(rows(frame).locator('svg')).toHaveCount(0)
-  await expect(rows(frame).getByTitle('Calculated', { exact: true })).toHaveCount(2)
+  await expect(rows(frame).getByTitle('Calculated. SEC', { exact: true })).toHaveCount(2)
   // However little room there is, the name, the period and the value are whole.
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await rows(frame).first().evaluate((row) => [...row.querySelectorAll('*')].every((node) => {

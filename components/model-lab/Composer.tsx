@@ -7,11 +7,12 @@ import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
+import OfficialComparison from '@/components/model-lab/composer/OfficialComparison'
 import SentenceBuilder, { benchmarkWord, orText, type SentenceOptionTag } from '@/components/model-lab/SentenceBuilder'
 import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import Skeleton from '@/components/ui/Skeleton'
-import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
+import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, HoldOutLater, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import { FoldLine } from '@/components/model-lab/composer/ReviewFold'
 import ReviewSummary from '@/components/model-lab/ReviewSummary'
 import ConfirmRun from '@/components/model-lab/ConfirmRun'
@@ -29,7 +30,7 @@ import { useShareResolvedDataset } from '@/components/model-lab/composer/Resolve
 import { modelCardPrice } from '@/lib/model-lab/model-card'
 import { CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
 import type { ConfidenceRead } from '@/lib/model-lab/confidence'
-import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
+import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, holdOutNotKept, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
 import {
   ChosenUniverse,
@@ -56,11 +57,11 @@ import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountFigure, amountText, listedFindings, refusalAction, refusalStateId, runsOpenWithPro, SENT_BEFORE, submissionAfter, variantsText, type Refusal, type RefusalAction, type Submission } from '@/lib/model-lab/composer-view'
+import { amountFigure, amountText, holdOutLater, listedFindings, quoteStateId, refusalAction, refusalStateId, runsOpenWithPro, SENT_BEFORE, submissionAfter, variantsText, type Refusal, type RefusalAction, type Submission } from '@/lib/model-lab/composer-view'
 import { readStageCounts } from '@/lib/model-lab/results'
 import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import { formatDay } from '@/lib/format-date'
-import { stateCopy } from '@/lib/state-copy'
+import { stateCopy, type StateId } from '@/lib/state-copy'
 import { reviewRows } from '@/lib/model-lab/review-summary'
 import { countCombinations } from '@/lib/model-lab/params'
 import { capabilityTag, type Capabilities, type CapabilityJob, type CapabilitySetting } from '@/lib/model-lab/capabilities'
@@ -119,14 +120,13 @@ const SLOT_SETTING = { who: 'who', does: 'label', benchmark: 'bench', condition:
 /**
  * Where the draft came from. It decides the words and the acts around the draft, never a value in it:
  * - `blank`: a new thesis, from an idea, a job or nothing;
- * - `thesis`: another test of an existing thesis (`?thesis=`), or its edit;
- * - `run`: BE-41 "Test again", the run's whole draft as the platform served it, or its trained model reused;
+ * - `thesis`: another run of a thesis that exists, or its edit. `testId` is the run whose whole draft `start` is, as the
+ *   platform served it (`composer-start.ts`); null when `start` holds the default settings;
  * - `link`: a test prepared outside this page.
  */
 export type ComposerOrigin =
   | Readonly<{ kind: 'blank' }>
-  | Readonly<{ kind: 'thesis'; thesisTitle: string | null }>
-  | Readonly<{ kind: 'run'; testId: string; mode: 'again' | 'reuse'; thesisTitle: string | null }>
+  | Readonly<{ kind: 'thesis'; testId: string | null; thesisTitle: string | null }>
   | Readonly<{ kind: 'link' }>
 
 export type ComposerInitial = Readonly<{
@@ -173,6 +173,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const { start, origin } = initial
   // A test prepared outside this page opens on Review, is given its thesis there and is confirmed before it runs.
   const prepared = origin.kind === 'link'
+  /** The run whose settings these are, for the words that say so. */
+  const againOf = origin.kind === 'thesis' ? origin.testId : null
   const step = parseStep(search.get('step'), prepared ? 'review' : undefined)
   const viewer = useMemo(() => ({ plan }), [plan])
   // The worker runs a list of tickers (`picks`); every universe kind resolves to one.
@@ -185,7 +187,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [listUpdating, setListUpdating] = useState(false)
   // A draft someone already chose whole (an earlier run's, a prepared test's), not a starting point:
   // its compared values open as such, and its model settings go back as served until changed here.
-  const whole = prepared || (origin.kind === 'run' && origin.mode === 'again')
+  const whole = prepared || againOf !== null
   const [rigor, setRigor] = useState<Rigor>(start.rigor)
   const [values, setValues] = useState<Record<string, ParamValue[]>>(() => copyValues(start.values))
   const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(whole ? Object.keys(start.values).filter((id) => start.values[id].length > 1) : []))
@@ -266,8 +268,6 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
 
   const reuse = start.reuseTestId
   const needsPro = runsOpenWithPro(quota)
-  /** The run whose settings these are, for the words that say so. */
-  const againOf = origin.kind === 'run' && origin.mode === 'again' ? origin.testId : null
   const landing = useThesisChoice(prepared && !needsPro)
   const thesisId = prepared ? landing.thesisId : start.thesisId
   const noStocks = assets.length === 0
@@ -659,6 +659,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
   const shownQuote = quoteNeeded && quoteFresh && quoteState !== 'failed' ? quote : null
+  const later = shownQuote ? holdOutLater(shownQuote, viewer.plan === 'internal') : null
   useEffect(() => {
     if (!focusStatusOnQuote.current) return
     if (shownState === 'failed' || !quoteNeeded) focusStatusOnQuote.current = false
@@ -676,10 +677,12 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       ? levels.quotes
       : { quick: null, standard: null, thorough: null }
 
+  // Asked for and not kept apart, as the quote prices it: the run keeps nothing apart, so no part of the page says it does.
+  const notKept = holdout !== null && holdOutNotKept(shownQuote)
   // Review's list of what the test uses, against where a new test starts, whatever this one started from.
   const summary = useMemo(
-    () => (draftLink ? reviewRows({ draft, start: startOf(capabilities, capabilities.start), capabilities, job, settings }) : null),
-    [draftLink, draft, capabilities, job, settings]
+    () => (draftLink ? reviewRows({ draft, start: startOf(capabilities, capabilities.start), capabilities, job, settings, notKept }) : null),
+    [draftLink, draft, capabilities, job, settings, notKept]
   )
   const chosenFeatures = selectedFeatures(capabilities.features.baseColumns, capabilities.features.families, families, capabilities.features.catalogue)
   const rail = railValues({
@@ -692,7 +695,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     models: (draft.values.model ?? []).map((m) => MODEL_SHORT[String(m)] ?? labelOf(settingById.get('model')?.options, String(m))),
     values: draft.values,
     rigor,
-    holdout,
+    holdout: notKept ? null : holdout,
     total: shownQuote ? amountFigure(shownQuote.total) : null,
   })
   const ctx: SettingsContext = {
@@ -787,7 +790,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const pricesRead = pricesOnFileState(spansAnswer, resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))
   // The thesis this run joins: the one the page opened from, or the one chosen for a prepared test.
   const context = prepared ? landing.landing?.context ?? null : initial.context
-  const thesisTitle = prepared ? landing.landing?.title ?? null : 'thesisTitle' in origin ? origin.thesisTitle : null
+  const thesisTitle = prepared ? landing.landing?.title ?? null : origin.kind === 'thesis' ? origin.thesisTitle : null
   // ENG-890 U5: what the platform serves this composer; every "Being built" below is a BoardSlot reading it.
   const served = composerServed({
     capabilities,
@@ -1020,6 +1023,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     test={Number(draft.values.test?.[0] ?? 0)}
                     embargo={Number(draft.values.embargo?.[0] ?? 0)}
                     holdoutMonths={holdout}
+                    notKept={notKept}
                     expanding={String(draft.values.window?.[0] ?? '') === 'expanding'}
                   />
                   <TestingFields
@@ -1060,6 +1064,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                           {price}
                           <ReportShows job={job} blocks={capabilities.resultBlocks} />
                         </div>
+                        {later ? <HoldOutLater later={later} /> : null}
                       </>
                     ) : null}
                     {landing.made && (!prepared || thesisId === null || landing.landing) ? runContext : null}
@@ -1081,7 +1086,11 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 {shownQuote ? (
                   <>
                     <FoldLine label="Price" value={amountText(shownQuote.total, shownQuote.unit)} figure phoneOnly open={priceOpen} controls={priceId} onClick={() => setPriceOpen((open) => !open)} data-review-quote-toggle="" />
-                    <div id={priceId} className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && 'max-md:hidden')} data-review-quote="">{price}</div>
+                    <div className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && !later && 'max-md:hidden')} data-review-quote="">
+                      <div id={priceId} className={cn('grid gap-6 md:contents', !priceOpen && 'max-md:hidden')}>{price}</div>
+                      {/* Under the price on a wide screen; on a phone it reads without opening the price. */}
+                      {later ? <HoldOutLater later={later} className="-mt-4 md:col-start-2 xl:col-start-1" /> : null}
+                    </div>
                   </>
                 ) : null}
                 {runContext}
@@ -1124,7 +1133,17 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   </PhoneFold>
                 </div>
                 {/* A benchmark that only judges the result: its own quieter block, after a rule. */}
-                {bench?.place === 'after' ? <div className="border-t border-[var(--line)] pt-6">{benchList}</div> : null}
+                {bench?.place === 'after' ? (
+                  <div className="border-t border-[var(--line)] pt-6">
+                    <OfficialComparison
+                      name={sentence.benchmark === 'ticker' ? benchmarkSymbol ?? 'not chosen' : sentence.benchmark === 'cash' ? 'none' : benchmarkWord(sentence.benchmark)}
+                      later={job?.resultBlocks.includes('context.comparisons') ?? false}
+                      needed={symbolNeeded || findings.some((f) => BENCH_SETTINGS.has(f.setting))}
+                    >
+                      {benchList}
+                    </OfficialComparison>
+                  </div>
+                ) : null}
               </>
             ) : step === 'rules' ? (
               <>
@@ -1241,7 +1260,13 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <button type="button" onClick={focusFamilies} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a family</button>
               </p>
             ) : shownState === 'failed' ? (
-              <QuoteFailed failure={draftLink ? quoteFailure : null} left={quoteLeft} onRetry={() => setQuoteAttempt((n) => n + 1)} onReview={() => go('review', () => stepHeadingRef.current?.focus())} />
+              <QuoteFailed
+                state={quoteFailure ? quoteStateId(quoteFailure, draftLink) : 'lab.composer.quote.failed'}
+                wait={waitText(quoteFailure?.retryAfter ?? null)}
+                left={quoteLeft}
+                onRetry={() => setQuoteAttempt((n) => n + 1)}
+                onChange={(state) => (state === 'lab.composer.quote.refused' ? go('review', () => stepHeadingRef.current?.focus()) : focusCompared())}
+              />
             ) : (
               <div className={cn('space-y-3', (shownState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={shownState !== 'ready' || listUpdating}>
                 {shownQuote ? (
@@ -1484,7 +1509,7 @@ function HeldSettings({ againOf }: { againOf: string | null }) {
       </p>
       <p className="text-body-sm text-content-muted">
         {againOf
-          ? 'Test again reuses every setting. The model settings this run used aren’t taken right now, so running it would train a different model. It can run once they are.'
+          ? 'A new run starts from every setting of this one. The model settings it used aren’t taken right now, so running it would train a different model. It can run once they are.'
           : 'The model settings in this test aren’t taken right now. It can run once they are.'}
       </p>
       {againOf ? <Link href={labHref.run(againOf)} className="inline-block text-sm text-content-primary underline underline-offset-4">Open the run</Link> : null}
@@ -1492,36 +1517,24 @@ function HeldSettings({ againOf }: { againOf: string | null }) {
   )
 }
 
-/** In the price's place: why there is none (`failure`, null for the one sentence of every day), and the way on. */
-function QuoteFailed({ failure, left, onRetry, onReview }: { failure: ModelLabError | null; left: number; onRetry: () => void; onReview: () => void }) {
-  const refused = failure?.code === 'invalid' || failure?.code === 'conflict'
-  const copy = failure?.code === 'rate-limited'
-    ? stateCopy('lab.composer.quote.rate-limited', { wait: waitText(failure.retryAfter) })
-    : stateCopy(refused ? 'lab.composer.quote.other-choice' : 'lab.composer.quote.failed')
-  if (failure?.code === 'rate-limited') {
-    return (
-      <>
-        <PromptPanel
-          surface={copy.surface}
-          status={copy.status}
-          statusLabel={copy.statusLabel}
-          title={copy.title}
-          description={copy.description}
-          actions={<WaitButton left={left} label={copy.primary} className={buttonClass({ size: 'sm' })} onPress={onRetry} />}
-        />
-        <WaitOver left={left} />
-      </>
-    )
-  }
+/** The quote's place when it did not come. A draft refused as it is leads to its values: the same draft would only be refused again. */
+function QuoteFailed({ state, wait, left, onRetry, onChange }: { state: StateId; wait: string; left: number; onRetry: () => void; onChange: (state: StateId) => void }) {
+  const waits = state === 'lab.composer.quote.rate-limited'
+  const copy = stateCopy(state, waits ? { wait } : undefined)
   return (
+    <>
     <PromptPanel
       surface={copy.surface}
       status={copy.status}
       statusLabel={copy.statusLabel}
       title={copy.title}
       description={copy.description}
-      actions={<button type="button" onClick={refused ? onReview : onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
+      actions={waits
+        ? <WaitButton left={left} label={copy.primary!} className={buttonClass({ size: 'sm' })} onPress={onRetry} />
+        : <button type="button" onClick={state === 'lab.composer.quote.failed' ? onRetry : () => onChange(state)} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
     />
+    {waits ? <WaitOver left={left} /> : null}
+    </>
   )
 }
 
@@ -1548,8 +1561,8 @@ function WaitButton({ left, label, className, onPress, ref }: { left: number; la
 const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
   plans: '/pricing',
   plan: '/account/plan',
-  theses: labHref.home(),
   runs: labHref.runs(),
+  theses: labHref.home(),
 }
 
 /** Why a run did not start, with the wait the server asks for. */

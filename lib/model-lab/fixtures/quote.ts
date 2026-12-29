@@ -1,9 +1,11 @@
 import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contract'
 import { PARAMS, isSetOfTests, type Layer } from '../params'
 import { POLICY_FALLBACK } from '../check-policy'
+import { CALENDAR_DAYS_PER_YEAR } from '../calendar-days'
 import { hyperCombinations } from '../settings'
 import { draftSearch, isSearchable, parseSearchCapability, type SearchDraft } from '../search'
 import { CAPABILITIES_V1 } from './capabilities-v1'
+import { daysAgoIso } from './world'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
 
@@ -58,8 +60,16 @@ function layerCount(values: Draft['values'], layer: Layer, skip?: string): numbe
   return count
 }
 
-/** The synthetic price list. A real quote comes from the platform. */
-export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string): Quote {
+/** The months kept apart, up to the last day the fixtures know. */
+function lastMonths(months: number): Readonly<{ from: string; to: string; months: number }> {
+  const to = new Date(daysAgoIso(1))
+  const from = new Date(to)
+  from.setUTCMonth(from.getUTCMonth() - months)
+  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), months }
+}
+
+/** The synthetic price list. A real quote comes from the platform. `ownStep`: the hold-out is asked for and paid later (ENG-504), so it leaves the price of the run. */
+export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string, ownStep = false): Quote {
   const v = draft.values
   const assets = assetCount(draft)
   const reuse = draft.reuseTestId !== null
@@ -84,7 +94,14 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
   const searched = draftSearch(draft)
   const budget = searched && !reuse ? searched.budget : 0
   const search = budget * SEARCH_TRAINING_SHARE * train
-  const sealed = draft.holdout ? HOLDOUT_FACTOR * (train + search + rules + trade) : 0
+  const hist = Number((v.history ?? [3])[0])
+  const trains = (v.train ?? [504]).map(Number)
+  const tests = (v.test ?? [63]).map(Number)
+  // As the platform compiles it (`holdout_window`): a hold-out is never shrunk, so one that leaves too little before it is not kept, and not priced (ENG-554).
+  const before = Math.max(0, hist - (draft.holdout?.months ?? 0) / 12) * CALENDAR_DAYS_PER_YEAR
+  const kept = !!draft.holdout && Math.min(...trains) + Math.min(...tests) <= (before * 252) / 365
+  const inRun = kept && !ownStep
+  const sealed = inRun ? HOLDOUT_FACTOR * (train + search + rules + trade) : 0
   const total = Math.max(0.1, train + search + rules + trade + checks + sealed)
   const naive = Math.max(total, sims * ((baseSum / models.length) * rf * sf + 0.07 + chk))
 
@@ -96,13 +113,14 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
     { key: 'simulations', label: `Simulations · ${sims}`, amount: trade, note: null },
     { key: 'checks', label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
   ]
-  if (draft.holdout) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened once' })
+  if (inRun) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened once' })
 
   const findings: PreflightFinding[] = []
-  const hist = Number((v.history ?? [3])[0])
-  const train_ = Math.max(...(v.train ?? [504]).map(Number))
-  const testLen = Number((v.test ?? [63])[0])
-  const folds = Math.floor((hist * 252 - train_) / testLen)
+  const train_ = Math.max(...trains)
+  const folds = Math.floor((hist * CALENDAR_DAYS_PER_YEAR - train_) / tests[0])
+  if (draft.holdout && !kept) {
+    findings.push({ severity: 'warn', title: 'Adjusted to what the data allows', detail: `The history is too short to keep ${draft.holdout.months} months apart and still learn and test before them; this run keeps no hold-out.`, fix: null })
+  }
   // ENG-828: a searched setting also compared with several values is refused with the served reason (`invalid`).
   if (searched && SEARCH && Object.entries(draft.hyper?.values ?? {}).some(([key, list]) => list.length > 1 && isSearchable(SEARCH, key.split('.')[0], key.split('.')[1]))) {
     findings.push({ severity: 'block', title: 'Check this choice', detail: SEARCH.conflict, fix: null })
@@ -137,7 +155,10 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
     // finance-backend preflight blocks ridge with a gain-before-loss label: it cannot run, so no price.
     if (model === 'ridge' && (v.label ?? []).includes('barrier')) return { model, amount: null, reason: 'not_for_this_draft' }
     const one = (reuse ? 0 : MODEL_BASE[model] * rf * sf) + 0.05 + 0.02 + chk
-    return { model, amount: Math.max(0.1, one + (draft.holdout ? HOLDOUT_FACTOR * (one - chk) : 0)), reason: null }
+    return { model, amount: Math.max(0.1, one + (inRun ? HOLDOUT_FACTOR * (one - chk) : 0)), reason: null }
   })
-  return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor), stageCounts, stageCountsUnavailable: null, refusal: null, perModel, perModelUnavailable: null }
+  // The hold-out of one variant learns, decides and trades once more, without the checks.
+  const later = models.map((m) => Math.round(Math.max(0.1, (MODEL_BASE[m] ?? 2) * rf * sf + 0.07) * 1000) / 1000)
+  const ofOne = ownStep ? { holdout: kept ? { ...lastMonths(draft.holdout!.months), least: Math.min(...later), most: Math.max(...later), seconds: 1210 } : null } : {}
+  return { ...ofOne, unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor), stageCounts, stageCountsUnavailable: null, refusal: null, perModel, perModelUnavailable: null }
 }

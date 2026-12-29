@@ -1,7 +1,8 @@
 import { BENCHMARK_OPTIONS, type ThesisSentence } from './thesis-sentence'
 import type { Job } from './jobs'
-import type { RunIndexItem, RunIndexPage } from './run-index'
+import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from './run-index'
 import type { ServedBenchmark, ThesisSummary } from './contract'
+import { missingReason } from './runs-view'
 
 /*
  * The run strip (round-3 Home, HomePhone and Runs boards): each run of a thesis as a mark on one
@@ -50,19 +51,6 @@ export type BenchmarkIdentity = Readonly<{
 }>
 
 /**
- * Why a run has no benchmark, in the reader's words (`lib/missing-value.ts` terms; finance-backend
- * #289 `BENCHMARK_REASONS`). A reason this site does not know is "Not known".
- */
-export const MISSING_BENCHMARK: Readonly<Record<string, string>> = {
-  not_recorded: 'Not recorded',
-  // `runs-view.ts` `missingReason`: the run index's word for a signal test.
-  no_positions_simulated: 'No positions',
-  // Defensive in the backend: no admitted draft compares two, and which one applies is not known.
-  several_benchmarks_compared: 'Not known',
-}
-const NOT_KNOWN = 'Not known'
-
-/**
  * A served benchmark (finance-backend #289): kind and symbol together, as the backend compares
  * them. `peers` is the rest of each thesis's own list, so it is that thesis's (or, given `own`,
  * that run's) alone.
@@ -86,9 +74,6 @@ export function sentenceIdentity(sentence: Pick<ThesisSentence, 'benchmark'> | n
   return { key: `${choice}:${thesisId}`, symbol: null, label: choiceWords(choice) ?? 'its benchmark', missing: null }
 }
 
-/** `NOT_SERVED` (`run-index.ts`, `theses.ts`): a field an older backend does not send. Kept here so this module stays types-only on its imports. */
-const NOT_SERVED = 'not_served'
-
 type LineOf = Pick<ThesisSummary, 'id' | 'sentence' | 'testId' | 'benchmark' | 'benchmarksMixed' | 'unavailable'>
 
 /** Whether the backend serves the thesis line's benchmark fields at all (absent, or `not_served`: fall back to the sentence). */
@@ -107,7 +92,7 @@ export function runIdentity(item: RunIndexItem, thesis: LineOf | null | undefine
   if (item.unavailable.benchmark === NOT_SERVED && thesis) return sentenceIdentity(thesis.sentence, item.thesisId)
   // Not known for this run: on a scale with no other run, not even another unknown one, with the served reason.
   const why = item.unavailable.benchmark
-  return { key: `unknown:${item.testId}`, symbol: null, label: null, missing: (why && MISSING_BENCHMARK[why]) || NOT_KNOWN }
+  return { key: `unknown:${item.testId}`, symbol: null, label: null, missing: missingReason(why ?? NOT_SERVED).word }
 }
 
 /** A thesis line's benchmark, and which of its runs its strip may draw. */
@@ -141,7 +126,7 @@ export function lineBenchmark(t: LineOf, page: RunIndexPage | null): LineBenchma
     key: `own:${t.id}`,
     symbol: anchor?.symbol ?? null,
     label: anchor?.label ?? null,
-    missing: anchor ? anchor.missing : NOT_KNOWN,
+    missing: anchor ? anchor.missing : missingReason(NOT_SERVED).word,
     shared: false,
     runs: anchor?.key ?? `none:${t.id}`,
     sure: anchor !== null && anchor.label !== null,

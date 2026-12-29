@@ -296,7 +296,38 @@ test('a long name is read whole once the company is open', async ({ page }) => {
   }
 })
 
+test('a dividend of zero is said in words that stay in their column', async ({ page }) => {
+  test.slow()
+  await open(page)
+  /** What the words and the numbers of the first rows have outside their column. */
+  const outside = () => rows(page).evaluateAll((items) => items.slice(0, 8).flatMap((item) => [...item.querySelectorAll('[data-values] > span')].flatMap((cell) => {
+    const { left, right } = cell.getBoundingClientRect()
+    const words = document.createRange()
+    words.selectNodeContents(cell.lastElementChild!.lastChild!)
+    return [...words.getClientRects()].filter((line) => line.left < left - 1 || line.right > right + 1).map(() => cell.textContent)
+  })))
+  const check = async (figures: string) => {
+    await expect(rows(page).first()).toContainText('No dividend in the last year')
+    for (const width of [320, 390, 768, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(outside, `${figures} at ${width}`).toEqual([])
+      expect(await sideways(page), `${figures} at ${width}`).toBe(0)
+    }
+    await page.setViewportSize(DESK)
+  }
+  await build(page, [['Dividend yield', 'Lower']])
+  await check('one figure')
+  await build(page, [['P/E', 'Lower', 1], ['Net margin', 'Higher', 1]])
+  await weight(page, 'Dividend yield').fill('5')
+  await weight(page, 'Dividend yield').press('Enter')
+  await check('three figures')
+  await build(page, [['Payout ratio', 'Lower', 1], ['Market cap', 'Higher', 1]])
+  await check('five figures')
+})
+
 test('no width scrolls sideways, blank, ordered or with a company open', async ({ page }) => {
+  // Eight widths, twice: 30 seconds on a slow runner.
+  test.slow()
   await open(page)
   const widths = [320, 390, 700, 820, 1199, 1200, 1440, 1920]
   const check = async (state: string) => {

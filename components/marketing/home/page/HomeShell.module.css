@@ -1,0 +1,47 @@
+/* The field's own two corner captions do not belong to this first screen. */
+.page :global(.hc-fieldcaption),
+.page :global(.hc-fieldreadings) {
+  display: none;
+}
+
+/* The first screen lies over the field's stage and scrolls with the page. */
+.hero {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  height: 100svh;
+}
+
+.sections {
+  position: relative;
+  z-index: 20;
+}
+
+/* Once the field follows the sections it shortens its own stage to 28svh; this
+   gives the first screen back to the hero. */
+.sections[data-field-story-live] {
+  padding-top: 72svh;
+}
+
+/* ---- The site's bar, on the homepage only ---- */
+
+/* Once the page scrolls it is one bar on the page's own column, with a search field to type in. */
+@media (min-width: 768px) {
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open])) {
+    max-width: min(1352px, 100vw - 48px);
+  }
+
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open]) .site-header__bar) {
+    padding: 6px 10px 6px 12px;
+  }
+
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open]) .site-header__pill-search) {
+    flex: 0 1 372px;
+    width: 372px;
+    max-width: none;
+  }
+
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open]) .site-header__pill-search input::placeholder) {
+    color: var(--text-muted) !important;
+  }
+}

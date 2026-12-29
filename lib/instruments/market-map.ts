@@ -10,13 +10,15 @@ export type MapCompany = {
   /** Share of the market, in percent. */
   weight: number
   change?: InstrumentChange
+  /** Why it has none, in the few words of an empty place. */
+  why?: string
   /** Its last 12 months, oldest first. */
   mini?: readonly (number | null)[]
 }
 /** The companies of an industry that have no plot of their own, together. */
 export type MapOthers = { count: number; weight: number; change?: InstrumentChange }
 /** An industry: its territory on the map. Its weight is that of its companies and its others together. */
-export type MapIndustry = { key: string; name: string; weight: number; change?: InstrumentChange; companies: readonly MapCompany[]; others?: MapOthers }
+export type MapIndustry = { key: string; name: string; weight: number; change?: InstrumentChange; companies: readonly MapCompany[]; others?: MapOthers; /** The companies of no industry, together. */ none?: true }
 
 /**
  * The map of a market: one round land, a territory for each industry, divided in a plot for

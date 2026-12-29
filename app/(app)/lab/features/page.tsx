@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import { CapabilitiesFailure, FeatureLabTabs, NewSetButton, groupHues } from '@/components/model-lab/features/FeatureLabParts'
-import { CatalogueFooter, GroupTable, LinkKey, PHONE_OPEN_GROUPS, TrustLine, chartScale, type LinkColumns } from '@/components/model-lab/features/CatalogueParts'
+import { CatalogueFooter, GroupTable, LinkKey, PHONE_OPEN_GROUPS, ToldApart, TrustLine, chartScale, type LinkColumns } from '@/components/model-lab/features/CatalogueParts'
 import { PhoneMoreList } from '@/components/model-lab/PhoneFold'
 import CatalogueFilters, { type FilterSelect, type Segment } from '@/components/model-lab/features/CatalogueFilters'
 import BeingBuilt from '@/components/ui/BeingBuilt'
@@ -9,7 +9,7 @@ import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { labContext, load } from '@/lib/model-lab/context'
-import { evidenceTarget, groupRows, groupTable, linkText, parseGroupQuery, samePublication, shortfallWords } from '@/lib/model-lab/feature-catalogue'
+import { evidenceTarget, groupRows, groupTable, parseGroupQuery, samePublication, shortfallWords } from '@/lib/model-lab/feature-catalogue'
 import { catalogueView, sourceWord, timingWord } from '@/lib/model-lab/feature-lab'
 import { readFeatureEvidence, readFeatureMap } from '@/lib/model-lab/feature-stats'
 import { readFeatureUse } from '@/lib/model-lab/feature-use'
@@ -31,7 +31,7 @@ type Search = Record<string, string | string[] | undefined>
 export default async function FeaturesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams
   const query = parseGroupQuery(params)
-  const { source } = await labContext()
+  const { source, viewer } = await labContext()
   const [caps, use, mapRead, evidenceRead] = await Promise.all([
     load(() => source.capabilities()),
     readFeatureUse(() => source.featureUse(null)),
@@ -89,7 +89,6 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
           : <BeingBuilt size="block" label={`Link to ${targetWord}`} className="absolute inset-x-2 inset-y-1.5">How strongly each group leads {targetWord}, with its range and noise checks.</BeingBuilt>,
       }
   const shifts = evidence ? rows.find((r) => (r.link?.shifts ?? 0) > 0)?.link?.shifts ?? null : null
-  const pooled = evidence?.shrinkage.cannotBeToldApart ? evidence.shrinkage : null
 
   return (
     <PageFrame
@@ -114,14 +113,8 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
           <div {...boardElement('catalogue.filters')}>
             <CatalogueFilters selects={selects} segments={segments} order={order} scope={query.scope} q={query.q} />
           </div>
-          {evidence ? <LinkKey shifts={shifts} horizon={evidence.displayHorizon} /> : null}
-          {pooled ? (
-            <p className="text-xs text-content-secondary" data-told-apart="no">
-              These groups cannot be told apart
-              {pooled.totalSpreadUpperBound !== null ? <>: spread between them below <span className="font-mono">{linkText(pooled.totalSpreadUpperBound)}</span> (90% bound)</> : null}
-              {pooled.pooled ? <>, together <span className="font-mono">{linkText(pooled.pooled.value)}</span></> : null}
-            </p>
-          ) : null}
+          {evidence ? <LinkKey shifts={shifts} horizon={evidence.displayHorizon} marked={rows.some((r) => r.link?.standsApart)} /> : null}
+          {evidence ? <ToldApart table={evidence.shrinkage} /> : null}
           {mapRead.kind === 'locked' ? (
             <StatePrompt id="lab.features.map.locked" actions={(c) => <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
           ) : mapRead.kind === 'failed' ? (
@@ -142,7 +135,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
             </PhoneMoreList>
             </>
           )}
-          <CatalogueFooter map={map} />
+          <CatalogueFooter map={map} view={view} viewer={viewer} />
         </section>
       </div>
     </PageFrame>

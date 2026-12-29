@@ -4,11 +4,12 @@ import { useCallback, useMemo, useState, type KeyboardEvent, type MouseEvent } f
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartTable from '@/components/charts/ChartTable'
 import shades from '@/components/charts/PartShades.module.css'
+import { RecountMarks } from '@/components/charts/Recounted'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChartLegend, Reading, stepKey, useDismiss, type LegendItem, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ColumnItem, ColumnSeries } from '@/lib/instruments/charts-rows'
-import { domainOf, everyNth, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { curveStretches, domainOf, everyNth, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { orderedShades, partShades, splitSpans } from '@/lib/instruments/parts'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -35,9 +36,11 @@ const dayOf = (name: string) => name.split(' to ').at(-1)!
  * One or two parts take the chapter's colour; three or more take the shades of `PartShades`.
  * Parts with an order of their own, such as grades, are `ordered`: one colour, light to strong.
  * The mark of a total is drawn only where the stack's own top does not show it. A period still
- * running, or an estimate, is hollow. Values are written over the columns while each has room
+ * running, or an estimate, is hollow, and the line comes to it dashed, with a ring on it. Values are written over the columns while each has room
  * for its own; past that they wait for hover, tap or the arrow keys. `written="totals"` writes
  * a stack's whole over it.
+ *
+ * A column with `apart` is not of the same thing as those before it: a gap and a dashed line stand between them.
  *
  * With `onSelect` a column is chosen by a press or Enter, for a chart that leads a list; the
  * chosen one is marked. `tone="price"` colours a signed change of price up and down.
@@ -45,7 +48,7 @@ const dayOf = (name: string) => name.split(' to ').at(-1)!
  * Usage: `<Columns ariaLabel="Pace of prices" unit={{ kind: 'percent' }} series={['Yearly pace']} items={items} />`,
  * `<Columns ariaLabel="Demand by buyer" unit={unit} series={buyers} items={quarters} totalLabel="All buyers" history />`
  */
-export default function Columns({ items: all, series, unit, ariaLabel, layout = 'stacked', signed = false, tickLabel, totalLabel, lineLabel, height = '14rem', fills = false, history = false, written = 'fit', domain, itemName = 'Period', reference, tone, eventLabel, shadeFrom, ordered = false, selected, onSelect }: {
+export default function Columns({ items: all, series, unit, ariaLabel, layout = 'stacked', signed = false, tickLabel, totalLabel, lineLabel, height = '14rem', fills = false, history = false, written = 'fit', domain, itemName = 'Period', reference, tone, eventLabel, shadeFrom, ordered = false, named = true, selected, onSelect }: {
   items: readonly ColumnItem[]
   /** Names of the parts, in the order of `values`. */
   series: readonly ColumnSeries[]
@@ -79,6 +82,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   shadeFrom?: number
   /** The parts stand in an order, first the lightest: safest to weakest, youngest to oldest. */
   ordered?: boolean
+  /** Off where a list beside the chart names the parts, in their shades. */
+  named?: boolean
   selected?: string
   onSelect?: (key: string) => void
 }) {
@@ -107,18 +112,18 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   // Over a stack that only rises, its top is the total.
   const totalled = Boolean(totalLabel) && (grouped || stacks.some((stack) => stack.low < 0))
   const write = (value: number) => (signed ? formatSignedInstrumentValue(value, unit) : formatInstrumentValue(value, unit))
-  const titleOf = (item: ColumnItem) => `${item.name ?? item.label}${item.open ? `, ${item.open}` : ''}`
+  const titleOf = (item: ColumnItem) => [item.name ?? item.label, item.open, item.apart].filter(Boolean).join(', ')
   const rowsOf = (item: ColumnItem): (ReadingRow & { value: string })[] => [
     ...item.values.flatMap((value, part) => (value === null && !item.missing ? [] : [{ key: String(part), label: names[part], ...markOf(part), value: value === null ? item.missing! : write(value) }])),
     ...(totalLabel && item.total !== undefined ? [{ key: 'total', label: totalLabel, look: totalled ? 'inkRing' as const : undefined, value: write(item.total) }] : []),
     ...(item.tick === undefined || !tickLabel ? [] : [{ key: 'tick', label: tickLabel, look: 'ink' as const, value: write(item.tick) }]),
-    ...(lineLabel && typeof item.line === 'number' ? [{ key: 'line', label: lineLabel, look: 'ink' as const, value: write(item.line) }] : []),
+    ...(lineLabel && (typeof item.line === 'number' || item.lineMissing) ? [{ key: 'line', label: [lineLabel, item.lineApart].filter(Boolean).join(', '), look: 'ink' as const, value: typeof item.line === 'number' ? write(item.line) : item.lineMissing! }] : []),
     ...(written === 'totals' && series.length > 1 ? [{ key: 'together', label: 'Together', value: write(item.values.reduce<number>((sum, value) => sum + (value ?? 0), 0)) }] : []),
   ]
   const last = all.length - 1
   const spoken = (at: number) => (all[at] ? `${titleOf(all[at])}: ${rowsOf(all[at]).map((row) => `${row.label} ${row.value}`).join(', ')}${all[at].event ? `, ${all[at].event}` : ''}` : '')
   const legend: LegendItem[] = [
-    ...(series.length > 1 || tickLabel || reference ? names.map((label, part) => ({ key: label, label, ...(series.length > 1 || coloured ? markOf(part) : { look: LOOKS[0] }) })) : []),
+    ...(series.length > 1 || tickLabel || lineLabel || reference ? names.map((label, part) => ({ key: label, label, ...(series.length > 1 || coloured ? markOf(part) : { look: LOOKS[0] }) })) : []),
     ...(totalLabel && totalled ? [{ key: 'total', label: totalLabel, look: 'inkRing' as const }] : []),
     ...(tickLabel ? [{ key: 'tick', label: tickLabel, look: 'ink' as const }] : []),
     ...(lineLabel ? [{ key: 'line', label: lineLabel, look: 'ink' as const }] : []),
@@ -127,7 +132,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   ]
   return (
     <div className={styles.root} data-fills={fills ? '' : undefined}>
-      {legend.length ? <div className={styles.keys} data-long={legend.length > 3 ? 'true' : undefined}><ChartLegend label="Columns" items={legend} /></div> : null}
+      {named && legend.length ? <div className={styles.keys} data-long={legend.length > 3 ? 'true' : undefined}><ChartLegend label="Columns" items={legend} /></div> : null}
       <div
         ref={ref}
         className={styles.plot}
@@ -159,18 +164,20 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             const from = history ? Math.max(0, all.length - Math.max(4, Math.floor((width - 4 - right) / (grouped ? 11 * series.length : 11)))) : 0
             const items = all.slice(from)
             // Names of two words take two lines where one line would leave some out.
-            const room = (width - 4 - right) / items.length
+            // One that is not of the same thing as those before it leaves an empty slot.
+            const places = items.map((_, order) => order + items.slice(1, order + 1).filter((item) => item.apart).length), slots = places[places.length - 1] + 1
+            const room = (width - 4 - right) / slots
             const under = items.some((item) => item.under) ? 15 : 0
             const twoLines = items.length <= 8 && items.some((item) => item.label.includes(' ') && item.label.length * 6.6 + 6 > room)
             // Older ones are left out: the plot says what it covers.
             const range = from > 0 ? [items[0], items.at(-1)!].map((item) => dayOf(item.name ?? item.label)).join(' to ') : null
             const box = { left: 4, right: width - right, top: (writes || written === 'each' ? 22 : 8) + head + (range ? 16 : 0), bottom: tall - 24 - under - (twoLines ? 14 : 0) - ((writes || written === 'each') && floor < 0 ? 16 : 0) }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
-            const slot = (box.right - box.left) / items.length
+            const slot = (box.right - box.left) / slots
             const bar = Math.max(0.5, Math.min(grouped ? (written === 'each' ? 56 : 34) * series.length : 56, slot * (grouped && written === 'each' ? 0.8 : items.length > 30 ? 0.76 : 0.6)))
             const labelWide = twoLines ? 0 : Math.max(...items.map((item) => item.label.length)) * 6.6 + (items.length <= 8 ? 6 : 12)
             const labels = everyNth(items.map((item, order) => ({ item, order })), labelWide ? Math.max(2, Math.floor((box.right - box.left) / labelWide)) : items.length)
-            const middle = (order: number) => box.left + slot * (order + 0.5)
+            const middle = (order: number) => box.left + slot * (places[order] + 0.5)
             // A value stands on its own column; a line across the space it needs (its own, or the
             // chart's) lifts it.
             const line = reference ? y(reference.value) : null
@@ -182,10 +189,14 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             }
             const orderAt = (event: MouseEvent<SVGRectElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
-              return from + Math.max(0, Math.min(items.length - 1, Math.floor(((event.clientX - frame.left) / frame.width) * items.length)))
+              const place = Math.floor(((event.clientX - frame.left) / frame.width) * slots)
+              return from + Math.max(0, places.findLastIndex((at) => at <= place))
             }
             const lit = index === null || index < from ? null : index - from
-            const over = items.flatMap((item, order) => (typeof item.line === 'number' ? [{ x: middle(order), y: y(item.line) }] : []))
+            // The line stops at a period without its value, and before one that is not of the same thing.
+            const over = items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line), open: Boolean(item.open), apart: Boolean(item.apart || item.lineApart) } : null))
+            const stretches = curveStretches(over).filter(({ points, across }) => points.length > 1 && !across)
+            const joined = new Set(stretches.flatMap(({ points }) => points.map(({ x }) => x)))
             const each = bar / series.length
             const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
             const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each - 2))
@@ -200,6 +211,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                     </g>
                   ))}
                   {lit === null ? null : <rect x={middle(lit) - slot / 2} y={box.top} width={slot} height={box.bottom - box.top} className={styles.lit} />}
+                  <RecountMarks at={items.flatMap((item, order) => (order > 0 && item.apart ? [middle(order) - slot] : order > 0 && item.lineApart ? [middle(order) - slot / 2] : []))} top={box.top} bottom={box.bottom} />
                   {items.map((item, order) => {
                     const { spans, low, high } = stacks[from + order]
                     return (
@@ -218,7 +230,9 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   })}
                   <line x1={box.left} x2={box.right} y1={y(0)} y2={y(0)} className={styles.zero} />
                   {totalled ? items.map((item, order) => (item.total === undefined ? null : <circle key={item.key} cx={middle(order)} cy={y(item.total)} r={bar > 16 ? 4.5 : 3} className={styles.total} />)) : null}
-                  {over.length > 1 ? <><path d={pathOf(over)} className={styles.halo} /><path d={pathOf(over)} className={styles.over} /></> : null}
+                  {stretches.map(({ points }) => <path key={points[0].x} d={pathOf(points)} className={styles.halo} />)}
+                  {stretches.map(({ points, dashed }) => <path key={points[0].x} d={pathOf(points)} className={styles.over} data-dashed={dashed ? 'true' : undefined} />)}
+                  {over.map((point) => (point && (point.open || !joined.has(point.x)) ? <circle key={point.x} cx={point.x} cy={point.y} r="3" className={styles.alone} data-open={point.open ? 'true' : undefined} /> : null))}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {writes ? items.map((item, order) => (item.values.every((value) => value === null) ? null : <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>)) : null}
                   {writesEach ? items.flatMap((item, order) => item.values.map((value, part) => (value === null ? null : (
@@ -262,7 +276,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
           cells: [
             titleOf(item),
             ...item.values.map((value, part) => (value === null ? <MissingValue key={part} variant="label" reason={item.missing ?? 'Not known'} /> : write(value))),
-            ...([[totalLabel, item.total], [tickLabel, item.tick], [lineLabel, item.line]] as const).flatMap(([label, value]) => (label ? [typeof value === 'number' ? write(value) : ''] : [])),
+            ...([[totalLabel, item.total], [tickLabel, item.tick]] as const).flatMap(([label, value]) => (label ? [typeof value === 'number' ? write(value) : ''] : [])),
+            ...(lineLabel ? [typeof item.line === 'number' ? [write(item.line), item.lineApart].filter(Boolean).join(', ') : item.lineMissing ? <MissingValue key="line" variant="label" reason={item.lineMissing} /> : ''] : []),
             ...(eventLabel ? [item.event ?? ''] : []),
           ],
         }))}

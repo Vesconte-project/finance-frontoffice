@@ -1,0 +1,18 @@
+.link {
+  position: relative;
+  display: inline-block;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* A finger may land anywhere in 44px, and the rows keep their height. */
+.link::after {
+  position: absolute;
+  inset: -0.75rem -0.25rem;
+  content: '';
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

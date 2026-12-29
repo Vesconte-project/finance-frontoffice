@@ -139,7 +139,7 @@ test('annual growth and margin charts use supplied ratios; unavailable companies
   await overflow(page)
 })
 
-test('current multiples display without fabricated history and null latest values suppress older values',async({page},info)=>{
+test('a multiple shows its value of now, or why it has none beside its past chart',async({page},info)=>{
   await page.setViewportSize({width:1440,height:900})
   await page.goto('/stocks/QAS/valuation')
   await expect(page.locator('[data-multiple="pfcf"]')).toContainText('30×')
@@ -152,8 +152,57 @@ test('current multiples display without fabricated history and null latest value
   await overflow(page)
   await capture(page,info,'valuation-mobile')
   await page.goto('/stocks/QAM/valuation')
-  await expect(page.locator('[data-multiple="pfcf"] [data-being-built-badge]')).toBeVisible()
-  await expect(page.locator('[data-multiple="pfcf"]')).not.toContainText('20×')
+  const chapter=page.locator('#multiples')
+  for (const [key,name,reason] of [['pfcf','P/FCF','Our source gives no figure now'],['ps','P/S','No figure from our source for a month']] as const) {
+    const row=page.locator(`[data-multiple="${key}"]`)
+    await expect(row).toContainText('Not available now')
+    await expect(row).toContainText(reason)
+    await expect(row).not.toContainText('×')
+    await row.click()
+    const lead=chapter.locator('[data-summary-unavailable]')
+    await expect(lead).toContainText(`${name} today`)
+    await expect(lead).toContainText(reason)
+    // The past stays. Its last value stands with its own day where nothing covers it, whether it is the lowest or the highest.
+    const chart=chapter.getByRole('figure',{name:/the last known value under it/})
+    const last=chart.getByText(/^\d+(\.\d+)?× · [A-Z][a-z]{2} \d+, \d{4}$/).filter({visible:true}).last()
+    for (const width of [320,390,1440]) {
+      await page.setViewportSize({width,height:900})
+      expect(await last.evaluate(said=>{
+        const own=said.getBoundingClientRect()
+        return [...said.closest('figure')!.querySelectorAll('svg, [data-chart-label]')].filter(part=>part!==said).flatMap(part=>{
+          const {left,right,top,bottom,width}=part.getBoundingClientRect()
+          return width>0&&left<own.right&&own.left<right&&top<own.bottom&&own.top<bottom?[part.textContent||part.tagName]:[]
+        })
+      }),`${name} at ${width}px`).toEqual([])
+      await overflow(page)
+      if (width!==320) await capture(page,info,`valuation-${key}-without-a-value-${width}`)
+    }
+  }
+})
+
+test('a fund that paid nothing in the last year says so, and a figure without a value says why',async({page},info)=>{
+  await page.goto('/stocks/QAFUND/fundamentals')
+  const terms=page.locator('#distributions')
+  await expect(terms.getByText('No dividend in the last year',{exact:true})).toHaveCount(2)
+  await expect(terms).toContainText('Our source gives no figure now')
+  for (const width of [320,390,1440]) {
+    await page.setViewportSize({width,height:900})
+    await overflow(page)
+    if (width!==320) await capture(page,info,`fund-without-dividends-${width}`)
+  }
+})
+
+test('a fund writes each figure by its unit, and no number is cut in two lines',async({page},info)=>{
+  await page.goto('/stocks/QAYIELD/fundamentals')
+  const figures=page.locator('#distributions dl > div')
+  for (const width of [320,390,820,1440]) {
+    await page.setViewportSize({width,height:900})
+    await expect(figures).toHaveText(['Dividend Rate$1.04','Dividend Yield12.00%','Payout Ratio250.00%','Trailing Annual Dividend Rate$1.04'])
+    const lines=await figures.locator('dd').evaluateAll(all=>all.map(one=>{const range=document.createRange();range.selectNodeContents(one);return new Set(Array.from(range.getClientRects(),line=>Math.round(line.top))).size}))
+    expect(lines,`lines of each figure at ${width} px`).toEqual([1,1,1,1])
+    await overflow(page)
+    if (width!==320) await capture(page,info,`fund-with-dividends-${width}`)
+  }
 })
 
 

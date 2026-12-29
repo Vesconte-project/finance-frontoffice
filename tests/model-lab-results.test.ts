@@ -529,12 +529,19 @@ test('the benchmark bar reads stress, then benchmarks.series total_return, then 
 })
 
 test('the fixture bundles satisfy the same check, and the audit sits on one scale per score', async () => {
-  for (const detail of ['v1', 'v2', 'audit', 'no-lag'] as const) {
+  for (const detail of ['v1', 'v2', 'audit', 'no-lag', 'no-series'] as const) {
     const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail })
     const results = await source.getTestResults(resultsId('set-1'))
     const d = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id))
     assert.ok(d.timing && d.timing.inputs?.length, detail)
-    assert.equal(d.rowsByFilter === null, detail === 'v1' || detail === 'no-lag', detail)
+    assert.equal(d.rowsByFilter === null, ['v1', 'no-lag', 'no-series'].includes(detail), detail)
+    if (detail === 'no-series') {
+      // No daily series in the results or in the detail: the totals stand, each absence with its reason.
+      const { netReturn, series, unavailable } = results.variants[0]
+      assert.deepEqual([netReturn !== null, series, d.series, d.dates], [true, null, null, null])
+      assert.deepEqual([unavailable.series, d.unavailable['series.netEquity'], d.unavailable.leakageAudit], Array(3).fill('daily_series_not_exported'))
+      continue
+    }
     if (detail === 'no-lag') {
       // No recorded lag: used and traded stay off the axis, each with its reason.
       const [group] = timingGroups(d.timing!.inputs!)
@@ -709,7 +716,7 @@ test('the prediction block is read as served, with its reasons under prediction.
   assert.equal(d.prediction?.importanceRanges?.[0].feature, 'vol_20d')
   assert.equal(d.prediction?.reliability?.bins[1].meanPredicted, null)
   assert.equal(d.unavailable['prediction.importanceSign'], 'importance_unsigned')
-  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
+  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'predictions_busy', 'bundle_read_deadline', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
     assert.notEqual(reasonText(reason), 'No reason given.', reason)
   // An older backend has no field at all; a v1 bundle has no folds or weights, each with its reason.
   const older = (await detailWith(undefined, {})) as Record<string, unknown>
@@ -722,6 +729,9 @@ test('the prediction block is read as served, with its reasons under prediction.
   assert.equal(reasonText('labels_not_matured'), 'No prediction has a label yet.')
   assert.equal(reasonWord('labels_not_matured'), 'Not calculated')
   assert.equal(reasonText('probabilities_not_reported'), 'The model gave no probabilities.')
+  // Too many runs read at once: it did not load now, and the page says to open it again.
+  assert.equal(reasonWord('predictions_busy'), 'Not loaded')
+  assert.equal(reasonText('predictions_busy'), 'Other runs are being read right now. Open this page again in a minute.')
 })
 
 test('rows without a probability and rows without a label yet are read and named apart (ENG-664)', async () => {
@@ -754,7 +764,7 @@ test('the sessions no fold scores before the run ends are counted on the same li
   assert.equal(d.unscoredTail?.withoutPredictionReason, 'test_window_past_run_end')
   // The data ends at the run's end, not at the last scored session.
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label · 3 without a prediction', why: 'Data ends Jan 12, 2026 · next test window runs past it' })
-  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out sealed after Jan 12, 2026 · next test window runs past it' })
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out kept apart after Jan 12, 2026 · next test window runs past it' })
   // Only the fold gap: the line is still drawn, from the run's end.
   assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), { value: '3 without a prediction', why: 'Run ends Jan 12, 2026 · next test window runs past it' })
   // The line names no noun, so one session reads the same way.
@@ -789,7 +799,7 @@ test('the last sessions without a return or a label are read and said in a few w
   assert.equal(d.unscoredTail?.sessionsWithoutReturn, 2)
   assert.equal(d.unscoredTail?.lastSession, '2026-01-07')
   assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label', why: 'Data ends Jan 7, 2026' })
-  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out sealed after Jan 7, 2026' })
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out kept apart after Jan 7, 2026' })
   assert.deepEqual(unscoredTailLine((await read({ ...tail, sessions_without_return: 0, last_booked_session: '2026-01-07' })).unscoredTail)?.value, '1 without a label')
   // Nothing is said when no session is left out, when the block is unavailable, or on an older backend.
   assert.equal(unscoredTailLine((await read({ ...tail, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), null)
@@ -1180,7 +1190,7 @@ test('every reason slice 4 serves, or keeps on the durable row, has words', () =
   const served = ['not_exported', 'not_built', 'not_recorded', 'durable_result_not_recorded', 'internal_plan_required', 'not_reported', 'entities_not_recorded', 'no_observations', 'results_expired', 'detail_part_unreadable', 'bundle_unavailable', 'bundle_unreadable', 'bundle_read_deadline', 'bundle_not_published', 'engine_default_not_recorded']
   const durable = ['no_model_trained', 'no_model_audit', 'no_positions_simulated', 'distinct_dates_not_exported']
   for (const reason of [...served, ...durable]) assert.notEqual(reasonText(reason), 'No reason given.', reason)
-  assert.equal(reasonWord('no_positions_simulated'), 'Not calculated')
+  assert.equal(reasonWord('no_positions_simulated'), 'No positions')
   assert.equal(reasonText('no_model_trained'), 'No model was trained in this run.')
 })
 
@@ -1535,7 +1545,7 @@ test('timing v2 in words on the Checks page: the bar, the unit, each instant and
     ['Published', null, 'Time not known', false],
     ['Available', null, 'Date only', false],
     // A clock time beside a date-only source is a convention (backend `resolution` "day").
-    ['Decided', 'Overnight · 00:00 America/New_York', 'Date only', true],
+    ['Decided', 'Overnight · 00:00, New York time', 'Date only', true],
     ['Traded', 'At the open', 'Date only', false],
   ])
   assert.equal(timingClocks(parseDetail(detailPayload({ timing: TIMING })).timing!), null)
@@ -1775,6 +1785,16 @@ test('the set grid and setting dots place each served variant, and a failed one 
   assert.deepEqual(grid.cells.map((row) => row.map((c) => c.variant?.id ?? (c.failed ? 'failed' : 'none'))), [['v001', 'v002'], ['v003', 'failed']])
   const dots = pointsBySetting(r)
   assert.deepEqual(dots[0].values.map((x) => [x.label, x.points]), [['Logistic regression', [4.6, -1.2]], ['Gradient boosting', [8.1]]])
+})
+
+test('compared learning windows and test lengths say their calendar days and about how long that is (ENG-1522)', () => {
+  const dims = [
+    { id: 'train', label: 'Learning window', values: [252, 504], labels: ['252 days', '504 days'] },
+    { id: 'horizon', label: 'Over how long', values: [60, 90], labels: ['60 days', '90 days'] },
+  ]
+  const r = parse(payload({ dimensions: dims, variants: [variant({ id: 'v001', values: { train: 252, horizon: 60 } }), variant({ id: 'v002', values: { train: 504, horizon: 90 } })] }))
+  assert.deepEqual(r.dimensions.map((d) => d.labels), [['252 calendar days, about 8 months', '504 calendar days, about 17 months'], ['60 days', '90 days']])
+  assert.deepEqual(r.dimensions.map((d) => d.values), [[252, 504], [60, 90]])
 })
 
 test('the run rail reads points ahead from the run index (BE-38), never from per-run reads', () => {

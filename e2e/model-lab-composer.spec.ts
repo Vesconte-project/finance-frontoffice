@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { openReviewFolds } from './setup/review-folds'
 import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/source'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The thesis composer as a stepper (FO-3): the thesis sentence on top, a rail of seven
@@ -11,6 +13,7 @@ import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/sour
 
 async function open(page: Page, step?: string) {
   await page.goto(step ? `/lab/new?step=${step}` : '/lab/new')
+  await streamed(page)
   await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
 }
 
@@ -758,8 +761,23 @@ test('a price that fails is an inline error with a retry, and Run stays off', as
   await expect(summary(page).getByRole('heading', { name: 'The price didn’t load' })).toBeVisible({ timeout: 30_000 })
 })
 
+test('a draft refused for its own values says which, and its button leads to them, never to a second try', async ({ page }) => {
+  await preview(page, 'composer=quote-refused')
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await page.getByRole('button', { name: '10 trading days' }).click()
+  await page.getByLabel('Compare several values').check()
+  await page.getByRole('button', { name: '5 trading days', exact: true }).click()
+  await expect(summary(page).getByRole('heading', { name: 'Too many variants' })).toBeVisible({ timeout: 30_000 })
+  await expect(summary(page).getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
+  await summary(page).getByRole('button', { name: 'Change values' }).click()
+  await expect(page.locator('button[data-param-compared]')).toBeFocused()
+})
+
 for (const [state, title, action] of [
-  ['refuse-quota', 'Run allowance used up', 'See plans'],
+  ['refuse-quota', 'Not enough allowance left', 'See plans'],
+  ['refuse-storage', 'Not enough free storage', 'Open your runs'],
   ['refuse-forbidden', 'Your account can’t start this run', 'Open your plan'],
   ['refuse-unavailable', 'The run couldn’t start', 'Try again'],
 ] as const) {
@@ -925,7 +943,7 @@ test('ENG-890 U3: Beats by at least is the served margin in its slot, only when 
   await rail(page).getByRole('button', { name: /Job/ }).click()
   await page.getByRole('list', { name: 'Jobs' }).locator('[data-job="rise"]').click()
   await rail(page).getByRole('button', { name: /Target/ }).click()
-  await expect(page.locator('[data-benchmark-role="judges"]')).toBeVisible()
+  await expect(page.locator('[data-official-comparison]')).toBeVisible()
   await expect(page.locator('[data-param="margin"]')).toHaveCount(0)
   await expect(page.locator('[data-board-element="composer-target.beats-by"]')).toHaveCount(0)
 })
@@ -988,9 +1006,14 @@ test('ENG-890: the benchmark block follows the served benchmark_role', async ({ 
     await rail(page).getByRole('button', { name: /Job/ }).click()
     await page.getByRole('list', { name: 'Jobs' }).locator(`[data-job="${job}"]`).click()
     await rail(page).getByRole('button', { name: /Target/ }).click()
+    // One closed line that names what will be sent (ENG-1724); the list opens from it.
+    const line = page.locator('[data-official-comparison]')
+    await expect(line).toContainText('Official comparison: SPY')
+    await expect(line).toContainText('You can look at others when the test is done, free.')
     const block = page.locator(`[data-benchmark-role="${role}"]`)
-    await expect(block).toContainText('Compared with')
-    await expect(block).toContainText('For the report. A hit stays the same.')
+    await expect(block).toHaveCount(0)
+    await line.getByRole('button', { name: 'Change the official comparison' }).press('Enter')
+    await expect(block).toContainText('The checks use this one.')
     await expect(block.locator('[data-option="cash"]')).toContainText('Nothing')
     await expect(page.locator('[data-benchmark-role="defines_target"]')).toHaveCount(0)
   }
@@ -1042,7 +1065,7 @@ test('Rules keep the rules on confidence and the Positions group open, in the bo
   const short = direction.locator('[data-option="long_short"]')
   await expect(short).toBeDisabled()
   await expect(short).toContainText('Not yet')
-  await expect(short).toContainText('The research worker does not run this setting yet.')
+  await expect(short).toContainText('Long and short is built, but not open yet.')
   await expect(step.locator('[data-every-setting] [data-param="direction"], [data-every-setting] [data-param="portfolio"], [data-every-setting] [data-param="topn"]')).toHaveCount(0)
   await expect(positions.getByRole('radiogroup', { name: 'Position size' }).getByRole('radio', { name: 'Same each time' })).toBeChecked()
   // A number drawn as a box takes a typed value.
@@ -1206,15 +1229,93 @@ test('Test again: a run whose settings list was not read sends its own settings 
   await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeEnabled()
 })
 
-test('Test again: a run the platform will not repeat (409) says so, with the way back', async ({ page }) => {
+for (const name of ['Test again', 'Edit thesis']) {
+  test(`${name} on the thesis page prices the run's own settings, not the defaults`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await preview(page, 'role=investor')
+    // The newest run of this thesis compared three models, three confidences and three horizons.
+    const id = await againId(page)
+    const served = await servedDraft('role=investor', id)
+    expect((served.values as Record<string, unknown[]>).conf).toEqual([50, 55, 60])
+    const bodies = quoteBodies(page)
+    await page.getByRole('link', { name, exact: true }).first().click()
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+    await expect(page.locator('[data-composer-defaults]')).toHaveCount(0)
+    await priced(page)
+    expect(bodies.length).toBeGreaterThan(0)
+    for (const body of bodies) expect({ ...body, rigor: served.rigor }).toEqual(served)
+  })
+}
+
+test('Change run on a failed run opens the composer on what that run asked for', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await preview(page, 'role=investor;run=fail')
+  const id = await againId(page)
+  await page.goto(`/lab/new?again=${id}&step=review`)
+  await priced(page)
+  // One setting changed before the run: only the failed run has it.
+  await page.locator('[data-composer-step="review"]').getByRole('radio', { name: /Quick/ }).first().click()
+  await priced(page)
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/model-lab/runs'))
+  await page.getByRole('button', { name: 'Run test', exact: true }).click()
+  const failed = (await sent).postDataJSON() as Record<string, unknown>
+  expect(failed.rigor).toBe('quick')
+  await expect(page.getByRole('link', { name: 'Change run' })).toBeVisible({ timeout: 60_000 })
+  const bodies = quoteBodies(page)
+  await page.getByRole('link', { name: 'Change run' }).click()
+  await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
+  await priced(page)
+  expect(bodies.some((body) => JSON.stringify(body) === JSON.stringify(failed))).toBe(true)
+})
+
+test('Test again: a run the platform will not repeat (409) opens on the default settings and says so', async ({ page }) => {
   await preview(page, 'role=investor')
   const id = await againId(page)
   await preview(page, 'role=investor;composer=again-refused')
-  await page.goto(`/lab/new?again=${id}`)
-  await expect(page.getByText('This run can’t be repeated')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open the thesis' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toBeVisible()
-  await expect(page.locator('[data-composer-step]')).toHaveCount(0)
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/lab/new?again=${id}`)
+    const notice = page.locator('[data-composer-defaults="unread"]')
+    await expect(notice).toContainText('These are the default settings')
+    await expect(notice.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', `/lab/runs/${id}`)
+    await expect(page.locator('[data-composer-step]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0)
+  }
+})
+
+/** A signal test and the thesis it started have no strategy: every way in says so, and no strategy form opens in its place. */
+test('a signal test and its thesis open no strategy form, and say why', async ({ page }) => {
+  await preview(page, 'role=investor')
+  const [run, thesis] = [fixtureId('test:signal-1'), fixtureId('thesis:signal')]
+  await page.goto(`/lab/theses/${thesis}`)
+  const again = await page.getByRole('link', { name: 'Test again', exact: true }).first().getAttribute('href')
+  const edit = await page.getByRole('link', { name: 'Edit thesis', exact: true }).first().getAttribute('href')
+  for (const [href, title] of [[again!, 'Test again'], [edit!, 'Edit thesis'], [`/lab/new?again=${run}`, 'Test again']]) {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(href)
+      const where = `${href} at ${width}px`
+      await expect(page.getByRole('heading', { name: title, level: 1 }), where).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Signal tests can’t open here' }), where).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Open the thesis' }), where).toHaveAttribute('href', `/lab/theses/${thesis}`)
+      await expect(page.locator('[data-composer-step], [data-composer-defaults]'), where).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), where).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+test('a thesis with no run opens on the default settings and says so; a new thesis says nothing', async ({ page }) => {
+  await preview(page, 'role=investor')
+  const id = await thesisId(page)
+  await preview(page, 'role=investor;thesis=new')
+  await page.goto(`/lab/theses/${id}`)
+  await page.getByRole('link', { name: 'Test thesis' }).first().click()
+  const notice = page.locator('[data-composer-defaults="no-run"]')
+  await expect(notice).toContainText('These are the default settings')
+  await expect(notice.getByRole('link', { name: 'Open the thesis' })).toHaveAttribute('href', `/lab/theses/${id}`)
+  await open(page, 'stocks')
+  await expect(page.locator('[data-composer-defaults]')).toHaveCount(0)
 })
 
 for (const plan of ['pro', 'free'] as const) {

@@ -2,11 +2,11 @@
  * Every date the site shows, in one format (founder decision FV-20, 2026-12-01):
  * month first, English month names, always in UTC.
  *
- * - `formatFullDay`  `Nov 28, 2026`
+ * - `formatFullDay`  `Nov 28, 2026`; `formatFullDayPt` `28 de novembro de 2026`, for the Portuguese legal documents only
  * - `formatDay`      `Nov 28` in the current year, `Nov 28, 2025` outside it
  * - `formatDayMonth` `Nov 28`, for a surface that already omits the year (inside a dated group)
  * - `formatMoment`   `Nov 28, 14:12 UTC` (24-hour clock, zone named)
- * - `formatMonth`    `Nov 2026`
+ * - `formatMonth`    `Nov 2026`; `formatQuarter` `Q2 2026`
  * - `formatTime`     `14:12 UTC`; `formatClock` `14:12` where the surface names the zone once
  * - compact chart ticks: `formatMonthTick` (`Nov`), `formatMonthYearTick` (`Nov '26`), `formatYearTick` (`2026`)
  *
@@ -26,14 +26,17 @@ const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const MONTH = /^\d{4}-\d{2}$/
+const QUARTER = /^(\d{4})-Q([1-4])$/
 
-/** The instant a value names, or null. A calendar day or month is its UTC midnight. */
+/** The instant a value names, or null. A calendar day, month, quarter (`2026-Q2`) or year is the UTC midnight it starts at. */
 export function parseDate(value: DateInput | null | undefined): Date | null {
   if (value === null || value === undefined) return null
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null
   if (typeof value === 'number') return Number.isFinite(value) ? new Date(value) : null
   const text = value.trim()
   if (!text) return null
+  const quarter = QUARTER.exec(text)
+  if (quarter) return new Date(Date.UTC(Number(quarter[1]), Number(quarter[2]) * 3 - 3, 1))
   const iso = DAY.test(text) ? `${text}T00:00:00Z` : MONTH.test(text) ? `${text}-01T00:00:00Z` : text
   const time = Date.parse(iso)
   return Number.isFinite(time) ? new Date(time) : null
@@ -46,6 +49,14 @@ const monthDay = (date: Date) => `${MONTHS[date.getUTCMonth()]} ${date.getUTCDat
 export function formatFullDay(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)
   return date ? `${monthDay(date)}, ${date.getUTCFullYear()}` : null
+}
+
+const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'] as const
+
+/** `28 de novembro de 2026`. Only for a text written in Portuguese: the legal documents. */
+export function formatFullDayPt(value: DateInput | null | undefined): string | null {
+  const date = parseDate(value)
+  return date ? `${date.getUTCDate()} de ${MONTHS_PT[date.getUTCMonth()]} de ${date.getUTCFullYear()}` : null
 }
 
 /** `Nov 28` in the current UTC year, `Nov 28, 2025` outside it. */
@@ -91,6 +102,12 @@ export function formatFullMoment(value: DateInput | null | undefined): string | 
 export function formatMonth(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)
   return date ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}` : null
+}
+
+/** `Q2 2026`. */
+export function formatQuarter(value: DateInput | null | undefined): string | null {
+  const date = parseDate(value)
+  return date ? `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}` : null
 }
 
 /** `Mon`, or `Monday` with `long`. */
@@ -145,21 +162,21 @@ export function formatYearTick(value: DateInput | null | undefined): string | nu
   return date ? String(date.getUTCFullYear()) : null
 }
 
-/** The instant of a clock time on a day in a named zone (`2027-01-06`, `11:00`, `Europe/Luxembourg`), as ISO in UTC. Null for a zone nobody knows. */
-export function instantIn(day: string, clock: string, zone: string): string | null {
-  const wanted = Date.parse(`${day}T${clock}:00Z`)
-  if (!Number.isFinite(wanted)) return null
+/** The day that a calendar in a zone shows at an instant. Null for a zone that does not exist. */
+export function dayIn(instant: Date, zone: string): string | null {
   try {
-    const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
-    /** What a clock in the zone shows at an instant, read as if it were UTC. */
-    const shown = (time: number) => {
-      const part = Object.fromEntries(format.formatToParts(time).map(({ type, value }) => [type, Number(value)]))
-      return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute)
-    }
-    // Asked twice: the first guess can fall on the other side of a change of the clocks.
-    const guess = wanted - (shown(wanted) - wanted)
-    return new Date(guess - (shown(guess) - wanted)).toISOString()
+    const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant).map(({ type, value }) => [type, value]))
+    return `${part.year}-${part.month}-${part.day}`
   } catch { return null }
+}
+
+const zoneClocks = new Map<string, Intl.DateTimeFormat>()
+
+/** `14:12` on the clocks of a named zone: beside the name of its place. */
+export function formatClockIn(value: number, zone: string): string {
+  let clock = zoneClocks.get(zone)
+  if (!clock) zoneClocks.set(zone, clock = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
+  return clock.format(value)
 }
 
 /** The place a zone is named after: `New York`. */

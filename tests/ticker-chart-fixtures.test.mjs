@@ -19,11 +19,11 @@ for (const resource of ['history', 'ohlc']) {
     assert.equal(rows.length, Math.ceil(daily.length / 5))
     assert.equal(rows[0].date.slice(0, 4), '1991')
     assert.equal(rows[0].date, pages.at(-1).rows[0].date)
-    assert.equal(rows.at(-1).date, tickerHistoryFixture('QA30', 0).at(-1).date)
-    for (let i = 1; i < rows.length; i++) {
-      const days = (Date.parse(rows[i].date) - Date.parse(rows[i - 1].date)) / 86400000
-      assert.equal(days, 7, 'weekly boundaries have no gap or overlap')
-    }
+    // A bar has the day of its first session, and says the last one: the newest is the latest quoted.
+    assert.ok(rows.every(({ date, firstDay, lastDay }) => date === firstDay && firstDay <= lastDay))
+    assert.equal(rows.at(-1).lastDay, daily.at(-1).date)
+    const sessions = daily.map(({ date }) => date)
+    for (let i = 1; i < rows.length; i++) assert.equal(sessions.indexOf(rows[i].firstDay), sessions.indexOf(rows[i - 1].lastDay) + 1, 'no session is left out or in two weeks')
   })
 }
 

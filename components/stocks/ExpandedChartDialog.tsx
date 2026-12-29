@@ -13,8 +13,8 @@ import { rangesForHistory } from '@/lib/listing-lifecycle'
 import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
-import { formatMoney, formatSignedMoney } from '@/lib/currency'
-import { EVENT_CATEGORY_LABEL, markerBarIndex, nextSessionChange, type EventMarker } from '@/lib/event-markers'
+import { currencyUnit, formatMoney, formatSignedMoney } from '@/lib/currency'
+import { markerBarIndex, type EventMarker } from '@/lib/event-markers'
 import { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import {
   INTRADAY_RANGES,
@@ -89,15 +89,15 @@ export type ExpandedChartDialogProps = {
   open: boolean
   onClose: () => void
   ticker: string
-  /** The currency `bars` are in: the display currency when they were converted. */
-  currency: string
+  /** The label of `bars`: the display currency when they were converted. */
+  currency: string | null
   bars: readonly OhlcPoint[]
   dailyBars?: readonly OhlcPoint[]
   dailyListingBars?: readonly OhlcPoint[]
   dailyResolution?: MarketResolution
   fullResolution?: MarketResolution
-  /** The listing's currency and its reported bars, for comparing currencies. */
-  listingCurrency?: string
+  /** The name of the listing's currency and its reported bars, for comparing currencies. */
+  listingCurrency: string
   listingBars?: readonly OhlcPoint[]
   /** Set when `bars` are in a display currency: the indicators are asked in it too. */
   displayCurrency?: string | null
@@ -181,31 +181,26 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   const [showEvents, setShowEvents] = useState(false)
   // Comparing the price in several currencies replaces the price chart while on.
   const [comparing, setComparing] = useState(false)
-  const compareListing = listingCurrency ?? currency
   const compareBars = barsForRange(range, listingBars ?? fullBars, dailyListingBars ?? [], dailyResolution, wholeDaily)
   const compareCloses = useMemo(() => compareBars.map((item) => ({ date: item.date, value: item.close })), [compareBars])
   const compareStart = compareBars[rangeStartIndex(compareBars, range)]?.date ?? compareBars[0]?.date ?? ''
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null)
   const currentViewRef = useRef<ChartView>(viewRequest.view)
-  // Each event on its trading day; events outside the loaded prices are left out.
-  const placedEvents = useMemo(() => {
-    const dates = bars.map((item) => item.date)
-    return (events ?? []).flatMap((event) => {
-      const index = markerBarIndex(dates, event.date)
-      return index === null ? [] : [{ ...event, index }]
-    })
-  }, [bars, events])
+  // Each event on the bar that holds its day; events outside the loaded prices are left out.
+  const placedEvents = useMemo(() => (events ?? []).flatMap((event) => {
+    const index = markerBarIndex(bars, event.date)
+    return index === null ? [] : [{ ...event, index }]
+  }), [bars, events])
   const chartEvents = useMemo<ChartEvent[]>(
     () => placedEvents.map(({ id, index, category }) => ({ id, index, category })),
     [placedEvents],
   )
   const selectedPosition = placedEvents.findIndex((event) => event.id === selectedEvent)
   const selected = selectedPosition >= 0 ? placedEvents[selectedPosition] : null
-  // The close-to-close change on the session after the event's day (Spec: "efeito no dia seguinte").
-  const selectedNextDay = selected ? nextSessionChange(bars.map((item) => item.close), selected.index) : null
   const closes = useMemo(() => bars.map((bar) => ({ date: bar.date, value: bar.close })), [bars])
   const measurement = measure ? measureBetween(closes, measure.first, measure.second) : null
   const formatChange = (value: number) => formatSignedMoney(value, currency)
+  const currencyCode = currencyUnit(currency)?.currency ?? currency
 
   const onMeasure = useCallback((next: ChartMeasure | null, done: boolean) => {
     setMeasuring(!done && next !== null)
@@ -353,11 +348,11 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
         <header className={styles.header}>
           <h2 id="expanded-chart-title" className={styles.title}>{ticker}</h2>
           <p className={styles.subtitle}>
-            {comparing ? 'Compared across currencies · change since the start of the range' : `Price chart${resolution ? ` · ${resolution}` : ''} · ${currency} · ${ADJUSTED_PRICE_LABEL}`}
+            {comparing ? 'Compared across currencies · change since the start of the range' : `Price chart${resolution ? ` · ${resolution}` : ''}${currencyCode ? ` · ${currencyCode}` : ''} · ${ADJUSTED_PRICE_LABEL}`}
           </p>
           {missingConversions.length > 0 ? (
             <p className={styles.subtitle} role="status" data-conversion-coverage="">
-              Full history is incomplete in {currency}: {missingConversions.length} sessions have no currency conversion.
+              Full history is incomplete in {currencyCode}: {missingConversions.length} sessions have no currency conversion.
               {' '}The chart shows only converted sessions. Reported history in {listingCurrency} starts {formatDate(listingBars![0].date)}.
             </p>
           ) : null}
@@ -385,10 +380,10 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
           {comparing ? (
             <CurrencyCompare
               ticker={ticker}
-              listing={compareListing}
+              listing={listingCurrency}
               listingCloses={compareCloses}
               start={compareStart}
-              initial={[compareListing, displayCurrency ?? (compareListing === 'USD' ? 'EUR' : 'USD')]}
+              initial={[listingCurrency, displayCurrency ?? (listingCurrency === 'USD' ? 'EUR' : 'USD')]}
             />
           ) : (
           <ExpandedPriceCanvas
@@ -433,15 +428,11 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
               <>
                 <div className={styles.eventText}>
                   <p className={styles.eventMeta}>
-                    <span className={styles.eventCategory} data-category={selected.category}>{EVENT_CATEGORY_LABEL[selected.category]}</span>
-                    <time dateTime={selected.date}>{formatDate(selected.date)}</time>
-                    <span data-event-next-day="" data-tone={selectedNextDay === null || selectedNextDay === 0 ? undefined : selectedNextDay > 0 ? 'up' : 'down'}>
-                      {selectedNextDay === null
-                        ? 'Next day: not traded yet'
-                        : `Next day ${selectedNextDay > 0 ? '+' : selectedNextDay < 0 ? '−' : ''}${Math.abs(selectedNextDay).toFixed(1)}%`}
-                    </span>
+                    <span className={styles.eventCategory} data-category={selected.category}>{selected.what}</span>
+                    <time dateTime={selected.words.stamp}>{selected.words.line}</time>
                   </p>
                   <p className={styles.eventTitle}>{selected.title}</p>
+                  {selected.words.technical ? <p className={styles.eventPending}>{selected.words.technical}</p> : null}
                   <p className={styles.eventPending} data-event-sentence=""><BeingBuiltBadge /> A sentence on what each event said is being added.</p>
                 </div>
                 <div className={styles.eventNav}>

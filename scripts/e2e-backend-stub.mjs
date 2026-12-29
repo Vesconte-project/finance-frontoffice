@@ -24,6 +24,25 @@ import {
   instrumentIndexFixture,
 } from '../e2e/fixtures/market-atlas.mjs'
 import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixtures/instrument-indicators.mjs'
+import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
+import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
+import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
+import { AUCTION_STATES, setAuctions } from '../e2e/fixtures/instrument-auctions.mjs'
+import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
+import { instrumentForecastsFixture } from '../e2e/fixtures/instrument-forecasts.mjs'
+import { instrumentRatesFixture, instrumentRatesRows } from '../e2e/fixtures/instrument-rates.mjs'
+import { instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
+import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-funds.mjs'
+import { instrumentCurrenciesFixture, instrumentCurrenciesRows } from '../e2e/fixtures/instrument-currencies.mjs'
+import { instrumentMarketsFixture, instrumentMarketsRows } from '../e2e/fixtures/instrument-markets.mjs'
+import { instrumentCommodityCompaniesFixture } from '../e2e/fixtures/instrument-commodity-companies.mjs'
+import { instrumentCommoditiesFixture, instrumentCommoditiesRows } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentLendingFixture, instrumentLendingRows } from '../e2e/fixtures/instrument-lending.mjs'
+import { instrumentProbabilitiesFixture, instrumentProbabilitiesRows } from '../e2e/fixtures/instrument-probabilities.mjs'
+import { instrumentCommoditySupplyFixture, instrumentCommoditySupplyRows } from '../e2e/fixtures/instrument-commodity-supply.mjs'
+import { instrumentBreaksFixture, instrumentBreaksRows } from '../e2e/fixtures/instrument-breaks.mjs'
+import { instrumentStudyLinesFixture, instrumentStudyLinesRows } from '../e2e/fixtures/instrument-study-lines.mjs'
+import { instrumentListedRows } from '../e2e/fixtures/instrument-listed.mjs'
 import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
   compareFixture,
@@ -74,6 +93,8 @@ import { createRemovals, organizationOf, REMOVAL_STATES, THINGS } from '../e2e/f
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
+/** Answers that wait for a test to let them go (`held` of a fixture). */
+const held = new Set()
 
 function send(response, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
@@ -316,11 +337,12 @@ function handlePersonal(request, response, url, path) {
 }
 
 // The AI tools and connections (e2e/fixtures/ai-access.mjs), for a request with a session.
-// `POST /__qa/ai?scenario=` picks `on` (tools answer, one connection in each state), `off`
+// `POST /__qa/ai?scenario=` picks `on` (tools answer, one connection in each state), `all`
+// (as `on`, with the tools that stay off until someone turns them on), `off`
 // (tools stopped, connections still served), `closed`
 // (closed to the account, blocking apart), `empty` (no connection), `stuck` (block and allow
 // fail) or `down` (every read fails); choosing one also puts the connections back.
-const AI_SCENARIOS = ['on', 'off', 'closed', 'empty', 'stuck', 'down']
+const AI_SCENARIOS = ['on', 'all', 'off', 'closed', 'empty', 'stuck', 'down']
 let aiScenario = 'on'
 let aiConnections = aiConnectionsFixture()
 
@@ -341,7 +363,7 @@ async function handleAi(request, response, url, path) {
   if (aiScenario === 'closed' && !path.endsWith('/block')) return send(response, 404, { detail: 'Not Found' })
   if (aiScenario === 'off' && path.startsWith('/v1/ai/tools')) return answer(aiRefusal('ai_access_unavailable', 300))
   if (aiScenario === 'down') return answer(aiRefusal('ai_access_unavailable'))
-  if (path === '/v1/ai/tools' && request.method === 'GET') return send(response, 200, aiToolsFixture())
+  if (path === '/v1/ai/tools' && request.method === 'GET') return send(response, 200, aiToolsFixture(aiScenario === 'all'))
   if (path === '/v1/ai/connections' && request.method === 'GET') return send(response, 200, { connections: aiConnections })
   const change = path.match(/^\/v1\/ai\/connections\/([^/]+)\/(block|allow)$/)
   if (change && request.method === 'POST') {
@@ -358,7 +380,7 @@ async function handleAi(request, response, url, path) {
     for await (const chunk of request) raw += chunk
     let input = null
     try { input = JSON.parse(raw) } catch { /* refused as invalid arguments */ }
-    return answer(aiToolAnswer(decodeURIComponent(tool[1]), input, searchRows()))
+    return answer(aiToolAnswer(decodeURIComponent(tool[1]), input, searchRows(), aiScenario === 'all'))
   }
   send(response, 405, { detail: 'method_not_allowed' })
 }
@@ -369,6 +391,17 @@ const searchRows = () => [
   ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })),
   ...instrumentFundRows(),
   ...instrumentIndicatorRows(),
+  ...instrumentRatesRows(),
+  ...instrumentCountriesRows(),
+  ...instrumentCurrenciesRows(),
+  ...instrumentMarketsRows(),
+  ...instrumentCommoditiesRows(),
+  ...instrumentCommoditySupplyRows(),
+  ...instrumentStudyLinesRows(),
+  ...instrumentBreaksRows(),
+  ...instrumentLendingRows(),
+  ...instrumentProbabilitiesRows(),
+  ...instrumentListedRows(),
 ]
 
 // Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
@@ -379,6 +412,20 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
 
+  // How the auctions of a government's bonds are answered from now on (e2e/fixtures/instrument-auctions.mjs).
+  if (path === '/__qa/auctions' && request.method === 'POST') {
+    const state = url.searchParams.get('state')
+    if (!AUCTION_STATES.includes(state)) return send(response, 422, { detail: 'unknown state' })
+    setAuctions(state)
+    return send(response, 200, { state })
+  }
+
+  // A test that has seen the place of an answer lets it go.
+  if (path === '/__qa/held' && request.method === 'POST') {
+    const going = [...held].filter((one) => one.path.startsWith(`/v1/instruments/${url.searchParams.get('instrument')}/`))
+    for (const one of going) one.go()
+    return send(response, 200, { released: going.length })
+  }
   if (path === '/__qa/calls') {
     const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
     const calls = tickerCalls.get(ticker) ?? []
@@ -437,11 +484,14 @@ const server = createServer((request, response) => {
     return
   }
 
-  // Invented funds and indicators, whole (e2e/fixtures/instrument-funds.mjs, instrument-indicators.mjs).
-  const invented = instrumentIndicatorFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
+  // Invented events, forecasts, what companies depend on, funds, indicators, rates, countries, currencies, markets and commodities, whole (e2e/fixtures/instrument-*.mjs).
+  const invented = instrumentBreaksFixture(path, url.searchParams) ?? instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
   if (invented) {
     for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
-    setTimeout(() => send(response, invented.status, invented.body), invented.delayMs ?? 0)
+    const answer = () => send(response, invented.status, invented.body)
+    if (!invented.held) return void setTimeout(answer, invented.delayMs ?? 0)
+    const { ms, then } = invented.held, one = { path: decodeURIComponent(path), go: () => { if (held.delete(one)) { clearTimeout(last); setTimeout(answer, then) } } }, last = setTimeout(() => one.go(), ms)
+    held.add(one)
     return
   }
 

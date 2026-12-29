@@ -345,6 +345,14 @@ test('the last run of a set reads its served reason; an older backend without nu
   assert.deepEqual(runContextView(bare).lastResult, { kind: 'being-built' })
 })
 
+test('a failed last run says why it failed, from the code its test carries', () => {
+  const none = { return_after_costs: null, benchmark_return: null, worst_fall: null, unavailable: { return_after_costs: 'not_completed', benchmark_return: 'not_completed', worst_fall: 'not_completed' } }
+  const last = (failure_code: unknown) => runContextView(parseThesisContext(PRO_CONTEXT, [{ ...testRow(TEST, '2026-12-04T10:00:00+00:00', none), status: 'failed', failure_code }])).lastResult
+  assert.deepEqual(last('timeout'), { kind: 'missing', word: 'Failed', detail: 'The time limit was reached before the work was done.' })
+  for (const unnamed of [null, 'a_new_code']) assert.deepEqual(last(unnamed), { kind: 'missing', word: 'Failed', detail: 'The reason was not recorded.' })
+  assert.deepEqual(last(undefined), { kind: 'missing', word: 'Not finished', detail: 'This run has no complete result.' })
+})
+
 test('a part that breaks the contract is unreadable alone; the other parts and the thesis stay', async () => {
   const UNREADABLE = 'detail_part_unreadable'
   // [the served context, its `tests[]`, the parts that cannot be read]

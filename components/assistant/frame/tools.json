@@ -146,6 +146,60 @@
     }
   },
   {
+    "name": "company_prices",
+    "description": "Closing prices of one company from a data provider: the last close, the change over the window (a fraction, 0.05 is 5%), the highest and the lowest close, and a line of closes, oldest first: each day for 1m and 3m, the last day of each week for 1y, of each month for 5y. Not live: the last close has its day. Adjusted for splits and dividends, so an older close is not what was paid that day. GBp is pence. Empty lists mean Vesconte holds no price in the window.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        },
+        "window": {
+          "default": "1y",
+          "description": "How far back from today.",
+          "enum": [
+            "1m",
+            "3m",
+            "1y",
+            "5y"
+          ],
+          "title": "Window",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticker"
+      ],
+      "title": "PricesInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "company_estimates",
+    "description": "What analysts expect of one company, from a data provider: earnings per share and revenue of the next result, and what was expected and reported in up to 4 past results, newest first. period has the day of the result; that of the next one can change. The provider does not state the currency, and its earnings can leave out items that the SEC filing includes, so do not compare them with company_financials. No ratings or price targets. An empty list means Vesconte holds none.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticker"
+      ],
+      "title": "EstimatesInput",
+      "type": "object"
+    }
+  },
+  {
     "name": "prepare_lab_test",
     "description": "Checks a trading idea as a Model Lab test and returns a link that opens it filled in. A test trains a model on daily price measures (momentum, volatility, liquidity) of stocks the person names and checks how following it would have done in the past. It cannot test company figures, earnings, news or fixed rules such as \"buy when RSI is below 30\": say so and do not call it; offer the nearest test only if the person accepts the change. Agree the stocks, the outcome and the trading days first. Do not pick stocks because they did well recently. Prefer one value per setting: each extra value adds tests, and the best of many can be luck. It runs, saves and spends nothing, and you cannot see runs or results: never say a test was run, predict its result or tell someone what to buy. Give the link, what the test uses and what was not checked, in the person's language; the page is in English.",
     "inputSchema": {

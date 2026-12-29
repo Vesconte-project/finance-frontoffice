@@ -584,8 +584,8 @@ test.describe('open to the reader', () => {
     await page.route('**/api/model-lab/quotes', (route) => route.fulfill({ status: 422, json: { error: 'invalid', reason: 'needs_other_choice' } }))
     await page.goto(LINK)
     const run = page.getByRole('complementary', { name: 'This run' })
-    await expect(run.getByRole('heading', { name: 'This test can’t be priced yet' })).toBeVisible()
-    await expect(run.getByText('Change a choice, or compare fewer values.')).toBeVisible()
+    await expect(run.getByRole('heading', { name: 'This run can’t be priced' })).toBeVisible()
+    await expect(run.getByText('One of its settings isn’t accepted as it is; change your last choice.')).toBeVisible()
     await expect(page.getByText(/needs_other_choice/)).toHaveCount(0)
     await page.unroute('**/api/model-lab/quotes')
     // The next choice is priced.

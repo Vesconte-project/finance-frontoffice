@@ -1,18 +1,27 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
+import Skeleton from '@/components/ui/Skeleton'
+import { LiveViewControls } from '@/components/charts/ViewControls'
 import { buttonClass } from '@/components/ui/Button'
 import BlockFrame, { LockedBody } from '../../frame/BlockFrame'
 import FamilyMark from '../../frame/FamilyMark'
 import LabTabs from '../../frame/LabTabs'
 import PageFrame from '../../frame/PageFrame'
-import { Tag, signed } from '../../ui'
+import { Tag } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
 import RunWarnings from '../RunWarnings'
 import { FailedVariants, PeriodCount, PeriodsLeftOut } from '../TestPeriods'
 import OfferDelete from '../../OfferDelete'
-import { GenericTableView, runParts } from '../RunBlocks'
+import { GenericTableView, Part, runParts } from '../RunBlocks'
+import { Episodes } from '../charts'
+import Problem from '../../Problem'
+import { ComparedWith } from './ContextBlocks'
+import AddComparison from './AddComparison'
+import IdleMoney from './IdleMoney'
+import RunViewRegion from './RunViewRegion'
 import RunRail from '../../results/RunRail'
 import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
 import { ChecksCard, CostsCard, HeadlineBarsView, ReturnChart, WorstFallCard } from '../../results/OverviewBlocks'
@@ -22,27 +31,31 @@ import Fold from '../../results/Fold'
 import HashArrival from '@/components/arrival/HashArrival'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
 import { KeptRing } from '../../results/marks'
+import { TimeToOutcomeView, WinsLossesView } from '../../results/OutcomeBlocks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { baseRateView, periodsView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
-import { variantFailedWhy } from '@/lib/model-lab/test-periods'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
+import { inCalendarDays } from '@/lib/model-lab/calendar-days'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
 import { labHref } from '@/lib/model-lab/ia'
+import { ModelLabError } from '@/lib/model-lab/contract'
+import { REFUSED_STATE, blockMoney, blockNote, measureText, missingText, moneySentences, officialLine, plainSentences, runFigures, type RunViewAnswer, type RunViewChoice } from '@/lib/model-lab/run-view'
 import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { guardsHold } from '@/lib/model-lab/guards'
-import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { EVIDENCE_PAGES, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
+import { keepMeanwhile } from '@/lib/model-lab/holdout-step'
+import { basisLabel, keptVariantId, reasonText, reasonWord, shortVariant } from '@/lib/model-lab/results'
+import { EVIDENCE_PAGES, FIRST_AND_WHEN, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks): one run of
- * one job in tabs, each an address. As ResultBlocks rules, the Overview draws the job's first
- * two blocks, with a card for every other tab; every other block the boards draw is its own tab,
+ * one job in tabs, each an address. As ResultBlocks rules, the Overview draws the job's own
+ * first blocks, with a card for every other tab; every other block the boards draw is its own tab,
  * generated from the job's block list; Checks draws the claims, stress, luck and the hold-out,
  * then the guards that gate a keep. A set's variants are their own page (RunSet). Every block
  * is drawn in one of four states by `BlockFrame`; what is not served stands as "Being built".
@@ -70,17 +83,46 @@ type Props = Readonly<{
   ledger: Readonly<{ at: number; of: number }> | null
   /** The thesis's runs of this job, from one read of the run index; null when it is not served. */
   runs: readonly RunIndexItem[] | null
+  /** What the address asks the run to be shown in and beside, and the run worked out so (ENG-1724). */
+  choice: RunViewChoice
+  view: Promise<Loaded<RunViewAnswer>>
 }>
 
+/** The page stands at once; what is counted in the chosen money comes in its place when it is read. */
 export default function RunReport(props: Props) {
-  const { results: r, variant: v, chosen, detail, evidence, thesis, capabilities, viewer, title } = props
+  return reportOf(props, null).page(
+    <Suspense fallback={<ReportLoading />}>
+      <ReportContent {...props} />
+    </Suspense>
+  )
+}
+
+async function ReportContent(props: Props) {
+  return reportOf(props, await props.view).content
+}
+
+function ReportLoading() {
+  return (
+    <div className="space-y-4" aria-busy="true" data-report-loading="">
+      <span className="sr-only" role="status">Working out the figures</span>
+      <Skeleton className="h-9 w-72 max-w-full" />
+      <Skeleton className="h-[220px] w-full rounded-md" />
+      <Skeleton className="h-[370px] w-full rounded-md" />
+      <Skeleton className="h-[340px] w-full rounded-md" />
+    </div>
+  )
+}
+
+/** The report's frame, and its content from the view as it was read; without one, the frame alone is of use. */
+function reportOf(props: Props, read: Loaded<RunViewAnswer> | null): Readonly<{ page: (content: React.ReactNode) => React.ReactNode; content: React.ReactNode }> {
+  const { choice, results: r, variant: v, chosen, detail, evidence, thesis, capabilities, viewer, title } = props
   const isSet = chosen !== 'single'
   const keptId = keptVariantId(r)
   const variantParam = chosen === 'asked' ? v.id : null
-  const href = (t: ReportTab) => reportHref(r.id, { tab: t, variant: variantParam })
+  const href = (t: ReportTab) => reportHref(r.id, { tab: t, variant: variantParam, view: choice })
   const internal = viewer.plan === 'internal'
   // Opening the hold-out is the internal plan's (finance-backend MINIMUM_PLAN `hold_out_open`).
-  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
+  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, unit: viewer.quota.unit, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
   // One reading for every reader: no depth modes (FV-32, FV-38). Every part is drawn.
   const { parts: P, noPositions } = runParts(common)
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
@@ -102,19 +144,51 @@ export default function RunReport(props: Props) {
   const tabs = reportTabs(layout).map((t) => ({ ...t, href: href(t.key) }))
   const blockTab = layout.tabs.find((t) => t.key === tab) ?? null
 
+  /* ---------- every figure of the headline, its bars, the chart, the falls and the table: one source ---------- */
+
+  const benchName = benchmark ?? 'Benchmark'
+  const indexRow = props.runs?.find((i) => i.testId === r.id) ?? null
+  const bars = headlineBars(v, d, isSet ? null : indexRow?.numbers.benchmarkReturn)
+  // ENG-374: the variant's served worst fall (the run index's figure for a single run), never derived from the detail.
+  const served = servedFall(v)
+  const f = runFigures(read ?? { ok: false, error: new ModelLabError('upstream') }, measure, {
+    value: v[measure.key],
+    valueMissing: { word: reasonWord(v.unavailable[measure.key]), detail: reasonText(v.unavailable[measure.key]) },
+    run: bars.run,
+    benchmark: bars.benchmark,
+    symbol: benchmark,
+    dates: d?.dates ?? v.dates ?? r.dates ?? [],
+    runSeries: d?.series?.netEquity ?? v.series,
+    benchmarkSeries: d?.series?.benchmarkEquity ?? v.benchmarkSeries ?? r.benchmarkSeries,
+    fall: served.kind === 'value' ? served.value : null,
+    fallMissing: served.kind === 'missing' ? { word: served.word, detail: served.detail } : null,
+  })
+  const others = [f.official, f.added].flatMap((line) => (line ? [line] : []))
+  const { dates, value } = f
+  const period = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
+  const headline = value === null ? null : measureText(measure, value)
+  const chosenMoney = Object.values(choice).some((asked) => asked !== null)
+  const officialHref = reportHref(r.id, { tab: props.tab, variant: variantParam, evidence: props.evidencePage ?? null })
+
   /* ---------- each block's full content and its short reading ---------- */
 
   /** A board block's full content on its own tab; a block the page has no drawing for reads as its served table. */
   const full = (b: ResolvedBlock): React.ReactNode => {
-    if (b.known && b.id === 'outcome.drawdowns') return P.falls
+    if (b.known && b.id === 'outcome.drawdowns') return f.falls ? (
+      <Part name="Deepest falls">
+        {f.falls.rows.length ? <Episodes rows={f.falls.rows} count={f.falls.count} /> : <p className="text-caption text-content-muted">It never fell below a high.</p>}
+        {others.some((o) => o.fall !== null) ? <p className="mt-2 text-caption text-content-secondary" data-other-falls="">{`Worst fall of ${others.filter((o) => o.fall !== null).map((o) => `${o.name} ${measureText({ ...measure, unit: 'pct' }, o.fall!)}`).join(', of ')}`}</p> : null}
+      </Part>
+    ) : P.falls
     if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{P.costYears}{P.costGrid}</div>
-    if (b.id === 'outcome.equity') return noPositions ? null : <ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} />
+    if (b.id === 'outcome.wins_losses') return d?.winsLosses ? <WinsLossesView block={d.winsLosses} values={v.values} /> : null
+    if (b.id === 'outcome.time_to_outcome') return d?.timeToOutcome ? <TimeToOutcomeView block={d.timeToOutcome} /> : null
     return b.served ? <GenericTableView block={b.served} /> : null
   }
 
   const frame = (b: ResolvedBlock, body: React.ReactNode, opts: Readonly<{ level?: 2 | 3; aside?: React.ReactNode; className?: string; id?: string; element?: string; structure?: LockedStructure }> = {}) => (
     <div key={b.id} id={opts.id} data-result-block={b.id} className={cn('min-w-0', opts.className)} {...(opts.element ? boardElement(opts.element) : {})}>
-      <BlockFrame title={b.title} state={b.state} reason={b.reason} tag={b.tag ?? undefined} plan={b.capability?.plan} structure={opts.structure ?? LOCKED_STRUCTURE[b.id]} level={opts.level ?? 3} aside={opts.aside} className="h-full">
+      <BlockFrame title={b.title} state={b.state} reason={b.reason} tag={b.tag ?? undefined} plan={b.capability?.plan} structure={opts.structure ?? LOCKED_STRUCTURE[b.id]} level={opts.level ?? 3} aside={opts.aside} note={blockNote(f, blockMoney(b.id))} className="h-full">
         {body}
       </BlockFrame>
     </div>
@@ -122,15 +196,7 @@ export default function RunReport(props: Props) {
 
   /* ---------- the board's parts ---------- */
 
-  const isSingle = !isSet
-  const benchName = benchmark ?? 'Benchmark'
-  const indexRow = props.runs?.find((i) => i.testId === r.id) ?? null
   const stress = d?.stress ?? null
-  const bars = headlineBars(v, d, isSingle ? indexRow?.numbers.benchmarkReturn : null)
-  // ENG-374: the variant's served worst fall (the run index's figure for a single run), never derived from the detail.
-  const served = servedFall(v)
-  const fall = served.kind === 'value' ? served.value : null
-  const fallMissing = served.kind === 'missing' ? { word: served.word, detail: served.detail } : null
   const cost = costBar(stress)
   const costMissing = cost ? null : { word: reasonWord(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded'), detail: reasonText(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded') }
   const holdUp = holdUpLines(families, stress)
@@ -138,15 +204,9 @@ export default function RunReport(props: Props) {
   const chanceBlock = groups.checks.find((b) => b.id === 'honesty.chance_line') ?? null
   const luckLocked = !internal || chanceBlock?.state === 'locked'
   const luck = internal ? luckLines(families, r, stress) : null
-  const value = v[measure.key]
-  const headline = value === null ? null : measure.unit === 'pts' ? `${signed(value)} pts` : measure.unit === 'pct' ? `${signed(value)}%` : `${Math.round(value * 100)}%`
-  const dates = d?.dates ?? v.dates ?? r.dates ?? []
-  const period = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
-  const runSeries = d?.series?.netEquity ?? v.series
-  const benchSeries = d?.series?.benchmarkEquity ?? v.benchmarkSeries ?? r.benchmarkSeries
   const n = r.variants.length
   const failed = r.failedVariants?.length ?? 0
-  const short = (id: string) => id.replace(/^v0*/, 'v')
+  const short = shortVariant
 
   /* ---------- the tabs ---------- */
 
@@ -157,15 +217,18 @@ export default function RunReport(props: Props) {
           <h2 className="text-card-title text-content-primary">{measure.title}</h2>
           {entry ? <span className="text-caption text-content-secondary">{entry.question}</span> : null}
         </div>
+        <p className="mt-2 text-body-sm text-content-primary sm:text-body-md" data-plain-result="">{plainSentences(f, measure).join(' ')}</p>
         <div className="mt-3 grid gap-4 sm:gap-6 md:grid-cols-[minmax(0,16.5rem)_minmax(0,1fr)] md:items-center">
           <div className="space-y-2">
             <p className={cn('font-mono text-[2.5rem] leading-none tabular-nums sm:text-[3rem]', measure.unit !== 'share' && value !== null && value < 0 ? 'text-[var(--down)]' : measure.unit !== 'share' && value !== null && value > 0 ? 'text-[var(--up)]' : 'text-content-primary')} data-job-measure={measure.key}>
-              {headline ?? <MissingValue variant="label" reason={reasonWord(v.unavailable[measure.key])} detail={reasonText(v.unavailable[measure.key])} subject={measure.label} />}
+              {headline ?? <MissingValue variant="label" reason={f.valueMissing.word} detail={f.valueMissing.detail} subject={measure.label} />}
             </p>
             <p className="text-caption text-content-secondary"><Term term={measure.key === 'excessPoints' ? 'Points ahead' : measure.key === 'hitRate' ? 'Gaining days' : 'Return after costs'}>After costs</Term>{period ? <span className="font-mono"> · {period}</span> : null}</p>
           </div>
-          <HeadlineBarsView bars={bars} benchmark={benchName} family={family} />
+          <HeadlineBarsView bars={{ run: f.run, benchmark: f.official?.totalReturn ?? null }} benchmark={f.source === 'view' ? f.official?.name ?? null : benchName} family={family} missing={f.official?.missing} />
         </div>
+        <p className="mt-3 text-caption text-content-secondary" data-view-money="">{f.source === 'view' ? moneySentences(f.view!).join(' ') : 'These are the official figures.'}</p>
+        {f.source === 'view' && f.view!.differsFromOfficial ? <p className="mt-1 text-caption text-content-primary" data-official-line="">{officialLine(f.view!, measure)}</p> : null}
       </section>
     </div>
   )
@@ -175,38 +238,98 @@ export default function RunReport(props: Props) {
    * at full size as "Being built" (the board's "Not yet" in an available job).
    */
   const placed = (id: string): React.ReactNode => {
-    const b = byId.get(id)
+    const kept = byId.get(id)
+    // The view brings its own falls, whatever the detail could not.
+    const b = kept && id === 'outcome.drawdowns' && f.falls ? { ...kept, state: 'ok' as const, reason: null } : kept
+    // The return chart is a card of its own, on the Overview and on its own tab. A run without its daily series says why in the block's frame.
+    if (id === 'outcome.equity' && (!b || b.state === 'ok') && !noPositions) return <div key={id} data-result-block={id} className="min-w-0"><ReturnChart dates={dates} run={f.runSeries} benchmark={f.official?.series ?? null} benchmarkName={f.official?.name ?? benchName} added={f.added} family={family} /></div>
     const body = b ? full(b) : null
     if (b && (body !== null || b.state !== 'ok')) return frame(b, body, { level: 2 })
     return <div key={id} data-result-block={id} className="min-w-0"><BeingBuilt size="block" height={240} label={blockTitle(id)} headingLevel="h2">The chart named above, drawn for this run.</BeingBuilt></div>
   }
 
+  /**
+   * "What came first, and when": one question in two parts, side by side where both have room. On
+   * a phone the second part, once there is something to draw, opens from one line (FV-35 length).
+   */
+  const firstAndWhen = () => {
+    const [first, when] = FIRST_AND_WHEN
+    return (
+      <div key="first-and-when" className="grid gap-4 md:grid-cols-2" data-first-and-when="">
+        {placed(first)}
+        {byId.get(when)?.state === 'ok' ? <Fold summary={blockTitle(when)} from="md" contents>{placed(when)}</Fold> : placed(when)}
+      </div>
+    )
+  }
+
   /** One Overview block: the headline and the return chart as the board draws them, any other block in its frame. */
   const overviewBlock = (id: string): React.ReactNode => {
-    if (id === 'outcome.headline') return noPositions ? null : headlineSection
-    if (id === 'outcome.equity') return noPositions ? null : <div key={id} data-result-block="outcome.equity" className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>
+    if (noPositions && (id === 'outcome.headline' || id === 'outcome.equity')) return null
+    if (id === 'outcome.headline') return headlineSection
+    if (id === FIRST_AND_WHEN[0]) return firstAndWhen()
+    if (id === FIRST_AND_WHEN[1]) return null
     return placed(id)
   }
 
-  /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. */
+  /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. The headline above is the return's. */
+  const cards = layout.tabs.filter((t) => t.blockId !== 'outcome.equity')
   const card = (t: Readonly<{ key: string; blockId: string; label: string }>): React.ReactNode => {
     const b = byId.get(t.blockId)
     if (!b) return null
-    if (b.id === 'outcome.drawdowns') return <div key={b.id} data-result-block={b.id} className="min-w-0"><WorstFallCard fall={fall} missing={fallMissing} benchmark={benchName} family={family} href={href(t.key)} /></div>
+    if (b.id === 'outcome.drawdowns') return <div key={b.id} data-result-block={b.id} className="min-w-0"><WorstFallCard fall={f.fall} missing={f.fallMissing} others={others} family={family} href={href(t.key)} /></div>
     if (b.id === 'tradability.costs') return <div key={b.id} data-result-block={b.id} className="min-w-0"><CostsCard bar={cost} missing={costMissing} href={href(t.key)} /></div>
     return frame(b, null, { aside: <Link href={href(t.key)} aria-label={`Open ${b.title}`} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Open</Link> })
   }
 
+  /**
+   * "Compared with", or why it is not there. A choice of the address that was not taken is said above
+   * the figures, which are then the official ones; a run that never could be, in the block's place.
+   */
+  const problem = f.problem
+  const missingRun = problem?.kind === 'missing' ? problem.why : problem?.kind === 'expired' ? { reason: 'test_purged', symbol: null, currency: null, day: null, knownTo: null, knownFrom: null } : null
+  const toOfficial = (label: string) => <Link href={officialHref} replace scroll={false} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-view-choice="official">{label}</Link>
+  const notTaken = !problem || noPositions ? null : (
+    <div data-view-problem={problem.kind === 'refused' ? problem.reason : missingRun?.reason ?? (problem.kind === 'failed' ? problem.error.code : problem.kind)}>
+      {problem.kind === 'refused' ? <StatePrompt compact id={REFUSED_STATE[problem.reason]} params={{ name: problem.official ?? benchName }} actions={(copy) => toOfficial(copy.primary!)} />
+        : problem.kind === 'failed' ? <Problem error={problem.error} surface="inline" back={chosenMoney ? { href: officialHref, label: 'Back to official' } : { href: labHref.thesis(r.thesisId), label: 'Open thesis' }} />
+          : <StatePrompt compact id="lab.run.view-old" params={{ name: missingText(missingRun!) }} actions={(copy) => <><Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>{chosenMoney ? toOfficial('Back to official') : null}</>} />}
+    </div>
+  )
+  const against = (symbol: string | null) => reportHref(r.id, { variant: variantParam, view: { ...choice, against: symbol } })
+  const onlyOfficial = job === 'beat'
+  const compared = noPositions ? null : f.view?.run ? (
+    <div data-result-block="context.comparisons" className="min-w-0">
+      <Fold summary={`Compared with ${f.view.lines.filter((line) => line.symbol).map((line) => line.symbol).join(', ')}${f.view.lines.some((line) => line.symbol) ? ' and ' : ''}cash`} from="never" opened={f.added !== null && f.added.fall === null}>
+        <BlockFrame title={blockTitle('context.comparisons')} aside={onlyOfficial ? null : <AddComparison />}>
+          <ComparedWith view={f.view} hrefFor={against} onlyOfficial={onlyOfficial} />
+        </BlockFrame>
+      </Fold>
+    </div>
+  ) : chosenMoney ? null : notTaken
+
+  /** The two choices of the money, above whatever follows them. The third, the comparison, is in its own block. */
+  const ownMoney = f.view?.stockCurrencies?.length === 1 ? f.view.stockCurrencies[0] : f.view?.stockCurrencies ? 'Each stock’s own' : 'Stock currency'
+  const moneyControls = (
+    <div className="flex flex-wrap items-center gap-2 max-sm:[&_[data-currency-from]]:hidden" data-money-controls="">
+      <LiveViewControls views={[{ param: 'currency', own: ownMoney, note: 'As the stocks are quoted' }]} />
+      <IdleMoney asked={choice.idle} />
+    </div>
+  )
+  const following = !noPositions && (tab === 'overview' || (blockTab !== null && blockMoney(blockTab.blockId) === 'view'))
+  const officialNote = blockNote(f, 'official')
+
   const overview = (
     <div className="space-y-4" data-report-overview="">
       {layout.overview.map(overviewBlock)}
+      {compared}
       {P.detailProblem}
       {/* On a phone the cards repeat the tab row above them, so they fold behind one line. */}
-      <Fold summary={reportTabs(layout).slice(1).map((t) => t.label).join(' · ')} from="md">
+      <Fold summary={[...cards.map((t) => t.label), ...(layout.checks ? ['Checks'] : [])].join(' · ')} from="md">
         <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
-          {layout.tabs.map(card)}
+          {cards.map(card)}
           {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard summary={d?.checkSummary} pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
         </div>
+        {officialNote ? <p className="mt-2 text-caption text-content-secondary" data-official-note="">{`Costs and checks show the ${officialNote.charAt(0).toLowerCase()}${officialNote.slice(1)}`}</p> : null}
       </Fold>
     </div>
   )
@@ -253,7 +376,7 @@ export default function RunReport(props: Props) {
   /* ---------- Checks: the check list, the evidence index and the evidence pages (C2, FV-40/41) ---------- */
 
   const costsTab = layout.tabs.find((t) => t.blockId === 'tradability.costs')?.key ?? null
-  const evidenceHref = (page: EvidencePage | 'all') => reportHref(r.id, { evidence: page, variant: variantParam })
+  const evidenceHref = (page: EvidencePage | 'all') => reportHref(r.id, { evidence: page, variant: variantParam, view: choice })
   /** Where each row and entry opens: a tab of this report, a card of the check list, or an evidence page under Checks. */
   const dest = (to: Dest | EvidencePage | 'all'): string => {
     if (to === 'list') return href('checks')
@@ -280,14 +403,17 @@ export default function RunReport(props: Props) {
         guards={guards}
         guardsReason={guards ? null : v.unavailable.checks ?? 'not_recorded'}
         guardsLocked={guardsBlock?.state === 'locked'}
+        datedBy={d?.datedBy}
         audit={auditInfo}
         stress={stressBars(stress)}
         benchmark={benchName}
         horizon={settingText(v.values, 'horizon')}
         baseRate={baseRateView(d ?? null)}
         judgedOn={P.judgedOn}
+        runId={r.id}
         holdOut={r.holdOut}
         holdOutServed={props.holdOut ? P.holdOut : null}
+        variantId={v.id}
         href={dest}
         lockedWords={{ families: familiesBlock?.state === 'locked' ? familiesBlock.reason : null, luck: chanceBlock?.state === 'locked' ? chanceBlock.reason : null, guards: guardsBlock?.state === 'locked' ? guardsBlock.reason : null }}
       />
@@ -356,7 +482,7 @@ export default function RunReport(props: Props) {
       <span className="whitespace-nowrap">{`Variant ${short(v.id).slice(1)} of ${n}${keptId === v.id ? ' kept' : chosen === 'base' ? ', none kept' : ''}`}</span>
       {chosen === 'asked' ? <span className="ml-2 text-content-primary" data-variant-values="">{`· ${r.dimensions.map((dim) => `${dim.label} ${dim.labels[dim.values.findIndex((x) => x === v.values[dim.id])] ?? v.values[dim.id]}`).join(', ')}`}</span> : null}
       {chosen === 'asked' ? (
-        <Link href={reportHref(r.id, { tab: 'variants' })} className="-my-1 ml-3 inline-block whitespace-nowrap py-1 text-label-sm leading-4 text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">Back to set</Link>
+        <Link href={reportHref(r.id, { tab: 'variants', view: choice })} className="-my-1 ml-3 inline-block whitespace-nowrap py-1 text-label-sm leading-4 text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">Back to set</Link>
       ) : null}
     </span>
   ) : (
@@ -392,23 +518,22 @@ export default function RunReport(props: Props) {
     ...(tail ? [{ key: 'tail', label: 'Last sessions', value: tail.value, below: <p className="text-right text-caption text-content-secondary" data-unscored-tail="">{tail.why}</p> }] : []),
     costRow,
   ]
-  // Named only when a training stopped and the backend says why (ENG-1570); otherwise the count alone.
-  const failedTraining = r.failedVariants?.some(variantFailedWhy) ? r.failedVariants : null
   const setRows: PanelRow[] = [
-    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{dim.labels.join(' · ')}</span> })),
+    // "55% · 60%"; the lengths in calendar days are long, so each has its own line.
+    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{inCalendarDays(dim.id) ? dim.labels.map((label) => <span key={label} className="block">{label}</span>) : dim.labels.join(' · ')}</span> })),
     ...sharedRows.filter((row) => !r.dimensions.some((dim) => dim.id === row.key)),
-    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: failedTraining ? <FailedVariants variants={failedTraining} /> : undefined },
+    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: r.failedVariants?.length ? <FailedVariants variants={r.failedVariants} /> : undefined },
     costRow,
   ]
   const panelActions = (setPage: boolean) => (
     <>
       {setPage ? (
-        <Link href={reportHref(r.id, { variant: v.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-open-variant="">{`Open ${short(v.id)}`}</Link>
+        <Link href={reportHref(r.id, { variant: v.id, view: choice })} className={buttonClass({ variant: 'primary', size: 'md' })} data-open-variant="">{`Open ${short(v.id)}`}</Link>
       ) : (
-        <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
+        <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
       )}
       <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
-      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
+      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} meanwhile={props.holdOut ? keepMeanwhile(r.holdOut, v.id) : null} /> : null}
       {/* The whole run (a set with all its variants), after the run's own actions; a running run has no report, so no delete. */}
       <OfferDelete kind="run" id={r.id} after={labHref.thesis(r.thesisId)} models={keptId ? 1 : 0} className="self-start" />
     </>
@@ -419,20 +544,22 @@ export default function RunReport(props: Props) {
     <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-[var(--line)]">
       <LabTabs items={tabs} activeKey={tab === 'variants' ? 'overview' : tab} label="Run report" className="border-b-0" />
       {/* On a phone a variant picked from the grid already links back in its header (Back to set): one link, one row less (FV-35). */}
-      {isSet ? <Link href={reportHref(r.id, { tab: 'variants' })} className={cn('mb-2 shrink-0 text-body-sm text-content-primary underline-offset-2 hover:underline', chosen === 'asked' && 'hidden md:inline')} data-variants-link="">{`${n} variants`}</Link> : null}
+      {isSet ? <Link href={reportHref(r.id, { tab: 'variants', view: choice })} className={cn('mb-2 shrink-0 text-body-sm text-content-primary underline-offset-2 hover:underline', chosen === 'asked' && 'hidden md:inline')} data-variants-link="">{`${n} variants`}</Link> : null}
     </div>
   )
 
   const variantsPage = tab === 'variants' && isSet
-  const body = variantsPage ? (
+  /** What waits for the view; the tab row and what qualifies the whole run stand above it. */
+  const content = variantsPage ? (
     <div className="space-y-4" data-report-variants="">
+      {officialNote ? <p className="text-caption text-content-secondary" data-official-note="">{officialNote}</p> : null}
       <RunWarnings receipt={r.receipt} />
       <KeptCard results={r} variant={v} kept={keptId === v.id} keptAt={r.kept?.keptAt ?? null} pickedAfter={r.setResults ? r.setResults.keptPickedAfterResults : null} />
-      <SettingGridView grid={settingGrid(r)} results={r} keptId={keptId} benchmark={benchName} family={family} href={(id) => reportHref(r.id, { variant: id })} />
+      <SettingGridView grid={settingGrid(r)} results={r} keptId={keptId} benchmark={benchName} family={family} href={(id) => reportHref(r.id, { variant: id, view: choice })} />
       <Fold summary="Every variant · What each setting changed · Could the pick be luck?" from="md">
         <div className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-            <EveryVariant results={r} keptId={keptId} family={family} href={(id) => reportHref(r.id, { variant: id })} />
+            <EveryVariant results={r} keptId={keptId} family={family} href={(id) => reportHref(r.id, { variant: id, view: choice })} />
             <SettingDots results={r} family={family} />
           </div>
           <PickLuck set={r.setResults ?? null} setReason={r.unavailable.setResults ?? null} locked={!internal} reason={internal ? null : reasonText('internal_plan_required')} />
@@ -440,27 +567,36 @@ export default function RunReport(props: Props) {
       </Fold>
     </div>
   ) : (
+    <RunViewRegion>
+      {/* A run that cannot be worked out as it is offers no other money. */}
+      {following && (!missingRun || chosenMoney) ? moneyControls : null}
+      {following && chosenMoney ? notTaken : null}
+      {tab === 'checks' && officialNote ? <p className="text-caption text-content-secondary" data-official-note="">{officialNote}</p> : null}
+      {tab === 'checks' ? checks : blockTab ? blockPage(blockTab.blockId) : overview}
+    </RunViewRegion>
+  )
+  const body = (content: React.ReactNode) => variantsPage ? content : (
     <div className="space-y-4">
       {tabRow}
       {own?.staleDays ? (
-        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
+        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.newRun(r.thesisId, { again: r.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
       ) : null}
       {/* The warnings stored with the run qualify every tab, as the stale prices do (ENG-600). */}
       <RunWarnings receipt={r.receipt} />
-      {tab === 'checks' ? checks : blockTab ? blockPage(blockTab.blockId) : overview}
+      {content}
     </div>
   )
 
   const pageTitle = variantsPage ? `${n} variants` : title
   const steps = variantsPage
-    ? [{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title, href: reportHref(r.id) }, { label: 'Variants' }]
+    ? [{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title, href: reportHref(r.id, { view: choice }) }, { label: 'Variants' }]
     : [{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]
 
-  return (
+  const page = (content: React.ReactNode) => (
     <div data-run-report={tab}>
       <PageFrame title={pageTitle} path={{ steps }} actions={variantsPage ? undefined : actions} sentence={sentence}>
         <div className="grid min-w-0 gap-5 xl:grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:items-start">
-          <div className="order-1 min-w-0 xl:order-2">{body}</div>
+          <div className="order-1 min-w-0 xl:order-2">{body(content)}</div>
           {/* The report first in reading and focus order, then the runs and this run's panel: on a phone behind one line, from 768 px each in its own place. */}
           <Fold summary={`Runs${entry ? ` · ${entry.name}` : ''} · ${variantsPage ? 'This set' : 'This run'}`} from="md" contents className="order-2">
             <div className="order-2 min-w-0 xl:order-1">{rail}</div>
@@ -472,4 +608,6 @@ export default function RunReport(props: Props) {
       </PageFrame>
     </div>
   )
+
+  return { page, content }
 }

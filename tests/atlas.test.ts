@@ -203,7 +203,7 @@ test('panels read the signed-out and signed-in shapes', () => {
     neighbours: [{ symbol: 'NVDA', name: 'NVIDIA', zoneId: 'z1', correlation: 0.61 }, { symbol: 'X', correlation: 'high' }],
   })
   assert.ok(inside)
-  assert.deepEqual(inside.neighbours, [{ symbol: 'NVDA', name: 'NVIDIA', zoneId: 'z1', correlation: 0.61, total: null, trend: null, changePercent: null }])
+  assert.deepEqual(inside.neighbours, [{ symbol: 'NVDA', name: 'NVIDIA', zoneId: 'z1', correlation: 0.61, total: null, trend: null, move: null }])
   assert.equal(inside.memberships.length, 2)
 
   const zone = parseZonePanel({ asOf: '2026-10-16', access: signedOutAccess, zoneId: 'residual-a', label: 'Semis', memberCount: 40, leaders: [{ symbol: 'NVDA', name: null }] })
@@ -478,19 +478,22 @@ test('zone colours depend on the zone id only, so they hold from week to week', 
   assert.notEqual(first.get('a'), first.get('b'))
 })
 
-test('a related company carries its last daily move from the panel itself (ENG-272)', () => {
+test('a related company carries its last daily move, and the day of it, from the panel itself (ENG-272)', () => {
   const panel = parseCompanyPanel({
     asOf: '2026-11-06', symbol: 'PFE', zoneId: 'z1',
     access: signedOutAccess,
     neighbours: [
-      { symbol: 'LLY', name: 'Eli Lilly', zoneId: 'z1', correlation: 0.52, changePercent: 1.25 },
-      { symbol: 'MRK', name: 'Merck', zoneId: 'z1', correlation: 0.48, changePercent: null },
-      { symbol: 'AMGN', name: 'Amgen', zoneId: 'z1', correlation: 0.41, changePercent: 'n/a' },
+      { symbol: 'LLY', name: 'Eli Lilly', zoneId: 'z1', correlation: 0.52, changePercent: 1.25, changeAsOf: '2026-11-05' },
+      { symbol: 'MRK', name: 'Merck', zoneId: 'z1', correlation: 0.48, changePercent: null, changeAsOf: null },
+      { symbol: 'AMGN', name: 'Amgen', zoneId: 'z1', correlation: 0.41, changePercent: 'n/a', changeAsOf: '2026-11-05' },
+      { symbol: 'BMY', name: 'Bristol Myers', zoneId: 'z1', correlation: 0.4, changePercent: 2 },
+      { symbol: 'GILD', name: 'Gilead', zoneId: 'z1', correlation: 0.39, changePercent: 2, changeAsOf: 'yesterday' },
     ],
-    neighbourCount: 3,
+    neighbourCount: 5,
   })
   assert.ok(panel)
-  assert.deepEqual(panel.neighbours.map((n) => [n.symbol, n.changePercent]), [['LLY', 1.25], ['MRK', null], ['AMGN', null]])
+  // A move without its day could be of any session: it is not shown.
+  assert.deepEqual(panel.neighbours.map((n) => [n.symbol, n.move]), [['LLY', { percent: 1.25, day: '2026-11-05' }], ['MRK', null], ['AMGN', null], ['BMY', null], ['GILD', null]])
 })
 
 // ------------------------------------------------------------ signed out after FV-30 (ENG-232)
@@ -753,13 +756,13 @@ test('signed out, the parser drops whatever only a signed-in reader receives, ev
   const panel = {
     asOf: '2026-10-16', symbol: 'FXA3', zoneId: 'a', marketCap: 1.2e11, fidelity: 0.7, reach: 0.4, volatility20d: 0.3,
     themes: [{ themeId: 'fx-ai', label: 'AI' }],
-    neighbours: [{ symbol: 'FXA1', zoneId: 'a', correlation: 0.62, total: 0.7, trend: 'stronger', changePercent: 4 }],
+    neighbours: [{ symbol: 'FXA1', zoneId: 'a', correlation: 0.62, total: 0.7, trend: 'stronger', changePercent: 4, changeAsOf: '2026-10-15' }],
   }
   const out = parseCompanyPanel({ ...panel, access: signedOutAccess })
   assert.ok(out)
   assert.deepEqual([out.marketCap, out.fidelity, out.reach, out.volatility20d, out.themes], [null, null, null, null, []])
   // the strongest ties stay as the backend sends them, without what is signed-in only
-  assert.deepEqual(out.neighbours, [{ symbol: 'FXA1', name: null, zoneId: 'a', correlation: 0.62, total: null, trend: null, changePercent: 4 }])
+  assert.deepEqual(out.neighbours, [{ symbol: 'FXA1', name: null, zoneId: 'a', correlation: 0.62, total: null, trend: null, move: { percent: 4, day: '2026-10-15' } }])
   const kept = parseCompanyPanel({ ...panel, access: freeAccess })
   assert.deepEqual([kept?.marketCap, kept?.neighbours[0].total, kept?.neighbours[0].trend, kept?.themes.length], [1.2e11, 0.7, 'stronger', 1])
 })

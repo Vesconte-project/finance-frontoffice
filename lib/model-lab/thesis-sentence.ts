@@ -14,7 +14,7 @@ export const WHO_OPTIONS = [
   { key: 'value', text: 'cheap, profitable companies', hint: 'Low valuation with solid profits.' },
   { key: 'quality', text: 'high-quality companies', hint: 'Strong balance sheets and healthy margins.' },
   { key: 'growth', text: 'fast growers', hint: 'Sales and earnings growing quickly.' },
-  { key: 'liquid', text: 'heavily traded stocks', hint: 'Unusually high trading volume.' },
+  { key: 'liquid', text: 'heavily traded stocks', hint: 'Among the most traded stocks.' },
   { key: 'earnings', text: 'companies just after earnings', hint: 'In the days after a report comes out.' },
 ] as const satisfies readonly Option<string>[]
 

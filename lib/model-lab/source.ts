@@ -6,6 +6,8 @@ import type {
   CompareRef,
   RunComparison,
   Draft,
+  HoldOut,
+  HoldOutCancel,
   HoldOutOutcome,
   KeepOutcome,
   Quote,
@@ -26,6 +28,7 @@ import type { PanelJoin } from './panel-join'
 import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
 import type { ModelDaily, PanelPreview } from './daily'
 import type { LabRemovals } from './removals'
+import type { RunViewAnswer, RunViewChoice } from './run-view'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 /**
@@ -53,14 +56,23 @@ export interface ModelLabSource extends LabReadModels {
   getVariantDetail(testId: string, variantId: string): Promise<VariantDetail>
   /** ENG-365: one stock's stored daily calls from a variant's predictions; without `symbol`, the stock with the most rows. */
   predictionSeries(testId: string, variantId: string, symbol?: string | null): Promise<PredictionSeries>
+  /** ENG-1724: one variant worked out again in the money the address chooses, beside every comparison. A choice it does not take is an answer; free, stored nowhere. */
+  runView(testId: string, variantId: string, choice: RunViewChoice): Promise<RunViewAnswer>
   /** Two of this account's runs: four comparability facts, the settings that differ, and A − B only when comparable. */
   compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison>
   /** Admins only, and only for their own thesis. */
   shareThesis(thesisId: string): Promise<ThesisSummary>
   /** Keep one variant as the thesis's standing (B2.6). A refusal is an answer with its closed reason, not an error. */
   keepVariant(testId: string, variantId: string): Promise<KeepOutcome>
-  /** Open the kept variant's hold-out, once (B3.1). A refusal is an answer with its closed reason, not an error. */
-  openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome>
+  /**
+   * Ask for the kept variant's hold-out (B3.1, ENG-504). `cost` is the price the person saw, sent only when the platform
+   * asked for one: without it, stored numbers open at once. A refusal is an answer with its closed reason, not an error.
+   */
+  openHoldOut(testId: string, variantId: string, cost?: number): Promise<HoldOutOutcome>
+  /** ENG-504: the run's hold-out alone, to follow one that waits or runs. */
+  holdOut(testId: string): Promise<HoldOut>
+  /** ENG-504: cancel a hold-out that waits or runs, by its job's id. Nothing is charged. */
+  cancelHoldOut(jobId: string): Promise<HoldOutCancel>
   /** What was deleted and can come back, and what can be deleted now. The browser asks for both acts itself (`lib/removals.ts`). */
   removals(): Promise<LabRemovals>
 

@@ -48,13 +48,12 @@ export const DESTINATIONS: readonly Destination[] = [
 
   { id: 'valuation.multiples', tab: 'valuation', chapter: 'multiples', label: 'Multiples over time', kinds: BOTH, topics: ['valuation', 'is it expensive', 'is it cheap', 'P/E', 'price to earnings', 'price earnings ratio', 'P/S', 'price to sales', 'P/FCF', 'EV/EBITDA', 'multiple', 'overpriced'] },
   { id: 'valuation.price-assumes', tab: 'valuation', chapter: 'price-assumes', label: 'What the price assumes', kinds: EQUITY, topics: ['intrinsic value', 'what is it worth', 'dcf', 'scenario', 'value per share', 'assumptions'] },
-  { id: 'valuation.analysts', tab: 'valuation', chapter: 'analysts', label: 'What analysts expect', kinds: EQUITY, topics: ['analysts', 'price target', 'target price', 'consensus', 'recommendation', 'rating', 'forecast'] },
 
   { id: 'rankings.standings', tab: 'rankings', chapter: 'standings', label: 'Where it stands', kinds: BOTH, topics: ['rankings', 'ranking', 'rank', 'standing', 'percentile', 'how does it rank', 'how is it ranked'] },
 
   { id: 'events.timeline', tab: 'events', chapter: 'timeline', label: 'Events on the price', kinds: BOTH, topics: ['events', 'timeline', 'calendar', 'splits', 'stock split', 'ex-dividend date', 'dividend dates', 'what happened', 'payment date'] },
   { id: 'events.next-event', tab: 'events', chapter: 'next-event', label: 'Next earnings', kinds: EQUITY, topics: ['earnings date', 'next results', 'results date', 'when does it report', 'next report', 'upcoming', 'when are earnings'] },
-  { id: 'events.reported-against-estimate', tab: 'events', chapter: 'reported-against-estimate', label: 'Reported against estimate', kinds: EQUITY, topics: ['earnings', 'eps', 'earnings per share', 'earnings surprise', 'estimates', 'beat or miss', 'quarterly results', 'last results'] },
+  { id: 'events.reported-against-estimate', tab: 'events', chapter: 'reported-against-estimate', label: 'Reported against estimate', kinds: EQUITY, topics: ['earnings', 'eps', 'earnings per share', 'earnings surprise', 'estimates', 'analysts', 'beat or miss', 'quarterly results', 'last results'] },
   { id: 'events.documents', tab: 'events', chapter: 'documents', label: 'Filings and documents', kinds: BOTH, topics: ['filings', 'documents', 'sec filings', '10-K', '10-Q', '8-K', 'annual report', 'quarterly report', 'sec', 'insider trading', 'insider trades', 'insider buying'] },
 
   { id: 'relationships.related-companies', tab: 'relationships', chapter: 'related-companies', label: 'Moves most with', kinds: BOTH, topics: ['relationships', 'related companies', 'similar companies', 'correlation', 'moves with', 'atlas', 'peers', 'competitors', 'competition'] },

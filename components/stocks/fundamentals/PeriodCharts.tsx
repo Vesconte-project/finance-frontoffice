@@ -31,7 +31,7 @@ const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'] as const
 const SHADE: Record<string, number> = { Q1: 0.2, Q2: 0.46, Q3: 0.72, Q4: 1 }
 
 const yy = (year: number) => `'${String(year).slice(-2)}`
-const money = (value: number, currency: string) => formatChartMoney(value, currency) ?? ''
+const money = (value: number, currency: string | null) => formatChartMoney(value, currency) ?? ''
 
 /** "+5.2% on a year earlier", when the same quarter a year earlier is there with a positive amount. */
 function changeWords(points: readonly QuarterPoint[], point: QuarterPoint): string | null {
@@ -40,7 +40,7 @@ function changeWords(points: readonly QuarterPoint[], point: QuarterPoint): stri
 }
 
 /** For screen readers and the label: a quarter's amount, change on a year earlier and how it was worked out. */
-function quarterFacts(points: readonly QuarterPoint[], point: QuarterPoint, currency: string): string {
+function quarterFacts(points: readonly QuarterPoint[], point: QuarterPoint, currency: string | null): string {
   const change = changeWords(points, point)
   const worked = derivedWords(point.derived)
   return `${point.quarter} FY${point.year}, ${money(point.value, currency)}${change ? `, ${change}` : ''}${worked ? `, worked out: ${worked}` : ''}`
@@ -113,7 +113,7 @@ function SplitPlot({ rows, all, box, variant, currency, active, setActive, patte
   all: QuarterPoint[]
   box: PlotBox
   variant: 'wide' | 'compact'
-  currency: string
+  currency: string | null
   active: Active
   setActive: (next: Active) => void
   patternId: string
@@ -222,7 +222,7 @@ function SplitPlot({ rows, all, box, variant, currency, active, setActive, patte
 }
 
 /** For screen readers: the active quarter's facts, as the label above the column shows them. */
-function Status({ points, point, currency }: { points: readonly QuarterPoint[]; point: QuarterPoint | undefined; currency: string }) {
+function Status({ points, point, currency }: { points: readonly QuarterPoint[]; point: QuarterPoint | undefined; currency: string | null }) {
   return (
     <p className={styles.visuallyHidden} role="status" data-quarter-tip="">
       {point ? quarterFacts(points, point, currency) : ''}
@@ -233,7 +233,7 @@ function Status({ points, point, currency }: { points: readonly QuarterPoint[]; 
 /** A year's bar made of its quarters; a year without its four quarters is drawn whole. */
 export function SplitYears({ rows, currency, ariaLabel, figureLabel }: {
   rows: YearRow[]
-  currency: string
+  currency: string | null
   ariaLabel: string
   /** The figure's accessible name; by default the label with its range of reported years. */
   figureLabel?: string
@@ -290,7 +290,7 @@ type BarItem = { key: string; value: number | null; point?: QuarterPoint; locked
 function WindowBars({ items, box, currency, yearLines, fakeHeights, points, activeKey, onPick }: {
   items: BarItem[]
   box: PlotBox
-  currency: string
+  currency: string | null
   /** A light line where each fiscal year starts (free cash flow). */
   yearLines: boolean
   /** Phones: made-up heights (0–1) for the locked slots, drawn blurred in the chart itself. */
@@ -459,7 +459,7 @@ function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLo
 
 type WindowProps = {
   points: QuarterPoint[]
-  currency: string
+  currency: string | null
   ariaLabel: string
   lock?: QuarterLock
   ticker: string
