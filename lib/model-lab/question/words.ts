@@ -382,13 +382,15 @@ export const PART_WORDS: Readonly<Record<PartId, string>> = {
   'compared-with': 'Compared with', 'final-test': 'Final test (hold-out)', periods: 'Period by period', luck: 'How the luck was counted', cases: 'Every case', assumed: 'What was assumed', 'not-looked-at': 'Not looked at', technical: 'All technical numbers', question: 'The question as it ran',
 }
 export const PART_TEXT = {
-  count: `${PARTS.length} parts`, more: `${PARTS.length - 1} more parts`, fewer: 'Fewer parts', moreHint: 'compared with, every case, all technical numbers', back: 'Back', nothing: 'Nothing to say',
+  count: `${PARTS.length} parts`, fewer: 'Fewer parts', moreHint: 'compared with, every case, all technical numbers', back: 'Back', nothing: 'Nothing to say',
   hardestFirst: 'The first is the hardest to beat: luck does as well as this answer against it most often.', luckIn100: 'Luck, in 100', range: 'The range', miss: 'How far off', closer: 'Closer by', usual: 'The usual', difference: 'Difference', link: 'Link', value: 'Value', period: 'Period', cases: 'Cases', sameWay: 'Same way', came: 'Came',
   luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', triesLuck: 'Luck, in 100: by itself, and with every try counted.',
-  casesFailed: 'The cases did not load', casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Earlier', later: 'Later', yes: 'Yes', no: 'No',
-  choices: 'The choices', settings: 'Settings', whole: 'The whole question, as text', made: 'Made', name: 'Its mark', definition: 'Definition', engine: 'Calculation', trust: 'Count of the luck', data: 'Data',
+  casesFailed: 'The cases did not load', casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', notUsed: 'Things not used', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
+  simple: 'Simple answer', choices: 'The choices', settings: 'Settings', whole: 'The whole question, as text', made: 'Made', name: 'Its mark', definition: 'Definition', engine: 'Calculation', trust: 'Count of the luck', data: 'Data',
 } as const
 
+export const moreParts = (n: number): string => `${count(n)} more ${plural(n, 'part')}`
+export const ownMiss = (miss: number, unit: Unit, type: AnswerType, rows: string): string => `${ownWord(type)} was ${missText(miss, unit)}, on average, in ${rows}.`
 const NAMED_FIRST: Partial<Record<AnswerType, string>> = { link: 'Spearman, Pearson, p-value', after: 'Median, events, p-value', number: 'MAE, RMSE, folds', yes_no: 'Brier, ROC AUC, folds' }
 const triesText = (n: number): string => `${count(n)} ${n === 1 ? 'try' : 'tries'}`
 export const luckHint = (cases: number, tries: number): string => `${count(cases)} separate cases, ${triesText(tries)}`
