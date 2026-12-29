@@ -1,5 +1,5 @@
 import type { HoldOut, HoldOutAsk, HoldOutJob, HoldOutOutcome, ModelLabError, Quote, QuoteHoldOut, Unit } from './contract'
-import { HOLDOUT_REFUSED, NO_HOLDOUT_NUMBERS, SEEN_BEFORE, firstFigures, noNumbersWhy, onlyOpening, openedElsewhere, ownOpening } from './holdout'
+import { HOLDOUT_REFUSED, NO_HOLDOUT_NUMBERS, SEEN_BEFORE, firstFigures, looksLine, noNumbersWhy, ownOpening } from './holdout'
 import type { PollStop } from './run-poll'
 import { shortVariant } from './results'
 import { REASON_NOT_RECORDED, variantFailedWhy } from './test-periods'
@@ -84,7 +84,7 @@ export type HoldOutStep = Readonly<{
   canCancel: boolean
   /** What the variant on the page can ask for: its button. */
   ask: HoldOutAsk | null
-  /** This variant's last hold-out gave no numbers, so its button asks again. */
+  /** This variant's hold-out is open, or its last one gave no numbers: its button asks again. */
   again: boolean
   /** The kept variant, where it is another one: the page its button is on. */
   elsewhere: string | null
@@ -96,7 +96,8 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
   const job = openJob(h)
   const ask = h.ask ?? null
   const own = ask !== null && ask.variantId === variantId
-  const elsewhere = openedElsewhere(h, runId)
+  const opened = ownOpening(h, runId, variantId)
+  const looked = own && !job ? looksLine(h) : null
   // A run of one variant has nothing to tell apart, and neither has the variant on the page.
   const of = (id: string) => (set && id !== variantId ? ` of ${shortVariant(id)}` : '')
 
@@ -105,17 +106,17 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
     const other = of(job.variantId)
     const now = doing(job)
     const head = other ? `The hold-out${other} is ${now}.` : job.cancelRequested ? 'Cancelling.' : `${now[0].toUpperCase()}${now.slice(1)}.`
-    // Until exact months can be opened more than once, the backend refuses the numbers of the second.
-    said = `${head} ${job.cancelRequested ? 'You are not charged.' : elsewhere ? 'Another run has opened these months, so it will end without numbers and you are not charged.' : `You are charged ${exactPrice(job.cost, unit)} only if it gives numbers.`}`
-  } else if (h.opened && ownOpening(h, runId, variantId)) {
-    said = openedText(h, of(h.opened.variantId ?? ''))
+    said = `${head} ${job.cancelRequested ? 'You are not charged.' : `You are charged ${exactPrice(job.cost, unit)} only if it gives numbers.`}`
+  } else if (h.opened && opened) {
+    said = openedText(h, of(h.opened.variantId))
   } else if (h.job) {
-    said = endedText(h.job, of(h.job.variantId), unit, elsewhere)
+    said = endedText(h.job, of(h.job.variantId), unit)
   } else if (h.status === 'sealed' && !(variantId && noNumbersWhy(h, variantId))) {
     said = [
       'Kept apart.',
       own && ask.stored ? 'Its numbers on these months are stored and not shown yet.' : null,
-      h.seenBefore ? SEEN_BEFORE.line : own && ask.stored ? null : 'This test has shown no numbers on these months.',
+      // The number of times, beside the button, says it already.
+      looked ? null : h.seenBefore ? SEEN_BEFORE.line : own && ask.stored ? null : 'This test has shown no numbers on these months.',
     ].filter(Boolean).join(' ')
   }
 
@@ -123,18 +124,19 @@ export function holdOutStep(h: HoldOut, { runId, variantId, set, unit }: Readonl
   if (!job && own) {
     const until = ask.until ? formatFullMoment(ask.until) : null
     next = [
+      looked,
       ask.stored ? 'Opening them costs nothing.' : null,
       takes(ask) ? `It takes ${takes(ask)}.` : null,
       overLimit(ask),
       until ? `You can ${ask.stored ? 'open them' : 'ask'} until ${until}.` : null,
     ].filter(Boolean).join(' ') || null
-  } else if (!job && ask) {
+  } else if (!job && ask && !opened) {
     next = `Only the kept variant, ${shortVariant(ask.variantId)}, can ${ask.stored ? 'open' : 'run'} it.`
-  } else if (!job && h.askUnavailable && !ownOpening(h, runId, variantId)) {
+  } else if (!job && h.askUnavailable && !opened) {
     next = closedText(h.askUnavailable, set)
   }
 
-  return { said, next, job, canCancel: job !== null && !job.cancelRequested && h.askUnavailable !== 'read_only_role', ask: own && !job ? ask : null, again: h.job?.variantId === variantId && h.job.status !== 'completed', elsewhere: !job && ask && !own ? ask.variantId : null }
+  return { said, next, job, canCancel: job !== null && !job.cancelRequested && h.askUnavailable !== 'read_only_role', ask: own && !job ? ask : null, again: opened || (h.job?.variantId === variantId && h.job.status !== 'completed'), elsewhere: !job && ask && !own && !opened ? ask.variantId : null }
 }
 
 /** Opened for this variant: its first figures at once, since they are what was asked for; the rest is in the record under the bar. */
@@ -143,12 +145,12 @@ function openedText(h: HoldOut, of: string): string {
   return `${h.job?.status === 'completed' ? `The hold-out${of} gave its numbers` : `The hold-out${of} is open`}${figures ? `: ${figures}` : ''}. These months now count as seen.`
 }
 
-/** How the last hold-out ended, and what it cost. `elsewhere`: the opening that stands is of another run, so this one is told apart from it. */
-function endedText(job: HoldOutJob, of: string, unit: Unit, elsewhere: boolean): string {
-  const it = elsewhere ? `This run’s hold-out${of}` : `The hold-out${of}`
+/** How the last hold-out ended, and what it cost. */
+function endedText(job: HoldOutJob, of: string, unit: Unit): string {
+  const it = `The hold-out${of}`
   if (job.status === 'completed') return `${it} gave its numbers. These months now count as seen.`
   const charged = job.cost === 0 ? 'You were not charged' : `You were charged ${exactPrice(job.cost, unit)}`
-  if (job.status === 'cancelled') return `${of || elsewhere ? `${it} was cancelled` : 'Cancelled'}. ${charged} and saw no numbers.`
+  if (job.status === 'cancelled') return `${of ? `${it} was cancelled` : 'Cancelled'}. ${charged} and saw no numbers.`
   return `${it} gave no numbers. ${job.failure ? variantFailedWhy(job.failure) : REASON_NOT_RECORDED} ${charged}.`
 }
 
@@ -157,12 +159,12 @@ export const openedCost = (h: HoldOut, unit: Unit): string | null =>
   h.job?.status === 'completed' && h.opened?.variantId === h.job.variantId ? exactPrice(h.job.cost, unit) : null
 
 /** The hold-out in one line, for a phone: the check before it opens. */
-export function holdOutLine(h: HoldOut, runId: string, variantId: string): string {
+export function holdOutLine(h: HoldOut, variantId: string): string {
   if (!h.applied) return 'No hold-out in this run'
   const job = openJob(h)
   if (job) return job.status === 'queued' ? 'Waiting to start' : 'Running'
   if (noNumbersWhy(h, variantId) && !h.job) return NO_HOLDOUT_NUMBERS.title
-  if (h.status === 'opened') return openedElsewhere(h, runId) ? 'Opened by another run' : 'Opened'
+  if (h.status === 'opened') return 'Opened'
   return h.months ? `${h.months} months kept apart · not opened` : 'Kept apart · not opened'
 }
 
@@ -176,15 +178,14 @@ export function keepMeanwhile(h: HoldOut, variantId: string): string | null {
 
 /* ---------- asking ---------- */
 
-/** What the person reads before paying, under the price: one fact a line. `set`: the run has other variants, which the opening also stops. */
-export function askFacts(h: HoldOut, ask: HoldOutAsk, set: boolean): readonly string[] {
+/** What the person reads before paying, under the price: one fact a line. */
+export function askFacts(h: HoldOut, ask: HoldOutAsk): readonly string[] {
   const days = h.from && h.to ? formatDayRange(h.from, h.to) : null
   const until = ask.until ? formatFullMoment(ask.until) : null
   return [
     days ? `Months kept apart: ${days}.` : null,
-    h.seenBefore ? SEEN_BEFORE.line : null,
+    looksLine(h) ?? (h.seenBefore ? SEEN_BEFORE.line : null),
     'The numbers show when it ends, and these months then count as seen.',
-    onlyOpening(set),
     'It uses the newest version of the program, which may not be the one your test used.',
     overLimit(ask),
     'If it gives no numbers, you are not charged.',

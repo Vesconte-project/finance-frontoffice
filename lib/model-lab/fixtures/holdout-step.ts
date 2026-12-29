@@ -12,11 +12,10 @@ import { daysAgoIso } from './world'
  * `ask`: nothing asked yet. `bare`: the same, with no guess of the time and no last day. `long`: its guess is over the time limit.
  * `stored`: an older run, whose numbers open free. `queued`, `running`, `cancelling`: a job that stays so.
  * `failed`, `unrecorded` (no reason stored), `cancelled`: how the last one ended. `opened`: it gave its numbers.
- * `price`: the price changes between the page and the press. `overtaken`, `overtaken-ended`: another run opened the same
- * months while this one ran, and the platform then takes no numbers of it. `elsewhere`: another run opened them, and none was
- * asked for here. `gone`: the results of the run expired, with nothing asked.
+ * `price`: the price changes between the page and the press. `looked`: another run opened the same months twice.
+ * `sibling`: the first variant of a set opened them, and the kept one has not. `gone`: the results of the run expired, with nothing asked.
  */
-export const HOLDOUT_STEPS = ['absent', 'ask', 'bare', 'long', 'stored', 'queued', 'running', 'cancelling', 'failed', 'unrecorded', 'cancelled', 'opened', 'price', 'overtaken', 'overtaken-ended', 'elsewhere', 'gone'] as const
+export const HOLDOUT_STEPS = ['absent', 'ask', 'bare', 'long', 'stored', 'queued', 'running', 'cancelling', 'failed', 'unrecorded', 'cancelled', 'opened', 'price', 'looked', 'sibling', 'gone'] as const
 export type HoldOutStepFixture = (typeof HOLDOUT_STEPS)[number]
 
 /** Seconds after it was asked: a worker takes it, and it ends. A cancel takes the worker two seconds. */
@@ -57,12 +56,12 @@ export const endedAt = (job: FixtureHoldOutJob): number => (job.stands ? job.ask
 
 /** The job a scenario starts with, asked for twenty minutes ago; none when nothing was asked. */
 export function scenarioJob(step: HoldOutStepFixture, testId: string, variantId: string, now: number): FixtureHoldOutJob | null {
-  const stands = step === 'cancelling' || step === 'overtaken' ? 'running' : step === 'unrecorded' || step === 'overtaken-ended' ? 'failed' : step === 'opened' ? 'completed' : step === 'queued' || step === 'running' || step === 'failed' || step === 'cancelled' ? step : null
+  const stands = step === 'cancelling' ? 'running' : step === 'unrecorded' ? 'failed' : step === 'opened' ? 'completed' : step === 'queued' || step === 'running' || step === 'failed' || step === 'cancelled' ? step : null
   if (!stands) return null
   const askedAt = now - 20 * 60_000
   return {
     id: fixtureId(`holdout:${testId}:${step}`), variantId, cost: HOLDOUT_PRICE, askedAt, stands, neverStarts: false,
-    failure: step === 'failed' ? withoutHoldOutNumbers([variantId])[0] : step === 'overtaken-ended' ? { ...withoutHoldOutNumbers([variantId])[0], failureCode: 'already_opened_elsewhere', failureStage: 'results' } : null,
+    failure: step === 'failed' ? withoutHoldOutNumbers([variantId])[0] : null,
     // Far ahead: the worker of this scenario never answers the cancel.
     cancelledAt: step === 'cancelling' ? now + 86_400_000 : null,
   }
@@ -81,11 +80,11 @@ export function servedAsk(step: HoldOutStepFixture, variantId: string, priceMove
   return { variantId, stored: false, cost: priceMoved ? PRICE_AFTER : HOLDOUT_PRICE, estimatedSeconds: 1210, limitSeconds: LIMIT_SECONDS, mayNotFinish: false, until }
 }
 
-/** The run whose opening stands in the `overtaken` scenarios. */
+/** The run that opened the months in the `looked` scenario. */
 export const OTHER_RUN = fixtureId('test:another-run')
 
 /** A receipt from before the step: the run paid for its hold-out inside its main test, on a line of its own. */
-export const withPaidHoldOut = (receipt: Quote): Quote => ({ ...receipt, total: Math.round((receipt.total + PAID_IN_RUN) * 1000) / 1000, lines: [...receipt.lines, { key: 'holdout', label: 'Hold-out · sealed pass', amount: PAID_IN_RUN, note: 'Kept apart until opened once' }] })
+export const withPaidHoldOut = (receipt: Quote): Quote => ({ ...receipt, total: Math.round((receipt.total + PAID_IN_RUN) * 1000) / 1000, lines: [...receipt.lines, { key: 'holdout', label: 'Hold-out · sealed pass', amount: PAID_IN_RUN, note: 'Kept apart until opened' }] })
 
 const round = (x: number, digits: number) => Number(x.toFixed(digits))
 /**
@@ -110,7 +109,7 @@ export const EXPIRED_NUMBERS: HoldOutResults = { variantId: EXPIRED_VARIANT, tra
 
 /** The hold-out of a run whose content expired: what was opened stays, a job goes on, and nothing more can be asked. */
 export function expiredHoldOut(testId: string, job: HoldOutJob | null, openedBy: string, numbers: HoldOutResults | null): HoldOut {
-  const base = { applied: true, ...EXPIRED_MONTHS, seenBefore: false, notScored: [], ask: null, askUnavailable: job?.status === 'queued' || job?.status === 'running' ? 'holdout_running' : 'results_expired', job }
+  const base = { applied: true, ...EXPIRED_MONTHS, seenBefore: false, looks: job?.status === 'completed' ? 1 : 0, others: [], notScored: [], ask: null, askUnavailable: job?.status === 'queued' || job?.status === 'running' ? 'holdout_running' : 'results_expired', job }
   if (job?.status !== 'completed') return { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
   const opened: HoldOutOpening = { testId, variantId: job.variantId, keepIndex: 1, openedBy, openedAt: job.askedAt, from: EXPIRED_MONTHS.from, to: EXPIRED_MONTHS.to, configurationsSeen: 3, seenBefore: false }
   return { status: 'opened', reason: 'opened_once', ...base, opened, results: numbers }

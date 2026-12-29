@@ -205,8 +205,8 @@ export const shortVariant = (id: string): string => id.replace(/^v0*/, 'v')
 const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
 const HOLDOUT_JOB_STATUSES: readonly HoldOutJobStatus[] = ['queued', 'running', 'completed', 'failed', 'cancelled']
 
-/** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. The run it names is null once that run is deleted. */
-export function isHoldOutOpening(o: unknown): boolean {
+/** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. An older backend names no run once that run is deleted. */
+function isHoldOutOpening(o: unknown): boolean {
   return isRecord(o) && textOrNull(o.testId) && textOrNull(o.variantId) && (o.keepIndex === null || isCount(o.keepIndex)) && isText(o.openedBy) && isText(o.openedAt) && !Number.isNaN(Date.parse(o.openedAt))
     && isDay(o.from) && isDay(o.to) && isCount(o.configurationsSeen) && typeof o.seenBefore === 'boolean'
 }
@@ -216,6 +216,9 @@ export function isNotScored(row: unknown): boolean {
   return isRecord(row) && isText(row.variantId) && textOrNull(row.failureCode) && textOrNull(row.failureStage) && textOrNull(row.failureReason)
     && isRecord(row.unavailable) && Object.values(row.unavailable).every(isText) && (row.failureReason !== null || isText(row.unavailable.failureReason))
 }
+
+const isHoldOutResults = (r: unknown): r is Json =>
+  isRecord(r) && isText(r.variantId) && (r.tradingDays === null || isCount(r.tradingDays)) && isRecord(r.metrics) && Object.values(r.metrics).every((m) => m === null || isNumber(m))
 
 /**
  * The hold-out (B3.1, finance-backend #162): strict on what it reads, additive on the rest.
@@ -231,11 +234,7 @@ function checkHoldOut(value: unknown): void {
   if (value.seenBefore !== undefined && value.seenBefore !== null && typeof value.seenBefore !== 'boolean') fail()
   if (value.opened !== undefined && value.opened !== null && !isHoldOutOpening(value.opened)) fail()
   if (value.notScored !== undefined && !listOf(value.notScored, isNotScored)) fail()
-  const r = value.results
-  if (r !== undefined && r !== null) {
-    if (!isRecord(r) || !isText(r.variantId) || !(r.tradingDays === null || isCount(r.tradingDays)) || !isRecord(r.metrics)) fail()
-    if (!Object.values(r.metrics).every((m) => m === null || isNumber(m))) fail()
-  }
+  if (value.results !== undefined && value.results !== null && !isHoldOutResults(value.results)) fail()
   if (!HOLDOUT_STATUSES.has(value.status as string)) return
   if (value.status !== 'not_available' && (value.applied !== true || !isDay(value.from) || !isDay(value.to))) fail()
   if (value.status === 'opened' && !isRecord(value.opened)) fail()
@@ -282,17 +281,39 @@ function withHoldOutStep(value: Record<string, unknown>): Record<string, unknown
 const withEnginesChanged = (results: Record<string, unknown>): Record<string, unknown> =>
   results.enginesChanged === undefined || typeof results.enginesChanged === 'boolean' ? results : { ...results, enginesChanged: null }
 
-/** The hold-out as served, with its step read alone, and so its numbers' test periods (ENG-1570) and days (ENG-1723). */
-function withSealedParts(value: unknown): unknown {
+/** The numbers of one hold-out, with their test periods (ENG-1570) and days (ENG-1723) read alone. */
+const withNumbersParts = (results: Record<string, unknown>): Record<string, unknown> => withEnginesChanged(withHoldOutDays(withTestPeriods(results)))
+
+/**
+ * How often these months were opened, and the other variants' hold-outs (ENG-504 part E), each read alone: absent stays
+ * absent, a count that does not fit is not known, a row without a readable opening is left out, and numbers that do not
+ * fit are not served.
+ */
+function withLooks(value: Record<string, unknown>): Record<string, unknown> {
+  const { looks, others, ...rest } = value
+  const rows = Array.isArray(others) ? others.filter((o): o is Json => isRecord(o) && isHoldOutOpening(o.opened)) : []
+  return {
+    ...rest,
+    ...(looks === undefined ? {} : { looks: isCount(looks) ? looks : null }),
+    ...(others === undefined ? {} : { others: rows.map((o) => ({ opened: o.opened, results: isHoldOutResults(o.results) ? withNumbersParts(o.results) : null })) }),
+  }
+}
+
+/** An older backend answers with the opening of another run, or of a deleted one: this run's hold-out is not opened by it, and `seenBefore` says that the dates were seen. */
+const withOwnOpening = (value: Record<string, unknown>, runId: unknown): Record<string, unknown> =>
+  value.status === 'opened' && isRecord(value.opened) && value.opened.testId !== runId ? { ...value, status: 'sealed', reason: 'not_opened', opened: null, results: null } : value
+
+/** The hold-out of the run `runId` as served, with its step, its looks and its numbers' parts read alone. */
+function withSealedParts(value: unknown, runId: unknown): unknown {
   if (!isRecord(value)) return value
-  const step = withHoldOutStep(value)
-  return isRecord(step.results) ? { ...step, results: withEnginesChanged(withHoldOutDays(withTestPeriods(step.results))) } : step
+  const step = withOwnOpening(withLooks(withHoldOutStep(value)), runId)
+  return isRecord(step.results) ? { ...step, results: withNumbersParts(step.results) } : step
 }
 
 /** The `hold_out` of an opening's answer, read as on the results. */
-export function parseHoldOut(value: unknown): HoldOut {
+export function parseHoldOut(value: unknown, runId: string): HoldOut {
   checkHoldOut(value)
-  return withSealedParts(value) as HoldOut
+  return withSealedParts(value, runId) as HoldOut
 }
 
 /* ---------- stage counts and honest set results (finance-backend #164, #173; R5 G1, G2, D6) ---------- */
@@ -425,7 +446,7 @@ function withPeriods(value: Json): Json {
   return {
     ...value,
     variants: (value.variants as Json[]).map(withTestPeriods),
-    holdOut: withSealedParts(value.holdOut),
+    holdOut: withSealedParts(value.holdOut, value.id),
     ...(failed ? { failedVariants: failed.map((f) => (readReasonCode(f.failureReason) === f.failureReason ? f : { ...f, failureReason: null })) } : {}),
   }
 }

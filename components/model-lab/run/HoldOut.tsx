@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils'
 import Fold from '../results/Fold'
 import MissingValue from '@/components/ui/MissingValue'
 import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, hurdleText, onScale, valueText } from '@/lib/model-lab/checks'
-import type { CheckFamily, HoldOut as HoldOutView, HoldOutOpening, Unit } from '@/lib/model-lab/contract'
+import type { CheckFamily, HoldOut as HoldOutView, HoldOutOther, Unit } from '@/lib/model-lab/contract'
 import { holdOutDays } from '@/lib/model-lab/counted-days'
-import { NO_HOLDOUT_NUMBERS, NO_NUMBERS_SERVED, SEEN_BEFORE, holdOutNone, holdOutPhase, noNumbersText, openedElsewhere, openings, ownOpening, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
+import { NO_HOLDOUT_NUMBERS, NO_NUMBERS_SERVED, SEEN_BEFORE, firstFigures, holdOutNone, holdOutPhase, looksLine, noNumbersText, ofVariant, openings, ownOpening, periodBar, secondJudgment, sealedMetricRows, type PeriodBar } from '@/lib/model-lab/holdout'
 import { askFacts, holdOutStep, openedCost, stepMark } from '@/lib/model-lab/holdout-step'
 import { shortVariant } from '@/lib/model-lab/results'
 import { reportHref } from '@/lib/model-lab/run-report'
@@ -21,7 +21,7 @@ import { PeriodCount, PeriodsLeftOut } from './TestPeriods'
 /*
  * The hold-out in block 3 (docs/features/model-lab-checks.md §5):
  * the period bar with the reserved stretch hatched and a mark for each opening;
- * "kept, not opened" or "opened on <day> by you", or by another run; the log of openings;
+ * "kept, not opened" or "opened on <day> by you"; the log of the openings of this run's variants;
  * "seen before" when the owner has already seen results on some of these dates; once opened,
  * each claim judged a second time on its numbers beside its public row.
  * The same figures at every depth. Every opening is the owner's own: the platform
@@ -39,7 +39,7 @@ export const RESULTS_REMOVED_ID = 'results-removed'
 
 const HATCH = 'repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparent 1.5px 5px)'
 
-function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOpening[] }) {
+function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOther[] }) {
   const pctOf = (x: number) => `${(x * 100).toFixed(2)}%`
   return (
     <figure className="space-y-1.5" data-holdout-bar="" {...boardElement('checks.holdout-timeline')}>
@@ -50,7 +50,7 @@ function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOpening[
           style={{ width: pctOf(bar.holdShare), backgroundImage: HATCH }}
           data-holdout-reserved=""
         />
-        {opened.map((o, k) => (
+        {opened.map(({ opened: o }, k) => (
           // One mark per opening, above the stretch it opened.
           <span
             key={`${o.openedAt}-${k}`}
@@ -77,7 +77,7 @@ function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOpening[
   )
 }
 
-function Status({ h, runId, cost }: { h: HoldOutView; runId: string; cost: string | null }) {
+function Status({ h, cost }: { h: HoldOutView; cost: string | null }) {
   const phase = holdOutPhase(h)
   if (phase === 'sealed') {
     return (
@@ -91,8 +91,7 @@ function Status({ h, runId, cost }: { h: HoldOutView; runId: string; cost: strin
     return (
       <span className="inline-flex items-center gap-1.5" data-holdout-status="opened">
         <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 bg-[var(--text)]" />
-        {/* Beside what this run's own hold-out came to: an opening of another run is not this one's. */}
-        {openedElsewhere(h, runId) ? `Opened by ${h.opened.testId === null ? 'a run you have since deleted' : 'another run'} on ${formatFullDay(h.opened.openedAt)}` : `Opened on ${formatFullDay(h.opened.openedAt)} by you${cost ? ` · ${cost}` : ''}`}
+        {`Opened on ${formatFullDay(h.opened.openedAt)} by you${cost ? ` · ${cost}` : ''}`}
       </span>
     )
   }
@@ -110,7 +109,8 @@ function SeenBefore() {
   )
 }
 
-function Log({ h, runId }: { h: HoldOutView; runId: string }) {
+/** Every opening of this run. That of a variant which is not on the page also has its first figures, and the way to its page. */
+function Log({ h, runId, variantId }: { h: HoldOutView; runId: string; variantId: string | null }) {
   const list = openings(h)
   return (
     // With no opening the log is one line ("Openings · None yet."), so the block keeps the board's height.
@@ -118,14 +118,20 @@ function Log({ h, runId }: { h: HoldOutView; runId: string }) {
       <h4 className="text-caption text-content-muted">Openings</h4>
       {list.length ? (
         <ol className="space-y-1">
-          {list.map((o, k) => (
+          {list.map(({ opened: o, results }, k) => (
             <li key={`${o.openedAt}-${k}`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[12px] tabular-nums text-content-primary" data-holdout-opening="">
               <span className="text-content-muted">{k + 1}</span>
               <span>{formatFullMoment(o.openedAt)}</span>
               <span className="font-sans">by you</span>
-              {o.variantId === null ? null : <span>variant {o.variantId}{o.testId === runId ? '' : ', another run'}</span>}
+              <span>variant {o.variantId}</span>
               <span>{o.configurationsSeen.toLocaleString('en-US')} configurations seen</span>
               {o.seenBefore ? <span className="font-sans" data-opening-seen-before="">seen before</span> : null}
+              {list.length > 1 && o.variantId !== variantId ? (
+                <>
+                  {firstFigures(results) ? <span className="font-sans" data-opening-figures="">{firstFigures(results)}</span> : null}
+                  {variantId ? <span className="font-sans"><ToVariant runId={runId} id={o.variantId} /></span> : null}
+                </>
+              ) : null}
             </li>
           ))}
         </ol>
@@ -178,7 +184,7 @@ function ToVariant({ runId, id }: { runId: string; id: string }) {
   return <Link href={reportHref(runId, { tab: 'checks', variant: id })} className="inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" data-holdout-to-variant={id}>{`Open ${shortVariant(id)}`}</Link>
 }
 
-export default function HoldOut({ h, runId, variantId, set, unit, kept, canOpen, publicStart, claim, foldRecord = false, paid = false }: {
+export default function HoldOut({ h: served, runId, variantId, set, unit, kept, canOpen, publicStart, claim, foldRecord = false, paid = false }: {
   h: HoldOutView
   runId: string
   /** Null for a run whose variants were removed after the retention period: only what was opened, or runs, is left. */
@@ -199,6 +205,7 @@ export default function HoldOut({ h, runId, variantId, set, unit, kept, canOpen,
   /** The run paid for its hold-out inside its main test (`paidInRun`). */
   paid?: boolean
 }) {
+  const h = ofVariant(served, variantId)
   const phase = holdOutPhase(h)
   const bar = phase === 'sealed' || phase === 'opened' ? periodBar(h, publicStart) : null
   const opened = openings(h)
@@ -220,14 +227,14 @@ export default function HoldOut({ h, runId, variantId, set, unit, kept, canOpen,
           {/* On the run report the card already has this title. */}
           <span className={step && foldRecord ? 'sr-only' : undefined}>Hold-out</span>
           <span className="text-caption font-normal">
-            {noNumbers && !h.job ? <MissingValue variant="label" reason={NO_HOLDOUT_NUMBERS.title} subject="Hold-out" /> : <Status h={h} runId={runId} cost={openedCost(h, unit)} />}
+            {noNumbers && !h.job ? <MissingValue variant="label" reason={NO_HOLDOUT_NUMBERS.title} subject="Hold-out" /> : <Status h={h} cost={openedCost(h, unit)} />}
           </span>
         </h3>
         {/* A backend without the step has the numbers already: the same button opens those an older run stored. */}
-        {variantId && (step ? step.ask?.stored : !noNumbers && phase === 'sealed' && kept && canOpen) ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} set={set} /> : null}
+        {variantId && (step ? step.ask?.stored : !noNumbers && phase === 'sealed' && kept && canOpen) ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} looked={looksLine(h)} /> : null}
         {/* Also while nothing can be asked: its dialog says what stopped the last ask, or that no answer came. */}
         {step && variantId ? (
-          <AskHoldOut key={variantId} testId={runId} ask={step.ask?.stored ? null : step.ask} mark={stepMark(h)} name={set ? shortVariant(variantId) : 'this run'} facts={step.ask ? askFacts(h, step.ask, set) : []} unit={unit} again={step.again} saidId={SAID_ID} removedId={RESULTS_REMOVED_ID} />
+          <AskHoldOut key={variantId} testId={runId} ask={step.ask?.stored ? null : step.ask} mark={stepMark(h)} name={set ? shortVariant(variantId) : 'this run'} facts={step.ask ? askFacts(h, step.ask) : []} unit={unit} again={step.again} saidId={SAID_ID} removedId={RESULTS_REMOVED_ID} />
         ) : null}
         {step?.job ? <HoldOutRunning testId={runId} jobId={step.job.id} mark={stepMark(h)} canCancel={step.canCancel} saidId={SAID_ID} /> : null}
         {/* Why a variant has no numbers, though its run paid for them, and what that leaves standing. */}
@@ -258,8 +265,7 @@ export default function HoldOut({ h, runId, variantId, set, unit, kept, canOpen,
         const parts = (
           <>
           {seenBefore ? <SeenBefore /> : null}
-          {logged ? <Log h={h} runId={runId} /> : null}
-          {phase === 'opened' && !own && !sibling ? <p className="text-caption text-content-muted" data-holdout-other-run="">{h.opened?.testId === null ? 'Opened from a run you have since deleted.' : 'Opened from another run of the same stocks and rule.'}</p> : null}
+          {logged ? <Log h={h} runId={runId} variantId={variantId} /> : null}
           {phase === 'opened' && own && claim ? <JudgedTwice claim={claim} h={h} /> : null}
           {phase === 'opened' && own && h.results ? (
             <dl className="flex flex-wrap gap-x-8 gap-y-2" data-holdout-sealed="">

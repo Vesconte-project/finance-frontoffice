@@ -81,8 +81,6 @@ type Props = Readonly<{
   horizon: string | null
   baseRate: BaseRateView
   judgedOn: React.ReactNode
-  /** The run on the page: an opening of these months can be of another. */
-  runId: string
   holdOut: HoldOut
   holdOutServed: React.ReactNode | null
   /** The variant on the page: its hold-out may have no numbers while another's has. */
@@ -510,7 +508,7 @@ export default function ChecksTab(p: Props) {
 
   /* Hold-out */
   const drawn = holdOutDrawn(p.holdOut, p.holdOutServed)
-  const holdOutText = holdOutLine(p.holdOut, p.runId, p.variantId)
+  const holdOutText = holdOutLine(p.holdOut, p.variantId)
   const holdOutCard = (
     <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]" block={{ id: 'honesty.hold_out', state: 'ok' }}>
       <div className="space-y-3 pt-1" data-holdout-board={drawn ? 'served' : p.holdOut.applied ? 'being-built' : 'none'}>

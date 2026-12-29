@@ -165,7 +165,7 @@ function report(value: unknown): Report {
 
 /* ---------- the hold-out on the card and on a candidate ---------- */
 
-export const HOLDOUT_STATUSES = ['sealed', 'opened', 'opened_by_another_model'] as const
+export const HOLDOUT_STATUSES = ['sealed', 'opened'] as const
 export type HoldOutStatus = (typeof HOLDOUT_STATUSES)[number]
 export type ClaimId = (typeof CLAIM_CHECKS)[number]
 /** One claim judged a second time on the sealed numbers: one point against the plain threshold. */
@@ -220,7 +220,9 @@ function sealedResults(value: unknown): ModelHoldOut['results'] {
   return { tradingDays: (value.tradingDays as number | null | undefined) ?? null, metrics: value.metrics as Record<string, number | null>, ...parts }
 }
 
-export function parseModelHoldOut(value: unknown): ModelHoldOut {
+export function parseModelHoldOut(served: unknown): ModelHoldOut {
+  // An older backend names the opening of another model of the same months: this model's own hold-out is not opened by it.
+  const value = isRecord(served) && served.status === 'opened_by_another_model' ? { ...served, status: 'sealed', opened: null } : served
   if (!isRecord(value) || !isText(value.from) || !isText(value.to) || !isText(value.status) || !(HOLDOUT_STATUSES as readonly string[]).includes(value.status)) fail()
   const claims = value.claims === null ? null : Array.isArray(value.claims) ? value.claims.map(claim) : fail()
   const status = value.status as HoldOutStatus
@@ -470,7 +472,6 @@ export const WITHDRAW_REFUSED: Readonly<Record<WithdrawRefusal, string>> = {
 export const HOLDOUT_STATUS_WORD: Readonly<Record<HoldOutStatus, string>> = {
   sealed: 'Not opened',
   opened: 'Opened',
-  opened_by_another_model: 'Opened on another model',
 }
 
 /** What the owner can do with a model now: propose it, withdraw it, or nothing. */
