@@ -107,10 +107,12 @@ test('keep, download, and a question that follows', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Every case' })).toHaveAttribute('href', 'https://files.example/cases.ndjson')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'More', exact: true })).toBeFocused()
+  // The Ask page opens with the same move, and nothing of the question is in its address.
+  const asked = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/question/ask'))
   await page.getByRole('button', { name: 'Use this forecast inside another question' }).click()
+  expect((await asked).postDataJSON()).toEqual({ question: null, from: { test_id: TEST.number, version: 1 }, dropped: [], typed: null, moves: [{ do: 'use_inside' }] })
   await expect(page).toHaveURL(/\/lab\/new$/)
-  const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('vesconte_lab_question_v1') ?? 'null'))
-  expect(draft).toEqual({ question: null, from: { test_id: TEST.number, version: 1 }, dropped: [], typed: null, moves: [{ do: 'use_inside' }] })
+})
 })
 
 test('a drawing that did not load is one block with a way to try again; the rest is whole', async ({ page }) => {
