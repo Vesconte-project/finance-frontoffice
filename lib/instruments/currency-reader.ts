@@ -1,8 +1,9 @@
 import 'server-only'
-import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
-import { MIDDLE_CHANGE, type CurrencyChanges, type CurrencyRelated, type CurrencyShares, type CurrencyStudy, type CurrencyUsers, type MonthsOf, type NoFigure, type ShareMarket } from './currencies'
-import { formatInstrumentDate, formatInstrumentValue } from './format'
+import { count, day, each, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
+import { type CurrencyChanges, type CurrencyRelated, type CurrencyShares, type CurrencyStudy, type CurrencyUsers, type MonthsOf, type NoFigure, type ShareMarket } from './currencies'
+import { formatInstrumentDate } from './format'
 import { instrumentHref } from './href'
+import { linkIn } from './links-reader'
 import { DIVIDENDS } from './markets'
 import { moneyWords, oneOfMoney } from './money-words'
 import { binsOf, changesIn, chapterOf, dailyMove, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
@@ -107,7 +108,6 @@ function said(known: Readonly<Record<string, string>>, code: string, of: string)
   return null
 }
 
-/** The backend tells the sides apart before anything is rounded: two middles that the page writes the same have no better side. */
 function shareMarket(value: unknown, where: string): ShareMarket {
   const one = object(value, where), head = object(one.instrument, `${where}.instrument`), id = words(head.id, `${where}.instrument.id`)
   oneOf('index')(head.kind, `${where}.instrument.kind`)
@@ -116,9 +116,8 @@ function shareMarket(value: unknown, where: string): ShareMarket {
   if (missing) return { ...market, missing: said({ few_months: 'Too few months' }, missing, 'A reason for no figures of a market') ?? NOT_KNOWN, months: null }
   const side = (key: 'rose' | 'fell'): MonthsOf => { const raw = object(one[key], `${where}.${key}`); return { months: count(raw.months, `${where}.${key}.months`), middle: number(raw.middle, `${where}.${key}.middle`) } }
   const since = month(one.since, `${where}.since`), until = month(one.until, `${where}.until`), rose = side('rose'), fell = side('fell')
-  const apart = flag(one.stands, `${where}.stands`) && formatInstrumentValue(rose.middle, MIDDLE_CHANGE) !== formatInstrumentValue(fell.middle, MIDDLE_CHANGE)
   if (until < since) refuse(`${where}.until`)
-  return { ...market, missing: null, months: { since, until, leftOut: count(one.leftOut, `${where}.leftOut`), rose, fell, better: !apart ? null : rose.middle > fell.middle ? 'rose' : 'fell' } }
+  return { ...market, missing: null, months: { since, until, leftOut: count(one.leftOut, `${where}.leftOut`), rose, fell, link: orNull(linkIn)(one.link, `${where}.link`) } }
 }
 
 /** Null for a backend that has neither the markets nor a reason for none: it does not know the question. */

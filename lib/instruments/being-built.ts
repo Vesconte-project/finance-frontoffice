@@ -210,7 +210,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       chapters: [
         [
           chapter('net-exports', 'Net exports by country', 280, 150, 'Which countries sell more than they buy, and what part of world trade that is.'),
-          chapter('currencies', 'Linked currencies', 280, 170, 'The currencies that rise and fall with the price.'),
+          chapter('currencies', 'Currencies and the price', 280, 170, 'How closely each currency moves with the price.'),
         ],
         chapter('inflation', 'Contribution to inflation', 190, 140, 'How many points this group of goods added to the inflation of the euro area, month by month.'),
         chapter('rules', 'Policy decisions', 130, 130, 'The meetings and rules ahead that can change supply or demand, by day.'),

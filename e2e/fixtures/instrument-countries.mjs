@@ -1,5 +1,6 @@
 import { drawnAs, measure, monthsBack, on, plus, RANGES, weekday } from './instrument-currencies.mjs'
 import { belowHigh, besideLine, CHANGES, euro, lineOf, PUBLISHED, returnParts, thinned, UNSUPPORTED } from './instrument-markets.mjs'
+import { linkAll } from './links.mjs'
 
 /**
  * Invented countries, as the backend sends them (`/v1/instruments/<id>/study`, `/links` and `/v1/instruments/values`):
@@ -214,8 +215,8 @@ function related(slug, land, currency) {
   if (!land.market) return { ...head, own: { currency: null, missing: 'no_index', change: null, line: null }, peers: [], pending: [] }
   const own = year(slug)
   if (own.missing) return { ...head, own, peers: [], pending: [] }
-  const peers = Object.keys(COUNTRIES).filter((one) => one !== slug && COUNTRIES[one].market).map((one, index) => { const said = year(one); return { ...said, instrument: { id: `country:${one}`, kind: 'country', name: COUNTRIES[one].name }, basis: null, weeks: said.missing ? 0 : 53, tie: said.missing ? null : TIES[index % TIES.length], ...(said.missing ? { noTie: 'few_weeks' } : {}) } })
-  return { ...head, own, peers, pending: [], sources: quoted(['change_1y']) }
+  const peers = Object.keys(COUNTRIES).filter((one) => one !== slug && COUNTRIES[one].market).map((one, index) => { const said = year(one); return { ...said, instrument: { id: `country:${one}`, kind: 'country', name: COUNTRIES[one].name }, basis: null, link: said.missing ? null : TIES[index % TIES.length], ...(said.missing ? { noTie: 'few_weeks' } : {}) } })
+  return { ...head, own, peers: linkAll(peers, 53), pending: [], sources: quoted(['change_1y']) }
 }
 
 function study(slug, land, line, currency) {

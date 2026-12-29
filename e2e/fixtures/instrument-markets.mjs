@@ -1,5 +1,6 @@
 import { coinFunds, NO_COIN_FUNDS } from './instrument-coin-funds.mjs'
 import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round, six, weekday } from './instrument-currencies.mjs'
+import { linkAll, linkAt, linkOf } from './links.mjs'
 
 /**
  * Invented indexes, coins and company credit, as the backend sends them (`/v1/instruments/<id>/study`, `/related`, `/exposure` and
@@ -154,13 +155,12 @@ const SHARES = [0, 1, 2, 5, 10], LAST_WEEK = '2026-12-18'
 /** What a coin moved with by week, and a fund with a part of it. `noPortfolio`: why there is no such fund. */
 function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 'crypto:qa-fresh': 'few_years', 'crypto:qa-ether': 'price_gap' }[id] ?? null) {
   const { name, first } = MARKETS[id], turn = currency === 'EUR' ? 0.05 : 0, weeks = Math.floor((Date.parse(LAST_WEEK) - Date.parse(first)) / DAY / 7), fund = (code, called) => ({ id: code, kind: 'fund', name: called })
-  const said = (tie, count) => { const reach = 1.96 / Math.sqrt(count - 3), at = Math.atanh(tie); return { low: round(Math.tanh(at - reach), 3), high: round(Math.tanh(at + reach), 3) } }
-  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, tie], place) => {
+  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, link], place, all) => {
     const count = Math.min(weeks, 520), dates = Array.from({ length: count }, (_, week) => plus(LAST_WEEK, (week + 1 - count) * 7)), own = dates.map((_, week) => round(Math.sin(week * 1.7) * 6, 2))
     return {
-      instrument, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, long]) => long <= count).map(([key, long], index) => { const held = round(tie + turn - index * 0.04, 3); return { key, tie: held, ...said(held, long), weeks: long } }),
-      through: dates.filter((_, week) => week >= 51 && (count - 1 - week) % 4 === 0).map((date, week) => { const held = round(tie * (0.7 + 0.3 * Math.cos(week / 7)), 3); return { date, tie: held, ...said(held, 52) } }),
-      weeks: { dates, own, other: own.map((move, week) => round(move * tie / 4 + Math.cos(week * 2.3 + place), 2)) },
+      instrument, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, long]) => long <= count).map(([key, long], index) => { return { key, link: linkOf(round(link + turn - index * 0.04, 3), long, all.length) } }),
+      through: dates.filter((_, week) => week >= 51 && (count - 1 - week) % 4 === 0).map((date, week) => { return { date, link: linkAt(round(link * (0.7 + 0.3 * Math.cos(week / 7)), 3)) } }),
+      weeks: { dates, own, other: own.map((move, week) => round(move * link / 4 + Math.cos(week * 2.3 + place), 2)) },
     }
   })
   const starts = Array.from({ length: 2023 - Number(first.slice(0, 4)) }, (_, index) => Number(first.slice(0, 4)) + 1 + index).map((year) => ({
@@ -190,9 +190,9 @@ function related(id, currency) {
   // Compared on the same basis where the other has it.
   const lineIn = (one) => (isCoin(one) ? 'price' : Object.keys(MARKETS[one].lines).find((line) => MARKETS[one].lines[line] === basis) ?? 'level')
   const peers = Object.keys(MARKETS).filter((one) => one !== id && kindOf(one) === kind && !MARKETS[one].points).map((one, index) => (one === 'crypto:qa-fresh' || id === 'crypto:qa-fresh'
-    ? { ...year(one, lineIn(one)), instrument: { id: one, kind, name: MARKETS[one].name }, tie: null, weeks: 9, basis: null, noTie: 'few_weeks' }
-    : { ...year(one, lineIn(one)), instrument: { id: one, kind, name: MARKETS[one].name }, tie: TIES[index % TIES.length], weeks: 53, basis: null }))
-  return { instrument, own: year(id, isCoin(id) ? 'price' : 'level'), peers, ...(isCoin(id) && id !== 'crypto:qa-ether' ? NO_COIN_FUNDS : {}), pending: [], sources: [credit('yfinance', PUBLISHED.yfinance, ['change_1y'], ['change_1y'])] }
+    ? { ...year(one, lineIn(one)), instrument: { id: one, kind, name: MARKETS[one].name }, link: null, basis: null, noTie: 'few_weeks' }
+    : { ...year(one, lineIn(one)), instrument: { id: one, kind, name: MARKETS[one].name }, link: TIES[index % TIES.length], basis: null }))
+  return { instrument, own: year(id, isCoin(id) ? 'price' : 'level'), peers: linkAll(peers, 53), ...(isCoin(id) && id !== 'crypto:qa-ether' ? NO_COIN_FUNDS : {}), pending: [], sources: [credit('yfinance', PUBLISHED.yfinance, ['change_1y'], ['change_1y'])] }
 }
 
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
@@ -212,7 +212,7 @@ const CROWD = ['Qa World', 'Qa Europe Six Hundred', 'Qa Industrial Average', 'Qa
 /** The same index with many around it: the weaker ones are sent first. */
 function crowd() {
   const { peers, ...sent } = related('index:qa-prices', 'USD')
-  return { ...sent, peers: Array.from({ length: 23 }, (_, place) => ({ ...peers[0], instrument: { id: `index:qa-crowd-${place}`, kind: 'index', name: `${CROWD[place % CROWD.length]}${place < CROWD.length ? '' : ' Two'}` }, tie: round(0.4 + place * 0.025, 3) })) }
+  return { ...sent, peers: Array.from({ length: 23 }, (_, place) => ({ ...peers[0], instrument: { id: `index:qa-crowd-${place}`, kind: 'index', name: `${CROWD[place % CROWD.length]}${place < CROWD.length ? '' : ' Two'}` }, link: linkOf(round(0.4 + place * 0.025, 3), 53, 23) })) }
 }
 /** The same index beside others whose year starts a month too early. */
 function early() {

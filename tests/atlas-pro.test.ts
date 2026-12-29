@@ -158,10 +158,12 @@ test('themes, a theme with members, and influence read defensively', () => {
   assert.deepEqual(parseInfluence({ tested: false, reason: 'needs_two_years', arrows: [{}] }), { asOf: null, tested: false, reason: 'needs_two_years', arrows: [] })
 })
 
+const YEAR = { value: 0.31, low: 0.19, high: 0.42, right: 95, luck: 0.1, compared: 1, rows: 252, cases: 240 }
 test('compare and the link test read both shapes, and an unavailable test says so', () => {
-  const compare = parseCompare({ a: { label: 'A', count: 6 }, b: { label: 'B', count: 3 }, series: [{ value: 0.2 }, { value: 9 }], year: 0.31 })
+  const compare = parseCompare({ a: { label: 'A', count: 6 }, b: { label: 'B', count: 3 }, series: [{ link: { value: 0.2 } }, { link: { value: 9 } }, { link: null }], links: { year: YEAR, firstHalf: null, secondHalf: { ...YEAR, low: 0.5 }, last3Months: { ...YEAR, luck: null } } })
   assert.equal(compare?.series.length, 1)
-  assert.equal(compare?.firstHalf, null)
+  // A link whose range or luck does not hold together is not said in part.
+  assert.deepEqual(compare?.links, { year: YEAR, firstHalf: null, secondHalf: null, last3Months: null })
   assert.equal(parseCompare({ a: { label: 'A' } }), null)
   const flat = parseTest({ reportDays: 31, reportDaysPass: true, sameDayT: -3.6, direction: 'down', permutationP: 0.004, reverseP: { value: 0.4, pass: true } })
   assert.ok(flat && flat.available)
@@ -187,7 +189,7 @@ test('every reader reads its own output again unchanged, as the local routes pas
   again(parseThemes, { themes: [{ themeId: 'ai', label: 'AI', memberCount: 2, regions: [{ zoneId: 'a', label: 'A', share: 0.5 }] }] })
   again(parseThemeDetail, { theme: { themeId: 'ai', label: 'AI' }, members: [{ symbol: 'A', zoneId: 'a', x: 0, y: 0, marketCap: 5e9, themes: ['ai'] }] })
   again(parseInfluence, { tested: true, arrows: [{ from: { basket: 'x', label: 'X', members: ['A'] }, to: { basket: 'y', label: 'Y', zoneId: 'b', members: [] }, sign: 1, t: 4, reportDays: 20 }] })
-  again(parseCompare, { a: { label: 'A', count: 2 }, b: { label: 'B', count: 3 }, series: [{ asOf: '2026-10-16', value: 0.2 }], year: 0.3 })
+  again(parseCompare, { a: { label: 'A', count: 2 }, b: { label: 'B', count: 3 }, series: [{ asOf: '2026-10-16', link: { value: 0.2 } }], links: { year: YEAR } })
   again(parseTest, { reportDays: 31, reportDaysPass: true, sameDayT: -3, direction: 'down', permutationP: 0.01, from: { label: 'A', count: 6 }, to: { count: 1 } })
   again(parseTest, { available: false, reason: 'needs_two_years' })
 })

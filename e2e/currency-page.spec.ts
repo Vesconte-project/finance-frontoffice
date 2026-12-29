@@ -154,7 +154,7 @@ for (const width of [1440, 768, 360]) test(`nothing being read moves when a late
   const before = await tops(), low = (await fund.boundingBox())!.height
   expect(before.at(-1)![0]).toBe('your-return')
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
-  await expect(page.getByRole('region', { name: 'Qa partial and shares' })).toContainText('Did better in the months the Qa partial fell.')
+  await expect(page.getByRole('region', { name: 'Qa partial and shares' })).toContainText(/Link with the Qa partial: \u22120\.31.*Luck alone gives a link at least this far from 0 in/)
   await expect(fund.getByRole('group', { name: 'Return by year in each currency' }).or(fund.locator('[data-instrument-panel]')).first()).toBeVisible()
   expect(await tops()).toEqual(before)
   expect((await fund.boundingBox())!.height).toBeGreaterThan(low)

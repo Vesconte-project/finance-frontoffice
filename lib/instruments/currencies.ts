@@ -1,5 +1,6 @@
 import type { DensityRow } from './charts-market'
 import type { IndicatorSources } from './indicator'
+import type { Link } from './links'
 import type { Dividends } from './markets'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit, RankedRow } from './view'
@@ -66,8 +67,8 @@ export type ShareMarket = {
     leftOut: number
     rose: MonthsOf
     fell: MonthsOf
-    /** The side on which the market did better. Null when these months do not tell. */
-    better: 'rose' | 'fell' | null
+    /** How closely the two moved by month. Null when one of them did not move. */
+    link: Link | null
   } | null
 }
 /** The markets, the one of its own place first; or why there is none, with what else is to be said of it. */

@@ -10,6 +10,7 @@ import { basisIn, dividendsOf, wordsOf } from './market-reader'
 import type { MarketRelated, WorldRow } from './markets'
 import { moneyWords, oneOfMoney } from './money-words'
 import { changesIn, chapterOf, dailyMove, lineOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
+import { closestFirst } from './related'
 import type { ChangeBasis, InstrumentUnit } from './view'
 
 /**
@@ -146,6 +147,6 @@ export function readCountryRelated(payload: unknown, id: string, asked: string |
     kind: 'country', group: (key) => placeOf(slugOf(key))?.region ?? 'Other countries', shortOf: (key) => placeOf(slugOf(key))?.short, naming: publishers(sources), basis: dividendsOf,
     said: (change, peer, where) => { const of = follows(peer, where); return [...(of ? [of.fund ? `fund ${of.name}` : of.name] : []), ...(change.basis && change.basis !== basis ? [change.basis] : [])].join(', ') || null },
   })
-  const connections = peers.flatMap(({ connection }) => (connection ? [connection] : [])).sort((a, b) => Math.abs(b.tie ?? 0) - Math.abs(a.tie ?? 0))
+  const connections = closestFirst(peers.map(({ connection }) => connection))
   return { connections, held: connections.length, line: lineOf(own.line, 'own.line'), counted: `${basis}, ${asked ? `in ${moneyWords(asked)}` : 'each in its own currency'}`, sources: sourcesIn(sources, { change_1y: 'Related countries' }) }
 }

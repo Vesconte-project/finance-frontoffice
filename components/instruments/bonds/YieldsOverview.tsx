@@ -76,7 +76,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
         </PanelPair>
       </ResearchChapter>
 
-      <Related label="Related government bonds" name={`US ${own.label}`} said={`the US ${own.label}`} line={data.lastYear[term]} connections={data.connections[term]} />
+      <Related each="Months" label="Related government bonds" name={`US ${own.label}`} said={`the US ${own.label}`} line={data.lastYear[term]} connections={data.connections[term]} />
     </InstrumentPage>
   )
 }
