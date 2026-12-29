@@ -21,14 +21,14 @@ export default function NowOfMany({ now }: { now: Many }) {
     <div className="mt-4" data-now-of-many="">
       <div className={parts.scroll} role="region" aria-label={NOW_HEAD.says} tabIndex={0} data-scroll-x="" data-lenis-prevent-horizontal="">
         <table className={parts.table}>
-          <thead><tr><th scope="col">{NOW_HEAD.thing}</th><th scope="col" className={parts.figure}>{NOW_HEAD.says}</th>{moves ? <th scope="col" className={parts.figure}>{NOW_HEAD.change}</th> : null}<th scope="col">{NOW_HEAD.until}</th></tr></thead>
+          <thead><tr><th scope="col">{NOW_HEAD.thing}</th><th scope="col">{NOW_HEAD.until}</th><th scope="col" className={parts.figure}>{NOW_HEAD.says}</th>{moves ? <th scope="col" className={parts.figure}>{NOW_HEAD.change}</th> : null}</tr></thead>
           <tbody>
             {(all ? now.things : now.things.slice(0, FEW)).map((one, index) => (
               <tr key={index}>
                 <th scope="row">{one.name}</th>
+                <td>{one.until ? rowDay(one.until, 'day') : NOW_HEAD.none}</td>
                 <td className={parts.figure}>{one.value === null ? missing : chance ? timesUnder(one.value) : written(one.value, now.unit)}</td>
                 {moves ? <td className={parts.figure}>{one.change === null ? missing : written(one.change, now.change_unit, { signed: true })}</td> : null}
-                <td>{one.until ? rowDay(one.until, 'day') : NOW_HEAD.none}</td>
               </tr>
             ))}
           </tbody>

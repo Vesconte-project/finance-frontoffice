@@ -5,7 +5,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { buttonClass } from '@/components/ui/Button'
 import { coinsAmount, count } from '@/lib/model-lab/question/numbers'
 import type { Ask, Coins, Facts, Price } from '@/lib/model-lab/question/types'
-import { apartWord, ASK, COUNT_WORDS, COUNTING, daysText, judgedWord, LAB, learnWord, overText, priceSum, priceText, restText, rowLength, timeText } from '@/lib/model-lab/question/words'
+import { apartWord, ASK, COUNT_WORDS, COUNTING, daysText, judgedWord, LAB, learnWord, overText, priceSum, priceText, rowLength, timeText } from '@/lib/model-lab/question/words'
 import styles from './Ask.module.css'
 
 const coinsText = (coins: NonNullable<Coins>): string => `${ASK.coins} ${coinsAmount(coins.remaining)} ${coins.remaining === 1 ? coins.unit.one : coins.unit.many}`
@@ -27,7 +27,7 @@ export default function Known({ ask, facts, price, coins, canRun, short, childre
     <section className={styles.panel} aria-labelledby="ask-known" data-ask-known={state}>
       <h2 id="ask-known" className={styles.h2}>{LAB.known}</h2>
       <dl className={styles.known}>
-        <Row name={judged ? judgedWord(judged.row_is, learns) : ASK.cases} value={judged ? count(judged.rows) : missing} under={judged ? <>{daysText(judged.first, judged.last, judged.row_is)}{rowLength(judged) ? <span className={styles.under}>{rowLength(judged)}</span> : null}{facts.estimated.rows_with ? <span className={styles.under}>{restText(facts.estimated.rows_with, judged.rows)}</span> : null}</> : null} />
+        <Row name={judged ? judgedWord(judged.row_is, learns) : ASK.cases} value={judged ? count(judged.rows) : missing} under={judged ? <>{daysText(judged.first, judged.last, judged.row_is)}{rowLength(judged) ? <span className={styles.under}>{rowLength(judged)}</span> : null}</> : null} />
         {events ? <Row name={ASK.events} value={count(events.count)} under={events.separate === events.count ? null : `${count(events.separate)} ${ASK.separateEvents}`} /> : null}
         {apart ? (
           <Row name={apartWord(rowIs)} value={apart.rows === null ? missing : count(apart.rows)} under={apart.can_be_judged === undefined ? null : <>{count(apart.can_be_judged)} can be judged today{apart.seen_before && apart.seen_before.rows > 0 ? <span className={styles.under}>You saw {count(apart.seen_before.rows)} of {count(apart.seen_before.of)} in other results</span> : null}</>} />

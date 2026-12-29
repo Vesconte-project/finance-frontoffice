@@ -262,7 +262,7 @@ export const technicalGroup = (key: TechnicalKey, type: AnswerType): TechnicalGr
   return typeof group === 'string' ? group : group[type] ?? 'luck'
 }
 /** A way of learning, by the engine's own name. */
-export const NOW_HEAD = { thing: 'Thing', says: 'It says', change: 'Change', until: 'For', none: 'The same day' } as const
+export const NOW_HEAD = { each: 'Each has its own line below.', thing: 'Thing', says: 'It says', change: 'Change', until: 'For', none: 'The same day' } as const
 export const LEARNER_WORDS: Readonly<Record<string, string>> = { ridge: 'Ridge regression', logit: 'Logistic regression', gbm: 'Gradient boosting', forest: 'Random forest', svm: 'Support vector machine', knn: 'k-nearest neighbours' }
 
 /* ---------- stops, refusals, failures ---------- */
@@ -392,9 +392,6 @@ export const farOffRival = (against: Against, type: AnswerType, rowIs: RowIs): s
 export const linkThen = (number: number, value: number, unit: Unit | null): string => `The link, from −1 to +1. In try ${number} it was ${gainText(value, unit)}.`
 export const medianText = (usual: number, unit: Unit | null): string => `The middle one: half had more after them. Usual: ${gainText(usual, unit)}.`
 /** The first line about the estimated days; null when no answer read one. */
-/** How many of the rows before a run rest on a day that we estimated. */
-export const restText = (rows: number, of: number): string => `${count(rows)} of ${count(of)} use a day of publication we estimated`
-export const manyNow = (of: number): string => `What it says now of ${count(of)} things`
 export const seeThings = (of: number): string => `See all ${count(of)}`
 export const estimatedText = (rows: number, of: number): string | null => (rows === 0 ? null : `${rows === of ? `All ${count(of)}` : `${count(rows)} of ${count(of)}`} answers use a day of publication we estimated.`)
 export const apartQuestion = (rowIs: RowIs): string => `does it tell the ${rowWord(rowIs, 2)} apart?`
