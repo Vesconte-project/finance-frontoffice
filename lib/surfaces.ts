@@ -38,6 +38,7 @@ export const PAGE_SURFACES = {
   '/method': 'redirect',
   '/methodology': 'redirect',
   '/performance': 'redirect',
+  '/sources': 'public',
   '/sign-in/[[...sign-in]]': 'public',
   '/sign-up/[[...sign-up]]': 'public',
 

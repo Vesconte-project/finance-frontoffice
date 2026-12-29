@@ -13,16 +13,14 @@
   "internal-language": {},
   "page-title-over-4-words": {
     "app/(auth)/layout.tsx": 1,
-    "components/marketing/ProductPage.tsx": 1
+    "components/marketing/ProductPage.tsx": 1,
+    "components/marketing/home/page/Page.tsx": 1
   },
   "prompt-panel-copy-outside-catalog": {
     "components/atlas/RelationshipOrbit.tsx": 1
   },
-  "prose-over-40-words": {
-    "components/marketing/HomeStoryPlots.tsx": 1
-  },
+  "prose-over-40-words": {},
   "sentence-over-20-words": {
-    "components/marketing/HomeStoryPlots.tsx": 1,
     "components/marketing/ProductPage.tsx": 1,
     "components/stocks/CurrencyCompare.tsx": 1,
     "components/stocks/StockBusinessResearch.tsx": 2,
@@ -41,8 +39,6 @@
     "components/calendar/CalendarFrame.tsx": 1,
     "components/calendar/CalendarLanding.tsx": 1,
     "components/charts/TemporalLineChart.tsx": 1,
-    "components/marketing/HomeBoard.tsx": 1,
-    "components/marketing/HomeMarketChanges.tsx": 2,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
     "components/stocks/CurrencyCompare.tsx": 1,

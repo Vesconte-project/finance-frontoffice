@@ -1,0 +1,15 @@
+.search.search {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  transform: none;
+}
+
+:global(html.chrome-scrolled) .search.search {
+  transform: none;
+}
+
+/* The results open over what follows instead of pushing it down. */
+.search:has(:global(.ticker-search__root[data-open='true'])) {
+  z-index: 2;
+}

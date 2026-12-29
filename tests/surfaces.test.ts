@@ -75,7 +75,7 @@ test('every link written in the home, the marketing pages, the header and the fo
     .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/\bhref(?:=\{?|:\s*)(["'`])(\/[^"'`]*)\1/g)]
       // A `${value}` inside an address stands for one segment.
       .map((match) => ({ file, href: match[2].replace(/\$\{[^}]*\}/g, 'x') })))
-  assert.ok(links.some(({ file }) => file.startsWith('components/marketing/Home')), 'the home links were not found')
+  assert.ok(links.some(({ file }) => file.startsWith('components/marketing/home/')), 'the home links were not found')
   for (const { file, href } of links) {
     const surface = surfaceOf(href)
     assert.notEqual(surface, null, `${file}: ${href}`)

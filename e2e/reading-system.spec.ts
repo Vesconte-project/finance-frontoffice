@@ -52,23 +52,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.screenshot({ path: testInfo.outputPath(`faq-${colorScheme}.png`) })
 
     await page.goto('/', { waitUntil: 'load' })
-    await expect(page.locator('.dock-search[data-reveal-ready="true"]')).toBeVisible()
+    await expect(page.locator('[data-dock-search][data-reveal-ready="true"]')).toBeVisible()
     await page.waitForTimeout(1900)
-    const input = page.locator('.dock-search__field input[role="combobox"]')
+    const input = page.locator('[data-dock-search] .dock-search__field input[role="combobox"]')
     // The hero field sleeps until asked for (TapToActivateField); focusing
     // its wrapper wakes it, as Tab would.
-    await page.locator('.dock-search__field').focus()
+    await page.locator('[data-dock-search] .dock-search__field').focus()
     await expect(input).toBeFocused()
     await input.fill('alpha')
     await expect(page.getByRole('option')).toHaveCount(3)
     await expect(page.getByRole('option').first()).toBeVisible()
     await expect(input).toHaveCSS('outline-style', 'solid')
-    const surface = await page.locator('.dock-search .ticker-search__panel').evaluate((panel) => ({
+    const surface = await page.locator('[data-dock-search] .ticker-search__panel').evaluate((panel) => ({
       panel: getComputedStyle(panel).backgroundColor,
       option: getComputedStyle(panel.querySelector('[role="option"]')!).backgroundColor,
     }))
     expect(surface.panel).not.toBe(surface.option)
-    await page.locator('.dock-search__field').screenshot({ path: testInfo.outputPath(`search-${colorScheme}.png`) })
+    await page.locator('[data-dock-search] .dock-search__field').screenshot({ path: testInfo.outputPath(`search-${colorScheme}.png`) })
   })
 }
 
