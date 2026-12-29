@@ -16,6 +16,7 @@ export type Statement = NonNullable<Answer['trust']>['statements'][number]
 export type Drawing = Of<typeof read.readDrawing>
 export type DrawingAbout = NonNullable<Answer['drawing']>
 export type Cases = Of<typeof read.readCases>
+export type ThingsNotUsedRead = Of<typeof read.readThingsNotUsed>
 export type Files = Of<typeof read.readFiles>
 export type FinalTestRead = Of<typeof read.readFinalTest>
 export type Questions = Of<typeof read.readQuestions>

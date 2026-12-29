@@ -35,10 +35,10 @@ test('every example of the contract is read, whole and unchanged', () => {
   }
 })
 
-test('the examples are the files of the contract, byte for byte', () => {
+test('the examples are the files of the contract, with the count of things not used as the backend sends it now', () => {
   const all = createHash('sha256')
   for (const file of readdirSync(FOLDER).sort()) all.update(file).update(readFileSync(join(FOLDER, file)))
-  assert.equal(all.digest('hex'), 'a706a2f05f8258e8b0846514eca775131f46ca6e002ac97e7c73330d2c36859e')
+  assert.equal(all.digest('hex'), '87a9679a3e956e081e9b68729d553c29eb46be5c38f6f350b08871c05539d56b')
 })
 
 test('a field, a code or a unit that the contract does not have is refused, and so is a missing field', () => {
@@ -94,4 +94,11 @@ test('the two sides of a comparison are read from the address, or none is', () =
   assert.deepEqual(readAnswersParam(`${a}:2,${a}`), [{ testId: a, version: 2 }, { testId: a, version: null }])
   assert.deepEqual(readAnswersParam(a), [{ testId: a, version: null }])
   for (const wrong of ['', 'x', `${a}:0`, `${a},x`, `${a},${a},${a}`]) assert.equal(readAnswersParam(wrong), null, wrong)
+})
+
+test('the things not used: a count for each known reason, and their names a page at a time', () => {
+  const page = { count: 2, written: 2, because: { no_value: 1, not_held: 1 }, items: [{ thing: 'share:AAPL', name: 'Apple', because: 'no_value' }], next_cursor: 'x' }
+  assert.deepEqual(read.readThingsNotUsed(page, 'things'), page)
+  assert.throws(() => read.readThingsNotUsed({ ...page, because: { bored: 2 } }, 'things'))
+  assert.throws(() => read.readThingsNotUsed({ ...page, items: [{ ...page.items[0], because: 'bored' }] }, 'things'))
 })

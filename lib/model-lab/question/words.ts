@@ -388,7 +388,7 @@ export const PART_TEXT = {
   count: `${PARTS.length} parts`, fewer: 'Fewer parts', moreHint: 'compared with, every case, all technical numbers', back: 'Back', nothing: 'Nothing to say',
   hardestFirst: 'The first is the hardest to beat: luck does as well as this answer against it most often.', luckIn100: 'Luck, in 100', range: 'The range', miss: 'How far off', closer: 'Closer by', usual: 'The usual', difference: 'Difference', link: 'Link', value: 'Value', period: 'Period', cases: 'Cases', sameWay: 'Same way', came: 'Came',
   luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', allTries: 'This question and its tries', 
-   casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', notUsed: 'Things not used', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
+   casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
   simple: 'Simple answer', choices: 'The choices', settings: 'Settings', whole: 'The whole question, as text', made: 'Made', name: 'Its mark', definition: 'Definition', engine: 'Calculation', trust: 'Count of the luck', data: 'Data',
 } as const
 

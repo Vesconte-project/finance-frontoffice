@@ -61,7 +61,7 @@ test('every closed code has its words, and no raw word of the engine reaches the
   const stop = { facts: {} } as Stop
   const tables: Record<string, readonly [readonly string[], Readonly<Record<string, unknown>>]> = {
     kinds: [read.KINDS, words.KIND_WORDS], types: [read.TYPES, words.TYPE_WORDS], as: [read.ANSWERS_AS, words.AS_WORDS], roles: [read.ROLES, words.ROLE_WORDS], rows: [read.ROWS, words.ROW_WORDS], stops: [read.STOP_CODES, words.STOP_WORDS],
-    refusals: [read.REFUSALS, words.REFUSAL_WORDS], failures: [read.FAILURES, words.FAILURE_WORDS], unavailable: [read.UNAVAILABLE, words.UNAVAILABLE_WORDS], count: [read.COUNT_WHY, words.COUNT_WORDS], technical: [Object.keys(read.TECHNICAL), words.TECHNICAL_WORDS],
+    refusals: [read.REFUSALS, words.REFUSAL_WORDS], failures: [read.FAILURES, words.FAILURE_WORDS], unavailable: [read.UNAVAILABLE, words.UNAVAILABLE_WORDS], count: [read.COUNT_WHY, words.COUNT_WORDS], unused: [read.UNUSED, words.UNUSED_WORDS], technical: [Object.keys(read.TECHNICAL), words.TECHNICAL_WORDS],
   }
   for (const [table, [codes, texts]] of Object.entries(tables)) assert.deepEqual(Object.keys(texts).sort(), [...codes].sort(), table)
   const written = [...TEXTS, ...Object.values(words.STOP_WORDS).map((say) => say(stop))]

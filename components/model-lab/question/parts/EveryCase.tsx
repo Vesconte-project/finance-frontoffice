@@ -11,6 +11,7 @@ import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numb
 import { casesRead, casesWritten, COUNTED_WORDS, PART_TEXT, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer, Cases } from '@/lib/model-lab/question/types'
 import styles from './parts.module.css'
+import ThingsNotUsed from './ThingsNotUsed'
 
 const PAGE = 25
 type Column = Cases['columns'][number]
@@ -91,6 +92,7 @@ export default function EveryCase({ answer }: { answer: Answer }) {
       )}
       <p role="status" className={read && there && !failed ? undefined : 'sr-only'}>{read && there && !failed && !busy ? casesRead(first + 1, first + read.rows.length, read.of) : ''}</p>
       {facts.some(([, n]) => n > 0) ? <dl className={styles.pairs}>{facts.filter(([, n]) => n > 0).map(([name, n]) => <div key={name}><dt>{name}</dt><dd>{count(n)}</dd></div>)}</dl> : null}
+      <ThingsNotUsed answer={answer} />
     </div>
   )
 }
