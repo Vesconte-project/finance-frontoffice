@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from 'react'
 import LabPath from '@/components/model-lab/LabPath'
 import SignInLink from '@/components/model-lab/SignInLink'
 import { buttonClass } from '@/components/ui/Button'
-import PromptPanel from '@/components/ui/PromptPanel'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { labHref } from '@/lib/model-lab/ia'
 import { question } from '@/lib/model-lab/question/client'
 import { count } from '@/lib/model-lab/question/numbers'
-import { failureWord, LAB, priceText, RESULT, RUN_TEXT, RUN_TITLES, runsBefore, STAGE_STATE, STEP_WORDS, timeText, versionsText } from '@/lib/model-lab/question/words'
+import { failureWord, LAB, priceText, RUN_TEXT, RUN_TITLES, runsBefore, STAGE_STATE, STEP_WORDS, timeText, versionsText } from '@/lib/model-lab/question/words'
 import type { QuestionRun, RunStateProps } from '@/lib/model-lab/question/types'
 import { pollStop, pollTab, type PollStop } from '@/lib/model-lab/run-poll'
 import styles from './answer.module.css'
@@ -123,19 +123,15 @@ export default function RunState({ run: initial }: RunStateProps) {
       {over ? (
         <div className={own.above}>
           <h2 ref={titleRef} tabIndex={-1} className="sr-only">{title}</h2>
-          <PromptPanel
-            surface="inline"
-            status={state === 'failed' ? 'error' : inPart ? 'warning' : 'empty'}
-            statusLabel={state === 'failed' ? RESULT.failedLabel : RESULT.stopped}
-            title={title}
+          <StatePrompt
+            id={inPart ? 'lab.question.run-in-part' : state === 'failed' ? 'lab.question.run-failed' : 'lab.question.run-stopped'}
+            params={{ name: [inPart && receipt?.versions ? versionsText(receipt.versions) : null, failure ? failureWord(failure.code) : RUN_TEXT.byYou, `${charged}${back}`.trim()].filter(Boolean).join(' ') }}
             headingLevel="h2"
-            description={inPart && receipt?.versions ? `${versionsText(receipt.versions)} ${failureWord(failure.code)}` : state === 'failed' ? failureWord(failure?.code ?? '') : RUN_TEXT.byYou}
-            note={`${charged}${back}`.trim() || undefined}
-            actions={
-              inPart ? <Link href={answerHref} className={buttonClass()} onClick={() => router.refresh()}>{RUN_TEXT.openAnswer}</Link>
+            actions={(copy) => (
+              inPart ? <Link href={answerHref} className={buttonClass()} onClick={() => router.refresh()}>{copy.primary}</Link>
                 : isFinal ? <Link href={answerHref} className={buttonClass()}>{RUN_TEXT.backToAnswer}</Link>
-                : <Link href={labHref.ask({ from: run.test_id, version: 1 })} className={buttonClass()}>{LAB.testAgain}</Link>
-            }
+                : <Link href={labHref.ask({ from: run.test_id, version: 1 })} className={buttonClass()}>{copy.primary}</Link>
+            )}
           />
         </div>
       ) : null}

@@ -3,11 +3,11 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
 import { buttonClass } from '@/components/ui/Button'
-import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { labHref } from '@/lib/model-lab/ia'
 import {
-  apartQuestion, dataTo, fiveCounting, fiveNumbers, LAB, newerData, PART_WORDS, removedText, RESULT, STOP_TITLES, STOP_WORDS, stopSource, timesUnder, unavailableWord, underText, withdrawnText, withdrawnTitle,
+  apartQuestion, dataTo, fiveCounting, fiveNumbers, LAB, newerData, PART_WORDS, removedText, RESULT, STOP_WORDS, stopSource, timesUnder, unavailableWord, underText, withdrawnText,
 } from '@/lib/model-lab/question/words'
 import type { Answer, Coins, Drawing } from '@/lib/model-lab/question/types'
 import ChanceBars from '../drawings/ChanceBars'
@@ -31,18 +31,15 @@ import styles from './answer.module.css'
 /** A result, whatever its state. `drawing` is null when there is none to draw; `drawingFailed` when it did not load. */
 export type QuestionResultProps = Readonly<{ answer: Answer; drawing: Drawing | null; /** The months that the final test opened. */ apart: Drawing | null; drawingFailed: boolean; coins: Coins }>
 
-const again = (answer: Answer) => (
-  <Link href={labHref.ask({ from: answer.test_id, version: answer.version?.number ?? 1 })} className={buttonClass({ size: 'sm', variant: 'secondary' })}>{LAB.testAgain}</Link>
-)
+const again = (answer: Answer, label: string) => (answer.can.includes('test_again')
+  ? <Link href={labHref.ask({ from: answer.test_id, version: answer.version?.number ?? 1 })} className={buttonClass({ size: 'sm', variant: 'secondary' })}>{label}</Link>
+  : null)
 
 /** The five numbers, or why this run has none. A yes or no is measured in a second way, which opens its own five. */
 function Trust({ answer }: { answer: Answer }) {
   const { trust, shown, version } = answer
   if (!trust) {
-    return (
-      <PromptPanel surface="inline" status="empty" statusLabel={answer.unavailable.trust === 'old_run' ? RESULT.oldLabel : unavailableWord(answer, 'trust')} title={RESULT.oldTitle} headingLevel="h2"
-        description={RESULT.oldSays} actions={answer.can.includes('test_again') ? again(answer) : null} />
-    )
+    return <StatePrompt id="lab.question.answer-no-luck" headingLevel="h2" actions={(copy) => again(answer, copy.primary)} />
   }
   const [first, second] = trust.statements
   if (trust.state === 'counting' || !first) return <><CountingAgain testId={answer.test_id} version={version?.number ?? null} /><FiveNumbers five={fiveCounting(answer)} counting /></>
@@ -68,23 +65,24 @@ function DrawingPlace({ answer, drawing, apart, failed }: { answer: Answer; draw
   if (drawing && answer.drawing) return <QuestionDrawing drawing={drawing} about={answer.drawing} rowIs={answer.period?.row_is ?? 'day'} apart={apart} />
   if (failed) {
     return (
-      <PromptPanel surface="inline" status="error" statusLabel={RESULT.failedLabel} title={RESULT.drawingFailed} headingLevel="h2" description={RESULT.restStays}
-        actions={<RetryButton feedback={false} variant="secondary" size="sm" analyticsId="model_lab_drawing_retry">{RESULT.tryAgain}</RetryButton>} />
+      <StatePrompt id="lab.question.drawing-failed" headingLevel="h2"
+        actions={(copy) => <RetryButton feedback={false} variant="secondary" size="sm" analyticsId="model_lab_drawing_retry">{copy.primary}</RetryButton>} />
     )
   }
   return answer.files_removed_at
-    ? <PromptPanel surface="inline" status="empty" statusLabel={RESULT.removedLabel} title={RESULT.removedTitle} headingLevel="h2" description={removedText(answer.files_removed_at)} actions={again(answer)} />
-    : <PromptPanel surface="inline" status="empty" statusLabel={unavailableWord(answer, 'drawing')} title={RESULT.notDrawn} headingLevel="h2" description={RESULT.restStays} actions={null} />
+    ? <StatePrompt id="lab.question.answer-files-removed" params={{ name: removedText(answer.files_removed_at) }} headingLevel="h2" actions={(copy) => again(answer, copy.primary)} />
+    : <StatePrompt id="lab.question.answer-not-drawn" params={{ name: `${unavailableWord(answer, 'drawing')}. ${RESULT.restStays}` }} headingLevel="h2" actions={(copy) => again(answer, copy.primary)} />
 }
+
+const STOPS = { not_held: 'lab.question.answer-not-held', no_right: 'lab.question.answer-no-right', cannot_be_calculated: 'lab.question.answer-cannot-be-calculated' } as const
 
 function Stopped({ answer, stop }: { answer: Answer; stop: NonNullable<Answer['stop']> }) {
   const why = STOP_WORDS[stop.code](stop)
+  const said = [stop.text ? `${stop.text}: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : why, stop.source ? stopSource(stop.source) : null, RESULT.notATry].filter(Boolean).join(' ')
   return (
     <div className="space-y-5" data-stopped={stop.kind}>
-      <PromptPanel surface="inline" status="warning" statusLabel={RESULT.stopped} title={STOP_TITLES[stop.kind]} headingLevel="h2"
-        description={stop.text ? <><b className={styles.strong}>{stop.text}</b>: {why.charAt(0).toLowerCase() + why.slice(1)}</> : why}
-        note={<>{stop.source ? <>{stopSource(stop.source)} </> : null}{RESULT.notATry}</>}
-        actions={<StopOffers offers={stop.offers} from={{ test_id: answer.test_id, version: answer.version?.number ?? 1 }} text={stop.text ?? answer.title} questionId={answer.question_id} />} />
+      <StatePrompt id={STOPS[stop.kind]} params={{ name: said }} headingLevel="h2"
+        actions={() => <StopOffers offers={stop.offers} from={{ test_id: answer.test_id, version: answer.version?.number ?? 1 }} text={stop.text ?? answer.title} questionId={answer.question_id} />} />
       {answer.question ? <details className={`${styles.panel} ${styles.asked}`}><summary>{PART_WORDS.question}<ChevronRight aria-hidden="true" size={14} /></summary><div><QuestionAsked answer={answer} /></div></details> : null}
     </div>
   )
@@ -101,8 +99,8 @@ function OneAnswer({ answer, drawing, apart, drawingFailed, coins }: QuestionRes
     <>
       {answer.withdrawn.map((x) => (
         <div key={x.name} className={styles.above} data-withdrawn="">
-          <PromptPanel surface="inline" compact status="warning" statusLabel={RESULT.withdrawnLabel} title={withdrawnTitle(x.name)} headingLevel="h2" description={withdrawnText(x.source, x.on, x.values)}
-            actions={<AskWith from={{ test_id: answer.test_id, version: answer.version?.number ?? 1 }} moves={x.moves}>{RESULT.askWithout}</AskWith>} />
+          <StatePrompt id="lab.question.answer-withdrawn" compact params={{ name: x.name, list: withdrawnText(x.source, x.on, x.values) }} headingLevel="h2"
+            actions={(copy) => <AskWith from={{ test_id: answer.test_id, version: answer.version?.number ?? 1 }} moves={x.moves}>{copy.primary}</AskWith>} />
         </div>
       ))}
       <div className={styles.cols}>

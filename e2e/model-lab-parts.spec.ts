@@ -71,7 +71,7 @@ test('the cases are read a page at a time, and a failed read has its own way bac
   let fails = true
   await page.route('**/api/model-lab/question/tests/*/cases*', (route) => (fails ? route.fulfill({ status: 502, json: { error: 'upstream' } }) : route.fallback()))
   await openQuestion(page, `/lab/runs/${TEST.link}#part-cases`)
-  await expect(page.getByText('The cases did not load')).toBeVisible()
+  await expect(page.getByText('The cases didn’t load')).toBeVisible()
   fails = false
   await page.locator('[data-every-case]').getByRole('button', { name: 'Try again' }).click()
   await expect(page.locator('[data-every-case]').getByRole('status')).toHaveText('1 to 25 of 393')

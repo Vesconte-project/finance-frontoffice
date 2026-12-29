@@ -325,9 +325,9 @@ export const RESULT = {
   liveReadsAll: 'What it says now has also learned from the months kept apart. Its record has not.',
   secondWay: 'It is measured in a second way:', secondFive: 'See its five numbers', luckAsWell: 'Luck alone does as well',
   drawing: 'The drawing', trust: 'How far to trust it',
-  askWithout: 'Ask without it', askData: 'Ask for this data', askedData: 'Asked for.', notATry: 'It is not counted as a try, and your coins came back.', stopped: 'Stopped',
-  oldTitle: 'The luck was not counted', oldSays: 'The gain of each case was not kept. Test again counts it.', oldLabel: 'An old run',
-  removedLabel: 'Files removed', removedTitle: 'The drawing and the cases are gone', withdrawnLabel: 'Source withdrawn', notDrawn: 'The drawing is not shown', drawingFailed: 'The drawing did not load', restStays: 'The numbers of the answer stay.', failedLabel: 'Error',
+  askedData: 'Asked for.', notATry: 'It is not counted as a try, and your coins came back.',
+ 
+  restStays: 'The numbers of the answer stay.',
   tryAgain: 'Try again', cancel: 'Cancel', close: 'Close', save: 'Save', newName: 'Name of the question', renameTitle: 'Rename the question', renameFailed: 'The name was not saved. Press Save again.',
   filesTitle: 'Download the files', filesReading: 'Reading the files.', filesFailed: 'The files did not load.', filesMinute: 'Each link stays open for 1 minute.',
 } as const
@@ -368,7 +368,6 @@ export const timesUnder = (in100: number): string => `${inHundred(in100)} ${time
 export const dataTo = (day: string): string => `Data to ${rowDay(day, 'day')}`
 export const newerData = (day: string): string => `Newer data is here, to ${rowDay(day, 'day')}.`
 export const removedText = (moment: string): string => `They were removed on ${rowDay(moment, 'day')}. The numbers of the answer stay.`
-export const withdrawnTitle = (name: string): string => `${name}: its source ended our right`
 export const withdrawnText = (source: string, day: string, values: number): string => `${source}, ${rowDay(day, 'day')}. This result stays. ${count(values)} values can no longer be shown or read again.`
 export const stopSource = (source: NonNullable<Stop['source']>): string =>
   `${source.name}${source.values === null ? '' : `: ${count(source.values)} values`}${source.since ? ` since ${rowDay(source.since, 'day')}` : ''}.`
@@ -385,7 +384,7 @@ export const PART_TEXT = {
   count: `${PARTS.length} parts`, fewer: 'Fewer parts', moreHint: 'compared with, every case, all technical numbers', back: 'Back', nothing: 'Nothing to say',
   hardestFirst: 'The first is the hardest to beat: luck does as well as this answer against it most often.', luckIn100: 'Luck, in 100', range: 'The range', miss: 'How far off', closer: 'Closer by', usual: 'The usual', difference: 'Difference', link: 'Link', value: 'Value', period: 'Period', cases: 'Cases', sameWay: 'Same way', came: 'Came',
   luckSays: 'Neighbours repeat each other, so they are worth fewer separate cases.', bothWays: 'Both directions count, because the question did not say which one.', oneWay: 'One direction counts: closer.', yourTries: 'Your tries on this question', allTries: 'This question and its tries', 
-  casesFailed: 'The cases did not load', casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', notUsed: 'Things not used', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
+   casesReading: 'Reading the cases.', newest: 'The newest first.', earlier: 'Older', later: 'Newer', none: 'None', faults: 'Faults found', notUsed: 'Things not used', separate: 'Separate cases', judged: 'Cases judged', tries: 'Tries counted', luckAll: 'Luck, every try counted', luckAlone: 'Luck, this try by itself', yes: 'Yes', no: 'No',
   simple: 'Simple answer', choices: 'The choices', settings: 'Settings', whole: 'The whole question, as text', made: 'Made', name: 'Its mark', definition: 'Definition', engine: 'Calculation', trust: 'Count of the luck', data: 'Data',
 } as const
 
@@ -447,10 +446,10 @@ export const COUNTED_WORDS = {
 
 /* ---------- a run on its way ---------- */
 
-export const RUN_TITLES: Readonly<Record<QuestionRun['state'], string>> = { queued: 'Waiting to start', running: 'Running', completed: 'The answer is being saved', failed: 'The run failed', cancelled: 'The run was stopped' }
+export const RUN_TITLES: Readonly<Record<QuestionRun['state'], string>> = { queued: 'Waiting to start', running: 'Running', completed: 'The answer is being saved', failed: 'The run failed', cancelled: 'The run ended early' }
 export const RUN_TEXT = {
-  inPart: 'It ended in part', openAnswer: 'Open the answer', stop: 'Stop', stopping: 'Stopping', stopFailed: 'It did not stop. Press Stop again.', price: 'Price', charged: 'Charged', cameBack: 'All of it came back.', partBack: 'The rest came back.',
-  canClose: 'You can close this page. The answer will be in Runs.', noAnswer: 'No answer was saved.', byYou: 'It ended before the answer.', starts: 'It starts in', stages: 'Steps of the run', stalled: 'The last read did not arrive. It is read again by itself.', ended: 'Your session ended. Sign in to follow it.', backToAnswer: 'Back to the answer', finalTest: 'Final test (hold-out)', next: 'next', nextSays: 'It is the next one to start.',
+  inPart: 'It ended in part', stop: 'Stop', stopping: 'Stopping', stopFailed: 'It did not stop. Press Stop again.', price: 'Price', charged: 'Charged', cameBack: 'All of it came back.', partBack: 'The rest came back.',
+  canClose: 'You can close this page. The answer will be in Runs.', noAnswer: 'No answer was saved.', byYou: 'It was stopped before the answer.', starts: 'It starts in', stages: 'Steps of the run', stalled: 'The last read did not arrive. It is read again by itself.', ended: 'Your session ended. Sign in to follow it.', backToAnswer: 'Back to the answer', finalTest: 'Final test (hold-out)', next: 'next', nextSays: 'It is the next one to start.',
 } as const
 export const STAGE_STATE = { done: 'Done', now: 'Now', later: 'Not started', failed: 'Stopped here', stopped: 'Not run', skipped: 'Reused' } as const
 export const runsBefore = (n: number): string => (n === 1 ? 'run before yours' : 'runs before yours')

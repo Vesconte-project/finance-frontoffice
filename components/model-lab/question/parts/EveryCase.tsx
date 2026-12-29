@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
-import PromptPanel from '@/components/ui/PromptPanel'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { describeError } from '@/lib/model-lab/client'
 import { question } from '@/lib/model-lab/question/client'
 import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
-import { casesRead, casesWritten, COUNTED_WORDS, PART_TEXT, RESULT, unavailableWord } from '@/lib/model-lab/question/words'
+import { casesRead, casesWritten, COUNTED_WORDS, PART_TEXT, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer, Cases } from '@/lib/model-lab/question/types'
 import styles from './parts.module.css'
 
@@ -29,7 +30,7 @@ export default function EveryCase({ answer }: { answer: Answer }) {
   // The cursors that lead to each page read so far; the last one is on the screen.
   const [cursors, setCursors] = useState<readonly (string | null)[]>([null])
   const [read, setRead] = useState<Cases | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const [asked, setAsked] = useState(0)
   const [busy, setBusy] = useState(true)
   const tableRef = useRef<HTMLDivElement>(null)
@@ -42,7 +43,7 @@ export default function EveryCase({ answer }: { answer: Answer }) {
     const stop = new AbortController()
     question.cases(testId, { version: number, cursor, limit: PAGE }, stop.signal).then(
       (page) => { setRead(page); setBusy(false) },
-      () => { if (!stop.signal.aborted) { setFailed(true); setBusy(false) } }
+      (error: unknown) => { if (!stop.signal.aborted) { setFailed(describeError(error)); setBusy(false) } }
     )
     return () => stop.abort()
   }, [there, testId, number, cursor, asked])
@@ -50,13 +51,13 @@ export default function EveryCase({ answer }: { answer: Answer }) {
   function go(next: readonly (string | null)[]) {
     if (busy) return
     setBusy(true)
-    setFailed(false)
+    setFailed(null)
     setCursors(next)
     tableRef.current?.scrollTo({ left: 0 })
   }
   function again() {
     setBusy(true)
-    setFailed(false)
+    setFailed(null)
     setAsked((n) => n + 1)
   }
 
@@ -68,7 +69,7 @@ export default function EveryCase({ answer }: { answer: Answer }) {
   return (
     <div className={styles.stack} data-every-case="">
       {!there ? <MissingValue reason={unavailableWord(answer, 'cases')} variant="label" /> : failed ? (
-        <PromptPanel surface="inline" status="error" statusLabel={RESULT.failedLabel} title={PART_TEXT.casesFailed} actions={<button type="button" className={buttonClass({ variant: 'secondary', size: 'sm' })} onClick={again}>{RESULT.tryAgain}</button>} />
+        <StatePrompt id="lab.question.answer-cases-failed" params={{ name: failed }} actions={(copy) => <button type="button" className={buttonClass({ variant: 'secondary', size: 'sm' })} onClick={again}>{copy.primary}</button>} />
       ) : !read ? <p>{PART_TEXT.casesReading}</p> : (
         <>
           <p>{PART_TEXT.newest}{cases.written < cases.rows ? ` ${casesWritten(cases.written, cases.rows)}` : ''}</p>

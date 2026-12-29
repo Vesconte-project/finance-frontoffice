@@ -23,8 +23,8 @@ const STATES: readonly (readonly [string, string, string, RegExp])[] = [
   ['months kept apart', at(TEST.apart), '', /The newest 24 months are kept apart/],
   ['the final test was run', at(TEST.apart), 'answer.number.final-test-run,final-test.after', /This forecast says/],
   ['several tries', at(TEST.several), '', /7 tries: coffee in the same month/],
-  ['no data', at(TEST.notHeld), '', /We do not have the data/],
-  ['no right', at(TEST.noRight), '', /We may not use it/],
+  ['no data', at(TEST.notHeld), '', /No data for this/],
+  ['no right', at(TEST.noRight), '', /No right to use it/],
   ['cannot be calculated', at(TEST.cannot), '', /It cannot be calculated/],
   ['an old run', at(TEST.oldRun), '', /The luck was not counted/],
   ['files removed', at(TEST.link), 'answer.files-expired', /removed on Feb 28, 2023/],
@@ -82,11 +82,11 @@ test('months kept apart that were not opened are nowhere in what the page is sen
 test('a run is stopped with one press, says so once, and the focus is on it', async ({ page }) => {
   await openQuestion(page, at(RUN), 'run.waiting')
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
-  const title = page.getByRole('heading', { name: 'The run was stopped' }).first()
+  const title = page.getByRole('heading', { name: 'The run ended early' }).first()
   await expect(title).toBeFocused()
   await expect(page.getByText('Charged 0 coins. All of it came back.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('status').filter({ hasText: 'The run was stopped' })).toHaveCount(1)
+  await expect(page.getByRole('status').filter({ hasText: 'The run ended early' })).toHaveCount(1)
 })
 
 test('when a run ends the page goes to its answer', async ({ page }) => {
@@ -117,7 +117,7 @@ test('a drawing that did not load is one block with a way to try again; the rest
   // An answer that has a drawing, at an address whose drawing is not there.
   await openQuestion(page, at(TEST.oldRun), 'answer.number')
   const place = page.locator('[data-drawing]')
-  await expect(place.getByRole('heading', { name: 'The drawing did not load' })).toBeVisible()
+  await expect(place.getByRole('heading', { name: 'The drawing didn’t load' })).toBeVisible()
   await expect(place.getByRole('button', { name: 'Try again' })).toBeVisible()
   await expect(page.locator('[data-number]')).toHaveCount(5)
   await expect(page.locator('[data-parts] h3')).toHaveCount(9)
