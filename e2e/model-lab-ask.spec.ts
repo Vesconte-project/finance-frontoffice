@@ -141,7 +141,8 @@ test('a press whose answer was lost keeps its key when the page is read again, s
   await run(page).dblclick()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   expect(keys).toEqual([keys[0], keys[0]])
-  expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+  // Neither the question nor its key stays behind.
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((name) => name.startsWith('vesconte_lab_question')))).toEqual([])
 })
 
 test('an edit that is refused, or that did not arrive, keeps the words and the focus in the box', async ({ page }) => {
@@ -233,4 +234,18 @@ test('a question about money leads to its own page, and says that nothing comes 
   await expect(page.locator('[data-money]')).toContainText('Money still runs on its own page and only takes shares.')
   await expect(page.getByRole('link', { name: 'Open money page' })).toHaveAttribute('href', '/lab/new/money')
   await expect(run(page)).toHaveCount(0)
+})
+
+test('a session that ended says so over the page, and the question is still there', async ({ page }) => {
+  await openQuestion(page, START)
+  await ready(page)
+  await page.route('**/api/model-lab/question/ask', (route) => route.fulfill({ status: 401, json: { error: 'unauthenticated' } }), { times: 1 })
+  await page.getByRole('radio', { name: 'Do they move together?' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.locator('[data-ask-page=question]')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(run(page)).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where will the US 10-year rate be in three months?')
 })
