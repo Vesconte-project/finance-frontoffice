@@ -30,7 +30,7 @@ import { periodsView, settingText } from '@/lib/model-lab/results-view'
 import { periodsDifferText } from '@/lib/model-lab/test-periods'
 import type { Job } from '@/lib/model-lab/jobs'
 import { ModelLabError, type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
-import { RUN, labHref } from '@/lib/model-lab/ia'
+import { LAB_NAV, RUN, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 import { surfaceMetadata } from '@/lib/surface-access'
 
@@ -97,7 +97,7 @@ const FAMILY_OF_WHO: Readonly<Record<string, string>> = { momentum: 'Momentum', 
 type CompareQuery = { answers?: string | string[]; runs?: string | string[]; tab?: string | string[]; q?: string | string[]; cursor?: string | string[]; trail?: string | string[] }
 
 async function ComparedQuestions({ asked }: { asked: string | string[] }) {
-  const back = { href: labHref.questions(), label: 'Your questions' }
+  const back = { href: labHref.runs(), label: LAB_NAV.runs }
   const sides = readAnswersParam(asked)
   if (!sides) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { api } = await questionContext()

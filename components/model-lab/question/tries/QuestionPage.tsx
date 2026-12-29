@@ -17,12 +17,12 @@ export default function QuestionPage({ question: q }: QuestionPageProps) {
   return (
     <div className="min-w-0 space-y-6" data-question-page="">
       <header className="space-y-2">
-        <LabPath steps={[{ label: LAB.runs, href: labHref.questions() }, { label: q.short_name }]} />
+        <LabPath steps={[{ label: LAB.runs, href: labHref.runs() }, { label: q.short_name }]} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <h1 className="min-w-0 max-w-[26ch] flex-1 basis-72 text-[26px] font-medium leading-tight tracking-[-0.01em] text-content-primary sm:max-w-none sm:text-[30px]">{q.title}</h1>
           <div className="flex flex-wrap items-center gap-2">
             {q.can.includes('rename') ? <RenameQuestion id={q.id} title={q.title} /> : null}
-            {q.can.includes('delete') ? <OfferDelete kind="thesis" id={q.id} after={labHref.questions()} runs={q.tries.rows.length} /> : null}
+            {q.can.includes('delete') ? <OfferDelete kind="thesis" id={q.id} after={labHref.runs()} runs={q.tries.rows.length} /> : null}
             {last?.test_id ? <Link href={labHref.ask({ from: last.test_id, version: last.version ?? 1 })} className={buttonClass()}>{LAB.testAgain}</Link> : null}
           </div>
         </div>

@@ -229,8 +229,8 @@ function HomeLinks({ admin }: { admin: boolean }) {
   return (
     <nav aria-label="More of the Lab" className={cn(RAIL_PANEL, '!py-1 !pl-1 !pr-2 sm:!py-2')} data-home-links="">
       {/* On the narrowest phones the home has no room for this row: the Ask page leads to the same list. */}
-      <Link href={labHref.questions()} className={cn(row, 'max-[359px]:hidden')} data-questions-link="">
-        <span className="text-[15px] font-medium text-content-primary">Your questions</span>
+      <Link href={labHref.runs()} className={cn(row, 'max-[359px]:hidden')} data-questions-link="">
+        <span className="text-[15px] font-medium text-content-primary">All runs</span>
         {arrow}
       </Link>
       <Link href={labHref.features()} className={row} data-feature-lab-link="">

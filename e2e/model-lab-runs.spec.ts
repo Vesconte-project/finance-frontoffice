@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('opens on the job with the most runs; the switcher lists the jobs that have runs, with their counts', async ({ page }) => {
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   await expect(page.getByRole('heading', { name: 'Runs', level: 1 })).toBeVisible()
   await expect(page.locator('[data-runs-job]')).toHaveAttribute('data-runs-job', 'beat')
   await expect(page.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
@@ -35,7 +35,7 @@ test('opens on the job with the most runs; the switcher lists the jobs that have
 
 test('the heavy account: 25 rows a page grouped by thesis, Next and Previous by address', async ({ page }) => {
   await preview(page, 'scale=heavy')
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   await expect(page.locator('[data-runs-total]')).toHaveText(/^212 runs( · \d+ (thesis|theses))?( · \d+ kept)?$/)
   await expect(page.locator('[data-run-row]')).toHaveCount(25)
   // Round-3 Runs: each row its model, horizon, place on the job's axis and its number in the job's measure.
@@ -89,7 +89,7 @@ test('search, kept and stocks are in the address; other stock rules are tagged, 
 
 test('two runs of the one job compare; a third cannot be picked', async ({ page }) => {
   await preview(page, 'scale=heavy')
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   const boxes = page.locator('[data-run-row]').getByRole('checkbox')
   await boxes.nth(0).check()
   await expect(page.locator('[data-compare-tray]')).toContainText('Pick one more')
@@ -101,13 +101,13 @@ test('two runs of the one job compare; a third cannot be picked', async ({ page 
 })
 
 test('a group opens its thesis and its own runs; Group by None lists the runs in one table', async ({ page }) => {
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   const group = page.locator('[data-thesis-group]').first()
   const all = group.locator('[data-show-all]')
   await expect(all).toHaveAttribute('href', /\/lab\/runs\?job=beat&thesis=[0-9a-f-]{36}$/)
   await all.click()
   await expect(page.getByRole('link', { name: /^This thesis: / })).toBeVisible()
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   await page.getByRole('radiogroup', { name: 'Group by' }).getByRole('radio', { name: 'None' }).click()
   await expect(page).toHaveURL(/group=none/)
   await expect(page.locator('[data-thesis-group]')).toHaveCount(1)
@@ -116,7 +116,7 @@ test('a group opens its thesis and its own runs; Group by None lists the runs in
 
 test('states: not installed, failed, timed out, signed out, no runs at all', async ({ page }) => {
   await preview(page, 'runIndex=absent')
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   await expect(page.getByRole('heading', { name: 'Runs list isn’t open' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toHaveAttribute('href', '/lab')
   for (const state of ['runIndex=fail', 'runIndex=timeout']) {
@@ -140,7 +140,7 @@ test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', asy
   await preview(page, 'scale=heavy')
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    await page.goto('/lab/runs')
+    await page.goto('/lab/runs?kind=money')
     await expect(page.locator('[data-run-row]').first()).toBeVisible()
     expect(await overflow(page)).toBeLessThanOrEqual(0)
     // At 390 every phone column, Open included, is on the screen without scrolling the table.
@@ -155,7 +155,7 @@ test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', asy
 test('the heavy page fits one screen plus one fold on a phone (FV-35)', async ({ page }) => {
   await preview(page, 'scale=heavy')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
   // The page's own content, from the top of the document to the end of the frame (the footer aside).
   const bottom = await page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))

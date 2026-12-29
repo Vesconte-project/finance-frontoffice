@@ -61,8 +61,6 @@ export const labHref = {
   home: (): string => LAB_BASE,
   /** The page to ask. `start`: one of its starters. `from`: the test it begins from, to try again. */
   ask: (params: Readonly<{ start?: string; from?: string; version?: number }> = {}): string => `${LAB_BASE}/new${q({ start: params.start, from: params.from, version: params.version ? String(params.version) : null })}`,
-  /** Every run of the reader's questions. */
-  questions: (): string => `${LAB_BASE}/questions`,
   question: (id: string): string => `${LAB_BASE}/questions/${id}`,
   /** One version of a question's run. */
   answer: (testId: string, version?: number | null, part?: string): string => `${LAB_BASE}/runs/${testId}${q({ version: version ? String(version) : null })}${part ? `#${part}` : ''}`,
@@ -79,8 +77,8 @@ export const labHref = {
    */
   newRun: (thesisId: string, params: Readonly<{ again?: string | null; edit?: boolean; reuse?: string }> = {}): string =>
     `${LAB_BASE}/new/money${q({ thesis: thesisId, again: params.again, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
-  /** Every run, one job at a time (FO-5 fills it). */
-  runs: (): string => `${LAB_BASE}/runs`,
+  /** Every run, of a question or with money, in one list. `money`: only those with money, with the columns that they alone have. */
+  runs: (kind?: 'money'): string => `${LAB_BASE}/runs${q({ kind })}`,
   /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8). */
   features: (): string => `${LAB_BASE}/features`,
   /** One feature's dossier, by its served column name (FO-8). */

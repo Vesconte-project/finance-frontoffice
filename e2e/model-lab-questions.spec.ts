@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { QUESTION, TEST, openQuestion } from './support/question'
 
 test('the list has every run, a filter asks the server, and no result stands in it', async ({ page }) => {
-  await openQuestion(page, '/lab/questions')
+  await openQuestion(page, '/lab/runs')
   const rows = page.locator('[data-question-row]')
   await expect(rows).toHaveCount(8)
   await expect(rows.first()).not.toContainText(/in 100|%/)
@@ -10,10 +10,16 @@ test('the list has every run, a filter asks the server, and no result stands in 
   const asked = page.waitForRequest((r) => r.url().includes('/api/model-lab/question/questions?') && r.url().includes('type=yes_no'))
   await page.getByLabel('Kind').selectOption('yes_no')
   await asked
+  // Money leaves for the same page with the columns that only those runs have, and one press comes back.
+  await page.getByLabel('Kind').selectOption('money')
+  await expect(page).toHaveURL(/\/lab\/runs\?kind=money$/)
+  await expect(page.getByRole('columnheader', { name: 'Horizon' })).toBeVisible()
+  await page.locator('[data-runs-filters]').getByRole('link', { name: /Money/ }).click()
+  await expect(page).toHaveURL(/\/lab\/runs$/)
 })
 
 test('a person with no run is led to ask', async ({ page }) => {
-  await openQuestion(page, '/lab/questions', 'questions.empty')
+  await openQuestion(page, '/lab/runs', 'questions.empty')
   await expect(page.locator('main').getByRole('link', { name: 'Ask a question' })).toHaveAttribute('href', '/lab/new')
 })
 
@@ -45,7 +51,7 @@ test('two answers stand side by side with what differs, and no difference is mad
 for (const width of [320, 1440]) {
   test(`list, question and compare fit ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/lab/questions', `/lab/questions/${QUESTION}`, `/lab/compare?answers=${TEST.number},${TEST.apart}`]) {
+    for (const path of ['/lab/runs', '/lab/runs?kind=money', `/lab/questions/${QUESTION}`, `/lab/compare?answers=${TEST.number},${TEST.apart}`]) {
       await openQuestion(page, path)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
     }

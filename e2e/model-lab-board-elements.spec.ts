@@ -108,7 +108,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
   test(`Runs at ${BOARD_VIEWPORTS[viewport]} px draws its board's elements, each at its board size`, async ({ page }) => {
     await preview(page, 'scale=heavy')
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
-    await page.goto('/lab/runs')
+    await page.goto('/lab/runs?kind=money')
     await expect(page.getByRole('heading', { name: 'Runs', level: 1 })).toBeVisible()
     // The h1 is drawn outside the body's Suspense boundary: wait for the rows, and for the
     // loading state to be gone, never a timer.
