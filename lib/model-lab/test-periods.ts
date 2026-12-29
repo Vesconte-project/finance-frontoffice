@@ -43,8 +43,6 @@ export const WHY: Readonly<Record<string, string>> = {
   evidence_time_limit: 'The step that gathers the evidence reached its time limit.',
   evidence_memory_limit: 'The step that gathers the evidence reached its memory limit.',
   evidence_prices_unmatched: 'Too many rows of the data had no matching price.',
-  // Only a hold-out: another run of the same stocks, outcome and rule opened its months while it waited or ran.
-  already_opened_elsewhere: 'Another run opened these months first.',
   // Why a test period was left out, or a whole training failed (`EngineReason`).
   no_learning_days: 'No learning day was left to use.',
   no_test_days: 'No test day was left to score.',

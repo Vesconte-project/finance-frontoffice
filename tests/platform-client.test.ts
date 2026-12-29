@@ -157,13 +157,13 @@ test('opening a hold-out is one closed write, and a refusal carries its detail',
     fetcher: async (url, options) => {
       seen.push(`${options?.method} ${url}`)
       return String(url).includes('/v002/')
-        ? new Response(JSON.stringify({ detail: { reason: 'holdout_already_opened', opened: null } }), { status: 409 })
+        ? new Response(JSON.stringify({ detail: { reason: 'variant_not_kept' } }), { status: 409 })
         : new Response('{}', { status: 201 })
     } })
   await client(`/model-lab/tests/${id}/variants/v001/holdout/open`, { method: 'POST', body: { account_id: id } })
   assert.deepEqual(seen, [`POST https://api.example.com/v1/model-lab/tests/${id}/variants/v001/holdout/open`])
   await assert.rejects(client(`/model-lab/tests/${id}/variants/v002/holdout/open`, { method: 'POST', body: {} }), (error: unknown) =>
-    error instanceof PlatformError && error.status === 409 && (error.detail as { reason?: string }).reason === 'holdout_already_opened')
+    error instanceof PlatformError && error.status === 409 && (error.detail as { reason?: string }).reason === 'variant_not_kept')
   // Reads of it, other verbs, other names and one variant's hold-out on its own stay closed.
   for (const [path, method] of [[`/model-lab/tests/${id}/variants/v001/holdout/open`, 'GET'], [`/model-lab/tests/${id}/variants/v001/holdout/open`, 'PATCH'], [`/model-lab/tests/${id}/variants/best/holdout/open`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout/close`, 'POST'], [`/model-lab/tests/${id}/holdout`, 'POST'], [`/model-lab/tests/${id}/holdouts`, 'GET']] as const)
     await assert.rejects(client(path, { method, ...(method === 'GET' ? {} : { body: {} }) }), (error: unknown) => error instanceof PlatformError && error.status === 404)

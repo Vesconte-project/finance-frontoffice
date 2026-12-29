@@ -5516,7 +5516,6 @@ export const CAPABILITIES_V1: unknown = {
         "thesis_run_active"
       ],
       "refused_hold_out": [
-        "holdout_already_opened",
         "holdout_not_kept",
         "holdout_results_missing",
         "holdout_running",
@@ -5567,7 +5566,6 @@ export const CAPABILITIES_V1: unknown = {
         "unsupported_idle_rate"
       ],
       "stopped": [
-        "already_opened_elsewhere",
         "backtest_failed",
         "cancelled",
         "dataset_download_failed",

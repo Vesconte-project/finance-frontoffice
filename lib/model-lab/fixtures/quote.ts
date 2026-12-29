@@ -113,7 +113,7 @@ export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | '
     { key: 'simulations', label: `Simulations · ${sims}`, amount: trade, note: null },
     { key: 'checks', label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
   ]
-  if (inRun) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened once' })
+  if (inRun) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened' })
 
   const findings: PreflightFinding[] = []
   const train_ = Math.max(...trains)

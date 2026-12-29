@@ -8,7 +8,7 @@ import { streamed } from './fixtures/streaming'
 /*
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
  * with the reserved stretch hatched, "kept, not opened", the dialog before opening, the log and the
- * mark of the opening, the claims judged a second time, a later run of the same family refused,
+ * mark of the opening, the claims judged a second time, a later run of the same family that opens its own,
  * and "seen before", with a backend that runs the hold-out inside the main test, as production
  * does today (the step of its own is in `model-lab-holdout-step.spec.ts`). Opening is internal-only (backend MINIMUM_PLAN): Pro and Free see the hold-out
  * and are never offered the opening. PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (1440 px, light and
@@ -18,7 +18,7 @@ import { streamed } from './fixtures/streaming'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 // Read only: never opened, so every scenario reads the same.
 const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
-// Opened once by the test below; the set of the same thesis is the later run of the family.
+// Opened by the test below; the set of the same thesis is the later run of the family.
 const WINNERS = `/lab/runs/${fixtureId('test:one-1')}`
 const WINNERS_SET_KEPT = `/lab/runs/${fixtureId('results:set-1')}?variant=v014`
 // Read only: a set of three, its middle variant kept.
@@ -73,8 +73,6 @@ test('kept, not opened: the reserved stretch is hatched and the kept variant may
   await h.locator('[data-open-holdout]').click()
   const dialog = page.locator('[data-holdout-confirm]')
   await expect(dialog).toContainText('Open the hold-out')
-  // The platform then refuses these dates to every other run, and the reader hears it before opening.
-  await expect(dialog.locator('[data-holdout-only-one]')).toHaveText('After that, your other runs of these stocks, rule and dates can’t open theirs.')
   await expect(dialog.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
   await dialog.getByRole('button', { name: 'Not now' }).click()
   await expect(dialog).toBeHidden()
@@ -177,7 +175,7 @@ test('seen before: dates whose results the owner has already seen are marked', a
   await expect(part(page).locator('[data-holdout-seen-before]')).toHaveCount(0)
 })
 
-test('it opens once: the mark and the log change, claims are judged twice, a later run of the family is refused', async ({ page, context }) => {
+test('opened: the mark and the log change, claims are judged twice, a later run of the family opens its own', async ({ page, context }) => {
   // The later run of the family is read before the opening, as a second tab would be.
   const later = await context.newPage()
   await later.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
@@ -207,21 +205,14 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await expect(h.locator('[data-holdout-periods]')).toHaveText('Hold-out periods2 of 3')
   await expect(h.locator('[data-periods-left-out="1"]')).toContainText('One outcome happened only once in the learning days.')
 
-  // The second opening, from the later run of the same family, is refused inline with its reason.
+  // The later run of the same family opens its own, on the same dates, which now read as seen before.
   await part(later).locator('[data-open-holdout]').click()
   await later.locator('[data-holdout-confirm-open]').click()
-  const refused = part(later).locator('[data-holdout-refused="holdout_already_opened"]')
-  await expect(refused).toBeVisible()
-  await expect(refused.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
-  await expect(refused).toContainText('It was already opened for these stocks, rule and dates.')
-  // Read again, it shows the opening that stands, from the other run, and the dates as seen before.
-  await later.reload()
   await expect(part(later)).toHaveAttribute('data-holdout', 'opened')
-  await expect(part(later).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
+  await expect(part(later).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened on [A-Z][a-z]{2} \d{1,2}, \d{4} by you$/)
   await openRecord(later)
-  await expect(part(later).locator('[data-holdout-other-run]')).toBeVisible()
   await expect(part(later).locator('[data-holdout-seen-before]')).toBeVisible()
-  await expect(part(later).locator('[data-holdout-judged]')).toHaveCount(0)
+  await expect(part(later).locator('[data-holdout-judged]')).toBeVisible()
   await later.close()
 
   // The same figures for every reader (FV-38: one reading): an admin reads the investor's claim.
