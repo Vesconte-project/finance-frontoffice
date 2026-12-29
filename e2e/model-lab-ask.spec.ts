@@ -249,3 +249,24 @@ test('a session that ended says so over the page, and the question is still ther
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where will the US 10-year rate be in three months?')
 })
+
+test('a change pressed while another is on its way goes after it, once, on the question that came back', async ({ page }) => {
+  await openQuestion(page, START)
+  await ready(page)
+  const sent: unknown[] = []
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => { letGo = resolve })
+  await page.route('**/api/model-lab/question/ask', async (route) => {
+    sent.push(route.request().postDataJSON().moves)
+    if (sent.length === 1) await held
+    await route.continue()
+  })
+  await page.getByRole('radio', { name: 'A yes or no' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  await page.getByRole('radio', { name: 'A yes or no' }).click()
+  await page.getByRole('radio', { name: 'An order' }).click()
+  letGo()
+  await expect.poll(() => sent.length).toBe(2)
+  await expect(page.locator('[data-ask-page][aria-busy]')).toHaveCount(0)
+  expect(sent).toEqual([[{ do: 'answer', as: 'yes_no' }], [{ do: 'answer', as: 'order' }]])
+})

@@ -57,14 +57,23 @@ export function useAsk(first: AskBody | null) {
   const base = useRef<Base | null>(null)
   const pending = useRef<AbortController | null>(null)
   const sending = useRef(false)
+  /** What is on its way, and one other change pressed meanwhile: it goes after it, on the question that comes back. */
+  const going = useRef('')
+  const waiting = useRef<readonly Move[] | null>(null)
   const key = useRef<RunKey | null>(null)
 
   const send = useCallback(async function send(body: AskBody): Promise<void> {
-    if (pending.current || sending.current) return
+    if (sending.current) return
+    if (pending.current) {
+      if (body.moves.length && JSON.stringify(body.moves) !== going.current) waiting.current = body.moves
+      return
+    }
+    going.current = JSON.stringify(body.moves)
     const abort = new AbortController()
     pending.current = abort
     setBusy(true)
     setNotice(null)
+    let after: readonly Move[] | null = null
     try {
       const came = await question.ask(body, abort.signal)
       if (abort.signal.aborted) return
@@ -79,6 +88,7 @@ export function useAsk(first: AskBody | null) {
       // The address said where it began. From here on the tab has the question, so a reload opens it as it is now.
       if (window.location.search) window.history.replaceState(null, '', labHref.ask())
       setAsk(came)
+      after = waiting.current
     } catch (error) {
       if (abort.signal.aborted) return
       if (signedOut(error)) setEnded(true)
@@ -86,8 +96,10 @@ export function useAsk(first: AskBody | null) {
     } finally {
       if (pending.current === abort) {
         pending.current = null
+        waiting.current = null
         setBusy(false)
         setOpening(false)
+        if (after && base.current) void send({ ...base.current, typed: null, moves: after })
       }
     }
   }, [])
@@ -105,6 +117,7 @@ export function useAsk(first: AskBody | null) {
   const startOver = useCallback(() => {
     pending.current?.abort()
     pending.current = null
+    waiting.current = null
     base.current = null
     dropDraft()
     setBusy(false)

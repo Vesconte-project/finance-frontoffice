@@ -16,7 +16,7 @@ function Several({ setting, onMove, busy }: Props) {
       {settingOptions(setting).map(({ key, label }) => {
         const next = withValue(setting, key)
         const on = valuesOf(setting).some((value) => valueKey(value) === key)
-        return <button key={key} type="button" className={styles.pick} aria-pressed={on} aria-disabled={busy || next === null || undefined} onClick={() => { if (next !== null) onMove(setMoves(setting, next)) }}>{label}</button>
+        return <button key={key} type="button" className={styles.pick} aria-pressed={on} aria-disabled={busy || next === null || undefined} onClick={() => { if (next !== null && !busy) onMove(setMoves(setting, next)) }}>{label}</button>
       })}
     </div>
   )
