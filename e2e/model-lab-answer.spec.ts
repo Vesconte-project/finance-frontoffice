@@ -89,6 +89,22 @@ test('a run is stopped with one press, says so once, and the focus is on it', as
   await expect(page.getByRole('status').filter({ hasText: 'The run ended early' })).toHaveCount(1)
 })
 
+test('FV-154: a run says how many are before it, where it is, why it ended, and what was charged', async ({ page }) => {
+  const main = page.locator('main')
+  await openQuestion(page, at(RUN), 'run.waiting')
+  await expect(main).toContainText('3 runs before yours')
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await openQuestion(page, at(RUN), 'run.running')
+  await expect(page.locator('[data-step]')).toHaveText('12 of 28 years')
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await openQuestion(page, at(RUN), 'run.failed')
+  await expect(main).toContainText('It needed more memory')
+  await expect(main).toContainText('Charged 0 coins. All of it came back.')
+  await openQuestion(page, at('1511fa13-4422-550b-87e8-fb15f1a52e0f'), 'run.completed.in-part')
+  await expect(main).toContainText('5 tries ran. 2 did not run.')
+  await expect(main).toContainText('Charged 4.5 coins. The rest came back.')
+})
+
 test('when a run ends the page goes to its answer', async ({ page }) => {
   let ended = false
   await page.route(`**/api/model-lab/question/runs/${RUN}`, (route) => route.fulfill({ json: example(ended ? 'run.completed' : 'run.running') }))
