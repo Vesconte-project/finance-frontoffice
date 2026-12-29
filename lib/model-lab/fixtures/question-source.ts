@@ -45,6 +45,9 @@ const JUDGED = 308
 /** The run of a test that has ended: the page goes from it to the answer. */
 const RUNS: ReadonlySet<string> = new Set(['f962852e-f861-5eea-aab8-fc32ac1fe382'])
 
+/** The runs of the final tests of the examples: the only one that they show on its way is the one that was just accepted. */
+const FINAL_TESTS: ReadonlySet<string> = new Set(['356930e7-7135-51c3-930d-322bb8a9bb04', '29a44520-1d5b-5f7c-b5eb-996db1064fb5'])
+
 type Body = Readonly<Record<string, unknown>>
 const doing = (body: Body): readonly Body[] => (Array.isArray(body.moves) ? (body.moves as Body[]) : [])
 
@@ -69,6 +72,7 @@ function usual(method: string, path: string, body: Body, part: unknown): string 
   if (a === 'measures') return 'measures'
   if (a === 'data-asked-for') return 'asked-data'
   if (a === 'runs' && method === 'POST') return b === 'cancel' ? 'run.cancelled' : 'run.accepted'
+  if (a === 'runs' && FINAL_TESTS.has(id)) return 'final-test.start'
   if (a === 'runs') return RUNS.has(id) ? 'run.completed' : null
   if (a === 'questions' && !id) return 'questions'
   if (a === 'questions') return b === 'share' ? (body.shared ? 'question.shared' : 'question.not-shared') : method === 'PATCH' ? 'question.renamed' : id === '20e9196c-1533-5d97-9d8b-3acd2044f724' ? 'question' : null

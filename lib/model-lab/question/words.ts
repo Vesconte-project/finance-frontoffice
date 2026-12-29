@@ -296,7 +296,11 @@ export const unavailableWord = (answer: Pick<Answer, 'unavailable'>, field: stri
 }
 export const COUNT_WORDS: Codes<typeof read.COUNT_WHY> = { counting_is_down: 'The count is not answering. You can run it without it.', too_long: 'It takes too long to count before a run. You can run it without it.', reader: 'Your role reads and does not count. An earlier count would show here.' }
 export const LEFT_BEHIND_WORDS: Codes<typeof read.LEFT_BEHIND> = { only_shares: 'Only shares can be bought there', chosen_on_the_form: 'You choose it again there', not_in_this_form: 'Not part of that page' }
-export const FILE_WORDS: Readonly<Record<string, string>> = { 'question.json': 'The question as it ran', 'answer.json': 'The answer', 'cases.ndjson': 'Every case', 'series.ndjson': 'The series' }
+/** Why some things gave nothing to an answer. */
+export const UNUSED_WORDS: Codes<typeof read.UNUSED> = {
+  no_case: 'No case in this time', no_value: 'No value in time', never_together: 'Never two values at the same time', one_case: 'Too few cases', does_not_vary: 'Always the same value', already_so: 'It was so already', not_held: 'Not on file', no_rate_of_exchange: 'No exchange rate on file',
+}
+export const FILE_WORDS: Readonly<Record<string, string>> = { 'things.ndjson': 'The things not used', 'question.json': 'The question as it ran', 'answer.json': 'The answer', 'cases.ndjson': 'Every case', 'series.ndjson': 'The series' }
 export const RUN_STATE_WORDS: Codes<typeof read.ROW_STATES> = { queued: 'Waiting', running: 'Running', finished: 'Finished', stopped: 'Stopped', failed: 'Failed', cancelled: 'Cancelled' }
 export const STEP_WORDS = { year: 'years', version: 'tries', measure: 'measures' } as const
 export const ORDER_WORDS: Codes<typeof read.ORDERS> = { as_asked: 'As asked', luck: 'Least luck first', value: 'Furthest from zero' }

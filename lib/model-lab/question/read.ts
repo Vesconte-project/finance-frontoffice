@@ -196,7 +196,18 @@ const nowForecast = obj({
   said: moment, until: moment, value: num, unit, change: orNull(num), change_unit: orNull(unit), level: orNull(num), newest: orNull(obj({ day, value: num })), low: orNull(num), high: orNull(num), next: orNull(day), usual: orNull(num), says: sentence,
   reads: list(obj({ line: str, value: num, unit })),
 })
-const nowAfter = obj({ said: moment, happening: list(str), of: num, says: sentence })
+const nowAfter = obj({ said: moment, happening: list(str), how_many: num, of: num, says: sentence })
+
+/** Why a thing gave nothing to the answer. */
+export const UNUSED = ['no_case', 'no_value', 'never_together', 'one_case', 'does_not_vary', 'already_so', 'not_held', 'no_rate_of_exchange'] as const
+const NOT_USED = { count: num, written: num, because: mapOf(num) }
+const notUsed: Read<Of<ReturnType<typeof obj<typeof NOT_USED>>>> = (v, at) => {
+  const read = obj(NOT_USED)(v, at)
+  for (const why of Object.keys(read.because)) oneOf(UNUSED)(why, `${at}.because`)
+  return read
+}
+/** `GET /tests/{test_id}/things-not-used`: their names, a page at a time. */
+export const readThingsNotUsed = obj({ ...NOT_USED, items: list(obj({ thing: str, name: str, because: oneOf(UNUSED) })), next_cursor: orNull(str) })
 
 const optionalNum = orNull(num)
 /** Every technical number of the contract, with its reader. `words.ts` has its exact name and its sentence. */
@@ -230,7 +241,7 @@ export const readAnswer = obj({
   parts: orNull(obj({ closer_in: optionalNum, of: num, list: list(obj({ first: day, last: day, rows: num, value: num, against: optionalNum }, { same_side: num, came: num })) })),
   extras: list(extra), estimated: orNull(estimatedAfter),
   counted: orNull(obj(
-    { faults: list(kept), left_out: num, in_neither_part: num, things_not_used: list(kept) },
+    { faults: list(kept), left_out: num, in_neither_part: num, things_not_used: notUsed },
     { marks: orNull(mapOf(mapOf(num))), cases_with_marks: mapOf(num), left_out_by_choice: num, cases_written: list(num) }
   )),
   technical: orNull(technical), final_test: orNull(readFinalTest), tries: orNull(obj(triesTable)),

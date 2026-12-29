@@ -1,5 +1,5 @@
 import { ModelLabError, errorFromStatus, refusalReason } from '../contract'
-import { readAnswer, readAsk, readAskStart, readAskedData, readCases, readCount, readDrawing, readExplore, readFiles, readFinalTest, readKept, readMeasures, readQuestion, readQuestions, readRenamed, readRun, readShared } from './read'
+import { readAnswer, readAsk, readAskStart, readAskedData, readCases, readCount, readDrawing, readExplore, readFiles, readFinalTest, readKept, readMeasures, readQuestion, readQuestions, readRenamed, readRun, readShared, readThingsNotUsed } from './read'
 import type { AskBody, Json } from './types'
 
 export type Method = 'GET' | 'POST' | 'PATCH'
@@ -48,6 +48,7 @@ export function questionApi(send: Send) {
     answer: (testId: string, query: Page & Readonly<{ version?: number | null; order?: string | null }> = {}, signal?: AbortSignal) => send('GET', `/tests/${testId}/answer`, { query, signal }).then(at('answer', readAnswer)),
     drawing: (testId: string, query: OfTest = {}) => send('GET', `/tests/${testId}/drawing`, { query }).then(at('drawing', readDrawing)),
     cases: (testId: string, query: Page & OfTest = {}, signal?: AbortSignal) => send('GET', `/tests/${testId}/cases`, { query, signal }).then(at('cases', readCases)),
+    thingsNotUsed: (testId: string, query: Page & OfTest = {}) => send('GET', `/tests/${testId}/things-not-used`, { query }).then(at('things', readThingsNotUsed)),
     files: (testId: string) => send('GET', `/tests/${testId}/files`, {}).then(at('files', readFiles)),
     finalTest: (testId: string, query: OfTest = {}) => send('GET', `/tests/${testId}/final-test`, { query }).then(at('final-test', readFinalTest)),
     runFinalTest: (testId: string, body: Readonly<{ version: number; cost: number }>, key: string) => send('POST', `/tests/${testId}/final-test`, { body, key }).then(at('run', readRun)),

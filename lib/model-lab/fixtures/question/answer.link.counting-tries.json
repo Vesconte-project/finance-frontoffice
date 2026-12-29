@@ -389,7 +389,7 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 0,
-  "things_not_used": [],
+  "things_not_used": {"count": 0, "written": 0, "because": {}},
   "cases_written": [
    393,
    393

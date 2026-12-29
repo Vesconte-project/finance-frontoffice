@@ -41,7 +41,7 @@
  },
  "now": {
   "said": "2022-12-29T00:00:00Z",
-  "happening": [],
+  "happening": [], "how_many": 0,
   "of": 1,
   "says": [
    {
@@ -158,7 +158,7 @@
   "faults": [],
   "left_out": 0,
   "in_neither_part": 0,
-  "things_not_used": [],
+  "things_not_used": {"count": 0, "written": 0, "because": {}},
   "cases_written": [
    8729,
    8729

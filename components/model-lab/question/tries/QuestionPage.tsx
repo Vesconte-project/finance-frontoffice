@@ -22,7 +22,7 @@ export default function QuestionPage({ question: q }: QuestionPageProps) {
           <h1 className="min-w-0 max-w-[26ch] flex-1 basis-72 text-[26px] font-medium leading-tight tracking-[-0.01em] text-content-primary sm:max-w-none sm:text-[30px]">{q.title}</h1>
           <div className="flex flex-wrap items-center gap-2">
             {q.can.includes('rename') ? <RenameQuestion id={q.id} title={q.title} /> : null}
-            {q.can.includes('delete') ? <OfferDelete kind="thesis" id={q.id} after={labHref.runs()} runs={q.tries.rows.length} /> : null}
+            {q.can.includes('delete') ? <OfferDelete kind="thesis" name="question" id={q.id} after={labHref.runs()} runs={q.tries.rows.length} /> : null}
             {last?.test_id ? <Link href={labHref.ask({ from: last.test_id, version: last.version ?? 1 })} className={buttonClass()}>{LAB.testAgain}</Link> : null}
           </div>
         </div>

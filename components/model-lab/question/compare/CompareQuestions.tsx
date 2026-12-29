@@ -27,7 +27,7 @@ function differences(a: Answer, b: Answer): readonly Readonly<{ name: string; a:
 function Numbers({ answer }: { answer: Answer }) {
   const statement = answer.trust?.statements[0]
   if (!statement && answer.trust?.state !== 'counting') return <StatePrompt compact id="lab.question.no-numbers" params={{ name: unavailableWord(answer, 'trust') }} actions={(copy) => <Link href={labHref.answer(answer.test_id, answer.version?.number)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
-  return <FiveNumbers five={statement ? fiveNumbers(statement, answer) : fiveCounting(answer)} heading="h3" counting={!statement} />
+  return <FiveNumbers five={statement ? fiveNumbers(statement, answer) : fiveCounting(answer)} heading="h3" counting={!statement} partsOf={labHref.answer(answer.test_id, answer.version?.number)} />
 }
 
 const LINK = 'inline-flex min-h-6 items-center text-content-primary underline decoration-[var(--line-strong)] underline-offset-[3px] [@media(pointer:coarse)]:min-h-11'

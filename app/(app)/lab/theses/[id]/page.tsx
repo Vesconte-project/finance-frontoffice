@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import LabPath from '@/components/model-lab/LabPath'
 import LatestRun, { type LatestGuards } from '@/components/model-lab/thesis/LatestRun'
 import RunsBlock from '@/components/model-lab/thesis/RunsBlock'
@@ -24,6 +25,7 @@ import { PhoneMoreList } from '@/components/model-lab/PhoneFold'
 import { PHONE_OPEN_RUNS, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
 import { RUNS_PER_PAGE, runsHref, thesisRunsSource } from '@/lib/model-lab/runs-view'
+import { questionContext } from '@/lib/model-lab/question/server'
 import { surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
@@ -49,7 +51,15 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   // Asked now and waited for only where it is drawn (`OfferDelete`).
   void readLabRemovals()
   const detail = await load(() => source.getThesis(id))
-  if (!detail.ok) return <Problem error={detail.error} back={back} />
+  if (!detail.ok) {
+    // What was deleted and brought back leads here by its id, and it may be a question: that has its own page.
+    if (detail.error.code === 'not-found') {
+      const { api } = await questionContext()
+      const asked = await load(() => api.question(id))
+      if (asked.ok) redirect(labHref.question(id))
+    }
+    return <Problem error={detail.error} back={back} />
+  }
 
   const { summary, tests, versions } = detail.data
   // The thesis's standing (finance-backend #155): its latest keep. A record the page cannot read is no standing.

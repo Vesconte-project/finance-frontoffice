@@ -57,3 +57,9 @@ for (const width of [320, 1440]) {
     }
   })
 }
+
+test('a question that was brought back by its id opens on its own page', async ({ page }) => {
+  await openQuestion(page, `/lab/theses/${QUESTION}`)
+  await expect(page).toHaveURL(new RegExp(`/lab/questions/${QUESTION}$`))
+  await expect(page.locator('[data-question-page]')).toBeVisible()
+})

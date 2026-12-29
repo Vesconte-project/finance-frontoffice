@@ -14,7 +14,7 @@ const PART: Readonly<Record<FiveNumber['id'], string>> = { luck: 'part-luck', ra
  * "Behind this answer". No colour, and no word that judges. A number that is not there is the dashed mark.
  * What comes as children stands under the five: the second way in which an answer is measured.
  */
-export default function FiveNumbers({ five, heading: Heading = 'h2', counting = false, children }: FiveNumbersProps) {
+export default function FiveNumbers({ five, heading: Heading = 'h2', counting = false, partsOf = '', children }: FiveNumbersProps) {
   const id = useId()
   return (
     <section className={styles.five} aria-labelledby={id} aria-busy={counting || undefined} data-five-numbers="">
@@ -24,7 +24,7 @@ export default function FiveNumbers({ five, heading: Heading = 'h2', counting = 
           const missing = counting ? COUNTING : 'missing' in value ? value.missing : null
           return (
             <li key={key} data-number={key}>
-              <a href={`#${PART[key]}`} className={styles.row}>
+              <a href={`${partsOf}#${PART[key]}`} className={styles.row}>
                 <span className={styles.place} aria-hidden="true">{index + 1}</span>
                 <span className={styles.name}>{name}<span className="sr-only">: </span></span>
                 <span className={styles.value}>

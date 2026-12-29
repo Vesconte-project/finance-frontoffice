@@ -93,7 +93,7 @@ export default function MainCard({ answer, alone }: { answer: Answer; alone: boo
               ))}
             </div>
           ) : null}
-          {now && 'happening' in now ? <p className={`${styles.fine} ${styles.note}`}><Said pieces={now.says} />{now.happening.length ? ` ${now.happening.join(', ')}.` : ''}</p> : null}
+          {now && 'happening' in now ? <p className={`${styles.fine} ${styles.note}`}><Said pieces={now.says} />{now.happening.length ? ` ${now.happening.join(', ')}${now.how_many > now.happening.length ? `. ${count(now.how_many)} in all` : ''}.` : ''}</p> : null}
           {learnedAll ? <p className={`${styles.fine} ${styles.note}`} data-live="">{RESULT.liveReadsAll}</p> : null}
         </>
       ) : <MissingValue reason={unavailableWord(answer, 'shown')} variant="label" />}

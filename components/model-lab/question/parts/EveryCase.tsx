@@ -63,7 +63,7 @@ export default function EveryCase({ answer }: { answer: Answer }) {
 
   const facts: readonly (readonly [string, number])[] = counted ? [
     [COUNTED_WORDS.left_out, counted.left_out], [COUNTED_WORDS.left_out_by_choice, counted.left_out_by_choice ?? 0], [COUNTED_WORDS.in_neither_part, counted.in_neither_part],
-    [COUNTED_WORDS.estimated, counted.cases_with_marks?.estimated ?? 0], [COUNTED_WORDS.list_of_today, counted.cases_with_marks?.list_of_today ?? 0], [PART_TEXT.faults, counted.faults.length], [PART_TEXT.notUsed, counted.things_not_used.length],
+    [COUNTED_WORDS.estimated, counted.cases_with_marks?.estimated ?? 0], [COUNTED_WORDS.list_of_today, counted.cases_with_marks?.list_of_today ?? 0], [PART_TEXT.faults, counted.faults.length],
   ] : []
   const first = (cursors.length - 1) * PAGE
   return (
