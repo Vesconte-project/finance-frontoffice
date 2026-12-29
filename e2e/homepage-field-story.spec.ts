@@ -1,4 +1,3 @@
-import { homeStoryScrollProgress } from '../components/marketing/home-story-field'
 import { expect, test, type Page } from '@playwright/test'
 
 type Point = { x: number; y: number }
@@ -9,22 +8,6 @@ declare global {
     homeFieldLinkEnds: Point[]
     homeFocusGeometry: { dots: Point[]; linkEnds: Point[] }
   }
-}
-
-async function scrollStory(page: Page, progress: number) {
-  const story = page.locator('[data-field-story]')
-  await story.evaluate((element, scrollProgress) => {
-    const rect = element.getBoundingClientRect()
-    const start = Math.max(0, window.scrollY + rect.top - window.innerHeight)
-    const end = window.scrollY + rect.bottom - window.innerHeight
-    window.scrollTo({
-      top: start + (end - start) * scrollProgress,
-      behavior: 'instant',
-    })
-  }, homeStoryScrollProgress(progress))
-  await expect.poll(() => story.evaluate((element) =>
-    Number((element as HTMLElement).style.getPropertyValue('--story-progress'))
-  )).toBeCloseTo(progress, 2)
 }
 
 async function recordCanvasDots(page: Page) {
@@ -64,183 +47,7 @@ async function recordCanvasDots(page: Page) {
   })
 }
 
-test('one canvas carries a background dot through the relationship orbit and the Atlas', async ({ page }) => {
-  await recordCanvasDots(page)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await expect(page.locator('[data-field-story]')).toHaveAttribute('data-field-story-live', '')
-  const dots = () => page.evaluate(() => window.homeFieldArcs)
-  await expect.poll(async () => (await dots()).length).toBeGreaterThan(120)
-  const background = await dots()
-
-  await scrollStory(page, 0.37)
-  const orbitArrival = []
-  for (const progress of [0.378, 0.388, 0.398, 0.42]) {
-    await scrollStory(page, progress)
-    orbitArrival.push(await page.evaluate(() => new Promise<Dot[]>(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.homeFieldArcs)))
-    )))
-  }
-  await scrollStory(page, 0.52)
-  await expect(page.locator('[data-market-scene="relationships"] figcaption')).toHaveCount(0)
-  const orbitCentre = await page.locator('[data-story-orbit]').evaluate((svg: SVGSVGElement) => {
-    const circle = svg.querySelector<SVGCircleElement>('circle[r="15"]')!
-    return new DOMPoint(circle.cx.baseVal.value, circle.cy.baseVal.value).matrixTransform(svg.getScreenCTM()!)
-      .toJSON() as { x: number; y: number }
-  })
-  const centreIndex = async () => (await dots()).findIndex((dot) =>
-    Math.hypot(dot.x - orbitCentre.x, dot.y - orbitCentre.y) < 0.5 && dot.radius > 10
-  )
-  await expect.poll(centreIndex).toBeGreaterThanOrEqual(0)
-  const index = await centreIndex()
-  for (const frame of orbitArrival) {
-    expect(Math.hypot(frame[index].x - orbitCentre.x, frame[index].y - orbitCentre.y)).toBeLessThan(72)
-  }
-
-  await scrollStory(page, 0.85)
-  const atlas = page.locator('[data-market-scene="atlas"]')
-  const distanceToAtlas = () => page.locator('[data-story-atlas]').evaluate((svg: SVGSVGElement, index) => {
-    const node = window.homeFieldArcs[index]
-    if (!node) return Infinity
-    const matrix = svg.getScreenCTM()!
-    return Math.min(...[...svg.querySelectorAll<SVGCircleElement>('circle[data-story-static]')].map((dot) => {
-      const point = new DOMPoint(dot.cx.baseVal.value, dot.cy.baseVal.value).matrixTransform(matrix)
-      return Math.hypot(node.x - point.x, node.y - point.y)
-    }))
-  }, index)
-  await expect.poll(distanceToAtlas).toBeLessThan(0.5)
-  expect((await dots()).length).toBe(background.length)
-  await expect(atlas.locator('circle[data-story-static]').first()).toHaveCSS('visibility', 'hidden')
-
-  await scrollStory(page, 0.98)
-  await expect.poll(distanceToAtlas).toBeLessThan(0.5)
-  await expect(atlas).toHaveCSS('opacity', '1')
-  const atlasTop = (await atlas.boundingBox())!.y
-  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-  await expect(page.getByRole('contentinfo')).toBeInViewport()
-  expect((await atlas.boundingBox())!.y).toBeLessThan(atlasTop - 100)
-  await expect.poll(distanceToAtlas).toBeLessThan(0.5)
-
-  await scrollStory(page, 0.52)
-  await expect.poll(centreIndex).toBe(index)
-  await page.getByRole('link', { name: 'Explore company financials' }).focus()
-  await expect(page.locator('[data-market-scene="flow"]')).toHaveAttribute('data-story-active', '')
-})
-
-test('the financials enter on the first scroll from the hero', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await expect(page.locator('[data-field-story]')).toHaveAttribute('data-field-story-live', '')
-  const flow = page.locator('[data-market-scene="flow"]')
-  await expect(flow).toHaveCSS('opacity', '0')
-  await page.mouse.wheel(0, 120)
-  await expect(flow.getByRole('heading', { name: 'Where revenue goes' })).toBeInViewport()
-  await expect.poll(() => flow.evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.55)
-})
-
-test('the financials and daily briefing scroll past a shared edge in both directions', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await expect(page.locator('[data-field-story]')).toHaveAttribute('data-field-story-live', '')
-  const financials = page.locator('[data-market-scene="flow"]')
-  const briefing = page.locator('[data-market-scene="updates"]')
-
-  await scrollStory(page, 0.2825)
-  const outgoing = (await financials.boundingBox())!
-  const incoming = (await briefing.boundingBox())!
-  expect(outgoing.y).toBeLessThan(-300)
-  expect(incoming.y).toBeGreaterThan(300)
-  expect(outgoing.y + outgoing.height).toBeCloseTo(incoming.y, 0)
-  await expect(financials).toHaveCSS('opacity', '1')
-  await expect(briefing).toHaveCSS('opacity', '1')
-
-  await scrollStory(page, 0.33)
-  expect(Math.abs((await briefing.boundingBox())!.y)).toBeLessThan(1)
-  await expect(briefing.getByText('Example briefing')).toHaveCount(0)
-  await expect(briefing.getByText('QATEST', { exact: true })).toBeInViewport()
-  await expect(briefing.getByText('43 points lower')).toBeInViewport()
-  const secondary = briefing.getByRole('list', { name: 'Other score changes' })
-  await expect(secondary.getByText('QADEMO.T')).toBeInViewport()
-  await expect(secondary.getByText('Short term')).toBeInViewport()
-  await expect(secondary.getByText('51 → 82')).toBeInViewport()
-  await expect(briefing.getByText('Daily sector comparisons are unavailable.')).toBeInViewport()
-  await expect(briefing.getByRole('link', { name: 'Create free account' })).toHaveAttribute('href', '/sign-up')
-  await scrollStory(page, 0.22)
-  await expect(financials.locator('figcaption')).toHaveCount(0)
-  expect(Math.abs((await financials.boundingBox())!.y)).toBeLessThan(1)
-})
-
-test('the Atlas highlights follow the arriving particles and settle shortly before the footer', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await recordCanvasDots(page)
-  await page.goto('/')
-  await expect(page.locator('[data-field-story]')).toHaveAttribute('data-field-story-live', '')
-  const atlas = page.locator('[data-story-atlas]')
-  const tech = atlas.locator('[data-portfolio-layer="tech"]')
-  const scroll = () => page.evaluate(() => scrollY)
-
-  await scrollStory(page, 0.68)
-  await expect(tech).toBeHidden()
-  await expect.poll(() => page.evaluate(() => window.homeFieldArcs.length)).toBeGreaterThan(120)
-  const particleCount = await page.evaluate(() => window.homeFieldArcs.length)
-  await scrollStory(page, 0.74)
-  await expect(tech).toBeHidden()
-  await expect.poll(() => page.evaluate(count => {
-    const arriving = window.homeFieldArcs.slice(count)
-    const particles = window.homeFieldArcs.slice(0, count)
-    return arriving.length === 10 && arriving.every(ring => particles.some(dot => dot.x === ring.x && dot.y === ring.y))
-  }, particleCount)).toBe(true)
-
-  await scrollStory(page, 0.79)
-  await expect(tech).toBeVisible()
-  const settled = await scroll()
-  await scrollStory(page, 1)
-  expect(await scroll() - settled).toBeLessThan(600)
-})
-
-test('the camera pulls back through Relationships and keeps turning through the Atlas', async ({ page }) => {
-  // It waits for an eased camera to settle twice, which a slow runner can stretch.
-  test.slow()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await recordCanvasDots(page)
-  await page.goto('/')
-  await expect(page.locator('[data-field-story]')).toHaveAttribute('data-field-story-live', '')
-  const canvasDots = () => page.evaluate(() => window.homeFieldArcs)
-  const medianDotRadius = async () => {
-    const radii = (await canvasDots()).map(({ radius }) => radius).sort((a, b) => a - b)
-    return radii[Math.floor(radii.length / 2)]
-  }
-
-  // The camera eases towards the scroll position frame by frame, so on a slow
-  // runner it is still moving when the scroll has landed. Read the closest
-  // approach once it has settled, never on its way in.
-  const settledRadius = async () => {
-    let previous = 0
-    await expect.poll(async () => {
-      const now = await medianDotRadius()
-      const still = previous > 0 && Math.abs(now - previous) / previous < 0.01
-      previous = now
-      return still
-    }, { intervals: [300], timeout: 20_000 }).toBe(true)
-    return previous
-  }
-
-  await scrollStory(page, 0.42)
-  const approach = await settledRadius()
-  expect(approach).toBeGreaterThan(2.6)
-  await scrollStory(page, 0.615)
-  await expect.poll(medianDotRadius, { timeout: 20_000 }).toBeLessThan(approach * 0.70)
-
-  await scrollStory(page, 0.84)
-  const before = await canvasDots()
-  await scrollStory(page, 0.98)
-  await expect.poll(async () => {
-    const after = await canvasDots()
-    return after.filter((dot, index) => Math.hypot(dot.x - before[index].x, dot.y - before[index].y) > 35).length
-  }).toBeGreaterThan(before.length * 0.25)
-})
-
-test('a particle opens above the homepage and closes at the same scroll position', async ({ page }) => {
+test('a particle opens above the hero and closes where the page was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await recordCanvasDots(page)
   await page.goto('/')
@@ -283,55 +90,46 @@ test('a particle opens above the homepage and closes at the same scroll position
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   expect(await scrollPosition()).toBe(0)
-
-  await scrollStory(page, 0.85)
-  const atlas = page.locator('[data-market-scene="atlas"]')
-  const selection = atlas.getByRole('radio', { name: 'US tech giants' })
-  await selection.click()
-  await expect(selection).toBeChecked()
-  const atlasScroll = await scrollPosition()
-  const marker = await atlas.locator('[data-portfolio-layer="tech"] circle').first().boundingBox()
-  expect(marker).not.toBeNull()
-  await page.mouse.click(marker!.x + marker!.width / 2, marker!.y + marker!.height / 2)
-  await expectFocus()
-  await expect(dialog.getByRole('link', { name: /Open full page/ })).toHaveAttribute('href', '/stocks/AAPL')
-  await page.mouse.wheel(0, 470)
-  expect(await scrollPosition()).toBe(atlasScroll)
-  await page.mouse.click(30, 150)
-  await expect(dialog).toBeHidden()
-  expect(await scrollPosition()).toBe(atlasScroll)
-  await expect(selection).toBeFocused()
-  await expect(selection).toBeChecked()
 })
 
-for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`the Atlas switches example portfolios without moving the layout at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport)
-    await page.goto('/')
-    await page.evaluate(() => document.fonts.ready)
-    await expect(page.locator('[data-field-story]')).toHaveAttribute('data-field-story-live', '')
+const SECTIONS = ['home-ring', 'city-new-york', 'home-idea', 'home-day', 'home-close'] as const
 
-    const atlas = page.locator('[data-market-scene="atlas"]')
-    await scrollStory(page, 0.85)
-    await expect(atlas).toHaveAttribute('data-story-active', '')
-    const tech = atlas.getByRole('radio', { name: 'US tech giants' })
-    const spread = atlas.getByRole('radio', { name: 'Across markets' })
-    const anchorPositions = () => atlas.locator('h2, [role="radiogroup"], [data-story-atlas], a').evaluateAll((elements) =>
-      elements.map((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect()
-        return [x, y, width, height]
-      })
-    )
-    await expect(tech).toBeChecked()
-    const initialLayout = await anchorPositions()
-    await spread.click()
-    await expect(spread).toBeChecked()
-    await expect(atlas.locator('[data-portfolio-copy="spread"]')).toBeVisible()
-    await expect(atlas.locator('[data-portfolio-layer="spread"]')).toBeVisible()
-    await expect(atlas.locator('[data-portfolio-layer="tech"]')).toBeHidden()
-    expect(await anchorPositions()).toEqual(initialLayout)
-    await spread.press('ArrowLeft')
-    await expect(tech).toBeChecked()
-    expect(await anchorPositions()).toEqual(initialLayout)
+for (const viewport of [{ width: 390, height: 844 }, { width: 980, height: 1943 }, { width: 1440, height: 900 }]) {
+  test(`the sections follow the hero in order, with every picture, at ${viewport.width}px`, async ({ page }) => {
+    const missing: string[] = []
+    page.on('response', (response) => { if (response.status() >= 400 && response.url().includes('/home/')) missing.push(response.url()) })
+    test.setTimeout(90_000)
+    await page.setViewportSize(viewport)
+    // A fixed moment, so the page has the same city every day.
+    await page.goto('/?at=2027-03-09T15:00Z')
+    let above = 0
+    for (const id of SECTIONS) {
+      const heading = page.locator(`#${id}`)
+      // Down the page as a reader goes, a part of a screen at a time.
+      await expect.poll(async () => {
+        const seen = await heading.evaluate((element) => { const { top, bottom } = element.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight })
+        if (!seen) await page.mouse.wheel(0, viewport.height / 3)
+        return seen
+      }, { message: id, timeout: 20_000, intervals: [250] }).toBe(true)
+      const top = await heading.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
+      expect(top, id).toBeGreaterThan(above)
+      above = top
+    }
+    await expect(page.getByRole('contentinfo')).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    expect(missing).toEqual([])
   })
 }
+
+test('each day of the example has its own answers', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const day = page.locator('section[aria-labelledby="home-day"]')
+  await day.scrollIntoViewIfNeeded()
+  const answers = day.locator('li')
+  await expect(answers).toHaveCount(8)
+  const today = await answers.allInnerTexts()
+  await day.getByRole('radio', { name: 'Mon' }).click()
+  await expect.poll(() => answers.allInnerTexts()).not.toEqual(today)
+})

@@ -1,0 +1,120 @@
+/* ---- The first screen: the words on the left, the rest left to the field ---- */
+
+.first {
+  display: flex;
+  align-items: center;
+  max-width: 1400px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 40px 24px 96px;
+}
+
+.opening {
+  position: relative;
+  width: 580px;
+  max-width: 100%;
+}
+
+.opening > * { position: relative; }
+
+.opening .room {
+  position: absolute;
+  inset: -72px -32px -56px -90px;
+  pointer-events: none;
+}
+
+.opening h1 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 500;
+  letter-spacing: -0.024em;
+  line-height: 64px;
+  white-space: nowrap;
+}
+
+.opening h1 span { display: block; }
+
+.lede {
+  margin: 22px 0 0;
+  color: var(--text-body);
+  font-size: 20px;
+  line-height: 30px;
+  text-wrap: pretty;
+}
+
+/* As tall as the field alone: results open below it and the words above keep their place. */
+.search {
+  position: relative;
+  z-index: 2;
+  height: 56px;
+  margin-top: 32px;
+}
+
+.search :global(.dock-search__field) { --dock-search-input-height: 56px; }
+
+.search :global(.dock-search[data-reveal-ready='true'] .dock-search__field) { animation-delay: 80ms; }
+
+/* With less motion the shared styles give the search its own margins; here the words already place it. */
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+}
+
+.reach {
+  margin: 16px 0 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* A phone's keyboard covers half of the screen: with its results open the field goes up under the bar, and the words make way. */
+@media (max-width: 767px), (pointer: coarse) {
+  .opening { transition: transform 280ms var(--motion-ease-soft); }
+  .opening > :is(h1, p) { transition: opacity 140ms ease; }
+  .opening:has(:global(.ticker-search__root[data-open='true'])) { transform: translateY(var(--lift, 0px)); }
+  .opening:has(:global(.ticker-search__root[data-open='true'])) > :is(h1, p) { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening, .opening > :is(h1, p) { transition: none; }
+}
+
+/* ---- Smaller screens ---- */
+
+@media (max-width: 1399px) {
+  .opening h1 { font-size: 52px; line-height: 56px; }
+}
+
+@media (max-width: 767px) {
+  .first { padding: 40px 20px 72px; }
+
+  .opening h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+
+  .lede {
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .search {
+    height: 52px;
+    margin-top: 22px;
+  }
+
+  .search :global(.dock-search__field) { --dock-search-input-height: 52px; }
+
+  .reach { margin-top: 12px; text-wrap: balance; }
+}
+
+/* The first line of the headline still fits the narrowest phones. */
+@media (max-width: 374px) {
+  .opening h1 {
+    font-size: 36px;
+    line-height: 40px;
+  }
+}

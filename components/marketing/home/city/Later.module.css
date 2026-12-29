@@ -1,0 +1,6 @@
+@media screen and (scripting: enabled) {
+  .later + section img { display: none; }
+}
+
+/* A map that waits is not drawn, and the browser would ask for its pictures only at the last moment. */
+.begun + section > :first-child { content-visibility: visible !important; }

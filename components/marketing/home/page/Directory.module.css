@@ -1,0 +1,43 @@
+/* The columns stand on the lines of the site's own footer, which follows. */
+.directory {
+  position: relative;
+  z-index: 20;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 24px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 48px 40px;
+}
+
+.columns h2 {
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.columns ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.columns a:hover { color: var(--text); }
+
+@media (max-width: 767px) {
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 40px 20px 28px; }
+  .columns ul { gap: 0; }
+  .columns li a { display: inline-block; padding: 8px 0; }
+  .columns h2 { margin-bottom: 4px; }
+}

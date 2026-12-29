@@ -179,5 +179,14 @@ export function instantIn(day: string, clock: string, zone: string): string | nu
   } catch { return null }
 }
 
+const zoneClocks = new Map<string, Intl.DateTimeFormat>()
+
+/** `14:12` on the clocks of a named zone: beside the name of its place. */
+export function formatClockIn(value: number, zone: string): string {
+  let clock = zoneClocks.get(zone)
+  if (!clock) zoneClocks.set(zone, clock = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
+  return clock.format(value)
+}
+
 /** The place a zone is named after: `New York`. */
 export const timeZonePlace = (zone: string): string => zone.split('/').at(-1)!.replaceAll('_', ' ')
