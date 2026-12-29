@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import LabPath from '@/components/model-lab/LabPath'
 import { buttonClass } from '@/components/ui/Button'
-import PromptPanel from '@/components/ui/PromptPanel'
-import { ModelLabError } from '@/lib/model-lab/contract'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { describeError } from '@/lib/model-lab/client'
 import { labHref } from '@/lib/model-lab/ia'
 import { question } from '@/lib/model-lab/question/client'
 import { count } from '@/lib/model-lab/question/numbers'
@@ -39,7 +39,7 @@ export default function QuestionList({ first }: QuestionListProps) {
       const page = await question.questions({ q: next.q.trim(), type: next.type, state: next.state, kept: next.kept ? 'true' : '', cursor })
       if (turn === latest.current) setRead((before) => (cursor ? { ...page, items: [...before.items, ...page.items] } : page))
     } catch (error) {
-      if (turn === latest.current) setProblem(error instanceof ModelLabError ? error.message : 'It did not load. Try again.')
+      if (turn === latest.current) setProblem(describeError(error))
     } finally {
       if (turn === latest.current) setBusy(false)
     }
@@ -64,7 +64,7 @@ export default function QuestionList({ first }: QuestionListProps) {
         <Link href={labHref.ask()} className={buttonClass()}>{LAB.ask}</Link>
       </header>
       {nothing && !filtered && !problem ? (
-        <PromptPanel surface="inline" status="empty" statusLabel="Empty" title="No runs yet" description="Each question you run is kept here." actions={<Link href={labHref.ask()} className={buttonClass()}>Ask a question</Link>} />
+        <StatePrompt id="lab.question.list-none" actions={(copy) => <Link href={labHref.ask()} className={buttonClass()}>{copy.primary}</Link>} />
       ) : (
         <section aria-label="Your runs" className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4 sm:px-6" aria-busy={busy || undefined}>
           <div className="flex flex-wrap items-center gap-2.5 border-b border-[var(--line)] pb-4">
@@ -80,8 +80,8 @@ export default function QuestionList({ first }: QuestionListProps) {
             <label className="inline-flex min-h-11 items-center gap-2 text-body-sm text-content-primary"><input type="checkbox" checked={filter.kept} onChange={(event) => change({ kept: event.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />Kept only</label>
           </div>
           <p role="status" className="pt-3 text-caption text-content-muted">{busy ? 'Reading' : `${count(read.total)} ${read.total === 1 ? 'run' : 'runs'}, the newest first`}</p>
-          {problem ? <PromptPanel surface="inline" compact status="error" statusLabel="Error" title="Your runs did not load" description={problem} actions={<button type="button" onClick={() => void load(filter, null)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try again</button>} />
-            : nothing ? <PromptPanel surface="inline" compact status="empty" statusLabel="Empty" title="No question matches" actions={<button type="button" onClick={() => change(NONE)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Clear filters</button>} />
+          {problem ? <StatePrompt compact id="lab.question.list-failed" params={{ name: problem }} actions={(copy) => <button type="button" onClick={() => void load(filter, null)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} />
+            : nothing ? <StatePrompt compact id="lab.question.list-filtered" actions={(copy) => <button type="button" onClick={() => change(NONE)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} />
               : <ul>{read.items.map((row) => <QuestionRowLine key={`${row.run_id}`} row={row} />)}</ul>}
           {read.next_cursor && !problem ? <button type="button" onClick={() => void load(filter, read.next_cursor)} aria-disabled={busy || undefined} className={`${buttonClass({ variant: 'secondary', size: 'sm' })} mt-3`}>Show more</button> : null}
         </section>

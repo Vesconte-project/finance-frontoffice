@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import LabPath from '@/components/model-lab/LabPath'
-import PromptPanel from '@/components/ui/PromptPanel'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import { labHref } from '@/lib/model-lab/ia'
 import { rowDay } from '@/lib/model-lab/question/numbers'
@@ -26,7 +26,7 @@ function differences(a: Answer, b: Answer): readonly Readonly<{ name: string; a:
 
 function Numbers({ answer }: { answer: Answer }) {
   const statement = answer.trust?.statements[0]
-  if (!statement && answer.trust?.state !== 'counting') return <PromptPanel surface="inline" compact status="empty" statusLabel="Empty" title="No five numbers" description={`${unavailableWord(answer, 'trust')}.`} actions={null} />
+  if (!statement && answer.trust?.state !== 'counting') return <StatePrompt compact id="lab.question.no-numbers" params={{ name: unavailableWord(answer, 'trust') }} actions={(copy) => <Link href={labHref.answer(answer.test_id, answer.version?.number)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
   return <FiveNumbers five={statement ? fiveNumbers(statement, answer) : fiveCounting(answer)} heading="h3" counting={!statement} />
 }
 
@@ -55,7 +55,7 @@ export default function CompareQuestions({ a, b, others }: CompareQuestionsProps
                 </li>
               ))}
             </ul>
-          ) : <PromptPanel surface="inline" compact status="empty" statusLabel="Empty" title="No other answer yet" actions={<Link href={labHref.ask()} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Ask a question</Link>} />}
+          ) : <StatePrompt compact id="lab.question.compare-none" actions={(copy) => <Link href={labHref.ask()} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />}
         </section>
       ) : (
         <>
