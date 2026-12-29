@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { crawlRules, publicSitemap, AI_SEARCH_ROBOTS, BLOCKED_AI_ROBOTS } from '../lib/crawl-policy'
 import { LEGAL_DOCUMENTS, type LegalLanguage } from '../lib/legal'
@@ -188,4 +188,9 @@ test('the terms say it in both languages, and no legal text says more about robo
       }
     }
   }
+})
+
+test('public/ holds no loose page: it would skip the headers, the menu and the companies the Privacy text names', () => {
+  const pages = readdirSync('public', { recursive: true }).map(String).filter((file) => /\.html?$/i.test(file))
+  assert.deepEqual(pages, [])
 })
