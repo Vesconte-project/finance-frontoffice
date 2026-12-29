@@ -97,12 +97,13 @@ export function fixtureRunView({ results: r, variant: v, detail: d, choice, stat
   }
 
   const n = dates.length
-  const money = fx('USD', currency ?? 'USD', n)
+  // Without one currency for the whole run, its numbers stay as they came: nothing is converted.
+  const money = currency === null ? Array.from({ length: n }, () => 1) : fx('USD', currency, n)
   const extra = interest(rate, n, 0.2)
   // The stored total is the last word of the stored curve, whatever its rounding.
   const equity = net.map((value, i) => (i === n - 1 && extra[i] === 1 && money[i] === 1 ? 1 + v.netReturn! / 100 : value * money[i] * extra[i]))
   const total = last(equity)
-  const moved = (currency ?? 'USD') !== 'USD'
+  const moved = currency !== null && currency !== 'USD'
   const rise = (r.job ?? v.job) === 'rise'
   const line = (name: string, isOfficial: boolean): Json => {
     const head = { kind: 'fund', symbol: name, official: isOfficial, quoted_in: 'USD' }
