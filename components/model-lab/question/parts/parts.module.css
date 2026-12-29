@@ -58,3 +58,4 @@
   .choices .value, .choices .fold { grid-column: 2; }
 }
 @media (pointer: coarse) { .quiet { min-height: 44px; } }
+[data-every-case] .table tbody th { min-width: 0; }
