@@ -22,6 +22,9 @@
 .notDrawn { grid-area: 2 / 1; margin-top: 20px; }
 .low { grid-area: 3 / 1; margin-top: 20px; min-width: 0; }
 .low:empty { display: none; }
+.pad { padding: 22px 24px; }
+/* On a phone the row that opens it has its title already. */
+.row header { display: none; }
 .wide { margin-top: 20px; }
 .beside { margin-top: 12px; }
 .words { min-width: 0; }

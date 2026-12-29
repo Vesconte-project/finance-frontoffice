@@ -114,10 +114,10 @@ function OneAnswer({ answer, drawing, apart, drawingFailed, coins }: QuestionRes
         <section aria-label={RESULT.drawing} className={drawn ? `${styles.panel} ${styles.draw}` : styles.notDrawn} data-drawing=""><DrawingPlace answer={answer} drawing={drawing} apart={apart} failed={drawingFailed} /></section>
         {chances ? (
           <div className={styles.low}>
-            <div className={styles.wideOnly}>{bars}</div>
+            <div className={`${styles.panel} ${styles.pad} ${styles.wideOnly}`}>{bars}</div>
             <details className={`${styles.panel} ${styles.onPhone} ${styles.row}`}><summary>{chances}<ChevronRight aria-hidden="true" size={14} /></summary>{bars}</details>
           </div>
-        ) : <div className={`${styles.low} ${styles.wideOnly}`}><SimpleBars answer={answer} /></div>}
+        ) : answer.type === 'number' && answer.against ? <div className={`${styles.low} ${styles.panel} ${styles.pad} ${styles.wideOnly}`}><SimpleBars answer={answer} /></div> : null}
         {across ? null : <Estimated answer={answer} className={styles.onPhone} />}
       </div>
       {across ? <div className={styles.wide}><Estimated answer={answer} /></div> : null}
