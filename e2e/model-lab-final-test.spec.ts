@@ -88,3 +88,33 @@ test('on a phone the months said and came are all in view, in letters of 12 px',
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test('the luck comes after the result: the page reads again for a minute, then the reader asks for it', async ({ page }) => {
+  let counted = false, reads = 0
+  await page.clock.install()
+  await page.route(/\/final-test(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    reads += 1
+    // What stood when it was asked: a read still on its way does not bring what came later.
+    const ready = counted
+    const response = await route.fetch()
+    const body = await response.json()
+    const waits = (part: object) => ({ ...part, separate: null, against: null, hardest: null, statement: null })
+    return route.fulfill({ response, json: ready ? body : { ...body, only_apart: waits(body.only_apart), all: waits(body.all), change: null } })
+  })
+  await openQuestion(page, PART, 'answer.number.final-test-run,final-test.after')
+  const part = page.locator(final)
+  await expect(part).toContainText('Its luck is not counted yet.')
+  await expect(part).toContainText('0.76 points')
+  await expect(part.locator('[data-luck-wait]')).toHaveAttribute('data-luck-wait', 'reading')
+  await page.clock.fastForward(61_000)
+  await expect(part).toContainText('The luck is not there yet.')
+  const before = reads
+  await page.clock.fastForward(30_000)
+  expect(reads).toBe(before)
+  counted = true
+  await part.getByRole('button', { name: 'Read again' }).click()
+  await page.clock.fastForward(3_000)
+  await expect(part).toContainText('Luck alone does as well 84 times in 100')
+  await expect(part.locator('[data-luck-wait]')).toHaveCount(0)
+})

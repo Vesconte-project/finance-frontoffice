@@ -13,14 +13,17 @@ import { finalBlocks, keptFrom, lookWords, luckComing } from '@/lib/model-lab/qu
 import { count } from '@/lib/model-lab/question/numbers'
 import type { Drawing, FinalTestProps, FinalTestRead, QuestionRun } from '@/lib/model-lab/question/types'
 import { ASK_ERRORS, STOP_WORDS, failureWord, priceText, RUN_TEXT, rowWord, rowsText } from '@/lib/model-lab/question/words'
-import { pollTab } from '@/lib/model-lab/run-poll'
+import { pollTab, type PollStop } from '@/lib/model-lab/run-poll'
 import { cn } from '@/lib/utils'
 import SignInLink from '../../SignInLink'
+import LuckWait from '../answer/LuckWait'
 import SaidAndCame from './SaidAndCame'
 import styles from './FinalTest.module.css'
 
 type Problem = Readonly<{ text: string; signIn: boolean }>
 type Points = Readonly<{ state: 'none' | 'failed' }> | Readonly<{ state: 'read'; drawing: Drawing }>
+
+const stopped = (why: PollStop): Problem => ({ text: why === 'signed-out' ? 'Your session ended.' : 'This final test is no longer here.', signIn: why === 'signed-out' })
 
 /**
  * The final test, inside its part (pictures 15 and 16): what was kept and never judged, the button with its
@@ -62,23 +65,17 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
         if (next.state === 'queued' || next.state === 'running') return
         readAgain().then(() => { setSaid('The final test ended.'); router.refresh() }, () => {})
       },
-      onFail: (why) => { if (why) setProblem({ text: why === 'signed-out' ? 'Your session ended.' : 'This final test is no longer here.', signIn: why === 'signed-out' }) },
+      onFail: (why) => { if (why) setProblem(stopped(why)) },
     })
   }, [running, runId, readAgain, router])
 
-  // The result comes before its luck: read again until the luck is there.
-  const luckOnItsWay = test ? luckComing(test) : false
-  useEffect(() => {
-    if (!luckOnItsWay) return
-    return pollTab({
-      read: () => question.finalTest(testId, { version }),
-      onRead: (next) => {
-        setTest(next)
-        if (!luckComing(next)) setSaid('The luck of the final test is counted.')
-      },
-      onFail: (why) => { if (why) setProblem({ text: why === 'signed-out' ? 'Your session ended.' : 'This final test is no longer here.', signIn: why === 'signed-out' }) },
-    })
-  }, [luckOnItsWay, testId, version])
+  // The result comes before its luck: `LuckWait` reads again until the luck is there.
+  const readLuck = useCallback(async () => {
+    const next = await question.finalTest(testId, { version })
+    setTest(next)
+    if (!luckComing(next)) setSaid('The luck of the final test is counted.')
+  }, [testId, version])
+  const luckStopped = useCallback((why: PollStop) => setProblem(stopped(why)), [])
 
   useEffect(() => {
     if (!finished || answer.type === 'link' || answer.type === 'after') return
@@ -198,6 +195,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
               </section>
             ))}
           </div>
+          {luckComing(test) ? <LuckWait read={readLuck} onStop={luckStopped} /> : null}
           {points.state === 'read' && points.drawing.kind === 'forecast' ? <SaidAndCame drawing={points.drawing} /> : null}
           {points.state === 'failed' ? (
             <div className="mt-5"><StatePrompt compact id="lab.question.drawing-failed" actions={(copy) => <button type="button" onClick={() => setAttempt((n) => n + 1)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} /></div>

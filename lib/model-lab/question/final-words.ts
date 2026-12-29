@@ -9,7 +9,7 @@ type Judged = NonNullable<FinalTestRead['only_apart']>
 const luckText = (in100: number, looks: number | null): string => `Luck alone does as well ${inHundred(in100)} ${timesInHundred(in100)}${looks === null ? '' : `, ${count(looks)} ${looks === 1 ? 'look' : 'looks'} counted`}.`
 
 /** The luck is counted after the test ends: until then the result stands without it. */
-export const LUCK_COMING = 'Its luck is being counted.'
+export const LUCK_COMING = 'Its luck is not counted yet.'
 /** The result is there and its luck is not yet. */
 export const luckComing = (test: FinalTestRead): boolean => test.state === 'finished' && test.only_apart !== null && test.only_apart !== undefined && test.only_apart.separate === null
 

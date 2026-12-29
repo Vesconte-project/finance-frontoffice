@@ -321,6 +321,8 @@ export const kindOf = (type: AnswerType): Kind => ({ link: 'together', after: 'a
 /* ---------- the page of a result ---------- */
 
 export const RESULT = {
+  luckNotYet: 'The luck is not there yet.',
+  readAgain: 'Read again',
   compare: 'Compare', keep: 'Keep', kept: 'Kept', more: 'More', share: 'Share with admins', unshare: 'Stop sharing', download: 'Download', rename: 'Rename', delete: 'Delete', seeDays: 'See the days', seeMeasures: 'See each measure', forecastSays: 'This forecast says',
   keptSaid: 'Kept.', notKept: 'No longer kept.', keepFailed: 'It was not changed. Press again.', sharedSaid: 'The other admins see it now.', unsharedSaid: 'Only you see it now.', renamed: 'Renamed.',
   link: 'The link, from −1, always opposite, to +1, always together.', wentSame: 'They went the same way.',

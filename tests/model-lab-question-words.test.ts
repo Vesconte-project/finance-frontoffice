@@ -123,13 +123,13 @@ test('the final test before its luck is counted: the results stand, and the luck
   const after = read.readFinalTest({ ...counted, only_apart: waits(counted.only_apart), all: waits(counted.all), change: null }, 'after')
   const blocks = finalBlocks(after, 'number', 'month')
   assert.deepEqual(blocks.map((b) => `${b.number} ${b.unit}`), ['0.76 points off, on average', '0.39 points off, on average'])
-  assert.equal(blocks[0].says, 'Its luck is being counted. 21 months.')
+  assert.equal(blocks[0].says, 'Its luck is not counted yet. 21 months.')
   assert.equal(finalLine(after, 'number'), '0.76 points off, on average')
   assert.equal(luckComing(after), true)
   assert.equal(luckComing(read.readFinalTest(example('final-test.after'), 'after')), false)
   const linkCounted = example('final-test.link.after') as unknown as Record<string, Record<string, unknown>>
   const link = read.readFinalTest({ ...linkCounted, only_apart: { ...linkCounted.only_apart, separate: null, luck_in_100: null, low: null, high: null }, change: null }, 'link')
-  assert.match(finalBlocks(link, 'link', 'month')[0].says, /Its luck is being counted\. \d+ months\.$/)
+  assert.match(finalBlocks(link, 'link', 'month')[0].says, /Its luck is not counted yet\. \d+ months\.$/)
 })
 
 test('the final test of what happens after: beside the usual, and never called a link', () => {
