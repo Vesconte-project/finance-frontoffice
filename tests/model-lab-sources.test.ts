@@ -44,7 +44,7 @@ test('both backend exports parse: the served payload and the layout example', ()
   assert.deepEqual(served.jobs.map((j) => j.id), ['beat', 'rise', 'barrier', 'size', 'crash', 'risk', 'rank', 'signal', 'rating', 'rebound', 'fair'])
   assert.deepEqual(served.universes.map((u) => u.kind), ['one', 'list', 'watchlist', 'sector', 'etf', 'country', 'platform'])
   assert.deepEqual(served.sections.map((s) => s.id), ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review'])
-  assert.equal(served.resultBlocks.length, 34)
+  assert.equal(served.resultBlocks.length, 35)
   assert.equal(served.limits.symbolYears.limit, 662)
   // BE-40: the served export carries the catalogue and its sources.
   assert.ok(served.features.catalogue && served.features.catalogue.length > 0)
