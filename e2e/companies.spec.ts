@@ -26,7 +26,6 @@ test('nothing is chosen on arrival, and nothing the reader does leaves the brows
 
   const stage = page.locator('[data-companies-stage]')
   await expect(stage).toHaveAttribute('data-analytics-ignore', '')
-  await expect(stage).toHaveClass(/(^| )ph-no-capture( |$)/)
   expect(await page.locator('main').evaluate((main) => {
     const stage = main.querySelector('[data-companies-stage]')!
     return [...main.querySelectorAll('button, a, input, select, h1, h2')].every((part) => stage.contains(part))

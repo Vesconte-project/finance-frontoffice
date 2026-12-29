@@ -1,6 +1,5 @@
 import { SIGNALS_PUBLISHED } from '../../lib/signals-publication'
 
-export type StockTabKey = 'overview' | 'relationships' | 'research'
 export type StockResearchNavKey =
   | 'overview'
   | 'fundamentals'
@@ -46,9 +45,15 @@ export const allStockResearchItems: readonly StockResearchLink[] = [
   { key: 'methodology', label: 'Methodology', loadingTitle: '', slug: 'methodology' },
 ] as const
 
-/** The company tabs, in order. Signals stays out until it is published (`lib/signals-publication.ts`). */
-export const stockResearchPrimaryItems: readonly StockResearchLink[] = allStockResearchItems
+const publishedItems: readonly StockResearchLink[] = allStockResearchItems
   .filter((item) => SIGNALS_PUBLISHED || item.key !== 'signals')
+const itemsBesideAssistant = publishedItems.filter((item) => item.key !== 'ai-research')
+
+/**
+ * The company tabs, in order. Signals stays out until it is published (`lib/signals-publication.ts`);
+ * AI Research leaves once every reader has the assistant (`lib/assistant/released.ts`).
+ */
+export const stockResearchTabs = (assistant: boolean) => assistant ? itemsBesideAssistant : publishedItems
 
 export function stockResearchHref(
   ticker: string,
@@ -83,7 +88,7 @@ export function stockResearchKeyFromPath(pathname: string): StockResearchNavKey 
  * name, so the tab bar's rail can follow the finger: -1 is the tab before
  * `from`, 1 the one after, 0 `from` itself, and null means the rail rests on the
  * current tab again. `from` is the tab the gesture started on (an index into
- * stockResearchPrimaryItems); it differs from the current tab while swipes
+ * stockResearchTabs); it differs from the current tab while swipes
  * follow one another faster than tabs arrive. Absent, it is the current tab.
  */
 export const TICKER_TAB_SWIPE_EVENT = 'vesconte:ticker-tab-swipe'

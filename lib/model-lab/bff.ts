@@ -1,6 +1,6 @@
 import { ModelLabError, statusFromError } from './contract'
 import type { ModelLabSource } from './source'
-import { parseAlertsRead, parseDraft, isUuid } from './validate'
+import { parseAlertsRead, parseDraft, parseLink, isUuid } from './validate'
 import { isModelId, parseProposeBody } from './models'
 import { parseRunsQuery, parseUniverseResolveBody } from './read-models'
 import { isFeatureId } from './feature-lab'
@@ -84,6 +84,7 @@ async function post(source: BffSource, p: readonly string[], body: unknown, key:
     const { rule, tickers, draft } = parseUniverseResolveBody(body, parseDraft)
     return source.resolveUniverse(rule, tickers, draft)
   }
+  if (a === 'drafts' && b === 'open' && p.length === 2) return source.openLink(parseLink(body))
   if (p.length === 1 && a === 'quotes') return source.quote(parseDraft(body))
   if (p.length === 1 && a === 'runs') {
     if (!key || !IDEMPOTENCY_KEY.test(key)) throw new ModelLabError('invalid')

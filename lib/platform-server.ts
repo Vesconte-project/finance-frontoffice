@@ -15,6 +15,8 @@ export type PlatformAccount = {
 }
 export type PlatformFeature = {
   allowed: boolean; reason: string
+  /** The feature is used against a balance: the right is held even while no policy gives it one. */
+  requires_reservation?: boolean
   /**
    * The account's plan, the same on every feature that names one. Null when none is selected, and for a
    * subscription with no named plan. The backend can name a plan this site does not know yet.

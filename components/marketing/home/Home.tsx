@@ -26,10 +26,10 @@ const TURNS = `
  * at their real addresses; a railway goes once round a hill, so it is the test of an idea, ten years one after the other;
  * a model parts the past in two, so it is the day's In and Out; and an old chart full of names is the search.
  */
-export default function Home({ at, city }: { at: Date; city: CityId }) {
+export default function Home({ at, city, assistant }: { at: Date; city: CityId; assistant: boolean }) {
   const apple = (
     <Play className={ring.section} aria-labelledby="home-ring" start={0.62} lasts={3300}>
-      <Ring id="home-ring" />
+      <Ring id="home-ring" assistant={assistant} />
       <Caption place="Apple Park, Cupertino" figures={<a href={REPORTS.aapl}>2026 Form&nbsp;10-K, page&nbsp;32</a>} data={<>USGS, {osm}</>} short={<>Figures: <a href={REPORTS.aapl}>Form&nbsp;10-K</a>. Data: USGS, {osmShort}</>} id="apple-park" of="Apple Park" />
     </Play>
   )

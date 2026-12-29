@@ -7,6 +7,7 @@
  * A part that is read on its own carries its own `Read`, so one slow or failed
  * read never holds the page or passes for an empty list or a zero.
  */
+import type { ConnectionHere } from '../assistant/connection'
 
 export type Read<T> =
   | Readonly<{ status: 'loading' }>
@@ -88,29 +89,45 @@ export type AiConnection = Readonly<{
   id: string
   /** The app's own address. No app name is served, so none is shown. */
   host: string
-  status: 'active' | 'blocked' | 'expired'
+  /** `unconfirmed`: the answer to a press was lost, and no list has told since. `gone`: the account no longer has it. */
+  status: 'active' | 'blocked' | 'expired' | 'unconfirmed' | 'gone'
+  /** With `unconfirmed`, what was asked. Asking it again is safe. */
+  asked?: 'block' | 'allow'
   firstSeenAt: string
   lastUsedAt: string | null
 }>
 
-export type AiProvider = 'anthropic' | 'openai' | 'xai'
-export type AiKey = Readonly<{
-  provider: AiProvider
-  /** The provider's own prefix and the last four characters. The key itself never comes back. */
-  prefix: string
-  lastFour: string
-  addedAt: string
-  status: 'working' | 'refused' | 'no-credit'
+/** Which sides of the AI room are open, and to whom: an answer may arrive when someone else is signed in. */
+export type AiOpen = Readonly<{
+  reader: string | null
+  apps: boolean
+  /** The address of the chat's frame, or null while the chat is closed. */
+  chat: string | null
+  /** An AI app can also prepare a Model Lab test. */
+  preparedTests: boolean
 }>
 
+/** The apps as the server read them, for `reader`. `readAt` is its time when the reading began: what changed before it is in the list. */
+export type AiAppsServed = Readonly<{ reader: string | null } & ({ ok: true; readAt: number; apps: readonly AiConnection[] } | { ok: false })>
+
+type BeingBuilt = Readonly<{ status: 'being-built' }>
+
 /*
- * `being-built` is the only state production has: no route stores a key or lists a
- * connection yet. The other states exist in the gallery, on invented data, to
- * settle the design.
+ * `being-built` while neither side is open to the reader. Each side opens on its own, so a side of
+ * an open room can still be being built.
+ *
+ * The reader's key is not theirs to keep at Vesconte: they connect OpenRouter in the assistant and the
+ * key stays in their browser. `key` is what this browser says of it (`lib/assistant/connection.ts`).
  */
 export type AccountAi =
-  | Readonly<{ status: 'being-built' }>
-  | Readonly<{ status: 'ready'; connections: Read<readonly AiConnection[]>; keys: Read<readonly AiKey[]> }>
+  | BeingBuilt
+  | Readonly<{
+    status: 'ready'
+    connections: Read<readonly AiConnection[]> | BeingBuilt
+    key: ConnectionHere | BeingBuilt
+    /** An AI app can also prepare a Model Lab test, so it does more than read. */
+    preparedTests?: boolean
+  }>
 
 /** What the reader keeps on the site: the companies on their watchlist, in their own order. */
 type AccountWork = Readonly<{ watchlist: Read<readonly string[]> }>
@@ -138,7 +155,7 @@ export type AccountModel = Readonly<{
   options: AccountOptions
 }>
 
-export type ActionField = 'name' | 'photo' | 'email' | 'code' | 'password' | 'key'
+export type ActionField = 'name' | 'photo' | 'email' | 'code' | 'password'
 
 /**
  * `cancelled` is the reader closing the identity check: nothing happened, so say nothing. `refused`
@@ -148,8 +165,10 @@ export type ActionResult =
   | Readonly<{ ok: true }>
   | Readonly<{ ok: false; reason: 'cancelled' }>
   | Readonly<{ ok: false; reason: 'field'; field: ActionField; message: string }>
+  /** The server said no, for a reason with words of its own. */
   | Readonly<{ ok: false; reason: 'refused'; message: string }>
-  | Readonly<{ ok: false; reason: 'limited' | 'failed' }>
+  /** `unconfirmed`: the answer was lost, so nobody knows whether it was done. */
+  | Readonly<{ ok: false; reason: 'limited' | 'failed' | 'unconfirmed' }>
 
 export type ActionRefusal = Exclude<ActionResult, { ok: true }>
 /** The new address, by id: the reader verifies it next, before the account has been read again. */
@@ -173,14 +192,13 @@ export type AccountActions = Readonly<{
   retryDevices(): void
   retryPlan(): void
   retryWatchlist(): void
-  /** Reads the AI apps and keys again, whichever of the two failed. */
+  /** Reads the AI apps again when they failed. */
   retryAi(): void
   signOut(): Promise<ActionResult>
-  /** Gallery only while `ai.status` is `being-built`. */
   blockConnection(id: string): Promise<ActionResult>
   allowConnection(id: string): Promise<ActionResult>
-  saveKey(input: Readonly<{ provider: AiProvider; key: string }>): Promise<ActionResult>
-  removeKey(provider: AiProvider): Promise<ActionResult>
+  /** This browser forgets the key of the assistant; it goes on working at OpenRouter. */
+  disconnectKey(): Promise<ActionResult>
   /** Closes the account at once and leaves for the page where it can still be kept (`/account/closing`). */
   deleteAccount(): Promise<ActionResult>
   retryDeletion(): void

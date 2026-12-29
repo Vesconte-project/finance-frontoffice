@@ -1,7 +1,7 @@
-import { emailProblem, findEmail, keyOwner, keyProblem, passwordProblem, photoProblem, providerName } from '../../../../lib/account/facts'
-import type { AccountActions, AccountEmail, AccountModel, ActionField, ActionRefusal, ActionResult, AddEmailResult, AiConnection, AiKey, Read } from '../../../../lib/account/model'
+import { emailProblem, findEmail, passwordProblem, photoProblem } from '../../../../lib/account/facts'
+import type { AccountActions, AccountEmail, AccountModel, ActionField, ActionRefusal, ActionResult, AddEmailResult, AiConnection, Read } from '../../../../lib/account/model'
 import { askToDelete } from '../../../../lib/account/removals'
-import { accountSample, SAMPLE_GOOGLE, SAMPLE_NOW, SAMPLE_RETRY, type AccountState } from '../../../../lib/qa/account-sample'
+import { accountSample, SAMPLE_GOOGLE, SAMPLE_RETRY, type AccountState } from '../../../../lib/qa/account-sample'
 
 /*
  * The account page's actions with nobody behind them: each answers after a short
@@ -12,8 +12,8 @@ import { accountSample, SAMPLE_GOOGLE, SAMPLE_NOW, SAMPLE_RETRY, type AccountSta
 /** The code that verifies any email in the gallery. */
 export const SAMPLE_CODE = '424242'
 
-/** `?fail=1`, `?fail=limited` and `?fail=cancelled`: every action gives this answer and changes nothing. */
-type EveryAnswer = 'failed' | 'limited' | 'cancelled'
+/** `?fail=1`, `?fail=limited`, `?fail=cancelled` and `?fail=unconfirmed`: every action gives this answer and changes nothing. */
+type EveryAnswer = 'failed' | 'limited' | 'cancelled' | 'unconfirmed'
 
 /*
  * What the backend answers to the one ask that ends the account (finance-backend `app/removals/api.py`),
@@ -48,7 +48,7 @@ export type ForcedAnswer = EveryAnswer | DeletionAnswer
 export function forcedAnswer(value: string | undefined): ForcedAnswer | null {
   if (value === '1') return 'failed'
   if (value === undefined) return null
-  return value === 'limited' || value === 'cancelled' || isDeletionAnswer(value) ? value : null
+  return value === 'limited' || value === 'cancelled' || value === 'unconfirmed' || isDeletionAnswer(value) ? value : null
 }
 
 export type FakeAccount = Readonly<{
@@ -66,9 +66,8 @@ const LEAKED_PASSWORDS = new Set(['password', 'password1', '12345678', 'qwertyui
 export const TAKEN_EMAIL = 'taken@example.com'
 /** It verifies, and the first try to make it primary is refused. */
 export const SLOW_EMAIL = 'second-try@example.com'
-const KEY_PREFIX = { anthropic: 'sk-ant-', openai: 'sk-', xai: 'xai-' } as const
 
-const values = <T>(read: Read<readonly T[]>): readonly T[] => (read.status === 'ready' ? read.value : [])
+const values = <T>(read: Read<readonly T[]> | Readonly<{ status: 'being-built' }>): readonly T[] => (read.status === 'ready' ? read.value : [])
 
 export function fakeAccount(state: AccountState, options: Readonly<{ forced?: ForcedAnswer | null; delayMs?: number }> = {}): FakeAccount {
   const { forced: asked = null, delayMs = 600 } = options
@@ -101,11 +100,9 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
 
   const setConnection = (id: string, status: AiConnection['status']) => answer((): ActionResult => {
     if (model.ai.status !== 'ready' || !values(model.ai.connections).some((connection) => connection.id === id)) return FAILED
-    const value = values(model.ai.connections).map((connection) => (connection.id === id ? { ...connection, status } : connection))
+    const value = values(model.ai.connections).map((connection) => (connection.id === id ? { ...connection, status, asked: undefined } : connection))
     return change({ ai: { ...model.ai, connections: { status: 'ready', value } } })
   })
-  const setKeys = (next: (keys: readonly AiKey[]) => readonly AiKey[]): ActionResult =>
-    model.ai.status === 'ready' ? change({ ai: { ...model.ai, keys: { status: 'ready', value: next(values(model.ai.keys)) } } }) : FAILED
 
   /** Only what failed is asked again: an answer already on the page stays. */
   const readServer = () => {
@@ -207,35 +204,19 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
     retryDeletion: () => readServer(),
     retryAi: () => {
       if (model.ai.status !== 'ready') return
-      const apps = model.ai.connections.status === 'failed'
-      const keys = model.ai.keys.status === 'failed'
-      if (!apps && !keys) return
-      /** Only the reads that failed: the other one, and what the reader did in it meanwhile, stays. */
-      const setReads = (connections: Read<readonly AiConnection[]>, savedKeys: Read<readonly AiKey[]>) => {
-        if (model.ai.status !== 'ready') return
-        change({ ai: { ...model.ai, ...(apps ? { connections } : {}), ...(keys ? { keys: savedKeys } : {}) } })
+      if (model.ai.connections.status !== 'failed') return
+      const setApps = (connections: Read<readonly AiConnection[]>) => {
+        if (model.ai.status === 'ready') change({ ai: { ...model.ai, connections } })
       }
-      setReads({ status: 'loading' }, { status: 'loading' })
-      void wait().then(() => (forced ? setReads({ status: 'failed' }, { status: 'failed' }) : setReads(SAMPLE_RETRY.connections, SAMPLE_RETRY.keys)))
+      setApps({ status: 'loading' })
+      void wait().then(() => setApps(forced ? { status: 'failed' } : SAMPLE_RETRY.connections))
     },
 
     signOut: () => answer(() => OK),
 
     blockConnection: (id) => setConnection(id, 'blocked'),
     allowConnection: (id) => setConnection(id, 'active'),
-    // The key is read here and dropped: only its prefix and last four characters are kept.
-    saveKey: ({ provider, key }) => answer(() => {
-      if (model.ai.status !== 'ready') return FAILED
-      const problem = keyProblem(key, provider)
-      if (problem) return field('key', problem)
-      const typed = key.trim()
-      // The provider knows its own keys: too short to be one, or made to be refused.
-      if (keyOwner(typed) !== provider || typed.length < 16 || typed.endsWith('refused')) return field('key', `${providerName(provider)} refused this key.`)
-      const status = typed.endsWith('no-credit') ? 'no-credit' : 'working'
-      const saved: AiKey = { provider, prefix: KEY_PREFIX[provider], lastFour: typed.slice(-4), addedAt: SAMPLE_NOW, status }
-      return setKeys((keys) => [...keys.filter((other) => other.provider !== provider), saved])
-    }),
-    removeKey: (provider) => answer(() => setKeys((keys) => keys.filter((key) => key.provider !== provider))),
+    disconnectKey: () => answer(() => (model.ai.status === 'ready' && model.ai.key.status === 'connected' ? change({ ai: { ...model.ai, key: { status: 'none' } } }) : FAILED)),
 
     // The product's own ask over a made-up answer, so every sentence in the dialog is the one the product would say.
     deleteAccount: () => askToDelete({

@@ -1,5 +1,5 @@
 /*
- * finance-backend BE-40 (ENG-353), at commit 3c00e56: the capabilities `features.catalogue` and
+ * finance-backend BE-40 (ENG-353), at commit c201cd1f: the capabilities `features.catalogue` and
  * `features.catalogue_sources` exactly as `build()` serves them (every active definition, each with
  * its `source` and `in_runs`). Copied from the backend's export, as `capabilities-v1.ts` is; the
  * frontoffice fixture swaps it into the v1 payload when the preview state says `catalogue=on`, so
@@ -315,11 +315,11 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Year-over-year core CPI inflation. Null when the upstream source series is unavailable.",
+  "description": "Change of the core CPI since the same month one year before, as a fraction (0.03 is 3%). Null when the series is unavailable or the figure of that month was never published.",
   "group": "outside",
   "id": "corecpi_yoy",
   "in_runs": false,
-  "lookback_days": 252,
+  "lookback_days": 262,
   "minimum_lag_days": 1,
   "source": "macro",
   "table": "feature_store.macro_features_daily"
@@ -345,11 +345,11 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Three-month annualized headline CPI inflation. Null when the upstream source series is unavailable.",
+  "description": "Change of the headline CPI since the month three months before, at a yearly rate, as a fraction. Null when the series is unavailable or the figure of that month was never published.",
   "group": "outside",
   "id": "cpi_3m_annualized",
   "in_runs": false,
-  "lookback_days": 63,
+  "lookback_days": 66,
   "minimum_lag_days": 1,
   "source": "macro",
   "table": "feature_store.macro_features_daily"
@@ -360,11 +360,11 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Year-over-year headline CPI inflation. Null when the upstream source series is unavailable.",
+  "description": "Change of the headline CPI since the same month one year before, as a fraction (0.03 is 3%). Null when the series is unavailable or the figure of that month was never published.",
   "group": "outside",
   "id": "cpi_yoy",
   "in_runs": false,
-  "lookback_days": 252,
+  "lookback_days": 262,
   "minimum_lag_days": 1,
   "source": "macro",
   "table": "feature_store.macro_features_daily"
@@ -810,11 +810,11 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Year-over-year percent change in initial jobless claims. Null when the upstream source series is unavailable.",
+  "description": "Change of initial jobless claims since the same week one year before, as a fraction. Null when the series is unavailable or the figure of that week was never shown.",
   "group": "outside",
   "id": "icsa_yoy",
   "in_runs": false,
-  "lookback_days": 252,
+  "lookback_days": 262,
   "minimum_lag_days": 1,
   "source": "macro",
   "table": "feature_store.macro_features_daily"
@@ -1590,11 +1590,11 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "10-year Treasury yield minus year-over-year CPI inflation.",
+  "description": "10-year Treasury yield minus year-over-year CPI inflation, in percentage points.",
   "group": "outside",
   "id": "realrate_10y_minus_cpi",
   "in_runs": false,
-  "lookback_days": 252,
+  "lookback_days": 262,
   "minimum_lag_days": 1,
   "source": "macro",
   "table": "feature_store.macro_features_daily"

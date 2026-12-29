@@ -101,6 +101,8 @@ function stand(options: { others?: string[] } = {}) {
     online: () => now.online,
     showDevices: (devices) => { now.drawn.push(devices) },
     readServer: () => { now.server += 1 },
+    apps: { blockConnection: async (id) => { act(`block ${id}`); return OK }, allowConnection: async (id) => { act(`allow ${id}`); return OK }, retryAi: () => { act('apps') } },
+    forgetKey: async () => { act('forget-key') },
     google: { open: false, back: () => 'https://example.com/account', go: () => assert.fail('left the page') },
     deletion: {
       fetcher: async (path, init) => { act(`${init?.method ?? 'GET'} ${path}`); return Response.json({}, { status: 201 }) },
@@ -117,7 +119,7 @@ function stand(options: { others?: string[] } = {}) {
   return { now, ...account, listed }
 }
 
-const OK = { ok: true }
+const OK = { ok: true } as const
 const FAILED = { ok: false, reason: 'failed' }
 
 test('the list of devices is read again after it failed, though Clerk remembers the empty answer', async () => {
@@ -298,12 +300,24 @@ test('without a connection nothing is said to have been made, though Clerk would
   assert.equal(listed(), 'failed')
 })
 
-test('Google is not linked while it is off, and nothing pretends to save a key', async () => {
+test('Google is not linked while it is off', async () => {
   const { now, actions } = stand()
-  for (const press of [() => actions.linkGoogle(), () => actions.saveKey({ provider: 'xai', key: 'made-up' }), () => actions.removeKey('xai'), () => actions.blockConnection('1'), () => actions.allowConnection('1')]) {
-    assert.deepEqual(await press(), FAILED)
-  }
+  assert.deepEqual(await actions.linkGoogle(), FAILED)
   assert.deepEqual(now.calls, [])
+})
+
+test('the key of the reader’s AI is forgotten by this browser, offline too, and nobody is asked', async () => {
+  const { now, actions } = stand()
+  now.online = false
+  assert.deepEqual(await actions.disconnectKey(), OK)
+  assert.deepEqual([now.calls, now.server], [['forget-key'], 0])
+})
+
+test('the AI apps are changed and read again by their own service, and Clerk is asked for nothing', async () => {
+  const { now, actions } = stand()
+  assert.deepEqual([await actions.blockConnection('1'), await actions.allowConnection('2')], [OK, OK])
+  actions.retryAi()
+  assert.deepEqual([now.calls, now.server], [['block 1', 'allow 2', 'apps'], 0])
 })
 
 test('signing out says so when Clerk refuses, and the plan is read again by the server', async () => {

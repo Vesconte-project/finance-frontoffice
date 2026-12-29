@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { stockResearchHref, stockResearchPrimaryItems } from '@/components/stocks/stock-nav-config'
+import { stockResearchHref, stockResearchTabs } from '@/components/stocks/stock-nav-config'
 import { buttonClass } from '@/components/ui/Button'
 import Themed from '../Themed'
 import styles from './Ring.module.css'
@@ -105,7 +105,7 @@ const EARLY = 8
  * Apple's head office is a ring, and the ring is a year of its sales: what each cost took lies in the dark, what was kept
  * is in the light. From there a line goes to the company's own page, where any other year divides the building again.
  */
-export default function Ring({ id }: { id: string }) {
+export default function Ring({ id, assistant }: { id: string; assistant: boolean }) {
   const [chosen, setChosen] = useState(LAST)
   /** The year a mouse rests on: it is only looked at, and the chosen one comes back when the mouse goes. */
   const [passed, setPassed] = useState<number>()
@@ -166,7 +166,7 @@ export default function Ring({ id }: { id: string }) {
           </div>
           <div className={styles.company}><i aria-hidden="true" /><h3>Apple Inc.</h3><span>AAPL</span></div>
           <nav className={styles.tabs} aria-label="Apple’s pages">
-            {stockResearchPrimaryItems.map((tab) => {
+            {stockResearchTabs(assistant).map((tab) => {
               const href = stockResearchHref('AAPL', tab)
               return <Link key={tab.key} href={href} prefetch={false} data-open={href === PAGE || undefined}>{tab.label}</Link>
             })}

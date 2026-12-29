@@ -70,3 +70,9 @@ export function nextResults(row: NextEarningsRow | null): When | null {
   const when = readWhen(row?.when)
   return when?.state === 'to_come' ? when : null
 }
+
+/** Whether the Events tab has filings to list: documents already filed, each with its address. */
+export function hasFilings(rows: readonly { domain: string; documentUrl?: string | null; occursAt: string | null }[]): boolean {
+  const today = new Date().toISOString().slice(0, 10)
+  return rows.some((row) => row.domain === 'filings' && row.documentUrl && row.occursAt && row.occursAt.slice(0, 10) <= today)
+}

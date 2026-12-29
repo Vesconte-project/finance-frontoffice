@@ -33,7 +33,8 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Apagar a conta, ou uma tese, uma run ou um conjunto guardado do Model Lab | `/v1/removals`, `/v1/removals/{id}/undo` | SSR (lista, estado e `kinds`, o que se pode apagar agora) e `/api/platform/removals*`, com sessão; só o pedido da conta exige a conta pessoal e início de sessão recente (Clerk). Ao browser chegam tal e qual os sucessos, o pedido de novo início de sessão do Clerk, `account_closing`, as duas frases de conta bloqueada, as razões dos 409 conhecidas e o 403 `read_only_role`; qualquer outra recusa mantém o código e leva uma frase geral. O que aconteceu a um pedido sem resposta lê-se em `/v1/me`. 503 antes da tabela existir: a página da conta pede por email e o Model Lab não mostra a ação de apagar |
 | Funcionalidades lançadas | `/v1/features` | SSR e BFF `/api/navigation`, sem sessão, um minuto em memória no servidor; ver `model-lab.md` |
 | Watchlist | `/v1/watchlist` | BFF, GET/POST/DELETE, owner da sessão. O GET responde da última empresa adicionada para a primeira |
-| AI e feedback | `/v1/ai-research/*` | BFF, sessão; geração também `research.ai` |
+| Pesquisas AI guardadas | `/v1/ai-research/runs` e `/runs/{id}` | SSR, sessão; só leitura |
+| Ferramentas e ligações de IA (por publicar) | `/v1/ai/tools`, `/v1/ai/tools/{tool}`, `/v1/ai/connections`, `/v1/ai/connections/{id}/block` e `/allow` | `/api/platform/ai/*` ou SSR, sessão; respostas validadas em `lib/assistant/tools-client.ts`; uma recusa passa só código, espera e referência, e `account_closing` tal e qual |
 | Model Lab (alvo, ainda não servido) | `/v1/model-lab/*` | BFF `/api/model-lab/*`, sessão; equipa com `research.internal.run`. Ver `docs/api/model-lab.md` |
 
 As rotas antigas dão 404, incluindo cron/CSV/direcionais/synthetic legado.

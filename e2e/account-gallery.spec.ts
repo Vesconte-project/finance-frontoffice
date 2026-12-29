@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 /** `part` is the address of one panel: a phone opens it and keeps the others folded. */
 const gallery = (state: string, part = '') => `/qa/account/house${part}?state=${state}`
 
-async function open(page: Page, state: string, part?: '/security') {
+async function open(page: Page, state: string, part?: '/security' | '/connections') {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(gallery(state, part), { waitUntil: 'load' })
   await expect(page.locator('#plan h2')).toBeVisible()
@@ -22,7 +22,7 @@ async function setTextSize(page: Page, standard: number) {
 }
 
 /** Every pair of texts in one panel that are printed over one another. */
-const crossings = (page: Page, panel: '#plan' | '#security') => page.locator(panel).evaluate((panel) => {
+const crossings = (page: Page, panel: '#plan' | '#security' | '#connections') => page.locator(panel).evaluate((panel) => {
   const texts: Array<{ text: string; box: DOMRect }> = []
   for (const element of panel.querySelectorAll('*')) {
     if (element.closest('.sr-only, [aria-hidden="true"]')) continue
@@ -99,6 +99,55 @@ test('no address is printed under the verbs that change it, whatever its length 
         await expect(page.locator('[data-account-part="email-change"]')).toBeVisible()
         expect(await crossings(page, '#security'), `${state}, ${size} px text, ${width} px window`).toEqual([])
       }
+    }
+  }
+})
+
+test('the AI panel keeps its words apart and on the page, whichever of its sides are open', async ({ page }) => {
+  test.setTimeout(90_000)
+  for (const state of ['ai-open', 'ai-apps', 'ai-chat', 'ai-tests', 'ai-doubt', 'ai-ended', 'ai-reload', 'free']) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, state, '/connections')
+    for (const size of [16, 32]) {
+      await setTextSize(page, size)
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        const where = `${state}, ${size} px text, ${width} px window`
+        expect(await crossings(page, '#connections'), where).toEqual([])
+        expect(await page.locator('#connections').evaluate((panel) => {
+          const { left, right } = panel.getBoundingClientRect()
+          return [...panel.querySelectorAll('p, h3, li span, button')].filter((element) => !element.closest('.sr-only') && element.getClientRects().length > 0)
+            .filter((element) => element.getBoundingClientRect().right > right + 1 || element.getBoundingClientRect().left < left - 1).map((element) => element.textContent)
+        }), where).toEqual([])
+      }
+    }
+  }
+})
+
+test('the symbol stays inside its ring in every AI panel, whatever the order of the style files', async ({ page }) => {
+  for (const state of ['free', 'ai-open']) {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await open(page, state, '/connections')
+      const mark = page.locator('#connections [data-vesconte-mark]')
+      const drawn = () => mark.evaluate((node) => {
+        const [mark, ring] = [node, node.parentElement!].map((element) => element.getBoundingClientRect())
+        return {
+          image: getComputedStyle(node).backgroundImage,
+          share: +(mark.width / ring.width).toFixed(2), square: Math.abs(mark.width - mark.height) < 0.5,
+          centred: Math.hypot(mark.x + mark.width / 2 - ring.x - ring.width / 2, mark.y + mark.height / 2 - ring.y - ring.height / 2) < 1,
+        }
+      })
+      await expect(mark).toBeVisible()
+      const before = await drawn()
+      expect(before, `${state}, ${width} px`).toMatchObject({ share: 0.45, square: true, centred: true })
+      await page.evaluate(() => Promise.all([...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].reverse().map((sheet) => new Promise((resolve) => {
+        const last = sheet.cloneNode() as HTMLLinkElement
+        last.onload = resolve
+        document.head.append(last)
+        sheet.remove()
+      }))))
+      expect(await drawn(), `${state}, ${width} px, the files in another order`).toEqual(before)
     }
   }
 })

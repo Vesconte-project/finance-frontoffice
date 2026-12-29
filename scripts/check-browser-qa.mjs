@@ -9,6 +9,8 @@ const QA_PORT = 3100
 // on its port is reported the same way rather than surfacing as a webServer
 // start failure.
 const STUB_PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
+// The chat's frame, on an address of its own.
+const FRAME_PORT = Number(new URL(process.env.ASSISTANT_FRAME_ORIGIN || 'http://localhost:3102').port)
 
 function fail(message, remediation) {
   console.error(`[qa:browser:infra] ${message}`)
@@ -73,7 +75,7 @@ function inspectQaPort(port) {
 }
 
 if (!process.exitCode && !process.env.PLAYWRIGHT_BASE_URL?.trim()) {
-  for (const port of [QA_PORT, STUB_PORT]) {
+  for (const port of [QA_PORT, STUB_PORT, FRAME_PORT]) {
     try {
       const portState = await inspectQaPort(port)
       if (portState === 'occupied') {

@@ -1,19 +1,22 @@
 /**
  * What the backend's access answer says about one feature, for the pages and routes
- * `lib/surfaces.ts` ties to it. The state of a feature lives only in the backend's
- * catalogue (finance-backend `app/platform_features.py`): moving it from `internal` to
- * `released` opens it here with no change on the site.
+ * `lib/surfaces.ts` ties to it and for the parts of a page that follow one (`openFeatures`). The
+ * state of a feature lives only in the backend's catalogue (finance-backend
+ * `app/platform_features.py`): moving it from `internal` to `released` opens it here with no
+ * change on the site.
  */
 
 /** The keys of the backend's feature catalogue, as `GET /v1/accounts/{id}/access` names them. */
-export const FEATURE_KEYS = ['atlas.pro', 'companies.figures', 'rankings.read', 'research.ai'] as const
+export const FEATURE_KEYS = [
+  'ai.connector', 'assistant.chat', 'assistant.jumps', 'atlas.pro', 'companies.figures', 'model_lab.prepared_tests', 'rankings.read', 'research.ai',
+] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
 /**
  * The features that need no account once released (`access=PUBLIC` in the catalogue; the backend's
  * list of released features does not say which). Until then they are closed like any other.
  */
-export const OPEN_WITHOUT_ACCOUNT: ReadonlySet<FeatureKey> = new Set<FeatureKey>(['companies.figures'])
+export const OPEN_WITHOUT_ACCOUNT: ReadonlySet<FeatureKey> = new Set<FeatureKey>(['assistant.jumps', 'companies.figures'])
 
 /**
  * - `open`: the account may use it.

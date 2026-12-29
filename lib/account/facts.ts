@@ -4,9 +4,10 @@
  * Nothing here guesses: a value the account does not hold comes back null and the caller
  * draws `MissingValue`.
  */
+import type { ConnectionHere } from '../assistant/connection'
 import { formatFullDay, parseDate, type DateInput } from '../format-date'
 import { HISTORY_YEARS } from '../statement-period'
-import { ACCOUNT_COPY, PROVIDER_NAMES, fillCopy } from './copy'
+import { ACCOUNT_COPY, fillCopy } from './copy'
 import { PLAN_ROW_WORDS, planLapsed, planName as nameOfPlan } from './plan-model'
 import type {
   AccountDevice,
@@ -15,8 +16,6 @@ import type {
   AccountPlanModel,
   AccountSignIn,
   AiConnection,
-  AiKey,
-  AiProvider,
   PlanRowState,
   Read,
 } from './model'
@@ -201,45 +200,11 @@ export const STATEMENT_YEARS: ReadonlyArray<Readonly<{ key: 'visitor' | 'free' |
 
 /* ---------- AI ---------- */
 
-export function providerName(provider: AiProvider): string {
-  return PROVIDER_NAMES[provider]
-}
-
-/** `sk-ant-••••4f2a`: the provider's own prefix and the last four characters, the only parts kept. */
-export function keyText(key: Pick<AiKey, 'prefix' | 'lastFour'>): string {
-  return `${key.prefix}••••${key.lastFour}`
-}
-
-/** The same key for a screen reader: `API key ending 4f2a`. */
-export function keyLabel(key: Pick<AiKey, 'lastFour'>): string {
-  return fillCopy(ACCOUNT_COPY.ai.key.ending, { last: key.lastFour })
-}
-
-export function keyStatus(key: Pick<AiKey, 'provider' | 'status'>): Readonly<{ label: string; line: string | null }> {
-  const { status, statusLine } = ACCOUNT_COPY.ai.key
-  const line = statusLine[key.status]
-  return { label: status[key.status], line: line ? fillCopy(line, { name: providerName(key.provider) }) : null }
-}
-
-/** Whose key it is, from how it starts. Null when the start is not one we know. */
-export function keyOwner(key: string): AiProvider | null {
-  if (key.startsWith('sk-ant-')) return 'anthropic'
-  if (key.startsWith('xai-')) return 'xai'
-  return key.startsWith('sk-') ? 'openai' : null
-}
-
-/**
- * What is wrong with a pasted key before anyone is asked about it, or null. A sign-in token of a
- * subscription (`sk-ant-oat…`) and an administrator's key (`sk-ant-admin…`, `sk-admin-…`) are not
- * API keys and never leave the browser.
- */
-export function keyProblem(typed: string, provider: AiProvider): string | null {
-  const copy = ACCOUNT_COPY.ai.key
-  const key = typed.trim()
-  if (!key || /\s/.test(key)) return fillCopy(copy.missing, { name: providerName(provider) })
-  if (/^sk-ant-(oat|ort|sid|admin)|^sk-admin-/.test(key)) return copy.notAnApiKey
-  const owner = keyOwner(key)
-  return owner && owner !== provider ? fillCopy(copy.otherProvider, { name: providerName(owner) }) : null
+/** The connection to OpenRouter in this browser, and until when: `Connected`, `until Jan 20, 2027`. */
+export function keyFacts(key: ConnectionHere): Readonly<{ status: string; until: string | null }> {
+  const { status, until, untilReload } = ACCOUNT_COPY.ai.key
+  if (key.status !== 'connected') return { status: status[key.status], until: null }
+  return { status: status.connected, until: key.until === null ? untilReload : fillCopy(until, { date: formatFullDay(key.until) ?? '' }) }
 }
 
 type ConnectionFacts = Readonly<{ host: string; status: string; lastUsed: string }>

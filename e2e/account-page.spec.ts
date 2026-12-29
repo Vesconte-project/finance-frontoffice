@@ -114,13 +114,13 @@ test.describe('signed in', () => {
     expect((await page.goto('/account/nothing'))?.status()).toBe(404)
   })
 
-  test('the page is out of click capture and session replay from the first byte, with one heading and no Clerk profile', async ({ page }) => {
+  test('the page is out of click capture from the first byte, with one heading and no Clerk profile', async ({ page }) => {
     await signIn(page)
     const html = await (await page.request.get('/account')).text()
-    expect(html).toMatch(/<div class="ph-no-capture" data-account-root="" data-analytics-ignore="">/)
+    expect(html).toMatch(/<div data-account-root="" data-analytics-ignore="">/)
     expect(html).not.toContain(email)
     await open(page)
-    await expect(page.locator('.ph-no-capture[data-account-root][data-analytics-ignore]')).toHaveCount(1)
+    await expect(page.locator('[data-account-root][data-analytics-ignore]')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
     await expect(page.locator('[class*="cl-userProfile"], [class*="cl-profileSection"]')).toHaveCount(0)
   })

@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
-import type { NextRequest, NextFetchEvent } from 'next/server'
+import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server'
+import { contentPolicy } from './lib/content-policy'
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -13,6 +14,9 @@ const sessionMiddleware = clerkMiddleware(async (auth, req) => {
 })
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  // The names next.config.ts leaves out for their letter case.
+  if (/^\/[^/]*[A-Z][^/]*$/.test(request.nextUrl.pathname))
+    return NextResponse.next({ headers: { 'Content-Security-Policy': contentPolicy() } })
   return sessionMiddleware(request, event)
 }
 
@@ -62,7 +66,6 @@ export const config = {
     '/screener',
     '/sitemap.xml',
     '/api/watchlist(.*)',
-    '/api/ai-analyst(.*)',
     '/api/platform(.*)',
     // The Model Lab resolves the platform session with auth() on every page and
     // BFF call. Unmatched, auth() throws before /v1/model-lab/* is ever sent and
@@ -79,5 +82,7 @@ export const config = {
     // The menu entries behind a feature: read from the access answer of the account, or for a
     // visitor from the released features.
     '/api/navigation',
+    // A name with a capital letter, for its policy alone.
+    '/([^/]*[A-Z][^/]*)',
   ],
 }

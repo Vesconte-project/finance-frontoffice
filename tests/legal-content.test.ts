@@ -253,8 +253,12 @@ test('the browser test lets pages contact the companies that the Privacy text na
 
 /** Outside hosts written in the code that no page contacts. Each one must still be there. */
 const NOT_CONTACTED: Readonly<Record<string, string>> = {
-  'app/api/ai-analyst/route.ts api.perplexity.ai': 'the server asks it, not the browser',
-  'components/analytics/OptionalSessionReplay.tsx us.i.posthog.com': 'switched off: tests/measurement.test.ts',
+  'components/arrival/mark.ts www.w3.org': 'the name of a format',
+  'components/assistant/chat-bridge.ts openrouter.ai': 'a page the reader opens',
+  'components/assistant/chat-bridge.ts www.sec.gov': 'a link the reader opens',
+  'components/assistant/frame/document.ts openrouter.ai': 'the reader’s own account there, which they connect: the chat’s frame asks it, no page of the site does',
+  'components/assistant/frame/dom.ts www.w3.org': 'the name of a format',
+  'components/assistant/frame/openrouter.ts openrouter.ai': 'the reader’s own account there, which they connect: the chat’s frame asks it, no page of the site does',
   'components/marketing/home/Caption.tsx www.openstreetmap.org': 'a link the reader opens',
   'components/marketing/home/sources/drawings.tsx opendatacommons.org': 'a link the reader opens',
   'components/marketing/home/sources/drawings.tsx docs.overturemaps.org': 'a link the reader opens',
@@ -273,6 +277,9 @@ const NOT_CONTACTED: Readonly<Record<string, string>> = {
   'components/marketing/home/sources/links.tsx www.openstreetmap.org': 'a link the reader opens',
   'components/marketing/home/sources/links.tsx creativecommons.org': 'a link the reader opens',
   'components/marketing/home/sources/links.tsx s2.q4cdn.com': 'a link the reader opens',
+  'lib/assistant/connection.ts openrouter.ai': 'a link the reader opens',
+  'lib/assistant/tools-client.ts vesconte.com': 'the site itself',
+  'lib/assistant/tools-client.ts www.vesconte.com': 'the site itself',
   'lib/faq-content.ts schema.org': 'the name of a vocabulary',
   'lib/finance.ts internal.invalid': 'completes a relative address; no such host exists',
   'lib/legal/page-words.ts www.livroreclamacoes.pt': 'a link the reader opens',

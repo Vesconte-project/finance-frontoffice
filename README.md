@@ -101,23 +101,6 @@ antigos `signal-history`, `performance`, `indicators`) abre a visão geral da em
 cross-sectional só mostra score/rank publicados em produção, sem inventar direção.
 As tabelas históricas ficam na base de dados.
 
-## AI Analyst Integration (Perplexity)
-
-The existing AI route remains available for supported product surfaces. The
-ticker page does not render a disabled or simulated copilot while the contextual
-experience is being revisited.
-
-### Setup
-
-1. Add env vars:
-   - `PERPLEXITY_API_KEY` (required)
-   - `PERPLEXITY_MODEL` (optional, defaults to `sonar-pro`)
-2. Open the supported AI surface and use its analysis action.
-
-The app sends ticker + latest signal + recent headlines to `POST /api/ai-analyst`, which proxies Perplexity streaming output back to the client.
-
-If `PERPLEXITY_API_KEY` is not set, the AI Analyst UI is hidden automatically.
-
 ## Usage Telemetry and Analytics Events
 
 Browser measurement is **off** (`BROWSER_MEASUREMENT` in `lib/measurement.ts`). The

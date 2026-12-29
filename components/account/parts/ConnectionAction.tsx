@@ -13,14 +13,17 @@ type ConnectionActionProps = TriggerProps & Readonly<{
   actions: Pick<AccountActions, 'blockConnection' | 'allowConnection'>
 }>
 
-/** Block an app, or allow a blocked one again. An expired one has neither: it signs in again from the app. */
+/**
+ * Block an app, or allow a blocked one again. An expired one has neither: it signs in again from the
+ * app. One whose last press was never confirmed offers that same press.
+ */
 export default function ConnectionAction({ connection, actions, look = 'ghost', ...trigger }: ConnectionActionProps) {
   const sheet = useSheet()
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const now = connection.status === 'blocked' ? 'allow' : 'block'
+  const now = connection.asked ?? (connection.status === 'blocked' ? 'allow' : 'block')
   // What was asked, while the row behind the closing dialog already shows the answer.
   const [asked, setAsked] = useState<'allow' | 'block'>(now)
-  if (connection.status === 'expired' && !sheet.open) return null
+  if ((connection.status === 'expired' || connection.status === 'gone') && !sheet.open) return null
   const name = connection.host
   return (
     <>

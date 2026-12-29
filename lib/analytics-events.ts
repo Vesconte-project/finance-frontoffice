@@ -123,6 +123,13 @@ export type AnalyticsPayload = Record<string, AnalyticsPayloadValue>
 export const ANALYTICS_MAX_PAYLOAD_KEYS = 24
 export const ANALYTICS_MAX_STRING_LENGTH = 256
 
+const PREPARED_TEST = /((?:\/|%2F)lab(?:\/|%2F)new[^\s#]*?)(?:#|%23)\S*/gi
+
+/** An address of a prepared test (lib/model-lab/draft-link.ts), without the test it carries after `#`. */
+export function withoutPreparedTest(value: string): string {
+  return value.replace(PREPARED_TEST, '$1')
+}
+
 export function truncate(value: string, max: number = ANALYTICS_MAX_STRING_LENGTH): string {
   if (value.length <= max) return value
   return `${value.slice(0, max - 1)}…`
@@ -145,7 +152,7 @@ export function normalizePayload(payload: unknown): Record<string, AnalyticsPayl
     if (raw === null) {
       out[key] = null
     } else if (typeof raw === 'string') {
-      out[key] = truncate(raw)
+      out[key] = truncate(withoutPreparedTest(raw))
     } else if (typeof raw === 'number') {
       out[key] = Number.isFinite(raw) ? raw : null
     } else if (typeof raw === 'boolean') {

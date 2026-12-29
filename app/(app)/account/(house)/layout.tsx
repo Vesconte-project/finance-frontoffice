@@ -3,6 +3,7 @@ import AccountContainer from '@/components/account/AccountContainer'
 import { loadAccountPlan } from '@/lib/account-plan'
 import { readDeletion } from '@/lib/account-removals'
 import type { AccountPlanModel, Read } from '@/lib/account/model'
+import { loadAccountAi } from '@/lib/ai-connections'
 import { platformEnabled, platformSession } from '@/lib/platform-server'
 import { leaveIfClosing } from '@/lib/surface-access'
 import { getUserWatchlistTickers } from '@/lib/watchlist'
@@ -18,10 +19,11 @@ import { getUserWatchlistTickers } from '@/lib/watchlist'
  * The route group keeps it off `/account/closing`, the page of an account that waits to be deleted.
  */
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
+  const ai = loadAccountAi()
   return (
     <>
       <Suspense fallback={null}><LeaveIfClosing /></Suspense>
-      <AccountContainer plan={readPlan()} watchlist={readWatchlist()} deletion={readDeletion()} />
+      <AccountContainer plan={readPlan()} watchlist={readWatchlist()} deletion={readDeletion()} aiOpen={ai.open} aiApps={ai.apps} />
       {children}
     </>
   )

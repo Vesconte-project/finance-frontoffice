@@ -260,3 +260,22 @@ test('internal marketing headers use the larger search and homepage scroll pill'
     expect(scrolled.searchHeight).toBeCloseTo(32, 1)
   }
 })
+
+test('the AI question is answered as the chat is released, in the page and in its structured data', async ({ page, context, baseURL }) => {
+  const UNTIL_RELEASED = ['What is the AI analysis?', /^Not available yet\. When it opens/] as const
+  const RELEASED = ['Can I ask AI about a company?', /^Yes\. Sign in/] as const
+  const reads = async ([question, starts]: typeof UNTIL_RELEASED | typeof RELEASED, state: string) => {
+    await page.goto('/faq')
+    const data = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }
+    const asked = data.mainEntity.filter(({ name }) => name === UNTIL_RELEASED[0] || name === RELEASED[0])
+    expect(asked.map(({ name }) => name), state).toEqual([question])
+    expect(asked[0].acceptedAnswer.text, state).toMatch(starts)
+    await expect(page.getByText(asked[0].acceptedAnswer.text), state).toHaveCount(1)
+  }
+  await reads(UNTIL_RELEASED, 'closed')
+  // Open to a few accounts is not open to everyone, and an answer that cannot be read opens nothing.
+  for (const [state, words] of [['qa=open', UNTIL_RELEASED], ['access=unreadable;qa=released', UNTIL_RELEASED], ['qa=released', RELEASED], ['access=signed-out;qa=open', RELEASED]] as const) {
+    await context.addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: baseURL! }])
+    await reads(words, state)
+  }
+})

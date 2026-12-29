@@ -44,8 +44,8 @@ export const clerkAppearance = {
     // The same dim as the site's own Dialog backdrop.
     modalBackdrop: { backgroundColor: 'color-mix(in srgb, var(--bg) 78%, transparent)' },
     // Clerk draws its dialogs outside the page, and they name the reader's address
-    // ("Email code to a***@…"): out of click capture and of session replay.
-    modalContent: 'analytics-ignore ph-no-capture',
+    // ("Email code to a***@…"): out of click capture.
+    modalContent: 'analytics-ignore',
     // No Clerk surface offers self-serve delete: it left a paid plan billing and
     // the account's data (FV-21). The account page asks the backend for it.
     profileSection__danger: { display: 'none' },

@@ -1,0 +1,189 @@
+{
+  "tool": "company_financials",
+  "reference": "ai_test0001",
+  "asOf": "2026-12-22",
+  "data": {
+    "company": {
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "url": "https://vesconte.com/stocks/AAPL"
+    },
+    "statement": "income_statement",
+    "period": "annual",
+    "currency": "USD",
+    "columns": [
+      {
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
+      },
+      {
+        "period": "FY2024",
+        "periodEnd": "2024-09-27",
+        "knownAt": "2024-10-30",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000079/0000320193-24-000079-index.htm",
+        "otherSourceUrls": [
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019325000008/0000320193-25-000008-index.htm",
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019325000057/0000320193-25-000057-index.htm",
+          "https://vesconte.com/stocks/AAPL/financials#sales-flow",
+          "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "id": "f1",
+        "item": "revenue",
+        "label": "Revenue",
+        "unit": "USD",
+        "values": [
+          416161000000,
+          391035000000
+        ],
+        "kinds": [
+          "fact",
+          "fact"
+        ]
+      },
+      {
+        "id": "f2",
+        "item": "cost_of_revenue",
+        "label": "Cost of revenue",
+        "unit": "USD",
+        "values": [
+          220960000000,
+          210352000000
+        ],
+        "kinds": [
+          "fact",
+          "fact"
+        ]
+      },
+      {
+        "id": "f3",
+        "item": "operating_income",
+        "label": "Operating income",
+        "unit": "USD",
+        "values": [
+          133050000000,
+          123216000000
+        ],
+        "kinds": [
+          "fact",
+          "fact"
+        ],
+        "sources": [
+          0,
+          1
+        ]
+      },
+      {
+        "id": "f4",
+        "item": "interest_expense",
+        "label": "Interest expense",
+        "unit": "USD",
+        "values": [
+          null,
+          5
+        ],
+        "kinds": [
+          null,
+          "calculation"
+        ],
+        "sources": [
+          null,
+          3
+        ],
+        "note": "No single source filing."
+      },
+      {
+        "id": "f5",
+        "item": "income_tax_expense",
+        "label": "Income tax",
+        "unit": "USD",
+        "values": [
+          null,
+          29749000000
+        ],
+        "kinds": [
+          null,
+          "fact"
+        ],
+        "sources": [
+          null,
+          2
+        ]
+      },
+      {
+        "id": "f6",
+        "item": "net_income",
+        "label": "Net income",
+        "unit": "USD",
+        "values": [
+          112010000000,
+          93736000000
+        ],
+        "kinds": [
+          "fact",
+          "fact"
+        ]
+      },
+      {
+        "id": "f7",
+        "item": "eps",
+        "label": "Earnings per share, diluted",
+        "unit": "USD/shares",
+        "values": [
+          7.46,
+          6.08
+        ],
+        "kinds": [
+          "fact",
+          "calculation"
+        ],
+        "note": "Adjusted to the latest share count basis."
+      },
+      {
+        "id": "f8",
+        "item": "restructuring_charges",
+        "label": "Restructuring charges",
+        "unit": "USD",
+        "values": [
+          null,
+          1000000
+        ],
+        "kinds": [
+          null,
+          "fact"
+        ],
+        "sources": [
+          null,
+          4
+        ]
+      }
+    ]
+  },
+  "withheld": [
+    {
+      "topic": "prices",
+      "destination": "overview.price",
+      "url": "https://vesconte.com/stocks/AAPL#price"
+    },
+    {
+      "topic": "readings",
+      "destination": "overview.technicals",
+      "url": "https://vesconte.com/stocks/AAPL#signals"
+    },
+    {
+      "topic": "estimates",
+      "destination": "valuation.analysts",
+      "url": "https://vesconte.com/stocks/AAPL/valuation#analysts"
+    }
+  ],
+  "notice": "Figures reported to the SEC or calculated from them. General information, not advice.",
+  "truncated": true,
+  "omitted": [
+    "periods ending before 2024-09-27, reported in another currency"
+  ]
+}

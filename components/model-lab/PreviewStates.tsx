@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 const GROUPS: readonly { key: keyof FixtureState; label: string; options: readonly (readonly [string, string])[] }[] = [
   { key: 'role', label: 'Who', options: [['investor', 'Investor'], ['admin', 'Admin']] },
   { key: 'plan', label: 'Plan', options: [['pro', 'Pro'], ['free', 'Free']] },
+  { key: 'runs', label: 'Tests', options: [['open', 'Open'], ['unconfirmed', 'Plan not confirmed']] },
   { key: 'account', label: 'Account', options: [['full', 'With theses'], ['many', 'Many theses'], ['empty', 'Empty']] },
   { key: 'credits', label: 'Credit', options: [['plenty', 'Plenty'], ['low', 'Almost out'], ['none', 'Used up']] },
   // thesis unit: the run outcomes and one thesis's detail.

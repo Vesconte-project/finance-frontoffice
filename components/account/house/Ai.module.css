@@ -68,16 +68,20 @@
   line-height: 1.375rem;
 }
 
+/* One side of an open room is still being built. */
+.wire[data-ready] .head h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
 .head p {
   margin: 4px 0 0;
   color: var(--text-body);
   font-size: 0.875rem;
   line-height: 1.375rem;
   text-wrap: pretty;
-}
-
-.add {
-  margin-top: 12px;
 }
 
 /* ---------- The ends ---------- */
@@ -154,18 +158,6 @@
   height: 0.75em;
   margin: 0 8px;
   background: var(--line-strong);
-}
-
-.provider {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 10px;
-}
-
-.verbs {
-  display: inline-flex;
-  gap: 16px;
 }
 
 /* ---------- The wire ---------- */
@@ -256,23 +248,19 @@
 
 .wire[data-ready] :is(.side, .strands, .hub) {
   grid-row: 2;
+  margin-bottom: 0;
 }
 
 /* The page's node, once more: ring, ground, and the site's symbol in it. */
 .symbol {
-  display: grid;
+  display: block;
   width: var(--hub);
   height: var(--hub);
-  place-items: center;
+  /* The symbol has 45% of the ring. */
+  padding: calc(var(--hub) * 0.275 - 2px);
   border: 2px solid var(--accent);
   border-radius: 50%;
   background: var(--surface);
-}
-
-.mark {
-  width: calc(var(--hub) * 0.45);
-  height: calc(var(--hub) * 0.45);
-  background: var(--vesconte-symbol) center / contain no-repeat;
 }
 
 .reads,
@@ -384,6 +372,14 @@
     background: var(--text);
   }
 
+  .ai[data-apps='off'] .apps .end::before,
+  .ai[data-apps='off'] .hub::before,
+  .ai[data-keys='off'] .keys .end::before,
+  .ai[data-keys='off'] .hub::after,
+  .wire[data-ready] .ai[data-keys='off'] .keyHead::before {
+    background: repeating-linear-gradient(var(--text-muted) 0 6px, transparent 6px 12px);
+  }
+
   /* A pixel into its neighbour: rows of text end between two pixels, and the stem showed the seam. */
   .apps .end::before {
     top: 0;
@@ -464,6 +460,11 @@
 
   .wire[data-ready] .end {
     min-height: 72px;
+  }
+
+  /* Names alone, on a side still being built, need less room than rows. */
+  .wire[data-ready] .side[data-coming] .end {
+    min-height: 48px;
   }
 
   .wire[data-ready] :is(.appHead, .keyHead) {
@@ -587,7 +588,7 @@
     padding-block: 8px 0;
   }
 
-  .end:not([data-wire='none']) button {
+  .end > button {
     justify-content: flex-start;
   }
 }

@@ -45,6 +45,18 @@ export const WHY: Readonly<Record<string, string>> = {
   evidence_prices_unmatched: 'Too many rows of the data had no matching price.',
   // Only a hold-out: another run of the same stocks, outcome and rule opened its months while it waited or ran.
   already_opened_elsewhere: 'Another run opened these months first.',
+  // A question of one base that did not end, and why its worker did not take it (`QUESTION_REASONS`).
+  question_memory_limit: 'The question reached its memory limit.',
+  question_time_limit: 'The question reached its time limit.',
+  question_refused: 'The server did not take the question.',
+  not_complete: 'The question reached the server with a part missing.',
+  another_name: 'The question did not match its own name.',
+  unknown_definition: 'The server does not know this version of the question.',
+  another_manifest: 'The list of data files was not the expected one.',
+  broken_header: 'A data file did not match its own description.',
+  broken_block: 'A column of a data file was damaged.',
+  file_of_no_publication: 'A data file did not belong to any published data.',
+  not_your_forecast: 'A forecast did not belong to this question.',
   // Why a test period was left out, or a whole training failed (`EngineReason`).
   no_learning_days: 'No learning day was left to use.',
   no_test_days: 'No test day was left to score.',

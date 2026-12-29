@@ -39,11 +39,17 @@ export async function accountCloses(ask: (path: string, init: RequestInit) => Pr
   }
 }
 
+/** Asked once, before something that a closed account could not use: the page goes, or nothing happens. */
+export async function leaveIfAccountCloses(): Promise<void> {
+  if (await accountCloses((path, init) => fetch(path, init))) await goToClosingPage()
+}
+
 /**
  * For a press on a page opened before the account closed: the page goes, so there is nothing to
  * answer, and whatever waits for the press keeps waiting until then.
  */
 export function goToClosingPage(): Promise<never> {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load of the page, not a move within the site
   window.location.assign(ACCOUNT_CLOSING_PATH)
   return new Promise<never>(() => {})
 }

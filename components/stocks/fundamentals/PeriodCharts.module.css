@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  padding: 0.625rem clamp(1rem, 0.5rem + 2cqi, 2rem);
+  padding: 0.625rem clamp(1rem, 0.5rem + 2 * var(--page-width) / 100, 2rem);
   background: color-mix(in srgb, var(--bg-page) 88%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
@@ -82,6 +82,11 @@
 .segment[data-state='dim'] { opacity: 0.22; }
 .segment[data-state='lit'] { fill: var(--chapter-measure, var(--text)); }
 .segment[data-current='true'] { stroke: var(--text); stroke-width: 1.5; }
+
+/* Over more than eight columns the words reach the year before, unless the chart is this wide. */
+@container research-chart (width < 52rem) {
+  .soFar[data-many] { display: none; }
+}
 
 /* ---------------------------------------------------------------- Quarters: window and strip */
 

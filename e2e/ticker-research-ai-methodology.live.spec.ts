@@ -19,9 +19,10 @@ test.describe('ticker AI Research and Methodology preview', () => {
   test.describe.configure({ mode: 'serial', timeout: 240_000 })
 
   test('AI Research keeps the preview honest across desktop, mobile, coverage and zoom', async ({ page }, testInfo) => {
-    const aiRequests: string[] = []
+    const writes: string[] = []
     page.on('request', (request) => {
-      if (request.url().includes('/api/ai-analyst')) aiRequests.push(request.url())
+      const { pathname } = new URL(request.url())
+      if (request.method() !== 'GET' && pathname.startsWith('/api/') && pathname !== '/api/analytics/event') writes.push(request.url())
     })
 
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -50,7 +51,7 @@ test.describe('ticker AI Research and Methodology preview', () => {
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).zoom)).toBe('2')
     await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'phase2-ai-research-200-zoom')
-    expect(aiRequests).toEqual([])
+    expect(writes).toEqual([])
   })
 
   test('Methodology preserves Lens context and editorial reading at desktop, mobile and zoom', async ({ page }, testInfo) => {

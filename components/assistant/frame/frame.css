@@ -1,0 +1,175 @@
+:root {
+  color-scheme: light;
+  --bg: #F2F3F5;
+  --surface: #FFFFFF;
+  --line: #D3D8DF;
+  --text: #0B1220;
+  --text-muted: #566173;
+  --accent: #2557D6;
+  --btn-primary-bg: #2557D6;
+  --btn-primary-fg: #FFFFFF;
+}
+
+/* The page says its theme with its first message; until then, the browser's. As in app/globals.css. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not(.light) {
+    color-scheme: dark;
+    --bg: #0F1620;
+    --surface: #172130;
+    --line: #2A3444;
+    --text: #ECE6DA;
+    --text-muted: #A9B0BB;
+    --accent: #C99A48;
+    --btn-primary-bg: #ECE6DA;
+    --btn-primary-fg: #0F1620;
+  }
+}
+
+@media screen {
+  :root[data-theme='dark'], :root.dark {
+    color-scheme: dark;
+    --bg: #0F1620;
+    --surface: #172130;
+    --line: #2A3444;
+    --text: #ECE6DA;
+    --text-muted: #A9B0BB;
+    --accent: #C99A48;
+    --btn-primary-bg: #ECE6DA;
+    --btn-primary-fg: #0F1620;
+  }
+}
+
+:root {
+  --surface-soft: color-mix(in srgb, var(--surface) 55%, var(--bg));
+  --line-soft: color-mix(in srgb, var(--line) 65%, var(--bg));
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body, main { height: 100%; overflow: hidden; }
+body { background: var(--surface); color: var(--text); font: 400 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+/* The frame spans its panel from edge to edge: its band and its scroll bar reach the sides. */
+main { display: flex; flex-direction: column; }
+main > * { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 14px; }
+main > :focus-visible { outline-offset: -2px; }
+
+button, select { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { display: block; flex: none; }
+.star { width: 16px; height: 16px; fill: var(--accent); }
+.icon { width: 14px; height: 14px; fill: none; stroke: var(--text-muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.note { color: var(--text-muted); font-size: 12.5px; }
+
+/* The conversation */
+.log { display: grid; gap: 26px; align-content: start; }
+.log:empty { display: none; }
+/* What is in view is kept there by `fit`, not by the browser's own scroll anchoring. */
+.log[data-follows] { overflow-anchor: none; }
+/* More lies below: it fades out instead of stopping half-way through a line. */
+[data-more] { mask-image: linear-gradient(to top, transparent, black 24px); }
+article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; }
+.subject { padding-top: 14px; border-top: 1px solid var(--line-soft); color: var(--text-muted); font-size: 13px; }
+.question { justify-self: end; max-width: 84%; padding: 9px 15px; border-radius: 18px 18px 5px 18px; background: var(--text); color: var(--surface); }
+.answer { display: grid; gap: 10px; font-size: 16px; line-height: 1.58; }
+.answer:empty, .rows:empty, .tests:empty, .ending:empty, .answer:not(:empty) ~ .working { display: none; }
+.answer ul { display: grid; gap: 6px; padding-inline-start: 20px; }
+strong, b { font-weight: 500; }
+.problem { font-size: 16px; line-height: 1.58; }
+.ending { display: grid; gap: 14px; }
+.pill { justify-self: start; padding: 8px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); font-size: 14.5px; line-height: 1.35; }
+.working { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 14px; }
+
+.fact { font-weight: 500; white-space: nowrap; line-height: inherit; text-decoration: underline 1.5px color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 4px; }
+/* A larger area for the finger, under the text and the numbers of the lines around it. */
+button.fact { position: relative; }
+button.fact::after { position: absolute; inset: -6px 0; content: ''; }
+
+/* Rows of figures, and of what can be done with the key */
+.rows { overflow: hidden; border: 1px solid var(--line-soft); border-radius: 12px; list-style: none; }
+.rows > :not(:first-child) { border-top: 1px solid var(--line-soft); }
+.row { display: grid; width: 100%; min-height: 44px; grid-template-columns: minmax(0, 1fr) fit-content(60%) 14px; align-items: center; gap: 10px; padding: 8px 12px 8px 14px; font-size: 14px; text-align: left; }
+.row > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; }
+.row small { color: var(--text-muted); font-size: 12.5px; }
+.row strong { font: 500 15px/1.2 "IBM Plex Mono", ui-monospace, monospace; }
+.row .icon { grid-column: 3; }
+button.row:focus-visible { border-radius: 11px; outline-offset: -2px; }
+
+/* A prepared test: a list of rows, the way to open it, and under it what to know before it runs */
+.tests { display: grid; gap: 14px; }
+.test { border: 1px solid var(--line-soft); border-radius: 12px; }
+.test > * { padding-inline: 14px; }
+.test > .note { padding-top: 12px; }
+.what { padding-block: 2px 12px; }
+.test ul { padding: 0; list-style: none; }
+.test .row { min-height: 40px; grid-template-columns: auto minmax(0, 1fr); padding: 8px 14px; border-top: 1px solid var(--line-soft); }
+.test .row strong { line-height: 1.4; text-align: right; }
+/* The button stays in view while its card goes on below, with nothing of it under it (holdButtons in test-card.ts). */
+.act { padding-block: 12px 14px; }
+[data-held] .act { position: sticky; bottom: 0; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; background: var(--surface); box-shadow: 0 14px var(--surface); }
+[data-held] .act ~ * { position: relative; }
+.test ul:not(:empty) + .act { border-top: 1px solid var(--line-soft); }
+.test > .to-run { padding-block: 0 12px; text-align: center; }
+.before { border-top: 1px solid var(--line-soft); color: var(--text-muted); font-size: 13.5px; }
+.before p { padding-bottom: 12px; }
+.before p:first-child { padding-top: 12px; }
+summary { display: flex; min-height: 44px; align-items: center; justify-content: space-between; cursor: pointer; font-size: 14px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details[open] .icon { rotate: 180deg; }
+.earlier { color: var(--text-muted); }
+.earlier .what { display: -webkit-box; overflow: hidden; padding-bottom: 0; font-size: 13.5px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.earlier ul, .earlier .before, .earlier .to-run { display: none; }
+.earlier .act { padding-block: 0; }
+.earlier .plain { width: auto; margin: 0; font-size: 13.5px; }
+
+/* The steps: connecting, and the settings */
+.step { padding-top: 0; }
+.band { height: 132px; margin: 0 -18px 2px; border-bottom: 1px solid var(--line-soft); background: var(--surface-soft); }
+.network { width: 100%; height: 100%; fill: var(--surface); }
+.network line { stroke: var(--line); }
+.network .near { stroke: var(--accent); stroke-opacity: 0.45; }
+.network circle { fill: var(--surface-soft); stroke: var(--text-muted); stroke-opacity: 0.55; stroke-width: 1.2; }
+.network .disc { fill: var(--text); stroke: none; }
+h1 { margin: 20px 0 8px; font-size: 21px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; }
+.lead { color: var(--text-muted); }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; margin-top: 14px; font-size: 14.5px; }
+dl > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 9px 0; }
+dl > div + div { border-top: 1px solid var(--line-soft); }
+dt { min-width: 74px; font-weight: 500; }
+/* What was spent today keeps to one line, so the row has one height. */
+[aria-live] dd { white-space: nowrap; }
+.status:not(:empty) { font-weight: 500; }
+.primary { width: 100%; height: 48px; border-radius: 10px; background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 500; }
+.step > .primary { margin-top: 20px; }
+.plain { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: 14.5px; font-weight: 500; }
+.plain:hover { text-decoration: underline; text-underline-offset: 4px; }
+select { width: 100%; min-width: 0; height: 48px; border: 1px solid var(--text); border-radius: 10px; background: var(--surface); font-size: 16px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 16px; }
+.field label { color: var(--text-muted); font-size: 13px; }
+.field select { grid-area: 2 / 1; appearance: none; padding: 0 40px 0 14px; border-color: var(--line); text-overflow: ellipsis; }
+.field .icon { grid-area: 2 / 1; place-self: center end; margin-right: 14px; pointer-events: none; }
+.step .rows { margin-top: 16px; }
+.step > .note { padding-top: 4px; }
+.connect > .note { text-align: center; text-wrap: balance; }
+.step .rows + .note { padding-top: 12px; }
+
+/* A finger leaves no hover behind. */
+@media (hover: hover) {
+  button.fact:hover { text-decoration-color: var(--accent); }
+  .pill:hover { background: var(--surface-soft); }
+  button.row:hover { background: var(--surface-soft); }
+}
+
+@media (forced-colors: active) {
+  .question, .primary, .plain, .pill, button.row { border: 1px solid; }
+  .star { fill: CanvasText; }
+  .icon, .network line, .network circle { stroke: CanvasText; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Each fade is one 420ms step. */
+  .working .star { animation: working 1680ms ease-in-out infinite; }
+}
+@keyframes working { 0%, 50%, 100% { opacity: 1; } 75% { opacity: 0.25; } }

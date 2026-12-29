@@ -70,7 +70,7 @@ export function ManageBillingButton({ accountId }: { accountId: string }) {
           describedBy={descriptionId}
           initialFocusRef={retryRef}
           returnFocusRef={buttonRef}
-          className="analytics-ignore ph-no-capture"
+          className="analytics-ignore"
         >
           <div data-account-billing-error="">
             <PromptPanel

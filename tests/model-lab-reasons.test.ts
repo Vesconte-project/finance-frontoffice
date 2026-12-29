@@ -8,6 +8,7 @@ import { ModelLabError } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
+import { LINK_REFUSALS } from '../lib/model-lab/draft-link'
 import { KEEP_REFUSED } from '../lib/model-lab/guards'
 import { HOLDOUT_REFUSED } from '../lib/model-lab/holdout'
 import { PROPOSE_REFUSED, WITHDRAW_REFUSED } from '../lib/model-lab/models'
@@ -56,6 +57,7 @@ const WORDS: Readonly<Record<string, (code: string) => boolean>> = {
   refused_run: (code) => Object.hasOwn(RUN, code),
   refused_again: (code) => code === RUN_SETTINGS_REFUSAL,
   refused_view: (code) => Object.hasOwn(REFUSED_STATE, code),
+  refused_link: (code) => LINK_REFUSALS.some((reason) => reason === code),
   refused_keep: (code) => Object.hasOwn(KEEP_REFUSED, code),
   refused_hold_out: (code) => Object.hasOwn(HOLDOUT_REFUSED, code),
   refused_proposal: (code) => Object.hasOwn(PROPOSE_REFUSED, code) || Object.hasOwn(WITHDRAW_REFUSED, code),

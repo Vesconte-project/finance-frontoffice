@@ -182,6 +182,11 @@
   color: var(--text-body);
 }
 
+/* An amount stays with its sign; the name beside it wraps. */
+:is([data-cash-parts], [data-debt-maturities]) > .factList dd {
+  white-space: nowrap;
+}
+
 .fundNote {
   max-width: 38rem;
   margin: 0;

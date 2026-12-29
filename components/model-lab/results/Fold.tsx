@@ -2,10 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { FOLD_OPEN_EVENT } from '@/components/arrival/arrival'
 import { cn } from '@/lib/utils'
-
-/** The event a page sends a fold to open it (an address pointing inside it: HashTarget). */
-export const FOLD_OPEN_EVENT = 'lab:fold-open'
 
 /**
  * A block that folds behind one line on a phone and is plain content from `from` up (md 768 px,

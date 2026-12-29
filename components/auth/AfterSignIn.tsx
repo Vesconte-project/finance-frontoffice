@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { ACCOUNT_CLOSING_PATH, accountCloses, goToClosingPage } from '@/lib/account/closing'
+import { ACCOUNT_CLOSING_PATH, leaveIfAccountCloses } from '@/lib/account/closing'
 
 /*
  * A reader whose account waits to be deleted signs in to keep it, and sign-in takes them back to the
@@ -39,7 +39,7 @@ export function AfterSignIn() {
   const { isSignedIn } = useAuth()
   useEffect(() => {
     if (!isSignedIn || !takeMark() || window.location.pathname === ACCOUNT_CLOSING_PATH) return
-    void accountCloses((path, init) => fetch(path, init)).then((closes) => (closes ? goToClosingPage() : undefined))
+    void leaveIfAccountCloses()
   }, [isSignedIn])
   return null
 }

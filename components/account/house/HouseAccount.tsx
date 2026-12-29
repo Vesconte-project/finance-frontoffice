@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type { AccountPageProps } from '@/lib/account/model'
+import { keyGoesOn } from '@/lib/assistant/openrouter'
 import Ai, { AiBeingBuilt } from './Ai'
 import Appearance from './Appearance'
 import Contents from './Contents'
@@ -33,7 +34,7 @@ export default function HouseAccount({ model, actions, section, base, query = ''
           appearance: <Appearance key="appearance" reached={reached} className={styles.appearance} />,
           security: <Security key="security" model={model} actions={actions} reached={reached} className={styles.security} />,
           connections: <Ai key="connections" ai={ai} actions={actions} reached={reached} className={styles.connections} />,
-          data: <Data key="data" person={model.person} watchlist={model.work.watchlist} deletion={model.deletion} lab={lab} actions={actions} reached={reached} className={styles.data} />,
+          data: <Data key="data" person={model.person} watchlist={model.work.watchlist} deletion={model.deletion} lab={lab} keyGoesOn={ai.status === 'ready' && ai.key.status === 'connected' ? keyGoesOn(ai.key.worksUntil) : null} actions={actions} reached={reached} className={styles.data} />,
         }}
       />
     </div>

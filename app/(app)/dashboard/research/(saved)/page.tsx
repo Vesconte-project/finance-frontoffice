@@ -10,6 +10,7 @@ import { questionText } from '@/components/dashboard/research-links'
 import { formatMoment } from '@/lib/format-date'
 import styles from '@/components/dashboard/Personal.module.css'
 import { getRecentAiResearchRuns, type AiResearchRun } from '@/lib/ai-research'
+import { assistantReleased } from '@/lib/assistant/released'
 import { getViewerUserId } from '@/lib/auth'
 import { stateCopy } from '@/lib/state-copy'
 import { leaveIfClosing } from '@/lib/surface-access'
@@ -59,6 +60,8 @@ export default async function SavedResearchPage() {
     return (
       <CatalogPrompt
         id="research.saved.empty"
+        // It names the AI Research tab, which leaves once the assistant is released.
+        described={!(await assistantReleased())}
         actions={<HeaderSearchButton>{stateCopy('research.saved.empty').primary}</HeaderSearchButton>}
       />
     )

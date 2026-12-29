@@ -1,0 +1,13 @@
+[
+  { "type": "context", "context": { "subject": "company:EXM", "noun": "company", "name": "Example Co", "short": "EXM", "about": [{ "label": "Tab", "value": "overview" }] }, "theme": "light", "band": true, "tools": ["company_brief"], "destinations": [{ "id": "valuation.multiples", "label": "Multiples" }] },
+  { "type": "open", "box": null },
+  { "type": "open", "box": "v1.iiiiiiiiiii.vvvvvvvvvvvvvvvv.cccccccccccccccccccccccccccccccc" },
+  { "type": "forget" },
+  { "type": "show", "view": "settings" },
+  { "type": "ask", "question": 1, "text": "Is it growing?" },
+  { "type": "stop", "why": "reader" },
+  { "type": "tool_result", "callId": "c1", "result": { "tool": "company_brief" }, "facts": [{ "id": "f1", "kind": "fact", "ticker": "EXM", "label": "Revenue", "value": 1000, "unit": "USD", "period": "FY2025", "periodEnd": "2025-09-27", "source": "SEC", "hasSource": true, "change": false }], "test": { "id": "t1", "what": "Whether EXM rises.", "stocks": ["EXM"], "tests": 1, "price": null, "trades": "Every day.", "time": "Three years.", "chosenToday": "Chosen today.", "toRun": null }, "toChange": null, "counts": ["20 days"], "error": null },
+  { "type": "tool_result", "callId": "c2", "result": null, "facts": [], "test": null, "toChange": null, "counts": [], "error": "unknown_tool" },
+  { "type": "moved", "callId": "c3", "status": "done" },
+  { "type": "oauth_code", "code": "abc", "state": "sssssssssssssssssssssssssssssssssssssssssss" }
+]

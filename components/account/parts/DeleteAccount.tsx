@@ -20,11 +20,13 @@ type DeleteAccountProps = TriggerProps & Readonly<{
   person: AccountPerson
   /** The Model Lab is open to this account, or may be: the words then name what it holds. */
   lab: boolean
+  /** What the key of the reader's AI goes on doing after it, when this browser is connected. */
+  keyGoesOn: string | null
   actions: Pick<AccountActions, 'deleteAccount'>
 }>
 
 /** Asks once, says what is not deleted, and closes the account. The 30 days to take it back are the protection, so nothing has to be typed. */
-export default function DeleteAccount({ person, lab, actions, ...trigger }: DeleteAccountProps) {
+export default function DeleteAccount({ person, lab, keyGoesOn, actions, ...trigger }: DeleteAccountProps) {
   const sheet = useSheet()
   // Held by the row, not by the dialog: closing the dialog does not stop what was asked, and the row says so.
   const action = useSheetAction(sheet)
@@ -54,12 +56,12 @@ export default function DeleteAccount({ person, lab, actions, ...trigger }: Dele
       >
         {copy.open}
       </Trigger>
-      {sheet.session > 0 ? <DeleteSheet key={sheet.session} sheet={sheet} action={action} busy={busy} onGo={() => void go()} returnFocusRef={buttonRef} person={person} lab={lab} /> : null}
+      {sheet.session > 0 ? <DeleteSheet key={sheet.session} sheet={sheet} action={action} busy={busy} onGo={() => void go()} returnFocusRef={buttonRef} person={person} lab={lab} keyGoesOn={keyGoesOn} /> : null}
     </>
   )
 }
 
-function DeleteSheet({ sheet, action, busy, onGo, returnFocusRef, person, lab }: Pick<DeleteAccountProps, 'person' | 'lab'> & Readonly<{
+function DeleteSheet({ sheet, action, busy, onGo, returnFocusRef, person, lab, keyGoesOn }: Pick<DeleteAccountProps, 'person' | 'lab' | 'keyGoesOn'> & Readonly<{
   sheet: SheetControl
   action: ReturnType<typeof useSheetAction>
   busy: boolean
@@ -87,7 +89,7 @@ function DeleteSheet({ sheet, action, busy, onGo, returnFocusRef, person, lab }:
       returnFocusRef={returnFocusRef}
       startsAtTitle
       title={copy.title}
-      lead={lab ? copy.lineLab : copy.line}
+      lead={<>{lab ? copy.lineLab : copy.line}{keyGoesOn ? <>{' '}<br />{copy.disconnects} {keyGoesOn}</> : null}</>}
       onSubmit={onGo}
     >
       <details className={styles.keeps}>

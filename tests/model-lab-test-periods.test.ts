@@ -97,8 +97,14 @@ test('the view: a count, or the reason it is not known', () => {
 const FAILURE_CODES = [
   'policy_rejected', 'dataset_download_failed', 'dataset_verification_failed', 'scratch_unavailable', 'disk_floor', 'features_failed', 'training_failed', 'strategy_failed',
   'backtest_failed', 'results_invalid', 'timeout', 'cancelled', 'internal_error', 'request_refused', 'evidence_time_limit', 'evidence_memory_limit', 'evidence_prices_unmatched',
-  'already_opened_elsewhere',
+  'question_memory_limit', 'question_time_limit', 'question_refused',
 ]
+/** Its `QUESTION_REASONS`, whole and in their order: why a worker did not take a question. */
+const QUESTION_REASONS = [
+  'not_complete', 'another_name', 'unknown_definition', 'another_manifest', 'broken_header', 'broken_block', 'file_of_no_publication', 'not_your_forecast',
+]
+/** A code that an older backend sends. */
+const OLDER_CODES = ['already_opened_elsewhere']
 /** finance-backend `app/model_lab_periods.py` `EngineReason`, whole and in its order. */
 const ENGINE_REASONS = [
   'no_learning_days', 'no_test_days', 'outcome_missing_in_learning', 'outcome_seen_once', 'no_usable_inputs', 'settings_search_failed', 'model_fit_failed', 'step_after_learning_failed',
@@ -114,15 +120,17 @@ const READS = (text: string) => {
 }
 
 test('every failure code and every reason of the closed lists has its own words', () => {
-  const codes = FAILURE_CODES.map((code) => failedWhy({ failureCode: code })!)
+  const codes = [...FAILURE_CODES, ...OLDER_CODES].map((code) => failedWhy({ failureCode: code })!)
   const reasons = ENGINE_REASONS.map((reason) => failedWhy({ failureCode: 'training_failed', failureReason: reason })!)
-  assert.equal(new Set([...codes, ...reasons]).size, FAILURE_CODES.length + ENGINE_REASONS.length)
-  for (const text of [...codes, ...reasons]) {
+  const questions = QUESTION_REASONS.map((reason) => failedWhy({ failureCode: 'question_refused', failureReason: reason })!)
+  const all = [...codes, ...reasons, ...questions]
+  assert.equal(new Set(all).size, FAILURE_CODES.length + OLDER_CODES.length + ENGINE_REASONS.length + QUESTION_REASONS.length)
+  for (const text of all) {
     assert.notEqual(text, REASON_NOT_RECORDED)
     READS(text)
   }
   // And the table holds no word for a code that is in neither list.
-  assert.deepEqual(Object.keys(WHY).sort(), [...FAILURE_CODES, ...ENGINE_REASONS, 'no_outcomes_yet'].sort())
+  assert.deepEqual(Object.keys(WHY).sort(), [...FAILURE_CODES, ...OLDER_CODES, ...ENGINE_REASONS, ...QUESTION_REASONS, 'no_outcomes_yet'].sort())
   // The same words wherever a reason is read: a period, a run, a variant or a hold-out.
   assert.deepEqual(ENGINE_REASONS.map(periodReasonText), reasons)
 })

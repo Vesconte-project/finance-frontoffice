@@ -6,17 +6,17 @@ import TickerSearchCombobox from '@/components/search/TickerSearchCombobox'
 import HeaderContext from '@/components/header-menu/HeaderContext'
 import { useSearchShortcut, useSearchShortcutLabel } from '@/components/header-menu/useSearchShortcut'
 import { useSearchBackdrop } from '@/components/header-menu/useSearchBackdrop'
+import { pageWidth } from '@/components/page-room/page-width'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
 import { announceRankingPick, onRankingAnswersChange, rankingAnswersPicks } from '@/lib/ranking-pick'
 
-/* The internal header's search column narrows below this width (see
+/* The internal header's search column narrows below this width of the page (see
    `--site-header-search-max` in globals.css) and the long placeholder no longer fits. */
-const NARROW_SEARCH_QUERY = '(max-width: 1099px)'
+const FULL_SEARCH_FROM_PX = 1100
 
-function subscribeNarrow(onChange: () => void) {
-  const media = window.matchMedia(NARROW_SEARCH_QUERY)
-  media.addEventListener('change', onChange)
-  return () => media.removeEventListener('change', onChange)
+function subscribeWidth(onChange: () => void) {
+  window.addEventListener('resize', onChange)
+  return () => window.removeEventListener('resize', onChange)
 }
 
 export default function HeaderSearch({
@@ -46,8 +46,8 @@ export default function HeaderSearch({
   const onRanking = useSyncExternalStore(onRankingAnswersChange, rankingAnswersPicks, () => false)
   // The server renders the long placeholder; the client swaps it after hydration.
   const narrow = useSyncExternalStore(
-    subscribeNarrow,
-    () => window.matchMedia(NARROW_SEARCH_QUERY).matches,
+    subscribeWidth,
+    () => pageWidth() < FULL_SEARCH_FROM_PX,
     () => false,
   )
   useSearchShortcut(compactHeader)

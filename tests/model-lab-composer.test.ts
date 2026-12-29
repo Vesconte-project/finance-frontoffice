@@ -11,7 +11,6 @@ import {
   amountText,
   duplicateRefusal,
   findingCounts,
-  keepsIdempotencyKey,
   listedFindings,
   priceRows,
   refusalAction,
@@ -20,6 +19,8 @@ import {
   sortedFindings,
   stageEncoding,
   stageRows,
+  SENT_BEFORE,
+  submissionAfter,
 } from '../lib/model-lab/composer-view'
 import { STATE_COPY, stateCopy, type StateCopy } from '../lib/state-copy'
 import { PREVIEW_QUOTA, PREVIEW_QUOTE, PREVIEW_UNIT } from '../lib/model-lab/run-preview'
@@ -78,12 +79,25 @@ test('each refusal leads somewhere: plans, the plan, the list, sign-in or a retr
   assert.equal(refusalAction({ code: 'forbidden' }), 'plan')
   assert.equal(refusalAction({ code: 'invalid' }), 'review')
   assert.equal(refusalAction({ code: 'not-found' }), 'theses')
+  // A prepared test chooses its thesis on the page behind the dialog; nothing else changes for it.
+  assert.equal(refusalAction({ code: 'not-found' }, true), 'thesis')
+  assert.equal(refusalStateId({ code: 'not-found' }, null, true), 'lab.composer.refused.not-found.prepared')
+  assert.equal(refusalAction({ code: 'invalid' }, true), 'review')
   assert.equal(refusalAction({ code: 'unauthenticated' }), 'sign-in')
+  // A run not found after a lost answer may have started: the runs say, for any test.
+  for (const prepared of [false, true]) {
+    assert.equal(refusalAction({ code: 'not-found', reason: SENT_BEFORE }, prepared), 'runs')
+    assert.equal(refusalStateId({ code: 'not-found', reason: SENT_BEFORE }, null, prepared), 'lab.composer.refused.sent-before')
+  }
   for (const code of ['upstream', 'unavailable', 'rate-limited', 'conflict'] as const) assert.equal(refusalAction({ code }), 'retry')
   // A lost answer is sent again with the same key, so it cannot charge twice; every definite refusal needs a new one.
-  assert.equal(keepsIdempotencyKey('upstream'), true)
+  const sent = { draft: '{}', key: 'lab-1', lost: false }
+  const lost = submissionAfter(sent, 'upstream')
+  assert.deepEqual(lost, { ...sent, lost: true })
   for (const code of ['conflict', 'quota', 'forbidden', 'invalid', 'not-found', 'unauthenticated', 'unavailable', 'rate-limited'] as const) {
-    assert.equal(keepsIdempotencyKey(code), false, code)
+    assert.equal(submissionAfter(sent, code), null, code)
+    // After a lost answer the key stays, whatever is answered next.
+    assert.deepEqual(submissionAfter(lost!, code), lost, code)
   }
 })
 

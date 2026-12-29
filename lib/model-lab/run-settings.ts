@@ -38,7 +38,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * The draft in this site's keys: snake_case to camelCase at the edge, except the `hyper`
  * block, whose keys are the settings catalogue's own (`gbm.max_depth`) and stay as served.
  */
-function draftOf(raw: Record<string, unknown>): unknown {
+export function draftOf(raw: Record<string, unknown>): unknown {
   const { hyper, search, ...rest } = raw
   return { ...camelizeKeys<Record<string, unknown>>(rest), ...(hyper !== undefined ? { hyper } : {}), ...(search !== undefined && search !== null ? { search } : {}) }
 }

@@ -10,7 +10,7 @@ test('robots/sitemap and unit-test-list edits require verify/build without UI br
 })
 
 test('mixing metadata with any UI path retains complete candidate QA', () => {
-  for (const file of ['app/layout.tsx', 'app/(app)/stocks/[ticker]/page.tsx', 'components/Header.tsx', 'hooks/use-x.ts', 'public/hero.png', 'e2e/fixtures/ticker.mjs']) {
+  for (const file of ['app/layout.tsx', 'assistant-frame/frame.mjs', 'app/(app)/stocks/[ticker]/page.tsx', 'components/Header.tsx', 'hooks/use-x.ts', 'public/hero.png', 'e2e/fixtures/ticker.mjs']) {
     assert.deepEqual(classifyChanges(['app/robots.ts', file]), { verify: true, build: true, browser: true }, file)
   }
 })

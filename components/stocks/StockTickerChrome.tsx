@@ -1,6 +1,7 @@
 'use client'
 
 import { use, useEffect, useState, type ReactNode } from 'react'
+import { setJumpState } from '@/components/arrival/jump-trail'
 import DisplayCurrencySelect from '@/components/stocks/DisplayCurrencySelect'
 import StockResearchNav from '@/components/stocks/StockResearchNav'
 import StockTickerIdentity, { type ConvertedPrice } from '@/components/stocks/StockTickerIdentity'
@@ -32,9 +33,11 @@ function TickerBar({ identity, controls }: { identity: ReactNode; controls: Reac
 export function StockTickerChromeFallback({
   ticker,
   isOverview,
+  assistant,
 }: {
   ticker: string
   isOverview: boolean
+  assistant: boolean
 }) {
   const identityColor = tickerIdentityColor(ticker)
 
@@ -57,7 +60,7 @@ export function StockTickerChromeFallback({
           )}
           controls={<TickerMobileControls ticker={ticker} />}
         />
-        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={ticker} /></div>
+        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={ticker} assistant={assistant} /></div>
       </div>
     </section>
   )
@@ -99,11 +102,15 @@ function useConvertedPrice(ticker: string, currency: string | null): ConvertedPr
 export default function StockTickerChrome({
   data,
   isOverview,
+  assistant,
 }: {
   data: Promise<StockTickerChromeData>
   isOverview: boolean
+  assistant: boolean
 }) {
   const resolved = use(data)
+  const { ticker, kind, displayName } = resolved
+  useEffect(() => setJumpState({ company: { ticker, kind, name: displayName } }), [ticker, kind, displayName])
   const requestedCurrency = useDisplayCurrencyParam()
   // The listing's own currency is no conversion.
   const displayCurrency = resolved.price !== null && requestedCurrency && requestedCurrency !== currencyUnit(resolved.currency)?.currency ? requestedCurrency : null
@@ -175,7 +182,7 @@ export default function StockTickerChrome({
             />
           )}
         />
-        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} /></div>
+        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} assistant={assistant} /></div>
       </div>
     </section>
   )

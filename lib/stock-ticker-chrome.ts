@@ -6,7 +6,7 @@ import { priceLabel } from '@/lib/currency'
 import { parseTrackedListings, type TrackedListings } from '@/lib/display-currency'
 import { figuresAreOpen } from '@/lib/figures-open'
 import { isAccountClosing } from '@/lib/platform-client'
-import { resolveStockAsset, type StockAssetBadge } from '@/lib/stock-asset-kind'
+import { resolveStockAsset, type StockAssetBadge, type StockAssetKind } from '@/lib/stock-asset-kind'
 import { getTickerPageSummary } from '@/lib/ticker-data'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
 import { isTickerInWatchlist } from '@/lib/watchlist'
@@ -15,6 +15,8 @@ export type StockTickerChromeData = {
   ticker: string
   displayName: string
   assetBadgeLabel: StockAssetBadge
+  /** Company or fund, as the tabs draw it; null when the summary did not load. */
+  kind: StockAssetKind | null
   /** The label of the listing's prices (`priceLabel`). */
   currency: string | null
   exchange: string | null
@@ -61,20 +63,21 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
 
   const quote = summary?.quote
   const displayName = quote?.name?.trim() || ticker
-  const badge: StockAssetBadge = summary
+  const asset = summary
     ? resolveStockAsset({
         assetType: summary.asset?.assetType,
         ticker,
         name: displayName,
         latestFundamentals: summary.latestFundamentals,
-      }).badge
-    : 'Equity'
+      })
+    : null
   const lifecycle = lifecycleView(summary)
   const current = lifecycle.state === 'available'
   return {
     ticker,
     displayName,
-    assetBadgeLabel: badge,
+    assetBadgeLabel: asset?.badge ?? 'Equity',
+    kind: asset?.kind ?? null,
     currency: priceLabel(ticker, summary?.asset?.currency),
     exchange: summary?.asset?.exchange ?? null,
     price: current ? quote?.price ?? summary?.marketStats?.lastPrice ?? null : null,

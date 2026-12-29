@@ -71,7 +71,9 @@ function MissingMark({ name, reason, detail, labelled, className }: { name: stri
       const mark = root.getBoundingClientRect()
       const { width, height } = tip.getBoundingClientRect()
       const above = mark.top - gap - height
-      const left = Math.min(mark.left + (mark.width - width) / 2, document.documentElement.clientWidth - gap - width)
+      // A dialog has the whole window; the page may have less.
+      const room = (root.closest('dialog') ? document.documentElement : document.body).clientWidth
+      const left = Math.min(mark.left + (mark.width - width) / 2, room - gap - width)
       tip.style.left = `${Math.max(gap, left)}px`
       tip.style.top = `${above < gap ? mark.bottom + gap : above}px`
     }

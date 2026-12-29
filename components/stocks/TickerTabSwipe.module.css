@@ -3,7 +3,7 @@
    (z 90), on the page's own background so it reads as the next page. */
 .peek {
   position: fixed;
-  right: 0;
+  right: var(--page-room);
   bottom: 0;
   left: 0;
   z-index: 30;
@@ -62,7 +62,7 @@
 }
 
 .hint[data-side='right'] {
-  right: 0.75rem;
+  right: calc(var(--page-room) + 0.75rem);
 }
 
 .hint[data-side='left'] {

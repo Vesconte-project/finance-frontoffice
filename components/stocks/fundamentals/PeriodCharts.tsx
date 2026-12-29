@@ -156,7 +156,8 @@ function SplitPlot({ rows, all, box, variant, currency, active, setActive, patte
           })}
           {rows.map((row, index) => (index === last || (last - index) % labelEvery === 0) ? (
             <ChartLabel key={`a-${row.year}`} box={box} x={g.centre(index)} y={g.axisY} tone="muted">
-              {row.total === null ? (variant === 'wide' ? `${row.year} so far` : yy(row.year)) : variant === 'wide' ? String(row.year) : yy(row.year)}
+              {variant === 'wide' ? row.year : yy(row.year)}
+              {variant === 'wide' && row.total === null ? <span className={styles.soFar} data-many={rows.length > 8 || undefined}> so far</span> : null}
             </ChartLabel>
           ) : null)}
           {active && activeIndex >= 0 ? (() => {

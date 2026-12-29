@@ -444,6 +444,7 @@
 .prompt[data-surface='inline'][data-compact] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
   align-items: center;
 }
 
@@ -454,9 +455,16 @@
 }
 
 .prompt[data-surface='inline'][data-compact] .visual {
+  display: grid;
   width: 56px;
+  height: auto;
+  align-self: stretch;
+  align-items: center;
+}
+
+/* The ground fills the band; the picture keeps its size, so a tall band never crops it. */
+.prompt[data-surface='inline'][data-compact] .constellation {
   height: 44px;
-  align-self: center;
 }
 
 .prompt[data-surface='inline'][data-compact] .badge {
@@ -525,7 +533,6 @@
 
   .prompt[data-surface='inline'][data-compact] .body {
     grid-template-columns: minmax(0, 1fr);
-    padding-left: 12px;
   }
 
   .prompt[data-surface='inline'][data-compact] .actions {
@@ -547,7 +554,6 @@
 }
 
 .prompt[data-surface='inline'][data-compact][data-mark] .visual {
-  display: block;
   border: 0;
   background: transparent;
 }

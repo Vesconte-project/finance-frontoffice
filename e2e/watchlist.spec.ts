@@ -73,7 +73,6 @@ test('the first visit has the figures of the ranking this browser keeps, A to Z,
 
   const stage = page.locator('[data-watchlist-stage]')
   await expect(stage).toHaveAttribute('data-analytics-ignore', '')
-  await expect(stage).toHaveClass(/(^| )ph-no-capture( |$)/)
   await show(page, 'Market cap').click()
   await order(page, 'Your ranking').click()
   await button(page, 'Remove P/E').click()

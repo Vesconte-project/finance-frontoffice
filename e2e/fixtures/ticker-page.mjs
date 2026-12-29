@@ -38,6 +38,9 @@ const FIXTURE_TICKERS = {
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
+  // In the search list, with no list of holdings: it keeps this page (instrument-funds.mjs).
+  QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
+  QAFILED: { name: 'Qa Filing Fund ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '4980000000000' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '1030000000000' },
   QAL: {
@@ -1043,8 +1046,12 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   return { available: true, reason: rows.length ? null : 'no_market_metric_observations', symbol: ticker, count: rows.length, rows }
 }
 
-/** Disclosures: the fixtures file none. */
+/** Disclosures: only QAS, a company, and QAFILED, a fund, have filed something. */
 export function tickerDisclosuresFixture(ticker) {
+  if (ticker === 'QAFILED') {
+    const rows = [{ eventId: 'filing-1', symbol: ticker, domain: 'filings', eventType: 'filing', title: 'Annual report', occursAt: '2026-10-30', documentType: 'N-CSR', documentUrl: 'https://www.sec.gov/Archives/edgar/data/1/000000000026000001/report.htm' }]
+    return { available: true, reason: null, symbol: ticker, count: 1, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
+  }
   const filing = (id, documentType, day, hour, title = 'SEC filing') => ({
     domain: 'filings', eventId: `${ticker}-filing-${id}`, symbol: ticker, eventType: 'filing', title, classification: 'issuer_disclosure', occursAt: day, occursAtRole: 'filing_date',
     knownAt: `${day}T00:00:00Z`, source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, documentType,
