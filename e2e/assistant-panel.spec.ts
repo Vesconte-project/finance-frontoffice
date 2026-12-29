@@ -989,8 +989,8 @@ test.describe('asking', () => {
     await expect(frame.locator('.fact')).toHaveText(['$263.30', '14.4%'])
     await expect(frame.locator('.rows li')).toHaveText(['AAPL Last close Dec 29, 2026$263.30', 'AAPL Change of the close Dec 29, 2025 to Dec 29, 2026+14.4%'])
     await expect(frame.locator('.answer')).toContainText('from December 29, 2025 to December 29, 2026.')
-    await expect(frame.locator('.rows .row').first()).toHaveAttribute('title', 'Data provider')
-    await expect(frame.locator('.rows .row').last()).toHaveAttribute('title', 'Calculated. Vesconte, from provider data')
+    await expect(frame.locator('.rows li .row').first()).toHaveAttribute('title', 'Data provider')
+    await expect(frame.locator('.rows li .row').last()).toHaveAttribute('title', 'Calculated. Vesconte, from provider data')
   })
 
   test('the AI moves the page, says so, and leaves the focus in the field', async ({ page, context }) => {
@@ -1615,11 +1615,10 @@ test.describe('asking', () => {
     await expect(frameOf(page).locator('.answer')).toHaveText('It grew.')
     await panel(page).getByRole('button', { name: 'How much cash does it bring in?' }).click()
     await expect(stop(page)).toHaveCount(0)
-    // A press on the page itself still is.
     await page.locator('.site-header').getByRole('button', { name: 'Today' }).click()
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
-    await expect.poll(() => sent.join()).toContain('Today')
-    expect(sent.join()).not.toMatch(/holding|bring in|Send|Connect|Go to a section/)
+    await page.waitForLoadState('networkidle')
+    expect(sent).toEqual([])
   })
 
   test('a question waits for the one before it, while the tools are read and while it is answered', async ({ page, context }) => {
