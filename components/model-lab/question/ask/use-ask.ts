@@ -8,7 +8,7 @@ import { labHref } from '@/lib/model-lab/ia'
 import { QuestionError, type RunBody } from '@/lib/model-lab/question/api'
 import { question } from '@/lib/model-lab/question/client'
 import { countPoll } from '@/lib/model-lab/question/count-poll'
-import { dropDraft, keepDraft, readDraft } from '@/lib/model-lab/question/draft'
+import { dropDraft, keepDraft, keepRunKey, readDraft, readRunKey, runKey, type RunKey } from '@/lib/model-lab/question/draft'
 import type { Ask, AskBody, Count, Facts, Json, Move, Price, Stop } from '@/lib/model-lab/question/types'
 import { ASK_ERRORS, REFUSAL_WORDS } from '@/lib/model-lab/question/words'
 import type { AskState as AskNoticeId } from './AskNotice'
@@ -57,7 +57,7 @@ export function useAsk(first: AskBody | null) {
   const base = useRef<Base | null>(null)
   const pending = useRef<AbortController | null>(null)
   const sending = useRef(false)
-  const key = useRef<Readonly<{ text: string; key: string }> | null>(null)
+  const key = useRef<RunKey | null>(null)
 
   const send = useCallback(async function send(body: AskBody): Promise<void> {
     if (pending.current || sending.current) return
@@ -121,13 +121,15 @@ export function useAsk(first: AskBody | null) {
     const body: RunBody = { question: ask.question as Json, from: ask.from, cost: price.amount }
     const text = JSON.stringify(body)
     // One key for one submission: the same again after a failure, a new one when anything in it changed.
-    if (key.current?.text !== text) key.current = { text, key: newIdempotencyKey() }
+    key.current = runKey(key.current ?? readRunKey(), text, newIdempotencyKey)
+    keepRunKey(key.current)
     sending.current = true
     setStarting(true)
     setNotice(null)
     try {
       const { id } = await question.submit(body, key.current.key)
       dropDraft()
+      keepRunKey(null)
       router.push(labHref.run(id))
     } catch (error) {
       sending.current = false
@@ -136,7 +138,7 @@ export function useAsk(first: AskBody | null) {
       const reason = error instanceof ModelLabError ? error.reason : null
       const now = error instanceof QuestionError ? error.detail?.cost : null
       if (reason === 'price_not_confirmed' && typeof now === 'number') setCost({ of: ask, amount: now })
-      if (reason === 'key_used_for_another') key.current = null
+      if (reason === 'key_used_for_another') { key.current = null; keepRunKey(null) }
       setNotice({ id: 'lab.question.ask-not-run', says: wordsOf(error), retry: null })
     }
   }

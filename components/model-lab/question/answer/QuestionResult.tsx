@@ -120,7 +120,7 @@ function OneAnswer({ answer, drawing, apart, drawingFailed, coins }: QuestionRes
       </div>
       {across ? <div className={styles.wide}><Estimated answer={answer} /></div> : null}
       <Parts answer={answer} finalTest={<FinalTest answer={answer} coins={coins} />}
-        triesTable={answer.tries ? <TriesTable tries={answer.tries} current={answer.version ? { testId: answer.test_id, version: answer.version.number } : null} /> : null} />
+        triesTable={answer.tries ? <TriesTable tries={answer.tries} counts={answer.try.luck_counts} current={answer.version ? { testId: answer.test_id, version: answer.version.number } : null} /> : null} />
     </>
   )
 }
@@ -135,7 +135,7 @@ export default function QuestionResult(props: QuestionResultProps) {
   else if (answer.stop) body = <Stopped answer={answer} stop={answer.stop} />
   else body = <OneAnswer {...props} />
   return (
-    <div className={styles.page} data-question-result={answer.state}>
+    <div key={`${answer.test_id}:${version?.number ?? 0}`} className={styles.page} data-question-result={answer.state}>
       <header className={styles.head}>
         <LabPath steps={[{ label: LAB.runs, href: labHref.runs() }, { label: name }]} />
         <ResultActions key={`${answer.kept_at}:${answer.shared_at}`} of={{ test_id: answer.test_id, question_id: answer.question_id, title: answer.title, can: answer.can, kept_at: answer.kept_at, shared_at: answer.shared_at }} version={version?.number ?? null} canCompare={answer.state === 'finished'} />

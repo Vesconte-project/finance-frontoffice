@@ -1,5 +1,5 @@
 import { MISSING_REASON } from '../../missing-value'
-import { count, drawn, inHundred, rowDay, scaleEnd, timesInHundred, written, type WrittenUnit } from './numbers'
+import { coinsAmount, count, drawn, inHundred, rowDay, scaleEnd, timesInHundred, written, type WrittenUnit } from './numbers'
 import type * as read from './read'
 import type { Answer, AnswerType, Facts, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
 
@@ -314,7 +314,7 @@ export const ASK_ERRORS: Readonly<Record<string, string>> = {
   ...REFUSAL_WORDS,
 }
 
-export const priceText = (price: Pick<Price, 'amount' | 'unit'>): string => `${written(price.amount, 'ratio', { places: Number.isInteger(price.amount) ? 0 : 1 })} ${price.amount === 1 ? price.unit.one : price.unit.many}`
+export const priceText = (price: Pick<Price, 'amount' | 'unit'>): string => `${coinsAmount(price.amount)} ${price.amount === 1 ? price.unit.one : price.unit.many}`
 export const timeText = (seconds: number): string => (seconds <= 60 ? 'under 1 minute' : `up to ${count(Math.ceil(seconds / 60))} minutes`)
 export const kindOf = (type: AnswerType): Kind => ({ link: 'together', after: 'after', number: 'forecast', yes_no: 'forecast', order: 'forecast', money: 'money' } as const)[type]
 
@@ -464,10 +464,12 @@ export const versionsText = (versions: Readonly<{ ran: number; stopped: number; 
 
 /** The head of the column with what a try gave. */
 export const missWord = (unit: Unit | null): string => (unit === 'link' ? 'Link' : unit === 'percent' ? 'Difference, in %' : unit === 'points of chance' ? 'Miss, in points of chance' : unit === 'points' ? 'Miss, in points' : 'Result')
-export const countedHead = (tries: number): string => `Luck, ${tries === 2 ? 'both' : `all ${count(tries)}`} counted`
-export const triesNote = (unit: Unit | null, tries: number): string => {
+/** `tries` is how many the luck counts, by the server. It can be another number than the lines of the table: null then, and no number is written. */
+export const countedHead = (tries: number | null): string => (tries === null ? 'Luck, every try counted' : `Luck, ${tries === 2 ? 'both' : `all ${count(tries)}`} counted`)
+export const triesNote = (unit: Unit | null, tries: number | null): string => {
   const what = unit === 'link' ? 'how often two things with no link end at least this far from zero' : 'how often luck alone does at least as well'
-  return `Luck, in 100: ${what}, in one try${tries > 1 ? `, and in the best of ${small(tries)}` : ''}.${tries > 1 ? ' Each earlier try is counted again too.' : ''}`
+  const many = tries === null || tries > 1
+  return `Luck, in 100: ${what}, in one try${many ? (tries === null ? ', and with every try counted' : `, and in the best of ${small(tries)}`) : ''}.${many ? ' Each earlier try is counted again too.' : ''}`
 }
 /** What stands beside the number furthest from zero in one run with several tries. */
 export const furthestText = (says: string, unit: Unit): string => (unit === 'link' ? `is the link furthest from zero, ${says}.` : `is the result furthest from zero, ${says}.`)
@@ -481,7 +483,7 @@ export const underOneText = (list: NonNullable<Answer['list']>): string | null =
 }
 export const furthestByLuckText = (list: NonNullable<Answer['list']>): string | null => {
   const f = list.furthest_by_luck
-  return f ? `With nothing true in it, the furthest lands ${drawn(f.usual, f.unit)} from zero most often, and ${drawn(f.one_in_twenty, f.unit)} or farther 1 time in 20.` : null
+  return f ? `With nothing true in it, the furthest usually lands ${drawn(f.usual, f.unit)} from zero, and ${drawn(f.one_in_twenty, f.unit)} or farther 1 time in 20.` : null
 }
 /* ---------- the page to ask (part of the Ask side) ---------- */
 

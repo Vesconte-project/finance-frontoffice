@@ -8,10 +8,11 @@ import { newIdempotencyKey } from '@/lib/model-lab/client'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { QuestionError } from '@/lib/model-lab/question/api'
 import { question } from '@/lib/model-lab/question/client'
+import { runKey, type RunKey } from '@/lib/model-lab/question/draft'
 import { finalBlocks, keptFrom, lookWords } from '@/lib/model-lab/question/final-words'
 import { count } from '@/lib/model-lab/question/numbers'
 import type { Drawing, FinalTestProps, FinalTestRead, QuestionRun } from '@/lib/model-lab/question/types'
-import { ASK_ERRORS, STOP_WORDS, capital, failureWord, priceText, rowWord, rowsText, timeText } from '@/lib/model-lab/question/words'
+import { ASK_ERRORS, STOP_WORDS, capital, failureWord, priceText, RUN_TEXT, rowWord, rowsText, timeText } from '@/lib/model-lab/question/words'
 import { pollTab } from '@/lib/model-lab/run-poll'
 import { cn } from '@/lib/utils'
 import SignInLink from '../../SignInLink'
@@ -38,7 +39,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
   const [said, setSaid] = useState('')
   const [points, setPoints] = useState<Points>({ state: 'none' })
   const [attempt, setAttempt] = useState(0)
-  const key = useRef<string | null>(null)
+  const key = useRef<RunKey | null>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const running = test?.state === 'running'
   const finished = test?.state === 'finished'
@@ -72,6 +73,15 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
     return () => { live = false }
   }, [finished, testId, version, answer.type, attempt])
 
+  // The button that was pressed goes with its state: the focus goes to the words that say what came of it.
+  const state = test?.state
+  const drawn = useRef(state)
+  useEffect(() => {
+    if (drawn.current === state) return
+    drawn.current = state
+    if (!document.activeElement || document.activeElement === document.body) statusRef.current?.focus({ preventScroll: true })
+  }, [state])
+
   if (!test) return <p className="text-body-sm text-content-secondary">Only its owner sees the final test.</p>
   if (test.state === 'none_kept') return <p className="max-w-[70ch] text-body-sm text-content-secondary">No months were kept apart in this run. Test again and keep some, and they can judge it later.</p>
 
@@ -83,9 +93,9 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
     setBusy(true)
     setProblem(null)
     // The same press sent twice is one final test: a retry has the same key.
-    key.current ??= newIdempotencyKey()
+    key.current = runKey(key.current, `${testId}:${version}:${price.amount}`, newIdempotencyKey)
     try {
-      const started = await question.runFinalTest(testId, { version, cost: price.amount }, key.current)
+      const started = await question.runFinalTest(testId, { version, cost: price.amount }, key.current.key)
       key.current = null
       setRun(started)
       setTest((before) => (before ? { ...before, state: 'running', run_id: started.id } : before))
@@ -104,8 +114,9 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
   }
 
   async function stop() {
-    if (!runId) return
+    if (busy || !runId) return
     setBusy(true)
+    setProblem(null)
     try {
       setRun(await question.cancel(runId))
       await readAgain()
@@ -148,7 +159,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
           <div className="space-y-1">
             <p className="text-lg font-medium text-content-primary">{run?.state === 'queued' ? 'The final test waits' : 'The final test runs'}</p>
             <p className="text-body-sm text-content-secondary">
-              {run?.queue ? `${count(run.queue.before)} ${run.queue.before === 1 ? 'run' : 'runs'} before it.` : run?.stages[run.current_stage]?.detail ? `${run.stages[run.current_stage].detail}.` : 'You can leave this page. It goes on.'}
+              {run?.queue ? (run.queue.before === 0 ? RUN_TEXT.nextSays : `${count(run.queue.before)} ${run.queue.before === 1 ? 'run' : 'runs'} before it.`) : run?.stages[run.current_stage]?.detail ? `${run.stages[run.current_stage].detail}.` : 'You can leave this page. It goes on.'}
             </p>
           </div>
           <button type="button" onClick={() => void stop()} aria-disabled={busy || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'min-h-11')}>Stop it</button>

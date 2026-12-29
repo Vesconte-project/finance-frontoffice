@@ -489,11 +489,11 @@
 
 /* The measure where it is not judged yet. */
 .line[data-line='faded'] {
-  stroke-opacity: 0.45;
+  stroke-opacity: 0.66;
 }
 
 .swatch[data-line='faded'] {
-  opacity: 0.45;
+  opacity: 0.66;
 }
 
 .spot[data-line='solid'] {

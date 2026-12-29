@@ -129,6 +129,51 @@ test('one submission has one key: the same again after a failure, a new one for 
   await expect(page.getByRole('heading', { name: 'Or begin with a question' })).toBeVisible()
 })
 
+test('a press whose answer was lost keeps its key when the page is read again, so one run is paid once', async ({ page }) => {
+  await openQuestion(page, START)
+  await ready(page)
+  const keys: string[] = []
+  await page.route('**/api/model-lab/question/runs', (route) => { keys.push(route.request().headers()['idempotency-key']); return keys.length === 1 ? route.abort() : route.continue() })
+  await run(page).click()
+  await expect(page.getByText('It did not run')).toBeVisible()
+  await page.reload()
+  await ready(page)
+  await run(page).dblclick()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  expect(keys).toEqual([keys[0], keys[0]])
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+})
+
+test('an edit that is refused, or that did not arrive, keeps the words and the focus in the box', async ({ page }) => {
+  await openQuestion(page, START)
+  await ready(page)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('combobox', { name: 'What do you want to know?' })
+  await box.fill('Where will it be in a year?')
+  await page.route('**/api/model-lab/question/ask', (route) => route.abort(), { times: 1 })
+  await box.press('Enter')
+  await expect(page.locator('[data-news]')).not.toBeEmpty()
+  await expect(box).toHaveValue('Where will it be in a year?')
+  await expect(box).toBeFocused()
+  const body = next(page)
+  await box.press('Enter')
+  expect((await body).moves).toEqual([{ do: 'said', text: 'Where will it be in a year?' }])
+  await expect(box).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'This will run' })).toBeFocused()
+})
+
+test('a first question that is refused stays in the box, with the focus', async ({ page }) => {
+  await openQuestion(page, '/lab/new', 'ask.refused')
+  const box = page.getByRole('combobox', { name: 'What do you want to know?' })
+  await expect(async () => {
+    await box.fill('Something of tomorrow')
+    await box.press('Enter')
+    await expect(page.locator('[data-news]')).toContainText('Nothing changed', { timeout: 1500 })
+  }).toPass()
+  await expect(box).toHaveValue('Something of tomorrow')
+  await expect(box).toBeFocused()
+})
+
 test('test again shows what was and what is, the tries, and gives the change back', async ({ page }) => {
   await openQuestion(page, `/lab/new?from=${TEST.link}`)
   await expect(page.locator('del')).toHaveText('the same month')

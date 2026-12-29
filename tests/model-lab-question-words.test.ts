@@ -108,3 +108,14 @@ test('the final test: three results with their luck, and nothing where it has no
   assert.equal(link[2].says, 'The link was +0.02 before and is +0.07 on these months.')
   assert.deepEqual(finalBlocks(read.readFinalTest(example('final-test.before'), 'before'), 'number', 'month'), [])
 })
+
+test('a price is written to its last decimal, so that two prices never read the same', () => {
+  const unit = { one: 'coin', many: 'coins' }
+  assert.deepEqual([0.9, 1, 1.25, 1.275, 6.3].map((amount) => words.priceText({ amount, unit })), ['0.9 coins', '1 coin', '1.25 coins', '1.275 coins', '6.3 coins'])
+})
+
+test('how many tries the luck counts is written only when the server says it', () => {
+  assert.deepEqual([2, 7, null].map(words.countedHead), ['Luck, both counted', 'Luck, all 7 counted', 'Luck, every try counted'])
+  assert.match(words.triesNote('link', null), /and with every try counted\. Each earlier try/)
+  assert.doesNotMatch(words.triesNote('link', 1), /counted/)
+})

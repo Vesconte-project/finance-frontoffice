@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { drawn, inHundred } from '../lib/model-lab/question/numbers'
 import { PARTS, PART_WORDS } from '../lib/model-lab/question/words'
-import { openQuestion, TEST } from './support/question'
+import { openQuestion, openQuestionState, TEST } from './support/question'
 
 const example = (name: string) => JSON.parse(readFileSync(join(process.cwd(), 'lib/model-lab/fixtures/question', `${name}.json`), 'utf8'))
 const part = (id: (typeof PARTS)[number]) => `#part-${id} button`
@@ -23,6 +23,20 @@ test('from one of the five numbers to its part and back, by keyboard', async ({ 
   await page.keyboard.press('Enter')
   await expect(last).toBeFocused()
   await expect(last).toBeInViewport()
+})
+
+test('another version, opened from this one, reads its own cases from the first', async ({ page }) => {
+  await openQuestion(page, `/lab/runs/${TEST.number}#part-cases`)
+  await expect(page.locator('[data-every-case] tbody tr').first()).toBeVisible()
+  const older = page.waitForRequest((request) => /\/cases\?.*cursor=/.test(request.url()))
+  await page.locator('[data-every-case]').getByRole('button', { name: 'Older' }).click()
+  await older
+  await expect(page.locator('[data-every-case] table[aria-busy]')).toHaveCount(0)
+  // The examples have one version of each run: another answer at the same address stands for the second.
+  await openQuestionState(page, 'answer.yes-no')
+  const asked = page.waitForRequest((request) => request.url().includes('/cases?'))
+  await page.evaluate((id) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(`/lab/runs/${id}?version=2#part-cases`), TEST.number)
+  expect((await asked).url()).not.toContain('cursor')
 })
 
 test('one part is open at a time, and its address opens it again', async ({ page }) => {

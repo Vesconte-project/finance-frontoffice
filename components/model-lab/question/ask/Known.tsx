@@ -3,12 +3,12 @@
 import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import { buttonClass } from '@/components/ui/Button'
-import { count, written } from '@/lib/model-lab/question/numbers'
+import { coinsAmount, count } from '@/lib/model-lab/question/numbers'
 import type { Ask, Coins, Facts, Price } from '@/lib/model-lab/question/types'
 import { apartWord, ASK, COUNT_WORDS, COUNTING, daysText, judgedWord, LAB, learnWord, priceText, timeText } from '@/lib/model-lab/question/words'
 import styles from './Ask.module.css'
 
-const coinsText = (coins: NonNullable<Coins>): string => `${ASK.coins} ${written(coins.remaining, 'ratio', { places: Number.isInteger(coins.remaining) ? 0 : 1 })} ${coins.remaining === 1 ? coins.unit.one : coins.unit.many}`
+const coinsText = (coins: NonNullable<Coins>): string => `${ASK.coins} ${coinsAmount(coins.remaining)} ${coins.remaining === 1 ? coins.unit.one : coins.unit.many}`
 export const CoinsLine = ({ coins }: { coins: Coins }) => (coins ? <span className={styles.coins}>{coinsText(coins)}</span> : null)
 
 function Row({ name, value, under, phone = true }: { name: string; value: ReactNode; under?: ReactNode; /** The bar at the foot has it on a phone. */ phone?: boolean }) {

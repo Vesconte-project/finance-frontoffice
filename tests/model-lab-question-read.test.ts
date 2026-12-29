@@ -7,6 +7,7 @@ import { asServed, exampleSend } from '../lib/model-lab/fixtures/question-source
 import { bodyLimit, passQuestion } from '../lib/model-lab/question/passage'
 import { questionApi, QuestionError } from '../lib/model-lab/question/api'
 import { readAnswersParam } from '../lib/model-lab/question/compare'
+import { runKey } from '../lib/model-lab/question/draft'
 import * as read from '../lib/model-lab/question/read'
 
 const FOLDER = join(process.cwd(), 'lib', 'model-lab', 'fixtures', 'question')
@@ -73,6 +74,9 @@ test('the passage keeps the account to the session, holds the sizes of the contr
   assert.deepEqual(answer, { status: 200, body: { rate_after: 1 }, retryAfter: null })
   assert.deepEqual(seen[0], ['GET', '/measures', { query: { q: 'a' } }])
   assert.equal((await pass('POST', ['question', 'ask'], { account_id: 'someone' })).status, 422)
+  // An address with a question mark in it would bring an account before the session's.
+  for (const part of ['questions?account_id=someone&x=', 'measures#x', '..', 'runs/x', '']) assert.equal((await pass('GET', ['question', part], undefined)).status, 404, part)
+  assert.equal(seen.length, 1)
   assert.equal((await pass('POST', ['question', 'runs'], {})).status, 202)
   const refused = await pass('POST', ['question', 'runs'], {}, async () => { throw new QuestionError(409, null, { reason: 'price_not_confirmed', cost: 1.1 }) })
   assert.equal(refused.status, 409)
@@ -101,4 +105,12 @@ test('the things not used: a count for each known reason, and their names a page
   assert.deepEqual(read.readThingsNotUsed(page, 'things'), page)
   assert.throws(() => read.readThingsNotUsed({ ...page, because: { bored: 2 } }, 'things'))
   assert.throws(() => read.readThingsNotUsed({ ...page, items: [{ ...page.items[0], because: 'bored' }] }, 'things'))
+})
+
+test('one submission has one key, and another question or price has another', () => {
+  let made = 0
+  const make = () => `lab-${++made}`
+  const first = runKey(null, 'a question at 0.9', make)
+  assert.equal(runKey(first, 'a question at 0.9', make), first)
+  assert.deepEqual(runKey(first, 'a question at 1.1', make), { text: 'a question at 1.1', key: 'lab-2' })
 })

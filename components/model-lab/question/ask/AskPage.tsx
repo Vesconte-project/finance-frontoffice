@@ -31,7 +31,9 @@ const NONE: ReadonlySet<number> = new Set()
 export default function AskPage({ start, first, coins, data }: AskPageProps) {
   const state = useAsk(first)
   const { ask, facts, stop, price, busy, starting, notice } = state
-  const [editing, setEditing] = useState(false)
+  /** The question whose words are in the box. The next answer is another one, so the box goes with it; a refusal leaves it open with what was written. */
+  const [edited, setEdited] = useState<typeof ask>(null)
+  const editing = ask !== null && edited === ask
   const [adding, setAdding] = useState<Adding | null>(null)
   const [open, setOpen] = useState<ReadonlySet<number>>(NONE)
   /** Choices that a stop put away come back when a word of the sentence opens one. */
@@ -63,7 +65,13 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
   const closeList = () => { setAdding(null); (addButton.current ?? says.current)?.focus() }
   const movesOf = (measure: Measure): readonly Move[] => (adding?.as === 'measure' ? [{ do: 'measure', line: adding.line, concept: measure.concept, thing: measure.thing, detail: measure.detail }] : [{ do: 'other_thing', line: adding?.line, thing: measure.thing }])
 
-  const said = notice ? <AskNotice id={notice.id} says={notice.says} actions={(primary) => <button type="button" className={styles.quiet} onClick={notice.retry ?? (notice.id === 'lab.question.ask-not-run' ? state.run : () => { state.dismiss(); (says.current ?? main.current)?.focus({ preventScroll: true }) })}>{primary}</button>} /> : null
+  const said = notice ? <AskNotice id={notice.id} says={notice.says} actions={(primary) => <button type="button" className={styles.quiet} onClick={() => {
+    // The button goes with the notice: the focus waits on the page and not at its top.
+    (says.current ?? main.current)?.focus({ preventScroll: true })
+    if (notice.retry) notice.retry()
+    else if (notice.id === 'lab.question.ask-not-run') state.run()
+    else state.dismiss()
+  }}>{primary}</button>} /> : null
   // Always there, so that a reader who listens is told once of what comes into it.
   const news = <div className={styles.news} role="status" data-news="">{said}</div>
   const shell = (steps: readonly PathStep[], body: ReactNode, docked = false) => (
@@ -99,14 +107,14 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
         <div className={styles.head}>
           <h1 ref={title} tabIndex={-1} className={styles.title}>{ask.title}</h1>
           <div className={styles.acts}>
-            {test ? <span className={styles.cap}>{ASK.tryNumber} {ask.tries.this}</span> : <button type="button" className={styles.quiet} onClick={() => setEditing(true)}>{LAB.edit}</button>}
-            <button type="button" className={styles.quiet} onClick={() => { setEditing(false); setAdding(null); setOpen(NONE); setWanted(false); state.startOver(); main.current?.focus({ preventScroll: true }) }}>{ASK.startOver}</button>
+            {test ? <span className={styles.cap}>{ASK.tryNumber} {ask.tries.this}</span> : <button type="button" className={styles.quiet} onClick={() => setEdited(ask)}>{LAB.edit}</button>}
+            <button type="button" className={styles.quiet} onClick={() => { setEdited(null); setAdding(null); setOpen(NONE); setWanted(false); state.startOver(); main.current?.focus({ preventScroll: true }) }}>{ASK.startOver}</button>
           </div>
         </div>
       ) : (
-        <div onKeyDown={(event) => { if (event.key === 'Escape' && ask.title) { setEditing(false); requestAnimationFrame(() => title.current?.focus()) } }}>
+        <div onKeyDown={(event) => { if (event.key === 'Escape' && ask.title) { setEdited(null); requestAnimationFrame(() => title.current?.focus()) } }}>
           <h1 className="sr-only">{ask.title ?? ASK.title}</h1>
-          <QuestionBox text={ask.title ?? ''} busy={busy} autoFocus={editing} onAsk={(text) => { setEditing(false); move([{ do: 'said', text }]) }} onPick={(moves) => { setEditing(false); move(moves) }} />
+          <QuestionBox text={ask.title ?? ''} busy={busy} autoFocus={editing} onAsk={(text) => move([{ do: 'said', text }])} onPick={move} />
         </div>
       )}
       {test ? <p className={styles.fine}>{ASK.changeOrRun}</p> : ask.hand_over ? null : <Things ask={ask} act={move} onAdd={(next) => setAdding((now) => (now?.as === 'add' && next.as === 'add' ? null : next))} busy={busy} adding={adding} addButton={addButton} />}
@@ -133,7 +141,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
         </div>
         <div className={styles.stack}>
           {known ? <Known ask={ask} facts={facts} price={price} coins={coins} canRun={canRun} short={short}>{runButton ? <div className={styles.wideRun}>{runButton}</div> : null}</Known> : null}
-          {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} onMove={move} onEdit={() => { setEditing(true); window.scrollTo({ top: 0 }) }} /> : null}
+          {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} onMove={move} onEdit={() => { setEdited(ask); window.scrollTo({ top: 0 }) }} /> : null}
         </div>
       </div>
       {known && !short && estimated.length ? <div className={styles.panel}><EstimatedDays estimated={facts.estimated} rowIs={facts.judged?.row_is ?? null} onMove={move} busy={busy} /></div> : null}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { TEST, openQuestion } from './support/question'
+import { TEST, openQuestion, openQuestionState } from './support/question'
 
 const PART = `/lab/runs/${TEST.apart}#part-final-test`
 const final = '[data-final-test]'
@@ -55,4 +55,36 @@ test('one run with seven tries: each opens its own page', async ({ page }) => {
   await expect(table.locator('tbody tr')).toHaveCount(7)
   await expect(page.locator('[data-several-tries]')).toContainText('99 times in 100')
   await expect(table.getByRole('link').first()).toHaveAttribute('href', `/lab/runs/${TEST.several}?version=1`)
+})
+
+test('tries that end while the page is open come by themselves, with the luck of all', async ({ page }) => {
+  await openQuestion(page, `/lab/runs/${TEST.several}`, 'answer.several-tries.running')
+  const list = page.locator('[data-several-tries]')
+  await expect(list).toContainText('3 of 7 tries are done')
+  // The run ends: from here on every read has the finished list.
+  await openQuestionState(page, '')
+  await expect(list.locator('tbody tr')).toHaveCount(7)
+  await expect(list).toContainText('99 times in 100')
+  await expect(list).not.toContainText('tries are done')
+})
+
+test('stopped by keyboard: the focus goes to what came of it', async ({ page }) => {
+  await openQuestion(page, PART, 'final-test.running')
+  await page.getByRole('button', { name: 'Stop it' }).focus()
+  await openQuestionState(page, 'final-test.stopped')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(final)).toHaveAttribute('data-final-test', 'stopped')
+  await expect(page.locator(`${final} > [role="status"]`)).toBeFocused()
+})
+
+test('on a phone the months said and came are all in view, in letters of 12 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openQuestion(page, PART, 'answer.number.final-test-run,final-test.after')
+  const drawing = page.locator(`${final} figure svg`).first()
+  await expect(drawing).toBeVisible()
+  const [scale, wide] = await drawing.evaluate((svg) => [(svg as SVGSVGElement).getScreenCTM()!.a, svg.getBoundingClientRect().right - innerWidth])
+  expect(12 * scale).toBeGreaterThanOrEqual(11.5)
+  expect(wide).toBeLessThan(0)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })

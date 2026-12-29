@@ -17,6 +17,8 @@ export async function passQuestion(send: Send, call: Readonly<{ method: Method; 
   // The account is the session's: one that the browser names is never sent on.
   const query = Object.fromEntries([...call.query].filter(([name]) => name !== 'account_id'))
   try {
+    // A step of the address is a name or an id. One that brings a `?` with it would write its own account before the session's.
+    if (!call.parts.every((part) => /^[A-Za-z0-9_-]+$/.test(part))) throw new ModelLabError('not-found')
     if (call.method !== 'GET' && (!call.body || typeof call.body !== 'object' || Array.isArray(call.body) || 'account_id' in call.body)) throw new ModelLabError('invalid')
     const body = await send(call.method, path, { query, ...(call.method === 'GET' ? {} : { body: call.body as Record<string, unknown> }), ...(call.key ? { key: call.key } : {}) })
     return { status: call.method === 'POST' && ACCEPTED.test(path) ? 202 : 200, body, retryAfter: null }

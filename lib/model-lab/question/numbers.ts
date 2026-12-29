@@ -42,6 +42,9 @@ export function written(value: number, unit: WrittenUnit, options: Readonly<{ si
 export const inHundred = (value: number): string => (value > 0 && value < 1 ? 'under 1' : drawn(value, 'in_100'))
 export const timesInHundred = (value: number): string => (inHundred(value) === '1' || inHundred(value) === 'under 1' ? 'time in 100' : 'times in 100')
 
+/** An amount of coins to its last decimal, as the run takes it: rounded, a price that changed could read the same. */
+export const coinsAmount = (value: number): string => drawn(value, 'ratio', { places: [0, 1, 2].find((places) => Math.abs(value * 10 ** places - Math.round(value * 10 ** places)) < 1e-6) ?? 3 })
+
 export const count = (value: number): string => drawn(value, 'count')
 
 /** A day of a row: the month when each row is a month, else the whole day. */

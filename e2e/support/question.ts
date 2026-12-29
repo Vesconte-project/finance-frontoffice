@@ -11,6 +11,9 @@ export const TEST = {
 export const RUN = 'f962852e-f861-5eea-aab8-fc32ac1fe382'
 export const QUESTION = '20e9196c-1533-5d97-9d8b-3acd2044f724'
 
+/** What the examples answer from here on, with the page left open: a run that ends, a list that grows. */
+export const openQuestionState = (page: Page, state: string): Promise<void> => page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state ? `question=${state}` : 'role=investor'), url: BASE }])
+
 /** Opens a page of the Lab on the examples of the contract. `state` names the ones that take the place of the usual: `run.running,final-test.failed`. */
 export async function openQuestion(page: Page, path: string, state = ''): Promise<void> {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))

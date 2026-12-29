@@ -24,7 +24,7 @@ export default function ForecastDrawing({ drawing, about, rowIs, apart }: { draw
   const narrow = useNarrow()
   const [whole, setWhole] = useState(false)
   const first = level.day[0], newest = level.day[level.day.length - 1]
-  const all = yearsBetween(first, newest), few = narrow ? 3 : 8
+  const all = yearsBetween(first, newest), few = narrow && !cut ? 3 : 8
   const from = whole || all <= few ? first : yearsBefore(newest, few)
   const lines = useMemo(() => {
     const of = spokenOf(drawing, rowIs)

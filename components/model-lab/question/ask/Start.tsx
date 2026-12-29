@@ -13,7 +13,7 @@ import styles from './Ask.module.css'
 export default function Start({ start, text, busy, onAsk, onMove, children }: Readonly<{ start: AskStart; text: string; busy: boolean; onAsk: (typed: string) => void; onMove: (moves: readonly Move[]) => void; children?: ReactNode }>) {
   return (
     <>
-      <QuestionBox key={text} text={text} onAsk={onAsk} onPick={onMove} busy={busy} />
+      <QuestionBox text={text} onAsk={onAsk} onPick={onMove} busy={busy} />
       {children}
       <div className={styles.begin}>
         <span className={styles.cap}>{LAB.enter}</span>
