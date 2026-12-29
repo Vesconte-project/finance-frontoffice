@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
-import PromptPanel from '@/components/ui/PromptPanel'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { newIdempotencyKey } from '@/lib/model-lab/client'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { QuestionError } from '@/lib/model-lab/question/api'
@@ -11,7 +11,7 @@ import { question } from '@/lib/model-lab/question/client'
 import { finalBlocks, keptFrom, lookWords } from '@/lib/model-lab/question/final-words'
 import { count } from '@/lib/model-lab/question/numbers'
 import type { Drawing, FinalTestProps, FinalTestRead, QuestionRun } from '@/lib/model-lab/question/types'
-import { ASK_ERRORS, STOP_TITLES, STOP_WORDS, capital, failureWord, priceText, rowWord, rowsText, timeText } from '@/lib/model-lab/question/words'
+import { ASK_ERRORS, STOP_WORDS, capital, failureWord, priceText, rowWord, rowsText, timeText } from '@/lib/model-lab/question/words'
 import { pollTab } from '@/lib/model-lab/run-poll'
 import { cn } from '@/lib/utils'
 import SignInLink from '../../SignInLink'
@@ -155,11 +155,11 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
         </div>
       ) : null}
       {test.state === 'failed' || test.state === 'stopped' ? (
-        <PromptPanel
-          surface="inline" compact status={test.state === 'failed' ? 'error' : 'warning'} statusLabel={test.state === 'failed' ? 'Failed' : 'Stopped'}
-          title={test.stop ? STOP_TITLES[test.stop.kind] : 'The final test ended early'}
-          description={`${test.stop ? STOP_WORDS[test.stop.code](test.stop) : failureWord(test.failure?.code ?? '')} It is not a look${test.failure?.refunded === false ? '.' : ', and its price came back.'}`}
-          actions={button('Run it again', true)}
+        <StatePrompt
+          compact
+          id={test.state === 'failed' ? 'lab.question.final-failed' : 'lab.question.final-stopped'}
+          params={{ name: `${test.stop ? STOP_WORDS[test.stop.code](test.stop) : failureWord(test.failure?.code ?? '')} It is not a look${test.failure?.refunded === false ? '.' : ', and its price came back.'}` }}
+          actions={(copy) => button(copy.primary, true)}
         />
       ) : null}
       {finished ? (
@@ -175,7 +175,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
           </div>
           {points.state === 'read' && points.drawing.kind === 'forecast' ? <SaidAndCame drawing={points.drawing} /> : null}
           {points.state === 'failed' ? (
-            <div className="mt-5"><PromptPanel surface="inline" compact status="error" statusLabel="Error" title="The drawing did not load" actions={<button type="button" onClick={() => setAttempt((n) => n + 1)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try again</button>} /></div>
+            <div className="mt-5"><StatePrompt compact id="lab.question.drawing-failed" actions={(copy) => <button type="button" onClick={() => setAttempt((n) => n + 1)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} /></div>
           ) : null}
           <div className={styles.foot}>
             <p className="max-w-[75ch] text-body-sm text-content-secondary">You have looked at these {rowWord(rowIs, 2)} {lookWords(test.looks ?? 0)}. The next look counts as {count((test.looks ?? 0) + 1)}. Each new {rowWord(rowIs, 1)} that ends is one it has not seen.</p>

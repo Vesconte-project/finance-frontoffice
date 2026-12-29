@@ -5,8 +5,8 @@ import { useState } from 'react'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
-import PromptPanel from '@/components/ui/PromptPanel'
-import { ModelLabError } from '@/lib/model-lab/contract'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { describeError } from '@/lib/model-lab/client'
 import { labHref } from '@/lib/model-lab/ia'
 import { question } from '@/lib/model-lab/question/client'
 import { count, drawn, inHundred } from '@/lib/model-lab/question/numbers'
@@ -38,7 +38,7 @@ export default function SeveralTries({ answer }: SeveralTriesProps) {
       const next = (await question.answer(answer.test_id, { order, cursor })).list
       if (next) setList((before) => (cursor && before ? { ...next, rows: [...before.rows, ...next.rows] } : next))
     } catch (error) {
-      setProblem(error instanceof ModelLabError ? error.message : 'It did not load. Try again.')
+      setProblem(describeError(error))
     } finally {
       setBusy(false)
     }
@@ -83,7 +83,7 @@ export default function SeveralTries({ answer }: SeveralTriesProps) {
           </table>
         </div>
         {list.next_cursor ? <button type="button" onClick={() => void read(list.order, list.next_cursor)} aria-disabled={busy || undefined} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Show more</button> : null}
-        {problem ? <PromptPanel surface="inline" compact status="error" statusLabel="Error" title="The list did not load" description={problem} actions={<button type="button" onClick={() => void read(list.order, null)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try again</button>} /> : null}
+        {problem ? <StatePrompt compact id="lab.question.tries-failed" params={{ name: problem }} actions={(copy) => <button type="button" onClick={() => void read(list.order, null)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>} /> : null}
         <div className="max-w-[85ch] space-y-1.5 text-body-sm text-content-secondary">
           <p>{triesNote(unit, 1)} Open a line to see its own page. It keeps the count of {count(list.asked)}.</p>
           {underOneText(list) ? <p>{underOneText(list)} {furthestByLuckText(list)}</p> : null}
