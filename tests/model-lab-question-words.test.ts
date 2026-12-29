@@ -224,6 +224,8 @@ test('what a forecast says now: of several things, of a change alone, and hidden
   const number = example('answer.number') as unknown as { now: object }
   const alone = read.readAnswer({ ...number, now: { ...number.now, value: null, level: null, low: null, high: null, until: null } }, 'answer')
   assert.ok(alone.now && 'usual' in alone.now && alone.now.change !== null && alone.now.until === null)
+  assert.equal(words.eachBelow(3, 3), 'Each has its own line below.')
+  assert.equal(words.eachBelow(100, 5000), 'The first 100 are below.')
   const hidden = read.readAnswer({ ...number, now: null, unavailable: { now: 'hidden_until_the_final_test' } }, 'answer')
   assert.equal(words.unavailableWord(hidden, 'now'), 'Hidden until the final test')
 })

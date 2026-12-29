@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
-import { afterBig, COUNTING, NOW_HEAD, DRAWING_WORDS, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
+import { afterBig, COUNTING, eachBelow, DRAWING_WORDS, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer } from '@/lib/model-lab/question/types'
 import NowOfMany from './NowOfMany'
 import Said from './Said'
@@ -37,9 +37,9 @@ function afterFacts(answer: Answer): Card | null {
   return {
     big: gainText(value, unit), lead: <><Said pieces={says} />{unit === null ? ` ${DRAWING_WORDS.noCurrency}` : ''}</>,
     facts: [
-      { id: 'usual', value: gainText(usual, unit), label: RESULT.usualAfter },
-      { id: 'median', value: gainText(median, unit), label: medianText(usual_median, unit) },
-      { id: 'above', value: <Of times={above.times} of={above.of} what="events" />, label: RESULT.aboveUsual },
+      ...(usual === null ? [] : [{ id: 'usual', value: gainText(usual, unit), label: RESULT.usualAfter }]),
+      ...(median === null ? [] : [{ id: 'median', value: gainText(median, unit), label: medianText(usual_median, unit) }]),
+      ...(above === null ? [] : [{ id: 'above', value: <Of times={above.times} of={above.of} what="events" />, label: RESULT.aboveUsual }]),
     ],
   }
 }
@@ -52,7 +52,7 @@ function forecastFacts(answer: Answer): Card | null {
   let lead: ReactNode = null
   if (now && 'things' in now) {
     big = <>{count(now.how_many)} <small>things</small></>
-    lead = NOW_HEAD.each
+    lead = eachBelow(now.things.length, now.how_many)
   } else if (now && 'usual' in now) {
     if (now.unit === 'in_100') {
       const { unit, rest } = afterBig(now.says)

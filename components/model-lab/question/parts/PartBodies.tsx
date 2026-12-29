@@ -66,7 +66,7 @@ export function Periods({ answer }: { answer: Answer }) {
       <Table label="Period by period" head={[PART_TEXT.period, PART_TEXT.cases, compared ? PART_TEXT.miss : type === 'link' ? PART_TEXT.link : PART_TEXT.value, ...(compared ? [capital(simpleWord(against.hardest, type, hardestRow(against)?.called))] : []), ...(same ? [PART_TEXT.sameWay] : []), ...(came ? [PART_TEXT.came] : [])]}
         rows={parts.list.map((p) => ({
           id: p.first, name: spanText(p.first, p.last, rowIs),
-          cells: [count(p.rows), value(p.value), ...(compared ? [p.against === null ? <Lost key="against" /> : drawn(p.against, unit)] : []), ...(same ? [p.same_side === undefined ? <Lost key="same" /> : count(p.same_side)] : []), ...(came ? [p.came === undefined ? <Lost key="came" /> : count(p.came)] : [])],
+          cells: [count(p.rows), p.value === null ? <Lost key="value" /> : value(p.value), ...(compared ? [p.against === null ? <Lost key="against" /> : drawn(p.against, unit)] : []), ...(same ? [p.same_side === undefined ? <Lost key="same" /> : count(p.same_side)] : []), ...(came ? [p.came === undefined ? <Lost key="came" /> : count(p.came)] : [])],
         }))} />
     </div>
   )

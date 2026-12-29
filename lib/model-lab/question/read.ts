@@ -80,7 +80,7 @@ export const stop = obj({
 
 const measuresEstimated = list(obj({
   line: str, name: str, values: num, estimated: num, last_estimated: orNull(day),
-  wait: obj({ working_days: orNull(num), after: oneOf(['value_day', 'period_end']), longest_seen: bool }, { period: str }),
+  wait: obj({ working_days: orNull(num), after: oneOf(['value_day', 'period_end']), longest_seen: bool }, { period: orNull(str) }),
   rows_left_without: orNull(num), kept: bool, years: list(obj({ year: num, estimated: num, known: num })),
 }))
 const several = orNull(obj({ lines: list(str), rows_left_without: num }))
@@ -154,12 +154,12 @@ export const readAsk = obj({
 export const readMeasures = obj({
   data, total: num, next_cursor: orNull(str),
   items: list(obj({
-    concept: str, measure: str, thing: str, detail, group: str, name: str, of: str, every: oneOf(['day', 'week', 'month', 'quarter', 'year']), unit: unit, values: num, told: num, first: day, last: day, estimated: num,
+    concept: str, measure: str, thing: str, detail, group: str, name: str, of: str, every: orNull(str), unit: unit, values: num, told: num, first: day, last: day, estimated: num,
     right: oneOf(['may_be_used', 'not_in_models', 'internal_only']), roles: list(oneOf(ROLES)),
   })),
 })
 
-const failure = obj({ stage: orNull(str), message: str, code: str, reason: orNull(str), unavailable: kept, refunded: bool })
+const failure = obj({ stage: orNull(str), message: str, code: orNull(str), reason: orNull(str), unavailable: kept, refunded: bool })
 /** `GET /runs/{run_id}` of a question or of its final test. */
 export const readRun = obj({
   id: uuid, test_id: uuid, thesis_id: uuid, question_id: uuid, statement: str, kind: oneOf(['question', 'final_test']), state: oneOf(['queued', 'running', 'completed', 'failed', 'cancelled']), progress: num,
@@ -198,20 +198,25 @@ export const readFinalTest = obj(
     only_apart: orNull(judgedApart), all: orNull(judgedApart),
     change: orNull(obj({ before: num, on_these: num, difference: num, against: simple, unit, luck_in_100: orNull(num), directions: num }, { against_line: orNull(str) })),
     at: orNull(moment), // A try that was erased has no name left, and its look still counts.
-    looks_list: list(obj({ number: num, at: moment, test_id: orNull(uuid), part: oneOf(['main', 'apart', 'whole', 'live']), to: day, rows: num })), can_look_again: bool, stop: orNull(stop), failure: orNull(failure),
+    looks_list: list(obj({ number: num, at: moment, test_id: orNull(uuid), part: oneOf(['main', 'apart', 'whole', 'live']), to: orNull(day), rows: orNull(num) })), can_look_again: bool, stop: orNull(stop), failure: orNull(failure),
   }
 )
 
 /** Each type has its own main numbers. */
 const shownLink = obj({ value: num, unit: oneOf(['link']), same_side: orNull(sameSide), size: orNull(obj({ when: num, when_unit: unit, moves: num, low: orNull(num), high: orNull(num), unit: unit, says: str })), says: sentence })
-const shownAfter = obj({ value: num, usual: num, unit, median: num, usual_median: num, above_usual: obj({ times: num, of: num }), says: sentence })
+const shownAfter = obj({ value: num, usual: orNull(num), unit, median: orNull(num), usual_median: orNull(num), above_usual: orNull(obj({ times: num, of: num })), says: sentence })
 // Which simple answer is the hardest is known when the tries are counted: until then `against` is null.
 const shownNumber = obj({ miss: num, against: orNull(num), unit, rows: num, says: sentence })
 const shownYesNo = obj({
-  miss: num, against: orNull(num), unit, rows: num, says: sentence, said_when_it_came: num, said_when_it_did_not: num, times: list(num), bins_title: str,
+  miss: num, against: orNull(num), unit, rows: num, says: sentence, said_when_it_came: orNull(num), said_when_it_did_not: orNull(num), times: list(num), bins_title: str,
   bins: list(obj({ from: num, to: num, rows: num, came: num, already: num, said_on_average: orNull(num) })), over: list(obj({ from: num, rows: num, came: num, already: num, says: sentence })),
 })
-const shown = either(shownYesNo, either(shownNumber, either(shownAfter, shownLink)))
+type Shown = Of<typeof shownYesNo> | Of<typeof shownNumber> | Of<typeof shownAfter> | Of<typeof shownLink>
+/** By what only one form has: a fault in one never passes as another with less in it. */
+const shown: Read<Shown> = (v, at) => {
+  const has = record(v, at)
+  return ('bins' in has ? shownYesNo : 'miss' in has ? shownNumber : 'usual' in has ? shownAfter : shownLink)(v, at)
+}
 
 const usualOf = orNull(obj({ cases: num, first: day, last: day }))
 /** What a forecast says of one thing. `value` is null while the level that a change starts from is not told. `until` is null when it asks of no time to come. */
@@ -223,6 +228,10 @@ const nowForecast = obj({ ...SAID_NOW, unit, change_unit: unit, says: sentence }
 /** The same of more than one thing, at most a hundred of them. A thing can be there twice. */
 const nowOfMany = obj({ said: moment, unit, change_unit: unit, how_many: num, says: sentence, things: list(obj({ thing: str, name: str, ...SAID_NOW }, { usual_of: usualOf })) })
 const nowAfter = obj({ said: moment, happening: list(str), how_many: num, of: num, says: sentence })
+const now: Read<Of<typeof nowOfMany> | Of<typeof nowForecast> | Of<typeof nowAfter>> = (v, at) => {
+  const has = record(v, at)
+  return ('things' in has ? nowOfMany : 'happening' in has ? nowAfter : nowForecast)(v, at)
+}
 
 /** Why a thing gave nothing to the answer. */
 export const UNUSED = ['no_case', 'no_value', 'never_together', 'one_case', 'does_not_vary', 'already_so', 'not_held', 'no_rate_of_exchange'] as const
@@ -237,22 +246,27 @@ const notUsed = obj(NOT_USED)
 export const readThingsNotUsed = obj({ ...NOT_USED, items: list(obj({ thing: str, name: str, because: oneOf(UNUSED) })), next_cursor: orNull(str) })
 
 const optionalNum = orNull(num)
-/** Every technical number of the contract, with its reader. `words.ts` has its exact name and its sentence. */
-export const TECHNICAL = {
-  spearman: optionalNum, pearson: optionalNum, r2: optionalNum, kendall: optionalNum, groups: optionalNum, ten_steps: orNull(list(num)),
+const TECHNICAL_FIELDS = {
+  spearman: num, pearson: num, r2: num, kendall: num, groups: num, ten_steps: list(num),
   events: num, bunches: num, other_times: num, without_an_outcome_yet: num, median: num, usual_median: num, above_usual: num,
-  mae: num, rmse: num, out_of_sample_r2: optionalNum, mean_error: num, mincer_zarnowitz_start: optionalNum, mincer_zarnowitz_slope: optionalNum,
-  learner: str, alpha: optionalNum, folds: num, training_window: obj({ first: str, grows: bool }), purge: str, embargo: str, rows_that_one_answer_spans: num,
+  mae: num, rmse: num, out_of_sample_r2: num, mean_error: num, mincer_zarnowitz_start: num, mincer_zarnowitz_slope: num,
+  learner: str, alpha: num, folds: num, training_window: obj({ first: str, grows: bool }), purge: str, embargo: str, rows_that_one_answer_spans: num,
   hit_rows: num, closer_rows: num, within: list(obj({ points: num, rows: num })), largest_miss: obj({ miss: num, day }), rows: num,
-  spearman_p_value: optionalNum, spearman_interval_low: optionalNum, spearman_interval_high: optionalNum, brier_score: num, brier_score_usual: num, brier_skill: num, root_brier_score: num,
-  log_loss: num, roc_auc: optionalNum, accuracy: num, accuracy_always_no: num, calibration_gap: num,
-  p_value: optionalNum, p_value_alone: optionalNum, interval_low: optionalNum, interval_high: optionalNum, interval_alone_low: optionalNum, interval_alone_high: optionalNum, effective_n: optionalNum, trials: optionalNum,
+  spearman_p_value: num, spearman_interval_low: num, spearman_interval_high: num, brier_score: num, brier_score_usual: num, brier_skill: num, root_brier_score: num,
+  log_loss: num, roc_auc: num, accuracy: num, accuracy_always_no: num, calibration_gap: num,
+  p_value: num, p_value_alone: num, interval_low: num, interval_high: num, interval_alone_low: num, interval_alone_high: num, effective_n: num, trials: num,
 } as const
+type TechnicalFields = typeof TECHNICAL_FIELDS
+/**
+ * Every technical number of the contract, with its reader. `words.ts` has its exact name and its sentence. Any one can be
+ * null, the ones beside the hardest simple answer until the tries are counted: its line says so and the answer stands.
+ */
+export const TECHNICAL = Object.fromEntries(Object.entries(TECHNICAL_FIELDS).map(([key, read]) => [key, orNull(read as Read<unknown>)])) as unknown as { readonly [K in keyof TechnicalFields]: Read<Of<TechnicalFields[K]> | null> }
 const technical = obj({}, TECHNICAL)
 
 const extra = obj(
   { extra: oneOf(EXTRAS), state: oneOf(EXTRA_STATES), says: sentence },
-  { lines: list(str), rows: num, value: optionalNum, line: str, to_days: optionalNum, value_low: optionalNum, value_high: optionalNum, taken_out: num, gain: num, luck_in_100: num, unit }
+  { lines: list(str), rows: optionalNum, value: optionalNum, line: str, to_days: optionalNum, value_low: optionalNum, value_high: optionalNum, taken_out: num, gain: optionalNum, luck_in_100: optionalNum, unit }
 )
 const axis = obj({ name: str, short: str, unit: columnUnit })
 
@@ -262,10 +276,10 @@ export const readAnswer = obj({
   title: str, short_name: str, under: orNull(str), changed: orNull(obj({ from: uuid, says: str })), kind: oneOf(KINDS), type: oneOf(TYPES),
   version: orNull(obj({ number: num, of: num })), try: obj({ number: num, luck_counts: num }),
   period: orNull(obj({ first: day, last: day, rows: num, row_is: rowIs, separate: optionalNum, years: num, things: num }, { times: num, events: num, waiting: num, ...ROW_LENGTH })),
-  now: orNull(either(nowOfMany, either(nowForecast, nowAfter))), shown: orNull(shown),
+  now: orNull(now), shown: orNull(shown),
   against: orNull(obj({ hardest: orNull(simple), unit, rows: num, own: optionalNum, list: simpleList }, { hardest_line: orNull(str) })),
   trust: orNull(obj({ state: oneOf(['counted', 'counting']), statements: list(statement) })),
-  parts: orNull(obj({ closer_in: optionalNum, of: num, list: list(obj({ first: day, last: day, rows: num, value: num, against: optionalNum }, { same_side: num, came: num })) })),
+  parts: orNull(obj({ closer_in: optionalNum, of: num, list: list(obj({ first: day, last: day, rows: num, value: optionalNum, against: optionalNum }, { same_side: num, came: num })) })),
   extras: list(extra), estimated: orNull(estimatedAfter),
   counted: orNull(obj(
     { faults: list(kept), left_out: num, in_neither_part: num, things_not_used: notUsed },
@@ -279,7 +293,7 @@ export const readAnswer = obj({
   })),
   drawing: orNull(obj({ kind: oneOf(['pairs', 'after', 'forecast', 'chances', 'steps']), rows: num, sent: num, title: str, a: orNull(axis), b: orNull(axis), so: orNull(str) })),
   cases: orNull(obj({ rows: num, written: num })), question: orNull(obj({ name: str, says, choices: orNull(choices), whole: kept })),
-  withdrawn: list(obj({ name: str, source: str, on: day, values: num, moves })), files_removed_at: orNull(moment),
+  withdrawn: list(obj({ name: str, source: str, on: orNull(day), values: num, moves })), files_removed_at: orNull(moment),
   assumed: list(obj({ code: oneOf(ASSUMED), says: str })), not_looked_at: list(obj({ code: oneOf(NOT_LOOKED_AT), says: str })),
   ask_next: list(obj({ code: oneOf(ASK_NEXT), says: str, from: orNull(from), moves })), stop: orNull(stop), kept_at: orNull(moment), shared_at: orNull(moment), can: list(oneOf(CAN)), unavailable: mapOf(oneOf(UNAVAILABLE)),
 })
@@ -289,7 +303,7 @@ const pairs = obj({ kind: oneOf(['pairs']), day: list(day), a: list(num), b: lis
 const after = obj({ kind: oneOf(['after']), day: list(day), value: list(num), usual: num, unit, sent: num, of: num, apart_from: orNull(day) }, { title: str })
 const forecast = obj({
   kind: oneOf(['forecast']), level: orNull(obj({ day: list(day), value: list(num) })),
-  said: obj({ on: list(day), value: list(num), came: list(optionalNum), until: list(orNull(day)), change: list(num), came_change: list(optionalNum), change_unit: unit }),
+  said: obj({ on: list(day), value: list(optionalNum), came: list(optionalNum), until: list(orNull(day)), change: list(optionalNum), came_change: list(optionalNum), change_unit: unit }),
   now: orNull(obj({ until: orNull(day), value: num, low: num, high: num })), unit, title: str, title_of_change: orNull(str), sent: num, of: num, apart_from: orNull(day),
 })
 const chances = obj({ kind: oneOf(['chances']), day: list(day), value: list(num), usual: list(optionalNum), came: list(optionalNum), so: list(pair), sent: num, of: num, apart_from: orNull(day) }, { unit })

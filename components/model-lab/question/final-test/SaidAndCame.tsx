@@ -15,7 +15,10 @@ const PHONE = { W: 310, H: 170, LEFT: 38, RIGHT: 2, EDGE: 8, R: 3, STEPS: 4 }
 /** Each month kept apart: what the forecast said and what came, joined by a thin line. An answer that waits has only what was said. */
 export default function SaidAndCame({ drawing }: { drawing: Forecast }) {
   const { W, H, LEFT, RIGHT, EDGE, R, STEPS } = useNarrow() ? PHONE : WIDE
-  const { on, change, came_change: came, change_unit: unit } = drawing.said
+  const { change_unit: unit } = drawing.said
+  // A case whose change is not known has no dot.
+  const rows = drawing.said.on.flatMap((day, index) => { const said = drawing.said.change[index]; return said === null ? [] : [{ day, said, came: drawing.said.came_change[index] }] })
+  const on = rows.map((row) => row.day), change = rows.map((row) => row.said), came = rows.map((row) => row.came)
   const all = [...change, ...came.filter((v) => v !== null), 0]
   const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50].find((s) => (Math.max(...all) - Math.min(...all)) / s <= STEPS) ?? 100
   const low = Math.floor(Math.min(...all) / step) * step
@@ -25,6 +28,7 @@ export default function SaidAndCame({ drawing }: { drawing: Forecast }) {
   const y = (v: number) => 10 + ((high - v) / (high - low || 1)) * (H - 20)
   const labels = [0, Math.floor((on.length - 1) / 2), on.length - 1]
   const places = step < 1 ? (step === 0.25 ? 2 : 1) : 0
+  if (!rows.length) return null
   return (
     <figure className={styles.figure} aria-label={drawing.title_of_change ?? drawing.title}>
       <figcaption className={styles.key}>

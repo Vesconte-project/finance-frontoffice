@@ -62,7 +62,7 @@ function Trust({ answer }: { answer: Answer }) {
 
 /** The place of the drawing: the drawing, or why it is not there. */
 function DrawingPlace({ answer, drawing, apart, failed }: { answer: Answer; drawing: Drawing | null; apart: Drawing | null; failed: boolean }) {
-  if (drawing && answer.drawing) return <QuestionDrawing drawing={drawing} about={answer.drawing} rowIs={answer.period?.row_is ?? 'day'} apart={apart} />
+  if (drawing && answer.drawing) return <QuestionDrawing drawing={drawing} about={answer.drawing} rowIs={answer.period?.row_is ?? 'day'} things={answer.period?.things} apart={apart} />
   if (failed) {
     return (
       <StatePrompt id="lab.question.drawing-failed" headingLevel="h2"

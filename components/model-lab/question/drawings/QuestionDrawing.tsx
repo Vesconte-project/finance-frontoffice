@@ -10,14 +10,14 @@ import StepsDrawing from './StepsDrawing'
 import styles from './drawings.module.css'
 
 /** The drawing of an answer, whatever its kind, with its key and its table. */
-export default function QuestionDrawing({ drawing, about, rowIs, apart = null }: DrawingProps) {
+export default function QuestionDrawing({ drawing, about, rowIs, things = 1, apart = null }: DrawingProps) {
   const opened = <K extends typeof drawing.kind>(kind: K) => (apart?.kind === kind ? (apart as Extract<typeof drawing, { kind: K }>) : null)
   if (!('said' in drawing) && drawing.day.length === 0) return null
   // The kept months alone have no level: they are drawn inside the answer's own drawing, or by the final test.
   const level = drawing.kind === 'forecast' ? drawing.level : null
   // One line through several things would join what has nothing to do with each other.
   const many = drawing.kind === 'forecast' ? !level?.day.length : drawing.kind === 'chances' && drawing.day.some((day, index) => day === drawing.day[index + 1])
-  if (many) return <p className="text-body-sm text-content-secondary" data-many-things="">{DRAWING_WORDS.manyThings}</p>
+  if (many) return <p className="text-body-sm text-content-secondary" data-many-things="">{things > 1 || drawing.kind === 'chances' ? DRAWING_WORDS.manyThings : DRAWING_WORDS.noLevel}</p>
   return (
     <div className={styles.drawing} data-question-drawing={drawing.kind}>
       {drawing.kind === 'pairs' ? <PairsDrawing drawing={drawing} about={about} rowIs={rowIs} />

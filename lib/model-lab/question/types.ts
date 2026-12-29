@@ -73,7 +73,7 @@ export type QuestionBoxProps = Readonly<{
 }>
 export type AskPageProps = Readonly<{ start: AskStart; first: AskBody | null; coins: Coins; data: string }>
 export type FiveNumbersProps = Readonly<{ five: FiveNumbers; heading?: 'h2' | 'h3'; counting?: boolean; /** The page whose parts the rows open, when it is not this one. */ partsOf?: string; children?: ReactNode }>
-export type DrawingProps = Readonly<{ drawing: Drawing; about: DrawingAbout; rowIs: RowIs; /** The months that the final test opened. */ apart?: Drawing | null }>
+export type DrawingProps = Readonly<{ drawing: Drawing; about: DrawingAbout; rowIs: RowIs; /** How many things the answer is about. */ things?: number; /** The months that the final test opened. */ apart?: Drawing | null }>
 export type AnswerPageProps = Readonly<{ answer: Answer; drawing: Drawing | null; drawingFailed: boolean }>
 export type PartsProps = Readonly<{ answer: Answer; finalTest: ReactNode; triesTable: ReactNode }>
 export type FinalTestProps = Readonly<{ answer: Answer; coins: Coins }>

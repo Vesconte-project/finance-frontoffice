@@ -9,6 +9,7 @@ import { questionApi, QuestionError } from '../lib/model-lab/question/api'
 import { readAnswersParam } from '../lib/model-lab/question/compare'
 import { runKey } from '../lib/model-lab/question/draft'
 import { reading } from '../lib/model-lab/question/shape'
+import { partHint } from '../lib/model-lab/question/words'
 import * as read from '../lib/model-lab/question/read'
 
 const FOLDER = join(process.cwd(), 'lib', 'model-lab', 'fixtures', 'question')
@@ -98,6 +99,36 @@ test('what is whole without one part: too few events, an erased try, a run whose
   const after = example('final-test.after') as { looks_list: object[] }
   const erased = read.readFinalTest({ ...after, price: null, time: null, looks_list: after.looks_list.map((look) => ({ ...look, test_id: null })) }, 'final')
   assert.ok(erased.looks_list!.every((look) => look.test_id === null) && erased.price === null)
+})
+
+test('what the backend sends empty in a rare but normal state is read, and never as another kind of answer', () => {
+  type Any = Record<string, unknown>
+  const part = (value: unknown) => value as Any
+  const number = part(asServed(example('answer.number'))), chance = part(asServed(example('answer.yes-no'))), link = part(asServed(example('answer.link'))), after = part(asServed(example('answer.after')))
+  const got = (value: Any) => read.readAnswer(value, 'answer')
+  // Until the tries are counted no simple answer is the hardest, and what stands beside it is empty.
+  const counting = got({ ...number, technical: { ...part(number.technical), closer_rows: null, out_of_sample_r2: null }, trust: { state: 'counting', statements: [] }, against: { ...part(number.against), hardest: null, hardest_line: null }, shown: { ...part(number.shown), against: null } })
+  assert.equal(counting.technical!.closer_rows, null)
+  assert.equal(got({ ...chance, technical: { ...part(chance.technical), brier_score_usual: null, brier_skill: null } }).technical!.brier_skill, null)
+  // A chance that never came keeps its bins: it is not read as a number.
+  const never = got({ ...chance, shown: { ...part(chance.shown), said_when_it_came: null } })
+  assert.ok('bins' in never.shown! && never.shown.said_when_it_came === null)
+  assert.throws(() => got({ ...chance, shown: { ...part(chance.shown), bins: null } }))
+  const flat = part(link.parts), stretches = flat.list as Any[]
+  const still = got({ ...link, parts: { ...flat, list: [{ ...stretches[0], value: null }, ...stretches.slice(1)] } })
+  assert.match(partHint('periods', still), /^not calculated, /)
+  assert.equal(got({ ...after, shown: { ...part(after.shown), usual: null, usual_median: null, above_usual: null } }).type, 'after')
+  assert.equal(got({ ...link, withdrawn: [{ name: 'Coffee', source: 'A source', on: null, values: 3, moves: [] }] }).withdrawn[0].on, null)
+  const extras = number.extras as Any[]
+  assert.ok(got({ ...number, extras: [{ ...extras[0], state: 'not_calculated', rows: null, value: null }] }))
+  const final = part(example('final-test.after'))
+  assert.ok(read.readFinalTest({ ...final, looks_list: (final.looks_list as Any[]).map((look) => ({ ...look, to: null, rows: null })) }, 'final'))
+  const failed = part(example('run.failed'))
+  assert.equal(read.readRun({ ...failed, failure: { ...part(failed.failure), code: null } }, 'run').failure!.code, null)
+  const measures = part(example('measures'))
+  for (const every of ['6 months', null]) assert.ok(read.readMeasures({ ...measures, items: (measures.items as Any[]).map((item) => ({ ...item, every })) }, 'measures'))
+  const drawing = part(example('drawing.number')), said = part(drawing.said)
+  assert.ok(read.readDrawing({ ...drawing, level: null, said: { ...said, value: (said.value as number[]).map(() => null) } }, 'drawing'))
 })
 
 test('the question goes back as it came, with its keys and their order', () => {

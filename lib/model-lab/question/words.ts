@@ -38,7 +38,6 @@ export const ROLE_WORDS: Codes<typeof read.ROLES> = {
 /** The rows of the things in a question. */
 export const ROLE_ROWS: Codes<typeof read.ROLES> = { about: 'You ask about', reads: 'It will read', only_when: 'Only when', compared_with: 'Compared with', groups: 'In groups of' }
 export const RIGHT_WORDS = { may_be_used: null, not_in_models: 'Can be shown, not used in a question', internal_only: 'For the team only' } as const
-export const EVERY_WORDS = { day: 'Every day', week: 'Every week', month: 'Every month', quarter: 'Every quarter', year: 'Every year' } as const
 
 /** A simple answer, by the type of question it is set against. */
 const SIMPLE: Readonly<Record<SimpleAnswer, string>> = {
@@ -220,7 +219,7 @@ export const TECHNICAL_WORDS: Readonly<Record<TechnicalKey, Technical>> = {
   above_usual: { name: 'Share above the usual', group: 'after', unit: 'probability', says: 'Share of the events that had more after them than the usual.', of: ['after'] },
   mae: { name: 'MAE', group: 'miss', unit: 'probability', says: 'Mean absolute error: the average miss.', of: ['number'] },
   rmse: { name: 'RMSE', group: 'miss', unit: 'probability', says: 'The same, with large misses weighing more.', of: ['number'] },
-  out_of_sample_r2: { name: 'Out-of-sample R²', group: 'miss', unit: 'ratio', signed: true, says: 'Against “no change”. Below 0: its squared misses were larger.', of: ['number'] },
+  out_of_sample_r2: { name: 'Out-of-sample R²', group: 'miss', unit: 'ratio', signed: true, says: 'Against the simple answer that is the hardest to beat. Below 0: its squared misses were larger.', of: ['number'] },
   mean_error: { name: 'Mean error', group: 'miss', unit: 'probability', signed: true, says: 'Said minus came. Above 0: it said too high.', of: ['number'] },
   mincer_zarnowitz_start: { name: 'Mincer-Zarnowitz, start', group: 'miss', unit: 'ratio', signed: true, says: 'What came, drawn against what was said. 0 is a forecast with no steady miss.', of: ['number'] },
   mincer_zarnowitz_slope: { name: 'Mincer-Zarnowitz, slope', group: 'miss', unit: 'ratio', signed: true, says: '1 is a forecast that neither exaggerates nor falls short.', of: ['number'] },
@@ -262,7 +261,9 @@ export const technicalGroup = (key: TechnicalKey, type: AnswerType): TechnicalGr
   return typeof group === 'string' ? group : group[type] ?? 'luck'
 }
 /** A way of learning, by the engine's own name. */
-export const NOW_HEAD = { each: 'Each has its own line below.', thing: 'Thing', says: 'It says', change: 'Change', until: 'For', none: 'The same day' } as const
+/** The server sends at most a hundred of them. */
+export const eachBelow = (sent: number, of: number): string => (sent < of ? `The first ${count(sent)} are below.` : 'Each has its own line below.')
+export const NOW_HEAD = { thing: 'Thing', says: 'It says', change: 'Change', until: 'For', none: 'The same day' } as const
 export const LEARNER_WORDS: Readonly<Record<string, string>> = { ridge: 'Ridge regression', logit: 'Logistic regression', gbm: 'Gradient boosting', forest: 'Random forest', svm: 'Support vector machine', knn: 'k-nearest neighbours' }
 
 /* ---------- stops, refusals, failures ---------- */
@@ -300,7 +301,7 @@ export const REFUSAL_WORDS: Codes<typeof read.REFUSALS> = {
   out_of_range: 'That value is outside its limits. The question stays as it was.', too_deep: 'That makes the question too long. The question stays as it was.', too_large: 'The question is too large. It stays as it was.',
 }
 export const FAILURE_WORDS: Codes<typeof read.FAILURES> = { question_memory_limit: 'It needed more memory than one run may use.', question_time_limit: 'The time ended before the answer.', question_refused: 'The engine could not read the question.' }
-export const failureWord = (code: string): string => (FAILURE_WORDS as Readonly<Record<string, string>>)[code] ?? 'The run stopped before the answer.'
+export const failureWord = (code: string | null): string => (FAILURE_WORDS as Readonly<Record<string, string>>)[code ?? ''] ?? 'The run stopped before the answer.'
 export const UNAVAILABLE_WORDS: Codes<typeof read.UNAVAILABLE> = {
   stopped: 'It did not run', open_a_version: 'Open one try', counting: COUNTING, files_expired: 'Files removed', no_new_value: 'No recent value', hidden_until_the_final_test: 'Hidden until the final test', source_withdrawn: 'Source withdrawn', old_run: MISSING_REASON.notRecorded,
   of_the_owner: 'Only its owner sees it', fewer_than_9_rows: 'Under 9 cases', too_few_for_luck: 'Too few cases', not_calculated: MISSING_REASON.notCalculated,
@@ -390,7 +391,7 @@ export function afterBig(says: readonly Piece[]): Readonly<{ unit: string | null
 export const farOff = (rows: number, rowIs: RowIs): string => `How far off it was before, on average, in ${rowsText(rows, rowIs)}.`
 export const farOffRival = (against: Against, type: AnswerType, rowIs: RowIs): string => `How far off ${hardestWords(against, type)} was, in the same ${rowWord(rowIs, 2)}.`
 export const linkThen = (number: number, value: number, unit: Unit | null): string => `The link, from −1 to +1. In try ${number} it was ${gainText(value, unit)}.`
-export const medianText = (usual: number, unit: Unit | null): string => `The middle one: half had more after them. Usual: ${gainText(usual, unit)}.`
+export const medianText = (usual: number | null, unit: Unit | null): string => `The middle one: half had more after them.${usual === null ? '' : ` Usual: ${gainText(usual, unit)}.`}`
 /** The first line about the estimated days; null when no answer read one. */
 export const seeThings = (of: number): string => `See all ${count(of)}`
 export const estimatedText = (rows: number, of: number): string | null => (rows === 0 ? null : `${rows === of ? `All ${count(of)}` : `${count(rows)} of ${count(of)}`} answers use a day of publication we estimated.`)
@@ -400,7 +401,7 @@ export const timesUnder = (in100: number): string => `${inHundred(in100)} ${time
 export const dataTo = (day: string): string => `Data to ${rowDay(day, 'day')}`
 export const newerData = (day: string): string => `Newer data is here, to ${rowDay(day, 'day')}.`
 export const removedText = (moment: string): string => `They were removed on ${rowDay(moment, 'day')}. The numbers of the answer stay.`
-export const withdrawnText = (source: string, day: string, values: number): string => `${source}, ${rowDay(day, 'day')}. This result stays. ${count(values)} values can no longer be shown or read again.`
+export const withdrawnText = (source: string, day: string | null, values: number): string => `${source}${day ? `, ${rowDay(day, 'day')}` : ''}. This result stays. ${count(values)} values can no longer be shown or read again.`
 export const stopSource = (source: NonNullable<Stop['source']>): string =>
   `${source.name}${source.values === null ? '' : `: ${count(source.values)} values`}${source.since ? ` since ${rowDay(source.since, 'day')}` : ''}.`
 export const sizeText = (bytes: number): string => (bytes < 1000 ? `${count(bytes)} bytes` : bytes < 1_000_000 ? `${count(bytes / 1000)} KB` : `${drawn(bytes / 1_000_000, 'index')} MB`)
@@ -449,7 +450,7 @@ export function partHint(id: PartId, answer: Answer): string {
     case 'periods':
       if (!parts) return unavailableWord(answer, 'parts')
       if (parts.closer_in !== null && against) return `Closer than ${hardestWords(against, type)} in ${count(parts.closer_in)} of ${count(parts.of)} stretches`
-      return `${parts.list.map((p) => gainText(p.value, answer.shown ? answer.shown.unit : 'link')).join(', ')} in ${small(parts.list.length)} stretches`
+      return `${parts.list.map((p) => p.value === null ? MISSING_REASON.notCalculated.toLowerCase() : gainText(p.value, answer.shown ? answer.shown.unit : 'link')).join(', ')} in ${small(parts.list.length)} stretches`
     case 'luck': {
       const luck = trust?.statements[0]?.luck
       return luck ? luckHint(luck.cases, luck.tries) : trust?.state === 'counting' ? COUNTING : unavailableWord(answer, 'trust')
@@ -563,7 +564,7 @@ export const inHundredOf = (luck: Readonly<{ alone_in_100: number; counted_in_10
 export const DRAWING_WORDS = {
   same: 'Same way', opposite: 'Opposite ways', miss: 'Its average miss', apart: 'Kept apart', waits: 'Not judged yet', said: 'What it said', came: 'What came', notYet: 'Not known yet',
   changeSaid: 'Change it said', changeCame: 'Change that came', average: 'The average after it', usual: 'The usual', eachTime: 'Each time', against: 'Against the simple answers', yes: 'Yes', no: 'No', alreadySo: 'Already so', saidOnAverage: 'Said on average', cases: 'Cases', group: 'Group',
-  manyThings: 'This answer is about more than one thing, so one line cannot show it. Each case is in “Every case”.', until: 'For', ownDay: 'The same day',
+  noLevel: 'The level on each day is not known, so there is no line to draw. Each case is in “Every case”.', manyThings: 'This answer is about more than one thing, so one line cannot show it. Each case is in “Every case”.', until: 'For', ownDay: 'The same day',
   noCurrency: 'Money whose currency is not known, or in more than one.',
 } as const
 export const oneDot = (rowIs: RowIs): string => `One dot, one ${rowWord(rowIs, 1)}`

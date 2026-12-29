@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import ChartTable from '@/components/charts/ChartTable'
 import SeriesChart, { type NamedLine, type SeriesEnd } from '@/components/charts/SeriesChart'
 import { useNarrow } from '@/components/account/house/useNarrow'
+import { MISSING_REASON } from '@/lib/missing-value'
 import MissingValue from '@/components/ui/MissingValue'
 import { drawn, rowDay, written } from '@/lib/model-lab/question/numbers'
 import type { Drawing, DrawingAbout, RowIs } from '@/lib/model-lab/question/types'
@@ -29,7 +30,7 @@ export default function ForecastDrawing({ drawing, about, rowIs, apart }: { draw
   const all = yearsBetween(first, newest), few = narrow && !cut ? 3 : 8
   const from = whole || all <= few ? first : yearsBefore(newest, few)
   const lines = useMemo(() => {
-    const line = (key: string, { said }: Forecast): NamedLine => ({ key, label: title, look: 'measure', points: said.on.map((on, index) => ({ date: said.until[index] ?? on, value: said.value[index] })) })
+    const line = (key: string, { said }: Forecast): NamedLine => ({ key, label: title, look: 'measure', points: said.on.flatMap((on, index) => { const value = said.value[index]; return value === null ? [] : [{ date: said.until[index] ?? on, value }] }) })
     return [
       line('said', drawing), { key: 'level', label: about.a?.short ?? DRAWING_WORDS.came, look: 'ink' as const, points: level.day.flatMap((day, index) => (day === level.day[index + 1] ? [] : [{ date: day, value: level.value[index] }])) },
       ...(apart ? [line('apart', apart)] : []),
@@ -48,6 +49,7 @@ export default function ForecastDrawing({ drawing, about, rowIs, apart }: { draw
   const until = [newest, now?.until ?? '', ...lines.map(({ points }) => points.at(-1)?.date ?? '')].sort().at(-1)!
   const rows = [drawing, ...(apart ? [apart] : [])].flatMap(({ said }) => said.on.map((on, index) => ({ on, until: said.until[index], said: said.value[index], came: said.came[index], change: said.change[index], cameChange: said.came_change[index] })))
   const came = (value: number | null, write: (value: number) => string) => (value === null ? <MissingValue key="came" variant="label" subject={DRAWING_WORDS.came} reason={DRAWING_WORDS.notYet} /> : write(value))
+  const told = (value: number | null, write: (value: number) => string) => (value === null ? <MissingValue key="said" variant="label" subject={DRAWING_WORDS.said} reason={MISSING_REASON.notKnown} /> : write(value))
   const inChange = (value: number) => written(value, drawing.said.change_unit, { signed: true })
   return (
     <div className={styles.apart} data-kept-apart={cut ?? undefined}>
@@ -58,7 +60,7 @@ export default function ForecastDrawing({ drawing, about, rowIs, apart }: { draw
         spans={cut ? [{ from: cut, to: newest, label: DRAWING_WORDS.apart }] : []} ends={ends} scaled={scaleWords(scaleFor(seen, 6), unit)} height="16.5rem"
       />
       <ChartTable caption={about.title} head={[capital(rowWord(rowIs, 1)), DRAWING_WORDS.until, DRAWING_WORDS.said, DRAWING_WORDS.came, DRAWING_WORDS.changeSaid, DRAWING_WORDS.changeCame]}
-        rows={() => rows.map((row) => ({ key: row.on, cells: [rowDay(row.on, rowIs), row.until ? rowDay(row.until, rowIs) : DRAWING_WORDS.ownDay, written(row.said, unit), came(row.came, (value) => written(value, unit)), inChange(row.change), came(row.cameChange, inChange)] }))} />
+        rows={() => rows.map((row) => ({ key: row.on, cells: [rowDay(row.on, rowIs), row.until ? rowDay(row.until, rowIs) : DRAWING_WORDS.ownDay, told(row.said, (value) => written(value, unit)), came(row.came, (value) => written(value, unit)), told(row.change, inChange), came(row.cameChange, inChange)] }))} />
     </div>
   )
 }
