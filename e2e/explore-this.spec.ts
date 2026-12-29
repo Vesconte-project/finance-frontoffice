@@ -67,5 +67,9 @@ test('on a phone the questions fit and the band keeps its shape', async ({ page 
   await openQuestion(page, '/currencies/qa-mark')
   await expect(block(page).getByRole('listitem')).toHaveCount(3)
   await expect(button(page)).toBeHidden()
+  // The band has no room for it: it stands with the questions, and asks about this thing alone.
+  const asked = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/model-lab/question/ask'))
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await block(page).getByRole('button', { name: /^Explore this/ }).click()
+  expect((await asked).postDataJSON().moves).toEqual([{ do: 'add', concept: 'government_bond_yield', thing: 'country:us', detail: { tenor: '10y' }, role: 'about' }])
 })

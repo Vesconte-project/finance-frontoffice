@@ -160,7 +160,7 @@ test('a new thesis: no finished run and no runs are inline states', async ({ pag
   await openThesis(page, /Recent strong performers/)
   await expect(page.getByRole('heading', { name: 'No finished run yet' })).toBeVisible()
   await expect(page.locator('[data-prompt-panel][data-surface="inline"]').getByRole('heading', { name: 'No runs on this thesis' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Test thesis' }).first()).toHaveAttribute('href', /\/lab\/new\?thesis=/)
+  await expect(page.getByRole('link', { name: 'Test thesis' }).first()).toHaveAttribute('href', /\/lab\/new\/money\?thesis=/)
   expect(await page.content()).not.toContain('NaN')
 })
 

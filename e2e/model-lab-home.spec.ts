@@ -261,8 +261,9 @@ test.describe('the home', () => {
     await expect(recent.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
     await expect(recent.locator('[data-runs-link]')).toHaveAttribute('href', /^\/lab\/runs\?job=[a-z_]+$/)
     await expect(recent.locator('[data-runs-link]')).toHaveText(/^All \d+ runs$/)
-    // Never a list of every run.
-    await expect(page.getByRole('link', { name: /^All runs/ })).toHaveCount(0)
+    // The list of every run, of a question or with money, is one link away and never on the home (FV-153).
+    await expect(recent.getByRole('link', { name: 'All runs', exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-questions-link]')).toHaveAttribute('href', '/lab/runs')
   })
 
   test('before the run index is installed, recent runs say so with their tag; a failed read says so in its place', async ({ page }) => {

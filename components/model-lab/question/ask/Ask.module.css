@@ -127,6 +127,7 @@ button.open, button.changed { cursor: pointer; }
 .last { margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); list-style: none; }
 .last li { display: grid; grid-template-columns: minmax(0, 1fr) 210px 230px auto; gap: 20px; align-items: center; padding: 11px 20px; border-top: 1px solid var(--line-soft); font-size: 0.875rem; line-height: 22px; }
 .last li:first-child { border-top: 0; }
+.lastTitle { display: flex; align-items: center; min-height: 24px; }
 .lastTitle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .lastFact { color: var(--text-body); font-size: 0.8125rem; }
 .waiting { display: grid; gap: 20px; }
