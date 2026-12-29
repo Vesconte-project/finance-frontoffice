@@ -63,7 +63,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
   const closeList = () => { setAdding(null); (addButton.current ?? says.current)?.focus() }
   const movesOf = (measure: Measure): readonly Move[] => (adding?.as === 'measure' ? [{ do: 'measure', line: adding.line, concept: measure.concept, thing: measure.thing, detail: measure.detail }] : [{ do: 'other_thing', line: adding?.line, thing: measure.thing }])
 
-  const said = notice ? <AskNotice status={notice.kind === 'refused' ? 'warning' : 'error'} label={notice.kind === 'refused' ? ASK.refused : ASK.failed} title={notice.title} says={notice.says} actions={notice.retry ? <button type="button" className={styles.quiet} onClick={notice.retry}>{ASK.retry}</button> : null} /> : null
+  const said = notice ? <AskNotice id={notice.id} says={notice.says} actions={(primary) => <button type="button" className={styles.quiet} onClick={notice.retry ?? (notice.id === 'lab.question.ask-not-run' ? state.run : () => { state.dismiss(); (says.current ?? main.current)?.focus({ preventScroll: true }) })}>{primary}</button>} /> : null
   // Always there, so that a reader who listens is told once of what comes into it.
   const news = <div className={styles.news} role="status" data-news="">{said}</div>
   const shell = (steps: readonly PathStep[], body: ReactNode, docked = false) => (
@@ -133,7 +133,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
         </div>
         <div className={styles.stack}>
           {known ? <Known ask={ask} facts={facts} price={price} coins={coins} canRun={canRun} short={short}>{runButton ? <div className={styles.wideRun}>{runButton}</div> : null}</Known> : null}
-          {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} onMove={move} /> : null}
+          {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} onMove={move} onEdit={() => { setEditing(true); window.scrollTo({ top: 0 }) }} /> : null}
         </div>
       </div>
       {known && !short && estimated.length ? <EstimatedDays estimated={facts.estimated} rowIs={facts.judged?.row_is ?? null} onMove={move} busy={busy} /> : null}

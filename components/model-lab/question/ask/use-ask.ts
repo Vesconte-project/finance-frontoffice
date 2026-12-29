@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { newIdempotencyKey } from '@/lib/model-lab/client'
+import { describeError, newIdempotencyKey } from '@/lib/model-lab/client'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { labHref } from '@/lib/model-lab/ia'
 import { QuestionError, type RunBody } from '@/lib/model-lab/question/api'
@@ -10,12 +10,13 @@ import { question } from '@/lib/model-lab/question/client'
 import { countPoll } from '@/lib/model-lab/question/count-poll'
 import { dropDraft, keepDraft, readDraft } from '@/lib/model-lab/question/draft'
 import type { Ask, AskBody, Count, Facts, Json, Move, Price, Stop } from '@/lib/model-lab/question/types'
-import { ASK, ASK_ERRORS, REFUSAL_WORDS } from '@/lib/model-lab/question/words'
+import { ASK_ERRORS, REFUSAL_WORDS } from '@/lib/model-lab/question/words'
+import type { AskState as AskNoticeId } from './AskNotice'
 
-export type Notice = Readonly<{ kind: 'refused' | 'failed'; title: string; says: string; retry: (() => void) | null }>
+export type Notice = Readonly<{ id: AskNoticeId; says: string; retry: (() => void) | null }>
 type Base = Pick<AskBody, 'question' | 'from' | 'dropped'>
 
-const wordsOf = (error: unknown): string => (error instanceof ModelLabError ? (error.reason && ASK_ERRORS[error.reason]) || error.message : new ModelLabError('upstream').message)
+const wordsOf = (error: unknown): string => (error instanceof ModelLabError && error.reason && ASK_ERRORS[error.reason]) || describeError(error)
 const signedOut = (error: unknown): boolean => error instanceof ModelLabError && error.code === 'unauthenticated'
 const factsOf = ({ stop, ...facts }: Count): Facts => { void stop; return facts }
 
@@ -68,7 +69,7 @@ export function useAsk(first: AskBody | null) {
       const came = await question.ask(body, abort.signal)
       if (abort.signal.aborted) return
       if (came.refusal) {
-        setNotice({ kind: 'refused', title: ASK.notChanged, says: REFUSAL_WORDS[came.refusal.code], retry: null })
+        setNotice({ id: 'lab.question.ask-refused', says: REFUSAL_WORDS[came.refusal.code], retry: null })
         setRefusedText(came.title ?? body.typed ?? '')
         return
       }
@@ -81,7 +82,7 @@ export function useAsk(first: AskBody | null) {
     } catch (error) {
       if (abort.signal.aborted) return
       if (signedOut(error)) setEnded(true)
-      else setNotice({ kind: 'failed', title: body.question === null ? ASK.notOpened : ASK.notChanged, says: wordsOf(error), retry: () => void send(body) })
+      else setNotice({ id: body.question === null ? 'lab.question.ask-not-opened' : 'lab.question.ask-failed', says: wordsOf(error), retry: () => void send(body) })
     } finally {
       if (pending.current === abort) {
         pending.current = null
@@ -136,10 +137,10 @@ export function useAsk(first: AskBody | null) {
       const now = error instanceof QuestionError ? error.detail?.cost : null
       if (reason === 'price_not_confirmed' && typeof now === 'number') setCost({ of: ask, amount: now })
       if (reason === 'key_used_for_another') key.current = null
-      setNotice({ kind: 'failed', title: ASK.notRun, says: wordsOf(error), retry: null })
+      setNotice({ id: 'lab.question.ask-not-run', says: wordsOf(error), retry: null })
     }
   }
 
-  return { ask, facts, stop: ask?.stop ?? stop, price, opening, busy, starting, notice, refusedText, ended, act, type, run: () => void run(), startOver, closeEnded: () => setEnded(false) } as const
+  return { ask, facts, stop: ask?.stop ?? stop, price, opening, busy, starting, notice, refusedText, ended, act, type, run: () => void run(), startOver, dismiss: () => setNotice(null), closeEnded: () => setEnded(false) } as const
 }
 export type AskState = ReturnType<typeof useAsk>

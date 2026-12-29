@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
 import PromptPanel from '@/components/ui/PromptPanel'
-import type { PromptStatus } from '@/lib/state-copy'
+import { stateCopy, type ActionStateId } from '@/lib/state-copy'
 
-/** A state of the page to ask, on the site's one panel for states. Its words are by the server's codes (`lib/model-lab/question/words.ts`). */
-export default function AskNotice({ status, label, title, says, actions, heading = 'h2' }: { status: PromptStatus; label: string; title: string; says: ReactNode; actions?: ReactNode; heading?: 'h2' | 'h3' }) {
-  return <PromptPanel surface="inline" compact status={status} statusLabel={label} title={title} description={says} headingLevel={heading} actions={actions} />
+export type AskState = Extract<ActionStateId, `lab.question.ask-${string}`>
+
+/** A state of the page to ask, on the site's one panel for states. `says` is a fixed sentence by the server's code. */
+export default function AskNotice({ id, says, actions }: { id: AskState; says: string; actions: (primary: string) => ReactNode }) {
+  const { surface, status, statusLabel, title, description, primary } = stateCopy(id, { name: says })
+  return <PromptPanel surface={surface} compact status={status} statusLabel={statusLabel} title={title} description={description} headingLevel="h2" actions={actions(primary)} />
 }

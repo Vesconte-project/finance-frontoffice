@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ModelLabError } from '@/lib/model-lab/contract'
+import { describeError } from '@/lib/model-lab/client'
 import { question } from '@/lib/model-lab/question/client'
 import type { Measure } from '@/lib/model-lab/question/types'
 
@@ -22,7 +22,7 @@ export function useMeasures(q: string | null, limit: number, attempt = 0): Reado
     const timer = setTimeout(() => {
       question.measures({ q: asked, limit }, abort.signal).then(
         ({ items, total, next_cursor: next }) => { if (!abort.signal.aborted) setFound({ of: key, items, total, next, failed: null }) },
-        (error: unknown) => { if (!abort.signal.aborted) setFound({ of: key, items: [], total: 0, next: null, failed: (error instanceof ModelLabError ? error : new ModelLabError('upstream')).message }) })
+        (error: unknown) => { if (!abort.signal.aborted) setFound({ of: key, items: [], total: 0, next: null, failed: describeError(error) }) })
     }, asked === '' ? 0 : WAIT_MS)
     return () => { clearTimeout(timer); abort.abort() }
   }, [asked, key, limit])

@@ -10,9 +10,10 @@ const READER = `
   const user = { id: 'user_reader', publicMetadata: {}, organizationMemberships: [], emailAddresses: [] }
   const session = { id: 'sess_reader', status: 'active', user, lastActiveToken: { jwt: { claims: { sub: user.id, sid: 'sess_reader' } } }, getToken: async () => 'token', touch: async () => {} }
   const client = { id: 'client', sessions: [session], signedInSessions: [session], lastActiveSessionId: session.id }
-  window.Clerk = new Proxy({ loaded: true, status: 'ready', version: '6', isSignedIn: true, user, session, client, organization: null,
-    load: async () => {}, on: () => {}, off: () => {}, addListener: (tell) => { tell({ user, session, client, organization: null }); return () => {} } },
-    { get: (own, key) => (key in own || typeof key === 'symbol' ? own[key] : () => {}) })
+  const now = { user, session, client, organization: null }, nothing = () => {}
+  window.Clerk = new Proxy({ __internal_lastEmittedResources: now, loaded: true, status: 'ready', version: '6', isSignedIn: true, telemetry: { record: () => {} }, user, session, client, organization: null,
+    load: async () => {}, on: () => {}, off: () => {}, addListener: (tell) => { tell(now); return () => {} } },
+    { get: (own, key) => (key in own || key === 'then' || typeof key === 'symbol' ? own[key] : nothing) })
 `
 const signIn = (page: Page) => page.route('**/npm/@clerk/**', (route) => (/clerk\.browser\.js$/.test(new URL(route.request().url()).pathname) ? route.fulfill({ contentType: 'application/javascript', body: READER }) : route.fulfill({ contentType: 'application/javascript', body: '' })))
 const button = (page: Page) => page.locator('[data-explore-button]')
