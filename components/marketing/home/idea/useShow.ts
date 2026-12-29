@@ -64,14 +64,16 @@ export function useShow(root: RefObject<HTMLElement | null>, hill: RefObject<HTM
     eyes.current.push(eye)
   }
   /** Everything that was still to come does not. */
-  const still = () => {
+  const still = useCallback(() => {
     timers.current.forEach((timer) => window.clearTimeout(timer))
     eyes.current.forEach((eye) => eye.disconnect())
     timers.current = []
     eyes.current = []
     leave.current?.()
     leave.current = null
-  }
+  }, [])
+  /** Nor when the reader has left the page, whoever began the run. */
+  useEffect(() => still, [still])
 
   /** The line leaves the button, goes round the hill and brings the report of what is chosen now. */
   const send = useCallback((calm: boolean, asked: boolean) => {
@@ -85,7 +87,7 @@ export function useShow(root: RefObject<HTMLElement | null>, hill: RefObject<HTM
       later(ROUND, () => { still(); show((now) => ({ ...now, runs: 'there', year: YEARS })) })
     }
     later(ROAD, () => { if (window.matchMedia(STACKED).matches) when(hill.current!, 0.5, round); else round() })
-  }, [hill])
+  }, [hill, still])
 
   useEffect(() => {
     const section = root.current
@@ -115,7 +117,7 @@ export function useShow(root: RefObject<HTMLElement | null>, hill: RefObject<HTM
       later(PRESSED - 100, () => when(at('run'), 0.95, () => later(100, () => send(false, false))))
     }, () => show(BEFORE))
     return finish
-  }, [root, reducedMotion, send])
+  }, [root, reducedMotion, send, still])
 
   /** The reader takes the window over as it stands. A line that is on its way comes home. */
   const take = () => {

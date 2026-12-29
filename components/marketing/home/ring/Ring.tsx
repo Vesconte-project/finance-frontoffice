@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { stockResearchHref, stockResearchPrimaryItems } from '@/components/stocks/stock-nav-config'
 import { buttonClass } from '@/components/ui/Button'
 import Themed from '../Themed'
@@ -109,6 +109,15 @@ export default function Ring({ id }: { id: string }) {
   const [chosen, setChosen] = useState(LAST)
   /** The year a mouse rests on: it is only looked at, and the chosen one comes back when the mouse goes. */
   const [passed, setPassed] = useState<number>()
+  const row = useRef<HTMLDivElement>(null)
+  /** Where the window gets too narrow for the chosen year, the first that fits is chosen: the Tab key needs one to come to. */
+  useEffect(() => {
+    const years = row.current
+    if (!years || chosen >= EARLY) return
+    const fit = new ResizeObserver(() => { if (!years.querySelector<HTMLElement>('[aria-checked="true"]')?.offsetParent) setChosen(EARLY) })
+    fit.observe(years)
+    return () => fit.disconnect()
+  }, [chosen])
   const shown = passed ?? chosen
   const share = SHARES[shown]
   const [cost, running, , kept] = share.parts
@@ -169,7 +178,7 @@ export default function Ring({ id }: { id: string }) {
               <p className={styles.means}>What was left after every cost, interest and tax.</p>
               <p className={styles.facts}>{change === null ? 'The first year here.' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% on the year before.`}</p>
             </div>
-            <div className={styles.years} role="radiogroup" aria-label="Net income by year" onKeyDown={walk} onPointerDown={slide} onPointerMove={slide} onPointerLeave={() => setPassed(undefined)}>
+            <div ref={row} className={styles.years} role="radiogroup" aria-label="Net income by year" onKeyDown={walk} onPointerDown={slide} onPointerMove={slide} onPointerLeave={() => setPassed(undefined)}>
               {SHARES.map(({ year, net }, order) => (
                 <button key={year} type="button" role="radio" aria-checked={order === chosen} tabIndex={order === chosen ? 0 : -1} aria-label={`${year}, ${money(net)}`} data-order={order} data-shown={order === shown || undefined} data-early={order < EARLY || undefined} onClick={() => setChosen(order)} style={{ '--tall': net / MOST } as CSSProperties}>
                   <i />{year % 2 ? null : <span>’{`${year}`.slice(2)}</span>}
