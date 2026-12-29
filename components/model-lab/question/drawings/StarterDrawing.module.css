@@ -1,0 +1,127 @@
+.starter {
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: 124px;
+}
+
+.starter[data-newest] .plot {
+  margin-right: 48px;
+}
+
+.starter[data-events] .plot {
+  height: 106px;
+}
+
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.plot path {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.plot path[data-look='measure'] {
+  stroke: var(--accent);
+}
+
+.newest {
+  position: absolute;
+  left: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-5px, -50%);
+}
+
+.newest i {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.newest b {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.events {
+  position: relative;
+  display: block;
+  height: 9px;
+  margin-top: 9px;
+}
+
+.starter[data-newest] .events {
+  margin-right: 48px;
+}
+
+.events i {
+  position: absolute;
+  top: 0;
+  width: 1.6px;
+  height: 9px;
+  background: var(--text);
+}
+
+.key > div {
+  gap: 3px 14px;
+  margin-bottom: 0;
+  font-weight: 400;
+}
+
+.key > div > ul {
+  gap: 3px 14px;
+}
+
+.key > div > span {
+  margin-left: 0;
+}
+
+/* On a phone the drawing is a small one beside the question: without its last value. */
+@media (max-width: 767.98px) {
+  .plot,
+  .starter[data-events] .plot {
+    height: 56px;
+  }
+
+  .starter[data-newest] .plot,
+  .starter[data-newest] .events {
+    margin-right: 4px;
+  }
+
+  .newest b {
+    display: none;
+  }
+
+  .events {
+    height: 6px;
+    margin-top: 4px;
+  }
+
+  .events i {
+    height: 6px;
+  }
+}
+
+@media (forced-colors: active) {
+  .plot path[data-look='measure'] {
+    stroke: Highlight;
+  }
+
+  .newest i,
+  .events i {
+    background: CanvasText;
+  }
+}

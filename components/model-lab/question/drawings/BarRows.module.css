@@ -1,0 +1,78 @@
+.rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  min-height: 18px;
+  font-size: 0.75rem;
+  line-height: 16px;
+}
+
+.rows > li[data-own] {
+  font-weight: 500;
+}
+
+/* The value stands at the end of its bar, and the four parts share what it leaves. */
+.track {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bar,
+.space {
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.bar {
+  height: 12px;
+  min-width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--network-node) 60%, var(--surface));
+}
+
+.rows > li[data-own] .bar {
+  background: var(--accent);
+}
+
+.value {
+  flex: none;
+  width: 4.75rem;
+  padding-left: 8px;
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rows > li[data-own] .value {
+  color: var(--text);
+}
+
+@media (max-width: 767.98px) {
+  .rows > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid CanvasText;
+    background: GrayText;
+  }
+
+  .rows > li[data-own] .bar {
+    background: Highlight;
+  }
+}
