@@ -66,13 +66,13 @@ export default function InstrumentBand({
                         <BandDates identity={identity} />
                       </p>
                       <BandChoices />
+                      {actions}
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-          {actions ? <div className={styles.actions}>{actions}</div> : null}
           <TickerMobileControls ticker={name} />
         </div>
         <div className={chrome.navigation} data-ticker-navigation="" data-chrome-collision="">

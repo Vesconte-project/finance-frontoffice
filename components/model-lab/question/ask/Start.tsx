@@ -27,6 +27,11 @@ export default function Start({ start, text, busy, onAsk, onMove, children }: Re
               <li key={starter.starter} className={styles.card}>
                 <div className={styles.picture}><StarterDrawing starter={starter} /></div>
                 <div className={styles.cardWords}>
+                  <p className={styles.key}>
+                    {(starter.names ?? []).map((name, i) => <span key={name}><i data-line={i} aria-hidden="true" />{name}</span>)}
+                    {starter.counted ? <span><i data-line={1} aria-hidden="true" />{starter.counted.says}</span> : null}
+                    {starter.first_year && starter.last_year ? <span>{starter.first_year} to {starter.last_year}</span> : null}
+                  </p>
                   <p className={styles.cap}>{KIND_WORDS[starter.kind]}</p>
                   <h3 className={styles.cardTitle}><button type="button" className={styles.cardButton} onClick={() => onMove(starter.moves)}>{starter.title}</button></h3>
                 </div>

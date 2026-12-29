@@ -171,10 +171,3 @@
     transition: none;
   }
 }
-
-/* At the top right of a wide band, over nothing: the name ends before it. */
-.actions {
-  position: absolute;
-  top: 0;
-  right: 24px;
-}

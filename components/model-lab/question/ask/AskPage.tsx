@@ -136,7 +136,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
           {stop ? <StopPanel key={`${stop.code}:${stop.text}`} stop={stop} onMove={move} onEdit={() => { setEditing(true); window.scrollTo({ top: 0 }) }} /> : null}
         </div>
       </div>
-      {known && !short && estimated.length ? <EstimatedDays estimated={facts.estimated} rowIs={facts.judged?.row_is ?? null} onMove={move} busy={busy} /> : null}
+      {known && !short && estimated.length ? <div className={styles.panel}><EstimatedDays estimated={facts.estimated} rowIs={facts.judged?.row_is ?? null} onMove={move} busy={busy} /></div> : null}
       {test ? null : choices}
       <p className="sr-only" role="status">{starting ? ASK.starting : busy ? ASK.waiting : facts?.state === 'counted' && facts.judged ? `${LAB.known}: ${facts.judged.rows}` : ''}</p>
       {canRun && price ? (
