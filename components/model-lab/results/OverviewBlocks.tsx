@@ -63,7 +63,7 @@ export function ReturnChart({ dates, run, benchmark, benchmarkName, family, adde
 
 function Card({ title, href, element, children }: { title: string; href: string | null; element: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col rounded-md border border-[var(--line)] bg-[var(--surface)] px-[18px] py-4" data-overview-card={element} {...boardElement(element)}>
+    <section aria-label={title} className="flex h-full min-w-0 flex-col rounded-md border border-[var(--line)] bg-[var(--surface)] px-[18px] py-4" data-overview-card={element} {...boardElement(element)}>
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
         <h2 className="text-card-title text-content-primary">{title}</h2>
         {href ? <Link href={href} aria-label={`Open ${title}`} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline-offset-2 hover:underline">Open</Link> : null}

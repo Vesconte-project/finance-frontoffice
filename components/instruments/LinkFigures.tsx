@@ -1,3 +1,5 @@
+'use client'
+
 import ChartTable from '@/components/charts/ChartTable'
 import { countedWords, linkValue, luckOf, rangeWords, type Link } from '@/lib/instruments/links'
 import styles from './LinkFigures.module.css'

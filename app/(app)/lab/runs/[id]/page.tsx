@@ -111,7 +111,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   // The thesis's evidence reads its latest run only; it is used here only when it reads this one.
   const own = evidence?.ok && evidence.data.testId === r.id && (evidence.data.variantId === null || evidence.data.variantId === v?.id) ? evidence.data : null
 
-  if (r.status === 'expired' || !v || !detail || !lead || !view) {
+  if (r.status === 'expired' || !v || !detail || !lead) {
     return (
       <div className="space-y-5">
         <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
@@ -122,8 +122,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
     )
   }
 
-  // A signal test keeps its own view: no model, no positions, eight blocks.
-  if (!set && isSignalRun(v.envelope, detail.ok ? detail.data : null)) {
+  // A signal test keeps its own view: no model, no positions, eight blocks. It has no money, so no view of it was asked for.
+  if (!view || (!set && isSignalRun(v.envelope, detail.ok ? detail.data : null))) {
     return (
       <div className="space-y-5">
         <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
