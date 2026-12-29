@@ -11,7 +11,7 @@ import DrawingKey from './DrawingKey'
 import { lineThrough } from './places'
 import styles from './drawings.module.css'
 
-const isUnit = (unit: string): unit is Unit => (UNITS as readonly string[]).includes(unit)
+const isUnit = (unit: string | null): unit is Unit => unit !== null && (UNITS as readonly string[]).includes(unit)
 const hasSides = (values: readonly number[]) => values.some((value) => value < 0) && values.some((value) => value > 0)
 
 /** A relation: one dot for each period, the two going the same way in the accent and opposite ways in grey. */
@@ -24,7 +24,7 @@ export default function PairsDrawing({ drawing, about, rowIs }: { drawing: Extra
   })), [day, a, b, marked, rowIs, ways])
   const line = useMemo(() => lineThrough(a, b), [a, b])
   const axis = (of: DrawingAbout['a'], values: readonly number[]) => {
-    const unit = of && isUnit(of.unit) ? of.unit : 'index', signed = hasSides(values)
+    const unit = of?.unit === null ? null : of && isUnit(of.unit) ? of.unit : 'index', signed = hasSides(values)
     return {
       label: of?.short ?? '', unit: { kind: 'index' as const },
       title: <><span className={styles.wide}>{of?.name}</span><span className={styles.narrow}>{of?.short}</span></>,
@@ -35,6 +35,7 @@ export default function PairsDrawing({ drawing, about, rowIs }: { drawing: Extra
     <>
       <DrawingKey end={oneDot(rowIs)} items={[...(ways ? [{ look: 'dot' as const, label: DRAWING_WORDS.same }, { look: 'greyDot' as const, label: DRAWING_WORDS.opposite }] : []), ...(line ? [{ look: 'ink' as const, label: about.title }] : [])]} />
       <ScatterPath ways ariaLabel={about.title} itemName={capital(rowWord(rowIs, 1))} items={items} x={axis(about.a, a)} y={axis(about.b, b)} line={line ?? undefined} {...(ways ? { filledLabel: DRAWING_WORDS.same, plainLabel: DRAWING_WORDS.opposite } : {})} />
+      {about.a?.unit === null || about.b?.unit === null ? <p className="mt-2 text-body-sm text-content-secondary">{DRAWING_WORDS.noCurrency}</p> : null}
     </>
   )
 }

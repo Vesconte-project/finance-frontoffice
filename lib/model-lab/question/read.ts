@@ -142,7 +142,7 @@ export const readAsk = obj({
 export const readMeasures = obj({
   data, total: num, next_cursor: orNull(str),
   items: list(obj({
-    concept: str, measure: str, thing: str, detail, group: str, name: str, of: str, every: oneOf(['day', 'week', 'month', 'quarter', 'year']), unit, values: num, told: num, first: day, last: day, estimated: num,
+    concept: str, measure: str, thing: str, detail, group: str, name: str, of: str, every: oneOf(['day', 'week', 'month', 'quarter', 'year']), unit: orNull(unit), values: num, told: num, first: day, last: day, estimated: num,
     right: oneOf(['may_be_used', 'not_in_models', 'internal_only']), roles: list(oneOf(ROLES)),
   })),
 })
@@ -185,7 +185,7 @@ export const readFinalTest = obj(
 )
 
 /** Each type has its own main numbers. */
-const shownLink = obj({ value: num, unit, same_side: orNull(sameSide), size: orNull(obj({ when: num, when_unit: unit, moves: num, low: orNull(num), high: orNull(num), unit, says: str })), says: sentence })
+const shownLink = obj({ value: num, unit, same_side: orNull(sameSide), size: orNull(obj({ when: num, when_unit: orNull(unit), moves: num, low: orNull(num), high: orNull(num), unit: orNull(unit), says: str })), says: sentence })
 const shownAfter = obj({ value: num, usual: num, unit, median: num, usual_median: num, above_usual: obj({ times: num, of: num }), says: sentence })
 const shownNumber = obj({ miss: num, against: num, unit, rows: num, says: sentence })
 const shownYesNo = obj({
@@ -230,7 +230,8 @@ const extra = obj(
   { extra: oneOf(EXTRAS), state: oneOf(EXTRA_STATES), says: sentence },
   { lines: list(str), rows: num, value: optionalNum, line: str, to_days: optionalNum, value_low: optionalNum, value_high: optionalNum, taken_out: num, gain: num, luck_in_100: num, unit }
 )
-const axis = obj({ name: str, short: str, unit: oneOf(COLUMN_UNITS) })
+/** A unit is null for money whose currency is not known, or that is in more than one. */
+const axis = obj({ name: str, short: str, unit: orNull(oneOf(COLUMN_UNITS)) })
 
 /** `GET /tests/{test_id}/answer`. */
 export const readAnswer = obj({
@@ -268,7 +269,7 @@ const forecast = obj({
   now: orNull(obj({ until: day, value: num, low: num, high: num })), unit, title: str, title_of_change: orNull(str), sent: num, of: num, apart_from: orNull(day),
 })
 const chances = obj({ kind: oneOf(['chances']), day: list(day), value: list(num), usual: list(num), came: list(optionalNum), so: list(pair), sent: num, of: num, apart_from: orNull(day) }, { unit })
-const steps = obj({ kind: oneOf(['steps']), steps: list(obj({ from: num, to: num, rows: num, value: num })), day: list(day), gain: list(num), unit_a: unit, unit, title: str, sent: num, of: num, apart_from: orNull(day) })
+const steps = obj({ kind: oneOf(['steps']), steps: list(obj({ from: num, to: num, rows: num, value: num })), day: list(day), gain: list(num), unit_a: orNull(unit), unit: orNull(unit), title: str, sent: num, of: num, apart_from: orNull(day) })
 const DRAWINGS = { pairs, after, forecast, chances, steps } as const
 /** `GET /tests/{test_id}/drawing`. The columns of one drawing have the same length. */
 export const readDrawing: Read<Of<typeof pairs> | Of<typeof after> | Of<typeof forecast> | Of<typeof chances> | Of<typeof steps>> = (v, at) => {
@@ -284,7 +285,7 @@ export const readDrawing: Read<Of<typeof pairs> | Of<typeof after> | Of<typeof f
   return drawing
 }
 
-const cases = obj({ columns: list(obj({ key: str, name: str, unit: oneOf(COLUMN_UNITS) })), rows: list(mapOf(orNull(either(str, num)))), order: oneOf(['newest_first']), next_cursor: orNull(str), of: num, written: num })
+const cases = obj({ columns: list(obj({ key: str, name: str, unit: orNull(oneOf(COLUMN_UNITS)) })), rows: list(mapOf(orNull(either(str, num)))), order: oneOf(['newest_first']), next_cursor: orNull(str), of: num, written: num })
 /** `GET /tests/{test_id}/cases`. */
 export const readCases: typeof cases = (v, at) => {
   const read = cases(v, at)

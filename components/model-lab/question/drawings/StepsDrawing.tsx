@@ -17,6 +17,7 @@ export default function StepsDrawing({ drawing, about, rowIs }: { drawing: Extra
       <p className={styles.heads}><span>{about.a?.name ?? DRAWING_WORDS.group}</span><span>{title}</span></p>
       <BarRows label={title} rows={steps.map((step, index) => ({ key: String(index), name: span(step.from, step.to), value: step.value, word: written(step.value, unit, { signed }), own: true }))} />
       <ChartTable caption={title} head={[about.a?.short ?? DRAWING_WORDS.group, DRAWING_WORDS.average, DRAWING_WORDS.cases]} rows={() => steps.map((step, index) => ({ key: String(index), cells: [span(step.from, step.to), written(step.value, unit, { signed }), count(step.rows)] }))} />
+      {of === null || unit === null ? <p className="mt-2 text-body-sm text-content-secondary">{DRAWING_WORDS.noCurrency}</p> : null}
       <p className="sr-only">{`One value for each ${rowWord(rowIs, 1)}, ${rowDay(drawing.day[0], rowIs)} to ${rowDay(drawing.day[drawing.day.length - 1], rowIs)}.`}</p>
     </>
   )

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import { count, inHundred, rowDay, written } from '@/lib/model-lab/question/numbers'
-import { afterBig, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
+import { afterBig, DRAWING_WORDS, farOff, farOffRival, gainText, linkThen, medianText, RESULT, rowWord, simpleWord, unavailableWord } from '@/lib/model-lab/question/words'
 import type { Answer } from '@/lib/model-lab/question/types'
 import Said from './Said'
 import styles from './answer.module.css'
@@ -18,7 +18,7 @@ function linkFacts(answer: Answer): Card | null {
   const said = before?.shown ? linkThen(before.number, before.shown.value, before.shown.unit) : RESULT.link
   const link: Fact = { id: 'link', value: gainText(value, unit), label: said }
   const sized: Fact | null = size
-    ? { id: 'size', value: gainText(size.moves, size.unit), label: <>{size.says}{size.low !== null && size.high !== null ? ` Range ${gainText(size.low, size.unit)} to ${gainText(size.high, size.unit)}.` : ''}</> }
+    ? { id: 'size', value: gainText(size.moves, size.unit), label: <>{size.says}{size.low !== null && size.high !== null ? ` Range ${gainText(size.low, size.unit)} to ${gainText(size.high, size.unit)}.` : ''}{size.unit === null || size.when_unit === null ? ` ${DRAWING_WORDS.noCurrency}` : ''}</> }
     : unavailable['shown.size'] ? { id: 'size', value: <MissingValue reason={unavailableWord(answer, 'shown.size')} variant="label" />, label: 'How much one did for a move of the other.' } : null
   const rest = says.length ? <> <Said pieces={says} /></> : null
   if (!same) return { big: link.value, lead: <>{said}{rest}</>, facts: sized ? [sized] : [] }

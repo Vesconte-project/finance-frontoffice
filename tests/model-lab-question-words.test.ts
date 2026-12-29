@@ -140,6 +140,21 @@ test('the final test of what happens after: beside the usual, and never called a
   assert.match(finalLine(after, 'after')!, /^\+1\.20%, .* \+0\.40%$/)
 })
 
+test('money without a known currency is written with no unit, and every place that has it is read', () => {
+  assert.equal(written(1234.567, null), '1,234.57')
+  assert.equal(words.gainText(-3.2, null), '−3.20')
+  const measures = example('measures') as unknown as { items: object[] }
+  assert.ok(read.readMeasures({ ...measures, items: measures.items.map((item) => ({ ...item, unit: null })) }, 'measures').items.every((item) => item.unit === null))
+  const cases = example('cases.link') as unknown as { columns: object[] }
+  assert.ok(read.readCases({ ...cases, columns: cases.columns.map((column) => ({ ...column, unit: null })) }, 'cases').columns.every((column) => column.unit === null))
+  const steps = read.readDrawing({ ...(example('drawing.steps') as unknown as object), unit_a: null, unit: null }, 'drawing')
+  assert.ok(steps.kind === 'steps' && steps.unit === null && steps.unit_a === null)
+  type Shown = { shown: { size: object }; drawing: { a: object; b: object } }
+  const link = example('answer.link') as unknown as Shown
+  const a = read.readAnswer({ ...link, shown: { ...link.shown, size: { ...link.shown.size, unit: null, when_unit: null } }, drawing: { ...link.drawing, a: { ...link.drawing.a, unit: null }, b: { ...link.drawing.b, unit: null } } }, 'answer')
+  assert.equal(a.drawing!.a!.unit, null)
+})
+
 test('an old row whose run is gone, and its answer, are read with what is left', () => {
   const list = example('questions') as unknown as { items: Record<string, unknown>[] }
   const rows = read.readQuestions({ ...list, items: list.items.map((row) => ({ ...row, run_id: null, data_to: null })) }, 'questions')

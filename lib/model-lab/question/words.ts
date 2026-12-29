@@ -72,7 +72,7 @@ export function rangeText(low: number, high: number, unit: Unit): string {
   return `${end(low)} to ${end(high)}`
 }
 /** The number of a statement with its sign: `+0.02`, `+0.05%`. */
-export const gainText = (value: number, unit: Unit): string => (unit === 'percent' ? written(value, unit, { signed: true }) : drawn(value, unit, { signed: true }))
+export const gainText = (value: number, unit: Unit | null): string => (unit === 'percent' ? written(value, unit, { signed: true }) : drawn(value, unit, { signed: true }))
 
 const RANGE_RIGHT = (n: number) => `Of 100 ranges made like this, ${drawn(n, 'in_100')} are right.`
 
@@ -537,6 +537,7 @@ export const inHundredOf = (luck: Readonly<{ alone_in_100: number; counted_in_10
 export const DRAWING_WORDS = {
   same: 'Same way', opposite: 'Opposite ways', miss: 'Its average miss', apart: 'Kept apart', waits: 'Not judged yet', said: 'What it said', came: 'What came', notYet: 'Not known yet',
   changeSaid: 'Change it said', changeCame: 'Change that came', average: 'The average after it', usual: 'The usual', eachTime: 'Each time', against: 'Against the simple answers', yes: 'Yes', no: 'No', alreadySo: 'Already so', saidOnAverage: 'Said on average', cases: 'Cases', group: 'Group',
+  noCurrency: 'Money whose currency is not known, or in more than one.',
 } as const
 export const oneDot = (rowIs: RowIs): string => `One dot, one ${rowWord(rowIs, 1)}`
 export const lastYears = (shown: number, all: number): string => `The last ${count(shown)} years of ${count(all)}`

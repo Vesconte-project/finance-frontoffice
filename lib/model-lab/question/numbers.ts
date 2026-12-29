@@ -17,8 +17,8 @@ const grouped = (digits: string): string => {
   return part ? `${parted}.${part}` : parted
 }
 
-/** The digits alone. `signed` writes + too; `places` is for the one list or axis whose lines need more or fewer. */
-export function drawn(value: number, unit: WrittenUnit, { signed = false, places = PLACES[unit] ?? 2 }: Readonly<{ signed?: boolean; places?: number }> = {}): string {
+/** The digits alone. A null unit is money whose currency is not known, or in more than one: it has no sign of its own. `signed` writes + too; `places` is for the one list or axis whose lines need more or fewer. */
+export function drawn(value: number, unit: WrittenUnit | null, { signed = false, places = (unit === null ? undefined : PLACES[unit]) ?? 2 }: Readonly<{ signed?: boolean; places?: number }> = {}): string {
   // A link has one way of being written on the whole site (`lib/instruments/links.ts`).
   if (unit === 'link' && signed && places === PLACES.link) return linkValue(value)
   // Half goes away from zero, on the number as it was sent and not on its binary neighbour.
@@ -31,8 +31,9 @@ export function drawn(value: number, unit: WrittenUnit, { signed = false, places
 const SYMBOL: Readonly<Record<string, string>> = { USD: '$', EUR: '€', GBP: '£', JPY: '¥' }
 
 /** The number with its unit, as it stands alone: `3.31%`, `0.39 points`, `$1.06`. */
-export function written(value: number, unit: WrittenUnit, options: Readonly<{ signed?: boolean; places?: number }> = {}): string {
+export function written(value: number, unit: WrittenUnit | null, options: Readonly<{ signed?: boolean; places?: number }> = {}): string {
   const text = drawn(value, unit, options)
+  if (unit === null) return text
   if (unit === 'percent') return `${text}%`
   if (unit === 'points' || unit === 'points of chance' || unit === 'working days') return `${text} ${unit}`
   if (unit === 'month') return `${text} ${text === '1' ? 'month' : 'months'}`
