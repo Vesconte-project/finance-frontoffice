@@ -12,7 +12,7 @@ import { runKey, type RunKey } from '@/lib/model-lab/question/draft'
 import { finalBlocks, keptFrom, lookWords } from '@/lib/model-lab/question/final-words'
 import { count } from '@/lib/model-lab/question/numbers'
 import type { Drawing, FinalTestProps, FinalTestRead, QuestionRun } from '@/lib/model-lab/question/types'
-import { ASK_ERRORS, STOP_WORDS, capital, failureWord, priceText, RUN_TEXT, rowWord, rowsText, timeText } from '@/lib/model-lab/question/words'
+import { ASK_ERRORS, STOP_WORDS, failureWord, priceText, RUN_TEXT, rowWord, rowsText } from '@/lib/model-lab/question/words'
 import { pollTab } from '@/lib/model-lab/run-poll'
 import { cn } from '@/lib/utils'
 import SignInLink from '../../SignInLink'
@@ -150,7 +150,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
           </div>
           <div className="space-y-1.5 text-left sm:text-right">
             {button('Run the final test')}
-            <p className="text-caption text-content-muted">{test.price?.provisional ? 'An example price. ' : ''}{test.time ? `${capital(timeText(test.time.at_most_seconds))}. ` : ''}No limit.</p>
+            <p className="text-caption text-content-muted">{test.price?.provisional ? 'An example price. ' : ''}No limit on how often.</p>
           </div>
         </div>
       ) : null}

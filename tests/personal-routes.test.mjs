@@ -127,11 +127,13 @@ function setup(options = {}) {
   const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/account/closing': closing, '@/lib/analytics-ingest': ingest,
     '@/lib/measurement': { BROWSER_MEASUREMENT: options.measured ?? false },
     '@/lib/observability/vercel-log': { logTelemetryEvent: event => logs.push(event) } }, env, fetch)
-  const opened = []
+  const opened = [], asked = []
   const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing,
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
     '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
-    '@/lib/model-lab/bff': { handleModelLabRequest: async () => ({ status: 200, body: { ok: true } }) } }, env, fetch)
+    '@/lib/model-lab/bff': { handleModelLabRequest: async () => ({ status: 200, body: { ok: true } }) },
+    '@/lib/model-lab/question/passage': built('../.test-build/lib/model-lab/question/passage.js'),
+    '@/lib/model-lab/question/server': { questionSend: async session => async (...call) => { asked.push([session, ...call]); return { ok: true } } } }, env, fetch)
   const companies = load('app/api/companies/figures/route.ts', { ...imports, '@/lib/surface-access': surface,
     '@/lib/company-figures-proxy': { proxyCompanyFigures: async () => Response.json({ figures: [] }) } }, env, fetch)
   const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
@@ -167,7 +169,7 @@ function setup(options = {}) {
     './account/closing': closing, './platform-client': platform, './platform-server': session,
     // The one function it takes from there, which reads a list and nothing else.
     './account/removals': { standingRemoval }, './removals': { readRemovals } }, env, fetch)
-  return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
+  return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, asked, companies, companiesPage, navigation, relay, released,
     watchlistPage, scorecards, shown, named }
 }
 
@@ -841,6 +843,26 @@ test('a watchlist that cannot be read says so in both versions, and an empty one
   const repeated = setup({ ...figuresOpen, watchlist: { tickers: ['synth', 'SYNTH ', 'NEXT', ''] } })
   renderToStaticMarkup(await repeated.watchlistPage())
   assert.deepEqual(Array.from(repeated.shown[0].list, ({ ticker }) => ticker), ['SYNTH', 'NEXT'])
+})
+
+test('a question passes the same door: closed it does not exist, open it goes on with the session and without an account from the browser', async () => {
+  const context = parts => ({ params: Promise.resolve({ parts }) })
+  const at = path => new URL(`https://example.invalid/api/model-lab/question/${path}`)
+  const closed = setup()
+  const refused = await closed.lab.POST({ method: 'POST', headers: new Headers(), nextUrl: at('ask'), get body() { throw Error('The body was read') } }, context(['question', 'ask']))
+  assert.equal(refused.status, 404)
+  assert.equal(closed.asked.length, 0)
+
+  const open = setup({ features: authorized })
+  const answer = await open.lab.GET({ method: 'GET', headers: new Headers(), nextUrl: at('measures?q=coffee&account_id=other') }, context(['question', 'measures']))
+  assert.equal(answer.status, 200)
+  assert.equal(answer.headers.get('Cache-Control'), 'private, no-store')
+  assert.equal(open.asked.length, 1)
+  const [session, method, path, call] = open.asked[0]
+  assert.ok(session)
+  assert.deepEqual([method, path, { ...call.query }], ['GET', '/measures', { q: 'coffee' }])
+  // Its own passage alone: today's routes have no PATCH.
+  assert.equal((await open.lab.PATCH({ method: 'PATCH', headers: new Headers(), body: null, nextUrl: at('') }, context(['theses', 'x']))).status, 404)
 })
 
 test('the platform relay is not a way around the Model Lab route', async () => {

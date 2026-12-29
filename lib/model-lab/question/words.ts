@@ -507,7 +507,6 @@ export const judgedWord = (rowIs: RowIs, learns: boolean): string => `${capital(
 export const learnWord = (rowIs: RowIs): string => `${capital(rowWord(rowIs, 2))} only to learn from`
 export const apartWord = (rowIs: RowIs): string => `${capital(rowWord(rowIs, 2))} kept apart`
 export const daysText = (first: string, last: string, rowIs: RowIs): string => (first === last ? rowDay(first, rowIs) : `${rowDay(first, rowIs)} to ${rowDay(last, rowIs)}`)
-export const secondsText = (seconds: number): string => capital(timeText(seconds))
 
 /** What the months kept apart do to the run, in the counts of the server. */
 export function apartSays(facts: Pick<Facts, 'apart' | 'judged'>): readonly string[] {

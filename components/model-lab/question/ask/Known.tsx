@@ -36,8 +36,8 @@ export default function Known({ ask, facts, price, coins, canRun, short, childre
         {ask.tries.luck_counts > 1 ? <Row name={ASK.triesCounted} value={count(ask.tries.luck_counts)} /> : <Row name={ASK.yourTry} value={`${count(ask.tries.this)} ${ASK.onThis}`} />}
         {price && price.versions > 1 ? <Row name={ASK.triesInRun} value={count(price.versions)} /> : null}
         {one ? <Row name={ASK.estimated} value={`${count(one.estimated)} of ${count(one.values)}`} under={`${one.name}${one.wait.working_days === null ? '' : `, ${count(one.wait.working_days)} working days after${one.wait.after === 'period_end' ? ' the period' : ''}`}`} /> : null}
-        {apart ? <Row name={ASK.finalLater} value={priceText(apart.price)} under={`${apart.price.provisional ? 'an example price, ' : ''}${timeText(apart.time.at_most_seconds)}`} /> : null}
-        {canRun && ask.time ? <Row name={ASK.time} value={timeText(ask.time.at_most_seconds)} phone={false} /> : null}
+        {apart ? <Row name={ASK.finalLater} value={priceText(apart.price)} under={apart.price.provisional ? 'an example price' : null} /> : null}
+        {canRun && ask.time ? <Row name={ASK.time} value={timeText(ask.time.at_most_seconds)} /> : null}
         {canRun && price ? <Row name={price.provisional ? ASK.examplePrice : ASK.price} value={priceText(price)} under={coins ? coinsText(coins) : null} phone={false} /> : null}
       </dl>
       {why ? <p className={styles.why}>{COUNT_WORDS[why]}</p> : null}

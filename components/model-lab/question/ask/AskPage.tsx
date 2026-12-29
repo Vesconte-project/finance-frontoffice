@@ -8,7 +8,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl'
 import { labHref } from '@/lib/model-lab/ia'
 import { rowDay } from '@/lib/model-lab/question/numbers'
 import type { AskPageProps, Measure, Move } from '@/lib/model-lab/question/types'
-import { ASK, KIND_WORDS, LAB, priceText, secondsText } from '@/lib/model-lab/question/words'
+import { ASK, KIND_WORDS, LAB, priceText } from '@/lib/model-lab/question/words'
 import AddThing from '../box/AddThing'
 import QuestionBox from '../box/QuestionBox'
 import EstimatedDays from '../drawings/EstimatedDays'
@@ -149,7 +149,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
       <p className="sr-only" role="status">{starting ? ASK.starting : busy ? ASK.waiting : facts?.state === 'counted' && facts.judged ? `${LAB.known}: ${facts.judged.rows}` : ''}</p>
       {canRun && price ? (
         <div className={styles.dock} data-ask-dock="">
-          <span><b>{priceText(price)}</b>{price.provisional ? `${ASK.anExamplePrice} ` : ''}{ask.time ? `${secondsText(ask.time.at_most_seconds)}.` : ''}</span>
+          <span><b>{priceText(price)}</b>{price.provisional ? ASK.anExamplePrice : ''}</span>
           {runButton}
         </div>
       ) : null}

@@ -46,7 +46,7 @@ test('StepRail marks the current step, ticks earlier ones, and renders links whe
   const html = render(StepRail, { steps, current: 'stocks' })
   assert.match(html, /<nav aria-label="Steps"/)
   assert.equal(html.match(/aria-current="step"/g)?.length, 1)
-  assert.match(html, /<a href="\/lab\/new\?step=stocks" aria-current="step"/)
+  assert.match(html, /<a href="\/lab\/new\/money\?step=stocks" aria-current="step"/)
   assert.equal(html.match(/<a href=/g)?.length, 3)
   assert.doesNotMatch(html, /<button/)
   // Only the step before the current one is done: one tick and one ", done".

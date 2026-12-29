@@ -1,5 +1,5 @@
 import { formatFullDay, formatMonth } from '../../format-date'
-import { linkValue } from '../../instruments/links'
+import { linkValue, wholeOf100 } from '../../instruments/links'
 import type { Piece, RowIs, Unit } from './types'
 
 /**
@@ -42,7 +42,7 @@ export function written(value: number, unit: WrittenUnit, options: Readonly<{ si
 }
 
 /** A share of 100: whole, and `under 1` for what is not zero and would be written 0. */
-export const inHundred = (value: number): string => (value > 0 && value < 1 ? 'under 1' : drawn(value, 'in_100'))
+export const inHundred = (value: number): string => (value > 0 && value < 1 ? 'under 1' : wholeOf100(value))
 export const timesInHundred = (value: number): string => (inHundred(value) === '1' || inHundred(value) === 'under 1' ? 'time in 100' : 'times in 100')
 
 /** An amount of coins to its last decimal, as the run takes it: rounded, a price that changed could read the same. */

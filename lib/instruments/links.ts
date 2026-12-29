@@ -22,8 +22,10 @@ export type Link = LinkRange & {
 export const LINK = { kind: 'index', decimals: 2 } as const
 export const linkValue = (value: number) => formatSignedInstrumentValue(value, LINK)
 export const SCALE = '1 is always together, −1 always opposite'
-/** "3.4", "32", "less than 1": of 100. Under 10 the decimal stays, because a range leaves out 0 at 5 and not at 5.4. */
-export const luckOf = (luck: number) => (luck < 1 ? 'less than 1' : luck > 99 ? 'more than 99' : String(luck < 10 ? luck : Math.round(luck)))
+/** How often of 100, as a whole number: the one way on the whole site, the Lab too. The exact value stays with the exact figures. */
+export const wholeOf100 = (value: number) => String(Math.round(Number(value.toPrecision(12))))
+/** "9", "32", "less than 1": of 100. */
+export const luckOf = (luck: number) => (luck < 1 ? 'less than 1' : luck > 99 ? 'more than 99' : wholeOf100(luck))
 export const rangeWords = ({ low, high }: LinkRange) => (low === null || high === null ? null : `${linkValue(low)} to ${linkValue(high)}`)
 const UNMEASURED = 'too few changes to measure its range or its luck'
 /** Under the name of one, where its link is written beside it. */

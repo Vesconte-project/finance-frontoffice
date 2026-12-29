@@ -32,6 +32,14 @@ test('one function rounds, once: 0.36497 is 0.36', () => {
   assert.deepEqual([scaleEnd(-0.098, 0.14, 'link'), scaleEnd(-0.0632, 0.01269, 'points'), scaleEnd(-4.7, 18.08, 'points of chance')], [0.3, 0.1, 20])
 })
 
+test('no sentence of the price promises a duration', () => {
+  const price = { amount: 0.9, unit: { one: 'coin', many: 'coins' } }
+  assert.equal(words.priceText(price), '0.9 coins')
+  const root = join(process.cwd(), 'components', 'model-lab', 'question')
+  for (const file of (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx')))
+    for (const line of readFileSync(join(root, file), 'utf8').split('\n')) if (/provisional|priceText\(/.test(line)) assert.doesNotMatch(line, /timeText|at_most_seconds|minute/, file)
+})
+
 test('no file of a question rounds a number by itself', () => {
   const root = join(process.cwd(), 'components', 'model-lab', 'question')
   const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f))
