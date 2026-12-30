@@ -78,6 +78,8 @@ export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   wanted: Float64Array
   /** Every whole name of a currency, and the word for its money. */
   money: Map<string, Named>
+  /** The code of every currency, coin and commodity, and whether it is a currency's. */
+  codes: Map<string, boolean>
   /** The words for the money of each currency, by row: "dollar", "dolar". */
   moneyWords: Map<number, ReadonlySet<string>>
   kinds: Set<string>
@@ -155,7 +157,7 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
 export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): Generator<void, PreparedIndex<Row>, void> {
   const byTerm = new Map<string, Posting[]>()
   const fields: Field[] = []
-  const money = new Map<string, Named>()
+  const money = new Map<string, Named>(), codes = new Map<string, boolean>()
   const moneyWords = new Map<number, ReadonlySet<string>>()
   const translated = new Map<string, ReadonlySet<string>>()
   const nameMoney = (name: string, claim: number, rank: number, owner: Money) => {
@@ -264,7 +266,8 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
       for (const name of [...aliases, ...english]) if (name) nameMoney(name, CLAIM.lent, rank, owner)
       for (const word of elsewhere) translated.set(word, new Set([...translated.get(word) ?? [], ...english]))
     }
-    if ((row.kind === 'crypto' || row.kind === 'commodity') && row.code?.length === 3) nameMoney(row.code.toLowerCase(), CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
+    if ((row.kind === 'crypto' || row.kind === 'commodity') && row.code) nameMoney(row.code.toLowerCase(), CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
+    if ((row.kind === 'currency' || row.kind === 'crypto' || row.kind === 'commodity') && row.code) { const code = row.code.toLowerCase(); codes.set(code, row.kind === 'currency' || (codes.get(code) ?? false)) }
     for (const alias of aliases) if (alias && !own.has(alias)) addField(r, given.has(alias) ? 'alias' : 'lent', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
 
@@ -304,6 +307,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     fields,
     wanted: Float64Array.from(rows, wantedShare),
     money,
+    codes,
     moneyWords,
     kinds: new Set(rows.map(({ kind }) => kind)),
     names: nameTexts,
@@ -641,6 +645,12 @@ function moneyNamed(index: PreparedIndex, name: string): readonly Money[] {
 
 type Pair = { base: Money; against: Money }
 
+/** "dogeusd": every way to part one word into two codes, one of them a currency's. A word of the index, or the start of one, is itself. */
+function codesIn({ codes, terms }: PreparedIndex, word: string): string[][] {
+  if (terms[firstAtOrAfter(terms, word)]?.startsWith(word)) return []
+  return Array.from({ length: Math.max(0, word.length - 1) }, (_, i) => [word.slice(0, i + 1), word.slice(i + 1)]).filter(([first, second]) => codes.has(first) && codes.has(second) && (codes.get(first) || codes.get(second)))
+}
+
 /**
  * "eurusd", "eur/usd", "usd to eur", "euro dollar". The dollar is what the others are quoted in, so a pair with it is the other
  * currency's page; so is a pair with a word that several go by, one pair for each. "Kiwi dollar" is no pair: a dollar is what the kiwi is.
@@ -649,7 +659,7 @@ function readPairs(index: PreparedIndex, rawQuery: string): Pair[] {
   const text = fold(rawQuery).replace(/^\d+ /, '').replace(/ x$/, '')
   const compact = /^([a-z]{3})([a-z]{3})$/.exec(text)
   const spoken = words(text).filter((word) => !BETWEEN_PAIR.has(word))
-  const splits = compact ? [[compact[1], compact[2]]] : spoken.slice(1).map((_, i) => [spoken.slice(0, i + 1).join(' '), spoken.slice(i + 1).join(' ')])
+  const splits = spoken.length === 1 ? [...(compact ? [[compact[1], compact[2]]] : []), ...codesIn(index, text)] : spoken.slice(1).map((_, i) => [spoken.slice(0, i + 1).join(' '), spoken.slice(i + 1).join(' ')])
   for (const [first, second] of splits) {
     const bases = moneyNamed(index, first), others = moneyNamed(index, second)
     if (bases.length === 0 || others.length === 0 || Math.min(bases.length, others.length) > 1) continue

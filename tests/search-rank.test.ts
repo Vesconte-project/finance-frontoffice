@@ -150,6 +150,20 @@ test('a coin and a currency with one word have it by who has it as a code, which
   for (const order of [rows, [...rows].reverse()]) assert.deepEqual(rankRows(prepare(order), 'sol usd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['crypto:solana', 'USD']])
 })
 
+test('a pair written as one word is read from the codes the list has, however long, and never out of a word or a ticker', () => {
+  const coin = (code: string, name: string): SearchableRow => ({ id: `crypto:${name.toLowerCase()}`, kind: 'crypto', name, code }), money = (code: string, name: string): SearchableRow => ({ id: `currency:${code.toLowerCase()}`, kind: 'currency', name, code })
+  const coins = [coin('BTC', 'Bitcoin'), coin('DOGE', 'Dogecoin'), coin('LINK', 'Chainlink'), coin('AVAX', 'Avalanche'), coin('NEAR', 'Near'), coin('HYPE', 'Hyperliquid'), coin('S', 'Sonic'), coin('OP', 'Optimism'), coin('SAND', 'Sandbox'), coin('USDT', 'Tether'), coin('T', 'Threshold')]
+  const others: SearchableRow[] = [money('USD', 'US dollar'), money('EUR', 'Euro'), money('TOP', 'Tongan paanga'), money('TRY', 'Turkish lira'), { id: 'STOP', kind: 'company', name: 'Stop Shops', code: 'STOP' }, { id: 'OPTY', kind: 'company', name: 'Optryx', code: 'OPTY' }, { id: 'LINE', kind: 'company', name: 'Lineage', code: 'LINE' }]
+  const with_ = prepare([...coins, ...others]), without = prepare(others), top = (typed: string) => { const [one] = rankRows(with_, typed); return one && [one.row.id, one.against?.code] }
+  for (const [typed, id, against] of [['btcusd', 'bitcoin', 'USD'], ['dogeusd', 'dogecoin', 'USD'], ['DOGEUSD', 'dogecoin', 'USD'], ['usddoge', 'dogecoin', 'USD'], ['linkeur', 'chainlink', 'EUR'], ['avaxusd', 'avalanche', 'USD'], ['neareur', 'near', 'EUR'], ['hypeusd', 'hyperliquid', 'USD'], ['opeur', 'optimism', 'EUR'], ['usdteur', 'tether', 'EUR'], ['doge/usd', 'dogecoin', 'USD'], ['link eur', 'chainlink', 'EUR']])
+    assert.deepEqual(top(typed), [`crypto:${id}`, against], typed)
+  // The other half is a currency: two coins are no pair, and a word of the list or the start of one is itself.
+  for (const typed of ['sandlink', 'stop', 'optry', 'usdt', 'near', 'link', 'hype']) assert.ok(rankRows(with_, typed).every(({ against }) => !against), typed)
+  assert.deepEqual([top('stop'), top('optry'), top('usdt')], [['STOP', undefined], ['OPTY', undefined], ['crypto:tether', undefined]])
+  // Without the coin there is no pair to read.
+  assert.ok(rankRows(without, 'dogeusd').every(({ against }) => !against))
+})
+
 test('7. an ambiguous word shows its meanings first', () => {
   const gold = searchIndexItems(index.items, 'gold').slice(0, 4).map(({ item }) => item.kind)
   assert.equal(gold[0], 'commodity')
