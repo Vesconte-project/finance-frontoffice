@@ -1,0 +1,16 @@
+/* Each on a line of its own, at the foot of a block. */
+.foot {
+  display: block;
+}
+
+.none {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* What is still being built, in the room kept for a block that came late. */
+.waiting {
+  display: grid;
+}

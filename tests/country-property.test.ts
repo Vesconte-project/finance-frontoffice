@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ready } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
-import { anewWords, averageWords, besideCountry, fallWords, loanColumns, NO_FIGURES_HERE, ratesNote } from '../lib/instruments/property'
-import { readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed, readPricesByCountry } from '../lib/instruments/property-reader'
-import { homePrices, homesAndIncomes, loanRates, loansAgreed, pricesByCountry } from '../lib/instruments/property-source'
+import { NO_FIGURES_HERE, NOT_YET } from '../lib/instruments/country-figures'
+import { anewWords, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, ratesNote } from '../lib/instruments/property'
+import { readCommercialPrices, readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed } from '../lib/instruments/property-reader'
+import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed } from '../lib/instruments/property-source'
 // The answers of the stub backend.
 const { instrumentPropertyFixture } = require('../../e2e/fixtures/instrument-property.mjs') as { instrumentPropertyFixture: (path: string, query: URLSearchParams) => { status: number; body: unknown } } // eslint-disable-line @typescript-eslint/no-require-imports -- the tests compile to CommonJS
 
-/* Homes in a country: how each answer is read, what is said of it, and that no figure is ours. */
+/* Property in a country: how each answer is read, what is said of it, and that no figure is ours. */
 
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 type Change = (body: Json) => void
@@ -17,8 +18,7 @@ const reads = <T,>(line: string, read: (payload: unknown, id: string) => T | nul
   change(body)
   return read(body, id)
 }
-const prices = reads('house_price_index_real', readHomePrices), rates = reads('new_home_loan_rate', readLoanRates), incomes = reads('price_to_income', readHomesAndIncomes), loans = reads('new_home_loans', readLoansAgreed)
-const others = (change: Change = () => {}) => { const body = structuredClone(instrumentPropertyFixture('/v1/instruments/values', new URLSearchParams('kind=country&figures=house_price_index_real_10y&dates=2026-12-30')).body); change(body); return readPricesByCountry(body) }
+const prices = reads('house_price_index_real', readHomePrices), rates = reads('new_home_loan_rate', readLoanRates), incomes = reads('price_to_income', readHomesAndIncomes), loans = reads('new_home_loans', readLoansAgreed), commercial = reads('commercial_property_prices', readCommercialPrices)
 const refused = (read: (change: Change) => unknown, changes: readonly Change[]) => changes.forEach((change, at) => assert.throws(() => read(change), AnswerError, `change ${at}`))
 
 test('house prices are drawn as the change since each range began, with the change that was sent', () => {
@@ -75,19 +75,6 @@ test('loans agreed are the sums that were sent, and a quarter without its months
   assert.equal(columns.at(-1)!.label, 'Q3 2026')
 })
 
-test('countries are ranked on the quarter they share, and those without it are named', () => {
-  const came = others()!, { own, rows, note } = besideCountry(came, 'country:qa-homes', 'Qa Homes')
-  assert.deepEqual(own && [own.name, own.value], ['Qa Homes', 61.5])
-  assert.equal(rows.length, 40)
-  assert.ok(rows.every((row, at) => row.key !== 'country:qa-homes' && (at === 0 || rows[at - 1].value! >= row.value!)))
-  assert.deepEqual([rows[0].name, rows[0].value, rows[0].href], ['Qa Place 1', 96, '/countries/qa-place-1/property'])
-  assert.equal(note, 'Ten years to Q2 2026, of the 41 countries with that quarter. Without it: Qa Place Behind and Qa Place Stopped.')
-  const none = besideCountry(came, 'country:qa-homes-none', 'Qa No Homes')
-  assert.deepEqual([none.own, none.rows.length, none.note], [null, 41, 'Ten years to Q2 2026, of the 41 countries with that quarter. Qa No Homes is not among them. Without it: Qa Place Behind and Qa Place Stopped.'])
-  // One that has only an older quarter is named once.
-  assert.equal(besideCountry(came, 'country:qa-place-behind', 'Qa Place Behind').note, 'Ten years to Q2 2026, of the 41 countries with that quarter. Qa Place Behind is not among them. Without it: Qa Place Stopped.')
-})
-
 test('a new way of counting inside the house prices is said, with the ranges that it takes away', () => {
   // As sent: a range over it has no change of that line, and the falls are not given.
   const over = (at: number, date: string): Change => (body) => { body.series[at].breaks = [date]; if (at === 0) body.falls = null; for (const range of body.ranges) if (range.from < date) range.changes = range.changes.filter(({ series }: Json) => at === 1 ? series !== 'house_price_index' : false) }
@@ -139,6 +126,49 @@ test('each quarter without a sum says why, and no recent quarter is a state and 
   assert.deepEqual(loans('qa-homes', (body) => { body.measures = [] })!.quarters, [])
 })
 
+test('commercial property and homes begin at one point, end where both do, and change as was sent', () => {
+  const came = commercial('qa-homes', (body) => { body.sameStart.at(-1).changes[1].value = 77.7 })!, all = came.ranges.at(-1)!
+  assert.deepEqual(came.ranges.map(({ key }) => key), ['5Y', '10Y', 'All'])
+  assert.deepEqual(came.series.map(({ label }) => label), ['Commercial property', 'Homes'])
+  assert.deepEqual(all.series!.map(({ points }) => [points[0], points.at(-1)!.date]), [[{ date: '2009', value: 0 }, '2024'], [{ date: '2009', value: 0 }, '2024']])
+  assert.deepEqual(all.changes.map(({ value, unit, period, tone }) => [value, unit, period, tone]), [[34.0909, 'percent', 'since 2009', 'neutral'], [77.7, 'percent', 'since 2009', 'neutral']])
+  assert.deepEqual([commercialMeta(came), commercialNote(came)], ['Prices before inflation, to 2024', 'All commercial property in the country, in one figure. 2024 is the last year that homes have too.'])
+  assert.deepEqual(came.sources.map(({ figures, ours }) => [figures, ours]), [[['commercial property', 'averages of homes', 'changes'], ['changes', 'averages of homes']]])
+})
+
+test('homes that the backend does not compare are not drawn, and what is counted is named', () => {
+  const few = commercial('qa-homes-few')!
+  assert.deepEqual([few.series.map(({ label }) => label), few.ranges.map(({ key }) => key), commercialMeta(few)], [['Offices'], ['5Y', '10Y', 'All'], 'Prices before inflation, to Oct 2026'])
+  assert.equal(commercialNote(few), 'Offices alone, without shops or industry.')
+  // The source's own words on Poland: "Nationwide properties with a value above 5 million euros."
+  assert.equal(commercialNote({ ...few, id: 'country:poland' }), 'Offices alone, without shops or industry. Only those worth more than €5 million.')
+  for (const change of [(body: Json) => { delete body.sameStart }, (body: Json) => { body.sameStart = [] }]) {
+    const alone = commercial('qa-homes', change)!
+    assert.deepEqual([alone.series.length, alone.to, alone.ranges.at(-1)!.changes.length, alone.sources[0].figures], [1, '2025', 1, ['commercial property', 'changes']])
+  }
+})
+
+test('commercial property counted in another way has only the ranges since, and its index where there is none', () => {
+  const some = commercial('qa-homes', (body) => { body.series[0].breaks = ['2012-01-01']; body.sameStart.pop(); body.ranges.at(-1).changes = [] })!
+  assert.deepEqual(some.ranges.map(({ key }) => key), ['5Y', '10Y'])
+  assert.match(commercialNote(some), /Commercial property: counted in another way since 2012, so longer ranges are left out\.$/)
+  const none = commercial('qa-homes-few', (body) => { body.series[0].breaks = ['2026-05-01']; for (const range of body.ranges) range.changes = [] })!
+  assert.deepEqual([none.unit.kind, none.ranges, none.series[0].breaks, commercialMeta(none)], ['index', [], ['2026-05'], 'Prices before inflation. Index, 2015 = 100, to Oct 2026'])
+})
+
+test('homes that begin to be counted in another way inside a year stop their line in that year', () => {
+  // As sent: the year has no figure of them, and it is no hole.
+  const came = commercial('qa-homes', (body) => { const homes = body.series[1]; homes.breaks = ['2012-04-01', '2012-10-01']; homes.points = homes.points.filter(({ date }: Json) => date !== '2012-01-01'); body.sameStart.pop() })!
+  assert.deepEqual([came.series[1].breaks, came.ranges.map(({ key }) => key)], [['2012'], ['5Y', '10Y']])
+  assert.match(commercialNote(came), /Homes: counted in another way since 2012, so longer ranges are left out\.$/)
+})
+
+test('half-years are read by the first day of each', () => {
+  const came = commercial('qa-homes-few', (body) => { body.every = 'half_year'; body.series[0].holes = [{ from: '2010-01-01', to: '2011-01-01' }]; body.series[0].points = body.series[0].points.filter(({ date }: Json) => /-0[17]-01$/.test(date)); body.ranges = [{ key: 'All', from: '1999-01-01', changes: [{ series: 'country:qa-homes-few', value: 1, unit: 'percent', from: '1999-01-01', to: '2026-07-01', basis: null }] }] })!
+  assert.deepEqual([came.last, came.gaps.map(({ from, to }) => [from, to]), came.ranges[0].changes[0].period], ['2026-S2', [['2010-S2', '2010-S2']], 'since H1 1999'])
+  assert.throws(() => commercial('qa-homes-few', (body) => { body.every = 'half_year' }), AnswerError, 'a month is no half-year')
+})
+
 test('a country that none of the sources has a line for has none, and an answer of another shape is refused', () => {
   for (const read of [rates, incomes, loans]) assert.equal(read('qa-homes-few'), null)
   assert.equal(prices('qa-homes-none'), null)
@@ -147,7 +177,7 @@ test('a country that none of the sources has a line for has none, and an answer 
   refused((change) => rates('qa-homes', change), [(body) => { body.ranges[2].changes[0].unit = 'percent' }, (body) => { body.unit.kind = 'index' }])
   refused((change) => incomes('qa-homes', change), [(body) => { body.basis = 'after_inflation' }])
   refused((change) => loans('qa-homes', change), [(body) => { body.measures[0].unit = { kind: 'percent', currency: null } }, (body) => { body.measures[0].every = 'month' }])
-  refused(others, [(body) => { body.newestOfAll = null }, (body) => { body.rows[1].atNewestOfAll.date = '2026-07-01' }, (body) => { body.rows[0].figure = 'house_price_index_10y' }])
+  refused((change) => commercial('qa-homes', change), [(body) => { body.propertyKind = 'land' }, (body) => { body.basis = 'after_inflation' }, (body) => { body.unit.kind = 'percent' }, (body) => { body.every = 'week' }, (body) => { body.series.reverse() }, (body) => { body.sameStart[0].changes[0].to = '2023-01-01' }, (body) => { body.ranges = [] }])
 })
 
 test('each block asks its own question on the reader’s day, and only a country without a line has nothing', async () => {
@@ -159,10 +189,11 @@ test('each block asks its own question on the reader’s day, and only a country
     const all = (slug: string, known: string | null = null) => Promise.all([homePrices, loanRates, homesAndIncomes, loansAgreed].map((read) => read(`country:${slug}`, known)))
     assert.deepEqual((await all('qa-homes')).map(({ state }) => state), Array(4).fill('ready'))
     assert.deepEqual(asked, ['house_price_index_real', 'new_home_loan_rate', 'price_to_income', 'new_home_loans'].map((line) => `/v1/instruments/country:qa-homes/study?line=${line}`))
-    assert.equal((await pricesByCountry(null)).state, 'ready')
-    assert.match(asked.at(-1)!, /^\/v1\/instruments\/values\?kind=country&figures=house_price_index_real_10y&dates=\d{4}-\d\d-\d\d$/)
+    assert.equal((await commercialPrices('country:qa-homes', null)).state, 'ready')
+    assert.equal(asked.at(-1), '/v1/instruments/country:qa-homes/study?line=commercial_property_prices')
     assert.deepEqual(await all('qa-homes-none'), Array(4).fill(ready(null)))
     // A line that the backend does not know is not one that the country is without.
+    assert.deepEqual([await commercialPrices('country:qa-homes-old', null), await commercialPrices('country:qa-homes-down', null), await commercialPrices('country:qa-homes-none', null)], [ready(NOT_YET), { state: 'failed' }, ready(null)])
     for (const slug of ['qa-homes-old', 'qa-homes-down']) assert.deepEqual(await all(slug), Array(4).fill({ state: 'failed' }), slug)
     assert.deepEqual(await all('qa-homes', '2020-06-30'), Array(4).fill({ state: 'unkept', day: '2020-06-30' }))
     assert.match(asked.at(-1)!, /&known_on=2020-06-30$/)

@@ -29,6 +29,8 @@ type Props<T> = {
   compact?: boolean
   /** Draws nothing until its answer comes, for a block that may have nothing to say: a place that then goes away moves the page. */
   quiet?: boolean
+  /** What keeps its place while it is on its way, where that is more than its panel: a chapter with its choice. */
+  waits?: ReactNode
   /** What stands around the block in every state: its chapter, its panel's heading. */
   around?: (inside: ReactNode) => ReactNode
   /** The block itself, whole. Null for one with nothing to say: it is then not on the page. */
@@ -42,11 +44,11 @@ type Props<T> = {
  * Usage: `<Answered answer={related} name="Related funds" ticker="TLT" page={page}>{(data) => <Related {...data} />}</Answered>`
  */
 export default function Answered<T>(props: Props<T>) {
-  const { around = (inside) => inside, minHeight, quiet } = props
+  const { around = (inside) => inside, minHeight, quiet, waits } = props
   // One in hand waits for nothing, but a limit and a day without figures wait for what the first block says of them.
   if ('state' in props.answer && !(props.first && (props.answer.state === 'limit' || props.answer.state === 'unkept'))) return <Came {...props} around={around} />
   return (
-    <Suspense fallback={quiet ? null : around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
+    <Suspense fallback={quiet ? null : waits ?? around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
       <Came {...props} around={around} />
     </Suspense>
   )

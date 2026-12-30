@@ -34,7 +34,8 @@ const STANDINS = {
   '@/lib/instruments/dependence-source': { companiesOf: answer('foreign') },
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), comparedFigures: answer('figures'), countryMarket: answer('market'), countryCompanies: answer('firms'), companiesInBrief: (...asked) => { const came = answer('firms')(...asked), { settled: said, late } = came; return said?.data ? Object.assign(settled({ ...said, data: wordsOf.overviewOf(said.data) }), { late }) : came }, countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
   '@/lib/instruments/study-lines-source': { ownersOf: answer('owners') },
-  '@/lib/instruments/property-source': { homePrices: answer('prices'), loanRates: answer('rates'), homesAndIncomes: answer('incomes'), loansAgreed: answer('loans'), pricesByCountry: answer('homes') },
+  '@/lib/instruments/property-source': { homePrices: answer('prices'), loanRates: answer('rates'), homesAndIncomes: answer('incomes'), loansAgreed: answer('loans'), commercialPrices: answer('commercial') },
+  '@/lib/instruments/country-figures-source': { countryLine: (figure, ...asked) => answer(figure)(...asked), comparedCountries: answer('compared'), electricityOf: () => ({ homes: answers.electricity_homes, companies: answers.electricity_companies }) },
   '@/lib/instruments/ask': { inTime: (promise) => promise },
   '@/lib/instruments/market-source': { coinMoney: () => settled(['USD', 'EUR', 'KRW']) },
   '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
@@ -80,14 +81,18 @@ const firmsOf = load('lib/instruments/country-companies-reader.ts')
 const firms = (id, on, money = null) => { const { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(money ? { currency: money } : {})); return ready(status === 200 && ['USD', money].includes(body.currency) ? firmsOf.readCountryCompanies(body, id, money) : null) }
 /** Who holds the shares, of one the stub has it of. */
 const ownersOf = (slug) => ready(load('lib/instruments/owners-reader.ts').readOwners(instrumentStudyLinesFixture(`/v1/instruments/country:${slug}/study`, new URLSearchParams('line=listed_shares')).body, `country:${slug}`))
-/** The homes of one of the stub's countries. */
+/** The property and the costs of one of the stub's countries. */
 function property(slug = 'qa-homes', change = (body) => body) {
-  const reader = load('lib/instruments/property-reader.ts'), id = `country:${slug}`
-  const of = (line, name) => (asked) => { const body = JSON.parse(JSON.stringify(instrumentPropertyFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body).replaceAll(id, asked)); change(body, line); return ready(reader[name](body, asked)) }
+  const reader = load('lib/instruments/property-reader.ts'), figures = load('lib/instruments/country-figures-reader.ts'), id = `country:${slug}`
+  // The page is of Qa North, which stands in the place of the country that is asked for.
+  const sent = (path, query, asked) => { const body = JSON.parse(JSON.stringify(instrumentPropertyFixture(path, new URLSearchParams(query)).body).replaceAll(`"${id}"`, `"${asked}"`)); if (query.line) change(body, query.line); return body }
+  const of = (line, read) => (asked) => ready(read(sent(`/v1/instruments/${id}/study`, { line }, asked), asked))
+  const north = 'country:qa-north', lineOf = (figure) => of(figure, (body, asked) => figures.readCountryLine(figure, body, asked))(north)
+  const { comparedOf, PROPERTY_MEASURES, LINE_FIGURES } = load('lib/instruments/country-figures.ts')
+  const compared = (measures) => settled(comparedOf(measures.map((figure) => ({ figure, answer: ready(figures.readByCountry(figure, sent('/v1/instruments/values', { figures: figure, dates: '2026-12-30' }, north))).settled }))))
   return {
-    prices: of('house_price_index_real', 'readHomePrices'), rates: of('new_home_loan_rate', 'readLoanRates'), incomes: of('price_to_income', 'readHomesAndIncomes'), loans: of('new_home_loans', 'readLoansAgreed'),
-    // The page is of Qa North, which stands in the place of the country that is asked for.
-    homes: ready(reader.readPricesByCountry(JSON.parse(JSON.stringify(instrumentPropertyFixture('/v1/instruments/values', new URLSearchParams('figures=house_price_index_real_10y&dates=2026-12-30')).body).replaceAll(`"${id}"`, '"country:qa-north"')))),
+    prices: of('house_price_index_real', reader.readHomePrices), rates: of('new_home_loan_rate', reader.readLoanRates), incomes: of('price_to_income', reader.readHomesAndIncomes), loans: of('new_home_loans', reader.readLoansAgreed),
+    commercial: of('commercial_property_prices', reader.readCommercialPrices), ...Object.fromEntries(Object.keys(LINE_FIGURES).map((figure) => [figure, lineOf(figure)])), compared: (measures = PROPERTY_MEASURES) => compared(measures),
   }
 }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -304,7 +309,7 @@ const saidIn = (node) => (Array.isArray(node) ? node.flatMap(saidIn) : !node?.pr
 
 test('every tab tells the band the figure of the address', async () => {
   const { InstrumentTab } = load('components/instruments/InstrumentRoute.tsx'), { content } = await country('qa-north'), tabs = Object.keys(content.tabs)
-  assert.deepEqual(tabs, ['overview', 'companies', 'property', 'calendar'])
+  assert.deepEqual(tabs, ['overview', 'companies', 'property', 'cost-of-living', 'calendar'])
   for (const tab of tabs) {
     const said = saidIn(await InstrumentTab({ basePath: '/countries/qa-north', content, tab, searchParams: Promise.resolve({ figure: 'policy_rate' }) }))
     assert.deepEqual([...said].map(({ option, study }) => [option, study.settled.data.figure]), [['policy_rate', 'policy_rate']], tab)
@@ -921,13 +926,13 @@ test('parts that come late keep their place, and say why there are none', async 
   assert.match(partsAt((await late('qa-north')).html), /The parts multiply/)
 })
 
-const TO_COME = ['Prices by region', 'Average price', 'Monthly payment', 'Loan types', 'Share paid with loans', 'Homes sold', 'Homes licensed', 'Property companies']
+const TO_COME = ['Regions', 'Average price', 'Monthly payment', 'Loan types', 'Share paid with loans', 'Homes sold', 'Homes licensed', 'Property companies']
 /** The chapters whose block says that it is being built. */
 const announced = (html) => html.split('data-research-chapter="').slice(1).filter((part) => part.includes('data-being-built="true"')).map((part) => textOf(/<h2[^>]*>(.*?)<\/h2>/.exec(part)[1]).trim())
 
 test('homes: what the backend answers is drawn with its source under it, and the rest is announced in its place', async () => {
   const { html } = await country('qa-north', '', {}, 'property'), text = textOf(html)
-  assert.deepEqual(headings(html), ['House prices', 'Prices by region', 'Average price', 'Monthly payment', 'Loan rates', 'Loan types', 'Share paid with loans', 'Prices and incomes', 'New home loans', 'Homes sold', 'Homes licensed', 'Other countries', 'Property companies'])
+  assert.deepEqual(headings(html), ['House prices', 'Regions', 'Prices and incomes', 'Loan rates', 'Average price', 'Monthly payment', 'Loan types', 'Share paid with loans', 'New home loans', 'Homes sold', 'Homes licensed', 'Offices, shops and industry', 'Public investment', 'Property taxes', 'Other countries', 'Property companies'])
   assert.deepEqual(announced(html), TO_COME)
   assert.match(text, /After inflation \+[\d.]+% +Before inflation \+[\d.]+% +in 20 years/)
   assert.match(text, /Largest fall after inflation since 1988: +34% +, Q1 2000 to Q2 2012\. Back at its earlier level in Q3 2018\./)
@@ -937,12 +942,15 @@ test('homes: what the backend answers is drawn with its source under it, and the
   assert.match(text, /New and renegotiated loans to buy homes\. +Source: Qa Bank, bank interest rates · our calculation/)
   assert.match(text, /of the 41 countries with that quarter\. Without it: Qa Place Behind and Qa Place Stopped\./)
   assert.match(html, /href="\/countries\/qa-place-1\/property"/)
+  assert.match(text, /Prices before inflation, to 2024 +Commercial property +\+34\.1% +Homes +\+89\.0% +since 2009/)
+  assert.match(text, /Of the country’s output +Qa Homes +[\d.]+% +EU average +[\d.]+% +2025 .*What the state spent on roads/)
+  assert.match(chapter(html, 'others'), /role="radiogroup"[^]*House prices[^]*Public investment[^]*Property taxes/)
 })
 
 test('homes: what no source here has for the country says so, and is neither announced nor a zero', async () => {
   const { html } = await country('qa-north', '', property('qa-homes-none'), 'property'), text = textOf(html)
-  assert.equal(text.split('None of the sources used here has this for the country.').length, 5)
-  assert.equal(html.split('data-reason="No figures"').length, 5)
+  assert.equal(text.split('None of the sources used here has this for the country.').length, 8)
+  assert.equal(html.split('data-reason="No figures"').length, 8)
   assert.deepEqual(announced(html), TO_COME)
   // It is not among the others, and they are still there.
   assert.match(text, /Qa Place 1 +\+96%/)
@@ -950,11 +958,12 @@ test('homes: what no source here has for the country says so, and is neither ann
 })
 
 test('homes: a block that did not load says so where it is, and the others stand', async () => {
-  const { html } = await country('qa-north', '', { prices: FAILED, homes: FAILED }, 'property'), text = textOf(html)
+  const { html } = await country('qa-north', '', { prices: FAILED, compared: FAILED, commercial: FAILED }, 'property'), text = textOf(html)
   assert.match(text, /House prices didn’t load/)
   assert.match(text, /Other countries didn’t load/)
+  assert.match(text, /Offices, shops and industry didn’t load/)
   assert.match(text, /37% +above its average/)
-  const limit = textOf((await country('qa-north', '', { prices: LIMIT, rates: LIMIT, incomes: LIMIT, loans: LIMIT, homes: LIMIT }, 'property')).html)
+  const limit = textOf((await country('qa-north', '', { prices: LIMIT, rates: LIMIT, incomes: LIMIT, loans: LIMIT, commercial: LIMIT, public_investment: LIMIT, property_taxes: LIMIT, compared: LIMIT }, 'property')).html)
   assert.equal(limit.split('in about 4 minutes').length, 2, 'the limit is said once')
 })
 
@@ -972,4 +981,51 @@ test('homes: figures counted in another way stay, with since when, and without w
   assert.doesNotMatch(text, /its average since|Average since/)
   assert.match(text, /No recent quarter +The newest quarters are not whole, or are counted in two ways\./)
   assert.doesNotMatch(text, /didn’t load|Try again/)
+})
+
+test('property: what the backend does not know yet is announced in its place, and only the measures it has are offered', async () => {
+  const waits = ready('not-yet'), homes = property().compared().settled.data.slice(0, 1)
+  const { html } = await country('qa-north', '', { commercial: waits, public_investment: waits, property_taxes: waits, compared: ready(homes) }, 'property')
+  assert.deepEqual(announced(html), [...TO_COME.slice(0, -1), 'Offices, shops and industry', 'Public investment', 'Property taxes', TO_COME.at(-1)])
+  assert.match(textOf(chapter(html, 'others')), /Change in 10 years, after inflation/)
+  assert.doesNotMatch(chapter(html, 'others'), /radiogroup|Public investment/)
+  assert.doesNotMatch(textOf(html), /didn’t load|None of the sources/)
+  const none = (await country('qa-north', '', { compared: waits }, 'property')).html
+  assert.deepEqual(announced(none), [...TO_COME.slice(0, -1), 'Other countries', TO_COME.at(-1)])
+})
+
+/** The Cost of living tab of Qa North, on the figures of one of the stub's countries. */
+async function costs(more = {}, slug = 'qa-homes') {
+  const own = property(slug), { COST_MEASURES } = load('lib/instruments/country-figures.ts')
+  return (await country('qa-north', '', { ...own, compared: own.compared(COST_MEASURES), ...more }, 'cost-of-living')).html
+}
+
+test('cost of living: the price level against the EU, energy beside it, and the other countries', async () => {
+  const html = await costs(), text = textOf(html)
+  assert.deepEqual(headings(html), ['Price level', 'Electricity', 'Homes', 'Companies', 'Gas for homes', 'Other countries'])
+  assert.deepEqual(announced(html), [])
+  assert.match(text, /EU average = 100 +All prices +[\d.]+ +Housing, water and energy +[\d.]+ +2025/)
+  assert.match(text, /Per kWh, taxes included +Qa Homes +€0\.\d{3} +EU average +€0\.\d{3} +H1 2026/)
+  assert.match(text, /Per kWh, without VAT/)
+  assert.match(chapter(html, 'others'), /<option value="price_level"[^]*Gas, homes/)
+  assert.match(html, /href="\/countries\/qa-place-1\/cost-of-living"/)
+})
+
+test('cost of living: each state is said where it is', async () => {
+  const waits = ready('not-yet'), missing = ready(null)
+  // One block that is missing says so in its place, beside those that are there.
+  const some = textOf(await costs({ gas_homes: missing }))
+  assert.equal(some.split('None of the sources used here has this for the country.').length, 2)
+  assert.deepEqual(announced(await costs({ price_level: waits, electricity_homes: waits, electricity_companies: waits, gas_homes: waits, compared: waits })), ['Price level', 'Electricity', 'Gas for homes', 'Other countries'])
+  assert.match(textOf(await costs({ gas_homes: FAILED })), /Gas prices for homes didn’t load/)
+  assert.equal(textOf(await costs({ price_level: LIMIT, electricity_homes: LIMIT, electricity_companies: LIMIT, gas_homes: LIMIT, compared: LIMIT })).split('in about 4 minutes').length, 2, 'the limit is said once')
+})
+
+test('cost of living: a country that no source covers says it once, and lists the others without a place for it', async () => {
+  const none = await costs({}, 'qa-homes-none'), text = textOf(none)
+  assert.deepEqual(headings(none), ['Cost of living', 'Other countries'])
+  assert.deepEqual(announced(none), ['Cost of living'])
+  assert.match(text, /Being built Today the figures cover European countries only\./)
+  assert.match(chapter(none, 'others'), /href="\/countries\/qa-place-1\/cost-of-living"/)
+  assert.doesNotMatch(text, /None of the sources|is not among them/)
 })

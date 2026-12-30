@@ -86,6 +86,7 @@ export const TOPICS: Readonly<Record<string, Topic>> = {
   rates: { words: ['rates', 'rate', 'juros', 'interest'], tabs: { country: 'rates-currency', currency: 'rates', 'central-bank': 'path' } },
   trade: { words: ['debt', 'divida', 'deficit', 'trade', 'exports', 'imports', 'exportacoes', 'importacoes'], tabs: { country: 'debt-trade' } },
   property: { words: ['property', 'housing', 'house', 'houses', 'home', 'homes', 'mortgage', 'mortgages', 'imobiliario', 'habitacao', 'casa', 'casas'], tabs: { country: 'property' } },
+  living: { words: ['living', 'vida', 'electricity', 'eletricidade'], tabs: { country: 'cost-of-living' } },
   companies: { words: ['companies', 'stocks', 'empresas', 'acoes', 'shares', 'equities', 'exporters', 'producers', 'miners'], tabs: { country: 'companies', commodity: 'companies', crypto: 'funds-companies', yields: 'stocks', credit: 'companies' } },
   supply: { words: ['supply', 'demand', 'production', 'inventories', 'producao', 'oferta', 'procura'], tabs: { commodity: 'supply-demand', crypto: 'supply-use', yields: 'supply' } },
   futures: { words: ['futures', 'futuros'], tabs: { commodity: 'futures', crypto: 'market', index: 'funds' } },
@@ -96,6 +97,11 @@ export const TOPICS: Readonly<Record<string, Topic>> = {
   ratings: { words: ['rating', 'ratings', 'quality'], tabs: { credit: 'quality' } },
   defaults: { words: ['default', 'defaults', 'incumprimento'], tabs: { credit: 'defaults' } },
   refinancing: { words: ['refinancing', 'maturity', 'maturities'], tabs: { credit: 'refinancing' } },
+}
+
+/** Words that ask this of a country alone: gas is a commodity by itself, and a cost by itself is a fund's. */
+export const ASKED_OF_A_COUNTRY: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  living: [['gas'], ['price', 'level'], ['price', 'levels'], ['cost', 'living'], ['custo', 'vida']],
 }
 
 /** A second word that says which kind is meant, not what about it. No word is also a topic. */

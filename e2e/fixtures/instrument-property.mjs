@@ -1,13 +1,13 @@
 import { instrumentCountriesFixture } from './instrument-countries.mjs'
 
 /**
- * Invented homes, as the backend sends them: four lines of `/study` of a country and the change over ten years of all of
- * them in `/v1/instruments/values`. No figure here is a real one. The rest of each page is of another invented country.
+ * Invented property and costs, as the backend sends them: lines of `/study` of a country and the figures of all of them in
+ * `/v1/instruments/values`. No figure here is a real one. The rest of each page is of another invented country.
  *
  * - `country:qa-homes`       every line; a fall that was made up; a month without all loans; a quarter without its three months
- * - `country:qa-homes-few`   prices alone, for less than 20 years, not back at their first high
+ * - `country:qa-homes-few`   prices alone, for less than 20 years, not back at their first high; offices by month, without homes; public investment without the EU
  * - `country:qa-homes-none`  no line of homes, and not among the countries beside each other
- * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` answers after the page
+ * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page
  */
 const PERCENT = { kind: 'percent', currency: null }, EUR = { kind: 'money-compact', currency: 'EUR' }, LATE_MS = 3_000
 const LONG = { 6: '6M', 12: '1Y', 60: '5Y', 120: '10Y', 240: '20Y' }
@@ -68,6 +68,28 @@ export const loansAnswer = (id, name, { points, attribution }) => {
   const quarters = [...sums].flatMap(([date, all]) => (all.length === 3 ? [{ date, value: all.reduce((sum, one) => sum + one, 0) }] : []))
   return studyOf({ id, name, key: 'new_home_loans', rhythm: 'month', unit: EUR, series: [line(id, name, null, points, 1)], ranges: [], measures: [{ key: 'quarter_sum', every: 'quarter', draw: 'line', unit: EUR, points: quarters, holes: holesOf(quarters, 3), place: null }], figures: ['new_home_loans', 'quarter_sum'], ours: ['quarter_sum'], attribution })
 }
+/** Prices of commercial property, and of homes to compare them with. `homes` null: a country without them. */
+export const commercialAnswer = (id, name, { kind, rhythm, own, homes, averaged = false, base = '2015', attribution }) => {
+  const step = STEPS[rhythm], series = [line(id, name, null, own, step), ...(homes ? [{ ...line('house_price_index', null, `House prices before inflation: ${name}`, homes, step), unit: { kind: 'index', currency: null, base: '2010' } }] : [])]
+  // From the first period of both to the last one of both.
+  const cut = (points) => points.filter(({ date }) => homes && date >= [own[0].date, homes[0].date].sort()[1] && date <= [own.at(-1).date, homes.at(-1).date].sort()[0])
+  return studyOf({
+    id, name, key: 'commercial_property_prices', rhythm, basis: 'current_prices', unit: { kind: 'index', currency: null, base }, series, ranges: rangesOf(series, 'percent', [12, 60, 120]), propertyKind: kind,
+    ...(homes ? { sameStart: rangesOf(series.map((one) => ({ ...one, points: cut(one.points) })), 'percent', [12, 60, 120]) } : {}), figures: ['commercial_property_prices', ...(homes ? ['house_price_index'] : [])], ours: averaged ? ['house_price_index'] : [], attribution,
+  })
+}
+const STEPS = { month: 1, quarter: 3, half_year: 6, year: 12 }
+/** How each figure that is a line of its own is sent, and what is drawn with it. */
+const KWH = { kind: 'money', currency: 'EUR', per: 'kWh' }, LEVEL = { kind: 'index', currency: null }
+const LINES = {
+  public_investment: { rhythm: 'year', unit: PERCENT }, property_taxes: { rhythm: 'year', unit: PERCENT }, price_level: { rhythm: 'year', unit: LEVEL, basis: 'eu_average' }, price_level_housing: { rhythm: 'year', unit: LEVEL, basis: 'eu_average' },
+  electricity_homes: { rhythm: 'half_year', unit: KWH, basis: 'taxes_included' }, electricity_companies: { rhythm: 'half_year', unit: KWH, basis: 'without_vat' }, gas_homes: { rhythm: 'half_year', unit: KWH, basis: 'taxes_included' },
+}
+export const figureAnswer = (key, id, name, { own, beside, attribution }) => {
+  const { rhythm, unit, basis } = LINES[key], other = key === 'price_level' ? 'price_level_housing' : 'eu_average', series = [line(id, name, null, own, STEPS[rhythm]), ...(beside ? [line(other, null, `${key} beside`, beside, STEPS[rhythm])] : [])]
+  return studyOf({ id, name, key, rhythm, ...(basis ? { basis } : {}), unit, series, ranges: rangesOf(series, unit === KWH ? 'percent' : 'points', [12, 60, 120]), figures: [key, ...(beside ? [other] : [])], ours: [], attribution })
+}
+
 /** `rows`: id, name, its change at the quarter that they share, or null for one without that quarter. */
 export const othersAnswer = (rows, { quarter, on, attribution }) => ({
   instruments: rows.map(([id, name]) => headOf(id, name)), missing: null, every: null, dates: [on], knownOn: null, newestOfAll: quarter,
@@ -78,6 +100,19 @@ export const othersAnswer = (rows, { quarter, on, attribution }) => ({
   }),
   sources: [{ provider: 'qa', attribution, figures: ['house_price_index_real_10y'], ours: ['house_price_index_real_10y'] }],
 })
+
+/** Every country on one figure of its own, in its newest period. */
+function listAnswer(figure, rows, { on, attribution }) {
+  const { rhythm, unit, basis } = LINES[figure], period = rhythm === 'year' ? '2025-01-01' : '2026-01-01'
+  return {
+    instruments: rows.map(([id, name]) => headOf(id, name)), every: null, dates: [on], knownOn: null, newestOfAll: period,
+    rows: rows.map(([id, , value]) => {
+      const newest = { date: value === null ? moved(period, -STEPS[rhythm]) : period, value: value ?? 1 }
+      return { instrument: id, line: null, figure, unit, every: rhythm, ...(basis ? { basis } : {}), title: figure, values: [newest.value], days: [newest.date], newest, ...(value === null ? {} : { atNewestOfAll: newest }) }
+    }),
+    sources: [{ provider: 'qa', attribution, figures: [figure] }],
+  }
+}
 
 /* ---------- The invented countries ---------- */
 
@@ -94,7 +129,20 @@ const ANSWERS = {
   price_to_income: (id, name, few) => (few ? null : incomesAnswer(id, name, { points: every('2000-01-01', '2025-01-01', 12).map((date, at) => ({ date, value: at === 25 ? 36.97 : round(10 * Math.sin(at / 4), 2) })), attribution: STATS })),
   new_home_loans: (id, name, few) => (few ? null : loansAnswer(id, name, { points: every('2003-01-01', '2026-10-01', 1).filter((date) => date !== '2015-02-01').map((date, at) => ({ date, value: 900e6 + at * 7e6 })), attribution: BANK })),
 }
-const NAMES = { 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-old': 'Qa Old Homes', 'qa-homes-down': 'Qa Down Homes', 'qa-homes-late': 'Qa Late Homes' }
+/** A slow wave around a size, by its step. */
+const wave = (from, to, step, size, swing, seed = 0) => every(from, to, step).map((date, at) => ({ date, value: round(size + swing * Math.sin(at / 3 + seed), step === 6 ? 4 : 1) }))
+const yearsOf = (size, swing, eu) => ({ own: wave('1995-01-01', '2025-01-01', 12, size, swing), beside: wave('1995-01-01', '2025-01-01', 12, eu, swing / 4, 1), attribution: COSTS })
+const halvesOf = (size, swing, eu) => ({ own: wave('2007-07-01', '2026-01-01', 6, size, swing), beside: wave('2007-07-01', '2026-01-01', 6, eu, swing / 2, 1), attribution: COSTS })
+const COSTS = 'Source: Qa Union Statistics.', FIGURES = { public_investment: yearsOf(3.4, 1.2, 3.6), property_taxes: yearsOf(0.6, 0.2, 0.9), electricity_homes: halvesOf(0.21, 0.04, 0.24), electricity_companies: halvesOf(0.12, 0.02, 0.15), gas_homes: halvesOf(0.09, 0.02, 0.1) }
+const LEVELS = { own: wave('1995-01-01', '2025-01-01', 12, 84, 4), beside: wave('2022-01-01', '2025-01-01', 12, 79, 2), attribution: COSTS }
+for (const [key, given] of Object.entries({ ...FIGURES, price_level: LEVELS })) ANSWERS[key] = (id, name, few) => (few ? (key === 'public_investment' ? figureAnswer(key, id, name, { ...given, beside: null }) : null) : figureAnswer(key, id, name, given))
+ANSWERS.commercial_property_prices = (id, name, few) => commercialAnswer(id, name, few
+  ? { kind: 'offices', rhythm: 'month', own: wave('1999-01-01', '2026-10-01', 1, 150, 40), homes: null, attribution: HOMES }
+  : { kind: 'all', rhythm: 'year', averaged: true, own: every('2009-01-01', '2025-01-01', 12).map((date, at) => ({ date, value: round(110 + at * 2.5, 2) })), homes: every('2005-01-01', '2024-01-01', 12).map((date, at) => ({ date, value: round(90 + at * 7, 2) })), attribution: HOMES })
+/** The size of a figure in the first country of its list, and how far the last one with it is under that. */
+const LISTED = { public_investment: [6, 4], property_taxes: [2.4, 2.4], price_level: [180, 120], price_level_housing: [200, 150], electricity_homes: [0.36, 0.27], electricity_companies: [0.25, 0.18], gas_homes: [0.2, 0.15] }
+const listOf = (figure) => { const [most, fall] = LISTED[figure]; return OTHERS.filter(([id]) => id !== 'country:qa-homes-few').map(([id, name], at, all) => [id, name, id.endsWith('behind') ? null : round(most - (fall * at) / (all.length - 2), 4)]) }
+const NAMES = { 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-old': 'Qa Old Homes', 'qa-homes-down': 'Qa Down Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
 const OTHERS = [['country:qa-homes', NAMES['qa-homes'], 61.5], ['country:qa-homes-few', NAMES['qa-homes-few'], -12.4], ...Array.from({ length: 39 }, (_, at) => [`country:qa-place-${at + 1}`, `Qa Place ${at + 1}`, round(96 - at * 3.1, 2)]), ['country:qa-place-stopped', 'Qa Place Stopped', null], ['country:qa-place-behind', 'Qa Place Behind', null]]
 const FAILS = { 'qa-homes-old': { status: 422, body: { detail: 'No such line.' } }, 'qa-homes-down': { status: 500, body: { detail: 'fixture failure' } } }
 
@@ -106,15 +154,18 @@ export function restOf(id, name, end, query) {
 
 /** What the backend answers on homes, or null for an address that is not here. */
 export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
-  if (path === '/v1/instruments/values') return query.get('figures') === 'house_price_index_real_10y' ? { status: 200, body: othersAnswer(OTHERS, { quarter: LAST, on: query.get('dates'), attribution: HOMES }) } : null
+  if (path === '/v1/instruments/values') {
+    const figure = query.get('figures') ?? '', rows = figure === 'house_price_index_real_10y' ? OTHERS : Object.hasOwn(LISTED, figure) ? listOf(figure) : null
+    return rows && { status: 200, body: rows === OTHERS ? othersAnswer(rows, { quarter: LAST, on: query.get('dates'), attribution: HOMES }) : listAnswer(figure, rows, { on: query.get('dates'), attribution: COSTS }) }
+  }
   const [, sent = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/([\w-]+)$/) ?? [], id = decodeURIComponent(sent), slug = id.replace('country:', ''), key = query.get('line') ?? ''
   if (!Object.hasOwn(NAMES, slug)) return null
   const name = NAMES[slug]
   if (end !== 'study' || !Object.hasOwn(ANSWERS, key)) return restOf(id, name, end, query)
   if (FAILS[slug]) return FAILS[slug]
   if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
-  const body = slug === 'qa-homes-none' ? null : ANSWERS[key](id, name, slug === 'qa-homes-few')
-  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug === 'qa-homes-late' ? { delayMs: LATE_MS } : {}) }
+  const body = slug.startsWith('qa-homes-none') ? null : ANSWERS[key](id, name, slug === 'qa-homes-few')
+  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') ? { delayMs: LATE_MS } : {}) }
 }
 
 /** Their rows in the search list. */

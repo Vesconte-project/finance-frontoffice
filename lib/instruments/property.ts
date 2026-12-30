@@ -1,13 +1,12 @@
 import type { ColumnItem } from './charts-rows'
-import { formatInstrumentDate, formatInstrumentValue, listed } from './format'
-import { instrumentHref } from './href'
+import { formatInstrumentDate, formatInstrumentValue } from './format'
 import type { IndicatorSources } from './indicator'
 import { RECOUNTED, recountedOf, sinceWords } from './recounted'
 import type { StudyView } from './study'
-import type { InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from './view'
+import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
- * Homes in a country: the shapes that the blocks of its Property tab draw, and every word about them.
+ * Property in a country: the shapes that the blocks of its Property tab draw, and every word about them.
  * `property-reader.ts` reads them. Each comes null where none of the sources has it for the country.
  */
 
@@ -37,13 +36,25 @@ export type LoanRates = Read & { series: readonly InstrumentSeries[]; ranges: re
 export type HomesAndIncomes = Read & { compared: boolean; points: readonly SeriesPoint[]; breaks?: readonly InstrumentDate[]; gaps: readonly SeriesGap[] }
 /** What was lent in each whole quarter. One without a sum says why. None at all where no recent quarter has one. */
 export type LoansAgreed = Read & { quarters: readonly { date: InstrumentDate; value: number | null; missing?: string }[]; breaks: readonly InstrumentDate[]; unit: InstrumentUnit }
-export type PricesByCountry = Read & {
-  /** The newest quarter that nearly all of the countries have. */
-  quarter: InstrumentDate
-  /** By their change over the ten years to it, the largest first. */
-  rows: readonly { id: string; name: string; value: number }[]
-  /** Those without a figure of that quarter, by name. */
-  without: readonly string[]
+/** What the prices of commercial property are of, which differs from one country to the next. */
+export type CommercialKind = 'all' | 'offices_and_shops' | 'offices' | 'shops'
+/** Commercial property, and homes beside it where the two can be compared. In each range both lines begin at 0%. */
+export type CommercialPrices = Read & {
+  kind: CommercialKind
+  /** The country: what its figures leave out. */
+  id: string
+  every: 'month' | 'quarter' | 'half_year' | 'year'
+  series: readonly InstrumentSeries[]
+  unit: InstrumentUnit
+  /** None where the index itself is drawn. */
+  ranges: readonly SeriesRange[]
+  gaps: readonly SeriesGap[]
+  /** The last period that is drawn, and the newest one of commercial property. */
+  to: InstrumentDate
+  last: InstrumentDate
+  /** What the line counts, where the index itself is drawn. */
+  counts: string | null
+  anew: HomePrices['anew']
 }
 
 const WHOLE: InstrumentUnit = { kind: 'percent', decimals: 0 }
@@ -52,8 +63,6 @@ export const AFTER_INFLATION = 'After inflation', BEFORE_INFLATION = 'Before inf
 export const LOANS = { own: 'New loans', all: 'All loans', area: 'New loans, euro area' } as const
 export const ratesNote = ({ series }: Pick<LoanRates, 'series'>) => `New loans include renegotiated ones.${series.some(({ label }) => label === LOANS.area) ? ' The euro area is of the countries that were in it each month.' : ''}`
 export const LOANS_NOTE = 'New and renegotiated loans to buy homes.'
-/** Others can publish it: what is known is that the sources used here have none. */
-export const NO_FIGURES = 'No figures', NO_FIGURES_HERE = 'None of the sources used here has this for the country.'
 export const NO_QUARTER = 'No recent quarter', NO_QUARTER_WHY = 'The newest quarters are not whole, or are counted in two ways.'
 export const INCOMES_NOTE = 'House prices over income per person'
 
@@ -87,11 +96,17 @@ export function loanColumns({ quarters, breaks }: LoansAgreed): ColumnItem[] {
   return quarters.map(({ date, value, missing }, at) => ({ key: date, label: formatInstrumentDate(date), values: [value], ...(missing ? { missing } : {}), ...(at > 0 && apart.has(date) ? { apart: RECOUNTED } : {}) }))
 }
 
-/** Every country but the one of the page, which is the line across their bars. */
-export function besideCountry({ rows, quarter, without }: PricesByCountry, id: string, name: string): { own: { name: string; value: number } | null; rows: RankedRow[]; note: string } {
-  const own = rows.find((row) => row.id === id) ?? null, others = without.filter((one) => one !== name)
-  return {
-    own, rows: rows.filter((row) => row !== own).map((row) => ({ key: row.id, name: row.name, value: row.value, href: instrumentHref('country', row.id.split(':')[1], 'property') })),
-    note: `Ten years to ${formatInstrumentDate(quarter)}, of the ${rows.length} countries with that quarter.${own ? '' : ` ${name} is not among them.`}${others.length ? ` Without it: ${listed(others)}.` : ''}`,
-  }
+export const HOMES = 'Homes'
+export const COMMERCIAL_KINDS: Readonly<Record<CommercialKind, { label: string; note: string }>> = {
+  all: { label: 'Commercial property', note: 'All commercial property in the country, in one figure.' },
+  offices_and_shops: { label: 'Offices and shops', note: 'Offices and shops together, without industry.' },
+  offices: { label: 'Offices', note: 'Offices alone, without shops or industry.' },
+  shops: { label: 'Shops', note: 'Shops alone, without offices or industry.' },
 }
+/** What the source itself says that a country's figures are only of. */
+const ONLY: Readonly<Record<string, string>> = { 'country:poland': 'Only those worth more than €5 million.' }
+const PERIOD: Readonly<Record<CommercialPrices['every'], string>> = { month: 'month', quarter: 'quarter', half_year: 'half-year', year: 'year' }
+/** "Prices before inflation, to 2025". */
+export const commercialMeta = ({ counts, to }: Pick<CommercialPrices, 'counts' | 'to'>) => `Prices before inflation${counts ? `. ${counts}` : ''}, to ${formatInstrumentDate(to)}`
+export const commercialNote = ({ kind, id, every, to, last, anew }: Pick<CommercialPrices, 'kind' | 'id' | 'every' | 'to' | 'last' | 'anew'>) =>
+  [COMMERCIAL_KINDS[kind].note, ONLY[id] ?? null, to < last ? `${formatInstrumentDate(to)} is the last ${PERIOD[every]} that homes have too.` : null, anewWords({ anew })].filter(Boolean).join(' ')

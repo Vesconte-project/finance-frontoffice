@@ -150,6 +150,25 @@ test('a coin and a currency with one word have it by who has it as a code, which
   for (const order of [rows, [...rows].reverse()]) assert.deepEqual(rankRows(prepare(order), 'sol usd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['crypto:solana', 'USD']])
 })
 
+test('a pair written as one word is read from the codes the list has, however long, and never out of a word or a ticker', () => {
+  const coin = (code: string, name: string): SearchableRow => ({ id: `crypto:${name.toLowerCase()}`, kind: 'crypto', name, code }), money = (code: string, name: string): SearchableRow => ({ id: `currency:${code.toLowerCase()}`, kind: 'currency', name, code })
+  const coins = [coin('BTC', 'Bitcoin'), coin('DOGE', 'Dogecoin'), coin('LINK', 'Chainlink'), coin('AVAX', 'Avalanche'), coin('NEAR', 'Near'), coin('HYPE', 'Hyperliquid'), coin('S', 'Sonic'), coin('OP', 'Optimism'), coin('SAND', 'Sandbox'), coin('USDT', 'Tether'), coin('T', 'Threshold')]
+  const others: SearchableRow[] = [money('USD', 'US dollar'), money('EUR', 'Euro'), money('TOP', 'Tongan paanga'), money('TRY', 'Turkish lira'), { id: 'STOP', kind: 'company', name: 'Stop Shops', code: 'STOP' }, { id: 'OPTY', kind: 'company', name: 'Optryx', code: 'OPTY' }, { id: 'LINE', kind: 'company', name: 'Lineage', code: 'LINE' }]
+  const with_ = prepare([...coins, ...others]), without = prepare(others), top = (typed: string) => { const [one] = rankRows(with_, typed); return one && [one.row.id, one.against?.code] }
+  for (const [typed, id, against] of [['btcusd', 'bitcoin', 'USD'], ['dogeusd', 'dogecoin', 'USD'], ['DOGEUSD', 'dogecoin', 'USD'], ['usddoge', 'dogecoin', 'USD'], ['linkeur', 'chainlink', 'EUR'], ['avaxusd', 'avalanche', 'USD'], ['neareur', 'near', 'EUR'], ['hypeusd', 'hyperliquid', 'USD'], ['opeur', 'optimism', 'EUR'], ['usdteur', 'tether', 'EUR'], ['doge/usd', 'dogecoin', 'USD'], ['link eur', 'chainlink', 'EUR']])
+    assert.deepEqual(top(typed), [`crypto:${id}`, against], typed)
+  // The other half is a currency: two coins are no pair, and a word of the list or the start of one is itself.
+  for (const typed of ['sandlink', 'stop', 'optry', 'usdt', 'near', 'link', 'hype']) assert.ok(rankRows(with_, typed).every(({ against }) => !against), typed)
+  assert.deepEqual([top('stop'), top('optry'), top('usdt')], [['STOP', undefined], ['OPTY', undefined], ['crypto:tether', undefined]])
+  // A commodity of two letters is an ending of a ticker and a small word; one of three is a pair as before.
+  const metals = prepare([...others, money('PAB', 'Panamanian balboa'), money('CSK', 'Koruna of old'), { id: 'commodity:palladium', kind: 'commodity', name: 'Palladium', code: 'PA' }, { id: 'commodity:cattle', kind: 'commodity', name: 'Live cattle', code: 'LE' }, { id: 'commodity:gold', kind: 'commodity', name: 'Gold', code: 'XAU' }, { id: 'CS.PA', kind: 'company', name: 'AXA', code: 'CS.PA' }])
+  for (const typed of ['CS.PA', 'le dollar', 'le usd', 'leusd', 'paeur', 'pa eur']) assert.ok(rankRows(metals, typed).every(({ row, against }) => !against || row.kind !== 'commodity'), typed)
+  assert.equal(rankRows(metals, 'CS.PA')[0].row.id, 'CS.PA')
+  assert.deepEqual(rankRows(metals, 'xauusd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['commodity:gold', 'USD']])
+  // Without the coin there is no pair to read.
+  assert.ok(rankRows(without, 'dogeusd').every(({ against }) => !against))
+})
+
 test('7. an ambiguous word shows its meanings first', () => {
   const gold = searchIndexItems(index.items, 'gold').slice(0, 4).map(({ item }) => item.kind)
   assert.equal(gold[0], 'commodity')
@@ -394,7 +413,10 @@ test('a question with several extra words finds its subject and the tab that ans
     ['nestle dividendo 2027', '/stocks/NESN.SW/fundamentals'], ['nvidea earnings date', '/stocks/NVDA/events'], ['netflix password sharing', '/stocks/NFLX'],
   ])
   checkPages(EVERY, [
-    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'], ['portugal mortgage', '/countries/pt/property'], ['casas em portugal', '/countries/pt/property'], ['us housing', '/countries/us/property'],
+    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'], ['portugal mortgage', '/countries/pt/property'], ['casas em portugal', '/countries/pt/property'], ['us housing', '/countries/us/property'], ['cost of living portugal', '/countries/pt/cost-of-living'], ['custo de vida em portugal', '/countries/pt/cost-of-living'], ['portugal electricity', '/countries/pt/cost-of-living'], ['portugal gas', '/countries/pt/cost-of-living'], ['price level portugal', '/countries/pt/cost-of-living'], ['portugal price level', '/countries/pt/cost-of-living'], ['gas portugal', '/countries/pt/cost-of-living'],
+    ['gas price portugal', '/countries/pt/cost-of-living'], ['us price level', '/countries/us/cost-of-living'],
+    // A cost by itself is a fund's, and gas is a commodity.
+    ['cost of debt portugal', '/countries/pt'], ['portugal fees', '/countries/pt'], ['gas', '/commodities/natgas'], ['oil gas stocks', '/stocks/XOP'], ['us gas price', '/stocks/UNG'],
     ['ienes para euros', '/currencies/jpy?currency=EUR'], ['libras em reais', '/currencies/gbp?currency=BRL'],
   ])
   const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)

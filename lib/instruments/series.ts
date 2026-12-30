@@ -28,7 +28,7 @@ export function gapsOf(gaps: readonly SeriesGap[], key: string): SeriesGap[] {
 }
 
 /** The months a period has: a day has none. */
-const monthsIn = (date: InstrumentDate) => (date.length === 4 ? 12 : date.includes('Q') ? 3 : date.length === 7 ? 1 : 0)
+const monthsIn = (date: InstrumentDate) => (date.length === 4 ? 12 : date.includes('Q') ? 3 : date.includes('S') ? 6 : date.length === 7 ? 1 : 0)
 
 /** The gap a date falls in. A month, a quarter and a year are missing to their last day. */
 export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | null {
