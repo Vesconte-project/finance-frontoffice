@@ -135,6 +135,7 @@ export const PAGE_SURFACES = {
   '/qa/instruments/charts-a': 'preview',
   '/qa/instruments/charts-b': 'preview',
   '/qa/instruments/countries': 'preview',
+  '/qa/instruments/zones/[slug]/[[...tab]]': 'preview',
   '/qa/plans': 'preview',
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
