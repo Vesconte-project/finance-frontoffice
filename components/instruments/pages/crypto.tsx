@@ -1,5 +1,6 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
+import { CoinCompaniesBlock } from '@/components/instruments/pages/coin-companies'
 import { CoinFundsBlock } from '@/components/instruments/pages/coin-funds'
 import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
@@ -8,12 +9,12 @@ import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT, isChapter, type BuiltTab } from '@/lib/instruments/being-built'
-import { coinFunds, coinLinks, coinMoney, coinPortfolio, coinYears, dailyMoves, findMarket, marketRelated, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
+import { coinCompanies, coinFunds, coinLinks, coinMoney, coinPortfolio, coinYears, dailyMoves, findMarket, marketRelated, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
 
-/** The funds stand across the page, over the companies that still wait. Without them the two places share a row. */
+/** The funds stand across the page, over the companies, when either has come. Without both the two places share a row. */
 const FUNDS = BEING_BUILT.crypto['funds-companies'], ACROSS: BuiltTab = isChapter(FUNDS.lead) ? FUNDS : { ...FUNDS, lead: { id: 'lead', place: 'column', panels: FUNDS.lead } }
 
 /** A coin, in the reader's money. */
@@ -41,10 +42,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     },
     others: {
       'funds-companies': async ({ name, id, page, asked: { currency } }): Promise<DrawnTab> => {
-        // The first block of the tab, and as long as its list: the tab comes whole when its answer is here, so that it moves nothing.
-        const funds = await coinFunds(id, currency ?? OWN_MONEY)
-        if (funds.state === 'ready' && !funds.data) return { real: {}, foot: null }
-        return { ...(funds.state === 'ready' ? { tab: ACROSS } : {}), real: { lead: { blocks: { '{name} funds': (waiting) => <CoinFundsBlock name={name} page={page} funds={funds} waiting={waiting} /> } } }, foot: null }
+        // The first blocks of the tab, each as long as its list: the tab comes whole when their one answer is here, so that it moves nothing.
+        const money = currency ?? OWN_MONEY, [funds, companies] = await Promise.all([coinFunds(id, money), coinCompanies(id, money)]), at = { name, page }
+        return {
+          ...([funds, companies].some((came) => came.state === 'ready' && came.data) ? { tab: ACROSS } : {}), foot: null,
+          real: { lead: { blocks: {
+            ...(funds.state === 'ready' && !funds.data ? {} : { '{name} funds': (waiting) => <CoinFundsBlock {...at} funds={funds} waiting={waiting} /> }),
+            ...(companies.state === 'ready' && !companies.data ? {} : { '{name} companies': (waiting) => <CoinCompaniesBlock {...at} companies={companies} waiting={waiting} /> }),
+          } } },
+        }
       },
     },
   })

@@ -6,6 +6,7 @@ import { retryAfterMs } from '../retry-policy'
 import { ready, type Answer } from './answer'
 import { AnswerError, isPending } from './contract'
 import { listedInstrument } from './listed-funds'
+import { bestOf } from './pending'
 
 /** How a page asks the backend about an instrument of any kind, and what each way of failing is to its reader. */
 
@@ -40,11 +41,12 @@ export async function askAt(path: string, context: string): Promise<unknown> {
   }
 }
 
-/** An answer with what was still being worked out, when a second one has it; the first one otherwise. `part`: the only one that is waited for. */
+/** An answer with what was still being worked out, when a second one has it; the first one otherwise. Nothing that the first one had is lost (`pending.ts`). `part`: the only one that is waited for. */
 export async function withPending(sent: unknown, again: () => Promise<unknown>, part?: string): Promise<unknown> {
   if (!isPending(sent, part)) return sent
   await later(PENDING_MS)
-  return again().catch(() => sent)
+  const second = await again().catch(() => sent)
+  return bestOf(sent, second)
 }
 
 /** Null where the backend does not know the question, which is no failure: the site can be live before it. */
