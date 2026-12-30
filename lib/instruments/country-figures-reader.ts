@@ -31,11 +31,12 @@ export function readCountryLine(figure: LineFigure, payload: unknown, id: string
   }
 }
 
-/** All of them in one period: beside each other's newest ones, a country that is ahead would be of another time. Null where no country has a figure. */
+/** All of them in one period: beside each other's newest ones, a country that is ahead would be of another time. Null where no country has a figure, or no period is shared: then nothing can be compared. */
 export function readByCountry(figure: CountryFigure, payload: unknown): ByCountry | null {
   const { every, label, signed } = countryFigure(figure), raw = object(payload, 'answer'), sent = each(object)(raw.rows, 'rows')
   if (!sent.length) return null
-  const names = new Map(each((item, where) => { const one = object(item, where); return [words(one.id, `${where}.id`), words(one.name, `${where}.name`)] as const })(raw.instruments, 'instruments')), newest = day(raw.newestOfAll, 'newestOfAll')
+  const names = new Map(each((item, where) => { const one = object(item, where); return [words(one.id, `${where}.id`), words(one.name, `${where}.name`)] as const })(raw.instruments, 'instruments')), newest = maybe(day)(raw.newestOfAll, 'newestOfAll')
+  if (!newest) return null
   const read = sent.map((row, index) => {
     const where = `rows[${index}]`, id = words(row.instrument, `${where}.instrument`)
     oneOf(figure)(row.figure, `${where}.figure`)

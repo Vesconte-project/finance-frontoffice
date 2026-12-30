@@ -7,8 +7,8 @@ import { PROPERTY_LINES, readCommercialPrices, readHomePrices, readHomesAndIncom
 
 /**
  * Reads what the Property tab of a country draws, one request for each block, on the past day `known` when there is one.
- * Ready with null where none of the sources used here has it for the country. A backend that does not know the question is one that failed:
- * the block then says that it did not load, and never that there are no figures.
+ * Ready with null where none of the sources used here has it for the country. The backend has long known the four lines of homes: one that does
+ * not know the question is one that failed, and the block says that it did not load. Commercial property is newer, so it is ready with `NOT_YET` then.
  */
 const lineOf = <T,>(line: string, read: (payload: unknown, id: string) => T | null) => cache((id: string, known: string | null): Promise<Answer<T | null>> =>
   onDay('property', known, async () => read(await ask(id, `study?line=${line}${knownOn(known)}`, 'backend.property.study'), id)))

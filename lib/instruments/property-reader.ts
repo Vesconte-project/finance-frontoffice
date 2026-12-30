@@ -72,7 +72,7 @@ export function readCommercialPrices(payload: unknown, id: string): CommercialPr
   const ranges = offered.map((range): SeriesRange => ({ ...range, series: drawn.map((line) => ({ ...drawnOf(line, label(line)), points: since(line, range, line.key).filter(({ date }) => date <= to) })) }))
   const averaged = each(object)(raw.sources, 'sources').some(({ ours }) => Array.isArray(ours) && ours.includes(NOMINAL))
   return {
-    kind, every, to, last, counts: ranges.length ? null : `Index${typeof base === 'string' ? `, ${base} = 100` : ''}`, unit: ranges.length ? PERCENT : { kind: 'index' }, ranges,
+    kind, id, every, to, last, counts: ranges.length ? null : `Index${typeof base === 'string' ? `, ${base} = 100` : ''}`, unit: ranges.length ? PERCENT : { kind: 'index' }, ranges,
     series: ranges.length ? ranges[ranges.length - 1].series! : [drawnOf(own, label(own))], gaps: drawn.flatMap(({ gaps }) => gaps),
     anew: ranges.length && ranges.length < single.length ? drawn.flatMap((line) => { const from = (line.breaks ?? []).filter((date) => date > first && date <= to); return from.length ? [{ of: label(line), from, alone: false }] : [] }) : [],
     sources: creditsOf(raw, { [COMMERCIAL]: COMMERCIAL_KINDS[kind].label.toLowerCase(), ...(shared.length ? { [NOMINAL]: averaged ? 'averages of homes' : 'homes' } : {}) }, ranges.length > 0),

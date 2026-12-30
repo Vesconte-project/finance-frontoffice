@@ -139,7 +139,9 @@ test('commercial property and homes begin at one point, end where both do, and c
 test('homes that the backend does not compare are not drawn, and what is counted is named', () => {
   const few = commercial('qa-homes-few')!
   assert.deepEqual([few.series.map(({ label }) => label), few.ranges.map(({ key }) => key), commercialMeta(few)], [['Offices'], ['5Y', '10Y', 'All'], 'Prices before inflation, to Oct 2026'])
-  assert.equal(commercialNote(few), 'Offices alone: the source has no figure of shops or industry.')
+  assert.equal(commercialNote(few), 'Offices alone, without shops or industry.')
+  // The source's own words on Poland: "Nationwide properties with a value above 5 million euros."
+  assert.equal(commercialNote({ ...few, id: 'country:poland' }), 'Offices alone, without shops or industry. Only those worth more than €5 million.')
   for (const change of [(body: Json) => { delete body.sameStart }, (body: Json) => { body.sameStart = [] }]) {
     const alone = commercial('qa-homes', change)!
     assert.deepEqual([alone.series.length, alone.to, alone.ranges.at(-1)!.changes.length, alone.sources[0].figures], [1, '2025', 1, ['commercial property', 'changes']])

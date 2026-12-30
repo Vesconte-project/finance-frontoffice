@@ -1,4 +1,6 @@
+import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
+import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import SourceLines from '@/components/instruments/SourceLines'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
@@ -12,11 +14,11 @@ import { OwnersBlock } from '@/components/instruments/pages/owners'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
-import { BEING_BUILT, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
+import { BEING_BUILT, COST_OF_LIVING_ELSEWHERE, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { companiesInBrief, countryCompanies, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
-import { COST_MEASURES, PROPERTY_MEASURES } from '@/lib/instruments/country-figures'
+import { COST_MEASURES, hasAny, PROPERTY_MEASURES } from '@/lib/instruments/country-figures'
 import { comparedCountries, countryLine, electricityOf } from '@/lib/instruments/country-figures-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { isUndated } from '@/lib/instruments/events'
@@ -34,8 +36,9 @@ import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/vi
 const { overview: OVERVIEW } = BEING_BUILT.country
 /** What the readings that are no chart's say while they are still to come. */
 const OVERVIEW_READINGS = OVERVIEW.chapters.flat().find(({ id }) => id === 'stock-market')!.aside!.says
+const COSTS = BEING_BUILT.country['cost-of-living']
 /** The room of a chart while its figures are on their way: the tall one of a tab, one without a title of its own, and one with it. */
-const LEVEL_ROOM = 'clamp(29rem, 24.5rem + 10vw, 33.6rem)', LINE_ROOM = 'clamp(22.7rem, 19.7rem + 12vw, 27.6rem)', TITLED_ROOM = 'clamp(22rem, 17.5rem + 17vw, 28.1rem)'
+const LEVEL_ROOM = 'clamp(29rem, 24.5rem + 10vw, 33.6rem)', LINE_ROOM = 'clamp(22.7rem, 19.7rem + 12vw, 27.6rem)', TITLED_ROOM = 'clamp(24.2rem, 18.2rem + 17vw, 29.4rem)'
 /** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
 const OF_ECONOMY = ['sectors', 'market-economy']
 /** The page of a country that only its market has figures of opens on it, and its economy says after it that nobody has any. */
@@ -139,21 +142,29 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       },
     }
   }
-  const costOfLiving = async (view: TabView): Promise<{ real: RealBlocks }> => {
+  /** Where no source covers the country, the tab says it once and lists the others. Until that is known only the first block has its place, so what stands never moves. */
+  const costOfLiving = async (view: TabView) => {
     const known = view.known ?? null, level = countryLine('price_level', id, known), { homes, companies: firms } = electricityOf(id, known), gas = countryLine('gas_homes', id, known), countries = comparedCountries(COST_MEASURES, known)
-    const at = { name, page: instrumentHref('country', slug, 'cost-of-living') }, after = { ...at, first: level }
-    const [levelHere, homesHere, firmsHere, gasHere, countriesHere] = await Promise.all([inHand(level), inHand(homes), inHand(firms), inHand(gas), inHand(countries)])
-    return {
-      real: {
-        level: { blocks: { 'Price level': (waiting) => <CountryLineBlock {...at} figure="price_level" line={levelHere ?? level} waiting={waiting} room={LEVEL_ROOM} height="clamp(16rem, 12rem + 14vw, 24rem)" /> } },
-        electricity: { blocks: {
-          Homes: (waiting) => <CountryLineBlock {...after} title="Homes" figure="electricity_homes" line={homesHere ?? homes} waiting={waiting} room={TITLED_ROOM} />,
-          Companies: (waiting) => <CountryLineBlock {...after} title="Companies" figure="electricity_companies" line={firmsHere ?? firms} waiting={waiting} room={TITLED_ROOM} />,
-        } },
-        gas: { blocks: { 'Gas for homes': (waiting) => <CountryLineBlock {...after} figure="gas_homes" line={gasHere ?? gas} waiting={waiting} room={LINE_ROOM} /> } },
-        others: { whole: (_, waiting) => <OtherCountriesChapter {...after} id={id} tab="cost-of-living" measures={COST_MEASURES} compared={countriesHere ?? countries} waiting={waiting} /> },
-      },
+    const at = { name, page: instrumentHref('country', slug, 'cost-of-living') }, after = { ...at, first: level }, has = hasAny([level, homes, firms, gas])
+    const others = async (unplaced?: true): Promise<RealBlocks> => { const here = await inHand(countries); return { others: { whole: (_, waiting) => <OtherCountriesChapter {...after} id={id} tab="cost-of-living" measures={COST_MEASURES} compared={here ?? countries} waiting={waiting} unplaced={unplaced} /> } } }
+    const drawn = async () => {
+      if (!(await has)) return <BeingBuiltTab tab={COST_OF_LIVING_ELSEWHERE} name={name} real={await others(true)} />
+      const [levelHere, homesHere, firmsHere, gasHere] = await Promise.all([inHand(level), inHand(homes), inHand(firms), inHand(gas)])
+      return (
+        <BeingBuiltTab tab={COSTS} name={name} real={{
+          level: { blocks: { 'Price level': (waiting) => <CountryLineBlock {...at} figure="price_level" line={levelHere ?? level} waiting={waiting} room={LEVEL_ROOM} height="clamp(16rem, 12rem + 14vw, 24rem)" /> } },
+          electricity: { blocks: {
+            Homes: (waiting) => <CountryLineBlock {...after} title="Homes" figure="electricity_homes" line={homesHere ?? homes} waiting={waiting} room={TITLED_ROOM} />,
+            Companies: (waiting) => <CountryLineBlock {...after} title="Companies" figure="electricity_companies" line={firmsHere ?? firms} waiting={waiting} room={TITLED_ROOM} />,
+          } },
+          gas: { blocks: { 'Gas for homes': (waiting) => <CountryLineBlock {...after} figure="gas_homes" line={gasHere ?? gas} waiting={waiting} room={LINE_ROOM} /> } },
+          ...(await others()),
+        }} />
+      )
     }
+    if ((await inHand(has)) !== null) return drawn()
+    const Late = drawn
+    return <Suspense fallback={<BeingBuiltTab tab={{ lead: COSTS.lead, chapters: [] }} name={name} real={{ level: { blocks: { 'Price level': () => <InstrumentPanel state="loading" minHeight={LEVEL_ROOM} /> } } }} />}><Late /></Suspense>
   }
   /** `gone`: the chapters that are known to have nothing. */
   const shown = (tab: BuiltTab, gone: readonly string[]) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), gone) }
@@ -166,7 +177,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       later: Promise.all([own, coinMoney()]).then(([came, offered]) => choicesOf(came, offered)),
       awaited: { overview: [moneyOf('USD', null)] },
     }),
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : key === 'property' ? await property(view) : key === 'cost-of-living' ? await costOfLiving(view) : {})} />])),
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => key === 'cost-of-living' ? costOfLiving(view) : <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : key === 'property' ? await property(view) : {})} />])),
     ...(bare ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
   }
 }

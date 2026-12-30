@@ -30,6 +30,8 @@ type Kept = {
   signed?: true
   /** What the period of a list is the end of: "Ten years to ". */
   opens?: string
+  /** What has to be known of a list of countries. */
+  among?: string
 }
 /** What a figure has that is drawn over time too. */
 type Drawn = Kept & {
@@ -47,6 +49,8 @@ type Drawn = Kept & {
 
 const EU = { key: 'eu_average', label: 'EU average' } as const
 const PER_KWH = { kind: 'money', decimals: 3, per: 'kWh' } as const, OF_OUTPUT = { counts: 'Of the country’s output', every: 'year', basis: null, unit: { kind: 'percent', decimals: 1 } } as const
+/** The source converts them itself, at the average rate of the half-year. */
+const IN_EUROS = 'Prices in other currencies are converted to euros.'
 const HOUSING = 'Housing, water and energy'
 export const LINE_FIGURES = {
   public_investment: { ...OF_OUTPUT, label: 'Public investment', title: 'Public investment', beside: EU, note: 'What the state spent on roads, schools, hospitals and other lasting things.' },
@@ -55,9 +59,9 @@ export const LINE_FIGURES = {
     label: 'All prices', counts: 'All that households use, EU average = 100', every: 'year', basis: 'eu_average', unit: { kind: 'index', decimals: 1 }, title: 'Prices against the EU average', meta: 'EU average = 100',
     beside: { key: 'price_level_housing', label: HOUSING }, reference: { value: 100, label: EU.label }, note: 'Compares what the same things cost in each country, with the health care and schools that the state pays for. It is not inflation.',
   },
-  electricity_homes: { label: 'Electricity, homes', counts: 'Per kWh, taxes included', every: 'half_year', basis: 'taxes_included', unit: PER_KWH, title: 'Electricity prices for homes', beside: EU, note: 'Homes that use 2,500 to 5,000 kWh a year.' },
-  electricity_companies: { label: 'Electricity, companies', counts: 'Per kWh, without VAT', every: 'half_year', basis: 'without_vat', unit: PER_KWH, title: 'Electricity prices for companies', beside: EU, note: 'Companies that use 500 to 2,000 MWh a year.' },
-  gas_homes: { label: 'Gas, homes', counts: 'Per kWh, taxes included', every: 'half_year', basis: 'taxes_included', unit: PER_KWH, title: 'Gas prices for homes', beside: EU, note: 'Homes that use 20 to 200 GJ a year, about 5,600 to 55,600 kWh.' },
+  electricity_homes: { label: 'Electricity, homes', counts: 'Per kWh, taxes included', every: 'half_year', basis: 'taxes_included', unit: PER_KWH, title: 'Electricity prices for homes', beside: EU, among: IN_EUROS, note: `Homes that use 2,500 to 5,000 kWh a year. ${IN_EUROS}` },
+  electricity_companies: { label: 'Electricity, companies', counts: 'Per kWh, without VAT and other taxes that companies get back', meta: 'Per kWh, without VAT', every: 'half_year', basis: 'without_vat', unit: PER_KWH, title: 'Electricity prices for companies', beside: EU, among: IN_EUROS, note: `Companies that use 500 to 2,000 MWh a year. Other taxes that companies get back are left out too. ${IN_EUROS}` },
+  gas_homes: { label: 'Gas, homes', counts: 'Per kWh, taxes included', every: 'half_year', basis: 'taxes_included', unit: PER_KWH, title: 'Gas prices for homes', beside: EU, among: IN_EUROS, note: `Homes that use 20 to 200 GJ a year, about 5,600 to 55,600 kWh. ${IN_EUROS}` },
 } as const satisfies Record<string, Drawn>
 export type LineFigure = keyof typeof LINE_FIGURES
 /** Every figure that countries are listed by. */
@@ -100,6 +104,11 @@ export function onOneScale(lines: readonly [Answer<Known<CountryLine>>, Answer<K
   return [{ state: 'ready', data: { ...one, domain } }, { state: 'ready', data: { ...other, domain } }]
 }
 
+/** Whether a tab has one of its figures: true with the first that is not known to be missing, false when none of the sources has any for the country. */
+export const hasAny = (lines: readonly Promise<Answer<unknown>>[]): Promise<boolean> => new Promise((say) => {
+  void Promise.all(lines.map((line) => line.then((came) => { const has = came.state !== 'ready' || came.data !== null; if (has) say(true) }))).then(() => say(false))
+})
+
 /* ---------- Country by country ---------- */
 
 export type ByCountry = {
@@ -124,11 +133,11 @@ export function comparedOf(asked: readonly { figure: CountryFigure; answer: Answ
 }
 
 const PERIOD: Readonly<Record<Rhythm, string>> = { quarter: 'quarter', half_year: 'half-year', year: 'year' }
-/** Every country but the one of the page, which is the line across their bars. Each opens on the same tab. */
-export function besideCountry(figure: CountryFigure, { rows, period, without }: Pick<ByCountry, 'rows' | 'period' | 'without'>, id: string, name: string, tab?: string): { own: { name: string; value: number } | null; rows: RankedRow[]; note: string } {
-  const { every, opens = '' } = countryFigure(figure), own = rows.find((row) => row.id === id) ?? null, others = without.filter((one) => one !== name)
+/** Every country but the one of the page, which is the line across their bars. Each opens on the same tab. `name` null: the page has said already that its country has none. */
+export function besideCountry(figure: CountryFigure, { rows, period, without }: Pick<ByCountry, 'rows' | 'period' | 'without'>, id: string, name: string | null, tab?: string): { own: { name: string; value: number } | null; rows: RankedRow[]; note: string } {
+  const { every, opens = '', among } = countryFigure(figure), own = rows.find((row) => row.id === id) ?? null, others = without.filter((one) => one !== name)
   return {
     own, rows: rows.filter((row) => row !== own).map((row) => ({ key: row.id, name: row.name, value: row.value, href: instrumentHref('country', row.id.split(':')[1], tab) })),
-    note: `${opens}${formatInstrumentDate(period)}, of the ${rows.length} countries with that ${PERIOD[every]}.${own ? '' : ` ${name} is not among them.`}${others.length ? ` Without it: ${listed(others)}.` : ''}`,
+    note: `${opens}${formatInstrumentDate(period)}, of the ${rows.length} countries with that ${PERIOD[every]}.${own || !name ? '' : ` ${name} is not among them.`}${others.length ? ` Without it: ${listed(others)}.` : ''}${among ? ` ${among}` : ''}`,
   }
 }

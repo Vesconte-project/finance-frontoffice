@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ready, type Answer } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
-import { besideCountry, comparedOf, COST_MEASURES, COUNTRY_FIGURES, lineNote, NOT_YET, onOneScale, PROPERTY_MEASURES, type CountryFigure, type CountryLine, type LineFigure } from '../lib/instruments/country-figures'
+import { besideCountry, comparedOf, COST_MEASURES, COUNTRY_FIGURES, hasAny, LINE_FIGURES, lineNote, NOT_YET, onOneScale, PROPERTY_MEASURES, type CountryFigure, type CountryLine, type LineFigure } from '../lib/instruments/country-figures'
 import { readByCountry, readCountryLine } from '../lib/instruments/country-figures-reader'
 import { comparedCountries, countryLine, electricityOf } from '../lib/instruments/country-figures-source'
 import { formatInstrumentValue } from '../lib/instruments/format'
@@ -53,7 +53,7 @@ test('two prices are drawn on one scale, unless one of them is not here', () => 
 
 test('an answer of another figure, unit, rhythm or way of counting is refused', () => {
   refused((change) => line('electricity_homes', 'qa-homes', change), [(body) => { body.line = 'gas_homes' }, (body) => { body.basis = 'without_vat' }, (body) => { body.unit.per = 'MWh' }, (body) => { body.unit.kind = 'percent' }, (body) => { body.every = 'year' }, (body) => { body.series.reverse() }, (body) => { body.missing = 'late' }])
-  refused((change) => list('electricity_homes', change), [(body) => { body.newestOfAll = null }, (body) => { body.rows[1].atNewestOfAll.date = '2025-07-01' }, (body) => { body.rows[0].figure = 'gas_homes' }, (body) => { body.rows[2].unit = { ...body.rows[2].unit, currency: 'SEK' } }, (body) => { body.rows[3].basis = 'without_vat' }, (body) => { body.rows[3].every = 'year' }])
+  refused((change) => list('electricity_homes', change), [(body) => { body.rows[1].atNewestOfAll.date = '2025-07-01' }, (body) => { body.rows[0].figure = 'gas_homes' }, (body) => { body.rows[2].unit = { ...body.rows[2].unit, currency: 'SEK' } }, (body) => { body.rows[3].basis = 'without_vat' }, (body) => { body.rows[3].every = 'year' }])
 })
 
 test('countries are ranked in the period they share, and those without it are named', () => {
@@ -67,8 +67,33 @@ test('countries are ranked in the period they share, and those without it are na
   assert.deepEqual([none.own, none.rows.length, none.rows[0].href, none.note], [null, 41, '/countries/qa-place-1', 'Ten years to Q2 2026, of the 41 countries with that quarter. Qa No Homes is not among them. Without it: Qa Place Behind and Qa Place Stopped.'])
   // One that has only an older quarter is named once.
   assert.equal(besideCountry(HOUSES, came, 'country:qa-place-behind', 'Qa Place Behind').note, 'Ten years to Q2 2026, of the 41 countries with that quarter. Qa Place Behind is not among them. Without it: Qa Place Stopped.')
-  assert.match(besideCountry('gas_homes', list('gas_homes')!, 'country:qa-homes', 'Qa Homes').note, /^H1 2026, of the 41 countries with that half-year\. Without it: Qa Place Behind\.$/)
+  assert.match(besideCountry('gas_homes', list('gas_homes')!, 'country:qa-homes', 'Qa Homes').note, /^H1 2026, of the 41 countries with that half-year\. Without it: Qa Place Behind\. Prices in other currencies are converted to euros\.$/)
   assert.match(besideCountry('property_taxes', list('property_taxes')!, 'country:qa-homes', 'Qa Homes').note, /^2025, of the \d+ countries with that year\./)
+})
+
+test('without a period that countries share there is nothing to compare, and nothing failed', () => {
+  for (const change of [(body: Json) => { body.newestOfAll = null }, (body: Json) => { delete body.newestOfAll }]) assert.equal(list('gas_homes', (body) => { change(body); for (const row of body.rows) delete row.atNewestOfAll }), null)
+})
+
+test('a country that no source covers is not placed, once the page has said so', () => {
+  assert.equal(besideCountry('price_level', list('price_level')!, 'country:qa-homes-none', null).note, '2025, of the 41 countries with that year. Without it: Qa Place Behind.')
+})
+
+test('what each figure is of is what its source publishes', () => {
+  // Eurostat: EU27_2020 = 100; bands KWH2500-4999, MWH500-1999 and GJ20-199; X_VAT, "Excluding VAT and other recoverable taxes and levies"; in EUR, also for those with another currency.
+  const { price_level, electricity_homes, electricity_companies, gas_homes } = LINE_FIGURES
+  assert.deepEqual([price_level.reference, price_level.meta], [{ value: 100, label: 'EU average' }, 'EU average = 100'])
+  assert.equal(electricity_homes.note, 'Homes that use 2,500 to 5,000 kWh a year. Prices in other currencies are converted to euros.')
+  assert.equal(electricity_companies.note, 'Companies that use 500 to 2,000 MWh a year. Other taxes that companies get back are left out too. Prices in other currencies are converted to euros.')
+  assert.equal(gas_homes.note, 'Homes that use 20 to 200 GJ a year, about 5,600 to 55,600 kWh. Prices in other currencies are converted to euros.')
+  assert.equal(electricity_companies.counts, 'Per kWh, without VAT and other taxes that companies get back')
+})
+
+test('a tab has figures with the first that is not missing, and none only when all are', async () => {
+  const none = Promise.resolve(ready(null)), never = new Promise<Answer<unknown>>(() => {})
+  assert.equal(await hasAny([none, none]), false)
+  for (const came of [ready({}), ready(NOT_YET), { state: 'failed' } as const]) assert.equal(await hasAny([none, never, Promise.resolve(came)]), true, 'without waiting for the others')
+  assert.equal(await Promise.race([hasAny([none, never]), new Promise((done) => setTimeout(done, 20, 'waits'))]), 'waits')
 })
 
 test('a country whose figure is zero is in its list', () => {

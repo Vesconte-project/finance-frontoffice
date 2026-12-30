@@ -420,6 +420,9 @@ export const INDEX_IN_POINTS: BuiltTab = {
   chapters: [chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.')],
 }
 
+/** The tab of a country that none of its sources covers: that once, and the countries that have figures. */
+export const COST_OF_LIVING_ELSEWHERE: BuiltTab = { lead: chapter('living', 'Cost of living', 150, 130, 'Today the figures cover European countries only.'), chapters: BEING_BUILT.country['cost-of-living'].chapters.slice(-1) }
+
 /** The page of every country at once. */
 export const COUNTRIES_BEING_BUILT: BuiltTab = {
   lead: [panel('Countries by market', 150, 130, 'Every country on the map, coloured by the measure you choose for its stock market.')],

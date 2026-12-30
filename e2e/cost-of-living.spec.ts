@@ -18,21 +18,36 @@ test('the tab is reached from the page of the country, and the other countries a
   await expect(others.getByRole('link', { name: /^Qa Place 1\b/ })).toHaveAttribute('href', costs('qa-place-1'))
 })
 
-test('what no source here has is said, and what the backend does not know yet is still to come', async ({ page }) => {
+test('a country that no source covers says it once, and what the backend does not know yet is still to come', async ({ page }) => {
   await page.goto(costs('qa-homes-none'))
-  await expect(page.getByText('None of the sources used here has this for the country.').filter({ visible: true })).toHaveCount(4)
+  await expect(chapter(page, 'living')).toContainText('Today the figures cover European countries only.')
+  await expect(page.locator('[data-research-chapter]').filter({ visible: true })).toHaveCount(2)
+  await expect(chapter(page, 'others')).toContainText('2025, of the 41 countries with that year.')
+  await expect(page.getByText('is not among them')).toHaveCount(0)
   await page.goto(costs('qa-homes-old'))
   for (const id of ['level', 'electricity', 'gas']) await expect(chapter(page, id).locator('[data-being-built="true"]').first(), id).toBeVisible()
 })
 
-test('an answer that comes late keeps the page where it is', async ({ page }) => {
+test('an answer that comes late moves nothing that stands', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(costs('qa-homes-late'), { waitUntil: 'commit' })
-  await expect(chapter(page, 'level').locator('[aria-busy="true"]')).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  const top = async (id: string) => (await chapter(page, id).boundingBox())!.y, before = await Promise.all(ALL.map(top))
-  await expect(page.locator('[aria-busy="true"]').filter({ visible: true })).toHaveCount(0)
-  for (const [at, id] of ALL.entries()) expect(Math.abs((await top(id)) - before[at]), id).toBeLessThanOrEqual(8)
+  await page.addInitScript(() => {
+    const seen = window as unknown as { shifted: number }
+    seen.shifted = 0
+    new PerformanceObserver((list) => { for (const entry of list.getEntries()) seen.shifted += (entry as unknown as { value: number }).value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  for (const [slug, blocks] of [['qa-homes-late', 4], ['qa-homes-none-late', 2]] as const) {
+    await page.goto(costs(slug), { waitUntil: 'commit' })
+    // Until it is known what the country has, only the first block has its place.
+    await expect(chapter(page, 'level').locator('[aria-busy="true"]')).toBeVisible()
+    await expect(page.locator('[data-research-chapter]').filter({ visible: true })).toHaveCount(1)
+    await page.evaluate(() => document.fonts.ready)
+    const top = () => page.locator('[data-research-chapter]').filter({ visible: true }).first().boundingBox(), before = (await top())!.y
+    await page.evaluate(() => { (window as unknown as { shifted: number }).shifted = 0 })
+    await expect(page.locator('[data-research-chapter]').filter({ visible: true })).toHaveCount(blocks)
+    await expect(page.locator('[aria-busy="true"]').filter({ visible: true })).toHaveCount(0)
+    expect(Math.abs((await top())!.y - before), slug).toBeLessThanOrEqual(1)
+    expect(await page.evaluate(() => (window as unknown as { shifted: number }).shifted), slug).toBeLessThanOrEqual(0.02)
+  }
 })
 
 test('the tab is no wider than the screen, in light and dark', async ({ page }) => {

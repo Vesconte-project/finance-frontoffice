@@ -41,6 +41,8 @@ export type CommercialKind = 'all' | 'offices_and_shops' | 'offices' | 'shops'
 /** Commercial property, and homes beside it where the two can be compared. In each range both lines begin at 0%. */
 export type CommercialPrices = Read & {
   kind: CommercialKind
+  /** The country: what its figures leave out. */
+  id: string
   every: 'month' | 'quarter' | 'half_year' | 'year'
   series: readonly InstrumentSeries[]
   unit: InstrumentUnit
@@ -98,11 +100,13 @@ export const HOMES = 'Homes'
 export const COMMERCIAL_KINDS: Readonly<Record<CommercialKind, { label: string; note: string }>> = {
   all: { label: 'Commercial property', note: 'All commercial property in the country, in one figure.' },
   offices_and_shops: { label: 'Offices and shops', note: 'Offices and shops together, without industry.' },
-  offices: { label: 'Offices', note: 'Offices alone: the source has no figure of shops or industry.' },
-  shops: { label: 'Shops', note: 'Shops alone: the source has no figure of offices or industry.' },
+  offices: { label: 'Offices', note: 'Offices alone, without shops or industry.' },
+  shops: { label: 'Shops', note: 'Shops alone, without offices or industry.' },
 }
+/** What the source itself says that a country's figures are only of. */
+const ONLY: Readonly<Record<string, string>> = { 'country:poland': 'Only those worth more than €5 million.' }
 const PERIOD: Readonly<Record<CommercialPrices['every'], string>> = { month: 'month', quarter: 'quarter', half_year: 'half-year', year: 'year' }
 /** "Prices before inflation, to 2025". */
 export const commercialMeta = ({ counts, to }: Pick<CommercialPrices, 'counts' | 'to'>) => `Prices before inflation${counts ? `. ${counts}` : ''}, to ${formatInstrumentDate(to)}`
-export const commercialNote = ({ kind, every, to, last, anew }: Pick<CommercialPrices, 'kind' | 'every' | 'to' | 'last' | 'anew'>) =>
-  [COMMERCIAL_KINDS[kind].note, to < last ? `${formatInstrumentDate(to)} is the last ${PERIOD[every]} that homes have too.` : null, anewWords({ anew })].filter(Boolean).join(' ')
+export const commercialNote = ({ kind, id, every, to, last, anew }: Pick<CommercialPrices, 'kind' | 'id' | 'every' | 'to' | 'last' | 'anew'>) =>
+  [COMMERCIAL_KINDS[kind].note, ONLY[id] ?? null, to < last ? `${formatInstrumentDate(to)} is the last ${PERIOD[every]} that homes have too.` : null, anewWords({ anew })].filter(Boolean).join(' ')

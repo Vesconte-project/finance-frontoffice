@@ -72,7 +72,7 @@ const isLong = (figures: readonly CountryFigure[]) => figures.reduce((sum, figur
 const optionsOf = (figures: readonly CountryFigure[]) => figures.map((figure) => ({ key: figure, label: countryFigure(figure).label }))
 
 /** The country against others, one measure at a time; every bar is held against the line of the page's own country. Only the measures that the backend answers are offered. */
-export function OtherCountriesChapter({ id, tab, measures, compared, waiting, name, ...at }: At & { /** The country of the page. */ id: string; /** The tab the others open on. */ tab?: string; measures: readonly CountryFigure[]; compared: Came<Compared>; /** The whole chapter as it waits. */ waiting: ReactNode }) {
+export function OtherCountriesChapter({ id, tab, measures, compared, waiting, name, unplaced, ...at }: At & { /** The country of the page. */ id: string; /** The tab the others open on. */ tab?: string; measures: readonly CountryFigure[]; compared: Came<Compared>; /** The whole chapter as it waits. */ waiting: ReactNode; /** The page has said already that its country has no figure of these. */ unplaced?: true }) {
   const [chosen, choose] = useState<CountryFigure>(measures[0]), long = isLong(measures)
   const chapter = (inside: ReactNode, actions?: ReactNode) => <ResearchChapter id="others" label={OTHERS} actions={actions}>{inside}</ResearchChapter>
   return (
@@ -88,7 +88,7 @@ export function OtherCountriesChapter({ id, tab, measures, compared, waiting, na
         return chapter(
           <Answered key={figure} answer={answer} name={label} ticker={name} limit="instrument" minHeight={OTHERS_ROOM} {...at}>
             {(by) => {
-              const { own, rows, note } = besideCountry(figure, by, id, name, tab)
+              const { own, rows, note } = besideCountry(figure, by, id, unplaced ? null : name, tab)
               return (
                 <InstrumentPanel meta={counts} note={<Foot note={note} sources={by.sources} />}>
                   <RankedBars ariaLabel={`${label} by country`} unit={by.unit} rows={rows} signed={signed && 'neutral'} reference={own ? { value: own.value, label: own.name } : undefined} flows wide={16} />

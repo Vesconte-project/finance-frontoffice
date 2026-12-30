@@ -1012,10 +1012,20 @@ test('cost of living: the price level against the EU, energy beside it, and the 
 })
 
 test('cost of living: each state is said where it is', async () => {
-  const waits = ready('not-yet'), none = await costs({}, 'qa-homes-none')
-  assert.equal(textOf(none).split('None of the sources used here has this for the country.').length, 5)
-  assert.match(textOf(none), /Qa North is not among them\./)
+  const waits = ready('not-yet'), missing = ready(null)
+  // One block that is missing says so in its place, beside those that are there.
+  const some = textOf(await costs({ gas_homes: missing }))
+  assert.equal(some.split('None of the sources used here has this for the country.').length, 2)
   assert.deepEqual(announced(await costs({ price_level: waits, electricity_homes: waits, electricity_companies: waits, gas_homes: waits, compared: waits })), ['Price level', 'Electricity', 'Gas for homes', 'Other countries'])
   assert.match(textOf(await costs({ gas_homes: FAILED })), /Gas prices for homes didn’t load/)
   assert.equal(textOf(await costs({ price_level: LIMIT, electricity_homes: LIMIT, electricity_companies: LIMIT, gas_homes: LIMIT, compared: LIMIT })).split('in about 4 minutes').length, 2, 'the limit is said once')
+})
+
+test('cost of living: a country that no source covers says it once, and lists the others without a place for it', async () => {
+  const none = await costs({}, 'qa-homes-none'), text = textOf(none)
+  assert.deepEqual(headings(none), ['Cost of living', 'Other countries'])
+  assert.deepEqual(announced(none), ['Cost of living'])
+  assert.match(text, /Being built Today the figures cover European countries only\./)
+  assert.match(chapter(none, 'others'), /href="\/countries\/qa-place-1\/cost-of-living"/)
+  assert.doesNotMatch(text, /None of the sources|is not among them/)
 })

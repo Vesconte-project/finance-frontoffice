@@ -42,7 +42,7 @@ test('the tab is reached from the page of the country, and each block is real or
 test('what no source here has is said, a backend without the lines did not load, and the page stands', async ({ page }) => {
   await page.goto(homes('qa-homes-few'))
   await expect(chapter(page, 'prices')).toContainText('Not back at its earlier level by Q2 2026.')
-  await expect(chapter(page, 'commercial')).toContainText('Offices alone: the source has no figure of shops or industry.')
+  await expect(chapter(page, 'commercial')).toContainText('Offices alone, without shops or industry.')
   await expect(chapter(page, 'investment')).not.toContainText('EU average')
   for (const id of ['rates', 'incomes', 'loans', 'taxes']) await expect(chapter(page, id), id).toContainText(NO_FIGURES)
   await page.goto(homes('qa-homes-none'))
