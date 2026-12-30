@@ -90,15 +90,17 @@ export const linksIn = (value: unknown) => each((item, at) => {
 
 /* ---------- Periods ---------- */
 
-/** How often a figure comes. One of a whole month, quarter or year is sent by the first day of it. */
-export type Every = 'day' | 'month' | 'quarter' | 'year'
-const MONTHS = { month: 1, quarter: 3, year: 12 } as const
+/** How often a figure comes. One of a whole month, quarter, half-year or year is sent by the first day of it. */
+export type Every = 'day' | 'month' | 'quarter' | 'half_year' | 'year'
+const MONTHS = { month: 1, quarter: 3, half_year: 6, year: 12 } as const
 export function periodOf(date: string, every: Every, where: string): InstrumentDate {
   if (every === 'day') return date
   const year = date.slice(0, 4), first = Number(date.slice(5, 7))
   if (!date.endsWith('-01') || (first - 1) % MONTHS[every]) return refuse(where)
-  return every === 'year' ? year : every === 'quarter' ? `${year}-Q${(first + 2) / 3}` : date.slice(0, 7)
+  return every === 'year' ? year : every === 'half_year' ? `${year}-S${(first + 5) / 6}` : every === 'quarter' ? `${year}-Q${(first + 2) / 3}` : date.slice(0, 7)
 }
+/** The first day of the period that a day is in. */
+export const startOf = (date: string, every: Exclude<Every, 'day'>) => `${date.slice(0, 4)}-${String(Math.floor((Number(date.slice(5, 7)) - 1) / MONTHS[every]) * MONTHS[every] + 1).padStart(2, '0')}-01`
 export const inPeriods = (list: readonly SeriesPoint[], every: Every, where: string): SeriesPoint[] => list.map(({ date, value }) => ({ date: periodOf(date, every, where), value }))
 /** The first day of the period so many after the one of a date. */
 const move = (date: string, every: Every, by: number) => (every === 'day' ? new Date(Date.parse(date) + by * 86_400_000) : new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + by * MONTHS[every], 1))).toISOString().slice(0, 10)
@@ -170,7 +172,7 @@ export function usualWords(readings: readonly { label: string; years: number }[]
  * How often a reading of `/study` comes: by the day, unless it says by the month or the quarter. Null for a rhythm the backend has before the
  * page has words for it: the reading is then left out, and logged.
  */
-export function rhythmOf(one: Raw, key: string, where: string, kind: string): Exclude<Every, 'year'> | null {
+export function rhythmOf(one: Raw, key: string, where: string, kind: string): Exclude<Every, 'half_year' | 'year'> | null {
   const every = maybe(words)(one.every, `${where}.every`) ?? 'day'
   if (every === 'day' || every === 'month' || every === 'quarter') return every
   console.error(`[${kind}]`, `A reading with a rhythm without words here is left out: ${key} ${every}`)

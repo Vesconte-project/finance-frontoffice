@@ -138,26 +138,42 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     property: {
       lead: chapter('prices', 'House prices', 280, 200, 'What homes were sold for over the years you choose, with and without inflation.'),
       chapters: [
-        chapter('regions', 'Prices by region', 280, 220, 'What a home costs and rents for in each region, on a map and in a list.'),
+        chapter('regions', 'Regions', 280, 220, 'Home prices and rents, people, incomes, unemployment and short lets of each region, on a map and over the years.'),
+        [
+          chapter('incomes', 'Prices and incomes', 210, 160, 'What homes cost against what people earn, year by year.'),
+          chapter('rates', 'Loan rates', 210, 160, 'The interest on new home loans and on all home loans, over the years.'),
+        ],
         [
           chapter('average', 'Average price', 180, 150, 'What homes sold for on average, quarter by quarter.'),
           chapter('payment', 'Monthly payment', 180, 150, 'What the loan on an average home costs a month, at the price and rate of each date.'),
         ],
         [
-          chapter('rates', 'Loan rates', 210, 160, 'The interest on new home loans and on all home loans, over the years.'),
           chapter('types', 'Loan types', 210, 160, 'How much of the new lending has a fixed rate and how much a variable one.'),
-        ],
-        [
           chapter('share', 'Share paid with loans', 210, 160, 'How much of the money paid for homes came from bank loans.'),
-          chapter('incomes', 'Prices and incomes', 210, 160, 'What homes cost against what people earn, year by year.'),
         ],
         chapter('loans', 'New home loans', 200, 160, 'How much banks lent to buy homes, quarter by quarter.'),
         [
           chapter('sold', 'Homes sold', 180, 150, 'How many homes were sold, period by period.'),
           chapter('licensed', 'Homes licensed', 180, 150, 'How many new homes were licensed.'),
         ],
-        chapter('others', 'Other countries', 230, 200, 'House prices of each country over ten years, after inflation.'),
+        chapter('commercial', 'Offices, shops and industry', 230, 180, 'What commercial property was sold for, year by year, beside homes.'),
+        [
+          chapter('investment', 'Public investment', 210, 160, 'What the state spends on lasting things, year by year.'),
+          chapter('taxes', 'Property taxes', 210, 160, 'What yearly taxes on land and buildings bring in.'),
+        ],
+        chapter('others', 'Other countries', 230, 200, 'House prices, public investment and property taxes of each country.'),
         chapter('companies', 'Property companies', 180, 150, 'The listed companies and funds that own, build or lend on property in the country.'),
+      ],
+    },
+    'cost-of-living': {
+      lead: chapter('level', 'Price level', 280, 200, 'What the same things cost in the country and across the EU, year by year.'),
+      chapters: [
+        group('electricity', 'Electricity', [
+          panel('Homes', 210, 160, 'What homes pay for electricity, beside the EU average.'),
+          panel('Companies', 210, 160, 'What companies pay for electricity, beside the EU average.'),
+        ]),
+        chapter('gas', 'Gas for homes', 210, 160, 'What homes pay for gas, beside the EU average.'),
+        chapter('others', 'Other countries', 230, 200, 'Prices, housing, electricity and gas of each country.'),
       ],
     },
     calendar: {

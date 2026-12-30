@@ -57,7 +57,7 @@ test('every instrument without figures has the blocks of its kind, on tabs the k
     assert.ok(drawn, `${kind} has no drawn page`)
     const wanted = new Set(Object.values(drawn.pages).flat())
     // Its page is real, so it has no drawn one either.
-    if (kind === 'country') wanted.add('property')
+    if (kind === 'country') wanted.add('property').add('cost-of-living')
     assert.deepEqual(Object.keys(BEING_BUILT[kind]), INSTRUMENT_KINDS[kind].tabs.map(({ key }) => key).filter((key) => wanted.has(key)), kind)
   }
 })
