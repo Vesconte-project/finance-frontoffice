@@ -135,7 +135,7 @@ export function onlyRecounted(raw: Raw, every: Every = 'day'): OnlyRecounted | n
 /** What each period is called after the change over it, and how long it is, in days or in months. */
 const PERIOD: Readonly<Record<string, { name: string } & ({ days: number } | { months: number })>> = {
   '1D': { name: 'in 1 day', days: 1 }, '1W': { name: 'in 1 week', days: 7 }, '1M': { name: 'in 1 month', months: 1 }, '6M': { name: 'in 6 months', months: 6 },
-  '1Y': { name: 'in 1 year', months: 12 }, '5Y': { name: 'in 5 years', months: 60 }, '10Y': { name: 'in 10 years', months: 120 },
+  '1Y': { name: 'in 1 year', months: 12 }, '5Y': { name: 'in 5 years', months: 60 }, '10Y': { name: 'in 10 years', months: 120 }, '20Y': { name: 'in 20 years', months: 240 },
 }
 /** A change starts on the last day with a value by its calendar date. So many days before it are a weekend with its holidays, as from Maundy Thursday to the Tuesday after; more are days without a figure. */
 const WEEKEND = 4
