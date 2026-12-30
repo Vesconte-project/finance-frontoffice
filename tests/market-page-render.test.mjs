@@ -361,7 +361,7 @@ test('the companies that hold a coin stand under its funds, each number with its
   // A bar for each number over none, beside the five of the funds.
   assert.equal(html.match(/data-size-bar/g).length, 5 + 3)
   assert.equal([...html.matchAll(/<a href="(https:\/\/example\.org[^"]+)"/g)].length, 7 + 2)
-  assert.doesNotMatch(between(text, 'Qa Held companies', 'clearly which.'), /\b(latest|newest|now|today|total|sold|gains?|holds? \d|[Ww]e)\b/)
+  assert.doesNotMatch(between(text, 'Qa Held companies', 'unusable figures.'), /\b(latest|newest|now|today|total|sold|gains?|holds? \d|[Ww]e)\b/)
 })
 
 test('one company of a coin has no bar to be read beside, and companies without funds still take the width', async () => {

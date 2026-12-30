@@ -6,6 +6,7 @@ import { readCoinFunds } from '../lib/instruments/coin-funds-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { readMarketRelated } from '../lib/instruments/market-reader'
 import { coinCompanies, coinFunds } from '../lib/instruments/market-source'
+import { bestOf } from '../lib/instruments/pending'
 // The answers of the stub backend.
 const { instrumentMarketsFixture } = require('../../e2e/fixtures/instrument-markets.mjs') as { instrumentMarketsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -56,10 +57,10 @@ test('coins are written whole or with two decimals, less than one is never none,
 test('the list says what it leaves out and why, and never adds the two counts', () => {
   const said = (change: Partial<CoinCompanies>) => leftOutWords({ ...read()!, notChecked: 0, notNamed: 0, ...change })
   assert.equal(said({}), 'Not every company that holds it is listed.')
-  assert.equal(said({ notChecked: 3, notNamed: 2 }), 'Not every company that holds it is listed. 3 more say that they hold it and are not counted: their reports are still to be checked. 2 others hold coins and are not counted: their reports do not say clearly which.')
-  assert.match(said({ notChecked: 1, notNamed: 1 }), /1 more says that it holds it .* its report is .* 1 other holds coins .* its report does not say clearly which\.$/)
+  assert.equal(said({ notChecked: 3, notNamed: 2 }), 'Not every company that holds it is listed. 3 more say that they hold it and are not counted: their reports are still to be checked. 2 others hold coins and are not counted: their reports do not say which, or give unusable figures.')
+  assert.match(said({ notChecked: 1, notNamed: 1 }), /1 more says that it holds it .* its report is .* 1 other holds coins .* its report does not say which, or gives unusable figures\.$/)
   assert.match(leftOutWords(read(undefined, 'crypto:qa-held-many')!), /These are the first 60 of 70\./)
-  for (const sentence of said({ notChecked: 3, notNamed: 2 }).split('. ')) assert.ok(sentence.split(' ').length <= 20, sentence)
+  for (const sentence of `${said({ notChecked: 3, notNamed: 2 })} ${said({ notChecked: 1, notNamed: 1 })}`.split('. ')) assert.ok(sentence.split(' ').length <= 20, sentence)
 })
 
 test('a coin without a reviewed company and a backend from before them are a place that waits', () => {
@@ -129,4 +130,30 @@ test('a bad row fails the companies alone, a money the backend does not count in
   assert.deepEqual([odd.asked, odd.came.data.companies.length], [['?currency=CZK', '?currency=USD'], 7])
   assert.deepEqual((await asking(() => coinCompanies(HELD, 'USD'), () => ({ status: 404, body: {} }))).came, { state: 'ready', data: null })
   assert.deepEqual((await asking(() => coinCompanies(HELD, 'USD'), () => ({ status: 500, body: {} }))).came, { state: 'failed' })
+})
+
+test('of two answers each part is the good one: what the first had is not lost when the second could not read it', async () => {
+  const id = 'crypto:qa-held', good = sent(), noSizes = sent('crypto:qa-funds-unread').funds, none = sent('crypto:qa-held-unread').holders
+  const first = { ...good, funds: noSizes, pending: ['net_assets'] }, second = { ...good, holders: none, pending: ['holders'] }
+  for (const pair of [[first, second], [second, first]]) {
+    const answers = () => { let times = 0; return () => ({ status: 200, body: structuredClone(pair[times++]) }) }
+    const companies = await asking(() => coinCompanies(id, 'USD'), answers()), funds = await asking(() => coinFunds(id, 'USD'), answers())
+    assert.deepEqual([companies.asked.length, companies.came], [2, { state: 'ready', data: read() }])
+    assert.deepEqual(funds.came, { state: 'ready', data: readCoinFunds(sent(), id, 'USD') })
+  }
+})
+
+test('the good parts of other answers that are asked for twice are kept too', () => {
+  const row = (id: string, more: object) => ({ instrument: { id }, ...more }), size = { value: 5 }
+  // The bonds of funds, and their sizes: each answer has one of the two.
+  const bonds = { pending: ['net_assets'], peers: [row('A', { years: 3 }), row('B', { years: 7, netAssets: { value: 1 } })] }, sizes = { pending: ['bonds'], peers: [row('B', { netAssets: size }), row('A', { netAssets: size })] }
+  const both = { pending: [], peers: [row('A', { years: 3, netAssets: size }), row('B', { years: 7, netAssets: size })] }
+  assert.deepEqual([bestOf(bonds, sizes), bestOf(sizes, bonds)], [both, both])
+  // A fund beside others: one that is compared by its size alone comes with it.
+  const shared = { pending: ['net_assets'], alike: ['A'], compared: [row('A', { cost: 1 })] }, sized = { pending: ['shared_weight'], alike: [], netAssets: size, compared: [row('A', { cost: 1, netAssets: size }), row('B', { netAssets: size })] }
+  assert.deepEqual(bestOf(shared, sized), { pending: [], alike: ['A'], netAssets: size, compared: sized.compared })
+  // A second one that lost nothing stands as it is, and what neither has is still pending.
+  const later = { pending: ['bonds'], peers: [] }
+  assert.equal(bestOf({ pending: ['bonds', 'net_assets'], peers: [] }, later), later)
+  assert.deepEqual((bestOf({ pending: ['bonds', 'net_assets'], holders: 1 }, { pending: ['bonds', 'holders'], holders: 0 }) as Json), { pending: ['bonds'], holders: 1 })
 })
