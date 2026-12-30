@@ -339,6 +339,8 @@ export default function SeriesChart({
               const drawing = place(kept)
               const known = kept.filter((point) => point.time <= cut)
               return {
+                // A line of one date has no length: it is drawn as a mark.
+                alone: kept.length === 1 && known.length === 1 ? { x: xOf(kept[0].time), y: yOf(kept[0].value) } : null,
                 line: place(known),
                 expected: known.length < kept.length ? place(kept.slice(Math.max(0, known.length - 1))) : null,
                 area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z`,
@@ -439,6 +441,7 @@ export default function SeriesChart({
                   )) : runs.map((run, index) => (
                     <g key={`${key}-${line}-${index}`}>
                       <path d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
+                      {run.alone ? <circle cx={run.alone.x} cy={run.alone.y} r={3} className={styles.spot} data-line={LINES[line]} data-alone="" /> : null}
                       {run.expected ? <path d={run.expected} className={styles.expected} data-line={LINES[line]} /> : null}
                     </g>
                   )))}
