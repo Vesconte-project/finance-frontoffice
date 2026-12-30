@@ -357,7 +357,7 @@ test('the companies that hold a coin stand under its funds, each number with its
   assert.match(text, /Qa Quiet Software No recent report\. The last one read is for the period to Mar 31, 2025\./)
   assert.match(text, /Qa Uneven Figures Co\. The figures of its report for the period to Sep 30, 2026 could not be confirmed\./)
   for (const said of ['Coins of Qa Payments Group: Not stated', 'Value of the coins of Qa Quiet Software: No recent report', 'Coins of Qa Uneven Figures Co.: Not confirmed']) assert.ok(html.includes(`aria-label="${said}"`), said)
-  assert.match(text, /Not every company that holds it is listed\. 3 more say that they hold it and are not counted: .*? 2 hold coins and are not counted: /)
+  assert.match(text, /Not every company that holds it is listed\. 3 more say that they hold it and are not counted: .*? 2 others hold coins and are not counted: /)
   // A bar for each number over none, beside the five of the funds.
   assert.equal(html.match(/data-size-bar/g).length, 5 + 3)
   assert.equal([...html.matchAll(/<a href="(https:\/\/example\.org[^"]+)"/g)].length, 7 + 2)

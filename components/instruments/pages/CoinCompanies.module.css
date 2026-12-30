@@ -11,9 +11,11 @@
   text-underline-offset: 3px;
 }
 
+/* Room for a finger that takes none in the row. */
 .report {
-  display: inline-block;
-  min-height: 24px;
+  justify-self: var(--side);
+  margin-block: -0.25rem;
+  padding-block: 0.25rem;
 }
 
 .report:hover,

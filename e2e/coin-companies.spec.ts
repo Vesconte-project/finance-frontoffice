@@ -21,6 +21,8 @@ for (const width of [1440, 1024, 768, 480, 390, 320]) for (const colorScheme of 
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
       const out = await block(page, name).locator('li > div > div').evaluateAll((all) => all.filter((cell) => !cell.querySelector('[data-missing-value]') && cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent))
       expect(out, path).toEqual([])
+      // What is said under a name never runs into it, however many lines the name takes.
+      expect(await block(page, name).getByRole('listitem').evaluateAll((all) => all.flatMap((row) => { const said = row.querySelector('a + span'), link = said?.previousElementSibling; if (!said || !link) return []; const text = document.createRange(); text.selectNodeContents(link); return said.getBoundingClientRect().top - text.getBoundingClientRect().bottom < -1 ? [link.textContent] : [] })), path).toEqual([])
       const [over, under] = [(await funds(page, name).boundingBox())!, (await block(page, name).boundingBox())!]
       expect([under.y >= over.y + over.height, Math.round(under.width)], path).toEqual([true, Math.round(over.width)])
     }

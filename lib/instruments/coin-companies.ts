@@ -51,6 +51,6 @@ export function leftOutWords({ companies, count, notChecked, notNamed }: CoinCom
     'Not every company that holds it is listed.',
     ...(count > companies.length ? [`These are the first ${companies.length} of ${count.toLocaleString('en-US')}.`] : []),
     ...(notChecked ? [many(notChecked, '1 more says that it holds it and is not counted: its report is still to be checked.', '# more say that they hold it and are not counted: their reports are still to be checked.')] : []),
-    ...(notNamed ? [many(notNamed, '1 holds coins and is not counted: its report does not say clearly which.', '# hold coins and are not counted: their reports do not say clearly which.')] : []),
+    ...(notNamed ? [many(notNamed, '1 other holds coins and is not counted: its report does not say clearly which.', '# others hold coins and are not counted: their reports do not say clearly which.')] : []),
   ].join(' ')
 }

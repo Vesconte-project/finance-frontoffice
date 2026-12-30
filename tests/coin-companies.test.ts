@@ -56,8 +56,8 @@ test('coins are written whole or with two decimals, less than one is never none,
 test('the list says what it leaves out and why, and never adds the two counts', () => {
   const said = (change: Partial<CoinCompanies>) => leftOutWords({ ...read()!, notChecked: 0, notNamed: 0, ...change })
   assert.equal(said({}), 'Not every company that holds it is listed.')
-  assert.equal(said({ notChecked: 3, notNamed: 2 }), 'Not every company that holds it is listed. 3 more say that they hold it and are not counted: their reports are still to be checked. 2 hold coins and are not counted: their reports do not say clearly which.')
-  assert.match(said({ notChecked: 1, notNamed: 1 }), /1 more says that it holds it .* its report is .* 1 holds coins .* its report does not say clearly which\.$/)
+  assert.equal(said({ notChecked: 3, notNamed: 2 }), 'Not every company that holds it is listed. 3 more say that they hold it and are not counted: their reports are still to be checked. 2 others hold coins and are not counted: their reports do not say clearly which.')
+  assert.match(said({ notChecked: 1, notNamed: 1 }), /1 more says that it holds it .* its report is .* 1 other holds coins .* its report does not say clearly which\.$/)
   assert.match(leftOutWords(read(undefined, 'crypto:qa-held-many')!), /These are the first 60 of 70\./)
   for (const sentence of said({ notChecked: 3, notNamed: 2 }).split('. ')) assert.ok(sentence.split(' ').length <= 20, sentence)
 })
