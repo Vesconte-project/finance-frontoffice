@@ -196,7 +196,8 @@ export function heldStops(points: readonly TimedPoint[], gaps: readonly SeriesGa
 const YEAR_STEPS = [1, 2, 5, 10, 20, 50]
 const MONTH_STEPS = [1, 2, 3, 6]
 
-export function timeTicks(from: number, to: number, limit: number): { time: number; label: string }[] {
+/** `years`: every figure is of a year, and a short line then has the years alone, never the months between two. */
+export function timeTicks(from: number, to: number, limit: number, years = false): { time: number; label: string }[] {
   const start = new Date(from), end = new Date(to)
   const days = (to - from) / DAY_MS
   if (days > 700) {
@@ -206,6 +207,7 @@ export function timeTicks(from: number, to: number, limit: number): { time: numb
     for (let year = Math.ceil(first / step) * step; year <= last; year += step) ticks.push(Date.UTC(year, 0, 1))
     return ticks.map((time) => ({ time, label: formatYearTick(time) ?? '' }))
   }
+  if (years) return Array.from({ length: end.getUTCFullYear() - start.getUTCFullYear() + 1 }, (_, at) => Date.UTC(start.getUTCFullYear() + at, 0, 1)).filter((time) => time >= from && time <= to).map((time) => ({ time, label: formatYearTick(time) ?? '' }))
   if (days > 45) {
     const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth()
     const step = MONTH_STEPS.find((count) => months / count <= limit) ?? 12

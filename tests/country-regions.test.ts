@@ -7,8 +7,8 @@ import { AnswerError } from '../lib/instruments/contract'
 import { NOT_YET } from '../lib/instruments/country-figures'
 import { centreOf, nextPlace } from '../lib/instruments/outline-geometry'
 import { OUTLINES, outlinesOf } from '../lib/instruments/outlines'
-import { lineWords, missingOf, placeIn, ranked, rowsOf, shadesOf, viewWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
-import { readPlaceLine, readPlaces } from '../lib/instruments/regions-reader'
+import { lineWords, leftOut, missingOf, placeIn, ranked, rowsOf, shadeLimits, shadesOf, viewWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
+import { readOpening, readPlaceLine, readPlaces } from '../lib/instruments/regions-reader'
 import { countryRegions } from '../lib/instruments/regions-source'
 // The answers of the stub backend.
 const { instrumentPropertyFixture } = require('../../e2e/fixtures/instrument-property.mjs') as { instrumentPropertyFixture: (path: string, query: URLSearchParams) => { status: number; body: unknown } } // eslint-disable-line @typescript-eslint/no-require-imports
@@ -48,6 +48,7 @@ test('every outline names its source with a link, and none is of Eurostat', () =
     assert.doesNotMatch(JSON.stringify(credit), /gisco|eurogeographics|eurostat/i, country)
   }
   assert.deepEqual(OUTLINES.DE.credit.slice(0, 2).map(({ words }) => words), ['© BKG (2026)', 'dl-de/by-2-0'])
+  assert.deepEqual(OUTLINES.FI.credit.map(({ words }) => words), ['Statistics Finland, regions 2024, downloaded December 30, 2026', 'CC BY 4.0'])
   assert.deepEqual(OUTLINES.PT.credit.slice(0, 2).map(({ words }) => words), ['Direção-Geral do Território', 'CC BY 4.0'])
 })
 
@@ -74,7 +75,8 @@ test('without a year that most regions have, none has a figure and each keeps it
   assert.deepEqual([view.period, view.sources, view.places.some(({ value }) => value !== null)], [null, [], false])
   assert.deepEqual(rowsOf(view.places).slice(0, 2).map(({ missing }) => missing), ['Last in 2015', 'Last in 2016'])
   assert.equal(viewWords(view), 'Without a job, of people aged 15 to 74 who work or look for work · Larger regions')
-  assert.equal(shadesOf(view.places).size, 0)
+  assert.equal(shadesOf(view).size, 0)
+  assert.equal(view.whole, null)
   assert.throws(() => places('unemployment_15_to_74', (body) => { body.places[0].value = 3 }), AnswerError)
 })
 
@@ -100,19 +102,56 @@ test('a measure and a mark that are not known here do no harm', () => {
   assert.deepEqual(view.places[0].marks, ['other'])
 })
 
+const ADD_UP = 'The regions do not add up to the country'
+
 test('a line keeps its missing years open and says what its source marked', () => {
   const lisbon = line('PT1A0')
-  assert.deepEqual(lisbon.gaps, [{ from: '2020', to: '2020', reason: 'No figures' }, { from: '2022', to: '2022', reason: 'No figures' }])
+  assert.deepEqual(lisbon.gaps, [{ from: '2020', to: '2020', series: 'own', reason: ADD_UP }, { from: '2022', to: '2022', series: 'own', reason: ADD_UP }])
   assert.equal(lineWords(lisbon), 'This region was drawn in 2024, in place of Qa Region 170. Earlier years are worked out by the source.')
-  assert.equal(lisbon.whole, null)
   assert.equal(lineWords({ redrawn: null, marks: [{ date: '2023', marks: ['estimate'] }, { date: '2024', marks: ['estimate', 'provisional'] }] }), 'Estimate: 2023 and 2024. Provisional: 2024.')
   assert.equal(lineWords({ redrawn: null, marks: ['2014', '2015', '2016', '2017', '2018'].map((date) => ({ date, marks: ['estimate'] as const })) }), 'Estimate: 5 years from 2014 to 2018.')
   assert.deepEqual([line('PT300').points, line('PT300').name], [[], 'Qa Region 300'])
 })
 
-test('the whole country has its line beside the region, once the backend has it', () => {
-  const both = line('PT1A0', 'net_arrivals', (body) => { body.series.push({ key: 'country', name: 'x', points: [{ date: '2024-01-01', value: 4 }], holes: [] }) })
-  assert.deepEqual([both.whole?.name, both.whole?.points], ['Qa Homes', [{ date: '2024', value: 4 }]])
+test('the whole country keeps its own missing years, and neither line is stopped by those of the other', () => {
+  const both = line('PT1A0', 'net_arrivals', (body) => { body.series[1].points = body.series[1].points.filter(({ date }: Json) => date !== '2018-01-01'); body.series[1].holes = [{ from: '2017-01-01', to: '2019-01-01' }] })
+  assert.deepEqual([both.whole?.name, both.whole?.points.find(({ date }) => date === '2022')], ['Qa Homes', { date: '2022', value: 6.4 }])
+  assert.deepEqual(both.gaps.map(({ series, from }) => [series, from]), [['own', '2020'], ['own', '2022'], ['whole', '2018']])
+  assert.equal(line('PT1A0', 'net_arrivals', (body) => { body.series.length = 1 }).whole, null)
+})
+
+test('a hole of several years has the reason of each', () => {
+  const gaps = (empty: Json[]) => line('PT1A0', 'net_arrivals', (body) => {
+    body.series[0].points = body.series[0].points.filter(({ date }: Json) => date < '2018' || date > '2023'); body.series[0].holes = [{ from: '2017-01-01', to: '2023-01-01' }]; body.place.emptyYears = empty
+  }).gaps.map(({ from, to, reason }) => [from, to, reason])
+  assert.deepEqual(gaps([{ date: '2019-01-01', reason: null }, { date: '2020-01-01', reason: 'places_do_not_add_up' }, { date: '2021-01-01', reason: 'places_do_not_add_up' }, { date: '2022-01-01', reason: 'not_compared' }]),
+    [['2018', '2018', 'No figures'], ['2019', '2019', 'Not published'], ['2020', '2021', ADD_UP], ['2022', '2022', 'Not compared with the country yet']])
+  assert.deepEqual(gaps([]), [['2018', '2022', 'No figures']])
+  assert.throws(() => gaps([{ date: '2020-01-01', reason: 'another' }]), AnswerError)
+})
+
+test('the country has its figure of the same year, and a year after that of the map says why it is not there', () => {
+  const view = places('net_arrivals', (body) => { body.emptyYears.push({ date: '2025-01-01', reason: 'places_do_not_add_up' }, { date: '2026-01-01', reason: 'places_do_not_add_up' }) })
+  assert.deepEqual(view.whole, { name: 'Qa Homes', value: 6.6, marks: [] })
+  assert.equal(leftOut(view), '2025, 2026: the regions do not add up to the country.')
+  assert.equal(leftOut(places()), null, 'the earlier ones are said under the line')
+  assert.equal(places('net_arrivals', (body) => { body.whole = null }).whole, null)
+})
+
+test('a number of nights has the six digits that its line has', () => {
+  const view = places('short_let_nights', (body) => { body.places[0].value = 7_056_062; body.places[1].value = 1_458_885; body.places[2].value = 1_458_895; body.whole.value = 52_148_765 })
+  assert.deepEqual([...view.places.slice(0, 3).map(({ value }) => value), view.whole?.value], [7_056_060, 1_458_880, 1_458_900, 52_148_800], 'one that is half way goes to the even one, as in the line')
+  const body = sent(HOMES, 'study', { place: 'PT111', line: 'short_let_nights' })
+  body.series[0].points.at(-1).value = 1_458_885
+  assert.equal(readPlaceLine(body, HOMES, 'PT111', 'short_let_nights').points.at(-1)?.value, 1_458_880)
+})
+
+test('a first measure without words or without figures here gives its place to the next one', () => {
+  const change = (figure: string | null, missing: string | null, keys: string[]) => { const body = sent(HOMES, 'places'); return readOpening({ ...body, figure, missing, figures: keys.map((key) => ({ key })) }, HOMES) }
+  assert.deepEqual(change('something_new', null, ['something_new', 'home_income', 'net_arrivals']), { view: null, next: ['home_income', 'net_arrivals'] })
+  assert.deepEqual(change('net_arrivals', 'no_source', ['net_arrivals', 'home_income']), { view: null, next: ['home_income'] })
+  assert.equal(change(null, 'no_places', []).view, NOT_YET)
+  assert.equal(change('something_new', null, ['something_new']).view, NOT_YET, 'its words are still to come')
 })
 
 const place = (id: string, value: number | null, parent: string | null = null): Place => ({ id, name: id, parent, value, marks: [] })
@@ -124,11 +163,31 @@ test('the highest is first, and those without a figure are last and can be chose
   assert.deepEqual(rowsOf(all).at(-1), { key: 'b', name: 'b', value: null, selectable: true, missing: 'No figures' })
 })
 
+const by = (figure: 'net_arrivals' | 'short_let_nights', values: readonly (number | null)[]) => ({ figure, unit: figure === 'net_arrivals' ? { kind: 'index', decimals: 1 } as const : { kind: 'count' } as const, places: values.map((value, at) => place(`p${at}`, value)) })
+const shaded = (figure: 'net_arrivals' | 'short_let_nights', ...values: (number | null)[]) => [...shadesOf(by(figure, values)).values()]
+
 test('each shade has as many regions as another, equal values have one, and none is given without a figure', () => {
-  const ten = Array.from({ length: 10 }, (_, at) => place(`p${at}`, at === 9 ? 1_000 : at)), shades = shadesOf([...ten, place('none', null)])
-  assert.deepEqual([...shades.values()], ['s0', 's0', 's1', 's1', 's2', 's2', 's4', 's4', 's6', 's6'])
-  assert.equal(shades.has('none'), false)
-  assert.equal(new Set(shadesOf([place('a', 2), place('b', 2), place('c', 2)]).values()).size, 1)
+  assert.deepEqual(shaded('short_let_nights', 0, 1, 2, 3, 4, 5, 6, 7, 8, 1_000, null), ['s0', 's0', 's1', 's1', 's2', 's2', 's4', 's4', 's6', 's6'])
+  assert.equal(new Set(shaded('short_let_nights', 2, 2, 2)).size, 1)
+})
+
+test('a few regions go from the lightest to the darkest too', () => {
+  assert.deepEqual(shaded('short_let_nights', 1, 9), ['s0', 's6'])
+  assert.deepEqual(shaded('short_let_nights', 1, 5, 9), ['s0', 's2', 's6'])
+  assert.deepEqual([shaded('short_let_nights', 1, 3, 5, 9)[0], shaded('short_let_nights', 1, 3, 5, 9)[3]], ['s0', 's6'])
+})
+
+test('a change is split at zero: another family under it, as strong at the same distance, and none for zero', () => {
+  assert.deepEqual(shaded('net_arrivals', -9, -5, -1, 0, 1, 5, 9), ['n6', 'n2', 'n0', 'zero', 's0', 's2', 's6'])
+  assert.deepEqual(shaded('net_arrivals', -0.04, 3, 8), ['zero', 's0', 's6'], 'one that is written as zero is one')
+  assert.deepEqual(shaded('net_arrivals', -5, -4, -3, -2, -1), ['n6', 'n4', 'n2', 'n1', 'n0'])
+  assert.deepEqual(shaded('net_arrivals', 1, 2, 3, 4, 5), ['s0', 's1', 's2', 's4', 's6'])
+})
+
+test('the legend has the two ends of each shade, from the lowest to the highest', () => {
+  const words = (view: ReturnType<typeof by>) => shadeLimits(view, shadesOf(view)).map(({ shade, says }) => `${shade} ${says}`)
+  assert.deepEqual(words(by('net_arrivals', [-9, -8, -5, -1, 0, 1, 5])), ['n6 −9.0 to −8.0', 'n2 −5.0', 'n0 −1.0', 'zero 0.0', 's0 +1.0', 's2 +5.0'])
+  assert.deepEqual(words(by('short_let_nights', [900, 12_345, 677_390, 7_785_542])), ['s0 900', 's1 12.3K', 's4 677.4K', 's6 7.8M'])
 })
 
 test('a chosen region is found again in a measure of another size', () => {
@@ -176,6 +235,16 @@ test('the block opens on the first measure and the line of its highest region', 
   })
 })
 
+test('the block opens on the first measure that has figures, and leaves out those that have none', async () => {
+  const none = (figure: string) => ({ ...sent(HOMES, 'places', { figure }), missing: 'no_source', places: [], date: null })
+  await served(async (asked) => {
+    const came = await countryRegions(HOMES, null)
+    assert.ok(came.state === 'ready' && came.data && came.data !== NOT_YET)
+    assert.deepEqual([came.data.view.figure, came.data.view.figures], ['home_income', ['home_income', 'unemployment_15_to_74', 'short_let_nights']])
+    assert.equal(asked.length, 4)
+  }, (status, body) => { const { figure } = body as Json; return [status, ['net_arrivals', 'population_change'].includes(figure) ? none(figure) : body] })
+})
+
 test('an older backend has the regions still to come, one that fails did not load, and a day before them has none', async () => {
   await served(async () => {
     assert.deepEqual(await countryRegions('country:qa-homes-old', null), { state: 'ready', data: NOT_YET })
@@ -195,4 +264,11 @@ test('the site answers on a measure and on a region, and asks the backend nothin
     assert.equal(asked.length, before)
     assert.equal((await get(getPlaces, 'country:qa-homes-few', 'figure=home_income')).status, 502)
   })
+})
+
+test('a chosen measure that no source has for the country is an answer, not a failure', async () => {
+  await served(async () => {
+    const came = await getPlaces(new Request('https://x.test/api/instruments/x/places?figure=home_income'), { params: Promise.resolve({ id: HOMES }) })
+    assert.deepEqual([came.status, await came.json()], [200, { none: true }])
+  }, (status, body) => [status, { ...(body as Json), missing: 'no_source', places: [], date: null }])
 })

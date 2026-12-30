@@ -9,7 +9,7 @@ import { RecountMarks, RecountNotes } from '@/components/charts/Recounted'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
-import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
+import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
 import { gapAt, gapsOf, heldFrom, lastTime, logTicks, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
@@ -57,6 +57,8 @@ export default function SeriesChart({
   headline,
   named = false,
   gap: gapToday,
+  signed = false,
+  counts,
   ranges = [],
   defaultRange,
   range: givenRange,
@@ -86,6 +88,10 @@ export default function SeriesChart({
   named?: boolean
   /** Today's difference between two lines, read before both: for a chart that is about it. */
   gap?: HeadlineGap
+  /** Every value is a change by itself, and has its sign. */
+  signed?: boolean
+  /** What the large figure counts, where its unit does not say: "per 1,000 residents". */
+  counts?: string
   /** Shortest first. With fewer than two there is no control. */
   ranges?: readonly SeriesRange[]
   /** A range's key; the longest by default. */
@@ -195,10 +201,13 @@ export default function SeriesChart({
     const gap = stops[index]?.gap
     return gap && (gap.series === undefined || series.length === 1) ? gap : null
   }
-  const gapLabel = (gap: SeriesGap) => {
+  /** "Lisbon, 2020, 2022": those of one line for one reason. */
+  const gapLabel = (gaps: readonly SeriesGap[]) => {
+    const [gap] = gaps, dates = gaps.map(gapName).join(', ')
     const owner = gap.series === undefined ? undefined : series.find((item) => item.key === gap.series)
-    return owner && series.length > 1 ? `${owner.label}, ${gapName(gap)}` : gapName(gap)
+    return owner && series.length > 1 ? `${owner.label}, ${dates}` : dates
   }
+  const reasons = [...new Set(shownGaps.map(({ series: key, reason }) => JSON.stringify([key, reason])))].map((of) => shownGaps.filter(({ series: key, reason }) => JSON.stringify([key, reason]) === of))
 
   /** What each line says at a stop: its value, or why it has none. A value from another date carries that date. */
   const rowsAt = (index: number) => {
@@ -211,7 +220,7 @@ export default function SeriesChart({
       if (!gap && !point && !recounted) return []
       return [{
         key: item.key, label: item.label, line, point,
-        value: point ? (point.to === undefined ? formatInstrumentValue(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap ? gap.reason : RECOUNTED_ALONE,
+        value: point ? (point.to === undefined ? (signed ? formatSignedInstrumentValue : formatInstrumentValue)(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap ? gap.reason : RECOUNTED_ALONE,
         recounted: point !== null && recounts[line].some(({ time }) => time === stop.time),
         // A figure in force is of that very day, until the last one it is known on.
         otherDate: !point || point.date === stop.date || (steps && stop.time <= (lines[line].at(-1)?.time ?? 0)) ? null : formatInstrumentDate(point.date),
@@ -268,7 +277,7 @@ export default function SeriesChart({
   })()
   const letters = useSharedLabels(scale ? Math.max(...scale.labels.map((label) => label.length)) : 0)
 
-  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date, on: gapToday?.on })
+  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date, on: gapToday?.on, signed })
   // A line is named once: on its row in the head, or in the legend when it has none.
   const unnamed = series.length === 1
     ? (reference || band || area || shownSpans.length > 0 || expectedFrom ? [0] : [])
@@ -278,7 +287,7 @@ export default function SeriesChart({
     <div className={styles.root} data-series-chart="">
       {head || ranges.length > 1 ? (
         <div className={styles.head}>
-          <ChartHeadline view={head} named={named || series.length > 1} gap={gapToday} />
+          <ChartHeadline view={head} named={named || series.length > 1} gap={gapToday} counts={counts} />
           {ranges.length > 1 ? <SegmentedControl
             options={ranges.map((item) => item.key)}
             value={range?.key ?? ''}
@@ -379,7 +388,7 @@ export default function SeriesChart({
               })
             }
 
-            const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
+            const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))), stops.every(({ date }) => date.length === 4))
             const xLabels = placeXLabels(
               xTicks.map((tick, index) => ({ index, label: tick.label })),
               xTicks.map((tick) => ({ date: String(tick.time), x: xOf(tick.time) })),
@@ -508,8 +517,8 @@ export default function SeriesChart({
 
       {shownGaps.length > 0 ? (
         <ul className={styles.gaps} aria-label="Missing dates">
-          {shownGaps.map((gap) => (
-            <li key={`${gap.series}:${gap.from}`}><i className={styles.gapSwatch} aria-hidden="true" />{gapLabel(gap)}: {gap.reason.toLowerCase()}</li>
+          {reasons.map((gaps) => (
+            <li key={`${gaps[0].series}:${gaps[0].from}`}><i className={styles.gapSwatch} aria-hidden="true" />{gapLabel(gaps)}: {gaps[0].reason.toLowerCase()}</li>
           ))}
         </ul>
       ) : null}

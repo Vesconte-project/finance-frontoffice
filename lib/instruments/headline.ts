@@ -1,4 +1,4 @@
-import { formatInstrumentRange, formatInstrumentValue } from './format'
+import { formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from './format'
 import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
 /**
@@ -39,7 +39,7 @@ export type HeadlineGap = { label: string; value: number; unit: InstrumentUnit; 
 const TOO_LARGE = 1000
 
 /** The headline of a chart, worked out once for every chart that has one. */
-export function headlineOf({ headline, series, range, unit, expectedFrom, on }: {
+export function headlineOf({ headline, series, range, unit, expectedFrom, on, signed = false }: {
   headline: Headline
   series: readonly InstrumentSeries[]
   range?: SeriesRange
@@ -48,6 +48,8 @@ export function headlineOf({ headline, series, range, unit, expectedFrom, on }: 
   expectedFrom?: InstrumentDate
   /** The figure of a line, by its key, where it is not the newest one. */
   on?: HeadlineGap['on']
+  /** Each level is a change by itself, and has its sign. */
+  signed?: boolean
 }): HeadlineView | null {
   if (headline === 'none') return null
   const changes = range?.changes ?? []
@@ -77,7 +79,7 @@ export function headlineOf({ headline, series, range, unit, expectedFrom, on }: 
       return {
         key: item.key, label: item.label, line, draw: item.draw, change, basis,
         level: headline === 'level' && now
-          ? (now.to === undefined ? formatInstrumentValue(now.value, item.unit ?? unit) : formatInstrumentRange(now.value, now.to, item.unit ?? unit))
+          ? (now.to === undefined ? (signed ? formatSignedInstrumentValue : formatInstrumentValue)(now.value, item.unit ?? unit) : formatInstrumentRange(now.value, now.to, item.unit ?? unit))
           : then && now ? `${formatInstrumentValue(then.value, unit)} to ${formatInstrumentValue(now.value, unit)}` : null,
         otherDate: dates.size > 1 && now ? now.date : null,
       }

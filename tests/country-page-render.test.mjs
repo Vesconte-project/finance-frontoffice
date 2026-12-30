@@ -1051,7 +1051,7 @@ test('regions: a choice of measure, the year and the size of region said once, a
   const { html, text, rows } = await regions(regionsOf('qa-homes'))
   assert.deepEqual([...html.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map((match) => match[1]), ['Net arrivals', 'Population change', 'Income', 'Unemployment', 'Short lets'])
   assert.equal(text.split('Smaller regions').length - 1, 1)
-  assert.equal(text.split('per 1,000 residents').length - 1, 1)
+  assert.equal(text.split('per 1,000 residents').length - 1, 2, 'over the map, and in the head of the line')
   assert.equal(rows.length, 26, 'each region can be chosen, with a figure or without')
   assert.deepEqual(rows.map(({ chosen }) => chosen), rows.map((_, at) => at === 0))
   assert.ok(html.includes(`<h2 class="InstrumentPanel.title">${rows[0].text.match(/^Qa Region \w+/)[0]}</h2>`), 'the line is of the one that is marked')
@@ -1089,7 +1089,7 @@ test('regions: a country of one region has its line alone, with its measure and 
 test('regions: a year between two without figures is a mark of its own, and nobody is said to have left them out', async () => {
   const { html, text } = await regions(regionsOf('qa-homes'))
   assert.equal([...html.matchAll(/<circle[^>]*data-alone/g)].length, 1, '2021 stands between 2020 and 2022')
-  assert.match(text, /2020: no figures/)
+  assert.match(text, /Qa Region 1D2, 2020, 2022: the regions do not add up to the country/, 'one reason, said once')
   assert.doesNotMatch(text, /not published/i)
 })
 
@@ -1100,8 +1100,42 @@ test('regions: without a year that most have, none is coloured, and each is name
   assert.equal(rows.length, 9)
   assert.ok(rows.every((row) => /Last in 20\d\d$/.test(row.text)))
   assert.match(text, /No single year has figures for most of these regions/)
-  assert.doesNotMatch(html, /class="[^"]*RegionMap.scale/)
+  assert.doesNotMatch(html, /data-shade="[sn]/)
   assert.match(text, /Source: Qa Union Statistics/, 'the line names the source that the map has not')
+})
+
+test('regions: the head of the line has its sign, what it counts and its year', async () => {
+  const head = (markup) => textOf(markup.match(/<p[^>]*data-chart-headline.*?<\/p>/)[0]).replace(/ +/g, ' ').trim()
+  const alone = regionsOf('qa-homes', (body) => { if (body.series) body.series.length = 1; return body })
+  assert.match(head((await regions(alone)).html), /^\+\d+\.\d per 1,000 residents, 2024$/)
+  assert.match(head((await regions(regionsOf('qa-homes'))).html), /^Qa Region 1D2 \+\d+\.\d Qa Homes \+\d+\.\d per 1,000 residents, 2024$/)
+  const fallen = regionsOf('qa-homes', (body) => { if (body.series) { body.series.length = 1; body.series[0].points.at(-1).value = -3 } return body })
+  assert.match(head((await regions(fallen)).html), /^−3\.0 per 1,000 residents, 2024$/)
+})
+
+test('regions: the shades under zero are of another family, with stripes, in the map\'s legend and in the bars', async () => {
+  const { html, text } = await regions(regionsOf('qa-homes')), legend = html.match(/<ul[^>]*aria-label="Shades".*?<\/ul>/)[0], words = [...legend.matchAll(/<li>(.*?)<\/li>/g)].map((one) => textOf(one[1]).trim())
+  assert.ok(words.length > 4 && words.at(-1) === 'No figure for 2024', words.join())
+  assert.deepEqual(words.slice(0, -1).map((one) => one.startsWith('−')), [...words.slice(0, -1).map((one) => one.startsWith('−'))].sort((a, b) => Number(b) - Number(a)), 'the lowest first')
+  const bars = [...html.matchAll(/<i class="[^"]*RankedBars\.bar[^"]*" data-shade="(\w+)" data-side="(\w+)"/g)]
+  assert.equal(bars.length, 23)
+  assert.ok(bars.every(([, shade, side]) => (side === 'below') === shade.startsWith('n')))
+  assert.ok(bars.some(([, , side]) => side === 'below'))
+  assert.match(text, /Qa Homes \+6\.6/, 'the country, of the same year')
+})
+
+test('regions: a number of nights is never on one scale with that of the country', async () => {
+  const reader = load('lib/instruments/regions-reader.ts'), id = 'country:qa-homes', body = (end, query) => instrumentPropertyFixture(`/v1/instruments/${id}/${end}`, new URLSearchParams(query)).body
+  const view = reader.readPlaces(body('places', { figure: 'short_let_nights' }), id), place = view.places[0].id, line = reader.readPlaceLine(body('study', { place, line: 'short_let_nights' }), id, place, 'short_let_nights')
+  const { html, text } = await regions(ready({ view, line: { state: 'ready', data: line } }))
+  assert.match(text, /Qa Homes 45,400,000/)
+  assert.doesNotMatch(html, /RankedBars\.reference|data-line="ink"/)
+  assert.match(text, /[\d,]+ nights, 2024/)
+})
+
+test('regions: a year after that of the map says under it why the map is not newer', async () => {
+  const { text } = await regions(regionsOf('qa-homes', (body, end) => { if (end === 'places') body.emptyYears.push({ date: '2025-01-01', reason: 'places_do_not_add_up' }); return body }))
+  assert.equal(text.split('2025: the regions do not add up to the country.').length - 1, 1)
 })
 
 test('regions: they wait, are missing or did not load, each in its own words', async () => {

@@ -2,7 +2,7 @@
  * Invented regions of the invented countries of `instrument-property.mjs`, as the backend sends them: `/places` of a country and
  * `/study?place=`. The codes are real ones, so that the site's own outlines are drawn; no name and no figure is.
  *
- * - `country:qa-homes`       26 regions with all five measures; two without a figure of the year, and one that never had any; years left out; one drawn anew; of unemployment no year that most have
+ * - `country:qa-homes`       26 regions with all five measures; two without a figure of the year, and one that never had any; years left out; one drawn anew; of unemployment no year that most have. The country has the years that they lack
  * - `country:qa-homes-few`   400 regions, by net arrivals and by nights alone; the line of the second one fails
  * - `country:qa-homes-none`  one region
  * - `country:qa-homes-plain` 73 regions of a country whose outlines may not be used
@@ -31,7 +31,11 @@ function pointsOf(id, key, at) {
   return years.map((year) => ({ date: day(year), value: Number((size + swing * Math.sin(at * 1.7 + (year - 2014) / 5)).toFixed(unit.kind === 'money' || unit.kind === 'count' ? 0 : 1)) || 0 }))
 }
 const holesOf = (points) => points.flatMap(({ date }, at) => (at && Number(date.slice(0, 4)) - Number(points[at - 1].date.slice(0, 4)) > 1 ? [{ from: points[at - 1].date, to: date }] : []))
-const sourceOf = (key) => [{ provider: 'qa', attribution: 'Source: Qa Union Statistics.', figures: [key] }]
+const sourceOf = (key) => [{ provider: 'qa', attribution: 'Source: Qa Union Statistics.', figures: [key, 'country'] }]
+/** The whole country by the same measure, with figures in the years that were left out of its regions. */
+const wholeOf = (key) => { const { size, unit } = MEASURES[key]; return Array.from({ length: 11 }, (_, index) => ({ date: day(2014 + index), value: unit.kind === 'count' ? 45_000_000 + index * 40_000 : Number((size * (0.9 + index / 50)).toFixed(unit.kind === 'money' ? 0 : 1)) })) }
+/** The years that no region has: left out, since they do not add up to the country, or never published. */
+const emptyOf = (key) => (SHORT.has(key) ? [{ date: day(2012), reason: null }, ...[...LEFT_OUT].map((year) => ({ date: day(year), reason: 'places_do_not_add_up' }))] : [])
 
 /** What the backend answers on the regions of a country, or null for a question that is not about them. */
 export function instrumentRegionsFixture(slug, name, end, query) {
@@ -53,11 +57,11 @@ export function instrumentRegionsFixture(slug, name, end, query) {
       const last = lines[at].at(-1), own = lines[at].find((point) => point.date === date)
       return { id, name: nameOf(id), parent: parentOf(id, level), value: own?.value ?? null, marks: own && at === 1 ? ['provisional'] : [], ...(own ? {} : last ? { missing: 'not_this_year', lastYear: last.date } : { missing: 'no_source' }) }
     })
-    return { status: 200, delayMs, body: { ...head, ...(date ? {} : { missing: 'few_places', sources: [] }), figure: key, figures: keys.map((one) => ({ key: one, level: MEASURES[one].level, unit: unitOf(MEASURES[one].unit) })), knownFrom: '2026-12-27', knownOn: null, level, classification: 'NUTS 2024', date, places, whole: null, emptyYears: SHORT.has(key) ? [day(2020), day(2022)] : [] } }
+    return { status: 200, delayMs, body: { ...head, ...(date ? {} : { missing: 'few_places', sources: [] }), figure: key, figures: keys.map((one) => ({ key: one, level: MEASURES[one].level, unit: unitOf(MEASURES[one].unit) })), knownFrom: '2026-12-27', knownOn: null, level, classification: 'NUTS 2024', date, places, whole: date ? { value: wholeOf(key).find((point) => point.date === date).value, marks: [] } : null, emptyYears: emptyOf(key) } }
   }
   const at = codes.indexOf(place), points = at < 0 ? [] : pointsOf(place, key, at)
   if (slug === 'qa-homes-few' && at === 1) return { status: 500, body: { detail: 'fixture failure' } }
-  const own = { id: place, name: nameOf(place), level: place.length === 5 ? 'nuts3' : 'nuts2', classification: 'NUTS 2024', parent: parentOf(place, level), inForceSince: place === ANEW ? day(2024) : null, endedOn: null, replacedBy: [], replaces: place === ANEW ? [{ id: 'PT170', name: 'Qa Region 170', level: 'nuts3' }] : [], marks: points.length && at === 1 ? [{ date: day(2023), marks: ['estimate'] }, { date: day(2024), marks: ['provisional'] }] : [] }
+  const own = { id: place, name: nameOf(place), level: place.length === 5 ? 'nuts3' : 'nuts2', classification: 'NUTS 2024', parent: parentOf(place, level), inForceSince: place === ANEW ? day(2024) : null, endedOn: null, replacedBy: [], replaces: place === ANEW ? [{ id: 'PT170', name: 'Qa Region 170', level: 'nuts3' }] : [], marks: points.length && at === 1 ? [{ date: day(2023), marks: ['estimate'] }, { date: day(2024), marks: ['provisional'] }] : [], emptyYears: emptyOf(key) }
   if (!points.length) return { status: 200, delayMs, body: { ...head, value: null, missing: 'no_source', change: null, unit: null, every: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], place: own, sources: [] } }
-  return { status: 200, delayMs, body: { ...head, value: { ...points.at(-1), unit: unitOf(unit), says: key }, change: null, series: [{ key: place, name: own.name, points, holes: holesOf(points) }], ranges: [], measures: [], pending: [], line: key, lines: [], place: own } }
+  return { status: 200, delayMs, body: { ...head, value: { ...points.at(-1), unit: unitOf(unit), says: key }, change: null, series: [{ key: place, name: own.name, points, holes: holesOf(points) }, { key: 'country', name: null, points: wholeOf(key).filter(({ date }) => date >= points[0].date && date <= points.at(-1).date), holes: [] }], ranges: [], measures: [], pending: [], line: key, lines: [], place: own } }
 }

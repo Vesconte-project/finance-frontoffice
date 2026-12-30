@@ -1,5 +1,5 @@
 .rooms {
-  --regions-room: 91.5rem;
+  --regions-room: 93.5rem;
 
   display: contents;
 }
@@ -7,13 +7,13 @@
 /* Ten rows are listed from here, and the map still stands over them. */
 @media (min-width: 768px) {
   .rooms {
-    --regions-room: 104rem;
+    --regions-room: 106rem;
   }
 }
 
 @container instrument-page (width >= 60rem) {
   .rooms {
-    --regions-room: 81.5rem;
+    --regions-room: 83rem;
   }
 }
 
@@ -43,6 +43,25 @@
   .pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* The country over its regions, where its number would leave no room for theirs on one scale. */
+.listed {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.5rem;
+}
+
+.whole {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.whole strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
 }
 
 /* What the map shows of the chosen one, where the list is further down; beside it, the list says it. */

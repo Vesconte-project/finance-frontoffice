@@ -64,6 +64,15 @@
   stroke-width: 3;
 }
 
+/* Stripes that lie flat: those of a place without a figure are slanted. */
+.belowGround {
+  fill: var(--shade);
+}
+
+.belowLine {
+  fill: var(--surface);
+}
+
 /* The pattern of the legend's own square for a place without a figure. */
 .emptyGround {
   fill: var(--surface-soft);
@@ -100,16 +109,6 @@
   display: inline-flex;
   gap: 0.5rem;
   align-items: center;
-}
-
-.scale {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.scale i {
-  width: 1.5rem;
-  height: 0.75rem;
 }
 
 @media (forced-colors: active) {

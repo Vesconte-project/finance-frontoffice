@@ -1,6 +1,6 @@
 import { NOT_YET } from '../../../../../lib/instruments/country-figures'
 import { moreRows } from '../../../../../lib/instruments/more-rows'
-import { isPlaceFigure } from '../../../../../lib/instruments/regions'
+import { isPlaceFigure, type NoPlaces } from '../../../../../lib/instruments/regions'
 import { placesBy } from '../../../../../lib/instruments/regions-source'
 
 export const runtime = 'nodejs'
@@ -13,7 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params, asked = new URL(request.url).searchParams, figure = asked.get('figure') ?? '', known = asked.get('known') ?? ''
   return moreRows('places', COUNTRY.test(id) && isPlaceFigure(figure) && DAY.test(known) ? async () => {
     const view = await placesBy(id, figure, known || null)
-    if (view === null || view === NOT_YET) throw new Error('The backend has no regions by this measure')
-    return view
+    if (view === NOT_YET) throw new Error('The backend has no regions of this country')
+    // To ask again would bring the same.
+    return view ?? { none: true } satisfies NoPlaces
   } : null)
 }

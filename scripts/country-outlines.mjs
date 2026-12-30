@@ -6,7 +6,7 @@
  *
  * Every source here allows commercial use in its own words; `lib/instruments/outlines.ts` has the credit each one asks for.
  * Eurostat's own outlines (GISCO) are left out: its terms forbid commercial use. A new country is one entry below, and
- * `tests/region-outlines.test.ts` holds its codes to those of the register.
+ * `tests/country-regions.test.ts` holds its codes to those of the register.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

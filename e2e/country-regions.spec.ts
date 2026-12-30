@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 /** The regions of a country: one choice held by a map, a list and a line (e2e/fixtures/instrument-regions.mjs). */
@@ -37,6 +38,63 @@ test('a region chosen in the list, in the map or with the keyboard is marked in 
   await map(page).locator('rect[data-only="PT200"]').click({ position: { x: 4, y: 4 } })
   await chosen(page, 'Qa Region 200')
   expect(seen).toEqual([])
+})
+
+const OUTLINES = JSON.parse(readFileSync('lib/instruments/outlines/pt.json', 'utf8')).nuts3 as Record<string, string>
+/** What is painted: the fill of a region on the map, of its bar and of a square of the legend. */
+const paintOf = (page: Page, id: string) => map(page).locator(`[data-place="${id}"]`).evaluate((path) => {
+  const { fill } = getComputedStyle(path), [, pattern] = /url\("?#([^")]+)"?\)/.exec(fill) ?? []
+  return pattern ? { fill: getComputedStyle(document.getElementById(pattern)!.firstElementChild!).fill, stripes: document.getElementById(pattern)!.childElementCount } : { fill, stripes: 0 }
+})
+const SHADES = [['n2', '−8.0 to −6.3'], ['n0', '−6.0 to −0.9'], ['s0', '+0.4 to +6.0'], ['s2', '+8.1 to +14.7'], ['s6', '+15.8 to +19.9']]
+
+test('each region has its own outline and the shade of its figure, and the list and the legend say the same', async ({ page }) => {
+  await open(page)
+  await expect(map(page).locator('path[data-place]')).toHaveCount(26)
+  await regions(page).getByRole('button', { name: 'Show all 26' }).click()
+  const paths = await map(page).locator('path[data-place]').evaluateAll((all) => Object.fromEntries(all.map((path) => [path.getAttribute('data-place'), path.getAttribute('d')])))
+  expect(paths).toEqual(OUTLINES)
+  const legend = regions(page).getByRole('list', { name: 'Shades' }).getByRole('listitem')
+  await expect(legend).toHaveText([...SHADES.map(([, says]) => says), 'No figure for 2024'])
+  expect(await legend.locator('i').evaluateAll((all) => all.map((one) => one.getAttribute('data-shade')))).toEqual([...SHADES.map(([shade]) => shade), 'unknown'])
+  const known = [['PT1D2', '+19.9', 's6'], ['PT196', '+14.7', 's2'], ['PT194', '+0.4', 's0'], ['PT1C1', '−0.9', 'n0'], ['PT191', '−8.0', 'n2']] as const, fills = new Set<string>()
+  for (const [id, says, shade] of known) {
+    const name = `Qa Region ${id.slice(2)}`, region = map(page).locator(`[data-place="${id}"]`), bar = row(page, `${name} `).locator('[data-side]')
+    await expect(region).toHaveAccessibleName(`${name}, ${says}`)
+    await expect(region).toHaveAttribute('data-shade', shade)
+    await expect(row(page, `${name} `)).toContainText(says)
+    await expect(bar).toHaveAttribute('data-shade', shade)
+    await expect(bar).toHaveAttribute('data-side', shade.startsWith('n') ? 'below' : 'above')
+    const paint = await paintOf(page, id), square = await legend.locator(`i[data-shade="${shade}"]`).evaluate((one) => getComputedStyle(one).background)
+    expect(paint.stripes > 1, `${id} has stripes under zero alone`).toBe(shade.startsWith('n'))
+    expect(square.includes(paint.fill), `the legend has the colour of ${id}: ${paint.fill} in ${square}`).toBe(true)
+    for (const one of [square, await bar.evaluate((own) => getComputedStyle(own).background)]) expect(one.includes('repeating-linear-gradient'), id).toBe(shade.startsWith('n'))
+    fills.add(paint.fill)
+  }
+  expect(fills.size).toBe(known.length)
+  await expect(regions(page).locator('[data-chart-headline]')).toContainText('+19.9')
+  await expect(regions(page).locator('[data-chart-headline]')).toContainText('per 1,000 residents, 2024')
+  await expect(regions(page).getByRole('list', { name: 'Missing dates' })).toHaveText('Qa Region 1D2, 2020, 2022: the regions do not add up to the country')
+})
+
+test('Enter after a press chooses nothing else', async ({ page }) => {
+  await open(page)
+  await map(page).focus()
+  await page.keyboard.press('ArrowDown')
+  await map(page).locator('[data-place="PT1C4"]').click()
+  await chosen(page, 'Qa Region 1C4')
+  await page.keyboard.press('Enter')
+  await chosen(page, 'Qa Region 1C4')
+})
+
+test('a measure that no source has says so, and is not asked for again', async ({ page }) => {
+  await open(page)
+  await page.route('**/places?figure=home_income*', (route) => route.fulfill({ json: { none: true } }))
+  await regions(page).getByRole('combobox', { name: 'Measure' }).selectOption('Income')
+  await expect(regions(page)).toContainText('None of the sources used here has this for the country')
+  await expect(regions(page).getByRole('button', { name: /again|retry/i })).toHaveCount(0)
+  await regions(page).getByRole('combobox', { name: 'Measure' }).selectOption('Net arrivals')
+  await chosen(page, 'Qa Region 1D2')
 })
 
 test('a measure of larger regions finds the chosen one again, and going back finds it as it was', async ({ page }) => {

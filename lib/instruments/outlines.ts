@@ -34,7 +34,7 @@ export const OUTLINES: Readonly<Record<string, Outlines>> = {
   DK: { size: [1008, 801], levels: ['nuts2'], credit: [NATURAL_EARTH] },
   EL: { size: [986, 1008], levels: ['nuts2'], credit: [NATURAL_EARTH] },
   ES: { size: [1022, 952], levels: BOTH, credit: [NATURAL_EARTH] },
-  FI: { size: [569, 1008], levels: BOTH, credit: by('Statistics Finland', 'https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use') },
+  FI: { size: [569, 1008], levels: BOTH, credit: by('Statistics Finland, regions 2024, downloaded December 30, 2026', 'https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use') },
   FR: { size: [1008, 1192], levels: BOTH, credit: [NATURAL_EARTH] },
   IE: { size: [713, 1008], levels: BOTH, credit: by('© Tailte Éireann', 'https://data-osi.opendata.arcgis.com/datasets/ed592af6f0444bf1b0becdb5925f9477_0') },
   IT: { size: [765, 1008], levels: BOTH, credit: by('Istat', 'https://www.istat.it/note-legali/') },
