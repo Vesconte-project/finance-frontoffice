@@ -25,7 +25,7 @@ export type InstrumentUnit =
   | { kind: 'index'; decimals?: number; after?: string; sent?: number }
   | { kind: 'count' }
 
-/** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), a year (`2025`). In one series all are alike, so they sort as text. */
+/** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), half a year (`2026-S1`), a year (`2025`). In one series all are alike, so they sort as text. */
 export type InstrumentDate = string
 
 /**

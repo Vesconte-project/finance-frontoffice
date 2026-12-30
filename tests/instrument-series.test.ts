@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
+import { formatInstrumentDate } from '../lib/instruments/format'
 import { gapAt, gapsOf, heightAt, runsOf, stopAt, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
 
 test('a gap breaks the line and stays a place to stop on', () => {
@@ -96,4 +97,12 @@ test('a day stands on the line that is drawn: at its own point, between its neig
   assert.ok(Math.abs(at('1987-11-12', Math.log)! - (Math.log(200) + Math.log(50 / 200) / 4)) < 1e-12, 'on the scale of the line')
   assert.deepEqual([at('1987-05-03'), at('1988-04-01'), at('1988-06-02')], [null, null, null])
   assert.equal(heightAt([], 0), null)
+})
+
+test('half a year is written, placed on the axis and kept whole in a gap', () => {
+  assert.deepEqual(['2025-S2', '2026-S1'].map(formatInstrumentDate), ['H2 2025', 'H1 2026'])
+  assert.equal(timeOf('2025-S2'), Date.UTC(2025, 6, 1))
+  const gaps = [{ from: '2025-S1', to: '2025-S1', reason: 'Not published' }]
+  assert.equal(gapAt(gaps, timeOf('2025-06-30')), gaps[0])
+  assert.equal(gapAt(gaps, timeOf('2025-07-01')), null)
 })

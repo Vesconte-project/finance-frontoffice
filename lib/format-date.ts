@@ -27,6 +27,7 @@ const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const MONTH = /^\d{4}-\d{2}$/
 const QUARTER = /^(\d{4})-Q([1-4])$/
+const HALF = /^(\d{4})-S([12])$/
 
 /** The instant a value names, or null. A calendar day, month, quarter (`2026-Q2`) or year is the UTC midnight it starts at. */
 export function parseDate(value: DateInput | null | undefined): Date | null {
@@ -37,6 +38,8 @@ export function parseDate(value: DateInput | null | undefined): Date | null {
   if (!text) return null
   const quarter = QUARTER.exec(text)
   if (quarter) return new Date(Date.UTC(Number(quarter[1]), Number(quarter[2]) * 3 - 3, 1))
+  const half = HALF.exec(text)
+  if (half) return new Date(Date.UTC(Number(half[1]), Number(half[2]) * 6 - 6, 1))
   const iso = DAY.test(text) ? `${text}T00:00:00Z` : MONTH.test(text) ? `${text}-01T00:00:00Z` : text
   const time = Date.parse(iso)
   return Number.isFinite(time) ? new Date(time) : null
@@ -108,6 +111,12 @@ export function formatMonth(value: DateInput | null | undefined): string | null 
 export function formatQuarter(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)
   return date ? `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}` : null
+}
+
+/** `H1 2026`, for a figure of half a year. */
+export function formatHalf(value: DateInput | null | undefined): string | null {
+  const date = parseDate(value)
+  return date ? `H${date.getUTCMonth() < 6 ? 1 : 2} ${date.getUTCFullYear()}` : null
 }
 
 /** `Mon`, or `Monday` with `long`. */
