@@ -118,10 +118,17 @@ test('without funds the two places wait side by side, and a limit or a failure i
     const funds = (await waits(page, `${name} funds`).boundingBox())!, companies = (await waits(page, `${name} companies`).boundingBox())!
     expect([Math.round(companies.y), companies.x > funds.x + funds.width], coin).toEqual([Math.round(funds.y), true])
   }
+  // The companies come in the same answer: where it fails whole they say so too, in a place as tall as the one that waits.
   const { height } = (await waits(page, 'Qa Ether companies').boundingBox())!
-  for (const [coin, name, said] of [['qa-funds-down', 'Qa Funds Down', 'Qa Funds Down funds didn’t load'], ['qa-funds-broken', 'Qa Funds Broken', 'Qa Funds Broken funds didn’t load'], ['qa-funds-limit', 'Qa Funds Limit', 'in about 4 minutes']]) {
+  for (const [coin, said] of [['qa-funds-down', ['Qa Funds Down funds didn’t load', 'Qa Funds Down companies didn’t load']], ['qa-funds-limit', ['in about 4 minutes']]] as const) {
     await page.goto(at(coin))
-    await expect(page.getByRole('main').getByText(said).filter({ visible: true }).first(), coin).toBeVisible()
-    expect(Math.abs((await waits(page, `${name} companies`).boundingBox())!.height - height), coin).toBeLessThanOrEqual(1)
+    const notices = page.locator('[data-instrument-panel="notice"]').filter({ visible: true })
+    await expect(notices, coin).toHaveCount(2)
+    for (const words of said) await expect(notices.filter({ hasText: words }).first(), coin).toBeVisible()
+    const [one, other] = [(await notices.nth(0).boundingBox())!, (await notices.nth(1).boundingBox())!]
+    expect([Math.round(other.y), Math.abs(other.height - height) <= 1], coin).toEqual([Math.round(one.y), true])
   }
+  await page.goto(at('qa-funds-broken'))
+  await expect(page.getByRole('main').getByText('Qa Funds Broken funds didn’t load').filter({ visible: true }).first()).toBeVisible()
+  expect(Math.abs((await waits(page, 'Qa Funds Broken companies').boundingBox())!.height - height)).toBeLessThanOrEqual(1)
 })

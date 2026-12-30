@@ -1,4 +1,5 @@
 import { coinFunds, NO_COIN_FUNDS } from './instrument-coin-funds.mjs'
+import { coinCompanies, NO_COIN_COMPANIES } from './instrument-coin-companies.mjs'
 import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round, six, weekday } from './instrument-currencies.mjs'
 import { linkAll, linkAt, linkOf } from './links.mjs'
 
@@ -18,6 +19,8 @@ import { linkAll, linkAt, linkOf } from './links.mjs'
  *   `qa-ether` are missing, and `qa-no-fund` and `qa-no-rates` are `qa-bit` without what the fund needs, and `qa-unheard` for a reason without words here. `qa-late-ties` sends them late, `qa-no-ties` never
  * - Funds that hold it (instrument-coin-funds.mjs): seven of `qa-funds`, also `qa-funds-late` (and `-late-none` and `-late-down`, without them), one of `qa-funds-one`; those of `qa-funds-unread` have only the filed sizes; `qa-funds-limit`, `qa-funds-down` and `qa-funds-broken` fail there alone.
  *   `qa-ether` is of a backend from before them, and the others have none
+ * - Companies that hold it (instrument-coin-companies.mjs), under the seven funds: seven of `qa-held`, one for each thing a row can say, and `qa-held-late` sends them late; one of `qa-held-one`, seventy of `qa-held-many`, none yet of
+ *   `qa-held-none`; those of `qa-held-unread` can never be read, and `qa-held-broken` fails there alone. `qa-held-alone` has companies and no fund. The coins of the funds are of a backend from before them
  * - `credit:qa-bonds`   the one market of company bonds, by month, and `credit:qa-loans` with those that begin like it for the funds that hold them (instrument-bond-funds.mjs)
  * - `index:qa-crowd`    23 others around it, most of them close and with long names
  * - `index:qa-early`    the first one, and what the others did in a year starts a month before it: they come after the page
@@ -40,7 +43,8 @@ const MARKETS = {
   'credit:qa-bonds': { name: 'Qa company bonds', first: '1973-01-01', last: '2026-11-01', level: 1.6, seed: 11, grows: 0, points: true, months: true, lines: { spread: null, excess_premium: null } },
 }
 for (const way of ['', ' New', ' Soon', ' Stuck', ' Long']) MARKETS[`credit:qa-loans${way.toLowerCase().replace(' ', '-')}`] = { ...MARKETS['credit:qa-bonds'], name: `Qa${way} company loans` }
-const HOLDERS = { 'crypto:qa-funds': 'Qa Funds', 'crypto:qa-funds-late': 'Qa Funds Late', 'crypto:qa-funds-late-none': 'Qa Funds Late None', 'crypto:qa-funds-late-down': 'Qa Funds Late Down', 'crypto:qa-funds-one': 'Qa Funds One', 'crypto:qa-funds-unread': 'Qa Funds Unread', 'crypto:qa-funds-limit': 'Qa Funds Limit', 'crypto:qa-funds-down': 'Qa Funds Down', 'crypto:qa-funds-broken': 'Qa Funds Broken' }
+const HOLDERS = { 'crypto:qa-funds': 'Qa Funds', 'crypto:qa-funds-late': 'Qa Funds Late', 'crypto:qa-funds-late-none': 'Qa Funds Late None', 'crypto:qa-funds-late-down': 'Qa Funds Late Down', 'crypto:qa-funds-one': 'Qa Funds One', 'crypto:qa-funds-unread': 'Qa Funds Unread', 'crypto:qa-funds-limit': 'Qa Funds Limit', 'crypto:qa-funds-down': 'Qa Funds Down', 'crypto:qa-funds-broken': 'Qa Funds Broken',
+  'crypto:qa-held': 'Qa Held', 'crypto:qa-held-late': 'Qa Held Late', 'crypto:qa-held-one': 'Qa Held One', 'crypto:qa-held-alone': 'Qa Held Alone', 'crypto:qa-held-many': 'Qa Held Many', 'crypto:qa-held-none': 'Qa Held None', 'crypto:qa-held-unread': 'Qa Held Unread', 'crypto:qa-held-broken': 'Qa Held Broken' }
 const FAILING = { ...HOLDERS, 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-early': 'Qa Early', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** One euro in dollars, on any day. */
@@ -208,6 +212,8 @@ const heldBy = (id, count, change = (answer) => answer) => (end, { currency = 'U
   if (sent.status !== 200) return sent
   return end === 'related' ? change(ok({ ...as(id, sent.body), noFunds: undefined, ...coinFunds(count, currency, RATES[currency]?.('2026-12-23') ?? null) })) : ok(as(id, sent.body))
 }
+/** With companies that hold it too. */
+const alsoBy = (more) => (sent) => ({ ...sent, body: { ...sent.body, ...more } })
 const CROWD = ['Qa World', 'Qa Europe Six Hundred', 'Qa Industrial Average', 'Qa Composite', 'Qa North 30', 'Qa Harbour Exchange Benchmark', 'Qa All Shares', 'Qa Mid 250', 'Qa Straits', 'Qa Top 40', 'Qa Coast 25', 'Qa Growth 100']
 /** The same index with many around it: the weaker ones are sent first. */
 function crowd() {
@@ -235,6 +241,12 @@ const FAILS = {
   'crypto:qa-funds-limit': heldBy('crypto:qa-funds-limit', 7, () => LIMIT()),
   'crypto:qa-funds-down': heldBy('crypto:qa-funds-down', 7, () => ({ status: 500, body: { detail: 'fixture failure' } })),
   'crypto:qa-funds-broken': heldBy('crypto:qa-funds-broken', 7, ({ body, ...sent }) => ({ ...sent, body: { ...body, funds: body.funds.map((fund) => ({ ...fund, instrument: { id: fund.instrument.id } })) } })),
+  'crypto:qa-held': heldBy('crypto:qa-held', 7, alsoBy(coinCompanies(7))), 'crypto:qa-held-one': heldBy('crypto:qa-held-one', 7, alsoBy(coinCompanies(1, { notChecked: 0, coinNotNamed: 1 }))),
+  'crypto:qa-held-late': heldBy('crypto:qa-held-late', 7, (sent) => ({ ...alsoBy(coinCompanies(7))(sent), delayMs: 2500 })),
+  'crypto:qa-held-alone': heldBy('crypto:qa-held-alone', 7, (sent) => alsoBy({ ...coinCompanies(7), ...NO_COIN_FUNDS })(sent)),
+  'crypto:qa-held-many': heldBy('crypto:qa-held-many', 7, alsoBy(coinCompanies(70))), 'crypto:qa-held-none': heldBy('crypto:qa-held-none', 7, alsoBy(NO_COIN_COMPANIES('none_reviewed'))),
+  'crypto:qa-held-unread': heldBy('crypto:qa-held-unread', 7, alsoBy({ ...NO_COIN_COMPANIES('unavailable'), pending: ['holders'] })),
+  'crypto:qa-held-broken': heldBy('crypto:qa-held-broken', 7, alsoBy({ holders: { ...coinCompanies(7).holders, count: null } })),
   'index:qa-crowd': (end) => ok(as('index:qa-crowd', end === 'study' ? study('index:qa-prices') : crowd())),
   'index:qa-early': (end, asked) => (end === 'study' ? ok(as('index:qa-early', study('index:qa-prices', asked))) : ok(as('index:qa-early', early()), 2000)),
   'index:qa-limit': LIMIT, 'crypto:qa-limit-coin': LIMIT,
