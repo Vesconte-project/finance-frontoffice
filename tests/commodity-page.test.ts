@@ -10,7 +10,7 @@ import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { creditOf, sourcesOf } from '../lib/instruments/indicator'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
 import { deliveries, findMarket, linkedCurrencies, marketStudy, quartersBeside } from '../lib/instruments/market-source'
-import { JOINED, monthlyOf, noChangeWords, periodsOf, pricesChoice, type LinkedCurrencies, type QuartersBeside } from '../lib/instruments/markets'
+import { JOINED, monthlyOf, noChangeWords, earlyNote, periodsOf, pricesChoice, type LinkedCurrencies, type QuartersBeside } from '../lib/instruments/markets'
 import { longWords } from '../lib/instruments/positions'
 import { readPositions } from '../lib/instruments/positions-reader'
 import { positionsOf } from '../lib/instruments/positions-source'
@@ -761,6 +761,23 @@ test('a price that has had one month so far has its value, and nothing to compar
   // Of a day, or with a change from nowhere, it is no such answer.
   assert.throws(() => monthOf('commodity:qa-month', (answer) => { answer.value.date = '2026-11-03' }), AnswerError)
   assert.throws(() => monthOf('commodity:qa-month', (answer) => { answer.change = { value: 1 } }), AnswerError)
+})
+
+test('a month that its source marks as an early estimate says so in the words of an indicator, and one without the mark says nothing', () => {
+  const marked = (id: string, change: (answer: Json) => void = () => {}) => monthOf(id, (answer) => { answer.value.early = true; change(answer) }), words = 'The price in Nov 2026 is an early estimate.'
+  for (const id of [HOGS, PALLADIUM, 'commodity:qa-month']) {
+    const one = marked(id), plain = monthOf(id), months = [one, plain].map(({ byMonth }) => { assert.ok(byMonth.state === 'ready'); return byMonth.data })
+    assert.deepEqual([one.value!.dateLabel, plain.value!.dateLabel], ['Early estimate', 'Month'], id)
+    assert.deepEqual([one.early, months[0]!.early], [true, true], id)
+    for (const without of [plain, months[1]!, periodsOf(plain).traded!]) assert.ok(!('early' in without), id)
+    assert.deepEqual([one, plain].map((own) => earlyNote(periodsOf(own).traded!, own.value!.date)), [words, null], id)
+  }
+  // The line after inflation can end before that month: then none of its figures is of it.
+  assert.equal(earlyNote({ early: true, to: '2026-11' }, '2026-10'), null)
+  assert.equal(earlyNote({ early: true, to: '2026-11' }, '2026-11'), words)
+  // Never sent as anything but true; what is no yes or no is no such answer.
+  assert.ok(!('early' in monthOf(HOGS, (answer) => { answer.value.early = false })))
+  assert.throws(() => monthOf(HOGS, (answer) => { answer.value.early = 'yes' }), AnswerError)
 })
 
 test('a front contract by month is beside nothing, says so, and a word nobody knows is of that answer alone', async () => {

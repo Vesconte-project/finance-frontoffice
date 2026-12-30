@@ -536,6 +536,36 @@ test('a price by month says in every block what it is of, and is set beside noth
   assert.match(lumber.falls, /Aug 2022 to Nov 2026/)
 })
 
+test('an early estimate of a month is said once in each block that shows it, whichever line the page is on', async () => {
+  const SAID = /The price in Nov 2026 is an early estimate\./g, times = (text) => (text.match(SAID) ?? []).length
+  /** The hogs with `early` on their newest month, and the line after inflation brought to that month where `whole`. */
+  const marked = (whole) => ({ study: ({ money, line }) => {
+    const body = sent('commodity:lean-hogs/study', line ? `line=${line}` : `currency=${money}`), after = body.afterInflation
+    if (line === 'monthly') body.value.early = true
+    if (line === 'monthly' && whole === false) { after.series[0].points = after.series[0].points.filter(({ date }) => date < '2026-11-01'); after.moneyOf = after.series[0].points.at(-1).date; for (const { changes } of after.ranges) for (const change of changes) change.to = after.moneyOf; after.falls = after.falls.filter(({ low }) => low <= after.moneyOf); for (const fall of after.falls) delete fall.until }
+    return onward({ state: 'ready', data: read.readMarketStudy(body, 'commodity:lean-hogs', { kind: 'commodity', money }) })
+  } })
+  const blocks = async (prices, more) => { chosen = prices ? { prices } : {}; try { const { html, content } = await draw('commodity', 'lean-hogs', more), text = textOf(html); return { all: times(text), said: ['Price', 'Change by period', 'Deepest falls'].map((from, at) => times(between(text, from, ['Change by period', 'Price by delivery month', 'Related companies'][at]))), text, content } } finally { chosen = {} } }
+  const month = { at: 'grade=monthly' }
+  assert.deepEqual((await blocks(undefined, { ...month, ...marked() })).said, [1, 1, 1])
+  // The page of the contract has a price by day: only what is by month says it.
+  assert.deepEqual((await blocks(undefined, marked())).said, [0, 0, 1])
+  // After inflation it is said where that line has the month too.
+  for (const more of [month, {}]) {
+    assert.deepEqual((await blocks('real', { ...more, ...marked(true) })).said, [1, 1, 1])
+    assert.deepEqual((await blocks('real', { ...more, ...marked(false) })).said, [0, 0, 0])
+  }
+  // Without the mark nothing is said, and never that a figure is final.
+  for (const prices of [undefined, 'real']) for (const more of [month, {}]) assert.doesNotMatch((await blocks(prices, more)).text, /early|estimate|\bfinal\b/i)
+})
+
+test('company credit whose newest month is an early estimate says so over its line and under its months', async () => {
+  const study = (early) => () => { const body = sent('credit:qa-bonds/study'); if (early) body.value.early = true; return onward({ state: 'ready', data: read.readMarketStudy(body, 'credit:qa-bonds', { kind: 'credit', money: 'USD' }) }) }
+  const of = async (early) => textOf((await draw('credit', 'qa-bonds', { study: study(early) })).html), SAID = /The extra yield in \w{3} 2026 is an early estimate\./g
+  assert.equal((await of(true)).match(SAID)?.length, 2)
+  assert.doesNotMatch(await of(false), /early estimate/)
+})
+
 test('a source says the day it was last updated beside its name, and a month of ours that it is worked out from days', async () => {
   const of = async (slug) => textOf((await draw('commodity', slug, { at: 'grade=monthly' })).html)
   assert.match(await of('palladium'), /Price, Below high, Deepest falls and Change after inflation · Source: Insee, updated on Dec 17, 2026 · our calculation: Below high, Deepest falls and Change after inflation/)

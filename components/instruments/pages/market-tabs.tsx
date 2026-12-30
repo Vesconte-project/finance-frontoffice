@@ -9,6 +9,7 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { earlyWords } from '@/lib/instruments/indicator'
 import type { BlockAt, StudyAnswer } from '@/lib/instruments/markets'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { withViewParam } from '@/lib/view-params'
@@ -19,8 +20,8 @@ export function StudyChapter({ name, page, label, study, range, money, waiting, 
   const around = (inside: ReactNode) => <ResearchChapter id="study" label={label}><div className={styles.study} data-bare={bare || undefined} data-priced={priced || undefined}>{inside}</div></ResearchChapter>
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="var(--study-height)" around={around}>
-      {({ chapter, shares, missing, value }) => (chapter
-        ? hero({ label: label === 'Growth' && !shares ? 'Level' : label, view: chapter.view, over: chapter.over, context: chapter.context, about: chapter.about, counted: chapter.counted, defaultRange: range, readings: chapter.over ? undefined : waiting })
+      {({ chapter, shares, missing, value, early }) => (chapter
+        ? hero({ label: label === 'Growth' && !shares ? 'Level' : label, note: early && value ? earlyWords(`The ${label === 'Growth' ? 'level' : label.toLowerCase()}`, value.date) : undefined, view: chapter.view, over: chapter.over, context: chapter.context, about: chapter.about, counted: chapter.counted, defaultRange: range, readings: chapter.over ? undefined : waiting })
         : around(
           <InstrumentPanel minHeight="20rem">
             {missing === 'no_rate' && money

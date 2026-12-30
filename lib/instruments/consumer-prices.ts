@@ -1,5 +1,5 @@
 import { formatInstrumentDate, formatInstrumentValue } from './format'
-import type { IndicatorSources } from './indicator'
+import { earlyWords, type IndicatorSources } from './indicator'
 import type { MonthOf } from './markets'
 import { moneyWords } from './money-words'
 import type { OnlyRecounted } from './recounted'
@@ -32,6 +32,8 @@ export type Market = {
   countedIn: string
   /** Why it is not drawn. */
   missing: 'no_price' | 'no_rate' | null
+  /** Its newest month, where the source marks that price as an early estimate. */
+  early?: InstrumentDate
 }
 export type ConsumerPrices = Study & { /** The shops, then the market where it is drawn. */ series: readonly InstrumentSeries[]; market: Market }
 
@@ -45,7 +47,7 @@ export const partNote = ({ month, inflation }: InflationPart): string => [
   `${inflation ? 'Both' : 'Figures'} are over 12 months, in the euro area.`,
   ...(inflation ? ['Each chart has its own scale.'] : []),
   ...(inflation && !inflation.known ? [`No inflation figure for ${formatInstrumentDate(month)}.`] : []),
-  ...(inflation?.early ? [`Inflation in ${formatInstrumentDate(month)} is an early estimate.`] : []),
+  ...(inflation?.early ? [earlyWords('Inflation', month)] : []),
 ].join(' ')
 
 export const shopsName = ({ name }: Goods) => `Shops: ${name}`
@@ -53,12 +55,13 @@ export const marketName = (title: string) => `Market: ${title}`
 
 const ANOTHER = 'A year later that is another contract.'
 /** What the price on the market is, or why there is none. */
-export function marketNote({ title, basis, month, currency, countedIn, missing }: Market): string {
+export function marketNote({ title, basis, month, currency, countedIn, missing, early }: Market): string {
   if (missing === 'no_rate') return `${title ?? 'The market price'} is not drawn: it has no exchange rate.`
   if (missing) return 'No market price is known for these months.'
   const turned = currency !== null && currency !== countedIn
   return [
     ...(month?.ours ? [`The market price is the average of each month’s daily closes${month.front ? ', for the contract due next' : ''}.`, ...(month.front ? [ANOTHER] : [])] : basis === 'front_contract' || month?.front ? ['The market price is the average of a month, for the contract due next.', ANOTHER] : basis ? ['The market price is the average of each month.'] : []),
     ...(turned ? [`It is counted in ${moneyWords(countedIn)} at each month’s average rate, so the exchange rate moves it too.`] : []),
+    ...(early ? [earlyWords('The market price', early)] : []),
   ].join(' ')
 }
