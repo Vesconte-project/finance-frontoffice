@@ -4,17 +4,19 @@ import ShowAll from '@/components/instruments/ShowAll'
 import { lateRows } from '@/lib/instruments/rows'
 import styles from './FundRows.module.css'
 
-type Row = { key: string; name: string; href?: string | null; /** What tells it apart from the others, under its name. */ says?: string | null }
+type Row = { key: string; name: string; href?: string | null; /** What tells it apart from the others, or what its figures leave to say, under its name. */ says?: ReactNode }
 export type FundFigure<Fund> = { label: string; cell: (fund: Fund) => ReactNode; /** Its column on a wide screen, for one that is not a short number. */ width?: string }
 
 /**
- * Funds one under the other, in the order given: each with a drawing, all on one scale, and then its figures. Narrow, the
+ * Funds, or companies, one under the other, in the order given: each with a drawing, all on one scale, and then its figures. Narrow, the
  * drawing and the figures stand under the name. Without a drawing the names take its room.
  *
  * Usage: `<FundRows ariaLabel="Bond funds" funds={funds} drawing={{ head: <YearsScale scale={scale} />, of: (fund) => <YearsTrack scale={scale} … /> }} figures={[{ label: 'Yearly cost', cell: (fund) => … }]} />`
  */
-export default function FundRows<Fund extends Row>({ ariaLabel, funds, drawing, figures, wide }: {
+export default function FundRows<Fund extends Row>({ ariaLabel, of = 'Fund', funds, drawing, figures, wide }: {
   ariaLabel: string
+  /** What each row is, over the names. */
+  of?: string
   funds: readonly Fund[]
   drawing?: { /** Over the drawings: what they are of, or their scale. */ head: ReactNode; of: (fund: Fund) => ReactNode }
   figures: readonly FundFigure<Fund>[]
@@ -25,7 +27,7 @@ export default function FundRows<Fund extends Row>({ ariaLabel, funds, drawing, 
   return (
     <div className={styles.root} style={columns} data-drawn={drawing ? '' : undefined} data-pairs={figures.some(({ width }) => width) ? figures.length : undefined}>
       <div className={styles.head} aria-hidden="true">
-        <span>Fund</span>{drawing ? <div>{drawing.head}</div> : null}{figures.map(({ label }) => <span key={label}>{label}</span>)}
+        <span>{of}</span>{drawing ? <div>{drawing.head}</div> : null}{figures.map(({ label }) => <span key={label}>{label}</span>)}
       </div>
       <ShowAll late={late}>
         <ul className={styles.list} aria-label={ariaLabel}>
