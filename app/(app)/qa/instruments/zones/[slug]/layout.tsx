@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { findZones, zonesPath } from '@/components/instruments/examples/zones'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
 
-/** What a country costs, by region and against others, drawn before its figures are in the store. */
+/** A country by region, before the backend has the figures. */
 export default async function ZonesLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params, content = findZones(slug)
   if (!content) notFound()

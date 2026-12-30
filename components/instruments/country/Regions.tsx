@@ -10,7 +10,7 @@ import RankedBars from '@/components/instruments/RankedBars'
 import { SourceWords } from '@/components/instruments/SourceLines'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import type { CountryMeasure, RegionsView } from '@/lib/instruments/regions'
+import type { RegionsView } from '@/lib/instruments/regions'
 import styles from './Regions.module.css'
 
 /**
@@ -40,20 +40,6 @@ export function Regions({ view: { regions, whole, groups, shapes } }: { view: Re
           <SeriesChart key={measure.key} ariaLabel={`${measure.label}, ${region.name}`} unit={measure.unit} headline="level" fill="none" gaps={measure.gaps} series={[line(region.key, region.name), line('whole', whole)]} />
         </InstrumentPanel>
       </div>
-    </ResearchChapter>
-  )
-}
-
-/** The country against others, one measure at a time; every bar is held against the line of the page's own country. */
-export function OtherCountries({ name, measures }: { name: string; measures: readonly CountryMeasure[] }) {
-  // Names too long to stand side by side on a phone fold into a list.
-  const long = measures.reduce((sum, { label }) => sum + label.length, 0) > 48
-  const [key, setKey] = useState(measures[0].key), measure = measures.find((one) => one.key === key) ?? measures[0]
-  return (
-    <ResearchChapter id="others" label="Other countries" actions={<ChoiceControl label="Measure" value={measure.key} onChange={setKey} options={measures} listed={long} />}>
-      <InstrumentPanel meta={measure.counts} note={<><span className={styles.foot}>{measure.note}</span><SourceWords sources={measure.sources} /></>}>
-        <RankedBars key={measure.key} ariaLabel={`${measure.label} by country`} unit={measure.unit} rows={measure.rows} signed={measure.signed && 'neutral'} reference={{ value: measure.own, label: name }} flows wide={16} />
-      </InstrumentPanel>
     </ResearchChapter>
   )
 }

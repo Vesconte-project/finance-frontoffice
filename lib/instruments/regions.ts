@@ -41,16 +41,3 @@ export type RegionShapes = {
   credit: string
   insets: readonly { key: string; x: number; y: number; width: number; height: number }[]
 }
-
-export type CountryMeasure = {
-  key: string
-  label: string
-  /** What is counted, over the list. */
-  counts: string
-  unit: InstrumentUnit
-  signed?: true
-  own: number
-  rows: readonly { key: string; name: string; value: number; href?: string }[]
-  note: string
-  sources: IndicatorSources
-}
