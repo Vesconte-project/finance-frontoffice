@@ -4,7 +4,7 @@ import type { HeldFund } from './held-funds'
 export type CoinFunds = { money: string; funds: readonly HeldFund[] }
 
 /** How long the bar of each size is, in percent of the largest. Null with fewer than two: there is nothing to compare. */
-export function sizeBars(funds: readonly Pick<HeldFund, 'key' | 'size'>[]): ReadonlyMap<string, number> | null {
+export function sizeBars(funds: readonly { key: string; size: { value: number } | null }[]): ReadonlyMap<string, number> | null {
   const sized = funds.flatMap(({ key, size }) => (size ? [[key, size.value] as const] : [])), most = Math.max(...sized.map(([, value]) => value))
   return sized.length > 1 && most > 0 ? new Map(sized.map(([key, value]) => [key, (value / most) * 100])) : null
 }
