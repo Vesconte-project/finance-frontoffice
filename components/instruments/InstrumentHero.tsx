@@ -36,6 +36,8 @@ export type InstrumentHeroProps = {
   counted?: ReactNode
   /** Under the change: whose line it is, and what has to be known of it. Each in a `span`. */
   about?: ReactNode
+  /** The quiet line at the foot, across from the ranges: who published it, where the tab does not say it for all. */
+  note?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
   readings?: ReactNode
   /** Stands under the chart's own readings, in the same card: figures without a history to draw. */
@@ -61,7 +63,7 @@ export type InstrumentHeroProps = {
  *
  * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
  */
-export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, note, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
   const [rangeKey, setRangeKey] = useState('')
   const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges.find((item) => item.key === defaultRange) ?? view.ranges[view.ranges.length - 1]
   /** What happened: of the whole subject, or what the range has of its own. */
@@ -91,7 +93,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
   const led = level || over, counts = range.context ?? context, change = range.changes[0] ?? null, head = headlineOf({ headline: led || !change ? 'level' : 'return', series: firstLeads ? view.series.slice(0, 1) : view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
   const lead = view.series.length > 1 && !firstLeads
-    ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
+    ? <div className={styles.lines}><ChartHeadline view={head} named />{about ? <span className={styles.about}>{about}</span> : null}</div>
     : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{counts ? <span className={styles.moved}>{counts}</span> : null}{about ? <span className={styles.about}>{about}</span> : null}</>} />
     : !change ? head && <LeadStat value={head.rows[0].level} context={<>{[head.date && formatInstrumentDate(head.date), counts].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
     : <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, counts].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
@@ -119,6 +121,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       ]} />
       <div className={styles.foot}>
         <p className={styles.next}>
+          {note ? <span>{note}</span> : null}
           {marks.length ? <span><i aria-hidden="true" />{happened.label}</span> : range.marks ? <span>{range.marks.label}</span> : null}
           {view.next ? <span className={view.next.unknown && styles.unknown} aria-hidden={view.next.unknown}>Next: {view.next.label}, <strong>{formatInstrumentDate(view.next.date).replace(/, \d+$/, '')}</strong></span> : null}
         </p>

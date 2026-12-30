@@ -54,7 +54,7 @@ const asRate = (change: InstrumentChange): InstrumentChange => ({ ...change, dec
 const MANY_TIMES = 10
 
 const MARKET = 'market'
-/** Lines that are no figure of the economy here: the stock market has a chapter of its own, and homes have none on the site. */
+/** Lines that are no figure of the economy here: the stock market has a chapter of its own, and homes a tab. */
 const NOT_FIGURES: ReadonlySet<string> = new Set([MARKET, 'house_price_index', 'house_price_index_real', 'new_home_loan_rate', 'home_loan_rate', 'new_home_loans', 'price_to_income'])
 export function readCountryStudy(payload: unknown, id: string): CountryStudy | null {
   const { raw, name } = headOf(payload, id, 'country')

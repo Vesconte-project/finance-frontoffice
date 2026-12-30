@@ -135,6 +135,31 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('outside', 'Foreign companies', 260, 150, 'Companies based elsewhere, by the share of their sales that each counts in this country.'),
       ],
     },
+    property: {
+      lead: chapter('prices', 'House prices', 280, 200, 'What homes were sold for over the years you choose, with and without inflation.'),
+      chapters: [
+        chapter('regions', 'Prices by region', 280, 220, 'What a home costs and rents for in each region, on a map and in a list.'),
+        [
+          chapter('average', 'Average price', 180, 150, 'What homes sold for on average, quarter by quarter.'),
+          chapter('payment', 'Monthly payment', 180, 150, 'What the loan on an average home costs a month, at the price and rate of each date.'),
+        ],
+        [
+          chapter('rates', 'Loan rates', 210, 160, 'The interest on new home loans and on all home loans, over the years.'),
+          chapter('types', 'Loan types', 210, 160, 'How much of the new lending has a fixed rate and how much a variable one.'),
+        ],
+        [
+          chapter('share', 'Share paid with loans', 210, 160, 'How much of the money paid for homes came from bank loans.'),
+          chapter('incomes', 'Prices and incomes', 210, 160, 'What homes cost against what people earn, year by year.'),
+        ],
+        chapter('loans', 'New home loans', 200, 160, 'How much banks lent to buy homes, quarter by quarter.'),
+        [
+          chapter('sold', 'Homes sold', 180, 150, 'How many homes were sold, period by period.'),
+          chapter('licensed', 'Homes licensed', 180, 150, 'How many new homes were licensed.'),
+        ],
+        chapter('others', 'Other countries', 230, 200, 'House prices of each country over ten years, after inflation.'),
+        chapter('companies', 'Property companies', 180, 150, 'The listed companies and funds that own, build or lend on property in the country.'),
+      ],
+    },
     calendar: {
       lead: [panel('Events', 230, 220, 'The reports, meetings and rate changes that the country has, past and due, each on its day.')],
       chapters: [

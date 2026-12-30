@@ -8,6 +8,7 @@
   overflow-wrap: anywhere;
 }
 
+.each,
 .source span {
   display: block;
 }
