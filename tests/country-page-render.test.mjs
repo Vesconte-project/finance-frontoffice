@@ -1090,6 +1090,7 @@ test('regions: a year between two without figures is a mark of its own, and nobo
   const { html, text } = await regions(regionsOf('qa-homes'))
   assert.equal([...html.matchAll(/<circle[^>]*data-alone/g)].length, 1, '2021 stands between 2020 and 2022')
   assert.match(text, /Qa Region 1D2, 2020, 2022: the regions do not add up to the country/, 'one reason, said once')
+  assert.match(text, /Qa Homes: counted in another way since 2022\./)
   assert.doesNotMatch(text, /not published/i)
 })
 

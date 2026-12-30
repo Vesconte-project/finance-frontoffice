@@ -201,9 +201,9 @@ export default function SeriesChart({
     const gap = stops[index]?.gap
     return gap && (gap.series === undefined || series.length === 1) ? gap : null
   }
-  /** "Lisbon, 2020, 2022": those of one line for one reason. */
+  /** "Lisbon, 2020, 2022": those of one line for one reason. A day has a comma of its own. */
   const gapLabel = (gaps: readonly SeriesGap[]) => {
-    const [gap] = gaps, dates = gaps.map(gapName).join(', ')
+    const [gap] = gaps, names = gaps.map(gapName), dates = names.join(names.some((name) => name.includes(',')) ? '; ' : ', ')
     const owner = gap.series === undefined ? undefined : series.find((item) => item.key === gap.series)
     return owner && series.length > 1 ? `${owner.label}, ${dates}` : dates
   }

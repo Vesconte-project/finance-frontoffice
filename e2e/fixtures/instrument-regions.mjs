@@ -34,6 +34,8 @@ const holesOf = (points) => points.flatMap(({ date }, at) => (at && Number(date.
 const sourceOf = (key) => [{ provider: 'qa', attribution: 'Source: Qa Union Statistics.', figures: [key, 'country'] }]
 /** The whole country by the same measure, with figures in the years that were left out of its regions. */
 const wholeOf = (key) => { const { size, unit } = MEASURES[key]; return Array.from({ length: 11 }, (_, index) => ({ date: day(2014 + index), value: unit.kind === 'count' ? 45_000_000 + index * 40_000 : Number((size * (0.9 + index / 50)).toFixed(unit.kind === 'money' ? 0 : 1)) })) }
+/** The country is counted in another way from here on. */
+const BREAK = day(2022)
 /** The years that no region has: left out, since they do not add up to the country, or never published. */
 const emptyOf = (key) => (SHORT.has(key) ? [{ date: day(2012), reason: null }, ...[...LEFT_OUT].map((year) => ({ date: day(year), reason: 'places_do_not_add_up' }))] : [])
 
@@ -63,5 +65,5 @@ export function instrumentRegionsFixture(slug, name, end, query) {
   if (slug === 'qa-homes-few' && at === 1) return { status: 500, body: { detail: 'fixture failure' } }
   const own = { id: place, name: nameOf(place), level: place.length === 5 ? 'nuts3' : 'nuts2', classification: 'NUTS 2024', parent: parentOf(place, level), inForceSince: place === ANEW ? day(2024) : null, endedOn: null, replacedBy: [], replaces: place === ANEW ? [{ id: 'PT170', name: 'Qa Region 170', level: 'nuts3' }] : [], marks: points.length && at === 1 ? [{ date: day(2023), marks: ['estimate'] }, { date: day(2024), marks: ['provisional'] }] : [], emptyYears: emptyOf(key) }
   if (!points.length) return { status: 200, delayMs, body: { ...head, value: null, missing: 'no_source', change: null, unit: null, every: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], place: own, sources: [] } }
-  return { status: 200, delayMs, body: { ...head, value: { ...points.at(-1), unit: unitOf(unit), says: key }, change: null, series: [{ key: place, name: own.name, points, holes: holesOf(points) }, { key: 'country', name: null, points: wholeOf(key).filter(({ date }) => date >= points[0].date && date <= points.at(-1).date), holes: [] }], ranges: [], measures: [], pending: [], line: key, lines: [], place: own } }
+  return { status: 200, delayMs, body: { ...head, value: { ...points.at(-1), unit: unitOf(unit), says: key }, change: null, series: [{ key: place, name: own.name, points, holes: holesOf(points) }, { key: 'country', name: null, points: wholeOf(key).filter(({ date }) => date >= points[0].date && date <= points.at(-1).date), holes: [], ...(SHORT.has(key) && points[0].date < BREAK && points.at(-1).date >= BREAK ? { breaks: [BREAK] } : {}) }], ranges: [], measures: [], pending: [], line: key, lines: [], place: own } }
 }

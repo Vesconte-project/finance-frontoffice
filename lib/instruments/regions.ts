@@ -136,7 +136,10 @@ const EACH_SIDE = 3
 export function shadesOf(view: Pick<PlacesView, 'figure' | 'unit'> & { places: readonly Pick<Place, 'id' | 'value'>[] }): ReadonlyMap<string, Shade> {
   const { signed } = placeFigure(view.figure), valued = view.places.flatMap(({ id, value }) => (value === null ? [] : [{ id, value }]))
   // One that is written as zero is neither over nor under it.
-  const isZero = (value: number) => Boolean(signed) && !/[1-9]/.test(placeWords(view, value)), sizeOf = (value: number) => (signed ? Math.abs(value) : value)
+  const isZero = (value: number) => Boolean(signed) && !/[1-9]/.test(placeWords(view, value))
+  // Two that are written alike are one figure to a reader, and have one shade.
+  const alike = new Map<string, number>()
+  const sizeOf = (value: number) => { const size = signed ? Math.abs(value) : value, words = placeWords(view, size); if (!alike.has(words)) alike.set(words, size); return alike.get(words)! }
   const moved = valued.filter(({ value }) => !isZero(value)), sizes = moved.map(({ value }) => sizeOf(value)).sort((a, b) => a - b)
   const many = signed && moved.some(({ value }) => value < 0) && moved.some(({ value }) => value > 0) ? EACH_SIDE : ABOVE.length
   const groupOf = (value: number) => Math.floor((sizes.indexOf(sizeOf(value)) * many) / sizes.length), groups = [...new Set(moved.map(({ value }) => groupOf(value)))].sort((a, b) => a - b)
@@ -150,9 +153,11 @@ export function shadeLimits(view: Parameters<typeof shadesOf>[0], shades: Readon
     const shade = shades.get(id), [low, high] = (shade && ends.get(shade)) ?? [Infinity, -Infinity]
     if (shade && value !== null) ends.set(shade, [Math.min(low, value), Math.max(high, value)])
   }
-  // A long number is shortened, and an amount of money is short as it is.
-  const write = (value: number) => placeWords(view, value, view.unit.kind === 'count')
-  return [...ends].sort(([, [a]], [, [b]]) => a - b).map(([shade, own]) => ({ shade, says: [...new Set(own.map(write))].join(' to ') }))
+  const { unit } = view, sorted = [...ends].sort(([, [a]], [, [b]]) => a - b)
+  // A long number is shortened, by no more than leaves each shade apart from the next. An amount of money is short as it is.
+  const ways: ((value: number) => string)[] = [...(unit.kind === 'count' ? [1, 2, 3].map((decimals) => (value: number) => placeWords({ ...view, unit: { ...unit, decimals } }, value, true)) : []), (value) => placeWords(view, value)]
+  const write = ways.find((way) => sorted.every(([, [low]], at) => at === 0 || way(sorted[at - 1][1][1]) !== way(low))) ?? ways[ways.length - 1]
+  return sorted.map(([shade, own]) => ({ shade, says: [...new Set(own.map(write))].join(' to ') }))
 }
 
 /** "After taxes, per person a year, 2023 · Larger regions". A country of one region has no size of them. */

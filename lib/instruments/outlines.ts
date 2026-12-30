@@ -26,7 +26,7 @@ const by = (words: string, href: string): Credit => [{ words, href }, CC_BY]
 
 /** By the first two letters of the code of a place: those of Greece are `EL`. */
 export const OUTLINES: Readonly<Record<string, Outlines>> = {
-  AT: { size: [1008, 523], levels: BOTH, credit: by('Statistik Austria', 'https://data.statistik.gv.at/web/meta.jsp?dataset=OGDEXT_NUTS_1') },
+  AT: { size: [1008, 523], levels: BOTH, credit: by('Statistik Austria - data.statistik.gv.at', 'https://data.statistik.gv.at/web/meta.jsp?dataset=OGDEXT_NUTS_1') },
   BE: { size: [1008, 824], levels: BOTH, credit: by('Statbel, January 1, 2024', 'https://statbel.fgov.be/en/open-data/statistical-sectors-2024') },
   CH: { size: [1008, 642], levels: BOTH, credit: [NATURAL_EARTH] },
   CZ: { size: [1008, 577], levels: BOTH, credit: [NATURAL_EARTH] },

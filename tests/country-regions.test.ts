@@ -117,6 +117,7 @@ test('the whole country keeps its own missing years, and neither line is stopped
   const both = line('PT1A0', 'net_arrivals', (body) => { body.series[1].points = body.series[1].points.filter(({ date }: Json) => date !== '2018-01-01'); body.series[1].holes = [{ from: '2017-01-01', to: '2019-01-01' }] })
   assert.deepEqual([both.whole?.name, both.whole?.points.find(({ date }) => date === '2022')], ['Qa Homes', { date: '2022', value: 6.4 }])
   assert.deepEqual(both.gaps.map(({ series, from }) => [series, from]), [['own', '2020'], ['own', '2022'], ['whole', '2018']])
+  assert.deepEqual([both.whole?.breaks, both.breaks], [['2022'], undefined], 'and its own new way of counting')
   assert.equal(line('PT1A0', 'net_arrivals', (body) => { body.series.length = 1 }).whole, null)
 })
 
@@ -188,6 +189,14 @@ test('the legend has the two ends of each shade, from the lowest to the highest'
   const words = (view: ReturnType<typeof by>) => shadeLimits(view, shadesOf(view)).map(({ shade, says }) => `${shade} ${says}`)
   assert.deepEqual(words(by('net_arrivals', [-9, -8, -5, -1, 0, 1, 5])), ['n6 −9.0 to −8.0', 'n2 −5.0', 'n0 −1.0', 'zero 0.0', 's0 +1.0', 's2 +5.0'])
   assert.deepEqual(words(by('short_let_nights', [900, 12_345, 677_390, 7_785_542])), ['s0 900', 's1 12.3K', 's4 677.4K', 's6 7.8M'])
+})
+
+test('two shades never read alike: the ends have as many digits as tell them apart, and figures written alike have one shade', () => {
+  const words = (view: ReturnType<typeof by>) => shadeLimits(view, shadesOf(view)).map(({ says }) => says)
+  assert.deepEqual(words(by('short_let_nights', [900, 1_190_000, 1_214_000])), ['900', '1.19M', '1.21M'])
+  assert.deepEqual(words(by('short_let_nights', [1_214_010, 1_214_020])), ['1,214,010', '1,214,020'])
+  assert.deepEqual(words(by('net_arrivals', [2.01, 2.04, 3])), ['+2.0', '+3.0'])
+  assert.deepEqual(shaded('net_arrivals', 2.01, 2.04), ['s2', 's2'])
 })
 
 test('a chosen region is found again in a measure of another size', () => {
