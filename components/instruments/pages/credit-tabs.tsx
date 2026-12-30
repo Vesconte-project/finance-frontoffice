@@ -7,6 +7,7 @@ import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { earlyWords } from '@/lib/instruments/indicator'
 import type { BlockAt, MarketStudy, StudyAnswer } from '@/lib/instruments/markets'
 import styles from './Market.module.css'
 
@@ -19,11 +20,11 @@ export function MonthsBlock({ name, page, first, study }: BlockAt & { study: Stu
     </Answered>
   )
 }
-function Months({ title, levels: { bins, value, date, unit } }: { title: string; levels: NonNullable<MarketStudy['levels']> }) {
+function Months({ title, levels: { bins, value, date, early, unit } }: { title: string; levels: NonNullable<MarketStudy['levels']> }) {
   const [chosen, choose] = useState(bins[bins.length - 1].key), shown = bins.find(({ key }) => key === chosen) ?? bins[bins.length - 1], now = formatInstrumentDate(date)
   const over = shown.label.startsWith('Since') ? shown.label.toLowerCase() : `over ${shown.label}`
   return (
-    <InstrumentPanel title={title}>
+    <InstrumentPanel title={title} note={early && earlyWords('The extra yield', date)}>
       <ChoiceRow><ChoiceControl label="Range" options={bins.map(({ key }) => ({ key, label: key }))} value={shown.key} onChange={choose} analyticsId="credit_months_range" /></ChoiceRow>
       {shown.below === null ? null : <p className={styles.stat}><strong>{shown.below}%</strong> of months {over} were lower than {now}</p>}
       <Histogram ariaLabel={`Months ${over} by extra yield`} axisLabel="Extra yield, points" counted="months" unit={unit} bins={shown.bins} marker={{ value, label: `${now}, ${formatInstrumentValue(value, unit, true)}` }} side="below" height="14.5rem" />

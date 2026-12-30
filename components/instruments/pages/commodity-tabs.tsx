@@ -18,7 +18,7 @@ import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
 import { recountedNote } from '@/lib/instruments/recounted'
-import { BETWEEN, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
+import { BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
 
 const PERCENT = { kind: 'percent' } as const
 export const TRADED = 'traded', REAL = 'real'
@@ -38,10 +38,18 @@ function Bars({ changes, across = [], noChanges = {} }: { changes: readonly Peri
   )
 }
 
-/** What is said beside or under the change after inflation, once it is here. */
-function OfReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; note?: string }) {
+/** Several things said under one block, or nothing. */
+const together = (...said: readonly (string | null | undefined)[]) => said.filter(Boolean).join(' ') || undefined
+
+/** What is said beside the change after inflation, once it is here. */
+function OfReal({ beside }: { beside: Promise<Answer<ByMonth | null>> }) {
   const came = use(beside), data = came.state === 'ready' ? came.data : null
-  return !data?.real?.to ? null : note ?? afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without)
+  return !data?.real?.to ? null : afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without)
+}
+/** The same under it. The line can end before the newest month of the price, and is then of no early estimate. */
+function UnderReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; note?: string }) {
+  const came = use(beside), data = came.state === 'ready' ? came.data : null
+  return data?.real?.to ? together(note, earlyNote(data, data.real.to)) ?? null : null
 }
 /** The daily price and the average of a month are two prices of one thing. */
 const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
@@ -87,7 +95,7 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
         const panel = (
           <SwitchPanel
             metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
-            notes={{ [TRADED]: !traded?.changes.length ? undefined : front ? noteOf(data) || undefined : stepped, [REAL]: beside && (front || stepped) ? <Suspense><OfReal beside={beside} note={!front ? stepped : month && !month.front ? OTHER_PRICE : [TWO_PRICES, stepped].filter(Boolean).join(' ')} /></Suspense> : undefined }}
+            notes={{ [TRADED]: !traded?.changes.length ? undefined : front ? noteOf(data) || undefined : together(stepped, earlyNote(traded, traded.to)), [REAL]: beside ? <Suspense><UnderReal beside={beside} note={!front ? stepped : month && !month.front ? OTHER_PRICE : together(TWO_PRICES, stepped)} /></Suspense> : undefined }}
             choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
             views={{
               [TRADED]: own,
@@ -136,7 +144,7 @@ export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockA
         const panel = (
           <SwitchPanel
             metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
-            notes={{ [TRADED]: falls?.falls.length ? stepped : undefined, [REAL]: real?.falls?.falls.length ? stepped : undefined }}
+            notes={{ [TRADED]: falls?.falls.length ? together(stepped, earlyNote(data, to)) : undefined, [REAL]: real?.falls?.falls.length ? together(stepped, earlyNote(data, real.to ?? to)) : undefined }}
             choices={[PRICES]}
             views={{
               [TRADED]: falls ? <PriceFalls key={TRADED} falls={falls} /> : zero,

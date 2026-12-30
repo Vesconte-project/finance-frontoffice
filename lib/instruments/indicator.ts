@@ -1,4 +1,5 @@
 import { formatFullDay } from '../format-date'
+import { formatInstrumentDate } from './format'
 import type { StudyView } from './study'
 import { RECOUNTED_ALONE, type OnlyRecounted } from './recounted'
 import type { When } from '../when'
@@ -101,6 +102,8 @@ export const LATEST = 3
 export const TODAY = 'today'
 /** What a first figure is until the full ones of its month come. */
 export const EARLY = 'Early estimate'
+/** The same in a sentence, under a block that shows the figure: "Inflation in Nov 2026 is an early estimate." */
+export const earlyWords = (subject: string, month: InstrumentDate) => `${subject} in ${formatInstrumentDate(month)} is an early estimate.`
 
 /**
  * The past days on which the page said something else than it does today, newest first. Each day that brought a
