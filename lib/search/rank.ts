@@ -1,4 +1,4 @@
-import { ADDS_NOTHING, COMPANY_FORMS, KIND_WORDS, SAME_WORD, TOPICS } from './vocabulary'
+import { ADDS_NOTHING, ASKED_OF_A_COUNTRY, COMPANY_FORMS, KIND_WORDS, SAME_WORD, TOPICS } from './vocabulary'
 import { COMPANY_NAMES, COUNTRY_ADJECTIVES, COUNTRY_NAMES, EURO_AREA_NAMES, THING_NAMES } from './other-names'
 import { displayNames, moneyWord } from './spoken-names'
 import { FINGER_SLIP, bitCount, fold, isJoining, letterMask, typingDistance, words } from './text'
@@ -78,7 +78,7 @@ export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   wanted: Float64Array
   /** Every whole name of a currency, and the word for its money. */
   money: Map<string, Named>
-  /** The code of every currency, coin and commodity, and whether it is a currency's. */
+  /** The code of every currency and coin, and of a commodity from three letters, and whether it is a currency's. */
   codes: Map<string, boolean>
   /** The words for the money of each currency, by row: "dollar", "dolar". */
   moneyWords: Map<number, ReadonlySet<string>>
@@ -266,8 +266,10 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
       for (const name of [...aliases, ...english]) if (name) nameMoney(name, CLAIM.lent, rank, owner)
       for (const word of elsewhere) translated.set(word, new Set([...translated.get(word) ?? [], ...english]))
     }
-    if ((row.kind === 'crypto' || row.kind === 'commodity') && row.code) nameMoney(row.code.toLowerCase(), CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
-    if ((row.kind === 'currency' || row.kind === 'crypto' || row.kind === 'commodity') && row.code) { const code = row.code.toLowerCase(); codes.set(code, row.kind === 'currency' || (codes.get(code) ?? false)) }
+    // Two letters are a commodity's code on its market, and an ending or a small word elsewhere: "CS.PA", "le dollar".
+    const traded = row.kind === 'crypto' || (row.kind === 'commodity' && (row.code?.length ?? 0) > 2)
+    if (traded && row.code) nameMoney(row.code.toLowerCase(), CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
+    if ((row.kind === 'currency' || traded) && row.code) { const code = row.code.toLowerCase(); codes.set(code, row.kind === 'currency' || (codes.get(code) ?? false)) }
     for (const alias of aliases) if (alias && !own.has(alias)) addField(r, given.has(alias) ? 'alias' : 'lent', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
 
@@ -552,6 +554,8 @@ type Reading = {
   inside?: boolean
   /** Only for a row these words name: all of a name, or its first word in full. */
   named?: boolean
+  /** Only for a row of its `kinds`, whatever else has the name. */
+  strict?: boolean
   /** Only read when the words as typed find nothing. */
   fallback?: boolean
   /** Everything typed is in it, so a row that answers it answers the whole query. */
@@ -635,6 +639,12 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
     if (topics) read(rest, reading.topic, `"${second}" says what about it`, { topics, second: word, named: rest.some((other) => topicWords.has(other)) })
     else read(rest, 1, `"${second}" names the kind`, { kinds: KIND_WORDS[second] })
   })
+  // "price level spain", "portugal gas". One word alone needs the country's whole name: "us gas" is the fund first.
+  const said = all.filter((word) => !isJoining(word))
+  for (const [topic, phrases] of Object.entries(ASKED_OF_A_COUNTRY)) for (const phrase of phrases) {
+    const at = said.findIndex((_, i) => phrase.every((word, n) => said[i + n] === word))
+    if (at >= 0) read(said.filter((word, i) => (i < at || i >= at + phrase.length) && !isFiller(word)), reading.topic, `"${phrase.join(' ')}" of a country`, { topics: [topic], second: phrase[0], named: phrase.length === 1, kinds: ['country'], strict: true })
+  }
   return list
 }
 
@@ -744,6 +754,7 @@ function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number,
       }
       const byName = match.slips === 0 && match.sure >= WEIGHTS.wholeName
       if (reading.named && (!byName || isCode(index.fields[match.field].type))) continue
+      if (reading.strict && !reading.kinds?.includes(kind)) continue
       if (reading.kinds && !reading.kinds.includes(kind)) {
         // Another kind only by its name: "best gold etf" may still show gold, "crypto market" no stock fund.
         if (has && !byName) continue
