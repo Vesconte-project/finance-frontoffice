@@ -1,6 +1,7 @@
 import 'server-only'
-import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, number, object, oneOf, orNull, overPeriod, periodOf, points, refuse, sourcesIn, unitOf, words, type Every, type Raw } from './contract'
+import { breaksOf, day, each, headOf, holesOf, inPeriods, maybe, number, object, oneOf, orNull, overPeriod, periodOf, points, refuse, sourcesIn, unitOf, words, NOT_PUBLISHED, type Every, type Raw } from './contract'
 import { AFTER_INFLATION, BEFORE_INFLATION, LOANS, PERCENT, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type PricesByCountry } from './property'
+import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentChange, InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
@@ -13,7 +14,7 @@ export const TEN_YEARS = `${REAL}_10y`
 /** The ranges worth choosing on figures of a month or a quarter, each kept where the line is as long. */
 const OFFERED: ReadonlySet<string> = new Set(['5Y', '10Y', '20Y', 'All'])
 
-/** The answer on a line, or null where nobody publishes it for the country. */
+/** The answer on a line, or null where none of the sources has it for the country. */
 function lineIn(payload: unknown, id: string, line: string, every: Every): Raw | null {
   const { raw } = headOf(payload, id, 'country')
   oneOf(line)(raw.line, 'line')
@@ -70,12 +71,15 @@ export function readHomePrices(payload: unknown, id: string): HomePrices | null 
     if (change >= 0) refuse(`${where}.change`)
     return { percent: -change, from: quarter('from'), low: quarter('low'), back: orNull(() => quarter('recovered'))(fall.recovered, `${where}.recovered`) }
   }))(raw.falls, 'falls'), first = maybe(day)(raw.fallsSince, 'fallsSince'), began = first && periodOf(first, 'quarter', 'fallsSince')
+  // A range that goes over a new way of counting has no change, and one without a change of the first line is not offered.
+  const lost = (key: string) => (key === id ? ranges.length < all.length : ranges.some(({ changes }) => !changes.some(({ series }) => series === key)))
+  const anew = whole ? named.flatMap(({ line, label }) => { const from = (line.breaks ?? []).filter((date) => date <= to); return from.length && lost(line.key) ? [{ of: label, from, alone: line.key !== id }] : [] }) : []
   return {
-    // Over a new way of counting no range has a change: the index is then drawn as it is, up to there and from there.
+    // Where not one range has a change of it, the index is drawn as it is, up to a new way of counting and from there.
     view: whole ? { series: whole.series!, unit: PERCENT, ranges, measures: [], gaps } : { series: named.map(({ line, label }) => drawnOf(line, label)), unit: { kind: 'index' }, ranges: all, measures: [], gaps },
     counts: whole ? null : `Index${typeof base === 'string' ? `, ${base} = 100` : ''}`,
-    falls: sent && began ? { since: began, to, largest: sent.length ? { ...sent[0], atStart: sent[0].from === began } : null } : null,
-    sources: creditsOf(raw, { [REAL]: 'prices after inflation', [NOMINAL]: 'prices before inflation', falls: 'largest fall' }, Boolean(whole)),
+    anew, falls: sent && began ? { since: began, to, largest: sent.length ? { ...sent[0], atStart: sent[0].from === began } : null } : null,
+    sources: creditsOf(raw, { [REAL]: 'prices after inflation', [NOMINAL]: 'prices before inflation', ...(sent ? { falls: 'largest fall' } : {}) }, Boolean(whole)),
   }
 }
 
@@ -91,21 +95,37 @@ export function readLoanRates(payload: unknown, id: string): LoanRates | null {
   return { series: drawn.map((line) => drawnOf(line, names[line.key])), gaps: drawn.flatMap(({ gaps }) => gaps), ranges, sources: creditsOf(raw, { [NEW_RATE]: 'new loans', [ALL_RATE]: 'all loans', [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0)) }
 }
 
-const measureOf = (raw: Raw, key: string) => { const all = each(object)(raw.measures, 'measures'), at = all.findIndex((one) => one.key === key); return at < 0 ? refuse(`measures.${key}`) : { one: all[at], where: `measures[${at}]` } }
+/** What is worked out of a line, or null: where the line is counted in two ways, or has nothing recent to work with, it is not sent. */
+const measureOf = (raw: Raw, key: string) => { const all = each(object)(raw.measures, 'measures'), at = all.findIndex((one) => one.key === key); return at < 0 ? null : { one: all[at], where: `measures[${at}]` } }
+const ownLine = (raw: Raw, id: string, every: Every): Line => { const [own] = each((item, where) => lineOf(item, where, every))(raw.series, 'series'); return own?.key === id ? own : refuse('series') }
 
 /** Every quarter from one to another, both with them. */
 function quartersBetween(from: InstrumentDate, to: InstrumentDate): InstrumentDate[] {
   const at = (date: InstrumentDate) => Number(date.slice(0, 4)) * 4 + Number(date.slice(-1)) - 1
   return Array.from({ length: at(to) - at(from) + 1 }, (_, step) => { const quarter = at(from) + step; return `${Math.floor(quarter / 4)}-Q${(quarter % 4) + 1}` })
 }
+const quarterOf = (month: InstrumentDate) => `${month.slice(0, 4)}-Q${Math.ceil(Number(month.slice(5, 7)) / 3)}`
+const ofNames = { [LENT]: 'new home loans', [QUARTERS]: 'sum of each quarter' }
 export function readLoansAgreed(payload: unknown, id: string): LoansAgreed | null {
   const raw = lineIn(payload, id, LENT, 'month')
   if (!raw) return null
-  const { one, where } = measureOf(raw, QUARTERS), unit = unitOf(one.unit, `${where}.unit`)
+  const measure = measureOf(raw, QUARTERS), unit = unitOf(raw.unit, 'unit')
+  if (unit?.kind !== 'money-compact') return refuse('unit')
+  if (!measure) return { unit, breaks: [], quarters: [], sources: sourcesIn(raw.sources, ofNames) }
+  const { one, where } = measure
   oneOf('quarter')(one.every, `${where}.every`)
-  if (unit?.kind !== 'money-compact') return refuse(`${where}.unit`)
-  const { points: sums, breaks = [] } = lineOf(one, where, 'quarter'), of = new Map(sums.map(({ date, value }) => [date, value]))
-  return { unit, breaks, quarters: quartersBetween(sums[0].date, sums[sums.length - 1].date).map((date) => ({ date, value: of.get(date) ?? null })), sources: sourcesIn(raw.sources, { [QUARTERS]: 'sum of each quarter' }) }
+  if (unitOf(one.unit, `${where}.unit`)?.kind !== 'money-compact') refuse(`${where}.unit`)
+  const { points: sums, breaks = [] } = lineOf(one, where, 'quarter'), of = new Map(sums.map(({ date, value }) => [date, value])), { points: months, breaks: anew = [] } = ownLine(raw, id, 'month')
+  // The newest quarter that is over is there without a sum too.
+  const ended = months.filter(({ date }) => Number(date.slice(5, 7)) % 3 === 0).map(({ date }) => quarterOf(date)), to = [sums[sums.length - 1].date, ...ended].sort().at(-1)!
+  const why = (quarter: InstrumentDate) => {
+    const held = months.filter(({ date }) => quarterOf(date) === quarter)
+    return !held.length ? NOT_PUBLISHED : held.length < 3 ? 'Not all months published' : anew.some((date) => quarterOf(date) === quarter) ? RECOUNTED_ALONE : refuse(`${where}.points`)
+  }
+  return {
+    unit, breaks, sources: sourcesIn(raw.sources, { [QUARTERS]: ofNames[QUARTERS] }),
+    quarters: quartersBetween(sums[0].date, to).map((date) => { const value = of.get(date); return value === undefined ? { date, value: null, missing: why(date) } : { date, value } }),
+  }
 }
 
 /* ---------- Incomes ---------- */
@@ -114,10 +134,12 @@ export function readHomesAndIncomes(payload: unknown, id: string): HomesAndIncom
   const raw = lineIn(payload, id, RATIO, 'year')
   if (!raw) return null
   oneOf('own_average')(raw.basis, 'basis')
-  const { one, where } = measureOf(raw, FROM_AVERAGE)
-  oneOf('percent')(object(one.unit, `${where}.unit`).kind, `${where}.unit.kind`)
-  const { points: all, breaks, gaps } = lineOf(one, where, 'year')
-  return { points: all, ...(breaks ? { breaks } : {}), gaps: gaps.map(({ from, to, reason }) => ({ from, to, reason })), sources: sourcesIn(raw.sources, { [RATIO]: 'prices over incomes', [FROM_AVERAGE]: 'distance from the average' }) }
+  const measure = measureOf(raw, FROM_AVERAGE), sources = sourcesIn(raw.sources, { [RATIO]: 'prices over incomes', [FROM_AVERAGE]: 'distance from the average' })
+  if (measure) oneOf('percent')(object(measure.one.unit, `${measure.where}.unit`).kind, `${measure.where}.unit.kind`)
+  const { points: all, breaks, gaps } = measure ? lineOf(measure.one, measure.where, 'year') : ownLine(raw, id, 'year')
+  // It is set against all of its years, so only a new way of counting among them takes it away.
+  if (!measure && !breaks?.some((date) => date > all[0].date && date <= all[all.length - 1].date)) return refuse(`measures.${FROM_AVERAGE}`)
+  return { compared: measure !== null, points: all, ...(breaks ? { breaks } : {}), gaps: gaps.map(({ from, to, reason }) => ({ from, to, reason })), sources }
 }
 
 /* ---------- Every country ---------- */

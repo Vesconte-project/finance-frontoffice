@@ -81,12 +81,13 @@ const firms = (id, on, money = null) => { const { status, body } = instrumentMar
 /** Who holds the shares, of one the stub has it of. */
 const ownersOf = (slug) => ready(load('lib/instruments/owners-reader.ts').readOwners(instrumentStudyLinesFixture(`/v1/instruments/country:${slug}/study`, new URLSearchParams('line=listed_shares')).body, `country:${slug}`))
 /** The homes of one of the stub's countries. */
-function property(slug = 'qa-homes') {
+function property(slug = 'qa-homes', change = (body) => body) {
   const reader = load('lib/instruments/property-reader.ts'), id = `country:${slug}`
-  const of = (line, name) => (asked) => ready(reader[name](JSON.parse(JSON.stringify(instrumentPropertyFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body).replaceAll(id, asked)), asked))
+  const of = (line, name) => (asked) => { const body = JSON.parse(JSON.stringify(instrumentPropertyFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body).replaceAll(id, asked)); change(body, line); return ready(reader[name](body, asked)) }
   return {
     prices: of('house_price_index_real', 'readHomePrices'), rates: of('new_home_loan_rate', 'readLoanRates'), incomes: of('price_to_income', 'readHomesAndIncomes'), loans: of('new_home_loans', 'readLoansAgreed'),
-    homes: ready(reader.readPricesByCountry(instrumentPropertyFixture('/v1/instruments/values', new URLSearchParams('figures=house_price_index_real_10y&dates=2026-12-30')).body)),
+    // The page is of Qa North, which stands in the place of the country that is asked for.
+    homes: ready(reader.readPricesByCountry(JSON.parse(JSON.stringify(instrumentPropertyFixture('/v1/instruments/values', new URLSearchParams('figures=house_price_index_real_10y&dates=2026-12-30')).body).replaceAll(`"${id}"`, '"country:qa-north"')))),
   }
 }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -938,13 +939,14 @@ test('homes: what the backend answers is drawn with its source under it, and the
   assert.match(html, /href="\/countries\/qa-place-1\/property"/)
 })
 
-test('homes: what nobody publishes for the country says so, and is neither announced nor a zero', async () => {
+test('homes: what no source here has for the country says so, and is neither announced nor a zero', async () => {
   const { html } = await country('qa-north', '', property('qa-homes-none'), 'property'), text = textOf(html)
-  assert.equal(text.split('None of the sources publishes this for the country.').length, 5)
-  assert.equal(html.split('data-reason="Not published"').length, 5)
+  assert.equal(text.split('None of the sources used here has this for the country.').length, 5)
+  assert.equal(html.split('data-reason="No figures"').length, 5)
   assert.deepEqual(announced(html), TO_COME)
   // It is not among the others, and they are still there.
   assert.match(text, /Qa Place 1 +\+96%/)
+  assert.match(text, /with that quarter\. +Qa North is not among them\./)
 })
 
 test('homes: a block that did not load says so where it is, and the others stand', async () => {
@@ -954,4 +956,20 @@ test('homes: a block that did not load says so where it is, and the others stand
   assert.match(text, /37% +above its average/)
   const limit = textOf((await country('qa-north', '', { prices: LIMIT, rates: LIMIT, incomes: LIMIT, loans: LIMIT, homes: LIMIT }, 'property')).html)
   assert.equal(limit.split('in about 4 minutes').length, 2, 'the limit is said once')
+})
+
+test('homes: figures counted in another way stay, with since when, and without what cannot be said over it', async () => {
+  const anew = property('qa-homes', (body, line) => {
+    if (line === 'new_home_loans') { body.measures = []; return }
+    body.series[0].breaks = ['2015-01-01']
+    if (line === 'price_to_income') { body.measures = []; body.sources[0].figures = ['price_to_income'] }
+    if (line === 'house_price_index_real') { body.falls = null; for (const range of body.ranges) if (range.from < '2015') range.changes = [] }
+  })
+  const { html } = await country('qa-north', '', anew, 'property'), text = textOf(html)
+  assert.match(text, /After inflation: counted in another way since Q1 2015, so longer ranges are left out\./)
+  assert.match(text, /House prices over income per person, as an index\./)
+  assert.match(text, /Counted in another way since 2015\./)
+  assert.doesNotMatch(text, /its average since|Average since/)
+  assert.match(text, /No recent quarter +The newest quarters are not whole, or are counted in two ways\./)
+  assert.doesNotMatch(text, /didn’t load|Try again/)
 })

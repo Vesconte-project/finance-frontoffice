@@ -8,7 +8,7 @@ import { today } from './rates-source'
 
 /**
  * Reads what the Property tab of a country draws, one request for each block, on the past day `known` when there is one.
- * Ready with null where nobody publishes it for the country. A backend that does not know the question is one that failed:
+ * Ready with null where none of the sources used here has it for the country. A backend that does not know the question is one that failed:
  * the block then says that it did not load, and never that there are no figures.
  */
 const KIND = 'property'

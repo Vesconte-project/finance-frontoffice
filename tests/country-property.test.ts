@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ready } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
-import { averageWords, besideCountry, fallWords, loanColumns } from '../lib/instruments/property'
+import { anewWords, averageWords, besideCountry, fallWords, loanColumns, NO_FIGURES_HERE, ratesNote } from '../lib/instruments/property'
 import { readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed, readPricesByCountry } from '../lib/instruments/property-reader'
 import { homePrices, homesAndIncomes, loanRates, loansAgreed, pricesByCountry } from '../lib/instruments/property-source'
 // The answers of the stub backend.
@@ -71,26 +71,81 @@ test('loans agreed are the sums that were sent, and a quarter without its months
   const came = loans('qa-homes')!, columns = loanColumns(came)
   assert.deepEqual(came.unit, { kind: 'money-compact', currency: 'EUR' })
   assert.equal(columns[0].label, 'Q1 2003')
-  assert.deepEqual(columns.filter(({ values }) => values[0] === null).map(({ label, missing }) => [label, missing]), [['Q1 2015', 'Not published']])
+  assert.deepEqual(columns.filter(({ values }) => values[0] === null).map(({ label, missing }) => [label, missing]), [['Q1 2015', 'Not all months published']])
   assert.equal(columns.at(-1)!.label, 'Q3 2026')
 })
 
 test('countries are ranked on the quarter they share, and those without it are named', () => {
-  const came = others()!, { own, rows, note } = besideCountry(came, 'country:qa-homes')
+  const came = others()!, { own, rows, note } = besideCountry(came, 'country:qa-homes', 'Qa Homes')
   assert.deepEqual(own && [own.name, own.value], ['Qa Homes', 61.5])
   assert.equal(rows.length, 40)
   assert.ok(rows.every((row, at) => row.key !== 'country:qa-homes' && (at === 0 || rows[at - 1].value! >= row.value!)))
   assert.deepEqual([rows[0].name, rows[0].value, rows[0].href], ['Qa Place 1', 96, '/countries/qa-place-1/property'])
   assert.equal(note, 'Ten years to Q2 2026, of the 41 countries with that quarter. Without it: Qa Place Behind and Qa Place Stopped.')
-  assert.equal(besideCountry(came, 'country:qa-homes-none').own, null)
+  const none = besideCountry(came, 'country:qa-homes-none', 'Qa No Homes')
+  assert.deepEqual([none.own, none.rows.length, none.note], [null, 41, 'Ten years to Q2 2026, of the 41 countries with that quarter. Qa No Homes is not among them. Without it: Qa Place Behind and Qa Place Stopped.'])
+  // One that has only an older quarter is named once.
+  assert.equal(besideCountry(came, 'country:qa-place-behind', 'Qa Place Behind').note, 'Ten years to Q2 2026, of the 41 countries with that quarter. Qa Place Behind is not among them. Without it: Qa Place Stopped.')
 })
 
-test('a country that nobody publishes a line for has none, and an answer of another shape is refused', () => {
+test('a new way of counting inside the house prices is said, with the ranges that it takes away', () => {
+  // As sent: a range over it has no change of that line, and the falls are not given.
+  const over = (at: number, date: string): Change => (body) => { body.series[at].breaks = [date]; if (at === 0) body.falls = null; for (const range of body.ranges) if (range.from < date) range.changes = range.changes.filter(({ series }: Json) => at === 1 ? series !== 'house_price_index' : false) }
+  const own = prices('qa-homes', over(0, '2015-01-01'))!
+  assert.deepEqual([own.view.ranges.map(({ key }) => key), own.falls], [['5Y', '10Y'], null])
+  assert.equal(anewWords(own), 'After inflation: counted in another way since Q1 2015, so longer ranges are left out.')
+  assert.deepEqual(own.sources[0].ours, ['changes'], 'a fall that is not given is not credited')
+  // One after the last figure took nothing away.
+  assert.equal(anewWords(prices('qa-homes', (body) => { over(0, '2015-01-01')(body); body.series[0].breaks.push('2026-07-01') })!), anewWords(own))
+  const nominal = prices('qa-homes', over(1, '2015-01-01'))!
+  assert.deepEqual(nominal.view.ranges.map(({ key, series }) => [key, series![1].points.length > 0]), [['5Y', true], ['10Y', true], ['20Y', false], ['All', false]])
+  assert.equal(anewWords(nominal), 'Before inflation: counted in another way since Q1 2015, so longer ranges leave it out.')
+  // The chart itself says it where the index is drawn over it, and there is nothing to say where nothing is lost.
+  assert.equal(anewWords(prices('qa-homes', (body) => { over(0, '2026-04-01')(body); for (const range of body.ranges) range.changes = [] })!), null)
+  assert.equal(anewWords(prices('qa-homes', (body) => { body.series[0].breaks = ['2026-07-01'] })!), null)
+  assert.equal(anewWords(prices('qa-homes')!), null)
+})
+
+test('a fall below one percent keeps its decimal', () => {
+  const size = (change: number) => fallWords(prices('qa-homes', (body) => { body.falls[0].change = change })!.falls!).size
+  assert.deepEqual([-34.4, -1.2, -0.62, -0.02].map(size), ['34%', '1%', '0.6%', 'less than 0.1%'])
+})
+
+test('the euro area is spoken of only where its line is', () => {
+  assert.equal(ratesNote(rates('qa-homes')!), 'New loans include renegotiated ones. The euro area is of the countries that were in it each month.')
+  assert.equal(ratesNote(rates('qa-homes', (body) => { body.series.pop() })!), 'New loans include renegotiated ones.')
+})
+
+test('prices over incomes counted in two ways are drawn without the average that they do not have', () => {
+  const recounted: Change = (body) => { body.series[0].breaks = ['2015-01-01']; body.measures = []; body.sources[0].figures = ['price_to_income']; body.sources[0].ours = [] }
+  const came = incomes('qa-homes', recounted)!
+  assert.deepEqual([came.compared, came.breaks, came.points.length, came.points[25]], [false, ['2015'], 26, { date: '2025', value: 136.97 }])
+  assert.deepEqual(came.sources.map(({ figures, ours }) => [figures, ours]), [[['prices over incomes'], []]])
+  assert.equal(incomes('qa-homes')!.compared, true)
+  // Without a new way of counting the comparison is there, or the answer is of another shape; so is one whose break is not inside.
+  refused((change) => incomes('qa-homes', change), [(body) => { body.measures = [] }, (body) => { recounted(body); body.series[0].breaks = ['2026-01-01'] }])
+})
+
+test('each quarter without a sum says why, and no recent quarter is a state and not a failure', () => {
+  const missing = (change: Change) => { const came = loans('qa-homes', change)!; return loanColumns(came).filter(({ values }) => values[0] === null).map(({ label, missing: why }) => [label, why]) }
+  const without = (body: Json, ...dates: string[]) => { body.measures[0].points = body.measures[0].points.filter(({ date }: Json) => !dates.includes(date)) }
+  assert.deepEqual(missing((body) => { body.series[0].breaks = ['2020-05-01']; body.measures[0].breaks = ['2020-04-01']; without(body, '2020-04-01') }), [['Q1 2015', 'Not all months published'], ['Q2 2020', 'Counted in another way']])
+  // The newest one that is over is there too, and one without any month was not published.
+  assert.deepEqual(missing((body) => { body.series[0].breaks = ['2026-08-01']; without(body, '2026-07-01') }).at(-1), ['Q3 2026', 'Counted in another way'])
+  assert.deepEqual(missing((body) => { body.series[0].points = body.series[0].points.filter(({ date }: Json) => !['2018-01-01', '2018-02-01', '2018-03-01'].includes(date)); without(body, '2018-01-01') }).at(-1), ['Q1 2018', 'Not published'])
+  // The line stands apart from the first quarter that is all of the new way.
+  const apart = loanColumns(loans('qa-homes', (body) => { body.series[0].breaks = ['2020-05-01']; body.measures[0].breaks = ['2020-04-01']; without(body, '2020-04-01') })!).filter((one) => one.apart)
+  assert.deepEqual(apart.map(({ label }) => label), ['Q3 2020'])
+  assert.deepEqual(loans('qa-homes', (body) => { body.measures = [] })!.quarters, [])
+})
+
+test('a country that none of the sources has a line for has none, and an answer of another shape is refused', () => {
   for (const read of [rates, incomes, loans]) assert.equal(read('qa-homes-few'), null)
   assert.equal(prices('qa-homes-none'), null)
+  assert.equal(NO_FIGURES_HERE, 'None of the sources used here has this for the country.')
   refused((change) => prices('qa-homes', change), [(body) => { body.line = 'house_price_index' }, (body) => { body.basis = 'current_prices' }, (body) => { body.unit.kind = 'percent' }, (body) => { body.series.reverse() }, (body) => { body.falls[0].change = 4 }, (body) => { body.missing = 'late' }, (body) => { body.every = 'month' }, (body) => { body.ranges = [] }])
   refused((change) => rates('qa-homes', change), [(body) => { body.ranges[2].changes[0].unit = 'percent' }, (body) => { body.unit.kind = 'index' }])
-  refused((change) => incomes('qa-homes', change), [(body) => { body.measures = [] }, (body) => { body.basis = 'after_inflation' }])
+  refused((change) => incomes('qa-homes', change), [(body) => { body.basis = 'after_inflation' }])
   refused((change) => loans('qa-homes', change), [(body) => { body.measures[0].unit = { kind: 'percent', currency: null } }, (body) => { body.measures[0].every = 'month' }])
   refused(others, [(body) => { body.newestOfAll = null }, (body) => { body.rows[1].atNewestOfAll.date = '2026-07-01' }, (body) => { body.rows[0].figure = 'house_price_index_10y' }])
 })
@@ -107,7 +162,7 @@ test('each block asks its own question on the reader’s day, and only a country
     assert.equal((await pricesByCountry(null)).state, 'ready')
     assert.match(asked.at(-1)!, /^\/v1\/instruments\/values\?kind=country&figures=house_price_index_real_10y&dates=\d{4}-\d\d-\d\d$/)
     assert.deepEqual(await all('qa-homes-none'), Array(4).fill(ready(null)))
-    // A line that the backend does not know is no line that nobody publishes.
+    // A line that the backend does not know is not one that the country is without.
     for (const slug of ['qa-homes-old', 'qa-homes-down']) assert.deepEqual(await all(slug), Array(4).fill({ state: 'failed' }), slug)
     assert.deepEqual(await all('qa-homes', '2020-06-30'), Array(4).fill({ state: 'unkept', day: '2020-06-30' }))
     assert.match(asked.at(-1)!, /&known_on=2020-06-30$/)
