@@ -4,6 +4,7 @@ import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
 import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
 import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, OtherCountriesBlock } from '@/components/instruments/pages/country-property'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
 import { OwnersBlock } from '@/components/instruments/pages/owners'
@@ -19,6 +20,7 @@ import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import { homePrices, homesAndIncomes, loanRates, loansAgreed, pricesByCountry } from '@/lib/instruments/property-source'
 import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
 import { hasNothing, type Answer } from '@/lib/instruments/answer'
 import { ownersOf } from '@/lib/instruments/study-lines-source'
@@ -112,6 +114,21 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       foot: <SourceLines answers={[firms, owners]} />,
     }
   }
+  /** Homes: each block names its own source, so the tab has no line of them at its foot. */
+  const property = async (view: TabView) => {
+    const known = view.known ?? null, prices = homePrices(id, known), rates = loanRates(id, known), incomes = homesAndIncomes(id, known), loans = loansAgreed(id, known), countries = pricesByCountry(known)
+    const at = { name, page: instrumentHref('country', slug, 'property') }, after = { ...at, first: prices }
+    const [pricesHere, ratesHere, incomesHere, loansHere, countriesHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans), inHand(countries)])
+    return {
+      real: {
+        prices: { whole: () => <HomePricesChapter {...at} prices={pricesHere ?? prices} /> },
+        rates: { blocks: { 'Loan rates': () => <LoanRatesBlock {...after} rates={ratesHere ?? rates} /> } },
+        incomes: { blocks: { 'Prices and incomes': () => <HomesAndIncomesBlock {...after} incomes={incomesHere ?? incomes} /> } },
+        loans: { blocks: { 'New home loans': () => <LoansAgreedBlock {...after} loans={loansHere ?? loans} /> } },
+        others: { blocks: { 'Other countries': () => <OtherCountriesBlock {...after} id={id} countries={countriesHere ?? countries} /> } },
+      },
+    }
+  }
   /** `gone`: the chapters that are known to have nothing. */
   const shown = (tab: BuiltTab, gone: readonly string[]) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), gone) }
   return {
@@ -123,7 +140,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       later: Promise.all([own, coinMoney()]).then(([came, offered]) => choicesOf(came, offered)),
       awaited: { overview: [moneyOf('USD', null)] },
     }),
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : {})} />])),
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : key === 'property' ? await property(view) : {})} />])),
     ...(bare ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
   }
 }
