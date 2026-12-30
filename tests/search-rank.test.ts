@@ -394,7 +394,7 @@ test('a question with several extra words finds its subject and the tab that ans
     ['nestle dividendo 2027', '/stocks/NESN.SW/fundamentals'], ['nvidea earnings date', '/stocks/NVDA/events'], ['netflix password sharing', '/stocks/NFLX'],
   ])
   checkPages(EVERY, [
-    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'], ['portugal mortgage', '/countries/pt/property'], ['casas em portugal', '/countries/pt/property'], ['us housing', '/countries/us/property'],
+    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'], ['portugal mortgage', '/countries/pt/property'], ['casas em portugal', '/countries/pt/property'], ['us housing', '/countries/us/property'], ['cost of living portugal', '/countries/pt/cost-of-living'], ['custo de vida em portugal', '/countries/pt/cost-of-living'], ['portugal electricity', '/countries/pt/cost-of-living'],
     ['ienes para euros', '/currencies/jpy?currency=EUR'], ['libras em reais', '/currencies/gbp?currency=BRL'],
   ])
   const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)
