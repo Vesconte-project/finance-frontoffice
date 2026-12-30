@@ -40,7 +40,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   country: {
     label: 'Country', basePath: '/countries',
-    tabs: tabs(['market', 'Market'], ['companies', 'Companies'], ['economy', 'Economy'], ['rates-currency', 'Rates & currency'], ['debt-trade', 'Debt & trade'], ['property', 'Property'], ['calendar', 'Calendar']),
+    tabs: tabs(['market', 'Market'], ['companies', 'Companies'], ['economy', 'Economy'], ['rates-currency', 'Rates & currency'], ['debt-trade', 'Debt & trade'], ['property', 'Property'], ['cost-of-living', 'Cost of living'], ['calendar', 'Calendar']),
   },
   currency: {
     label: 'Currency', basePath: '/currencies',
