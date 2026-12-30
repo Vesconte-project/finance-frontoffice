@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 /** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const homes = (slug = 'qa-homes') => `/countries/${slug}/property`
-const REAL = ['prices', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others'], TO_COME = ['regions', 'average', 'payment', 'types', 'share', 'sold', 'licensed', 'companies']
+const REAL = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others'], TO_COME = ['average', 'payment', 'types', 'share', 'sold', 'licensed', 'companies']
 const NO_FIGURES = 'None of the sources used here has this for the country.'
 
 test('the tab is reached from the page of the country, and each block is real or says what it will show', async ({ page }) => {

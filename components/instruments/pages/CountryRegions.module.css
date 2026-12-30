@@ -1,0 +1,90 @@
+.rooms {
+  --regions-room: 91.5rem;
+
+  display: contents;
+}
+
+/* Ten rows are listed from here, and the map still stands over them. */
+@media (min-width: 768px) {
+  .rooms {
+    --regions-room: 104rem;
+  }
+}
+
+@container instrument-page (width >= 60rem) {
+  .rooms {
+    --regions-room: 81.5rem;
+  }
+}
+
+/* What comes late moves nothing under it. */
+.late {
+  display: grid;
+  min-height: var(--regions-room);
+}
+
+.regions {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.regions > *,
+.pair > * {
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  gap: 1.25rem 2.5rem;
+}
+
+@container instrument-page (width >= 60rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* What the map shows of the chosen one, where the list is further down; beside it, the list says it. */
+.chosen {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.chosen span {
+  font-variant-numeric: tabular-nums;
+}
+
+.busy {
+  transition: opacity 160ms;
+}
+
+.busy[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+@container instrument-page (width >= 60rem) {
+  .chosen {
+    display: none;
+  }
+}
+
+/* A region without figures keeps the room of one with a line. */
+.line {
+  min-height: 20rem;
+}
+
+/* Each on a line of its own, at the foot of a block. */
+.foot {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy {
+    transition: none;
+  }
+}

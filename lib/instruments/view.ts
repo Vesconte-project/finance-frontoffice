@@ -193,6 +193,8 @@ export type RankedRow = {
   href?: string
   value: number | null
   missing?: string
+  /** It can be chosen without a value too: a region on a map, whose line has earlier years. */
+  selectable?: true
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
   /** What is said of the value, in a line of its own under the row: how far it could be off. */

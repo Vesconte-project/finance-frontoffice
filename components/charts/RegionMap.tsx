@@ -1,74 +1,112 @@
 'use client'
 
-import { useCallback, useState } from 'react'
-import ChartContainer from '@/components/charts/ChartContainer'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Reading, useDismiss } from '@/components/charts/chartKit'
 import shades from '@/components/charts/PartShades.module.css'
-import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import type { RegionShapes } from '@/lib/instruments/regions'
-import type { InstrumentUnit } from '@/lib/instruments/view'
+import Button from '@/components/ui/Button'
+import LoadingPulse from '@/components/ui/LoadingPulse'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { centreOf, nextPlace } from '@/lib/instruments/outline-geometry'
+import { outlineFile } from '@/lib/instruments/outline-files'
+import type { OutlineFile, Outlines } from '@/lib/instruments/outlines'
+import { SHADES, type PlaceLevel } from '@/lib/instruments/regions'
 import { cn } from '@/lib/utils'
 import styles from './RegionMap.module.css'
 
-/** Light to strong, in equal steps from the lowest value to the highest. */
-const STEPS = ['s0', 's1', 's3', 's4', 's6'] as const
+/** One place: `says` is its figure as it is written, or why it has none; `shade` is of `shadesOf`, and one without a figure has none. */
+export type MapPlace = { key: string; name: string; says: string; shade?: string }
 
 /**
- * A country cut into its regions, each as dark as its value. It says where; the list with the figures stands beside it
- * and is the one read by keyboard and aloud: a press here chooses the same row.
+ * A country cut into its regions, each as dark as its value. It says where, and the list beside it has the figures: a press
+ * in either chooses the same one. The outlines are read when the map is drawn, and their room is kept from the start.
  *
- * `CountryMap` and `PlaceMap` draw a circle at a point of the world. This one draws the outlines it is given, so another
- * country, or the municipalities of this one, is another file of shapes.
+ * It is one stop of the keyboard, read aloud as a list: the arrow keys go to the nearest place on that side, Home and End to
+ * the first and the last of the list, and Enter chooses.
  *
- * Usage: `<RegionMap shapes={shapes} regions={rows} unit={unit} valueLabel="Price" selected={key} onSelect={choose} />`
+ * `CountryMap` and `PlaceMap` draw a circle at a point of the world. This one draws outlines, so another country is another file of them.
+ *
+ * Usage: `<RegionMap country="PT" level="nuts3" outlines={outlines} places={places} ends={['−2.1', '+23.6']} ariaLabel="Net arrivals by region" selected={id} onSelect={choose} />`
  */
-export default function RegionMap({ shapes, regions, unit, signed, valueLabel, selected, onSelect }: {
-  shapes: RegionShapes
-  regions: readonly { key: string; name: string; value: number | null }[]
-  unit: InstrumentUnit
-  /** Values are changes, written with their sign. */
-  signed?: boolean
-  valueLabel: string
-  selected?: string
+export default function RegionMap({ country, level, outlines, places, ends, without, ariaLabel, selected, onSelect }: {
+  /** The first two letters of the codes. */
+  country: string
+  level: PlaceLevel
+  outlines: Outlines
+  /** In the order of the list. */
+  places: readonly MapPlace[]
+  /** The lowest and the highest value, as they are written. None where no place has one. */
+  ends?: readonly [low: string, high: string]
+  /** What the places without a figure are, for the legend; without it all have one. */
+  without?: string
+  ariaLabel: string
+  selected: string
   onSelect: (key: string) => void
 }) {
-  const [lit, setLit] = useState<{ key: string; x: number; y: number } | null>(null)
-  const clear = useCallback(() => setLit(null), []), ref = useDismiss<HTMLDivElement>(lit !== null, clear)
-  const write = signed ? formatSignedInstrumentValue : formatInstrumentValue
-  const values = regions.flatMap(({ value }) => (value === null ? [] : [value])), low = Math.min(...values), high = Math.max(...values)
-  const shadeOf = (value: number | null) => (value === null ? 'rest' : STEPS[Math.min(STEPS.length - 1, Math.floor(((value - low) / (high - low || 1)) * STEPS.length))])
-  // The chosen outline is drawn last, so that no neighbour covers its edge.
-  const drawn = [...regions].sort((a, b) => Number(a.key === selected) - Number(b.key === selected)), read = regions.find(({ key }) => key === lit?.key)
+  const [came, setCame] = useState<OutlineFile | 'failed' | null>(null), [turn, setTurn] = useState(0)
+  useEffect(() => {
+    let here = true
+    outlineFile(country).then((file) => { if (here) setCame(file) }, () => { if (here) setCame('failed') })
+    return () => { here = false }
+  }, [country, turn])
   return (
-    <div>
-      <div ref={ref} className={styles.plot} style={{ aspectRatio: `${shapes.width} / ${shapes.height}` }} data-swipe-ignore="">
-        <ChartContainer className={styles.container} loadingText="">
-          {({ width, height }) => {
-            const scale = width / shapes.width
-            return (
-              <div className={styles.canvas}>
-                <svg width={width} height={height} className={styles.svg} aria-hidden="true" onPointerLeave={clear}>
-                  {shapes.insets.map(({ key, x, y, width: wide, height: tall }) => <rect key={key} className={styles.inset} x={(x - 6) * scale} y={(y - 28) * scale} width={(wide + 12) * scale} height={(tall + 52) * scale} rx="4" />)}
-                  {drawn.map(({ key, value }) => (
-                    <path
-                      key={key} d={shapes.shapes[key]} transform={`scale(${scale})`} vectorEffect="non-scaling-stroke" className={cn(shades.shade, styles.region)} data-shade={shadeOf(value)}
-                      data-lit={lit?.key === key || undefined} data-chosen={key === selected || undefined} onClick={() => onSelect(key)}
-                      onPointerMove={(event) => { const frame = event.currentTarget.ownerSVGElement!.getBoundingClientRect(); setLit({ key, x: event.clientX - frame.left, y: event.clientY - frame.top }) }}
-                    />
-                  ))}
-                  {regions.map(({ key, name }) => { const at = shapes.names[key]; return at ? <text key={key} x={at.x * scale} y={at.y * scale} textAnchor={at.at} className={styles.name} data-chosen={key === selected || undefined}>{at.short ?? name}</text> : null })}
-                </svg>
-                {lit && read && read.value !== null ? <Reading at={lit} bounds={{ width, height }} title={read.name} rows={[{ key: 'value', label: valueLabel, value: write(read.value, unit) }]} /> : null}
-              </div>
-            )
-          }}
-        </ChartContainer>
+    <div className={styles.root}>
+      <div className={styles.room} style={{ '--ratio': outlines.size[0] / outlines.size[1] } as React.CSSProperties}>
+        {came === null ? <div className={styles.waits} aria-busy="true"><LoadingPulse label="Loading map" /></div>
+          : came === 'failed' ? <div className={styles.waits}><StatePrompt compact id="company.failed" params={{ ticker: 'The map' }} actions={(copy) => <Button size="sm" onClick={() => { setCame(null); setTurn(turn + 1) }} data-analytics-id="regions_map_retry">{copy.primary}</Button>} /></div>
+            : <Drawn file={came} level={level} places={places} ariaLabel={ariaLabel} selected={selected} onSelect={onSelect} />}
       </div>
-      <p className={styles.scale} aria-hidden="true">
-        {write(low, unit)}
-        <span>{STEPS.map((step) => <i key={step} className={cn(shades.shade, shades.swatch)} data-shade={step} />)}</span>
-        {write(high, unit)}
-      </p>
+      <ul className={styles.legend} aria-label="Shades">
+        {ends ? <li>{ends[0]}<span className={styles.scale} aria-hidden="true">{SHADES.map((shade) => <i key={shade} className={cn(shades.shade, shades.swatch)} data-shade={shade} />)}</span>{ends[1]}</li> : null}
+        {without ? <li><i className={cn(shades.shade, shades.swatch)} data-shade="unknown" aria-hidden="true" />{without}</li> : null}
+      </ul>
+    </div>
+  )
+}
+
+type Lit = { key: string; x: number; y: number; width: number; height: number }
+
+function Drawn({ file, level, places, ariaLabel, selected, onSelect }: { file: OutlineFile; level: PlaceLevel; places: readonly MapPlace[]; ariaLabel: string; selected: string; onSelect: (key: string) => void }) {
+  const id = useId(), paths = file[level]!, [lit, setLit] = useState<Lit | null>(null), [at, setAt] = useState<string | null>(null)
+  const clear = useCallback(() => { setLit(null); setAt(null) }, []), ref = useDismiss<HTMLDivElement>(lit !== null, clear), svg = useRef<SVGSVGElement>(null)
+  const spots = useMemo(() => new Map(Object.entries(paths).map(([key, path]) => [key, centreOf(path)])), [paths])
+  const [left, top, width, height] = file.box, read = places.find(({ key }) => key === lit?.key), optionOf = (key: string) => `${id}-${key}`
+  // The one that is read, and then the chosen one, are drawn last, so that no neighbour covers their edge.
+  const over = (key: string) => (key === selected ? 2 : key === lit?.key ? 1 : 0), drawn = [...places].sort((a, b) => over(a.key) - over(b.key))
+  /** Read by the keyboard: the reading stands at the middle of the place. */
+  const go = (key: string) => {
+    const spot = spots.get(key), frame = svg.current?.getBoundingClientRect()
+    setAt(key)
+    if (spot && frame) setLit({ key, x: ((spot.x - left) / width) * frame.width, y: ((spot.y - top) / height) * frame.height, width: frame.width, height: frame.height })
+  }
+  const press = (event: KeyboardEvent) => {
+    const from = at ?? selected
+    if (event.key === 'Escape') return clear()
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); return onSelect(from) }
+    const next = nextPlace(event.key, from, spots, places.map(({ key }) => key))
+    if (next === undefined) return
+    event.preventDefault()
+    go(next)
+  }
+  const point = (key: string) => (event: React.PointerEvent) => { const frame = svg.current!.getBoundingClientRect(); setLit({ key, x: event.clientX - frame.left, y: event.clientY - frame.top, width: frame.width, height: frame.height }) }
+  return (
+    <div ref={ref} className={styles.plot} data-swipe-ignore="">
+      <svg
+        ref={svg} viewBox={file.box.join(' ')} className={styles.svg} role="listbox" aria-label={ariaLabel} tabIndex={0} aria-activedescendant={optionOf(at ?? selected)}
+        onKeyDown={press} onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) go(selected) }} onBlur={clear} onPointerLeave={() => setLit(null)}
+      >
+        <defs><pattern id={`${id}-empty`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="12" height="12" className={styles.emptyGround} /><rect width="12" height="3" className={styles.emptyLine} /></pattern></defs>
+        {file.insets.map(({ box: [x, y, wide, tall], only }) => {
+          const key = only[level]
+          return <rect key={`${x} ${y}`} className={styles.inset} x={x} y={y} width={wide} height={tall} {...(key ? { onClick: () => onSelect(key), onPointerMove: point(key), 'data-only': key } : {})} />
+        })}
+        {drawn.map(({ key, name, says, shade }) => (
+          <path
+            key={key} id={optionOf(key)} d={paths[key]} vectorEffect="non-scaling-stroke" role="option" aria-selected={key === selected} aria-label={`${name}, ${says}`} className={cn(shades.shade, styles.region)}
+            data-shade={shade} style={shade ? undefined : { fill: `url(#${id}-empty)` }} data-place={key} data-lit={lit?.key === key || undefined} onClick={() => onSelect(key)} onPointerMove={point(key)}
+          />
+        ))}
+      </svg>
+      {lit && read ? <Reading at={lit} bounds={lit} title={read.name} rows={[{ key: 'value', value: read.says }]} /> : null}
     </div>
   )
 }

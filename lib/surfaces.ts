@@ -135,7 +135,6 @@ export const PAGE_SURFACES = {
   '/qa/instruments/charts-a': 'preview',
   '/qa/instruments/charts-b': 'preview',
   '/qa/instruments/countries': 'preview',
-  '/qa/instruments/zones/[slug]/[[...tab]]': 'preview',
   '/qa/plans': 'preview',
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
@@ -162,6 +161,8 @@ export const API_SURFACES = {
   '/api/instruments/[id]/market-companies': 'public',
   '/api/instruments/[id]/members': 'public',
   '/api/instruments/[id]/yield-gap': 'public',
+  '/api/instruments/[id]/places': 'public',
+  '/api/instruments/[id]/place-line': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
   // The menu entries that follow a feature, as they are for this account or for a visitor.
   '/api/navigation': 'public',

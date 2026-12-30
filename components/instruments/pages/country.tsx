@@ -6,6 +6,7 @@ import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
 import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
 import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { RegionsChapter } from '@/components/instruments/pages/country-regions'
 import { HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
 import { CountryLineBlock, OtherCountriesChapter } from '@/components/instruments/pages/country-figures'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
@@ -25,6 +26,7 @@ import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import { countryRegions } from '@/lib/instruments/regions-source'
 import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed } from '@/lib/instruments/property-source'
 import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
 import { hasNothing, type Answer } from '@/lib/instruments/answer'
@@ -125,16 +127,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   /** Property: each block names its own source, so the tab has no line of them at its foot. */
   const property = async (view: TabView): Promise<{ real: RealBlocks }> => {
     const known = view.known ?? null, prices = homePrices(id, known), rates = loanRates(id, known), incomes = homesAndIncomes(id, known), loans = loansAgreed(id, known)
-    const commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known)
+    const commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known)
     const at = { name, page: instrumentHref('country', slug, 'property') }, after = { ...at, first: prices }
     const [pricesHere, ratesHere, incomesHere, loansHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans)])
-    const [commercialHere, investmentHere, taxesHere, countriesHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries)])
+    const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions)])
     return {
       real: {
         prices: { whole: () => <HomePricesChapter {...at} prices={pricesHere ?? prices} /> },
         rates: { blocks: { 'Loan rates': () => <LoanRatesBlock {...after} rates={ratesHere ?? rates} /> } },
         incomes: { blocks: { 'Prices and incomes': () => <HomesAndIncomesBlock {...after} incomes={incomesHere ?? incomes} /> } },
         loans: { blocks: { 'New home loans': () => <LoansAgreedBlock {...after} loans={loansHere ?? loans} /> } },
+        regions: { whole: (_, waiting) => <RegionsChapter {...after} id={id} known={known} regions={regionsHere ?? regions} waiting={waiting} /> },
         commercial: { blocks: { 'Offices, shops and industry': (waiting) => <CommercialPricesBlock {...after} prices={commercialHere ?? commercial} waiting={waiting} /> } },
         investment: { blocks: { 'Public investment': (waiting) => <CountryLineBlock {...after} figure="public_investment" line={investmentHere ?? investment} waiting={waiting} room={LINE_ROOM} /> } },
         taxes: { blocks: { 'Property taxes': (waiting) => <CountryLineBlock {...after} figure="property_taxes" line={taxesHere ?? taxes} waiting={waiting} room={LINE_ROOM} /> } },

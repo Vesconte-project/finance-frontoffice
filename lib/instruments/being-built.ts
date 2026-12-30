@@ -138,7 +138,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     property: {
       lead: chapter('prices', 'House prices', 280, 200, 'What homes were sold for over the years you choose, with and without inflation.'),
       chapters: [
-        chapter('regions', 'Regions', 280, 220, 'Home prices and rents, people, incomes, unemployment and short lets of each region, on a map and over the years.'),
+        chapter('regions', 'Regions', 280, 220, 'Arrivals, population, incomes, unemployment and short lets of each region, on a map and over the years.'),
         [
           chapter('incomes', 'Prices and incomes', 210, 160, 'What homes cost against what people earn, year by year.'),
           chapter('rates', 'Loan rates', 210, 160, 'The interest on new home loans and on all home loans, over the years.'),

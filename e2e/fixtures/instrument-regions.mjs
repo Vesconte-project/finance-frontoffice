@@ -1,0 +1,63 @@
+/**
+ * Invented regions of the invented countries of `instrument-property.mjs`, as the backend sends them: `/places` of a country and
+ * `/study?place=`. The codes are real ones, so that the site's own outlines are drawn; no name and no figure is.
+ *
+ * - `country:qa-homes`       26 regions with all five measures; two without a figure of the year, and one that never had any; years left out; one drawn anew; of unemployment no year that most have
+ * - `country:qa-homes-few`   400 regions, by net arrivals and by nights alone; the line of the second one fails
+ * - `country:qa-homes-none`  one region
+ * - `country:qa-homes-plain` 73 regions of a country whose outlines may not be used
+ * - `country:qa-homes-old`   a backend that does not know the question; `-down` one that fails; `-late` answers after the page
+ */
+import { readFileSync } from 'node:fs'
+
+const CODES = JSON.parse(readFileSync(new URL('../../tests/fixtures/region-codes.json', import.meta.url), 'utf8'))
+const PER_THOUSAND = { kind: 'per_thousand', currency: null }, MEASURES = {
+  net_arrivals: { level: 'nuts3', unit: PER_THOUSAND, size: 6, swing: 14 }, population_change: { level: 'nuts3', unit: PER_THOUSAND, size: 1, swing: 9 },
+  home_income: { level: 'nuts2', unit: { kind: 'money', currency: 'EUR', per: 'person' }, basis: 'current_prices', size: 14_000, swing: 4_000 }, unemployment_15_to_74: { level: 'nuts2', unit: { kind: 'percent', currency: null }, size: 6.4, swing: 2.6 },
+  short_let_nights: { level: 'nuts3', unit: { kind: 'count', currency: null }, size: 600_000, swing: 580_000 },
+}
+const ALL = Object.keys(MEASURES), COUNTRIES = { 'qa-homes': ['PT', ALL], 'qa-homes-late': ['PT', ALL], 'qa-homes-few': ['DE', ['net_arrivals', 'short_let_nights']], 'qa-homes-none': ['LU', ['net_arrivals']], 'qa-homes-plain': ['PL', ALL] }
+const LEFT_OUT = new Set([2020, 2022]), day = (year) => `${year}-01-01`, unitOf = ({ kind, currency, per }) => ({ kind, currency, ...(per ? { per } : {}) })
+const nameOf = (id) => `Qa Region ${id.slice(2)}`, parentOf = (id, level) => (level === 'nuts3' ? { id: id.slice(0, 4), name: nameOf(id.slice(0, 4)), level: 'nuts2' } : { id: id.slice(0, 3), name: nameOf(id.slice(0, 3)), level: 'nuts1' })
+/** Those that lack something in the country with every measure. */
+const ENDS_EARLY = new Set(['PT150', 'PT200']), NEVER = 'PT300', ANEW = 'PT1A0', SHORT = new Set(['net_arrivals', 'population_change']), FEW = 'unemployment_15_to_74'
+
+/** Its figures by year: none for one without. */
+function pointsOf(id, key, at) {
+  const { size, swing, unit } = MEASURES[key]
+  if (id === NEVER && SHORT.has(key)) return []
+  if (id.startsWith('PT') && key === FEW) return [2014 + at, 2015 + at].map((year) => ({ date: day(year), value: size + at / 10 }))
+  const years = Array.from({ length: 11 }, (_, index) => 2014 + index).filter((year) => !(SHORT.has(key) && LEFT_OUT.has(year)) && !(SHORT.has(key) && ENDS_EARLY.has(id) && year > 2019))
+  return years.map((year) => ({ date: day(year), value: Number((size + swing * Math.sin(at * 1.7 + (year - 2014) / 5)).toFixed(unit.kind === 'money' || unit.kind === 'count' ? 0 : 1)) || 0 }))
+}
+const holesOf = (points) => points.flatMap(({ date }, at) => (at && Number(date.slice(0, 4)) - Number(points[at - 1].date.slice(0, 4)) > 1 ? [{ from: points[at - 1].date, to: date }] : []))
+const sourceOf = (key) => [{ provider: 'qa', attribution: 'Source: Qa Union Statistics.', figures: [key] }]
+
+/** What the backend answers on the regions of a country, or null for a question that is not about them. */
+export function instrumentRegionsFixture(slug, name, end, query) {
+  const place = query.get('place')
+  if (end !== 'places' && !(end === 'study' && place)) return null
+  if (slug === 'qa-homes-old') return { status: end === 'places' ? 404 : 422, body: { detail: 'Not Found' } }
+  if (slug === 'qa-homes-down') return { status: 500, body: { detail: 'fixture failure' } }
+  const instrument = { id: `country:${slug}`, kind: 'country', name }
+  if (!COUNTRIES[slug]) return { status: 200, body: { instrument, figure: 'net_arrivals', figures: [], knownFrom: null, knownOn: null, missing: 'no_places', level: null, classification: null, unit: null, basis: null, every: null, date: null, places: [], whole: null, emptyYears: [], sources: [] } }
+  if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
+  const [country, keys] = COUNTRIES[slug], key = query.get(end === 'places' ? 'figure' : 'line') ?? keys[0]
+  if (!keys.includes(key)) return { status: 422, body: { detail: 'No such figure.' } }
+  const { level, unit, basis = null } = MEASURES[key], codes = CODES[country][level], delayMs = slug === 'qa-homes-late' ? 3_000 : 0, head = { instrument, unit: unitOf(unit), basis, every: 'year', missing: null, sources: sourceOf(key) }
+  if (end === 'places') {
+    const lines = codes.map((id, at) => pointsOf(id, key, at)), years = [...new Set(lines.flatMap((points) => points.map(({ date }) => date)))].sort()
+    // The newest year that two in three of them have.
+    const date = years.findLast((year) => lines.filter((points) => points.some((point) => point.date === year)).length * 3 >= codes.length * 2) ?? null
+    const places = codes.map((id, at) => {
+      const last = lines[at].at(-1), own = lines[at].find((point) => point.date === date)
+      return { id, name: nameOf(id), parent: parentOf(id, level), value: own?.value ?? null, marks: own && at === 1 ? ['provisional'] : [], ...(own ? {} : last ? { missing: 'not_this_year', lastYear: last.date } : { missing: 'no_source' }) }
+    })
+    return { status: 200, delayMs, body: { ...head, ...(date ? {} : { missing: 'few_places', sources: [] }), figure: key, figures: keys.map((one) => ({ key: one, level: MEASURES[one].level, unit: unitOf(MEASURES[one].unit) })), knownFrom: '2026-12-27', knownOn: null, level, classification: 'NUTS 2024', date, places, whole: null, emptyYears: SHORT.has(key) ? [day(2020), day(2022)] : [] } }
+  }
+  const at = codes.indexOf(place), points = at < 0 ? [] : pointsOf(place, key, at)
+  if (slug === 'qa-homes-few' && at === 1) return { status: 500, body: { detail: 'fixture failure' } }
+  const own = { id: place, name: nameOf(place), level: place.length === 5 ? 'nuts3' : 'nuts2', classification: 'NUTS 2024', parent: parentOf(place, level), inForceSince: place === ANEW ? day(2024) : null, endedOn: null, replacedBy: [], replaces: place === ANEW ? [{ id: 'PT170', name: 'Qa Region 170', level: 'nuts3' }] : [], marks: points.length && at === 1 ? [{ date: day(2023), marks: ['estimate'] }, { date: day(2024), marks: ['provisional'] }] : [] }
+  if (!points.length) return { status: 200, delayMs, body: { ...head, value: null, missing: 'no_source', change: null, unit: null, every: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], place: own, sources: [] } }
+  return { status: 200, delayMs, body: { ...head, value: { ...points.at(-1), unit: unitOf(unit), says: key }, change: null, series: [{ key: place, name: own.name, points, holes: holesOf(points) }], ranges: [], measures: [], pending: [], line: key, lines: [], place: own } }
+}
