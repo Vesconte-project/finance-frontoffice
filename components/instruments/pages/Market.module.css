@@ -27,24 +27,50 @@
   }
 }
 
-/* The readings of a commodity are two, or one by month. On a phone what its price is of stands over the chart, on two lines more. */
-@container research-chapter (width < 56rem) {
-  .study[data-priced] {
-    --study-height: calc(var(--study-chart) + 29.5rem);
+/* A commodity says over its chart what its price is of, in words of its own length: they stand here unseen, as wide as they will be, and under them is what is as tall for all: the chart and, until the page is wide, its two readings, or the one of a price by month. */
+.priced {
+  --priced-chart: calc(var(--study-chart) + 14.9375rem);
+  --priced-readings: 14.1875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.priced[data-monthly] {
+  --priced-readings: 11.3125rem;
+}
+
+.priced::after {
+  height: calc(var(--priced-chart) + var(--priced-readings));
+  content: '';
+}
+
+@media (max-width: 767.98px) {
+  .priced {
+    --priced-chart: calc(var(--study-chart) + 13.8125rem);
   }
 
-  .study[data-monthly] {
-    --study-height: calc(var(--study-chart) + 26.625rem);
+  @container research-chapter (width < 32.5rem) {
+    .priced {
+      --priced-chart: calc(var(--study-chart) + 14.75rem);
+    }
   }
 }
 
-@container research-chapter (width < 32.5rem) {
-  .study[data-priced] {
-    --study-height: calc(var(--study-chart) + 31.75rem);
+/* The readings are beside the chart: their width and the space before it, as `ResearchChapter` has them. */
+@container research-chapter (width >= 56rem) {
+  .priced {
+    margin-right: 21.25rem;
   }
 
-  .study[data-monthly] {
-    --study-height: calc(var(--study-chart) + 29.625rem);
+  .priced::after {
+    height: var(--priced-chart);
+  }
+}
+
+@container research-chapter (width >= 72rem) {
+  .priced {
+    margin-right: 24.75rem;
   }
 }
 

@@ -4,11 +4,11 @@ import { Suspense, use, useState } from 'react'
 import Answered from '@/components/instruments/Answered'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InRoomOf from '@/components/instruments/InRoomOf'
-import InstrumentHero, { type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
+import InstrumentHero, { MovedLead, type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
 import { PRICES, REAL, TRADED } from '@/components/instruments/pages/commodity-tabs'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
-import { earlyNote, type ByMonth } from '@/lib/instruments/markets'
+import { earlyNote, monthSays, type ByMonth, type MarketLine } from '@/lib/instruments/markets'
 import styles from './Market.module.css'
 
 type Prices = typeof PRICES.options[number]['key']
@@ -47,7 +47,13 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
   return <InstrumentHero {...own} note={note} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads defaultRange="All" />
 }
 
+/** The place of a price that is on its way: what will be said of it, as far as `line` is known. Its unit is not: those of goods that are said are farm animals, most often sold by the hundredweight. */
+function PriceRoom({ name, line, monthly }: { name: string; line: MarketLine | null; monthly: boolean }) {
+  const { says, about } = monthly ? monthSays(name, line?.title ?? name, line?.month) : { says: 'front contract', about: undefined }
+  return <div className={styles.priced} data-monthly={monthly || undefined}><MovedLead inLine value="+10.5%" says={['in 5 years', says, `in US dollars a ${about ? 'hundredweight' : 'tonne'}`]} about={about} /></div>
+}
+
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */
-export function PriceChapter({ byMonth, ...study }: Omit<Parameters<typeof StudyChapter>[0], 'label' | 'priced' | 'hero'> & Pick<AfterInflation, 'byMonth'>) {
-  return <StudyChapter {...study} label="Price" priced hero={(own) => <PriceHero {...own} name={study.name} page={study.page} byMonth={byMonth} />} />
+export function PriceChapter({ byMonth, line, monthly, ...study }: Omit<Parameters<typeof StudyChapter>[0], 'label' | 'room' | 'hero'> & Pick<AfterInflation, 'byMonth'> & { /** The line that is asked for, null while the commodity has not said which it has. */ line: MarketLine | null; /** It is a price by month. */ monthly: boolean }) {
+  return <StudyChapter {...study} label="Price" room={<PriceRoom name={study.name} line={line} monthly={monthly} />} hero={(own) => <PriceHero {...own} name={study.name} page={study.page} byMonth={byMonth} />} />
 }

@@ -89,6 +89,14 @@ for (const width of [1024, 1110, 1200]) test(`a chosen figure that comes late gi
   expect(Math.abs((await high()) - waits)).toBeLessThanOrEqual(1)
 })
 
+for (const width of [1440, 1024, 768, 390, 360, 320]) test(`a list with a figure that few countries have keeps its place too, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries/qa-tardy-bonds?figure=inflation', { waitUntil: 'commit' })
+  const [from, to] = await topsOf(page, ['study', 'sectors'], true, 'study'), [start, end] = await topsOf(page, ['study', 'sectors'], false)
+  expect(Math.abs((end - start) - (to - from)), `${to - from} ${end - start}`).toBeLessThanOrEqual(8)
+  await expect(latest(page).getByRole('listitem')).toHaveCount(12)
+})
+
 test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
   const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
   expect(body).toContain('data-research-chapter="sectors"')

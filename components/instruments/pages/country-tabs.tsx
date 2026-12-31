@@ -45,10 +45,10 @@ const Latest = ({ rows, page, chosen }: { rows: readonly LatestRow[]; page: stri
     ))}
   </ul>
 )
-/** The eleven figures that most countries have, of no country, counted in words as long as theirs: which of them take a second line depends on the width and on the letters of the reader's screen. */
+/** Every figure of the list, of no country, counted in words as long as those of most: which of them take a second line depends on the width and on the letters of the reader's screen. */
 const ROOM_LATEST: readonly LatestRow[] = ([
   ['output', '2025', 'US dollars of each year'], ['growth', '2025', 'Change in a year, after inflation'], ['inflation', '2026-11', FIGURES.inflation.counts], ['unemployment', '2025', 'Share of the labour force, ILO estimate'],
-  ['policy_rate', '2026-12-21', 'Central bank policy rate'], ['house_prices', '2026-Q3', 'Change in 12 months, after inflation'], ['government_debt', '2026-Q2', 'Share of output, at face value'], ['household_debt', '2026-Q2', 'Share of output, at market value'],
+  ['policy_rate', '2026-12-21', 'Central bank policy rate'], ['ten_year_yield', '2026-11', `${FIGURES.ten_year_yield.counts}, average of the month`], ['house_prices', '2026-Q3', 'Change in 12 months, after inflation'], ['government_debt', '2026-Q2', 'Share of output, at face value'], ['household_debt', '2026-Q2', 'Share of output, at market value'],
   ['debt_service', '2026-Q2', FIGURES.debt_service.counts], ['current_account', '2025', 'Share of output'], ['population', '2025', FIGURES.population.counts],
 ] as const).map(([key, of, counts]) => ({ key, label: FIGURES[key].label, ...(key === 'output' ? { value: 300e9, unit: { kind: 'money-compact', currency: 'USD' } } : key === 'population' ? { value: 10e6, unit: { kind: 'count' } } : { value: 10.5, unit: { kind: 'percent' } }), of, counts }))
 
@@ -60,19 +60,19 @@ function roomOf(asked: FigureKey): { level: string; context: string; view: Study
 }
 
 /** The figure of the address over the years, with the newest of every other beside it. */
-export function StudyChapter({ name, page, first, study, asked, latest, none }: At & { study: MaybeHere<CountryStudy>; /** The figure of the address. */ asked: FigureKey; latest: MaybeHere<CountryLatest>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
+export function StudyChapter({ name, page, first, study, asked, latest, lines }: At & { study: MaybeHere<CountryStudy>; /** The figure of the address. */ asked: FigureKey; latest: MaybeHere<CountryLatest>; /** The figures it is known to have, null while that is not known. One with none says so at once, with nothing to wait for. */ lines: readonly FigureKey[] | null }) {
   // The chapter itself, unseen: its words take as many lines, and its chart is as tall.
   const around = (label: string, inside: ReactNode, aside?: ReactNode) => <InstrumentHero label={label} {...roomOf(asked)} defaultRange="10Y" readings={aside} instead={inside} />
-  const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={first} latest={latest} chosen={chosen} />
-  if (none) return <ResearchChapter id="study" label="Economy"><NoFigure name={name} page={page} some={false} /></ResearchChapter>
+  const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={first} latest={latest} lines={lines} chosen={chosen} />
+  if (lines && !lines.length) return <ResearchChapter id="study" label="Economy"><NoFigure name={name} page={page} some={false} /></ResearchChapter>
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" around={(inside) => around(FIGURES[asked].title ?? FIGURES[asked].label, inside, card(null))}>
-      {({ view, figure, lines, title: label, value, counts, note }) => {
-        const readings = lines.length ? card(figure) : undefined
+      {({ view, figure, lines: known, title: label, value, counts, note }) => {
+        const readings = known.length ? card(figure) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
           ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />
-          : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} />, readings)
+          : around(label, <NoFigure name={known.length ? label.toLowerCase() : name} page={page} some={known.length > 0} />, readings)
       }}
     </Answered>
   )
@@ -86,9 +86,9 @@ function NoFigure({ name, page, some }: { name: string; page: string; some: bool
   )
 }
 
-/** The newest of each figure, with its period and how it is counted. Pressing one draws its years in the chart beside it. Late, it keeps the place of a full list, as `Placed` does. */
-function LatestCard({ name, page, first, latest, chosen }: At & { latest: MaybeHere<CountryLatest>; chosen: FigureKey | null }) {
-  const around = (inside: ReactNode) => <ChapterCard title="Latest figures">{'state' in latest ? inside : <InPlaceOf place={<Latest rows={ROOM_LATEST} page={page} chosen={null} />}>{inside}</InPlaceOf>}</ChapterCard>
+/** The newest of each figure, with its period and how it is counted. Pressing one draws its years in the chart beside it. Late, it keeps the place of the figures the country is known to have (`lines`), or of all of them, as `Placed` does. */
+function LatestCard({ name, page, first, latest, lines, chosen }: At & { latest: MaybeHere<CountryLatest>; lines: readonly FigureKey[] | null; chosen: FigureKey | null }) {
+  const around = (inside: ReactNode) => <ChapterCard title="Latest figures">{'state' in latest ? inside : <InPlaceOf place={<Latest rows={ROOM_LATEST.filter(({ key }) => !lines || lines.includes(key))} page={page} chosen={null} />}>{inside}</InPlaceOf>}</ChapterCard>
   return <Answered answer={latest} name="Latest figures" ticker={name} page={page} first={first} limit="instrument" around={around}>{({ rows }) => (rows.length ? around(<Latest rows={rows} page={page} chosen={chosen} />) : null)}</Answered>
 }
 

@@ -103,7 +103,7 @@ export function readLoanTypes(payload: unknown, id: string): LoanTypes | null {
   const last = only ? { date: periodOf(day(only.date, 'value.date'), 'month', 'value.date'), value: number(only.value, 'value.value') } : own.points[own.points.length - 1]
   // A part of a whole: another number is no share, and nothing would be left of it.
   if ([last, ...lines.flatMap(({ points }) => points)].some(({ value }) => value < 0 || value > 100)) refuse('series.points')
-  const drawn = own && own.points.length > 1 ? [own, ...(area ? [area] : [])] : [], rest = LOAN_TYPES.long.toLowerCase()
+  const drawn = own ? [own, ...(area ? [area] : [])] : [], rest = LOAN_TYPES.long.toLowerCase()
   const ranges = drawn.length ? rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key))).map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, decimals: 1 })) })) : []
   const sources = creditsOf(raw, { [SHORT]: LOAN_TYPES.short.toLowerCase(), ...(drawn.length > 1 ? { [AREA]: 'euro area' } : {}) }, ranges.some(({ changes }) => changes.length > 0))
   return {

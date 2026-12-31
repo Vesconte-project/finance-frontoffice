@@ -163,7 +163,7 @@ test('one property company, none and a failure are each said', async ({ page }) 
   }
 })
 
-for (const width of [1440, 768, 360]) test(`property companies that come late, or none, keep their room, ${width} wide`, async ({ page }) => {
+for (const width of [1440, 768, 390, 360]) test(`property companies that come late, or none, keep their room, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   for (const slug of ['qa-homes-late', 'qa-homes-none-late']) {
     await page.goto(homes(slug), { waitUntil: 'commit' })
