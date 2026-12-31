@@ -117,7 +117,7 @@ From the founder's rules and the behaviour research on finance products. The cri
 - Every change has its base and period; every score its scale, date and a peer reference ("3rd of 11").
 - A missing value is never drawn as 0, a blank or "—", on a scale or in a number. Keep it off the track and put the dashed missing-value mark with its reason in its place (FV-19; `design-system.md`, "Missing values").
 - Dates are month first, in UTC, from `lib/format-date.ts` only (FV-20; `design-system.md`, "Dates").
-- Default to long horizons. No streaks, confetti, leaderboards, flashing prices or a movers hero.
+- Default to long horizons. A figure of 1, 3 or 10 years never stands without the whole history beside it, and a chart opens on All (FV-NEXT; `design-system.md`, "The whole history first"). No streaks, confetti, leaderboards, flashing prices or a movers hero.
 - Only values the backend reports. Growth, ratios and differences wait for the backend (founder, 2026-10-04).
 
 ## Test and capture matrix
