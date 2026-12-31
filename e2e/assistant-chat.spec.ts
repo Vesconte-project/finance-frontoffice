@@ -535,6 +535,8 @@ test('a long question comes to an end, and a key is not sent as a question', asy
 
 test('the page answers only what it can take from the frame', async ({ page, context }) => {
   await openRouter(context, [])
+  // A script run from here counts as a press for some seconds, so from its start the page is told that there was none.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false } }))
   const call = (question: number, id: number, name = 'company_brief'): FrameMessage => ({ type: 'call_tool', question, callId: `c${id}`, name, arguments: { ticker: 'EXM' } })
   const move = (question: number, id: number, destination = 'fundamentals.revenue'): FrameMessage => ({ type: 'go_to', question, callId: `c${id}`, destination })
   const done = () => page.evaluate(() => [window.chat.toolCalls.length, window.chat.moves.length, window.chat.opened])
@@ -545,6 +547,7 @@ test('the page answers only what it can take from the frame', async ({ page, con
   const frame = await openHost(page)
   await expect(page.locator('iframe')).toHaveCSS('height', '4000px')
   expect(await done()).toEqual([0, 0, []])
+  await page.evaluate(() => Reflect.deleteProperty(navigator, 'userActivation'))
 
   // Only the page's own tools and places, each message once, and only for the question that runs.
   await ask(page, 'Is it growing?')

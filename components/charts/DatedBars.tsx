@@ -12,7 +12,7 @@ import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import styles from './DatedBars.module.css'
 
-const MARKS = { entered: 'New', gone: 'Not listed today' } as const
+const MARKS = { entered: 'New', gone: 'Not in the latest list' } as const
 
 function Name({ row, children }: { row: { href?: string; kind?: string }; children: ReactNode }) {
   return row.href && !row.kind ? <Link prefetch={false} href={row.href} className={styles.link}>{children}</Link> : <span className={styles.link}>{children}</span>

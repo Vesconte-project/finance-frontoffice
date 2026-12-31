@@ -4,8 +4,8 @@ import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
-import { AROUND, CLOSE_FROM, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST } from '../lib/instruments/fund-reader'
-import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
+import { AROUND, CLOSE_FROM, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough as readHistory, ROWS_FIRST } from '../lib/instruments/fund-reader'
+import { findFund, fundChanges, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, fundThrough, moneyAsked } from '../lib/instruments/fund-source'
 import { AnswerError } from '../lib/instruments/contract'
 import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
 import { runsOf, timed } from '../lib/instruments/series'
@@ -16,9 +16,12 @@ type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-exp
 type Sent = { status: number; body: Json; headers?: Record<string, string> }
 // The answers the browser specs use too.
 const { instrumentFundFixture, instrumentFundRows } = require('../../e2e/fixtures/instrument-funds.mjs') as { instrumentFundFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentFundRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
+const { instrumentIndexFundsFixture } = require('../../e2e/fixtures/instrument-index-funds.mjs') as { instrumentIndexFundsFixture: (path: string, search?: URLSearchParams) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports
 const { currenciesFixture } = require('../../e2e/fixtures/display-currency.mjs') as { currenciesFixture: () => Json } // eslint-disable-line @typescript-eslint/no-require-imports
 const TODAY = '2026-12-19'
 const sent = (id: string, end: string, search = ''): Json => structuredClone(instrumentFundFixture(`/v1/instruments/${id}/${end}`, new URLSearchParams(search))!.body)
+/** What a fund held: never null, as it is for an index without a list. */
+const readThrough = (answer: unknown, id: string) => readHistory(answer, id, TODAY)!
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const close = (actual: number, expected: number, room: number, words: string) => assert.ok(Math.abs(actual - expected) <= room, `${words}: ${actual}, not ${expected}`)
 
@@ -779,3 +782,96 @@ test('the site’s own route sends one page of rows, and errors as they came', (
   const limited = await get('QAFLM', 'date=2026-09-30&page=0')
   assert.deepEqual([limited.status, limited.headers.get('retry-after'), await limited.json()], [429, '240', { error: 'limit_reached', signedIn: false }])
 }))
+
+/* ---------- An index, seen through a fund ---------- */
+
+const seen = (slug: string, end: string, search = ''): Json => structuredClone(instrumentIndexFundsFixture(`/v1/instruments/index:${slug}/${end}`, new URLSearchParams(search))!.body)
+const listsOf = (slug: string, date: string) => [0, 1].map((page) => seen(slug, 'members', `date=${date}&page=${page}`))
+
+test('an index has the list of the fund that follows it, under the fund’s name and its day', () => {
+  const answer = seen('qa-followed', 'members'), { map, holdings } = readMembers(answer, 'index:qa-followed', TODAY)!, { through } = holdings.list
+  assert.deepEqual(through, { code: 'QAFLC', name: 'Qa Large Companies ETF', href: '/stocks/QAFLC', published: '2026-11-24', others: { count: 2, share: answer.others.weight * 100 } })
+  assert.deepEqual([holdings.list.date, holdings.list.old, holdings.itemName, holdings.table.symbol, holdings.table.count], ['2026-09-30', false, 'Share', 'index:qa-followed', 1230])
+  assert.equal(map.ariaLabel, 'Shares held by QAFLC, by sector')
+  // Two kinds of shares of one company are two lines, told apart by their tickers.
+  assert.deepEqual(holdings.table.rows.flatMap(({ name }) => (/^Qa Company 1( |$)/.test(name) ? [name] : [])), ['Qa Company 1 (QAC1)', 'Qa Company 1 (QAC1B)'])
+  // Any contract is something else than a share, however small.
+  answer.derivatives = { ...answer.derivatives, count: 1, amountShare: 0.0001 }
+  assert.deepEqual(readMembers(answer, 'index:qa-followed', TODAY)!.holdings.list.contracts, { count: 1, share: 0.01 })
+  const { past, concentration, list } = readHistory(seen('qa-followed', 'members/history'), 'index:qa-followed', TODAY)!
+  assert.deepEqual([list!.through!.code, list!.date, past![0].label, concentration!.lead.words], ['QAFLC', '2026-09-30', 'Share', 'of QAFLC in its 10 largest shares'])
+  // Its age is the backend's to say, not the site's.
+  const old = readMembers(seen('qa-followed-old', 'members'), 'index:qa-followed-old', TODAY)!.holdings.list
+  assert.deepEqual([old.old, old.through!.name, old.through!.href], [true, null, null])
+})
+
+test('an index without a list, or whose figures do not say whose they are, has none', () => {
+  for (const slug of ['qa-followed-none', 'qa-followed-ended', 'qa-followed-unsaid']) {
+    assert.equal(readMembers(seen(slug, 'members'), `index:${slug}`, TODAY), null, slug)
+    assert.equal(readHistory(seen(slug, 'members/history'), `index:${slug}`, TODAY), null, slug)
+    assert.equal(readChanges([seen(slug, 'members')], [], `index:${slug}`, TODAY), null, slug)
+    assert.throws(() => readRows(seen(slug, 'members'), `index:${slug}`, 0), AnswerError)
+  }
+  // What the words of the page would not be true of is refused.
+  for (const wrong of [{ official: true }, { relation: 'like' }, { every: 'day' }]) {
+    const answer = seen('qa-followed', 'members')
+    Object.assign(answer.through, wrong)
+    assert.throws(() => readMembers(answer, 'index:qa-followed', TODAY), AnswerError)
+  }
+})
+
+test('a filing that calls no line a share is said to say none, and never to hold none', () => {
+  const id = 'index:qa-followed-bare', bare = readMembers(seen('qa-followed-bare', 'members'), id, TODAY)!, past = readHistory(seen('qa-followed-bare', 'members/history'), id, TODAY)!
+  assert.deepEqual([bare.map.list.through!.unsaid, bare.holdings.list.through!.unsaid, past.list!.through!.unsaid, past.past, past.concentration], [true, true, true, undefined, null])
+  assert.equal(readChanges([seen('qa-followed-bare', 'members')], [], id, TODAY)!.unsaid, '2026-09-30')
+  // Shares beside the word are a broken answer.
+  assert.throws(() => readMembers({ ...seen('qa-followed', 'members'), noShares: true }, 'index:qa-followed', TODAY), AnswerError)
+  // One such list among others is left out, and nothing is new or gone beside it.
+  const gap = 'index:qa-followed-gap', whole = readHistory(seen('qa-followed', 'members/history'), 'index:qa-followed', TODAY)!, some = readHistory(seen('qa-followed-gap', 'members/history'), gap, TODAY)!
+  assert.deepEqual(some.unsaid, ['2026-06-30'])
+  assert.deepEqual(some.past![0].frames.map(({ date }) => date), ['2025-12-31', '2026-03-31', '2026-09-30'])
+  assert.deepEqual(some.past![0].frames[0].rows, whole.past![0].frames[0].rows)
+  assert.equal(some.concentration!.series[0].points.length, 3)
+  // Without the newest the older ones stay: none is called the latest, so nothing is said to be missing from it.
+  const turn = readHistory(seen('qa-followed-turn', 'members/history'), 'index:qa-followed-turn', TODAY)!
+  assert.deepEqual([turn.list!.date, turn.list!.through!.unsaid, turn.list!.old, turn.unsaid], ['2026-06-30', undefined, false, ['2026-09-30']])
+  assert.deepEqual(turn.past![0].frames.map(({ date }) => date), ['2025-12-31', '2026-03-31', '2026-06-30'])
+  assert.ok(turn.past![0].frames.every(({ rows }) => rows.length > 0 && rows.every(({ mark }) => mark !== 'gone')))
+  // Its age is its own, and not that of the newest.
+  assert.equal(readHistory(seen('qa-followed-turn', 'members/history'), 'index:qa-followed-turn', '2027-07-15')!.list!.old, true)
+  const changes = readChanges(listsOf('qa-followed-gap', '2026-09-30'), [seen('qa-followed-gap', 'members', 'date=2026-06-30&page=0')], gap, TODAY)!
+  assert.deepEqual([changes.unsaid, changes.entered, changes.gone], ['2026-06-30', [], []])
+})
+
+test('what is in one list and not in the next is told from both, whole', () => {
+  const id = 'index:qa-followed', now = listsOf('qa-followed', '2026-09-30'), before = listsOf('qa-followed', '2026-06-30'), changes = readChanges(now, before, id, TODAY)!
+  assert.deepEqual([changes.from, changes.list.date], ['2026-06-30', '2026-09-30'])
+  // The last one stands on the second page.
+  assert.deepEqual(changes.entered.map(({ name }) => name), ['Qa Company 9', 'Qa Company 20', 'Qa Company 1230'])
+  assert.deepEqual(changes.gone.map(({ name, href, weight }) => [name, href, weight]), [['Qa Left Company', '/stocks/QALFT', 0.31], ['Qa Merged Company', undefined, 0.02]])
+  assert.deepEqual(readChanges(now, [], id, TODAY), { ...changes, from: null, entered: [], gone: [] })
+  // A list that is not whole, two that are mixed, or an older one without a share would call shares new or gone that are not.
+  const mixed = structuredClone(now); mixed[1].list.reference = 'another'
+  const bare = seen('qa-followed-bare', 'members'); bare.instrument.id = id; bare.list.date = '2026-06-30'; delete bare.noShares
+  for (const [one, two] of [[now.slice(0, 1), before], [now, before.slice(0, 1)], [mixed, before], [now, [bare]], [before, now]]) assert.throws(() => readChanges(one, two, id, TODAY), AnswerError)
+})
+
+test('an index asks for its lists once each, and has none where the backend does not know the question', async () => {
+  const of = (path: string, search: URLSearchParams): Reply => (instrumentIndexFundsFixture(path, search) as Reply | null) ?? down(404), at = '/v1/instruments/index:qa-followed/members'
+  await withBackend(of, async (asked) => {
+    const came = await fundChanges('index:qa-followed')
+    assert.ok(came.state === 'ready' && came.data!.entered.length === 3)
+    assert.deepEqual(asked.map((path) => decodeURIComponent(path)).sort(), [at, `${at}?date=2026-06-30&page=0`, `${at}?date=2026-06-30&page=1`, `${at}?date=2026-09-30&page=1`])
+    const once = await fundChanges('index:qa-followed-once')
+    assert.ok(once.state === 'ready' && once.data!.from === null)
+    const answer = await GET(new Request('https://site.example.test/api/instruments/x/members?date=2026-09-30&page=1'), { params: Promise.resolve({ id: 'index:qa-followed' }) })
+    assert.equal((await answer.json()).rows.length, 230)
+    for (const id of ['INDEX:QA-FOLLOWED', 'index:', 'index:../x', 'country:qa-followed']) assert.equal((await GET(new Request('https://site.example.test/api/instruments/x/members?date=2026-09-30&page=1'), { params: Promise.resolve({ id }) })).status, 400, id)
+  })
+  for (const status of [404, 422]) await withBackend(() => down(status), async () => {
+    for (const read of [fundMembers, fundThrough, fundChanges]) assert.deepEqual(await read('index:qa-followed'), { state: 'ready', data: null })
+  })
+  await withBackend(() => down(500), async () => {
+    for (const read of [fundMembers, fundThrough, fundChanges]) assert.deepEqual(await read('index:qa-followed'), { state: 'failed' })
+  })
+})
