@@ -16,7 +16,7 @@ const PAGE = 100
  * other rows are read the ones here stay; when they do not come the choices go back to what is drawn. Every list of
  * companies on a page is read here.
  */
-export function usePagedList<Ask extends { page: number }, List extends PagedList>({ start, first, words, address, page, analytics }: {
+export function usePagedList<Ask extends { page: number }, List extends PagedList>({ start, first, words, address, page, analytics, onDrawn }: {
   /** What `first` was asked for. */
   start: Ask
   first: List
@@ -26,6 +26,8 @@ export function usePagedList<Ask extends { page: number }, List extends PagedLis
   /** The address the reader is at. */
   page: string
   analytics: string
+  /** After another choice, or its next page, is drawn: what it was asked for. */
+  onDrawn?: (ask: Ask) => void
 }): DrawnList<Ask, List> & {
   /** The list changed while it was read. */
   again?: boolean
@@ -45,10 +47,11 @@ export function usePagedList<Ask extends { page: number }, List extends PagedLis
   const held = useRef(new Map([[words(start), first]])), turn = useRef(0)
   const { ask, list } = drawn, busy = state === 'busy'
 
+  const draw = (came: typeof drawn) => { setDrawn(came); setState('idle'); onDrawn?.(came.ask) }
   async function read(next: Ask) {
     const own = ++turn.current, known = held.current.get(words(next))
     setAsked(next)
-    if (known) { setDrawn({ ask: next, list: known }); setState('idle'); return }
+    if (known) { draw({ ask: next, list: known }); return }
     setState('busy')
     try {
       const readPage = (one: Ask) => readMoreRows<List>(`${address}?${words(one)}`)
@@ -57,8 +60,7 @@ export function usePagedList<Ask extends { page: number }, List extends PagedLis
       if (came.again) held.current.clear()
       if (came.ask.page === 0) held.current.set(words(came.ask), came.list)
       if (own !== turn.current) return
-      setDrawn(came)
-      setState('idle')
+      draw(came)
     } catch (error) {
       if (own === turn.current) setState(stateAfter(error))
     }

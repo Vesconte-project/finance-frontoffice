@@ -28,7 +28,7 @@ function troubles(page: Page) {
 /** A tab nobody answers waits whole. */
 const whole = (kind: 'index' | 'crypto' | 'credit', tab: string) => blocksOf(BEING_BUILT[kind][tab]).length
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/indices/qa-prices', 1], ['/indices/qa-paid?figure=price_only', 1], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 3], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
+const PAGES = [['/indices/qa-prices', 1], ['/indices/qa-paid?figure=price_only', 1], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 2], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -248,9 +248,60 @@ test('company credit says how many of its months were lower, over the range the 
   await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
   const said = chapter(page, 'earned').getByText(/of months .* were lower than Nov 2026/)
   await expect(said).toContainText('since 1973')
-  await chapter(page, 'earned').getByRole('radio', { name: '10Y', exact: true }).click()
+  await chapter(page, 'earned').locator('[data-analytics-id="credit_months_range:10Y"]').click()
   await expect(said).toContainText('over 10 years')
   await expect(chapter(page, 'related').locator('[data-being-built]').first()).toBeVisible()
+})
+
+test('the extra yield of company bonds is read in two parts, month by month', async ({ page }) => {
+  await open(page, '/credit/qa-bonds')
+  const earned = chapter(page, 'earned'), figure = (line: string) => levelOn('credit:qa-bonds', line, '2026-11-01')!
+  await expect(earned.getByRole('heading', { name: 'Extra yield breakdown' })).toBeVisible()
+  await expect(earned).toContainText(`Explained by defaults ${(figure('spread') - figure('excess_premium')).toFixed(2)} pts`)
+  await expect(earned).toContainText(`Not explained by defaults ${figure('excess_premium').toFixed(2)} pts`)
+  await expect(earned).toContainText('“excess bond premium”')
+  await earned.locator('[data-analytics-id="instrument_chart_range:All"]').click()
+  const chart = earned.getByRole('slider', { name: 'Extra yield in two parts', exact: true })
+  await chart.focus()
+  await page.keyboard.press('Home')
+  await expect(chart).toHaveAttribute('aria-valuetext', /Jan 1973/)
+})
+
+for (const width of [360, 1440]) test(`the two parts come late, wait or fail without moving the page, ${width} wide`, async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.addInitScript(() => {
+    const kept = window as unknown as { moved: number }
+    kept.moved = 0
+    new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  for (const [slug, drawn] of [['qa-bonds-late', true], ['qa-bonds-thinned-late', false], ['qa-bonds-thinned', false], ['qa-bonds-whole', false]] as const) {
+    await page.goto(`/credit/${slug}`, { waitUntil: 'commit' })
+    const earned = chapter(page, 'earned'), parts = earned.getByRole('slider', { name: 'Extra yield in two parts', exact: true })
+    // The page is laid out first, with a room for what is on its way.
+    const high = () => earned.evaluate((part) => part.getBoundingClientRect().height)
+    if (slug.endsWith('-late')) await expect(earned.locator('[aria-busy="true"]').first(), slug).toBeVisible({ timeout: 20_000 })
+    const before = slug.endsWith('-late') ? await high() : null
+    await expect(earned.getByText(/of months .* were lower than Nov 2026/), slug).toBeVisible({ timeout: 20_000 })
+    if (drawn) await expect(parts, slug).toBeVisible()
+    else {
+      await expect(earned.locator('[data-being-built]'), slug).toHaveCount(1)
+      await expect(parts, slug).toHaveCount(0)
+    }
+    // The months under it take a line or two more on a phone than their room.
+    if (before !== null) expect(Math.abs(await high() - before), `${slug} height`).toBeLessThanOrEqual(24)
+    expect(await overflow(page), slug).toBeLessThanOrEqual(0)
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${slug} moved`).toBeLessThan(0.05)
+  }
+  // The premium comes a month after the extra yield: the parts stand up to the last month of both.
+  await open(page, '/credit/qa-bonds-behind')
+  const behind = chapter(page, 'earned').getByRole('slider', { name: 'Extra yield in two parts', exact: true })
+  await behind.focus()
+  await page.keyboard.press('End')
+  await expect(behind).toHaveAttribute('aria-valuetext', /Oct 2026/)
+  await open(page, '/credit/qa-bonds-down')
+  await expect(chapter(page, 'earned').getByText('Extra yield breakdown didn’t load')).toBeVisible()
 })
 
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {

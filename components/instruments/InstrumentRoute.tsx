@@ -9,7 +9,7 @@ import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
 import { companyTitle, tickerFromParam } from '@/lib/page-title'
-import { carryViewParams, heldIn, VIEW_PARAMS } from '@/lib/view-params'
+import { carryViewParams, heldIn, TAB_PARAMS, VIEW_PARAMS } from '@/lib/view-params'
 
 /**
  * The route files of an instrument page, for every kind. The files of a kind under `app/` only name
@@ -46,10 +46,10 @@ export async function InstrumentTab({ basePath, content, tab, searchParams }: { 
   if (!found) notFound()
   const asked = await searchParams
   // The first of two, as the browser reads them.
-  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null }, content.awaited)
+  const address = { get: (name: string) => [asked[name]].flat()[0] ?? null }, held = heldIn(content.choices ?? {}, address, content.awaited)
   const page = carryViewParams(basePath, held), has = found.drawn && content.unsure?.[found.drawn.key]
   if (!found.drawn) redirect(page)
-  const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
+  const view: TabView = Object.fromEntries([...VIEW_PARAMS.map((param) => [param, held.get(param)]), ...TAB_PARAMS.map((param) => [param, address.get(param)])].filter(([, value]) => value !== null))
   const drawn = <>{await found.drawn.draw(view)}{content.says ? <Suspense><Said {...content.says(view)} /></Suspense> : null}</>
   if (!has) return drawn
   // Whether the page has the tab is an answer of today: a past day does not wait for it.

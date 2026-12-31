@@ -1,17 +1,14 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
-import Answered from '@/components/instruments/Answered'
-import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { usePagedList } from '@/components/instruments/pages/paged-list'
+import Placed, { type PlacedAt } from '@/components/instruments/Placed'
 import RankedBars from '@/components/instruments/RankedBars'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
 import { writeFigure } from '@/lib/companies/format'
-import type { Answer } from '@/lib/instruments/answer'
 import { capital } from '@/lib/companies/figures'
 import { besideDue, datesWords, DEBT_WORD, debtAskWords, dueName, FIRST_DEBTS, LEASES, leftOutWords, NOT_THE_BONDS, outsideWords, paleWords, stepWords, TWICE, whoseWords, whyFewDebts, type CompanyDebt, type DebtDue, type DebtFigure, type DebtPage, type DebtRow, type DebtScope, type DebtSort } from '@/lib/instruments/company-debt'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
@@ -21,28 +18,10 @@ import figure from './Figure.module.css'
 import styles from './CompanyDebt.module.css'
 
 /** What the companies based where a credit market is owe, by their yearly accounts: two blocks on two tabs, from one answer. */
-type At<Came> = {
-  name: string
-  /** The address the reader is at. */
-  page: string
-  /** The tab's first answer, which says for all of them that a limit is reached. */
-  first?: Promise<Answer<unknown>>
-  debt: Promise<Answer<Came | null>>
-  /** The same, when it was here as the page was laid out: the block then takes the height it has. */
-  here: Answer<Came | null> | null
-  /** The place that waits, where there are none. */
-  waiting: ReactNode
-}
 const moneyIn = (currency: string) => ({ kind: 'money-compact', currency }) as const
 const many = (count: number) => count.toLocaleString('en-US')
 const PART = { kind: 'percent', part: true } as const, COUNT = { kind: 'count' } as const
 const sentences = (...all: readonly (string | false | null | undefined)[]) => all.filter(Boolean).join(' ')
-
-/** One of them, when its own answer is here. Late, it keeps the room of a full one (`room`, laid out unseen) whatever comes, so that nothing under it moves. */
-function Placed<Came>({ title, room, debt, here, waiting, children, ...at }: At<Came> & { title: string; room: ReactNode; children: (came: Came) => ReactNode }) {
-  const inRoom = (inside: ReactNode) => (here ? inside : <InPlaceOf place={room}>{inside}</InPlaceOf>)
-  return <Answered answer={here ?? debt} ticker={at.name} {...at} name={title} limit="instrument" around={inRoom}>{(came) => inRoom(came ? children(came) : waiting)}</Answered>
-}
 
 /** Figures that are nobody's, for the room they take: every reason and long names, so that no real block is taller. */
 const LEFT_OUT = { unavailable: 1000, incomplete: 100, checking: 100, 'out-of-date': 100, currency: 100, 'not-collected': 100, 'with-leases': 100, 'no-interest': 100 }
@@ -80,7 +59,7 @@ function Due({ scope, due }: { scope: DebtScope; due: DebtDue }) {
 }
 
 /** How much they have to repay in each year ahead. */
-export const MaturitiesBlock = (at: At<DebtAhead>) => <Placed {...at} title={MATURITIES} room={<Due scope={ROOM_SCOPE} due={ROOM_DUE} />}>{(came) => <Due {...came} />}</Placed>
+export const MaturitiesBlock = (at: PlacedAt<DebtAhead>) => <Placed {...at} title={MATURITIES} room={<Due scope={ROOM_SCOPE} due={ROOM_DUE} />}>{(came) => <Due {...came} />}</Placed>
 
 /* ---------- Debt beside profit ---------- */
 
@@ -148,4 +127,4 @@ const ROOM_BOTH = {
 }
 
 /** How easily their profit covers the interest, and which they are. */
-export const DebtProfitBlock = ({ id, ...at }: At<CompanyDebt> & { id: string }) => <Placed {...at} title="Debt and profit" room={<Both id={id} page={at.page} came={ROOM_BOTH} />}>{(came) => <Both id={id} page={at.page} came={came} />}</Placed>
+export const DebtProfitBlock = ({ id, ...at }: PlacedAt<CompanyDebt> & { id: string }) => <Placed {...at} title="Debt and profit" room={<Both id={id} page={at.page} came={ROOM_BOTH} />}>{(came) => <Both id={id} page={at.page} came={came} />}</Placed>

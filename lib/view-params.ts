@@ -5,6 +5,9 @@
  */
 export const VIEW_PARAMS = ['currency', 'against', 'beside', 'known', 'grade', 'maturity', 'market', 'figure'] as const
 export type ViewParam = (typeof VIEW_PARAMS)[number]
+/** What a link can open one block of a tab on. Read with the tab it names, and left behind on the way to another. */
+export const TAB_PARAMS = ['sector', 'set'] as const
+export type TabParam = (typeof TAB_PARAMS)[number]
 
 /** One page-wide choice with its own options. The default is the first option unless named. */
 export type ViewChoice = {
@@ -52,7 +55,7 @@ export const heldIn = (choices: TabChoices, from: Address, awaited: TabChoices =
   get: (name) => ([choices, awaited].flatMap((given) => Object.values(given)).some((views) => views.some((view) => view.param === name)) ? from?.get(name) ?? null : null),
 })
 
-export function withViewParam(href: string, param: ViewParam, value: string | null): string {
+export function withViewParam(href: string, param: ViewParam | TabParam, value: string | null): string {
   const [pathAndQuery, hash] = href.split('#', 2)
   const [path, query = ''] = pathAndQuery.split('?', 2)
   const params = new URLSearchParams(query)

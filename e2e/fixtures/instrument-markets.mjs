@@ -45,8 +45,13 @@ const MARKETS = {
 for (const way of ['', ' New', ' Soon', ' Stuck', ' Long']) MARKETS[`credit:qa-loans${way.toLowerCase().replace(' ', '-')}`] = { ...MARKETS['credit:qa-bonds'], name: `Qa${way} company loans` }
 const HOLDERS = { 'crypto:qa-funds': 'Qa Funds', 'crypto:qa-funds-late': 'Qa Funds Late', 'crypto:qa-funds-late-none': 'Qa Funds Late None', 'crypto:qa-funds-late-down': 'Qa Funds Late Down', 'crypto:qa-funds-one': 'Qa Funds One', 'crypto:qa-funds-unread': 'Qa Funds Unread', 'crypto:qa-funds-limit': 'Qa Funds Limit', 'crypto:qa-funds-down': 'Qa Funds Down', 'crypto:qa-funds-broken': 'Qa Funds Broken',
   'crypto:qa-held': 'Qa Held', 'crypto:qa-held-late': 'Qa Held Late', 'crypto:qa-held-one': 'Qa Held One', 'crypto:qa-held-alone': 'Qa Held Alone', 'crypto:qa-held-many': 'Qa Held Many', 'crypto:qa-held-none': 'Qa Held None', 'crypto:qa-held-unread': 'Qa Held Unread', 'crypto:qa-held-broken': 'Qa Held Broken' }
-const FAILING = { ...HOLDERS, 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-early': 'Qa Early', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
+const FAILING = { ...HOLDERS, 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-early': 'Qa Early', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds',
+  'credit:qa-bonds-thinned': 'Qa Bonds Thinned', 'credit:qa-bonds-thinned-late': 'Qa Bonds Thinned Late', 'credit:qa-bonds-late': 'Qa Bonds Late', 'credit:qa-bonds-whole': 'Qa Bonds Whole', 'credit:qa-bonds-down': 'Qa Bonds Down', 'credit:qa-bonds-behind': 'Qa Bonds Behind' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
+/** An answer whose lines of months were thinned as lines of days are. */
+const withMonthsLeftOut = (sent) => { const some = (one) => ({ ...one, points: thinned(one.points) }); return sent.series ? { ...sent, series: sent.series.map(some), measures: sent.measures.map(some) } : sent }
+/** A line whose newest month is still to come. */
+const withoutNewest = (sent) => { const [one] = sent.series, points = one.points.slice(0, -1), end = points.at(-1); return { ...sent, value: { ...sent.value, value: end.value, date: end.date }, change: { ...sent.change, from: points.at(-2).date, to: end.date }, series: [{ ...one, points }], ranges: sent.ranges.map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, to: end.date })) })), levels: undefined } }
 /** One euro in dollars, on any day. */
 export const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400))
 const RATES = { USD: () => 1, EUR: euro }
@@ -257,6 +262,15 @@ const FAILS = {
   'index:qa-slow-swings': (end) => ok(as('index:qa-slow-swings', answer('index:qa-swings', end)), end === 'study' ? 4000 : 0),
   // Longer than the site waits for any answer.
   'index:qa-stuck': () => ok(as('index:qa-stuck', study('index:qa-prices')), 12_000), 'credit:qa-stuck-bonds': () => ok(as('credit:qa-stuck-bonds', study('credit:qa-bonds')), 12_000),
+  // Without the word of it, some months are not in either line; the other one comes after the page.
+  'credit:qa-bonds-thinned': (end) => ok(as('credit:qa-bonds-thinned', withMonthsLeftOut(answer('credit:qa-bonds', end)))),
+  'credit:qa-bonds-thinned-late': (end) => ok(as('credit:qa-bonds-thinned-late', withMonthsLeftOut(answer('credit:qa-bonds', end))), 4500),
+  'credit:qa-bonds-late': (end) => ok(as('credit:qa-bonds-late', answer('credit:qa-bonds', end)), 4500),
+  'credit:qa-bonds-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
+  // The part that defaults do not explain has not its newest month: it is no reading of the first answer, only a line of its own.
+  'credit:qa-bonds-behind': (end, { line }) => { const sent = line ? withoutNewest(study('credit:qa-bonds', { line })) : answer('credit:qa-bonds', end); return ok(as('credit:qa-bonds-behind', line ? sent : { ...sent, measures: [] })) },
+  // Without the part that defaults do not explain.
+  'credit:qa-bonds-whole': (end) => { const sent = answer('credit:qa-bonds', end); return ok(as('credit:qa-bonds-whole', { ...sent, lines: [{ key: 'spread' }], measures: [] })) },
   'index:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
 

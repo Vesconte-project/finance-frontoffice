@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
-import type { TabChoices, ViewParam } from '../view-params'
+import type { TabChoices, TabParam, ViewParam } from '../view-params'
 import type { PageKind } from './href'
 import { INSTRUMENT_KINDS, type InstrumentTab } from './kinds'
 import type { Answer } from './answer'
 import type { BandFigures, InstrumentIdentity } from './view'
 
-/** The page-wide choices in the address, for a tab whose figures change with them. Read one with `viewValue`. */
-export type TabView = Readonly<Partial<Record<ViewParam, string>>>
+/** The page-wide choices in the address, for a tab whose figures change with them, and what one of its blocks opens on. Read a choice with `viewValue`. */
+export type TabView = Readonly<Partial<Record<ViewParam | TabParam, string>>>
 
 /** One instrument's page: its band, and what each of its tabs draws. */
 export type InstrumentContent = {
