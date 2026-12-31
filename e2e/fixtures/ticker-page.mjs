@@ -84,6 +84,8 @@ function modelCaptureTime() {
 const PAUSED_FIXTURES = ['QAPAUSE', 'QAPAUSEFAIL', 'QAPAUSENONE']
 
 /** True for the fixture listings that are suspended. */
+const SEC_SOURCE = { source: 'sec_edgar', sourceName: 'US Securities and Exchange Commission (SEC)' }
+
 export function isSuspendedFixture(ticker) {
   return ticker === 'QASUSP' || PAUSED_FIXTURES.includes(ticker)
 }
@@ -246,7 +248,7 @@ export function tickerSummaryFixture(ticker) {
   const observedAt = new Date().toISOString()
   // Still in the backend summary. No page may show it or send it to the browser (no-analyst-ratings.spec.ts).
   const analystConsensus = ticker === 'QAS' ? {
-    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
+    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',sourceName:'Yahoo Finance',observedAt,providerAsOf:null,
     currency:'USD',targets:{low:401.37,median:402.91,mean:411.53,high:483.29},analystOpinionCount:12,
     recommendation:'buy',referencePrice:{value:320,currency:'USD',asOf:observedAt},medianUpside:.25,
   } : null
@@ -266,13 +268,13 @@ export function tickerSummaryFixture(ticker) {
       asOf,
     },
     ownershipSnapshot: ['QAS', 'QAM', 'QAK'].includes(ticker) ? {
-      symbol: ticker, source: 'yahoo_finance', unit: 'fraction', providerAsOf: null,
+      symbol: ticker, ...(ticker === 'QAM' ? SEC_SOURCE : { source: 'yahoo_finance', sourceName: 'Yahoo Finance' }), unit: 'fraction', providerAsOf: null,
       observedAt: new Date(Date.now() - (ticker === 'QAK' ? 15 * DAY_MS : 60_000)).toISOString(),
       institutionsFraction: ticker === 'QAM' ? null : .9,
       insidersFraction: ticker === 'QAM' ? 0 : .2,
     } : null,
     earningsModelInputs: ticker==='QA30'||ticker==='QASUSP'?{
-      version:'earnings_model_inputs.v1',symbol:ticker,source:'yahoo_finance',currency:'USD',eps:2,
+      version:'earnings_model_inputs.v1',symbol:ticker,...SEC_SOURCE,currency:'USD',eps:2,
       epsBasis:'provider_trailing_eps',observedAt:modelCaptureTime().toISOString(),
       price:fixture.price,priceDate:modelCaptureTime().toISOString().slice(0,10),priceBasis:'raw',
     }:null,

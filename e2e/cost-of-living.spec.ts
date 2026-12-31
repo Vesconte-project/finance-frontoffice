@@ -41,11 +41,12 @@ test('an answer that comes late moves nothing that stands', async ({ page }) => 
     await expect(chapter(page, 'level').locator('[aria-busy="true"]')).toBeVisible()
     await expect(page.locator('[data-research-chapter]').filter({ visible: true })).toHaveCount(1)
     await page.evaluate(() => document.fonts.ready)
-    const top = () => page.locator('[data-research-chapter]').filter({ visible: true }).first().boundingBox(), before = (await top())!.y
+    // Read in one step: the page may put the same chapter in place again while it starts, and a chapter found before that has no place any more.
+    const top = () => page.evaluate(() => [...document.querySelectorAll('[data-research-chapter]')].find((each) => each.checkVisibility())!.getBoundingClientRect().y), before = await top()
     await page.evaluate(() => { (window as unknown as { shifted: number }).shifted = 0 })
     await expect(page.locator('[data-research-chapter]').filter({ visible: true })).toHaveCount(blocks)
     await expect(page.locator('[aria-busy="true"]').filter({ visible: true })).toHaveCount(0)
-    expect(Math.abs((await top())!.y - before), slug).toBeLessThanOrEqual(1)
+    expect(Math.abs(await top() - before), slug).toBeLessThanOrEqual(1)
     expect(await page.evaluate(() => (window as unknown as { shifted: number }).shifted), slug).toBeLessThanOrEqual(0.02)
   }
 })

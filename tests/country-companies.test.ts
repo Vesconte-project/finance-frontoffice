@@ -68,6 +68,8 @@ test('many companies: what they are worth, how concentrated, and of how many eac
   assert.deepEqual([list.count, list.all, list.without.unavailable, list.unknown, list.sectors.length], [5697, 5697, 399, 1500, 12])
   assert.deepEqual(list.rows[2], { key: 'INV11437', name: 'Invented company 11437', href: '/stocks/INV11437', sector: 'Healthcare', value: 492680000000, dividendYield: 0, priceToEarnings: 33.3333, change: null, nextResults: null, without: { change: 'unavailable' }, based: 'US' })
   assert.deepEqual(sources, [{ words: 'Source: Yahoo Finance.', figures: ['Companies'], ours: ['Companies'] }])
+  const other = usa((body) => { body.sources = ['Another source', 'filings'] })!
+  assert.deepEqual(other.sources.map(({ words }) => words), ['Source: Another source.', 'Source: company filings.'])
 })
 
 test('three companies have no figure of the country, and their list stays', () => {
@@ -97,7 +99,7 @@ test('an answer that is not what the contract says is refused whole', () => {
     (body) => { body.value.of = 4897 }, (body) => { body.value.value = null }, (body) => { body.dividendYield.missing = 'few_companies' }, (body) => { body.dividendYield.missing = 'loss'; body.dividendYield.value = null },
     (body) => { body.largest[0].share = 1.2 }, (body) => { body.largest.pop() }, (body) => { body.largest[2].share = 0.1 }, (body) => { body.sectors[0].share = null }, (body) => { body.sectors[0].companies = 3 }, (body) => { body.sectors[1].name = 'Technology' },
     (body) => { body.list.sort = 'name' }, (body) => { body.list.page = 1 }, (body) => { body.list.sector = 'Energy' }, (body) => { body.list = null }, (body) => { body.list.rows[1].symbol = 'INV05316' }, (body) => { body.list.rows.reverse() },
-    (body) => { body.list.rows[0].value = null }, (body) => { body.list.rows[0].without = { value: 'loss' } }, (body) => { body.sources = ['somebody'] },
+    (body) => { body.list.rows[0].value = null }, (body) => { body.list.rows[0].without = { value: 'loss' } }, (body) => { body.sources = [' '] },
   ]
   wrong.forEach((change, index) => assert.throws(() => usa(change), AnswerError, `${index}: ${change}`))
 })

@@ -20,7 +20,8 @@ export const FIGURE_KEYS = [
 export type FigureKey = (typeof FIGURE_KEYS)[number]
 export type FigureUnit = 'fraction' | 'multiple' | 'usd'
 export type FigurePeriod = 'latest' | 'last-12-months' | 'last-four-quarters' | 'last-fiscal-year'
-export type FigureSource = 'filings' | 'yahoo' | 'both'
+/** `filings`, `yahoo`, `both` for those two together, or the name of any other source. A list when it is made of any other two. */
+export type FigureSource = string | readonly string[]
 
 export const MISSING_CODES = [
   'loss',
@@ -67,6 +68,7 @@ export type FigureValue = {
   /** The day of the price inside the value. */
   asOf: string | null
   periodEnd: string | null
+  /** Null also for a value whose source has no name. */
   source: FigureSource | null
   reason: MissingCode | null
 }
@@ -122,7 +124,7 @@ function parseValue(raw: unknown): FigureValue {
     value: raw.value,
     asOf: text(raw.asOf),
     periodEnd: text(raw.periodEnd),
-    source: isOneOf(['filings', 'yahoo', 'both'] as const, raw.source) ? raw.source : null,
+    source: Array.isArray(raw.source) ? (raw.source.length && raw.source.every((one) => text(one)) ? raw.source : null) : text(raw.source),
     reason: null,
   }
 }

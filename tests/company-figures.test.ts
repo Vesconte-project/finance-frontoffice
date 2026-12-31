@@ -35,11 +35,11 @@ test('a value carries the time it speaks for and its source, and a market cap it
   assert.deepEqual(said('QA01', 'marketCap').from, ['US dollars, Dec 23, 2026', 'Yahoo Finance'])
 })
 
-test('without a day or a source the value still says its period', () => {
+test('without a day the value still says its period, and one of a source without a name says so', () => {
   const company = CATALOGUE.find('QA01')!
   const undated = (key: FigureKey, value: Partial<FigureValue>) =>
     figureOf(CATALOGUE, { ...company, values: { ...company.values, [key]: { ...company.values[key]!, ...value } } }, key).from
-  assert.deepEqual(undated('netMargin', { periodEnd: null, asOf: null, source: null }), ['Last four quarters'])
+  assert.deepEqual(undated('netMargin', { periodEnd: null, asOf: null, source: null }), ['Last four quarters', 'Source name not available now'])
   assert.deepEqual(undated('marketCap', { asOf: null }), ['In US dollars', 'Yahoo Finance'])
 })
 
