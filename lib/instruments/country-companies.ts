@@ -103,7 +103,7 @@ export async function withPage<Ask extends { page: number }, List extends PagedL
 
 export const NO_SECTOR = 'No sector'
 /** The least companies that a figure of a country is worked out from. */
-const LEAST_OF = 5
+export const LEAST_OF = 5
 const all = (without: Lacking) => Object.values(without).reduce((sum, some) => sum + some, 0)
 /** How many are without a figure, whatever the reason. */
 export const lackingOf = ({ without }: CompanyCount) => all(without)

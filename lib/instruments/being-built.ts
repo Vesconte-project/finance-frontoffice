@@ -355,7 +355,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     stocks: {
-      lead: [panel('Profit and bond yields', 260, 220, 'What companies earn on their share price, beside what these bonds pay.')],
+      lead: [panel('Profit and bond yields', 260, 220, 'What companies earn on their share price today, beside what these bonds pay.')],
       chapters: [
         chapter('link', 'Correlation', 180, 130, 'Whether shares and bonds have moved together or apart, over the years.'),
         chapter('jumps', 'Large yield moves', 210, 160, 'How each sector’s shares did in months when yields jumped or dropped.'),

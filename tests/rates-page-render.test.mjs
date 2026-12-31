@@ -789,6 +789,26 @@ test('the companies above a bond are counted, drawn around its yield and listed'
   assert.match(textOf((await curve('euro-area', 'stocks')).html), /beside bonds of the governments rated AAA alone/)
 })
 
+test('the profits of the companies over their price are drawn around the yield of the bond, with the losses apart', async () => {
+  const whole = (await curve('qa-land', 'stocks')).html, { profits } = above('yields:qa-land', null, '10y').settled.data
+  const part = (html) => { const text = textOf(html), from = text.indexOf('Profit and bond yields'); return text.slice(from, text.indexOf('Correlation', from)) }
+  assert.match(part(whole), new RegExp(`^Profit and bond yields Today, 9 in 10 values from Dec 23, 2026 or later 3\\.30% of the share price is the profit of the middle company ${profits.companies} of ${profits.of + profits.losses} companies counted are above the 10-year, 2\\.79% on Dec 22, 2026`))
+  assert.match(part(whole), / Loss 0% .* 10-year, 2\.79% Profit over price/)
+  assert.doesNotMatch(part(whole), / None |cheap|expensive/)
+  assert.ok(Math.abs(profits.middle - 3.3) < 0.006)
+  const { bars, line } = spread(whole, 'Companies by profit over price')
+  assert.equal(bars.filter(({ quiet }) => !quiet).reduce((sum, bar) => sum + bar.count, 0), profits.companies)
+  assert.ok(line > bars[0].x)
+  assert.match(part((await curve('qa-land', 'stocks', 'maturity=2y')).html), /above the 2-year, 2\.45% on Dec 22, 2026/)
+  assert.match(part((await curve('qa-few', 'stocks')).html), /Fewer than 5 companies/)
+  assert.match(part((await curve('qa-old', 'stocks')).html), /is the profit of the middle company Companies above the bond: No bond yield of the last week/)
+  assert.match(part((await curve('qa-land', 'stocks', '', { above: FAILED })).html), /Profit and bond yields didn.t load/)
+  // A backend that counts the dividends alone.
+  const before = (id, on, line) => { const came = structuredClone(above(id, on, line).settled); came.data.profits = null; return settled(came) }, html = (await curve('qa-land', 'stocks', '', { above: before })).html
+  assert.ok(waiting(html).includes('Profit and bond yields') && !waiting(whole).includes('Profit and bond yields'))
+  assert.match(textOf(html), /119 of 230 have a dividend yield/)
+})
+
 test('each reason for no count is said in its block, and the list stays', async () => {
   const few = textOf((await curve('qa-few', 'stocks')).html), old = textOf((await curve('qa-old', 'stocks')).html), under = textOf((await curve('qa-under', 'stocks')).html)
   assert.match(few, /1 company, in US dollars/)
@@ -804,8 +824,8 @@ test('each reason for no count is said in its block, and the list stays', async 
 })
 
 /** The chart of them: each bar with how many it is of and where it begins, and where the line of the bond stands. */
-const spread = (html) => {
-  const svg = /aria-label="Companies by dividend yield[^]*?<svg[^]*?<\/svg>/.exec(html)[0], bars = [...svg.matchAll(/<rect x="([\d.-]+)"[^>]*?class="Histogram\.bar"([^>]*?)data-count="(\d+)"/g)].map(([, x, quiet, count]) => ({ x: Number(x), quiet: quiet.includes('data-quiet'), count: Number(count) }))
+const spread = (html, label = 'Companies by dividend yield') => {
+  const svg = new RegExp(`aria-label="${label}[^]*?<svg[^]*?</svg>`).exec(html)[0], bars = [...svg.matchAll(/<rect x="([\d.-]+)"[^>]*?class="Histogram\.bar"([^>]*?)data-count="(\d+)"/g)].map(([, x, quiet, count]) => ({ x: Number(x), quiet: quiet.includes('data-quiet'), count: Number(count) }))
   return { bars, line: Number(/<line x1="([\d.-]+)"[^>]*class="Histogram\.marker"/.exec(svg)[1]) }
 }
 test('the coloured bars are those above the bond, whose line is on the axis wherever it falls', async () => {
@@ -829,7 +849,7 @@ test('the list of those above has a bar for each dividend yield, and its foot sa
 
 test('without an answer the companies wait where they did, and one that fails is of their blocks alone', async () => {
   const known = waiting((await curve('qa-land', 'stocks')).html).length
-  for (const slug of ['qa-older', 'qa-unplaced', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 2, slug)
+  for (const slug of ['qa-older', 'qa-unplaced', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 3, slug)
   const failed = textOf((await curve('qa-land', 'stocks', '', { above: FAILED })).html)
   assert.match(failed, /Companies above bonds didn.t load/)
   assert.match(failed, /Dividend yield didn.t load/)
