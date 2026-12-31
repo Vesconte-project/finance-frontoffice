@@ -17,8 +17,10 @@ export const whyNoMoney = (why: NoMoney): string | undefined => NO_MONEY[why]
 /** In the place of a size while the sizes could not be read: the fund may have one. */
 export const SIZE_UNREAD = 'Not available now'
 
-/** Which of two figures a size is: the net assets, of every class of its shares, on the list the fund filed, or what Yahoo gives as its size, which can be the price times the shares. */
-export type SizeSource = 'filings' | 'yahoo'
+/** Which figure a size is. `filings`: the net assets, of every class of its shares, on the list the fund filed. Any other is what a data provider gives as its size, which can be the price times the shares: `yahoo`, the name of another, or null for one whose name is not known. */
+export type SizeSource = string | null
+/** The provider of a size that the fund did not file, as it stands under one. */
+export const sizeProvider = (source: SizeSource): string | null => (source === 'filings' ? null : source === 'yahoo' ? 'Yahoo' : source ?? 'Source not known')
 
 export type HeldFund = {
   key: string
@@ -46,13 +48,17 @@ function daysOf(sizes: readonly { date: InstrumentDate }[]): string {
   const days = sizes.map(({ date }) => date).sort(), first = days[0], last = days[days.length - 1]
   return first === last ? `as of ${formatInstrumentDate(first)}` : `on each fund’s date: ${formatInstrumentDate(first)} to ${formatInstrumentDate(last)}`
 }
-/** What a size counts, and of which days it is. Where only some are Yahoo's it says which: by the code of each (`of`), or by the word that stands under it. Null without one. */
+/** What a size counts, and of which days it is. Where only some are of a data provider it says which: by the code of each (`of`), or by the word that stands under it. Null without one. */
 export function sizeWords(sizes: readonly { date: InstrumentDate; source: SizeSource; of?: string }[]): string | null {
-  const filed = sizes.filter(({ source }) => source === 'filings'), yahoo = sizes.filter(({ source }) => source === 'yahoo'), codes = yahoo.flatMap(({ of }) => of ?? [])
-  const whose = !filed.length ? 'Size is Yahoo’s figure' : codes.length ? `The size of ${listed(codes)} is Yahoo’s figure` : 'Where it says Yahoo, size is Yahoo’s figure'
+  const filed = sizes.filter(({ source }) => source === 'filings'), providers = [...new Set(sizes.map(({ source }) => source))].filter((source) => source !== 'filings')
   return [
     ...(filed.length ? [`Size is the net assets of every share class, ${daysOf(filed)}.`] : []),
-    ...(yahoo.length ? [`${whose}, ${daysOf(yahoo)}.`] : []),
+    ...providers.map((provider) => {
+      const own = sizes.filter(({ source }) => source === provider), codes = own.flatMap(({ of }) => of ?? [])
+      const figure = provider === 'yahoo' ? 'Yahoo’s figure' : provider === null ? 'the figure of a source whose name is not available now' : `the figure of ${provider}`
+      const whose = sizes.length === own.length ? 'Size is' : codes.length ? `The size of ${listed(codes)} is` : `Where it says ${sizeProvider(provider)}, size is`
+      return `${whose} ${figure}, ${daysOf(own)}.`
+    }),
   ].join(' ') || null
 }
 

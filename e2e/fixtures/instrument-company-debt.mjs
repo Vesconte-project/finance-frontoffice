@@ -74,11 +74,11 @@ function answer(instrument, all, sort, page) {
   return {
     instrument, version: 'qa-debt-1', missing: null, country: 'US', currency: 'USD', based: all.length + 31, financial: 27, sectorUnknown: 4, countryUnknown: 12, companies: all.length,
     debt: { value: enough ? six(total) : null, of: owed.length, missing: enough ? null : 'few_companies', without: tally(all.map(notAdded)) },
-    maturities: maturities(all, total), cover: cover(all),
+    maturities: maturities(all, total), cover: cover(all), sources: [...new Set(all.flatMap(({ row }) => Object.values(row.sources)))].sort(),
     list: { sort, page, limit: 100, count: all.length, rows: all.toSorted((a, b) => compare(place(a), place(b))).slice(page * 100, (page + 1) * 100).map(({ row }) => row) },
   }
 }
-const none = (instrument) => ({ status: 200, body: { instrument, version: 'qa-debt-1', missing: 'no_country', ...Object.fromEntries(['country', 'currency', 'based', 'financial', 'sectorUnknown', 'countryUnknown', 'companies', 'debt', 'maturities', 'cover', 'list'].map((key) => [key, null])) } })
+const none = (instrument) => ({ status: 200, body: { instrument, version: 'qa-debt-1', missing: 'no_country', ...Object.fromEntries(['country', 'currency', 'based', 'financial', 'sectorUnknown', 'countryUnknown', 'companies', 'debt', 'maturities', 'cover', 'sources', 'list'].map((key) => [key, null])) } })
 const WAYS = ['', '-few', '-unread', '-none', '-old', '-down', '-broken', '-limit', '-late', '-late-none', '-late-down'], LATE = 2500, nameOf = (way) => `Qa${way.replaceAll('-', ' ')} company debt`
 
 /** What the backend answers on one of them, or null for an address that is not here. */

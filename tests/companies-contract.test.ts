@@ -116,6 +116,12 @@ test('a value says the time it speaks for and its source', () => {
   assert.equal(said('netMargin', 'last-four-quarters'), 'Four quarters to Sep 30, 2026 · Company filings')
   assert.equal(said('priceToSales', 'last-four-quarters'), 'Four quarters to Sep 30, 2026 · Company filings and Yahoo Finance')
   assert.equal(said('revenueGrowth', 'last-fiscal-year'), 'Fiscal year to Dec 31, 2025 · Company filings')
+  const from = (source: unknown) => {
+    const body = raw(); body.companies[0].values.marketCap.source = source
+    return provenance('latest', parse(body).companies[0]!.values.marketCap!).who
+  }
+  assert.deepEqual([from('Another source'), from(['Another source', 'filings'])], ['Another source', 'Another source and Company filings'])
+  assert.deepEqual([from(null), from([]), from(['filings', 7])], Array(3).fill('Source name not available now'))
   assert.deepEqual(provenance('latest', { value: null, asOf: '2026-12-11', periodEnd: null, source: null, reason: 'out-of-date' }), { when: null, day: null, who: null })
 })
 

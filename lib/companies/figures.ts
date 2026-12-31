@@ -2,6 +2,7 @@
  * What the page says about each figure. Never which direction is better.
  */
 import { formatFullDay } from '../format-date'
+import { SOURCE_UNNAMED } from '../research-provenance'
 import type { FigureKey, FigurePeriod, FigureSource, FigureValue, MissingCode } from './contract'
 
 export type FigureWords = {
@@ -93,11 +94,13 @@ const UP_TO: Record<Exclude<FigurePeriod, 'latest'>, string> = {
   'last-fiscal-year': 'Fiscal year to',
 }
 
-const SOURCE: Record<FigureSource, string> = {
+const SOURCE: Readonly<Record<string, string>> = {
   filings: 'Company filings',
   yahoo: 'Yahoo Finance',
   both: 'Company filings and Yahoo Finance',
 }
+/** Any other source comes with its name. */
+const sourceWords = (source: FigureSource): string => (typeof source === 'string' ? [source] : source).map((one) => (Object.hasOwn(SOURCE, one) ? SOURCE[one] : one)).join(' and ')
 
 /**
  * The time a value speaks for, and who says it: "Four quarters to Sep 30, 2026" and "Company
@@ -110,6 +113,6 @@ export function provenance(period: FigurePeriod, value: FigureValue): { when: st
   return {
     when: end && period !== 'latest' ? `${UP_TO[period]} ${end}` : price ? `Price of ${price}` : null,
     day: end ?? price,
-    who: value.source ? SOURCE[value.source] : null,
+    who: value.source ? sourceWords(value.source) : SOURCE_UNNAMED,
   }
 }
