@@ -16,7 +16,8 @@ import type { YieldsOverview as Data } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { ViewChoice } from '@/lib/view-params'
 import { onDay } from '@/lib/when'
-import { DailyChanges, Interest, MonthChoice, useMonth, YieldChanges, YieldGap } from './YieldBlocks'
+import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from './YieldBlocks'
+import { useMonth } from './month'
 import { POINTS, RATE, YIELD } from './looks'
 
 /** The overview of a government's bonds: how high, against whom, and what moved it this month. */

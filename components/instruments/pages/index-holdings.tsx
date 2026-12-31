@@ -8,14 +8,13 @@ import Placed, { type PlacedAt } from '@/components/instruments/Placed'
 import SortTable from '@/components/instruments/SortTable'
 import AllHoldings from '@/components/instruments/fund/AllHoldings'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
-import HoldingsMap from '@/components/instruments/fund/HoldingsMap'
 import ListNote, { FundLink, HeldBy, leftOut, NotOfficial, Unsaid } from '@/components/instruments/fund/ListNote'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
 import { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import type { FundHoldings, FundMap, FundThrough, ListChanges, ListedShare } from '@/lib/instruments/fund'
+import type { FundHoldings, FundThrough, ListChanges, ListedShare } from '@/lib/instruments/fund'
 import styles from './IndexHoldings.module.css'
 
 /**
@@ -26,10 +25,6 @@ import styles from './IndexHoldings.module.css'
 type At<Came> = { name: string; page: string; first?: Promise<Answer<unknown>>; answer: Answer<Came | null>; waiting: ReactNode }
 
 const WEIGHT = { kind: 'percent', decimals: 2, part: true } as const
-
-export function SizeBlock(at: PlacedAt<FundMap>) {
-  return <Placed {...at} title="Fund holdings by size" room={<div className={styles.mapRoom} />}>{(map) => <HoldingsMap map={map} />}</Placed>
-}
 
 /** One that is drawn with its tab, which waits for its answer. */
 function Here<Came>({ title, answer, waiting, name, page, first, children }: At<Came> & { title: string; children: (came: Came) => ReactNode }) {

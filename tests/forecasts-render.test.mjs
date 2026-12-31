@@ -38,7 +38,8 @@ const STANDINS = {
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/economy/qa-jobs/expected', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
 }
 function load(file) {

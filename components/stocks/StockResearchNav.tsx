@@ -47,6 +47,7 @@ export function ResearchTabBar<T extends ResearchTab>({
   keyOf = (pathname) => tabKeyFromPath(items, basePath, pathname),
   analyticsSurface,
   revealFocused = false,
+  onNear,
   'aria-label': ariaLabel,
 }: {
   items: readonly T[]
@@ -56,6 +57,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   analyticsSurface: string
   /** Slides a tab reached by keyboard fully into the bar. Company pages leave it to the browser. */
   revealFocused?: boolean
+  /** Told of a tab the reader is about to open: under the pointer or a finger, focused, or next in a swipe. */
+  onNear?: (key: string) => void
   'aria-label': string
 }) {
   const pathname = usePathname()
@@ -78,9 +81,9 @@ export function ResearchTabBar<T extends ResearchTab>({
   const row = items.map(({ key, label }) => `${key} ${label}`).join()
   const placedOnce = useRef(false)
   // The swipe listener outlives renders: it reads the current tabs from here.
-  const tabsRef = useRef({ items, keyOf })
+  const tabsRef = useRef({ items, keyOf, onNear })
   useEffect(() => {
-    tabsRef.current = { items, keyOf }
+    tabsRef.current = { items, keyOf, onNear }
   })
 
   useEffect(() => {
@@ -149,6 +152,8 @@ export function ResearchTabBar<T extends ResearchTab>({
       }
       const drawn = Array.from(scroller.querySelectorAll<HTMLElement>('[data-active]'))
       const current = start ?? drawn.findIndex((item) => item.dataset.active === 'true')
+      const near = tabs[current + Math.sign(progress)]
+      if (progress && near) tabsRef.current.onNear?.(near.key)
       const from = drawn[current]
       const to = drawn[current + Math.sign(progress)] ?? from
       if (!from || !to) return
@@ -186,7 +191,11 @@ export function ResearchTabBar<T extends ResearchTab>({
                   href={hrefOf(item)}
                   aria-current={activeKey === item.key ? 'page' : undefined}
                   onClick={(event) => choose(event, item.key)}
-                  onFocus={revealFocused ? reveal : undefined}
+                  onPointerEnter={() => onNear?.(item.key)}
+                  onFocus={(event) => {
+                    onNear?.(item.key)
+                    if (revealFocused) reveal(event)
+                  }}
                   className={styles.link}
                 >
                   <span className={styles.linkLabel}>{item.label}</span>

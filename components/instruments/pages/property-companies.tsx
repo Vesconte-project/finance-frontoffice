@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Placed, { type PlacedAt } from '@/components/instruments/Placed'
 import { None } from '@/components/instruments/pages/country-figures'
-import { CompanyList } from '@/components/instruments/pages/country-companies'
+import { CompanyList } from '@/components/instruments/pages/company-list'
 import { SourceWords } from '@/components/instruments/SourceLines'
 import { buttonClass } from '@/components/ui/Button'
 import { ROOM_COMPANIES } from '@/lib/instruments/country-rooms'

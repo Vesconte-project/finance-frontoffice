@@ -4,7 +4,7 @@ import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fun
 import { instrumentHref } from '@/lib/instruments/href'
 import { hadPart } from '@/lib/instruments/listed-funds'
 import type { InstrumentSource, TabView } from '@/lib/instruments/page'
-import { Exposure, Holdings, Income, Overview } from './fund-lazy'
+import { Exposure, Holdings, Income, Overview } from '@/components/instruments/tabs/fund'
 
 /** One fund, by its ticker and the currency it trades in. */
 type Fund = { code: string; page: string; traded: string | null }

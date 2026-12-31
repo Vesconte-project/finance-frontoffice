@@ -1,0 +1,7 @@
+export { StudyChapter } from '@/components/instruments/pages/market-tabs'
+export { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
+export { SizeBlock } from '@/components/instruments/pages/index-size'
+export { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
+export { DueEvents } from '@/components/instruments/pages/events'
+export { RelatedChapter } from '@/components/instruments/pages/market-related'
+export { PositionsChapter } from '@/components/instruments/market/Positions'

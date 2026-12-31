@@ -51,3 +51,17 @@ test('phone: one capsule opens every choice and stays open on one, then takes fo
   await expect(sheet).toHaveCount(0)
   await expect(all).toBeFocused()
 })
+
+test('phone: the list of choices is a sheet from the foot of the screen, whatever page opens it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  // A shared dialog gives way to the shape its opener gives it, in whatever order a page has the two style files.
+  for (const path of ['/commodities/qa-oil', '/qa/instruments/charts-a']) {
+    await page.goto(path)
+    const sheet = page.getByRole('dialog', { name: 'View' })
+    await expect(async () => {
+      if (!(await sheet.isVisible())) await page.getByRole('button', { name: /^View: / }).first().click({ timeout: 1_000 })
+      await expect(sheet).toBeVisible({ timeout: 500 })
+    }).toPass()
+    await expect.poll(() => sheet.evaluate((node) => { const { borderRadius } = getComputedStyle(node), box = node.getBoundingClientRect(); return [borderRadius, Math.round(box.left), Math.round(box.width), Math.round(window.innerHeight - box.bottom)] }), path).toEqual(['14px 14px 0px 0px', 0, 360, 0])
+  }
+})

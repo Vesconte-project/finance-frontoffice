@@ -1,0 +1,7 @@
+export { ConnectedBlock } from '@/components/instruments/pages/connected'
+export { StockMarketChapter } from '@/components/instruments/pages/country-market'
+export { CompanyReadings, MarketMapChapter } from '@/components/instruments/pages/country-map'
+export { SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+export { RecentEvents } from '@/components/instruments/pages/events'
+export { RelatedChapter } from '@/components/instruments/pages/market-related'
+export { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'

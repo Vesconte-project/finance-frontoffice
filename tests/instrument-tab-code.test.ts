@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, normalize } from 'node:path'
+import test from 'node:test'
+import ts from 'typescript'
+import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
+
+/** A page of an instrument is sent the code of the tab it draws, and of no other. */
+
+const FOLDER = 'components/instruments/tabs', read = (file: string) => readFileSync(file, 'utf8')
+const PLACES = ['countries', 'yields', 'central-banks', 'currencies', 'commodities', 'indices', 'crypto', 'credit', 'economy'] as const
+/** The files of the routes. A fund is on the routes of a company. */
+const ROUTES = [...PLACES.flatMap((place) => [`app/(app)/${place}/[slug]/layout.tsx`, `app/(app)/${place}/[slug]/[[...tab]]/page.tsx`]), 'app/(app)/stocks/[ticker]/page.tsx', 'app/(app)/stocks/[ticker]/holdings/page.tsx', 'app/(app)/stocks/[ticker]/layout.tsx']
+
+function fileOf(from: string, name: string): string | null {
+  const base = name.startsWith('@/') ? name.slice(2) : name.startsWith('.') ? normalize(join(dirname(from), name)) : null
+  return base === null ? null : [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((path) => /\.tsx?$/.test(path) && existsSync(path) && statSync(path).isFile()) ?? null
+}
+/** What a file names: `now` comes with it, `later` is fetched when it is needed. Types are neither. */
+function named(file: string): { now: string[]; later: string[] } {
+  const now: string[] = [], later: string[] = [], source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause
+      const typed = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly || (!node.importClause?.name && names && ts.isNamedImports(names) && names.elements.every((one) => one.isTypeOnly)) : node.isTypeOnly
+      if (node.moduleSpecifier && !typed) now.push((node.moduleSpecifier as ts.StringLiteral).text)
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) later.push((node.arguments[0] as ts.StringLiteral).text)
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return { now, later }
+}
+/** Every file that comes with `starts`, and every package they name; with `all`, what they fetch later too. */
+function reached(starts: readonly string[], all = false) {
+  const files = new Set(starts), packages = new Set<string>(), left = [...starts]
+  for (let file = left.pop(); file; file = left.pop()) {
+    const { now, later } = named(file)
+    for (const name of all ? [...now, ...later] : now) {
+      const next = fileOf(file, name)
+      if (next && !files.has(next)) { files.add(next); left.push(next) } else if (!next && !/^[@.]\//.test(name)) packages.add(name)
+    }
+  }
+  return { files, packages }
+}
+
+/** Each kind's own list of blocks, with the code that each is in. */
+const LISTS = readdirSync(FOLDER).filter((name) => name.endsWith('.tsx')).map((name) => ({ kind: name.slice(0, -4), file: `${FOLDER}/${name}`, codes: [...new Set(named(`${FOLDER}/${name}`).later.map((path) => fileOf(`${FOLDER}/${name}`, path)!))] }))
+
+test('no route of an instrument carries the blocks of a tab: each comes when its tab is drawn', () => {
+  assert.ok(ROUTES.every((file) => existsSync(file)))
+  const { files } = reached(ROUTES)
+  assert.ok(LISTS.every(({ file }) => files.has(file)), 'the routes were not followed')
+  const blocks = LISTS.flatMap(({ codes }) => codes.flatMap((code) => (code.startsWith(FOLDER) ? named(code).now.map((path) => fileOf(code, path)!) : [code])))
+  assert.ok(blocks.length > 60)
+  assert.deepEqual([...new Set(blocks)].filter((file) => files.has(file)), [])
+})
+
+test('the code of a tab brings none of another tab’s own', () => {
+  for (const { kind, codes } of LISTS) for (const code of codes) assert.deepEqual([...reached([code]).files].filter((file) => file !== code && LISTS.some((list) => list.file === file || list.codes.includes(file))), [], `${kind} ${code}`)
+})
+
+test('a tab is fetched ahead by what draws it, whatever its kind', () => {
+  assert.deepEqual(LISTS.map(({ kind }) => kind).sort(), Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company').sort())
+  for (const { kind, file } of LISTS) {
+    const lines = read(file).split('\n').filter((line) => line.startsWith('export '))
+    for (const line of lines) {
+      // Its `import()` has to be written inside `dynamic()`, or the page is sent without asking for the code of its tab.
+      const [, name, of, key, path, picked] = /^export const (\w+) = dynamic\(ofTab\('([a-z-]+)', '([a-z-]+)', \(\) => import\('(.+)'\)\.then\(\(tab\) => tab\.(\w+)\)\)\)$/.exec(line) ?? assert.fail(line)
+      assert.equal(of, kind, name)
+      assert.ok(INSTRUMENT_KINDS[kind as InstrumentKind].tabs.some((tab) => tab.key === key), `${name}: ${key}`)
+      assert.ok(path.endsWith(`/${kind}-${key}`), `${name}: ${path}`)
+      assert.ok(picked)
+    }
+  }
+})
+
+test('nothing of an instrument page brings an animation library', () => {
+  const { packages } = reached(ROUTES.filter((file) => !file.includes('/stocks/')), true)
+  assert.ok(packages.has('lenis') || packages.has('lucide-react'), 'the packages were not read')
+  assert.deepEqual([...packages].filter((name) => /^(framer-motion|motion|gsap)(\/|$)/.test(name)), [])
+})
