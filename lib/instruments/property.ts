@@ -31,9 +31,13 @@ export type HomePrices = Read & {
   /** Null where it cannot be said: a line that goes over a new way of counting. */
   falls: { since: InstrumentDate; to: InstrumentDate; largest: PriceFall | null } | null
 }
-export type LoanRates = Read & { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
+/** Which homes an average price is of, how each got its price, and what the price is of. All of it differs from one country to the next. */
+export type HomesPriced = 'all' | 'existing' | 'flats'
+export type HowPriced = 'sold' | 'appraised'
+export type AveragePrice = Read & { homes: HomesPriced; price: HowPriced; per: 'square metre' | 'home'; every: 'month' | 'quarter' | 'year'; unit: InstrumentUnit; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
+export type LoanRates = Read & { /** The country: whose money its loans are in. */ id: string; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
 /** How much of the new home loans has a rate that is variable or fixed for up to a year at first, in the country and in the euro area. `rest`: what is left of the country's newest month. No line at all where that month is the only one. */
-export type LoanTypes = LoanRates & { /** The country: whose money its loans are in. */ id: string; name: string; month: InstrumentDate; /** Of the country in that month. */ share: number; rest: number }
+export type LoanTypes = LoanRates & { name: string; month: InstrumentDate; /** Of the country in that month. */ share: number; rest: number }
 /** Prices over incomes. `compared`: how far they stand from their own average of all the years, in percent. Else the index itself, as years counted in two ways have no average. */
 export type HomesAndIncomes = Read & { compared: boolean; points: readonly SeriesPoint[]; breaks?: readonly InstrumentDate[]; gaps: readonly SeriesGap[] }
 /** What was lent in each whole quarter. One without a sum says why. None at all where no recent quarter has one. */
@@ -63,11 +67,14 @@ const WHOLE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 export const PERCENT: InstrumentUnit = { kind: 'percent' }, RATE: InstrumentUnit = { kind: 'percent', decimals: 2 }
 export const AFTER_INFLATION = 'After inflation', BEFORE_INFLATION = 'Before inflation'
 export const LOANS = { own: 'New loans', all: 'All loans', area: 'New loans, euro area' } as const
-export const ratesNote = ({ series }: Pick<LoanRates, 'series'>) => `New loans include renegotiated ones.${series.some(({ label }) => label === LOANS.area) ? ' The euro area is of the countries that were in it each month.' : ''}`
+/** The countries of the EU whose loans are in their own money. */
+const OWN_MONEY: ReadonlySet<string> = new Set(['country:czechia', 'country:denmark', 'country:poland', 'country:sweden'])
+export const ratesNote = ({ id, series }: Pick<LoanRates, 'id' | 'series'>) => {
+  const area = series.some(({ label }) => label === LOANS.area)
+  return `New loans include renegotiated ones.${OWN_MONEY.has(id) ? ` They are in the country’s own money${area ? ', and those of the euro area in euros' : ''}.` : ''}${area ? ' The euro area is of the countries that were in it each month.' : ''}`
+}
 /** The two parts. The second is not all fixed: most of it can be loans that turn variable later. */
 export const LOAN_TYPES = { short: 'Variable or fixed up to 1 year', long: 'Fixed for more than 1 year at first' } as const
-/** The countries whose figures count loans in their own money too. */
-const OWN_MONEY: ReadonlySet<string> = new Set(['country:czechia', 'country:denmark', 'country:poland', 'country:sweden'])
 export const loanTypesNote = ({ id, series }: Pick<LoanTypes, 'id' | 'series'>) => {
   const own = OWN_MONEY.has(id)
   return `Share of the amount of new home loans in euros${own ? ' and in the country’s own money' : ''}, renegotiated ones included. A rate fixed at first can turn variable later.${own && series.length > 1 ? ' The euro area counts loans in euros only.' : ''}`
@@ -107,6 +114,20 @@ export function loanColumns({ quarters, breaks }: LoansAgreed): ColumnItem[] {
   const apart = new Set(breaks.map((from) => quarters.find(({ date, value }) => date >= from && value !== null)?.date))
   return quarters.map(({ date, value, missing }, at) => ({ key: date, label: formatInstrumentDate(date), values: [value], ...(missing ? { missing } : {}), ...(at > 0 && apart.has(date) ? { apart: RECOUNTED } : {}) }))
 }
+
+/** What the average is of, as its line is named and as it is said under the chart. */
+export const HOMES_PRICED: Readonly<Record<HomesPriced, { label: string; note: string }>> = {
+  all: { label: 'All homes', note: 'All homes, new and existing, in the whole country' },
+  existing: { label: 'Existing homes', note: 'Existing homes, no new ones, in the whole country' },
+  flats: { label: 'Flats', note: 'Flats, new and existing, no houses, in the whole country' },
+}
+const HOW_PRICED: Readonly<Record<HowPriced, { meta: string; note: string; moves: string }>> = {
+  sold: { meta: 'Prices paid', note: 'at the prices paid', moves: 'sold' },
+  appraised: { meta: 'Appraised values', note: 'at the values given by appraisers, not the prices paid', moves: 'appraised' },
+}
+/** "Appraised values per m², average of each quarter". */
+export const averagePriceMeta = ({ price, per, every }: Pick<AveragePrice, 'price' | 'per' | 'every'>) => `${HOW_PRICED[price].meta} per ${per === 'home' ? 'home' : 'm²'}, average of each ${every}`
+export const averagePriceNote = ({ homes, price }: Pick<AveragePrice, 'homes' | 'price'>) => `${HOMES_PRICED[homes].note}, ${HOW_PRICED[price].note}. Before inflation. The average also moves with which homes are ${HOW_PRICED[price].moves}.`
 
 export const HOMES = 'Homes'
 export const COMMERCIAL_KINDS: Readonly<Record<CommercialKind, { label: string; note: string }>> = {

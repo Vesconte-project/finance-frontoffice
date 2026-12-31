@@ -7,7 +7,7 @@ import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapte
 import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
 import { DaysBlock, DecisionsBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { RegionsChapter } from '@/components/instruments/pages/country-regions'
-import { HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
+import { AveragePriceBlock, HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
 import { CountryLineBlock, CountryLineRoom, OtherCountriesChapter } from '@/components/instruments/pages/country-figures'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
@@ -28,7 +28,7 @@ import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { countryRegions } from '@/lib/instruments/regions-source'
-import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed, loanTypes } from '@/lib/instruments/property-source'
+import { averagePrice, commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed, loanTypes } from '@/lib/instruments/property-source'
 import { PROPERTY_SECTOR, propertyOf } from '@/lib/instruments/property-companies'
 import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
 import { hasNothing, mapAnswer, type Answer } from '@/lib/instruments/answer'
@@ -135,16 +135,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   /** Property: each block names its own source, so the tab has no line of them at its foot. */
   const property = async (view: TabView): Promise<{ real: RealBlocks }> => {
     const known = view.known ?? null, prices = homePrices(id, known), rates = loanRates(id, known), incomes = homesAndIncomes(id, known), loans = loansAgreed(id, known), types = loanTypes(id, known)
-    const commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known)
+    const average = averagePrice(id, known), commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known)
     const money = moneyIn(view), firms = countryCompaniesIn(id, known, money, PROPERTY_SECTOR).then((came) => mapAnswer(came, propertyOf)), full = `${withViewParam(carryViewParams(instrumentHref('country', slug, 'companies'), { get: (param) => view[param as ViewParam] ?? null }), 'sector', PROPERTY_SECTOR)}#list`
     const at = { name, page: instrumentHref('country', slug, 'property') }, after = { ...at, first: prices }
-    const [pricesHere, ratesHere, incomesHere, loansHere, typesHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans), inHand(types)])
+    const [pricesHere, ratesHere, incomesHere, loansHere, typesHere, averageHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans), inHand(types), inHand(average)])
     const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere, firmsHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions), inHand(firms)])
     return {
       real: {
         prices: { whole: () => <HomePricesChapter {...at} prices={pricesHere ?? prices} /> },
         rates: { blocks: { 'Loan rates': () => <LoanRatesBlock {...after} rates={ratesHere ?? rates} /> } },
         incomes: { blocks: { 'Prices and incomes': () => <HomesAndIncomesBlock {...after} incomes={incomesHere ?? incomes} /> } },
+        average: { blocks: { 'Average price': (waiting) => <AveragePriceBlock {...after} average={averageHere ?? average} waiting={waiting} /> } },
         types: { blocks: { 'Loan types': (waiting) => <LoanTypesBlock {...after} id={id} types={typesHere ?? types} waiting={waiting} /> } },
         loans: { blocks: { 'New home loans': () => <LoansAgreedBlock {...after} loans={loansHere ?? loans} /> } },
         regions: { whole: (_, waiting) => <RegionsChapter {...after} id={id} known={known} regions={regionsHere ?? regions} waiting={waiting} /> },

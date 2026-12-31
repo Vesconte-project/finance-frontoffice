@@ -10,8 +10,8 @@ import { Block, Foot, inPlaceOf, None, type At, type Came } from '@/components/i
 import { SourceWords } from '@/components/instruments/SourceLines'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { NO_FIGURES, NO_FIGURES_HERE, NOT_YET } from '@/lib/instruments/country-figures'
-import { ROOM_COMMERCIAL, ROOM_INCOMES, ROOM_LOANS, ROOM_PRICES, ROOM_RATES, roomTypes } from '@/lib/instruments/country-rooms'
-import { anewWords, averageName, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, INCOMES_NOTE, LOAN_TYPES, LOANS_NOTE, loanTypesNote, NO_QUARTER, NO_QUARTER_WHY, PERCENT, RATE, ratesNote, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from '@/lib/instruments/property'
+import { ROOM_AVERAGE, ROOM_COMMERCIAL, ROOM_INCOMES, ROOM_LOANS, ROOM_PRICES, ROOM_RATES, roomTypes } from '@/lib/instruments/country-rooms'
+import { anewWords, averageName, averagePriceMeta, averagePriceNote, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, INCOMES_NOTE, LOAN_TYPES, LOANS_NOTE, loanTypesNote, NO_QUARTER, NO_QUARTER_WHY, PERCENT, RATE, ratesNote, type AveragePrice, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from '@/lib/instruments/property'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { SeriesRange } from '@/lib/instruments/view'
 import styles from './CountryProperty.module.css'
@@ -45,12 +45,19 @@ function Prices({ id = 'prices', view, counts, anew, falls, sources, instead }: 
 const opensOn = (ranges: readonly SeriesRange[]) => (ranges.find(({ key }) => key === '10Y') ?? ranges[ranges.length - 1])?.key
 
 /** Plain lines: a filled one that does not stand on zero looks like more than it is. */
-const Rates = ({ series, ranges, gaps, sources }: LoanRates) => (
-  <InstrumentPanel note={<Foot note={ratesNote({ series })} sources={sources} />}>
+const Rates = ({ id, series, ranges, gaps, sources }: LoanRates) => (
+  <InstrumentPanel note={<Foot note={ratesNote({ id, series })} sources={sources} />}>
     <SeriesChart ariaLabel="Interest rates of home loans" unit={RATE} headline="level" fill="none" series={series} ranges={ranges} defaultRange={opensOn(ranges)} gaps={gaps} />
   </InstrumentPanel>
 )
 export const LoanRatesBlock = ({ rates, ...at }: At & { rates: Came<LoanRates> }) => <Block answer={rates} title="Loan rates" room={<Rates {...ROOM_RATES} />} {...at}>{(came) => <Rates {...came} />}</Block>
+
+const Average = (came: AveragePrice) => (
+  <InstrumentPanel meta={averagePriceMeta(came)} note={<Foot note={averagePriceNote(came)} sources={came.sources} />}>
+    <SeriesChart ariaLabel="Average price of homes" unit={came.unit} headline="level" named fill="none" series={came.series} ranges={came.ranges} defaultRange={opensOn(came.ranges)} gaps={came.gaps} />
+  </InstrumentPanel>
+)
+export const AveragePriceBlock = ({ average, ...at }: At & { average: Came<AveragePrice>; waiting: ReactNode }) => <Block answer={average} title="Average price" room={<Average {...ROOM_AVERAGE} />} {...at}>{(came) => <Average {...came} />}</Block>
 
 const Part = ({ words, value, name, month }: Pick<LoanTypes, 'name' | 'month'> & { words: string; value: number }) => <p className={styles.said}>{words}, {name}: <strong>{formatInstrumentValue(value, PERCENT)}</strong> in {formatInstrumentDate(month)}</p>
 /** The chart is of the first part alone, as the two always make a whole. The second is said with its month, and so is the first where that month is the only one. */
