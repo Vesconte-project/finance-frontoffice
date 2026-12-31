@@ -1,0 +1,66 @@
+/* Two columns by the width of the panel, not of the window: the newest trades can stand beside it. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.5rem 2rem;
+  min-width: 0;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.filers {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.trades,
+.who {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.latest {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.latest li {
+  padding-block: 0.625rem;
+}
+
+.latest li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.said {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  overflow-wrap: anywhere;
+}

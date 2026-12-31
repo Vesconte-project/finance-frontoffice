@@ -100,6 +100,8 @@ test('a survey of the rate is chosen by who and by which dates, on a phone', asy
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await expect(history.getByRole('combobox', { name: 'Meeting' })).toBeVisible()
   await expect(history).toContainText('Older meetings are left out.')
+  // It opens on the last meeting whose rate is known.
+  await expect(history).toContainText(/What followed: \d\.\d+%, the rate after the meeting of Dec 10, 2026\./)
   await expect(now).toContainText('Meetings held since are left out.')
   await now.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Committee, by year' })
   await expect(now).toContainText('Policy rate, end of the year, edition of Dec 2026')

@@ -424,7 +424,7 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
   assert.ok(business.indexOf('label="How the business works"') > 0 && business.indexOf('label="How the business works"') < business.indexOf('<WhatItDependsOn'))
 
   // Ownership chapters in the Spec's order, with the buybacks the cash-flow statements report.
-  const chapters = ['id="who-owns"', 'id="insiders"', '<BuybacksChapter', '<PricePaysForChapter', '<PriceHistoryChapter'].map((token) => ownership.indexOf(token))
+  const chapters = ['id="who-owns"', '<InsidersChapter', '<BuybacksChapter', '<PricePaysForChapter', '<PriceHistoryChapter'].map((token) => ownership.indexOf(token))
   assert.ok(chapters.every((index) => index > 0))
   assert.deepEqual([...chapters].sort((a, b) => a - b), chapters)
   assert.match(ownership, /label="Buybacks"/)
