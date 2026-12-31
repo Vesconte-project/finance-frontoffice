@@ -28,7 +28,7 @@ export type MapPlace = { key: string; name: string; says: string; shade?: Shade 
  *
  * Usage: `<RegionMap country="PT" level="nuts3" outlines={outlines} places={places} limits={shadeLimits(view, shades)} ariaLabel="Net arrivals by region" selected={id} onSelect={choose} />`
  */
-export default function RegionMap({ country, level, outlines, places, limits, without, ariaLabel, selected, onSelect }: {
+export default function RegionMap({ country, level, outlines, places, limits, without, ariaLabel, selected, onSelect, unseen }: {
   /** Whose file of outlines it is. */
   country: string
   level: PlaceLevel
@@ -42,17 +42,20 @@ export default function RegionMap({ country, level, outlines, places, limits, wi
   ariaLabel: string
   selected: string
   onSelect: (key: string) => void
+  /** Only its room and its legend, to keep a place: no outline is asked for or drawn. */
+  unseen?: true
 }) {
   const [came, setCame] = useState<OutlineFile | 'failed' | null>(null), [turn, setTurn] = useState(0)
   useEffect(() => {
+    if (unseen) return
     let here = true
     outlineFile(country).then((file) => { if (here) setCame(file) }, () => { if (here) setCame('failed') })
     return () => { here = false }
-  }, [country, turn])
+  }, [country, turn, unseen])
   return (
     <div className={styles.root}>
       <div className={styles.room} style={{ '--ratio': outlines.size[0] / outlines.size[1] } as React.CSSProperties}>
-        {came === null ? <div className={styles.waits} aria-busy="true"><LoadingPulse label="Loading map" /></div>
+        {unseen ? null : came === null ? <div className={styles.waits} aria-busy="true"><LoadingPulse label="Loading map" /></div>
           : came === 'failed' ? <div className={styles.waits}><StatePrompt compact id="company.failed" params={{ ticker: 'The map' }} actions={(copy) => <Button size="sm" onClick={() => { setCame(null); setTurn(turn + 1) }} data-analytics-id="regions_map_retry">{copy.primary}</Button>} /></div>
             : <Drawn file={came} level={level} places={places} ariaLabel={ariaLabel} selected={selected} onSelect={onSelect} />}
       </div>

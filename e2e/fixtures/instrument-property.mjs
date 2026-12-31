@@ -11,7 +11,7 @@ import { instrumentRegionsFixture } from './instrument-regions.mjs'
  * - `country:qa-homes-none`  no line of homes, and not among the countries beside each other
  * - `country:qa-homes-plain` as the first one, for its regions (`instrument-regions.mjs`, which has those of all of them)
  * - `country:qa-homes-rents` as the first one, with a year of rent by place
- * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page
+ * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page; `country:portugal` too, with regions, whose place the site keeps by its name
  */
 const PERCENT = { kind: 'percent', currency: null }, EUR = { kind: 'money-compact', currency: 'EUR' }, LATE_MS = 3_000
 const LONG = { 6: '6M', 12: '1Y', 60: '5Y', 120: '10Y', 240: '20Y' }
@@ -154,7 +154,7 @@ ANSWERS.commercial_property_prices = (id, name, few) => commercialAnswer(id, nam
 /** The size of a figure in the first country of its list, and how far the last one with it is under that. */
 const LISTED = { public_investment: [6, 4], property_taxes: [2.4, 2.4], price_level: [180, 120], price_level_housing: [200, 150], electricity_homes: [0.36, 0.27], electricity_companies: [0.25, 0.18], gas_homes: [0.2, 0.15] }
 const listOf = (figure) => { const [most, fall] = LISTED[figure]; return OTHERS.filter(([id]) => id !== 'country:qa-homes-few').map(([id, name], at, all) => [id, name, id.endsWith('behind') ? null : round(most - (fall * at) / (all.length - 2), 4)]) }
-const NAMES = { 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-rents': 'Qa Rented Homes', germany: 'Qa Late Few Homes', 'united-kingdom': 'Qa Late Rented Homes', 'qa-homes-old': 'Qa Old Homes', 'qa-homes-down': 'Qa Down Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-plain': 'Qa Plain Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
+const NAMES = { 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-rents': 'Qa Rented Homes', portugal: 'Qa Late Whole Homes', germany: 'Qa Late Few Homes', 'united-kingdom': 'Qa Late Rented Homes', 'qa-homes-old': 'Qa Old Homes', 'qa-homes-down': 'Qa Down Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-plain': 'Qa Plain Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
 const OTHERS = [['country:qa-homes', NAMES['qa-homes'], 61.5], ['country:qa-homes-few', NAMES['qa-homes-few'], -12.4], ...Array.from({ length: 39 }, (_, at) => [`country:qa-place-${at + 1}`, `Qa Place ${at + 1}`, round(96 - at * 3.1, 2)]), ['country:qa-place-stopped', 'Qa Place Stopped', null], ['country:qa-place-behind', 'Qa Place Behind', null]]
 const FAILS = { 'qa-homes-old': { status: 422, body: { detail: 'No such line.' } }, 'qa-homes-down': { status: 500, body: { detail: 'fixture failure' } } }
 
@@ -182,7 +182,7 @@ export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
   if (FAILS[slug]) return FAILS[slug]
   if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
   const body = slug.startsWith('qa-homes-none') ? null : ANSWERS[key](id, name, slug === 'qa-homes-few')
-  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') ? { delayMs: LATE_MS } : {}) }
+  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') || slug === 'portugal' ? { delayMs: LATE_MS } : {}) }
 }
 
 /** Their rows in the search list. */

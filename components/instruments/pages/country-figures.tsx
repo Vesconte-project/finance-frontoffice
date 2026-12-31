@@ -48,7 +48,7 @@ export const inPlaceOf = (answer: Came<unknown>, room: ReactNode, inside: ReactN
  * while the backend does not know the figure. `heading`: the panel's own, where the chapter over it has another.
  * `chapter`: what stands around the block, which `waiting` has too; `unseen`, it is a second one on the page.
  */
-export function Block<T>({ answer, title, heading, room, waiting = null, chapter, children, name, ...at }: At & { answer: Came<T>; title: string; heading?: string; room: ReactNode; waiting?: ReactNode; chapter?: (inside: ReactNode, unseen?: true) => ReactNode; children: (data: T) => ReactNode }) {
+export function Block<T>({ answer, title, heading, room, waiting = null, chapter, children, name, ...at }: At & { answer: Came<T>; title: string; heading?: string; room: ReactNode; /** What stands there until it is known, where that is not a panel that loads. */ waits?: ReactNode; waiting?: ReactNode; chapter?: (inside: ReactNode, unseen?: true) => ReactNode; children: (data: T) => ReactNode }) {
   const inPlace = (inside: ReactNode) => inPlaceOf(answer, room, inside), around = (inside: ReactNode) => (chapter ? chapter(inPlace(inside)) : inPlace(inside))
   return (
     <Answered answer={answer} name={title} ticker={name} limit="instrument" around={around} {...at}>
@@ -92,7 +92,7 @@ const Countries = ({ figure, by, id, name, tab, unseen }: { figure: CountryFigur
 /** The country against others, one measure at a time; every bar is held against the line of the page's own country. Only the measures that the backend answers are offered. */
 export function OtherCountriesChapter({ id, tab, measures, compared, waiting, name, unplaced, ...at }: At & { /** The country of the page. */ id: string; /** The tab the others open on. */ tab?: string; measures: readonly CountryFigure[]; compared: Came<Compared>; /** The whole chapter as it waits. */ waiting: ReactNode; /** The page has said already that its country has no figure of these. */ unplaced?: true }) {
   const [chosen, choose] = useState<CountryFigure>(measures[0]), long = isLong(measures)
-  const inPlace = (inside: ReactNode) => inPlaceOf(compared, <Countries figure={chosen} by={roomCountries(chosen)} id={unplaced ? '' : OWN} name={null} unseen />, inside)
+  const inPlace = (inside: ReactNode, figure = chosen) => inPlaceOf(compared, <Countries figure={figure} by={roomCountries(figure)} id={unplaced ? '' : OWN} name={null} unseen />, inside)
   const chapter = (inside: ReactNode, actions?: ReactNode) => <ResearchChapter id="others" label={OTHERS} actions={actions}>{inside}</ResearchChapter>
   return (
     <Answered
@@ -104,8 +104,8 @@ export function OtherCountriesChapter({ id, tab, measures, compared, waiting, na
         if (came === null) return chapter(inPlace(<None subject={OTHERS} reason={NO_FIGURES} why="None of the sources used here compares countries on this." />))
         const { figure, answer } = came.find((one) => one.figure === chosen) ?? came[0]
         return chapter(
-          <Answered key={figure} answer={answer} name={countryFigure(figure).label} ticker={name} limit="instrument" around={inPlace} {...at}>
-            {(by) => inPlace(<Countries figure={figure} by={by} id={id} name={unplaced ? null : name} tab={tab} />)}
+          <Answered key={figure} answer={answer} name={countryFigure(figure).label} ticker={name} limit="instrument" around={(inside) => inPlace(inside, figure)} {...at}>
+            {(by) => inPlace(<Countries figure={figure} by={by} id={id} name={unplaced ? null : name} tab={tab} />, figure)}
           </Answered>,
           <ChoiceControl label="Measure" value={figure} onChange={choose} options={optionsOf(came.map((one) => one.figure))} listed={long} />,
         )

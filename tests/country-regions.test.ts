@@ -58,10 +58,11 @@ test('the place of late regions is drawn with as many of them as the country has
   const sizes = Object.entries(codes).map(([country, levels]) => [country, (levels.nuts3 ?? levels.municipality).length])
   assert.deepEqual(Object.values(PLACES).map(([...one]) => one).sort(), sizes.sort())
   for (const [id, [country, many]] of Object.entries(PLACES)) {
-    const { view } = roomRegions(id), [level] = Object.keys(codes[country]).slice(-1) as PlaceLevel[]
-    assert.equal(view.places.length, many)
+    const { view, many: has } = roomRegions(id)!, [level] = Object.keys(codes[country]).slice(-1) as PlaceLevel[]
+    assert.deepEqual([has, view.places.length], [many, Math.min(many, 19)])
     assert.equal(outlinesOf(view)?.country ?? null, OUTLINES[country]?.levels.includes(level) ? country : null, id)
   }
+  assert.equal(roomRegions('country:japan'), null)
 })
 
 test('a level without outlines has no map', () => {

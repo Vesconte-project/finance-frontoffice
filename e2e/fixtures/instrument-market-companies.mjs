@@ -94,9 +94,9 @@ function answerOf(id, name, rows, query) {
   }
 }
 
-const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5', 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
-const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP'), 'qa-homes': NORTH, 'qa-homes-few': many(4, 'QF'), 'qa-homes-none': [], 'qa-homes-late': NORTH, 'qa-homes-none-late': [] }
-const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5', 'qa-homes-late', 'qa-homes-none-late'])
+const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5', 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-late': 'Qa Late Homes', portugal: 'Qa Late Whole Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
+const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP'), 'qa-homes': NORTH, 'qa-homes-few': many(4, 'QF'), 'qa-homes-none': [], 'qa-homes-late': NORTH, portugal: NORTH, 'qa-homes-none-late': [] }
+const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5', 'qa-homes-late', 'portugal', 'qa-homes-none-late'])
 
 const BESIDE = { 'qa-land': NORTH, 'euro-area': NORTH, 'qa-under': NORTH, 'qa-turned': NORTH, 'united-states': MOST, 'qa-few': THREE, 'qa-old': NORTH, 'qa-long': MOST, 'qa-long-few': THREE, 'qa-long-none': [] }
 /** The profits of `rows` over their price, beside `value`. A loss is the lowest, and in no bar. */
@@ -155,7 +155,7 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (slug === 'qa-north' && ((query.get('sector') === 'Energy' && query.get('page') === '1') || query.get('sort') === 'priceToEarnings')) return UNREADY
   const every = query.get('set') === 'listed' && ROWS[slug].length > 100 ? [...ROWS[slug], ...ELSEWHERE] : ROWS[slug]
   // Only the first answer is late: what a reader asks for after it is not. That of the property companies is of their sector.
-  const opening = !query.has('sort') || (slug.startsWith('qa-homes') && query.get('sector') === 'Real Estate' && query.get('sort') === 'value' && query.get('page') === '0')
+  const opening = !query.has('sort') || ((slug.startsWith('qa-homes') || slug === 'portugal') && query.get('sector') === 'Real Estate' && query.get('sort') === 'value' && query.get('page') === '0')
   const code = query.get('currency') ?? 'USD'
   if (RATES[code] === undefined) return { status: 422, body: { detail: 'No such currency.' } }
   const answer = answerOf(id, NAMES[slug], every, query)

@@ -1026,6 +1026,15 @@ test('homes: figures counted in another way stay, with since when, and without w
   assert.doesNotMatch(text, /didn’t load|Try again/)
 })
 
+test('no two parts of a page have one id, the unseen place of a late block among them', async () => {
+  const late = (came) => Object.assign(Promise.resolve(came.settled), { settled: came.settled, late: true }), all = (given) => Object.fromEntries(Object.entries(given).map(([key, came]) => [key, typeof came === 'function' ? (...asked) => late(came(...asked)) : late(came)]))
+  for (const [tab, more] of [['property', {}], ['property', { regions: ready('not-yet'), compared: ready('not-yet') }], ['property', { prices: ready(null) }], ['cost-of-living', {}]]) {
+    const { html } = await country('qa-north', '', all({ ...property(), firmsIn, ...more }), tab), ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
+    assert.match(html, /InPlaceOf\.place" aria-hidden="true"/)
+    assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), [], tab)
+  }
+})
+
 test('property: what the backend does not know yet is announced in its place, and only the measures it has are offered', async () => {
   const waits = ready('not-yet'), homes = property().compared().settled.data.slice(0, 1)
   const { html } = await country('qa-north', '', { regions: waits, types: waits, commercial: waits, public_investment: waits, property_taxes: waits, compared: ready(homes) }, 'property')
