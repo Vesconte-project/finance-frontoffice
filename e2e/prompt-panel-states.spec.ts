@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * Every PromptPanel status on every surface, from the copy catalog, through the
@@ -154,7 +155,7 @@ test.describe('screenshots for visual review', () => {
             const panel = page.locator('[data-prompt-panel]')
             await expect(panel).toBeVisible()
             // Hydrated first, and no injected caret style, so the capture cannot race React.
-            await page.waitForLoadState('networkidle')
+            await hydrated(page)
             await page.screenshot({ path: path.join(captureDir, `${surface}-${status}-${viewport.name}-${scheme}.png`), caret: 'initial' })
             const text = (selector: string) => panel.locator(selector).allInnerTexts().then((parts) => parts.join(' '))
             counts[`${surface}/${status}`] = {

@@ -4,6 +4,7 @@ import { createClerkClient } from '@clerk/backend'
 import { randomBytes } from 'node:crypto'
 import { qaqLastYear, tickerFinancialStatementsFixture } from './fixtures/ticker-page.mjs'
 import { windowStart, type HistoryTier } from '../lib/statement-period'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * Fundamentals by year and by quarter (docs/design/quarterly-view-spec.md) on fixture tickers:
@@ -286,7 +287,7 @@ test('each view reads only the statements it draws, once', async ({ page }) => {
     await backendCalls()
     await page.goto(path)
     await expect(page.locator('#revenue [data-chart-frame]').first()).toBeVisible()
-    await page.waitForLoadState('networkidle')
+    await hydrated(page)
     const calls = await backendCalls()
     reads[view] = calls.flatMap((call) => {
       const url = new URL(call, stub)

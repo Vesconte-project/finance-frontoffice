@@ -3,6 +3,7 @@ import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed } from '../lib/model-lab/fixtures/source'
 import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks) on the
@@ -347,7 +348,7 @@ for (const width of [1440, 390]) {
     }
     await open(page, `${QUIET}?tab=checks#check-snapshot_by_content_hash`, 'role=investor;plan=pro;detail=v2')
     await expect(row).toBeInViewport()
-    await page.waitForLoadState('networkidle')
+    await hydrated(page)
     await page.keyboard.press('Escape')
     await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }))
     await page.waitForTimeout(300)

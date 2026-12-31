@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * Listings we track and the display currency on the ticker pages, against the
@@ -36,7 +37,7 @@ test('the page reads in the listing currency until a currency is chosen; nothing
     if (new URL(request.url()).pathname === '/api/currencies') currencyReads.push(request.url())
   })
   await page.goto('/stocks/QAK')
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   expect(currencyReads).toEqual([])
   await expect(page.locator('[data-ticker-price]')).toHaveText('₩75,000')
   await expect(page.locator('[data-ticker-price-converted]')).toHaveCount(0)

@@ -221,7 +221,7 @@ test('the weeks of a link are fetched only when they are asked for', async ({ pa
   const others = chapter(page, 'others'), scripts: string[] = []
   await others.getByRole('button', { name: /Large US companies/ }).click()
   await expect(others.getByText('Range', { exact: true })).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  // A script that was asked for before is not one of these, whether or not it has come.
   page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(request.url()) })
   await others.getByRole('radio', { name: 'By week' }).click()
   await expect(others.getByLabel('Weeks of Qa Bit and of Large US companies').first()).toBeVisible()

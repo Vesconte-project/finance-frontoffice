@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * Run page polish (README free unit 7) on the round-3 board RunReport-Checks: a failed guard is
@@ -78,7 +79,7 @@ test('whole-page captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async (
       const p = await context.newPage()
       await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
       await open(p, `role=${role};detail=audit`)
-      await p.waitForLoadState('networkidle').catch(() => undefined)
+      await hydrated(p)
       await p.screenshot({ path: join(out, `run-${role}-${scheme}-1440.png`), fullPage: true, animations: 'disabled' })
       await context.close()
     }
