@@ -41,7 +41,7 @@ type Kept = {
 }
 const yearOfRent = (homes: string) => ({
   label: `Year of rent, ${homes}`, counts: `Twelve months of rent as a share of the price of ${homes}, before costs`, sent: 'percent', basis: null, rent: true,
-  note: 'The rent is the average under new and old contracts, not what a new letting would bring. The homes let and the homes sold are not the same homes. The two averages are made differently, so the share runs a little high. The figure of each month is an average of three months. Both are estimates and are revised; places with few sales move more.',
+  note: 'Average rent under new and old contracts, not what a new letting would bring. The homes let are not the homes sold. The two averages are made differently, so the share runs a little high. Each month is an average of three months. Estimates, revised later; places with few sales move more.',
 } as const)
 export const PLACE_FIGURES = {
   net_arrivals: { label: 'Net arrivals', counts: 'People who moved in less those who moved out, per 1,000 residents', sent: 'per_thousand', basis: null, signed: true, per: 'per 1,000 residents', note: 'Moves inside the country count too, and so do corrections of the count.' },
@@ -54,8 +54,8 @@ export const PLACE_FIGURES = {
 } as const satisfies Record<string, Kept>
 export type PlaceFigure = keyof typeof PLACE_FIGURES
 export const placeFigure = (figure: PlaceFigure): Kept => PLACE_FIGURES[figure]
-/** The countries whose places have a year of rent: their block is taller, and its room is kept before the answer comes. */
-export const RENTED: ReadonlySet<string> = new Set(['country:united-kingdom'])
+/** The countries whose block is taller, since its list has a box to find a place or, with it, what a year of rent is made of: its room is kept before the answer comes. */
+export const ROOMS: Readonly<Record<string, 'search' | 'rent'>> = { 'country:france': 'search', 'country:germany': 'search', 'country:italy': 'search', 'country:united-kingdom': 'rent' }
 /** A figure as it is written, a change with its sign. */
 export const placeWords = ({ figure, unit }: Pick<PlacesView, 'figure' | 'unit'>, value: number, short = false) => (placeFigure(figure).signed ? formatSignedInstrumentValue : formatInstrumentValue)(value, unit, short)
 export const isPlaceFigure = (key: string): key is PlaceFigure => Object.hasOwn(PLACE_FIGURES, key)
@@ -147,6 +147,13 @@ export function rentWords({ unit, money }: Pick<PlacesView, 'unit' | 'money'>, {
 }
 
 export const missingOf = ({ last, later }: Place) => (later ? 'Not known then' : last ? `Last in ${last}` : 'No figures')
+/** What the places without a figure are, for the legend, in the words of their rows where those are of no year. Undefined where each has one. */
+export function withoutWords({ figure, period, places }: Pick<PlacesView, 'figure' | 'period' | 'places'>): string | undefined {
+  const without = places.filter(({ value }) => value === null)
+  if (!without.length) return undefined
+  if (placeFigure(figure).rent) return [...new Set(without.map(missingOf))].sort().join(' or ').replace(' or Not', ' or not')
+  return period ? `No figure for ${formatInstrumentDate(period)}` : 'No shared year'
+}
 /** What a row says under its name: a month that is not that of the map or is late, and what the source marked. */
 const basisOf = ({ rent, marks }: Place, period?: InstrumentDate | null) => [...(rent && (rent.late || rent.month !== period) ? [monthOf(rent)] : []), ...marks.map((mark) => MARKS[mark])].join(', ')
 /** The rows of the list. `shades`: those of the map beside it, where there is one. `period`: that of the map. */

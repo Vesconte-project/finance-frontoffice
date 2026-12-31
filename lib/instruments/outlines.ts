@@ -16,7 +16,7 @@ export type OutlineFile = {
 } & Readonly<Partial<Record<PlaceLevel, Readonly<Record<string, string>>>>>
 
 type Credit = readonly { words: string; href: string }[]
-export type Outlines = { size: readonly [number, number]; levels: readonly PlaceLevel[]; /** The list of an office with codes of its own, with its year. A later list has no map until its outlines are here. */ codes?: string; credit: Credit }
+export type Outlines = { size: readonly [number, number]; levels: readonly PlaceLevel[]; /** The list of an office with codes of its own, with its year. A later list has no map until its outlines are here. */ codes?: string; credit: Credit; /** The lines of the credit stand each by itself, in the words of the office. */ sentences?: true }
 
 const BOTH = ['nuts3', 'nuts2'] as const
 const CC_BY = { words: 'CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' }
@@ -38,7 +38,7 @@ export const OUTLINES: Readonly<Record<string, Outlines>> = {
   FR: { size: [1008, 1192], levels: BOTH, credit: [NATURAL_EARTH] },
   GB: {
     // Read on 2026-12-31: "supplied under the Open Government Licence", with these two lines in its own words. The edition is "Local Authority Districts (May 2026) Boundaries UK BUC".
-    size: [946, 1008], levels: ['municipality'], codes: 'Local authorities 2026',
+    size: [946, 1008], levels: ['municipality'], codes: 'Local authorities 2026', sentences: true,
     credit: [
       { words: 'Source: Office for National Statistics licensed under the Open Government Licence v.3.0', href: 'https://www.ons.gov.uk/methodology/geography/licences' },
       { words: 'Contains OS data © Crown copyright and database right 2026', href: 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/' },

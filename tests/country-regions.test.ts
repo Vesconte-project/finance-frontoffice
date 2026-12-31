@@ -7,7 +7,7 @@ import { AnswerError } from '../lib/instruments/contract'
 import { NOT_YET } from '../lib/instruments/country-figures'
 import { centreOf, nextPlace } from '../lib/instruments/outline-geometry'
 import { OUTLINES, outlinesOf } from '../lib/instruments/outlines'
-import { calledOf, foundIn, lineWords, leftOut, missingOf, placeIn, ranked, rentWords, rowsOf, shadeLimits, shadesOf, viewWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
+import { calledOf, foundIn, lineWords, leftOut, missingOf, placeIn, ranked, rentWords, ROOMS, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
 import { readOpening, readPlaceLine, readPlaces } from '../lib/instruments/regions-reader'
 import { countryRegions } from '../lib/instruments/regions-source'
 // The answers of the stub backend.
@@ -51,6 +51,11 @@ test('every outline names its source with a link, and none is of Eurostat', () =
   assert.deepEqual(OUTLINES.FI.credit.map(({ words }) => words), ['Statistics Finland, regions 2024, downloaded December 30, 2026', 'CC BY 4.0'])
   assert.deepEqual(OUTLINES.GB.credit.map(({ words }) => words), ['Source: Office for National Statistics licensed under the Open Government Licence v.3.0', 'Contains OS data © Crown copyright and database right 2026'])
   assert.deepEqual(OUTLINES.PT.credit.slice(0, 2).map(({ words }) => words), ['Direção-Geral do Território', 'CC BY 4.0'])
+})
+
+test('each country with a box to find a place has its room kept', () => {
+  const slugs: Record<string, string> = { DE: 'germany', FR: 'france', GB: 'united-kingdom', IT: 'italy' }, long = Object.keys(codes).filter((country) => Object.values(codes[country]).some((all) => all.length >= SEARCHED))
+  assert.deepEqual(long.map((country) => `country:${slugs[country]}`).sort(), Object.keys(ROOMS).sort())
 })
 
 test('a level without outlines has no map', () => {
@@ -249,6 +254,8 @@ test('a place of another month says it, and one that is late says that too', () 
 test('a place whose figure was read after the past day says so', () => {
   const view = rents((body) => { body.places[4].missing = 'not_known_then' })
   assert.deepEqual([missingOf(view.places[4]), rowsOf(view.places).at(-1)?.missing], ['Not known then', 'Not known then'])
+  const all = (missing: string[]) => withoutWords(rents((body) => { body.places = body.places.slice(0, 7); missing.forEach((one, at) => { body.places[at] = { ...body.places[at], value: null, missing: one } }); if (!missing.length) body.places.splice(4, 1); else if (missing.length < 5) body.places[4].missing = missing[0] }))
+  assert.deepEqual([all([]), all(['no_source']), all(['not_known_then']), all(['not_known_then', 'no_source'])], [undefined, 'No figures', 'Not known then', 'No figures or not known then'], 'the legend has the words of the rows')
   assert.throws(() => rents((body) => { body.places[4].missing = 'something_new' }), AnswerError)
 })
 

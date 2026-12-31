@@ -53,6 +53,21 @@ test('the map is read with the keyboard, small places are drawn again in a frame
   await expect(regions(page)).toContainText('the price of terraced houses, before costs')
   await expect(regions(page).getByRole('heading', { name: 'Qa Town 005' })).toBeVisible()
 })
+
+test('a name that was written does not cut a measure that has no box', async ({ page }) => {
+  await open(page, 'germany')
+  const rows = regions(page).getByRole('list', { name: /by region$/ }).getByRole('button'), measure = regions(page).getByRole('combobox', { name: 'Measure' })
+  await regions(page).getByRole('searchbox').fill('region 112')
+  await expect(rows).toHaveCount(1)
+  await measure.selectOption('Income')
+  await expect(regions(page).getByRole('searchbox')).toHaveCount(0, { timeout: 15_000 })
+  // The first ten, and the chosen one.
+  await expect(rows).toHaveCount(11)
+  await measure.selectOption('Net arrivals')
+  await expect(regions(page).getByRole('searchbox')).toHaveValue('region 112')
+  await expect(rows).toHaveCount(1)
+})
+
 async function find(page: Page, term: string) {
   await regions(page).getByRole('searchbox').fill(term)
   await list(page).getByRole('button').first().click()
@@ -80,13 +95,13 @@ test('nothing under it moves with a choice or a late answer, and no width is too
     await list(page).getByRole('button').nth(0).click()
     await expect(regions(page).locator('[aria-busy="true"]')).toHaveCount(0)
   }
-  for (const width of [1440, 768, 360]) {
+  for (const slug of ['united-kingdom', 'germany']) for (const width of [1440, 1024, 768, 360]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/countries/united-kingdom/property', { waitUntil: 'commit' })
+    await page.goto(`/countries/${slug}/property`, { waitUntil: 'commit' })
     await expect(under).toBeVisible()
     await expect(regions(page).getByRole('searchbox')).toHaveCount(0)
     const waits = await high()
     await expect(regions(page).getByRole('searchbox')).toBeVisible({ timeout: 15_000 })
-    expect(Math.abs((await high()) - waits), `a late answer at ${width}`).toBeLessThanOrEqual(8)
+    expect(Math.abs((await high()) - waits), `a late answer of ${slug} at ${width}`).toBeLessThanOrEqual(8)
   }
 })
