@@ -11,7 +11,7 @@ const list = (page: Page) => page.locator('[data-company-list]')
 /** Each way the blocks can be: whole, a yield under zero, few companies, no yield, every note, and those of a fund. */
 const PAGES = ['/yields/qa-land/stocks', '/yields/united-states/stocks', '/yields/qa-under/stocks', '/yields/qa-few/stocks', '/yields/qa-old/stocks', '/yields/euro-area/stocks', '/countries/qa-north?currency=USD', '/countries/iceland?currency=EUR', '/countries/egypt?currency=EUR', '/countries/qa-tardy-fund?currency=EUR', '/indices/qa-paid']
 /** Many companies, three, none and one that failed: at the reader's limit there is one message for the tab, and its other blocks go. And of a return its two parts, three, those of a fund, one alone, and a backend that does not know them. */
-const LATE = [...['', '-few', '-none', '-down'].map((way) => `/yields/qa-long${way}/stocks`), '/countries/qa-tardy', '/countries/qa-tardy?currency=EUR', '/countries/qa-tardy-fund', '/countries/qa-tardy-fund?currency=EUR', '/countries/qa-tardy-one', '/countries/qa-tardy-old']
+const LATE = [...['', '-few', '-none', '-down'].map((way) => `/yields/qa-long${way}/stocks`), '/countries/qa-tardy', '/countries/qa-tardy?currency=EUR', '/countries/qa-tardy-fund', '/countries/qa-tardy-fund?currency=EUR', '/countries/qa-tardy-one', '/countries/qa-tardy-old', '/countries/qa-two-rates-late?currency=USD']
 
 for (const width of [1440, 768, 320]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`no page is wider than the screen, ${width} wide, ${colorScheme}`, async ({ page }) => {

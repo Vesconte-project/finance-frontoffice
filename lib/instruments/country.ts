@@ -225,6 +225,8 @@ export type CountryBubble = {
   shades: Readonly<Record<string, readonly (number | null)[]>>
   /** By colour key, "since Apr 12, 2001", where its change does not start when the colour's period does. */
   late?: Readonly<Record<string, string>>
+  /** The colours that are a change with exchange rates of two sources. */
+  acrossRates?: readonly string[]
   /** Why it has no colour, by colour key. */
   missing?: Readonly<Record<string, string | undefined>>
   /** What its colour is of: "DAX, with dividends". */
