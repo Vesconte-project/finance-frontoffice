@@ -2,7 +2,7 @@ import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
-import { MonthsBlock } from '@/components/instruments/pages/credit-tabs'
+import { BreakdownBlock, MonthsBlock } from '@/components/instruments/pages/credit-tabs'
 import { LendingBlock } from '@/components/instruments/pages/lending'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
@@ -23,13 +23,16 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     choices: [],
     read: () => marketStudy({ id: found.id, kind: 'credit', money: OWN_MONEY }),
     tabs: BEING_BUILT.credit,
-    overview: ({ name, page, study }) => ({
+    overview: async ({ name, page, study }) => { const here = await inHand(study); return {
       real: {
         study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} range="10Y" waiting={waiting} /> },
-        earned: { blocks: { 'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} /> } },
+        earned: { blocks: {
+          'Extra yield breakdown': (waiting) => <BreakdownBlock name={name} page={page} first={study} study={study} here={here} waiting={waiting} />,
+          'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} />,
+        } },
       },
       foot: <SourceLines answers={[study]} />,
-    }),
+    } },
     others: {
       refinancing: async ({ name, id, page }): Promise<DrawnTab> => {
         // The one block with figures decides how the tab is laid out: the tab comes whole when its answer is here.
