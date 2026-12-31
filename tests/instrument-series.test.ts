@@ -42,7 +42,7 @@ test('many stretches without a figure are counted by the period, and a few are n
   assert.equal(said([2, 3, 4, 5, 6, 7, 8]), null)
   assert.equal(said([...many, 11, 12]), '7 of 24 months not published')
   assert.equal(said(many, of(many, 'No prices')), '5 of 24 months: no prices')
-  assert.equal(said(many, [...of(many.slice(1)), ...of([2], 'No prices')]), '5 of 24 months without a figure')
+  assert.equal(said(many, [...of(many.slice(1)), ...of([2], 'No prices')]), '5 of 24 months without a figure: not published or no prices')
   // Only what is drawn counts: a stretch that began before is cut there.
   const long = [{ from: '2015-01', to: '2016-03', reason: 'Not published' }, ...of([4, 6, 8, 10])]
   assert.equal(said([0, 1, 2, 4, 6, 8, 10], long), '7 of 24 months not published')
@@ -50,6 +50,23 @@ test('many stretches without a figure are counted by the period, and a few are n
   assert.equal(manyGaps(years, timed(['2000', '2010'].map((date) => ({ date, value: 1 })), 0), 0, timeOf('2010')), '5 of 11 years not published')
   const days = [3, 6, 10, 14, 20].map((at) => ({ from: `2026-01-${String(at).padStart(2, '0')}`, to: `2026-01-${String(at + 1).padStart(2, '0')}`, reason: 'No prices' }))
   assert.equal(manyGaps(days, timed([{ date: '2026-01-01', value: 1 }, { date: '2026-01-30', value: 1 }], 0), 0, timeOf('2026-01-30')), '5 stretches of days: no prices')
+})
+
+test('a line with one day a week counts its weeks, also where a holiday moves the day', () => {
+  const day = (week: number) => new Date(Date.UTC(2025, 0, 7) + (week * 7 - (week === 9 ? 1 : 0)) * 86_400_000).toISOString().slice(0, 10)
+  const without = [3, 4, 12, 20, 28, 36], points = timed(Array.from({ length: 52 }, (_, week) => week).filter((week) => !without.includes(week)).map((week) => ({ date: day(week), value: week })), 0)
+  const gaps = [[3, 4], [12, 12], [20, 20], [28, 28], [36, 36]].map(([first, last], at) => ({ from: day(first), to: day(last), reason: at ? 'Not published' : 'Held back' }))
+  assert.equal(manyGaps(gaps.slice(1).concat({ from: day(44), to: day(44), reason: 'Not published' }), points, points[0].time, points[points.length - 1].time), '5 of 52 weeks not published')
+  assert.equal(manyGaps(gaps, points, points[0].time, points[points.length - 1].time), '6 of 52 weeks without a figure: held back or not published')
+})
+
+test('a stretch without a figure that began before what is drawn is read where the drawing begins', () => {
+  const points = timed(['2025-01', '2025-09', '2025-10'].map((date, value) => ({ date, value })), timeOf('2025-04')), gaps = [{ from: '2025-02', to: '2025-08', reason: 'Not published' }], from = timeOf('2025-04')
+  const stops = stopsOf([points], gaps, from)
+  assert.deepEqual(stops.map(({ time, gap }) => [time, gap?.reason ?? null]), [[from, 'Not published'], [timeOf('2025-09'), null], [timeOf('2025-10'), null]])
+  assert.equal(stopAt(stops, gaps, from, timeOf('2025-08-30')), 0)
+  // One that ended before is no place to stop on.
+  assert.equal(stopsOf([points], [{ from: '2025-02', to: '2025-03', reason: 'Not published' }], from).length, 2)
 })
 
 test('thinning keeps the one day below zero', () => {

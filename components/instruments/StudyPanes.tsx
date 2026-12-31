@@ -8,7 +8,7 @@ import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import { placeReading } from '@/lib/chart-measure'
 import { niceTicks, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { evened, gapAt, gapsOf, heldTo, logTicks, nearestStop, readAt, recountsOf, runsOf, thin, timed, timeOf, timeTicks, type Recount, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { evened, gapAt, gapsOf, heldTo, logTicks, nearestStop, readAt, recountsOf, runsOf, stopAt, thin, timed, timeOf, timeTicks, type Recount, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
 import { recountedOf } from '@/lib/instruments/recounted'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentUnit, SeriesGap, SeriesMark } from '@/lib/instruments/view'
@@ -93,7 +93,7 @@ export function useStudyReading(stops: readonly SeriesStop[], from: number, to: 
     const place = event.clientX - event.currentTarget.getBoundingClientRect().left, reach = event.pointerType === 'mouse' ? 8 : 18
     // A pin draws the pointer to its day.
     const pin = marks.map((item) => ({ time: item.time, away: Math.abs(scale.x(item.time) - place) })).sort((a, b) => a.away - b.away)[0]
-    setStop(nearestStop(stops, pin && pin.away <= reach ? pin.time : Math.max(from, Math.min(to, scale.time(place)))))
+    setStop(pin && pin.away <= reach ? nearestStop(stops, pin.time) : stopAt(stops, stops.flatMap(({ gap }) => gap ?? []), from, Math.max(from, Math.min(to, scale.time(place)))))
   }
   const onKeyDown = (event: KeyboardEvent) => {
     const next = stepKey(event, stop, stops.length, last)

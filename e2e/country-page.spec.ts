@@ -573,6 +573,20 @@ test('a market since 1928 has each of its days on the line, and one with holes i
   await expect(days.getByText(/didn.t load/)).toBeVisible()
 })
 
+test('all of the months a market was shut read as such in its first chart', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/countries/qa-harbor')
+  const market = chapter(page, 'stock-market'), chart = market.getByRole('slider')
+  await market.getByRole('radio', { name: 'All', exact: true }).click()
+  await chart.scrollIntoViewIfNeeded()
+  const line = (await chart.locator('path[data-line="measure"]').boundingBox())!, first = Date.parse('1987-01-02'), last = Date.parse('2026-12-24')
+  // Prices came back on May 13, 2015: three weeks before is far nearer to that than to the day they stopped.
+  for (const day of ['2015-01-20', '2015-04-22']) {
+    await page.mouse.move(line.x + line.width * (Date.parse(day) - first) / (last - first), line.y + line.height / 2)
+    await expect(chart, day).toHaveAttribute('aria-valuetext', /^Dec \d+, 2014: No prices$/)
+  }
+})
+
 for (const width of [1440, 390, 360]) test(`the calendar has the usual move on rate decisions beside the other days, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/countries/qa-north/calendar')
