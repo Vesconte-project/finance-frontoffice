@@ -172,7 +172,7 @@
 }
 
 .swatch[data-look='quietBox'] {
-  background: color-mix(in srgb, var(--text) 50%, var(--surface));
+  background: var(--quiet-bar);
 }
 
 .swatch[data-look='diamond'] {

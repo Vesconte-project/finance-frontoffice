@@ -251,18 +251,17 @@ test('the names over a chart find the colour of every line, on the first chart a
 
 test('the quiet bars of every chart, and their key, stand apart from a panel and from the page in both themes, whatever the colour of the page', () => {
   const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8'), css = file('app/globals.css')
-  const inks = [['Histogram', ".bar\\[data-quiet='true'\\]"], ['Columns', ".column rect\\[data-part='1'\\]"], ['CostCurve', ".block\\[data-above='true'\\]"], ['CostCurve', ".bar\\[data-above='true'\\]"], ['chartKit', "(?<!,\\s)\\.swatch\\[data-look='quietBox'\\]"]].map(([name, rule]) => {
-    const [, ink] = new RegExp(`${rule} \\{\\s*(?:fill|background): color-mix\\(in srgb, var\\(--text\\) (\\d+)%, var\\(--surface\\)\\);`).exec(file(`components/charts/${name}.module.css`)) ?? []
-    assert.ok(ink, `${name} ${rule} is not ink`)
-    return Number(ink) / 100
-  })
-  assert.equal(new Set(inks).size, 1, 'a key that is not of the colour of its bars')
+  for (const [name, rule] of [['Histogram', ".bar\\[data-quiet='true'\\]"], ['Columns', ".column rect\\[data-part='1'\\]"], ['CostCurve', ".block\\[data-above='true'\\]"], ['CostCurve', ".bar\\[data-above='true'\\]"], ['chartKit', "(?<!,\\s)\\.swatch\\[data-look='quietBox'\\]"]])
+    assert.match(file(`components/charts/${name}.module.css`), new RegExp(`${rule} \\{\\s*(?:fill|background): var\\(--quiet-bar\\);`), `${name} ${rule}`)
+  const inks = [...css.matchAll(/^\s*--quiet-bar: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--surface\)\);/gm)].map(([, share]) => Number(share) / 100)
   const themes = (token: string) => [...css.matchAll(new RegExp(`^\\s*--${token}: #([0-9A-F]{6});`, 'gm'))].map(([, hex]) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255))
   const light = (rgb: number[]) => rgb.map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4)).reduce((sum, one, at) => sum + one * [0.2126, 0.7152, 0.0722][at], 0)
-  const texts = themes('text'), panels = themes('surface'), pages = themes('bg')
-  assert.ok(texts.length === panels.length && texts.length === pages.length && texts.length >= 2)
-  for (const [theme, text] of texts.entries()) for (const ground of [panels[theme], pages[theme]]) {
-    const bar = text.map((one, at) => one * inks[0] + panels[theme][at] * (1 - inks[0])), [dark, bright] = [light(ground), light(bar)].sort((a, b) => a - b)
-    assert.ok((bright + 0.05) / (dark + 0.05) >= 3, `theme ${theme}: ${((bright + 0.05) / (dark + 0.05)).toFixed(2)}`)
+  const texts = themes('text'), panels = themes('surface'), pages = themes('bg'), accents = themes('accent')
+  const apart = (one: number[], other: number[]) => { const [dark, bright] = [light(one), light(other)].sort((a, b) => a - b); return (bright + 0.05) / (dark + 0.05) }
+  assert.ok(texts.length >= 2 && [panels, pages, accents, inks].every((of) => of.length === texts.length))
+  for (const [theme, text] of texts.entries()) {
+    const bar = text.map((one, at) => one * inks[theme] + panels[theme][at] * (1 - inks[theme]))
+    for (const ground of [panels[theme], pages[theme]]) assert.ok(apart(bar, ground) >= 3, `theme ${theme}: ${apart(bar, ground).toFixed(2)}`)
+    assert.ok(apart(bar, accents[theme]) >= 1.7, `theme ${theme}, beside the accent: ${apart(bar, accents[theme]).toFixed(2)}`)
   }
 })

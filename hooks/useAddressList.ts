@@ -24,7 +24,7 @@ export function useAddressList(name: string, known: readonly string[], most: num
       if (value) address.searchParams.set(name, value)
       else address.searchParams.delete(name)
       window.history.replaceState(null, '', address)
-    })
+    }, () => setOwn(null))
   }, [raw, name])
   const asked = own && own.over === raw ? own.value : raw
   return [[...new Set(asked.split('.'))].filter((key) => known.includes(key)).slice(0, most), choose]

@@ -13,10 +13,10 @@ import styles from '@/components/instruments/country/Country.module.css'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
-import { pageAsked } from '@/lib/address-turn'
+import { nextAddress, pageAsked } from '@/lib/address-turn'
 import { everyOption } from '@/lib/choice'
 import type { Answer } from '@/lib/instruments/answer'
-import { countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
+import { countriesAsked, countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
 import type { CountrySet } from '@/lib/instruments/country'
 import { placeOf, REGIONS } from '@/lib/instruments/country-places'
 import { formatInstrumentDate, listed } from '@/lib/instruments/format'
@@ -36,10 +36,9 @@ function useAsked(now: CountriesAsked): [shown: CountriesAsked, busy: boolean, a
   useEffect(() => settle, [])
   return [shown, busy, (next) => start(() => {
     drawn.current ??= pageAsked()
-    const whole = { ...shown, ...next }
-    show(whole)
-    // The address itself: the page hears of a country just ticked a moment after it is written there.
-    router.replace(countriesHref(whole, window.location.search), { scroll: false })
+    show({ ...shown, ...next })
+    // From the address itself: another block can have asked for something else, or a country been ticked, and this one hears of it only once it is drawn.
+    router.replace(nextAddress((query) => countriesHref({ ...countriesAsked(Object.fromEntries(new URLSearchParams(query))), ...next }, query)), { scroll: false })
   })]
 }
 

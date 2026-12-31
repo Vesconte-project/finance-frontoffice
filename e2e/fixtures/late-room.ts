@@ -24,3 +24,9 @@ export async function topsOf(page: Page, ids: readonly string[], waits: boolean,
   }, { ids, waits, within })
   return await seen.jsonValue() as number[]
 }
+
+/**
+ * How long the address of a chosen view may take: it changes once the view is drawn. On a machine with three times its load it took 3 to
+ * 5 s, and 8 to 12 s with a picture behind the page that took every frame from it.
+ */
+export const DRAWN = { waitUntil: 'commit', timeout: 7_500 } as const

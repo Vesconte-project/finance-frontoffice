@@ -36,7 +36,7 @@
 }
 
 .block[data-above='true'] {
-  fill: color-mix(in srgb, var(--text) 50%, var(--surface));
+  fill: var(--quiet-bar);
 }
 
 .block[data-lit='true'] {
@@ -120,7 +120,7 @@
 }
 
 .bar[data-above='true'] {
-  background: color-mix(in srgb, var(--text) 50%, var(--surface));
+  background: var(--quiet-bar);
 }
 
 .mark {

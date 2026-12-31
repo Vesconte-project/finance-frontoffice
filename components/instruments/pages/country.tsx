@@ -82,10 +82,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const overview = async (view: TabView) => {
     const { figure, other, answer } = from(view), money = moneyIn(view)
     const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = companiesInBrief(id, view.known ?? null, money), at = { name, page, first: answer }
-    // Nothing of it is dated, and nothing will be: there is no place for it.
-    const [{ events, here }, firmsHere, marketHere] = await Promise.all([asked, inHand(firms), inHand(market)])
     // One that is here is in the page from the start: sent as a promise, a slow browser draws its waiting room first, and the page moves.
-    const [studyHere, latestHere, sectorsHere, relatedHere] = await Promise.all([inHand(answer), inHand(latest), inHand(sectors), inHand(related)])
+    const [{ events, here }, firmsHere, marketHere, studyHere, latestHere, sectorsHere, relatedHere] = await Promise.all([asked, inHand(firms), inHand(market), inHand(answer), inHand(latest), inHand(sectors), inHand(related)])
+    // Nothing of it is dated, and nothing will be: there is no place for it.
     const undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
     const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />
     const partsHere = marketHere && partsOfCountry(marketHere), partless = isPartless(partsHere)
