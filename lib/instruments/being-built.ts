@@ -3,7 +3,8 @@ import type { PageKind } from './href'
 /**
  * What each kind's page will show, block by block, for an instrument whose figures are not there yet. It is the
  * drawn page of the kind (`components/instruments/examples/`) without its figures: the same tabs, blocks, order and
- * places. A kind keeps its entry for as long as the search list can name an instrument of it without figures.
+ * places. A drawn block that no free source has figures for is not here, so no page promises it. A kind keeps its entry
+ * for as long as the search list can name an instrument of it without figures.
  */
 export type BuiltPanel = {
   /** At most four words. `{name}` is the instrument's. */
@@ -227,21 +228,14 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       chapters: [
         chapter('producers', 'Producing countries', 240, 130, 'The countries that produce the most, on a map and in a list.'),
         chapter('balance', 'Supply and use', 220, 150, 'What the world produced and used each year, and how its stocks changed.'),
-        [
-          chapter('forecast', 'Demand forecasts', 240, 150, 'How forecasts for each year changed, and how close they came.'),
-          chapter('coming', 'Future supply', 240, 130, 'New supply that is planned, by the year it starts.'),
-        ],
+        chapter('forecast', 'Demand forecasts', 240, 150, 'How forecasts for each year changed, and how close they came.'),
       ],
     },
     companies: {
       lead: [panel('{name} sellers', 280, 220, 'Companies that sell the commodity, by the share of their sales that comes from it.')],
       chapters: [
         chapter('buyers', '{name} buyers', 200, 160, 'Companies that buy the commodity, by the share of their costs that goes to it.'),
-        chapter('cost', 'Production cost', 260, 210, 'What each producer spends to bring out one more unit, from cheapest to dearest.'),
-        [
-          chapter('stated-effect', '{name} sensitivity', 260, 200, 'What companies say a move of the price does to their profit.'),
-          chapter('sold-ahead', 'Output sold ahead', 260, 160, 'How much of next year’s output each producer has already sold, and at what price.'),
-        ],
+        chapter('stated-effect', '{name} sensitivity', 260, 200, 'What companies say a move of the price does to their profit.'),
         chapter('margins', 'Margins and price', 170, 220, 'Profit margins of producers and buyers, beside the price, year by year.'),
         chapter('shares-moved', 'Share price reaction', 280, 160, 'How share prices moved in months when the price moved a lot.'),
       ],
@@ -287,7 +281,6 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Fund return minus {name}', 160, 130, 'How far each fund fell behind the coin it holds.'),
           panel('Price gap to holdings', 160, 140, 'How far each fund trades from the value of its coins.'),
         ]),
-        chapter('miners', 'Mining cost', 190, 130, 'What it costs miners to make one coin, beside its price.'),
       ],
     },
   },
