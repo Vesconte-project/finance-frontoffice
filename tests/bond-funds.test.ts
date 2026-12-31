@@ -4,7 +4,7 @@ import { whyNoYears, yearsScale, yearsWords, type BondFund, type BondFundGroups 
 import { readBondFunds } from '../lib/instruments/bond-funds-reader'
 import { bondFunds } from '../lib/instruments/bond-funds-source'
 import { AnswerError } from '../lib/instruments/contract'
-import { lineScale, listedWords, sizeWords, whyNoMoney } from '../lib/instruments/held-funds'
+import { lineScale, listedWords, sizeProvider, sizeWords, whyNoMoney } from '../lib/instruments/held-funds'
 // The answers of the stub backend.
 const { instrumentBondFundsFixture } = require('../../e2e/fixtures/instrument-bond-funds.mjs') as { instrumentBondFundsFixture: (path: string) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -162,7 +162,10 @@ test('a list that reaches the most that are sent says that they are the largest'
 test('a size says whose figure it is, and one of a backend that does not say it is of a filed list', () => {
   assert.deepEqual([fundOf('QHNEW').size!.source, fundOf('QHXLG').size!.source], ['yahoo', 'filings'])
   assert.equal(fundOf('QHNEW', HELD, (body) => { for (const row of body.peers) delete row.netAssets.source }).size!.source, 'filings')
-  refused((body) => { body.peers[0].netAssets.source = 'unheard_of' })
+  const from = (source: unknown) => fundOf('QHNEW', HELD, (body) => { for (const row of body.peers) if (row.netAssets) row.netAssets.source = source }).size!.source
+  assert.deepEqual([from('Another source'), from(null)], ['Another source', null])
+  assert.deepEqual(['filings', 'yahoo', 'Another source', null].map(sizeProvider), [null, 'Yahoo', 'Another source', 'Source not known'])
+  refused((body) => { body.peers[0].netAssets.source = ' ' })
   const filed = { date: '2026-09-30', source: 'filings' } as const, older = { ...filed, date: '2026-08-31' }, yahoo = { date: '2026-12-23', source: 'yahoo' } as const
   assert.equal(sizeWords([]), null)
   assert.equal(sizeWords([filed]), 'Size is the net assets of every share class, as of Sep 30, 2026.')
@@ -170,6 +173,9 @@ test('a size says whose figure it is, and one of a backend that does not say it 
   assert.equal(sizeWords([yahoo]), 'Size is Yahoo’s figure, as of Dec 23, 2026.')
   assert.equal(sizeWords([filed, yahoo]), 'Size is the net assets of every share class, as of Sep 30, 2026. Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026.')
   assert.equal(sizeWords([{ ...filed, of: 'QA' }, { ...yahoo, of: 'QB' }, { ...yahoo, of: 'QC' }]), 'Size is the net assets of every share class, as of Sep 30, 2026. The size of QB and QC is Yahoo’s figure, as of Dec 23, 2026.')
+  const other = { ...yahoo, source: 'Another source' }
+  assert.equal(sizeWords([other]), 'Size is the figure of Another source, as of Dec 23, 2026.')
+  assert.equal(sizeWords([yahoo, other, { ...yahoo, source: null }]), 'Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026. Where it says Another source, size is the figure of Another source, as of Dec 23, 2026. Where it says Source not known, size is the figure of a source whose name is not available now, as of Dec 23, 2026.')
 })
 
 test('sizes that could not be read leave the years as they are, and a missing size may exist', () => {

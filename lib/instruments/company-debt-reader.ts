@@ -1,7 +1,7 @@
 import 'server-only'
 import { count, day, each, headOf, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
 import { DEBT_FIGURES, DEBT_WORD, FIRST_DEBTS, type CompanyDebt, type CoverStep, type DebtAsk, type DebtCount, type DebtDue, type DebtPage, type DebtReason, type DebtRow, type DueYear, type InterestCover } from './company-debt'
-import { PUBLISHERS } from './country-companies-reader'
+import { publisherWords } from './country-companies-reader'
 import { countryNamed } from './dependence-reader'
 
 /** The one file that knows how the backend speaks of the debt of companies (`/debt`). An answer of another shape is refused whole. */
@@ -50,8 +50,8 @@ const rowOf: Read<DebtRow> = (value, where) => {
   const raw = object(value, where), key = words(raw.symbol, `${where}.symbol`), said = object(raw.without, `${where}.without`), sources = object(raw.sources, `${where}.sources`)
   const figures = { debt: orNull(owed)(raw.debt, `${where}.debt`), profit: orNull(number)(raw.profit, `${where}.profit`), interest: orNull(number)(raw.interest, `${where}.interest`), debtToProfit: orNull(owed)(raw.debtToProfit, `${where}.debtToProfit`), interestCover: orNull(number)(raw.interestCover, `${where}.interestCover`) }
   const without = Object.fromEntries(DEBT_FIGURES.flatMap((one) => ((figures[one] === null) !== Object.hasOwn(said, one) ? refuse(`${where}.without.${one}`) : figures[one] === null ? [[one, reasonOf(said[one], `${where}.without.${one}`)]] : [])))
-  // A debt of zero has no lease in it, whoever says it.
-  const leases = figures.debt !== null && oneOf('filings', 'yahoo')(sources.debt, `${where}.sources.debt`) === 'yahoo' && figures.debt > 0
+  // Only the filings are known to leave the leases out. A debt of zero has none in it, whoever says it.
+  const leases = figures.debt !== null && orNull(words)(sources.debt, `${where}.sources.debt`) !== 'filings' && figures.debt > 0
   return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: words(raw.sector, `${where}.sector`), end: orNull(day)(raw.periodEnd, `${where}.periodEnd`), ...figures, leases, without }
 }
 
@@ -79,10 +79,11 @@ export function readDebtPage(payload: unknown, id: string, asked: DebtAsk): Debt
 export function readCompanyDebt(payload: unknown, id: string, now = new Date().getUTCFullYear()): CompanyDebt | null {
   const whole = wholeOf(payload, id)
   if (!whole?.scope.companies) return null
-  const { raw, scope } = whole, total = object(raw.debt, 'debt'), owing = countOf(total, 'debt', scope.companies), list = pageOf(raw, scope.companies, FIRST_DEBTS)
-  const yahoo = Boolean(owing.without['with-leases']) || each(object)(object(raw.list, 'list').rows, 'list.rows').some((row) => Object.values(object(row.sources, 'list.rows.sources')).includes('yahoo'))
+  const { raw, scope } = whole, total = object(raw.debt, 'debt'), list = pageOf(raw, scope.companies, FIRST_DEBTS)
+  countOf(total, 'debt', scope.companies)
+  const others = each(words)(raw.sources, 'sources').filter((source) => source !== 'filings')
   return {
     scope, due: maturitiesOf(raw.maturities, scope.companies, orNull(owed)(total.value, 'debt.value'), now), cover: coverOf(raw.cover, scope.companies), list,
-    sources: [PUBLISHERS.filings, ...(yahoo ? [PUBLISHERS.yahoo] : [])].map((source) => ({ words: source, figures: FIGURES, ours: FIGURES })),
+    sources: ['filings', ...others].map((source) => ({ words: publisherWords(source), figures: FIGURES, ours: FIGURES })),
   }
 }

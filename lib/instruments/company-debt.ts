@@ -56,7 +56,7 @@ export type DebtRow = Readonly<Record<DebtFigure, number | null>> & {
   sector: string
   /** The end of the fiscal year of every number here. */
   end: InstrumentDate | null
-  /** Its debt is that of Yahoo, which has the leases in it. */
+  /** Its debt is not that of its filings: that of Yahoo has the leases in it, and that of any other source can. */
   leases: boolean
   without: Readonly<Partial<Record<DebtFigure, DebtReason>>>
 }

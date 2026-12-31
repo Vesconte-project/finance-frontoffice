@@ -8,13 +8,16 @@ export function descriptionSourceLabel(source: string | null | undefined): strin
   }
 }
 
+/** In the place of the name of a source. */
+export const SOURCE_UNNAMED = 'Source name not available now'
+
 /**
  * Whose figure it is, for the reader. The backend refuses a source outside the register of sources and sends the name of any
- * other in `sourceName`, so no list is kept here. Before contract 2026-12-30.17 it sent no name, and Yahoo Finance alone.
- * Null when nobody can be named: the figure is not shown.
+ * other in `sourceName`, so no list is kept here. It sends null while it could not read that register: the figure stays, and
+ * these words say that the name is missing. Null for an answer that is not of this contract: its figure is not shown.
  */
 export function figureSourceName({ source, sourceName }: Record<string, unknown>): string | null {
   if (typeof source !== 'string' || !source) return null
-  if (sourceName === undefined) return source === 'yahoo_finance' ? 'Yahoo Finance' : null
+  if (sourceName === null) return SOURCE_UNNAMED
   return typeof sourceName === 'string' && sourceName.trim() ? sourceName : null
 }

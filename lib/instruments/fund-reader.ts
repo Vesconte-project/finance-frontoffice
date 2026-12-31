@@ -504,7 +504,7 @@ export const SIZES = 'net_assets'
 /** What one fund costs a year and its size, each left out of the answer when there is none. A backend that does not say whose figure a size is has only those of filed lists. */
 export const costAndSizeOf = (raw: Raw, where: string) => ({
   cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
-  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`), source: maybe(oneOf('filings', 'yahoo'))(one.source, `${at}.source`) ?? 'filings' } })(raw.netAssets, `${where}.netAssets`),
+  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`), source: one.source === undefined ? 'filings' : orNull(words)(one.source, `${at}.source`) } })(raw.netAssets, `${where}.netAssets`),
 })
 type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof costAndSizeOf>
 

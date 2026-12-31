@@ -90,7 +90,11 @@ test('an answer whose counts do not add up, or with a number and a reason for it
   assert.equal(read(ID, (body) => { body.maturities.without = { ...body.maturities.without, checking: 9, 'a-new-one': 1 } }).due.without.unavailable, 22)
 })
 
-test('Yahoo is credited where a figure is from it, and not otherwise', () => {
+test('a source is credited where a figure is from it, and not otherwise', () => {
   assert.deepEqual(read().sources.map(({ words }) => words), ['Source: company filings.', 'Source: Yahoo Finance.'])
   assert.deepEqual(read(`${ID}-unread`).sources.map(({ words }) => words), ['Source: company filings.'])
+  const other = read(ID, (body) => { body.sources = ['Another source', 'filings']; body.list.rows[0].sources.debt = 'Another source'; body.list.rows[1].sources.debt = null })
+  assert.deepEqual(other.sources.map(({ words }) => words), ['Source: company filings.', 'Source: Another source.'])
+  // Only the filings are known to leave the leases out.
+  assert.deepEqual(other.list.rows.slice(0, 2).map(({ leases }) => leases), [true, true])
 })
