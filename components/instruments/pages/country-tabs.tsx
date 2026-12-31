@@ -16,6 +16,7 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
 import { FIGURES, WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import type { StudyView } from '@/lib/instruments/study'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Country.module.css'
 
@@ -27,57 +28,65 @@ type At = { name: string; /** The address the reader is at. */ page: string; /**
 /** What was here as the page was laid out is given as it is, and is in it from the start. */
 type MaybeHere<T> = Promise<Answer<T>> | Answer<T>
 
-const ROOM = 'var(--country-room, 30rem)'
-/** What keeps the place of a block that is late or did not come, as tall as the block (`Country.module.css`). */
-const inRoom = (of: 'study' | 'latest', inside: ReactNode) => <div className={styles.room} data-of={of}>{inside}</div>
+type LatestRow = CountryLatest['rows'][number]
+const Latest = ({ rows, page, chosen }: { rows: readonly LatestRow[]; page: string; chosen: FigureKey | null }) => (
+  <ul className={styles.latest} aria-label="Latest figures">
+    {rows.map(({ key, label, value, unit, of, counts }) => (
+      <li key={key}>
+        <Link prefetch={false} replace scroll={false} href={withViewParam(page, 'figure', key === 'output' ? null : key)} aria-current={key === chosen ? 'true' : undefined} data-analytics-id="country_figure">
+          <strong>{label}</strong>
+          <span className={styles.value}>{formatInstrumentValue(value, unit)}</span>
+          <small><time>{formatInstrumentDate(of)}</time>{counts ? ` · ${counts}` : null}</small>
+        </Link>
+      </li>
+    ))}
+  </ul>
+)
+/** The eleven figures that most countries have, of no country, counted in words as long as theirs: which of them take a second line depends on the width and on the letters of the reader's screen. */
+const ROOM_LATEST: readonly LatestRow[] = ([
+  ['output', '2025', 'US dollars of each year'], ['growth', '2025', 'Change in a year, after inflation'], ['inflation', '2026-11', FIGURES.inflation.counts], ['unemployment', '2025', 'Share of the labour force, ILO estimate'],
+  ['policy_rate', '2026-12-21', 'Central bank policy rate'], ['house_prices', '2026-Q3', 'Change in 12 months, after inflation'], ['government_debt', '2026-Q2', 'Share of output, at face value'], ['household_debt', '2026-Q2', 'Share of output, at market value'],
+  ['debt_service', '2026-Q2', FIGURES.debt_service.counts], ['current_account', '2025', 'Share of output'], ['population', '2025', FIGURES.population.counts],
+] as const).map(([key, of, counts]) => ({ key, label: FIGURES[key].label, ...(key === 'output' ? { value: 300e9, unit: { kind: 'money-compact', currency: 'USD' } } : key === 'population' ? { value: 10e6, unit: { kind: 'count' } } : { value: 10.5, unit: { kind: 'percent' } }), of, counts }))
+
+/** The first chapter of a figure, with the words and the length of most countries', of no country. */
+function roomOf(asked: FigureKey): { level: string; context: string; view: StudyView } {
+  const { label, counts } = FIGURES[asked], like = ROOM_LATEST.find(({ key }) => key === asked), unit = like?.unit ?? { kind: 'percent' }
+  const range = (key: string) => ({ key, from: '2016', changes: [{ series: asked, value: -10.5, unit: 'points' as const, decimals: 1, tone: 'neutral' as const, period: 'in 10 years' }] })
+  return { level: label, context: like?.counts ?? counts, view: { series: [{ key: asked, label, points: [{ date: '2016', value: 0 }, { date: like?.of ?? '2026-11', value: like?.value ?? 10.5 }] }], unit, ranges: ['5Y', '10Y', 'All'].map(range), measures: [] } }
+}
 
 /** The figure of the address over the years, with the newest of every other beside it. */
-export function StudyChapter({ name, page, first, study, title, latest, none }: At & { study: MaybeHere<CountryStudy>; title: string; latest: MaybeHere<CountryLatest>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
-  const around = (label: string, inside: ReactNode, aside?: ReactNode) => <ResearchChapter id="study" label={label} aside={aside}>{inside}</ResearchChapter>
+export function StudyChapter({ name, page, first, study, asked, latest, none }: At & { study: MaybeHere<CountryStudy>; /** The figure of the address. */ asked: FigureKey; latest: MaybeHere<CountryLatest>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
+  // The chapter itself, unseen: its words take as many lines, and its chart is as tall.
+  const around = (label: string, inside: ReactNode, aside?: ReactNode) => <InstrumentHero label={label} {...roomOf(asked)} defaultRange="10Y" readings={aside} instead={inside} />
   const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={first} latest={latest} chosen={chosen} />
-  if (none) return around(title, <NoFigure name={name} page={page} some={false} />)
+  if (none) return <ResearchChapter id="study" label="Economy"><NoFigure name={name} page={page} some={false} /></ResearchChapter>
   return (
-    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight={ROOM} around={(inside) => around(title, inRoom('study', inside), card(null))}>
+    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" around={(inside) => around(FIGURES[asked].title ?? FIGURES[asked].label, inside, card(null))}>
       {({ view, figure, lines, title: label, value, counts, note }) => {
         const readings = lines.length ? card(figure) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
           ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />
-          : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} room={ROOM} />, readings)
+          : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} />, readings)
       }}
     </Answered>
   )
 }
 
-/** `room` is the one kept while its answer was on its way. */
-function NoFigure({ name, page, some, room }: { name: string; page: string; some: boolean; room?: string }) {
+function NoFigure({ name, page, some }: { name: string; page: string; some: boolean }) {
   return (
-    <InstrumentPanel {...(room ? { state: 'notice', minHeight: room } : {})}>
+    <InstrumentPanel state={some ? 'notice' : undefined}>
       <StatePrompt id={some ? 'country.figure.none' : 'country.figures.none'} params={{ name }} actions={(copy) => <Link prefetch={false} href={some ? withViewParam(page, 'figure', null) : '/countries'} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_without_figure">{copy.primary}</Link>} />
     </InstrumentPanel>
   )
 }
 
-/** The newest of each figure, with its period and how it is counted. Pressing one draws its years in the chart beside it. */
+/** The newest of each figure, with its period and how it is counted. Pressing one draws its years in the chart beside it. Late, it keeps the place of a full list, as `Placed` does. */
 function LatestCard({ name, page, first, latest, chosen }: At & { latest: MaybeHere<CountryLatest>; chosen: FigureKey | null }) {
-  const around = (inside: ReactNode) => <ChapterCard title="Latest figures">{inside}</ChapterCard>
-  return (
-    <Answered answer={latest} name="Latest figures" ticker={name} page={page} first={first} limit="instrument" minHeight={ROOM} around={(inside) => around(inRoom('latest', inside))}>
-      {({ rows }) => (rows.length ? around(
-        <ul className={styles.latest} aria-label="Latest figures">
-          {rows.map(({ key, label, value, unit, of, counts }) => (
-            <li key={key}>
-              <Link prefetch={false} replace scroll={false} href={withViewParam(page, 'figure', key === 'output' ? null : key)} aria-current={key === chosen ? 'true' : undefined} data-analytics-id="country_figure">
-                <strong>{label}</strong>
-                <span className={styles.value}>{formatInstrumentValue(value, unit)}</span>
-                <small><time>{formatInstrumentDate(of)}</time>{counts ? ` · ${counts}` : null}</small>
-              </Link>
-            </li>
-          ))}
-        </ul>,
-      ) : null)}
-    </Answered>
-  )
+  const around = (inside: ReactNode) => <ChapterCard title="Latest figures">{'state' in latest ? inside : <InPlaceOf place={<Latest rows={ROOM_LATEST} page={page} chosen={null} />}>{inside}</InPlaceOf>}</ChapterCard>
+  return <Answered answer={latest} name="Latest figures" ticker={name} page={page} first={first} limit="instrument" around={around}>{({ rows }) => (rows.length ? around(<Latest rows={rows} page={page} chosen={chosen} />) : null)}</Answered>
 }
 
 const Sectors = ({ series, gaps }: Pick<CountrySectors, 'series' | 'gaps'>) => (

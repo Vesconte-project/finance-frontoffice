@@ -18,7 +18,7 @@ import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, COST_OF_LIVING_ELSEWHERE, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
-import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { companiesInBrief, countryCompanies, countryCompaniesIn, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { COST_MEASURES, hasAny, PROPERTY_MEASURES } from '@/lib/instruments/country-figures'
@@ -94,7 +94,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return {
       tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
       real: {
-        study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latestHere ?? latest} /> },
+        study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} none={without} asked={figure} latest={latestHere ?? latest} /> },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} answer={sectors} here={sectorsHere} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
         'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },

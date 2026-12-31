@@ -64,8 +64,14 @@ test('a figure of the list is drawn, and the band and the address say it', async
   await expect(band(page).locator('time').first()).toHaveText('Q2 2026')
 })
 
-for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [700, 900], [390, 700], [320, 700]] as const) test(`figures that come late move no chapter under them, ${width} wide`, async ({ page }) => {
+// The same letters are a little wider or narrower on another machine, and a line then takes a second row: 0.1 px a letter moved this page by 14 px.
+for (const [width, height, letters] of [[1440, 900, 0], [1440, 900, 0.1], [1024, 900, 0], [1024, 900, -0.1], [768, 900, 0], [700, 900, 0], [390, 700, 0], [360, 700, 0], [320, 700, 0], [320, 700, -0.1]] as const) test(`figures that come late move no chapter under them, ${width} wide${letters ? `, letters ${letters} px wider` : ''}`, async ({ page }) => {
   await page.setViewportSize({ width, height })
+  if (letters) await page.addInitScript((wider) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(`* { letter-spacing: ${wider}px !important }`)
+    document.adoptedStyleSheets = [sheet]
+  }, letters)
   await page.goto('/countries/qa-tardy-figures?figure=inflation', { waitUntil: 'commit' })
   // From the top of the first chapter: the band over it has words of its own to wait for.
   const ids = ['study', 'sectors', 'stock-market', 'market-map'], before = await topsOf(page, ids, true, 'study'), after = await topsOf(page, ids, false)
