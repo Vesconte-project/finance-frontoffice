@@ -20,7 +20,7 @@ import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
 import { Info } from 'lucide-react'
 import MissingValue from '@/components/ui/MissingValue'
-import { clipLimit, formatGrowth, hasPrices, inflationWords, lengthNote, paceWords, reasonWords, type CurrencyBreak, type GrowthPeriod, type Pace } from '@/lib/revenue-growth'
+import { clipLimit, elevenMonthsNote, formatGrowth, hasPrices, inflationWords, lengthNote, paceWords, reasonWords, type CurrencyBreak, type GrowthPeriod, type Pace } from '@/lib/revenue-growth'
 import fundamentalsStyles from './Fundamentals.module.css'
 import styles from './PeriodCharts.module.css'
 
@@ -260,6 +260,7 @@ function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
   // Clipping is decided on the shown bars.
   const shown = rows.slice(start, shownEnd + 1)
   const clip = clipLimit(shown.flatMap((r) => (r.growth === null ? [] : [r.growth])))
+  const note = elevenMonthsNote(shown)
   if (!latest) return null
   const box: PlotBox = wide ? { width: 600, height: 232 } : { width: 320, height: 256 }
   return (
@@ -283,11 +284,12 @@ function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
         <Plot rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} hatchId={hatchId} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
+      {note ? <p className={styles.monthsNote} data-note="months">{note}</p> : null}
     </div>
   )
 }
 
-const METHOD = 'Inflation is the change in consumer prices in the reporting currency’s area, averaged over the fiscal year. ‘After inflation’ shows whether reported growth beat it; it is not a measure of units sold.'
+const METHOD = 'Inflation compares average consumer prices in the reporting currency’s area with the same months a year earlier. ‘After inflation’ shows whether reported growth beat it; it is not a measure of units sold.'
 
 /**
  * The block under Revenue's main chart. Header: the latest growth figure and period, the served

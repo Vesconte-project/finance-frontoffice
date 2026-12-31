@@ -79,7 +79,7 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   await expect(growth.locator('[data-growth-variant="wide"] [data-key] > [class*="long"]')).toHaveText(['Up to inflation', 'Above inflation', 'Below inflation'])
   await expect(growth.locator('[data-growth-variant="wide"] line[class*="inflationTick"]')).toHaveCount(14)
   await expect(growth.getByRole('figure', { name: /^Revenue growth on the year before, .*split at each year's inflation$/ })).toBeVisible()
-  await expect(growth.getByRole('tooltip')).toHaveText(/^Inflation is the change in consumer prices/)
+  await expect(growth.getByRole('tooltip')).toHaveText(/^Inflation compares average consumer prices/)
   // A year below inflation: the served after-inflation figure, in red; its gap is hatched.
   const wideGrowth = growth.locator('[data-growth-variant="wide"]')
   await wideGrowth.locator('rect[class*="pickSlot"]').nth(9).hover()
@@ -113,6 +113,33 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   await capture(page, info, 'years-390')
   await capture(page, info, 'growth-390', '#revenue [data-block="growth"]')
   await capture(page, info, 'fcf-years-390', '#free-cash-flow')
+  expect(errors).toEqual([])
+})
+
+test('one line names the years shown whose inflation compares eleven months', async ({ page }, info) => {
+  const errors = consoleErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAQ/fundamentals')
+  const growth = page.locator('#revenue [data-block="growth"]')
+  const note = growth.locator('[data-note="months"]:visible')
+  const says = (years: string) => `Fiscal ${years}: inflation compares the same 11 months a year apart. One month has no price index.`
+  // The wide window draws both years.
+  await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
+  await overflow(page)
+  await capture(page, info, 'growth-eleven-months-1440', '#revenue [data-block="growth"]')
+  // The phone's nine years start at the second one: the first is not named.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(note).toHaveText(says(String(LAST - 8)))
+  await overflow(page)
+  await capture(page, info, 'growth-eleven-months-390', '#revenue [data-block="growth"]')
+  // Moved back, the window draws both again.
+  const strip = growth.getByRole('slider', { name: 'Years shown' }).locator('visible=true')
+  await strip.press('Home')
+  await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
+  // Quarters have no inflation, so nothing to say about its months.
+  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await expect(growth.locator('[data-growth-chart]')).toBeVisible()
+  await expect(growth.locator('[data-note="months"]')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -384,6 +411,7 @@ test('rows built before the growth fields: every figure kept, the rest says not 
   await page.goto('/stocks/QAS/fundamentals')
   const growth = page.locator('#revenue [data-block="growth"]')
   await expect(growth).toContainText('+9.0%')
+  await expect(growth.locator('[data-note="months"]')).toHaveCount(0)
   await expect(growth.locator('[data-after-inflation="missing"]').getByRole('button', { name: /Inflation not published yet/ })).toBeVisible()
   // The first year has no growth row before the field existed: no slot is invented for it.
   await expect(growth.locator('[data-growth-variant="wide"] circle[class*="noBar"]')).toHaveCount(0)

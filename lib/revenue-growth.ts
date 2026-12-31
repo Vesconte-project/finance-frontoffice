@@ -26,6 +26,8 @@ export type GrowthPeriod = {
   months?: number
   /** Years: served consumer-price inflation over the fiscal year; null when not served. */
   inflation: number | null
+  /** Years: months of each year that inflation compares, as served (12 or 11); null when not served. */
+  inflationMonths: number | null
   /** Years: served growth after inflation; null with `inflationReason`. */
   afterInflation: number | null
   /** Years: served price case; `none` when not served or not adjusted. */
@@ -108,6 +110,14 @@ export function hasPrices(rows: readonly GrowthPeriod[]): boolean {
   return rows.some((row) => row.inflation !== null)
 }
 
+/** One line naming the shown years whose served inflation compares eleven months; null when none does. */
+export function elevenMonthsNote(shown: readonly GrowthPeriod[]): string | null {
+  const years = shown.filter((row) => row.inflation !== null && row.inflationMonths === 11).map((row) => row.year)
+  if (!years.length) return null
+  const named = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(years.map(String))
+  return `Fiscal ${named}: inflation compares the same 11 months a year apart. One month has no price index.`
+}
+
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b)
   const mid = Math.floor(sorted.length / 2)
@@ -163,7 +173,7 @@ export function growthPeriods(
   const years = period === 'annual'
   const covered = new Set(served.map((row) => row.periodEnd))
   const unserved = amounts.filter((row) => finite(row.value) !== null && !covered.has(row.periodEnd) && row.periodEnd > served[0].periodEnd)
-    .map((row): StatementRowLike => ({ ...row, value: null, growthReason: 'not-published', inflationReason: null, priceCase: null, inflation: null, afterInflation: null, periodDaysDiffer: null }))
+    .map((row): StatementRowLike => ({ ...row, value: null, growthReason: 'not-published', inflationReason: null, priceCase: null, inflation: null, inflationMonthsUsed: null, afterInflation: null, periodDaysDiffer: null }))
   const rows = [...served, ...unserved].sort((left, right) => left.periodEnd.localeCompare(right.periodEnd)).map((row): GrowthPeriod => {
     const value = finite(row.value)
     const months = transition.get(row.periodEnd)
@@ -175,6 +185,7 @@ export function growthPeriods(
       ...(value === null ? { reason: row.growthReason ?? 'missing' } : {}),
       ...(years && months !== undefined && months !== 12 ? { months } : {}),
       inflation: years ? finite(row.inflation) : null,
+      inflationMonths: years ? finite(row.inflationMonthsUsed) : null,
       afterInflation: years ? finite(row.afterInflation) : null,
       priceCase: years && row.priceCase ? row.priceCase : 'none',
       inflationReason: years ? row.inflationReason ?? null : null,

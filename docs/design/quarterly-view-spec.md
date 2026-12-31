@@ -46,7 +46,7 @@ rows (`lib/revenue-growth.ts`); the browser computes none of them and infers not
 **Bars.** One bar per year: reported growth on the year before. In Quarters it is the same quarter a year earlier, with no inflation split.
 
 **After inflation.** a = (1 + g) / (1 + i) − 1. Never a subtraction, never called "real growth".
-- *i* is consumer prices in the reporting currency's area, averaged over the fiscal year.
+- *i* is the average of consumer prices in the reporting currency's area over the months of the fiscal year, on the average of the same months a year earlier: twelve months, or eleven when the price index has no figure for one (the served `inflationMonthsUsed`).
 
 **Cases.** A dark tick marks *i* on every adjusted bar.
 
@@ -86,6 +86,8 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 
 **Inflation not adjusted.** A year with growth but no served `afterInflation` draws a plain bar; its label adds the served `inflationReason` in a few words ("No price index", "Price index incomplete", "Prices unavailable", "Inflation not published yet"), and the header keeps the after-inflation slot as a dashed missing mark with that reason.
 
+**Eleven months.** When a year in the window has a served `inflationMonthsUsed` of 11, one line under the chart names those years: "Fiscal 2025 and 2026: inflation compares the same 11 months a year apart. One month has no price index." A row without the field says nothing.
+
 **Legend.** Names only, under the title, and only what the window draws:
 - "Up to inflation", "Above inflation", and "Below inflation" when a hatch is drawn.
 - Phones: "Inflation", "Above", "Below".
@@ -112,7 +114,7 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 | `plan-window` | No pace word: it is judged on years before your plan. |
 | `not-published` | No pace word yet. |
 
-**ⓘ.** Method sentence: "Inflation is the change in consumer prices in the reporting currency's area, averaged over the fiscal year. 'After inflation' shows whether reported growth beat it; it is not a measure of units sold."
+**ⓘ.** Method sentence: "Inflation compares average consumer prices in the reporting currency's area with the same months a year earlier. 'After inflation' shows whether reported growth beat it; it is not a measure of units sold."
 
 ## 5. Free cash flow
 
