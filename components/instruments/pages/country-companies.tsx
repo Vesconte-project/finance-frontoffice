@@ -26,7 +26,6 @@ import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedIn
 import { moneyWords } from '@/lib/instruments/money-words'
 import { SHARES_IN_A_YEAR } from '@/lib/instruments/parts'
 import { cn } from '@/lib/utils'
-import { withViewParam } from '@/lib/view-params'
 import styles from './CountryCompanies.module.css'
 
 /**
@@ -172,10 +171,7 @@ const columnsOf = (set: ListSet, rows: readonly CompanyRow[], currency: string, 
   ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),
 ]
 /** The address has the list that is drawn, so that a reload opens on it; any other word of it stays. With no state of its own, the router takes the address as the page's. */
-const keepList = ({ sector, set }: CompanyAsk) => writeInTurn('list', () => {
-  const { pathname, search, hash } = window.location, ofSector = withViewParam(`${pathname}${search}${hash}`, 'sector', sector === null ? null : sectorKey(sector))
-  window.history.replaceState(null, '', withViewParam(ofSector, 'set', set === 'listed' ? set : null))
-})
+const keepList = ({ sector, set }: CompanyAsk) => writeInTurn({ sector: sector === null ? null : sectorKey(sector), set: set === 'listed' ? set : null })
 
 /**
  * Every company, a hundred at a time, in an order and of a sector that the backend works out over all of them. While

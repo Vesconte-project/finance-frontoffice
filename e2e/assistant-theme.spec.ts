@@ -4,6 +4,7 @@ import { aiToolsFixture } from './fixtures/ai-access.mjs'
 import { openFeatures } from './fixtures/features'
 import { connectAI, openRouter } from './fixtures/openrouter'
 import { signIn } from './fixtures/signed-in'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The assistant and the chat's frame are drawn in the theme the page has: the reader's choice, or
@@ -40,7 +41,7 @@ for (const width of [1440, 390]) test(`the panel and the conversation follow the
   await openRouter(context, [{ text: ['An answer that stays.'] }])
   await choose(page, 'light')
   await page.goto('/stocks/QAS')
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await page.getByRole('button', { name: 'Go to a section or ask', exact: true }).click()
   await panel(page).getByRole('button', { name: 'Connect', exact: true }).click()
   const frame = page.frameLocator('[data-assistant-panel] iframe')

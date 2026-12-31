@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openFeatures } from './fixtures/features'
+import { hydrated } from './fixtures/hydrated'
 
 /** What the browser tab says, as Next resolves it from the root template and each page's own title. */
 const TITLES: ReadonlyArray<readonly [path: string, title: string]> = [
@@ -43,9 +44,12 @@ test('the title follows the reader from one company tab to the next', async ({ p
 
 test('a move to the same page with another query, once the page was read ahead, is titled as its heading', async ({ page, context, baseURL }) => {
   await openFeatures(context, baseURL)
+  // The development server reads nothing ahead: there the moves are plain ones.
+  const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === '/lab/new' && Boolean(response.request().headers()['next-router-prefetch']), { timeout: 5_000 }).then((response) => response.finished(), () => undefined)
   await page.goto('/lab')
   await expect(page.locator('a[href="/lab/new"]').first()).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  await ahead
   const go = (to: string) => page.evaluate((address) => (window as unknown as { next: { router: { push(address: string): void } } }).next.router.push(address), to)
   for (const [to, name] of [['/lab/new?from=link', 'Prepared test'], ['/lab/new', 'New thesis'], ['/lab/new?from=link', 'Prepared test']]) {
     await go(to)

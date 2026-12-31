@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The signal-test page variant (kind K1, F4.1b) on the synthetic fixture: a staircase per
@@ -269,7 +270,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     const p = await context.newPage()
     await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
     await open(p, SIGNAL, `role=${role}`)
-    await p.waitForLoadState('networkidle').catch(() => undefined)
+    await hydrated(p)
     await p.addStyleTag({ content: HIDE_FIXED })
     const label = role
     for (const block of ['claim', 'outcome', 'why', 'trade', 'data']) {

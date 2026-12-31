@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { expect, test, type Page } from '@playwright/test'
 import { ANSWER } from './fixtures/companies-page'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The room a company page gives to a column at its right, and the mark on the block a move shows.
@@ -32,7 +33,7 @@ const bundle = build({
 
 async function openPage(page: Page, path: string) {
   await page.goto(path)
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   const { js, css } = await bundle
   await page.evaluate(`${js};window.room = room`)
   await page.evaluate((css) => {
@@ -475,7 +476,7 @@ test.describe('the mark', () => {
 test('a page without the assistant carries no room, no column and no mark', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QAS/fundamentals')
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   const found = await page.evaluate(() => ({
     width: document.body.clientWidth,
     header: document.querySelector('.site-header')!.getBoundingClientRect().width,

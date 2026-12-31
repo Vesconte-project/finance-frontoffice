@@ -93,7 +93,7 @@ export function CurrencyFace({ listing, selected, exact = false }: { listing: st
 }
 
 /** The currencies to choose from, the page's own first. Shared with `ViewControls`. */
-export function CurrencyList({ listing, note, selected, options, status, hrefFor, onChoose, exact = false }: {
+export function CurrencyList({ listing, note, selected, options, status, hrefFor, onChoose, onAsk, exact = false }: {
   /** The currency the value is quoted in. */
   listing: string
   /** Nothing is converted: the value exists in each of them. */
@@ -105,7 +105,10 @@ export function CurrencyList({ listing, note, selected, options, status, hrefFor
   status: 'loading' | 'ready' | 'unavailable'
   hrefFor: (code: string | null) => string
   onChoose?: () => void
+  /** Asks for the page of a choice, in place of the link: on a page whose choices take turns (`useAddressTurn`). */
+  onAsk?: (code: string | null) => void
 }) {
+  const asks = (code: string | null) => onAsk && ((event: { preventDefault: () => void }) => { event.preventDefault(); onAsk(code) })
   return (
     <div className={styles.currencies} role="group" aria-label="Show prices in" data-display-currencies="">
       <ul className={styles.list}>
@@ -119,6 +122,7 @@ export function CurrencyList({ listing, note, selected, options, status, hrefFor
             aria-current={selected ? undefined : 'true'}
             data-currency-option=""
             onClick={onChoose}
+            onNavigate={asks(null)}
           >
             <span className={`${styles.code} ${styles.real}`}>{listing}</span>
             {note ?? <span className={styles.optionNote}>Traded price</span>}
@@ -139,6 +143,7 @@ export function CurrencyList({ listing, note, selected, options, status, hrefFor
                 aria-current={selected === option.code ? 'true' : undefined}
                 data-currency-option={option.code}
                 onClick={onChoose}
+                onNavigate={asks(option.code)}
               >
                 <span className={styles.code}>{exact ? null : <span className={styles.approx} aria-hidden="true">≈</span>}{option.code}</span>
                 <span className={styles.optionNote}>

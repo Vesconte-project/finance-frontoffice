@@ -44,9 +44,43 @@
 
 /* The figure and the chart, as far apart as the chapter puts them. */
 .whole {
+  --lead-gap: 1rem;
   display: grid;
-  gap: 1rem;
+  gap: var(--lead-gap);
   min-width: 0;
+}
+
+/* The figure and the chart in the height of the room of the figure and a whole chart: the chart ends where it would, and is as much less tall as there is more to say. Its parts stand in the same grid as the figure, and so does the room, unseen behind both. */
+.whole[data-fits] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(calc(var(--main-height) - 5rem), 1fr);
+  gap: 0.5rem;
+}
+
+.whole[data-fits] > .root {
+  display: contents;
+}
+
+.whole[data-fits] > [data-lead-stat] {
+  grid-area: 1 / 1;
+  margin-bottom: calc(var(--lead-gap) - 0.5rem);
+}
+
+.whole[data-fits] > .root > .main {
+  grid-area: 2 / 1;
+  height: auto;
+}
+
+.leadRoom {
+  display: grid;
+  grid-area: 1 / 1 / 3 / 2;
+  gap: var(--lead-gap);
+  visibility: hidden;
+}
+
+.leadRoom::after {
+  height: var(--main-height);
+  content: '';
 }
 
 .root {
@@ -55,18 +89,24 @@
   min-width: 0;
 }
 
+.whole,
+.root {
+  --main-height: clamp(13rem, 100svh - 36rem, 24rem);
+}
+
+/* Without a reading under it, the chart takes that room and has the dates. */
+.whole:has(.main[data-alone]),
+.root:has(> .main[data-alone]) {
+  --main-height: clamp(16rem, 100svh - 27rem, 30rem);
+}
+
 /* With the readings under it, the subject still opens in the first screen. */
 .main {
   position: relative;
-  height: clamp(13rem, 100svh - 36rem, 24rem);
+  height: var(--main-height);
   min-width: 0;
   border-radius: 6px;
   outline-offset: 4px;
-}
-
-/* Without a reading under it, it takes that room and has the dates. */
-.main[data-alone] {
-  height: clamp(16rem, 100svh - 27rem, 30rem);
 }
 
 .main:focus-visible {
@@ -454,15 +494,17 @@
 @media (max-width: 767.98px) {
   /* As the page's chapters. */
   .whole {
-    gap: 0.625rem;
+    --lead-gap: 0.625rem;
   }
 
-  .main {
-    height: 14rem;
+  .whole,
+  .root {
+    --main-height: 14rem;
   }
 
-  .main[data-alone] {
-    height: 17rem;
+  .whole:has(.main[data-alone]),
+  .root:has(> .main[data-alone]) {
+    --main-height: 17rem;
   }
 
   .lower {

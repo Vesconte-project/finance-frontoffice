@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The ticker hero must adapt to the width it is given, not to a list of
@@ -113,7 +114,10 @@ for (const ticker of TICKERS) {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`/stocks/${ticker}`)
     await expect(page.locator('[data-ticker-chrome="ready"] [data-ticker-price]')).toBeVisible()
+    await streamed(page)
     await expect(page.locator('[data-chart-range]')).toBeVisible()
+    // The last of the facts under the chart comes after the drawing, once the figures of every company are here without it.
+    await expect(page.locator('[data-chart-facts]')).toContainText('Market cap')
     await page.evaluate(() => document.fonts.ready)
 
     const failures: string[] = []

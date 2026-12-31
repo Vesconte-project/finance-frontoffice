@@ -27,7 +27,7 @@
   }
 }
 
-/* A commodity says over its chart what its price is of, in words of its own length: they stand here unseen, as wide as they will be, and under them is what is as tall for all: the chart and, until the page is wide, its two readings, or the one of a price by month. */
+/* What a commodity says over its chart stands here unseen, and under it is what is as tall for all: the chart and, until the page is wide, its two readings, or the one of a price by month. */
 .priced {
   --priced-chart: calc(var(--study-chart) + 14.9375rem);
   --priced-readings: 14.1875rem;

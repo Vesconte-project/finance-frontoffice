@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * An address with a chapter's id (`/stocks/QAS/valuation#price-assumes`) opens on that chapter, both
@@ -15,7 +16,7 @@ const HEADER = '[data-ticker-chrome="ready"]:visible'
 
 /** Inside the app, as a link does: Next's own router, once the page in front is ready, without a page load. */
 async function openInApp(page: Page, href: string) {
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await page.evaluate((to) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(to), href)
   await expect(page).toHaveURL(new RegExp(`${href}$`), { timeout: 15_000 })
 }
@@ -76,7 +77,7 @@ async function readOnAt(page: Page, top: number) {
 
 /** The page has had time to move to its chapter, and has not. A phone's folding header may give a few pixels. */
 async function expectKept(page: Page, top: number) {
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await page.waitForTimeout(1500)
   expect(Math.abs(await scrollY(page) - top)).toBeLessThanOrEqual(24)
 }
@@ -106,7 +107,7 @@ for (const [size, use] of Object.entries(SIZES)) {
       for (const [path, id] of [['/stocks/QAS/fundamentals#cash-and-debt', 'cash-and-debt'], ['/stocks/QAS/ownership#buybacks', 'buybacks']]) {
         await page.goto(path)
         await expectAt(page, id)
-        await page.waitForLoadState('networkidle')
+        await hydrated(page)
         const arrived = await scrollY(page)
         expect(arrived).toBeGreaterThan(600)
         await page.reload()
@@ -144,7 +145,7 @@ for (const [size, use] of Object.entries(SIZES)) {
       await page.goBack()
       await expect(page).toHaveURL(/\/QAS$/)
       await page.reload()
-      await page.waitForLoadState('networkidle')
+      await hydrated(page)
       await page.evaluate(() => {
         const link = document.createElement('a')
         link.addEventListener('click', () => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push('/stocks/QAS/valuation#price-assumes'))
