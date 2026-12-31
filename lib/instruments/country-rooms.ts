@@ -2,7 +2,7 @@ import type { CompanyAsk, CompanyPage } from './country-companies'
 import { countryFigure, lineFigure, type ByCountry, type CountryFigure, type CountryLine, type LineFigure } from './country-figures'
 import type { IndicatorSources } from './indicator'
 import { OUTLINES } from './outlines'
-import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, PERCENT, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed } from './property'
+import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, LOAN_TYPES, PERCENT, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
 import { PROPERTY_SECTOR, type PropertyCompanies } from './property-companies'
 import { PLACE_FIGURES, type Place, type PlacesView, type RegionsOpening } from './regions'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesRange } from './view'
@@ -34,6 +34,14 @@ export const ROOM_PRICES: HomePrices = {
 }
 const RATES = [line('own', LOANS.own, '2016-12', '2026-12', 3.33), line('all', LOANS.all, '2016-12', '2026-12', 3.33), line('area', LOANS.area, '2016-12', '2026-12', 3.33)]
 export const ROOM_RATES: LoanRates = { series: RATES, ranges: ranges(['6M', '1Y', '5Y', '10Y', 'All'], RATES, 'points'), gaps: GAPS('2020-04', '2020-06'), sources: credit('Source: Central banks, bank interest rates (ABC).', ['new loans', 'all loans', 'euro area', 'changes'], ['changes']) }
+/** Of the country by its name, which is written in a sentence too: a longer one can take a second line. */
+export function roomTypes(id: string, name: string): LoanTypes {
+  const series = [line('own', name, '2016-12', '2026-12', 33.3), line('area', 'Euro area', '2016-12', '2026-12', 33.3)], long = LOAN_TYPES.long.toLowerCase()
+  return {
+    id, month: '2026-12', rest: 66.7, series, ranges: ranges(['5Y', '10Y', 'All'], series, 'points'), gaps: [],
+    sources: credit('Source: Central banks, risk assessment indicators (ABC).', [LOAN_TYPES.short.toLowerCase(), 'euro area', 'changes', long], ['changes', long]),
+  }
+}
 export const ROOM_INCOMES: HomesAndIncomes = { compared: true, points: [{ date: '2000', value: 0 }, { date: '2025', value: 30 }], gaps: [], sources: credit(OFFICE, ['prices over incomes', 'distance from the average'], ['distance from the average']) }
 export const ROOM_LOANS: LoansAgreed = { unit: { kind: 'money-compact', currency: 'EUR' }, breaks: [], quarters: [1, 2, 3, 4].map((quarter) => ({ date: `2025-Q${quarter}`, value: 10e9 })), sources: credit('Source: Central banks, bank interest rates (ABC).', ['sum of each quarter'], ['sum of each quarter']) }
 const COMMERCIAL = [line('own', COMMERCIAL_KINDS.all.label, '2010', '2024', 100.5, 0), line('homes', HOMES, '2010', '2024', 100.5, 0)]

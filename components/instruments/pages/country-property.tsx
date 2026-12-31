@@ -10,8 +10,9 @@ import { Block, Foot, inPlaceOf, None, type At, type Came } from '@/components/i
 import { SourceWords } from '@/components/instruments/SourceLines'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { NO_FIGURES, NO_FIGURES_HERE, NOT_YET } from '@/lib/instruments/country-figures'
-import { ROOM_COMMERCIAL, ROOM_INCOMES, ROOM_LOANS, ROOM_PRICES, ROOM_RATES } from '@/lib/instruments/country-rooms'
-import { anewWords, averageName, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, INCOMES_NOTE, LOANS_NOTE, NO_QUARTER, NO_QUARTER_WHY, PERCENT, RATE, ratesNote, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed } from '@/lib/instruments/property'
+import { ROOM_COMMERCIAL, ROOM_INCOMES, ROOM_LOANS, ROOM_PRICES, ROOM_RATES, roomTypes } from '@/lib/instruments/country-rooms'
+import { anewWords, averageName, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, INCOMES_NOTE, LOAN_TYPES, LOANS_NOTE, loanTypesNote, NO_QUARTER, NO_QUARTER_WHY, PERCENT, RATE, ratesNote, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from '@/lib/instruments/property'
+import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { SeriesRange } from '@/lib/instruments/view'
 import styles from './CountryProperty.module.css'
 
@@ -50,6 +51,15 @@ const Rates = ({ series, ranges, gaps, sources }: LoanRates) => (
   </InstrumentPanel>
 )
 export const LoanRatesBlock = ({ rates, ...at }: At & { rates: Came<LoanRates> }) => <Block answer={rates} title="Loan rates" room={<Rates {...ROOM_RATES} />} {...at}>{(came) => <Rates {...came} />}</Block>
+
+/** The chart is of the first part alone, as the two always make a whole. The second is said with its month. */
+const Types = (came: LoanTypes) => (
+  <InstrumentPanel meta={LOAN_TYPES.short} note={<Foot note={loanTypesNote(came)} sources={came.sources} />}>
+    <SeriesChart ariaLabel={`New home loans: ${LOAN_TYPES.short.toLowerCase()}`} unit={PERCENT} headline="level" named fill="none" series={came.series} ranges={came.ranges} defaultRange={opensOn(came.ranges)} gaps={came.gaps} />
+    <p className={styles.said}>{LOAN_TYPES.long}, {came.series[0].label}: <strong>{formatInstrumentValue(came.rest, PERCENT)}</strong> in {formatInstrumentDate(came.month)}</p>
+  </InstrumentPanel>
+)
+export const LoanTypesBlock = ({ types, id, ...at }: At & { /** The country. */ id: string; types: Came<LoanTypes>; waiting: ReactNode }) => <Block answer={types} title="Loan types" room={<Types {...roomTypes(id, at.name)} />} {...at}>{(came) => <Types {...came} />}</Block>
 
 function Incomes(came: HomesAndIncomes) {
   const { compared, points, breaks, gaps, sources } = came, { size, rest } = averageWords(came)

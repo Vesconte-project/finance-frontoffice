@@ -6,7 +6,7 @@ import { topsOf } from './fixtures/late-room'
 /** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const homes = (slug = 'qa-homes') => `/countries/${slug}/property`
-const REAL = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies'], TO_COME = ['average', 'payment', 'types', 'share', 'sold', 'licensed']
+const REAL = ['prices', 'regions', 'rates', 'incomes', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies'], TO_COME = ['average', 'payment', 'share', 'sold', 'licensed']
 const NO_FIGURES = 'None of the sources used here has this for the country.'
 
 test('the tab is reached from the page of the country, and each block is real or says what it will show', async ({ page }) => {
@@ -34,10 +34,24 @@ test('the tab is reached from the page of the country, and each block is real or
   await expect(others.getByRole('radio', { name: 'Public investment' })).toBeChecked()
   await expect(others).toContainText('2025, of the 41 countries with that year.')
   await expect(chapter(page, 'commercial')).toContainText('All commercial property in the country, in one figure.')
+  // The two parts of the new loans, with their month, and the euro area beside the country.
+  const types = chapter(page, 'types')
+  await expect(types).toContainText(/Variable or fixed up to 1 year.*Qa Homes.*12\.3%.*Euro area.*17\.2%.*Oct 2026/)
+  await expect(types).toContainText('Fixed first for longer than 1 year, Qa Homes: 87.7% in Oct 2026')
   // A quarter without all of its months is no zero, and says why.
   await chapter(page, 'loans').getByText('Table', { exact: true }).click()
   await expect(chapter(page, 'loans')).toContainText('Not all months published')
   expect(seen).toEqual([])
+})
+
+test('types of loans that end months before the euro area’s are set beside it in their own month', async ({ page }) => {
+  await page.goto(homes('denmark'))
+  const types = chapter(page, 'types')
+  await expect(types.locator('[data-chart-headline]')).toContainText(/Qa Behind Homes.*Euro area.*Jul 2026/)
+  await expect(types).toContainText('Feb 2024 to Dec 2024')
+  await expect(types).toContainText(/Fixed first for longer than 1 year, Qa Behind Homes: [\d.]+% in Jul 2026/)
+  await expect(types).toContainText('for loans in euros and in the country’s own money')
+  await expect(types).not.toContainText('Oct 2026')
 })
 
 test('what no source here has is said, a backend without the lines did not load, and the page stands', async ({ page }) => {
@@ -45,7 +59,7 @@ test('what no source here has is said, a backend without the lines did not load,
   await expect(chapter(page, 'prices')).toContainText('Not back at its earlier level by Q2 2026.')
   await expect(chapter(page, 'commercial')).toContainText('Offices alone, without shops or industry.')
   await expect(chapter(page, 'investment')).not.toContainText('EU average')
-  for (const id of ['rates', 'incomes', 'loans', 'taxes']) await expect(chapter(page, id), id).toContainText(NO_FIGURES)
+  for (const id of ['rates', 'incomes', 'types', 'loans', 'taxes']) await expect(chapter(page, id), id).toContainText(NO_FIGURES)
   await page.goto(homes('qa-homes-none'))
   await expect(chapter(page, 'others')).toContainText('Qa No Homes is not among them.')
   await page.goto(homes('qa-homes-old'))
@@ -53,7 +67,7 @@ test('what no source here has is said, a backend without the lines did not load,
   await expect(chapter(page, 'rates')).toContainText('Loan rates didn’t load')
   await expect(page.getByText(NO_FIGURES)).toHaveCount(0)
   // What was never on the page is still to come.
-  for (const id of ['commercial', 'investment', 'taxes']) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
+  for (const id of ['types', 'commercial', 'investment', 'taxes']) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
   await expect(chapter(page, 'others')).toContainText('Ten years to Q2 2026')
 })
 
@@ -66,7 +80,7 @@ for (const [width, height, letters] of [[1440, 900, 0], [1024, 900, 0], [768, 90
     document.adoptedStyleSheets = [sheet]
   }, letters)
   await page.goto(homes('qa-homes-late'), { waitUntil: 'commit' })
-  const ids = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
+  const ids = ['prices', 'regions', 'rates', 'incomes', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
   const before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
   for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(8)
 })

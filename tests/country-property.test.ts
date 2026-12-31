@@ -3,9 +3,10 @@ import test from 'node:test'
 import { ready } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
 import { NO_FIGURES_HERE, NOT_YET } from '../lib/instruments/country-figures'
-import { anewWords, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, ratesNote } from '../lib/instruments/property'
-import { readCommercialPrices, readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed } from '../lib/instruments/property-reader'
-import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed } from '../lib/instruments/property-source'
+import { headlineOf } from '../lib/instruments/headline'
+import { anewWords, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, loanTypesNote, ratesNote, restOf } from '../lib/instruments/property'
+import { readCommercialPrices, readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed, readLoanTypes } from '../lib/instruments/property-reader'
+import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed, loanTypes } from '../lib/instruments/property-source'
 // The answers of the stub backend.
 const { instrumentPropertyFixture } = require('../../e2e/fixtures/instrument-property.mjs') as { instrumentPropertyFixture: (path: string, query: URLSearchParams) => { status: number; body: unknown } } // eslint-disable-line @typescript-eslint/no-require-imports -- the tests compile to CommonJS
 
@@ -18,7 +19,7 @@ const reads = <T,>(line: string, read: (payload: unknown, id: string) => T | nul
   change(body)
   return read(body, id)
 }
-const prices = reads('house_price_index_real', readHomePrices), rates = reads('new_home_loan_rate', readLoanRates), incomes = reads('price_to_income', readHomesAndIncomes), loans = reads('new_home_loans', readLoansAgreed), commercial = reads('commercial_property_prices', readCommercialPrices)
+const prices = reads('house_price_index_real', readHomePrices), rates = reads('new_home_loan_rate', readLoanRates), incomes = reads('price_to_income', readHomesAndIncomes), loans = reads('new_home_loans', readLoansAgreed), types = reads('new_home_loans_variable', readLoanTypes), commercial = reads('commercial_property_prices', readCommercialPrices)
 const refused = (read: (change: Change) => unknown, changes: readonly Change[]) => changes.forEach((change, at) => assert.throws(() => read(change), AnswerError, `change ${at}`))
 
 test('house prices are drawn as the change since each range began, with the change that was sent', () => {
@@ -58,6 +59,31 @@ test('loan rates change by points, and each line stops where it has no month', (
   assert.deepEqual(gaps.map(({ from, to, series: of }) => [from, to, of]), [['2020-05', '2020-05', 'home_loan_rate']])
   const more = rates('qa-homes', (body) => { body.series.push({ ...body.series[1], key: 'another' }); for (const range of body.ranges) range.changes.push({ ...range.changes[1], series: 'another' }) })!
   assert.deepEqual([more.series.length, ...more.ranges.map(({ changes }) => changes.length)], [3, 3, 3, 3], 'a line without words here is left out, with its changes')
+})
+
+test('the types of loans are two parts that make a whole, by the month of the country’s own figure', () => {
+  const { series, ranges, gaps, month, rest, sources } = types('qa-homes')!
+  assert.deepEqual(series.map(({ key, label }) => [key, label]), [['country:qa-homes', 'Qa Homes'], ['euro_area', 'Euro area']])
+  assert.deepEqual([month, rest, restOf(12.3456), restOf(0), restOf(100)], ['2026-10', 87.7, 87.7, 100, 0])
+  assert.ok(ranges.length === 3 && ranges.every(({ changes }) => changes.length === 2 && changes.every(({ unit, decimals }) => unit === 'points' && decimals === 1)))
+  assert.deepEqual(gaps, [])
+  assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['variable or fixed up to 1 year', 'euro area', 'changes', 'fixed first for longer than 1 year'], ['changes', 'fixed first for longer than 1 year']]])
+  assert.deepEqual(types('qa-homes', (body) => { body.series.pop() })!.series.length, 1)
+})
+
+test('a country whose months are kept back is beside the euro area in its own newest month, with a gap where it has none', () => {
+  const { series, ranges, gaps, month, rest } = types('denmark')!, now = headlineOf({ headline: 'level', series, range: ranges.at(-1), unit: { kind: 'percent' } })!
+  assert.deepEqual([month, now.date, now.rows.map(({ label, otherDate }) => [label, otherDate])], ['2026-07', '2026-07', [['Qa Behind Homes', null], ['Euro area', null]]])
+  assert.equal(rest, restOf(series[0].points.at(-1)!.value))
+  assert.deepEqual(gaps.map(({ from, to, series: of }) => [from, to, of]), [['2024-02', '2024-12', 'country:denmark']])
+  // Were the two ever of two months, each would have its own.
+  const apart = headlineOf({ headline: 'level', series: [series[0], types('qa-homes')!.series[1]], unit: { kind: 'percent' } })!
+  assert.deepEqual([apart.date, apart.rows.map(({ otherDate }) => otherDate)], [null, ['2026-07', '2026-10']])
+})
+
+test('the note says what the share is of, and only four countries count loans in their own money', () => {
+  assert.equal(loanTypesNote({ id: 'country:portugal' }), 'Share of the amount agreed each month, for loans in euros. Renegotiated loans count. A rate fixed first can turn variable later. The newest month is provisional.')
+  for (const slug of ['czechia', 'denmark', 'poland', 'sweden']) assert.match(loanTypesNote({ id: `country:${slug}` }), /for loans in euros and in the country’s own money\./)
 })
 
 test('prices over incomes are said against their own average, on the side they stand', () => {
@@ -170,11 +196,12 @@ test('half-years are read by the first day of each', () => {
 })
 
 test('a country that none of the sources has a line for has none, and an answer of another shape is refused', () => {
-  for (const read of [rates, incomes, loans]) assert.equal(read('qa-homes-few'), null)
+  for (const read of [rates, incomes, loans, types]) assert.equal(read('qa-homes-few'), null)
   assert.equal(prices('qa-homes-none'), null)
   assert.equal(NO_FIGURES_HERE, 'None of the sources used here has this for the country.')
   refused((change) => prices('qa-homes', change), [(body) => { body.line = 'house_price_index' }, (body) => { body.basis = 'current_prices' }, (body) => { body.unit.kind = 'percent' }, (body) => { body.series.reverse() }, (body) => { body.falls[0].change = 4 }, (body) => { body.missing = 'late' }, (body) => { body.every = 'month' }, (body) => { body.ranges = [] }])
   refused((change) => rates('qa-homes', change), [(body) => { body.ranges[2].changes[0].unit = 'percent' }, (body) => { body.unit.kind = 'index' }])
+  refused((change) => types('qa-homes', change), [(body) => { body.unit.kind = 'index' }, (body) => { body.every = 'quarter' }, (body) => { body.series.reverse() }, (body) => { body.series[0].points[3].value = 100.5 }, (body) => { body.series[1].points[3].value = -1 }, (body) => { body.ranges[0].changes[0].unit = 'percent' }])
   refused((change) => incomes('qa-homes', change), [(body) => { body.basis = 'after_inflation' }])
   refused((change) => loans('qa-homes', change), [(body) => { body.measures[0].unit = { kind: 'percent', currency: null } }, (body) => { body.measures[0].every = 'month' }])
   refused((change) => commercial('qa-homes', change), [(body) => { body.propertyKind = 'land' }, (body) => { body.basis = 'after_inflation' }, (body) => { body.unit.kind = 'percent' }, (body) => { body.every = 'week' }, (body) => { body.series.reverse() }, (body) => { body.sameStart[0].changes[0].to = '2023-01-01' }, (body) => { body.ranges = [] }])
@@ -193,7 +220,9 @@ test('each block asks its own question on the reader’s day, and only a country
     assert.equal(asked.at(-1), '/v1/instruments/country:qa-homes/study?line=commercial_property_prices')
     assert.deepEqual(await all('qa-homes-none'), Array(4).fill(ready(null)))
     // A line that the backend does not know is not one that the country is without.
-    assert.deepEqual([await commercialPrices('country:qa-homes-old', null), await commercialPrices('country:qa-homes-down', null), await commercialPrices('country:qa-homes-none', null)], [ready(NOT_YET), { state: 'failed' }, ready(null)])
+    for (const read of [commercialPrices, loanTypes]) assert.deepEqual([await read('country:qa-homes-old', null), await read('country:qa-homes-down', null), await read('country:qa-homes-none', null)], [ready(NOT_YET), { state: 'failed' }, ready(null)])
+    assert.equal((await loanTypes('country:qa-homes', null)).state, 'ready')
+    assert.equal(asked.at(-1), '/v1/instruments/country:qa-homes/study?line=new_home_loans_variable')
     for (const slug of ['qa-homes-old', 'qa-homes-down']) assert.deepEqual(await all(slug), Array(4).fill({ state: 'failed' }), slug)
     assert.deepEqual(await all('qa-homes', '2020-06-30'), Array(4).fill({ state: 'unkept', day: '2020-06-30' }))
     assert.match(asked.at(-1)!, /&known_on=2020-06-30$/)
