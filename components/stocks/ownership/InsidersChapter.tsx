@@ -43,7 +43,7 @@ function Periods({ periods, sourceName }: Extract<InsiderTrades, { state: 'read'
       choices={[{ key: 'period', label: 'Period', options: periods.map(({ key, label }) => ({ key, label })), defaultValue: periods.at(-1)!.key }]}
       metas={by(({ from, until }) => formatDayRange(from, until))}
       views={by((period) => <Sides period={period} />)}
-      notes={by(({ unread, doubted }) => ['Shares only, without options, grants or gifts.', unread && 'A form could not be read.', doubted && AMENDED, sourceName].filter(Boolean).join(' '))}
+      notes={by(({ unread, doubted }) => ['Shares only, without options, grants or gifts.', unread && 'Some trades may be missing: a form could not be read.', doubted && AMENDED, sourceName].filter(Boolean).join(' '))}
     />
   )
 }
@@ -52,21 +52,22 @@ function Periods({ periods, sourceName }: Extract<InsiderTrades, { state: 'read'
 const AMENDED = 'A later amendment may change this.'
 
 /** Both sides on one scale. */
-function Sides({ period: { bought, sold } }: { period: InsiderPeriod }) {
+function Sides({ period: { unread, bought, sold } }: { period: InsiderPeriod }) {
   const max = Math.max(0, ...[...bought.byFiler, ...sold.byFiler].map(({ value }) => value ?? 0))
   return (
     <div className={styles.sides} data-insider-sides="">
-      <Side name="Bought" side={bought} max={max} />
-      <Side name="Sold" side={sold} max={max} />
+      <Side name="Bought" side={bought} unread={unread} max={max} />
+      <Side name="Sold" side={sold} unread={unread} max={max} />
     </div>
   )
 }
 
-function Side({ name, side: { filers, trades, more, byFiler }, max }: { name: string; side: InsiderSide; max: number }) {
+/** With a form that could not be read, nobody knows that there was none: zero is then not said. */
+function Side({ name, side: { filers, trades, more, byFiler }, unread, max }: { name: string; side: InsiderSide; unread: boolean; max: number }) {
   return (
     <section className={styles.side} aria-label={name} data-insider-side={name.toLowerCase()}>
       <h3 className={styles.name}>{name}</h3>
-      <p className={styles.filers}>{filers.toLocaleString('en-US')} {filers === 1 ? 'filer' : 'filers'}</p>
+      <p className={styles.filers}>{unread && !filers ? 'None found' : `${filers.toLocaleString('en-US')} ${filers === 1 ? 'filer' : 'filers'}`}</p>
       {filers ? <p className={styles.trades}>{trades.toLocaleString('en-US')} {trades === 1 ? 'trade' : 'trades'}</p> : null}
       {byFiler.length ? (
         <RankedBars
@@ -81,7 +82,7 @@ function Side({ name, side: { filers, trades, more, byFiler }, max }: { name: st
           }))}
         />
       ) : null}
-      {more ? <p className={styles.trades}>Largest {byFiler.length} shown</p> : null}
+      {more ? <p className={styles.trades}>Largest {byFiler.length} of {filers.toLocaleString('en-US')} listed</p> : null}
     </section>
   )
 }

@@ -18,7 +18,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/backend': {
     BackendDataError,
-    fetchBackendJson: async (url) => { BACKEND.asked.push(url); if (BACKEND.status !== 200) throw new BackendDataError(BACKEND.status); const { pathname, searchParams } = new URL(url, 'https://x.test'); return insiderTradesFixture(decodeURIComponent(pathname.split('/')[3]), Number(searchParams.get('limit'))) },
+    fetchBackendJson: async (url, options) => { BACKEND.asked.push(url); BACKEND.timeoutMs = options.timeoutMs; if (BACKEND.status !== 200) throw new BackendDataError(BACKEND.status); const { pathname, searchParams } = new URL(url, 'https://x.test'); return insiderTradesFixture(decodeURIComponent(pathname.split('/')[3]), Number(searchParams.get('limit'))) },
   },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
   'next/navigation': { usePathname: () => '/', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
@@ -69,6 +69,8 @@ test('the block says how many filers bought and sold, who, and the newest trades
   assert.match(html, /href="https:\/\/www\.sec\.gov\/Archives\/[^"]+" target="_blank"/)
   assert.doesNotMatch(text, /Being built/)
   assert.deepEqual(BACKEND.asked, ['/v1/tickers/QAS/insider-trades?limit=5'])
+  // The tab waits for it: a slow answer cannot hold back shares, debt and buybacks for the usual nine seconds.
+  assert.equal(BACKEND.timeoutMs, 4000)
 })
 
 test('no trade: zero is said as a figure, and until which day it was read', async () => {
@@ -82,21 +84,22 @@ test('no trade: zero is said as a figure, and until which day it was read', asyn
 
 test('a form that could not be read is said of each period that lacks it, with trades and without', async () => {
   BACKEND.status = 200
-  for (const [ticker, sold] of [['QAF', 9], ['QAG', 0]]) {
+  for (const [ticker, sold] of [['QAF', '27 filers'], ['QAGX', 'None found']]) {
     const year = await drawPeriod(ticker, '12')
-    assert.match(year, new RegExp(`\\|Sold\\|${sold} filers\\|`))
-    assert.match(year, /grants or gifts\. A form could not be read\. US Securities/)
-    assert.doesNotMatch(await drawPeriod(ticker, '3'), /could not be read/)
+    assert.match(year, new RegExp(`\\|Sold\\|${sold}\\|`))
+    assert.match(year, /grants or gifts\. Some trades may be missing: a form could not be read\. US Securities/)
+    assert.doesNotMatch(await drawPeriod(ticker, '3'), /could not be read|None found/)
   }
   // One thing does not hide the other.
   const trades = await getInsiderTrades('QAF')
   const both = textOf(renderToStaticMarkup(React.createElement(Chapter, { ticker: 'QAF', trades: { ...trades, periods: trades.periods.map((period) => ({ ...period, doubted: true })) } })))
-  assert.match(both, /A form could not be read\. A later amendment may change this\. US Securities/)
+  assert.match(both, /Some trades may be missing: a form could not be read\. A later amendment may change this\. US Securities/)
 })
 
 test('a list that is cut says what it shows, and a part of a share is not zero', async () => {
   const text = textOf(await draw('QAF'))
-  assert.match(text, /\|Sold\|9 filers\|14 trades\|.*\|Largest 2 shown\|/)
+  // True while it is short, and after "Show all 8".
+  assert.match(text, /\|Sold\|27 filers\|31 trades\|.*\|Show all 8\|Largest 8 of 27 listed\|/)
   assert.doesNotMatch(text, /\d more/)
   assert.match(text, /\|Voss Anneliese\|Director · 0\.4 shares\|/)
   assert.match(text, /\|Bought 0\.4 shares at \$185\.50\|/)
@@ -114,7 +117,7 @@ test('not there yet is being built, also from a backend that does not have it; a
     assert.match(text, /Being built/)
     assert.doesNotMatch(text, /Bought|filers/)
   }
-  for (const [ticker, status] of [['QAS', 500], ['QAS', 503], ['QAS', 429], ['QAH', 200]]) assert.match(textOf(await draw(ticker, status)), /Insider trades didn’t load.*Try again/)
+  for (const [ticker, status] of [['QAS', 500], ['QAS', 503], ['QAS', 429], ['QAFAIL', 200]]) assert.match(textOf(await draw(ticker, status)), /Insider trades didn’t load.*Try again/)
   const outside = textOf(await draw('QAK'))
   assert.match(outside, /No SEC number found for QAK/)
   assert.doesNotMatch(outside, /Being built|\b0\b/)
