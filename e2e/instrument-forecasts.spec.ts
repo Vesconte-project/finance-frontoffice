@@ -138,6 +138,21 @@ test('past paths open on the last edition whose years all ended, and the slider 
   await expect(past.getByRole('row', { name: /^2027 Newest edition Dec 2026/ })).toBeVisible()
 })
 
+test('past paths by meeting go in steps, and stop at a meeting whose rate is not known', async ({ page }) => {
+  await page.goto('/central-banks/qa-asked/path')
+  const past = panel(page, 'Past paths'), happened = past.locator('[data-happened]')
+  // By year each value is joined to the next, as before.
+  await expect(happened).toHaveCount(1)
+  expect(await happened.getAttribute('d')).toMatch(/^M[^M]*L[^MHV]*$/)
+  await past.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Survey, by meeting' })
+  await expect(happened).toHaveCount(2)
+  for (const line of await happened.all()) expect(await line.getAttribute('d')).toMatch(/^M[\d. ]+(H[\d.]+V[\d.]+)+$/)
+  // Nothing is drawn from the day of the unknown one to the next, and the rate before it holds until that day.
+  const [first, next] = await happened.evaluateAll((lines) => lines.map((line) => { const { x, width } = (line as SVGPathElement).getBBox(); return [x, x + width] }))
+  expect(next[0]).toBeGreaterThan(first[1] + 2)
+  expect(await past.locator('g[class*="expected"][data-order="0"] path').getAttribute('d')).toMatch(/^M[\d. ]+(H[\d.]+V[\d.]+)+$/)
+})
+
 test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {
   // One of these pages is late on purpose.
   test.setTimeout(60_000)

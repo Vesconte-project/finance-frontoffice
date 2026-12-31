@@ -9,7 +9,7 @@ import DateSlider from '@/components/charts/DateSlider'
 import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ExpectedData, ExpectedLine, ExpectedPoint } from '@/lib/instruments/charts-time'
-import { domainOf, LEAST_POINTS, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { domainOf, LEAST_POINTS, niceTicks, pathOf, scaleOf, stepRuns } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop } from '@/lib/instruments/series'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -163,6 +163,9 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
             const x = scaleOf(from, to, box.left, box.right - 4), y = scaleOf(floor, ceiling, box.bottom, box.top)
             const joined = (points: readonly Placed[]) => points.flatMap((point) => (point.value === undefined ? [] : [{ x: x(point.time), y: y(point.value) }]))
             const lastActual = shown.at(-1)
+            // A value holds until the next one, and until a date that nobody has a value of.
+            const steps = [...shown.map((point) => ({ at: point.time, y: y(point.value) as number | null })), ...(data.actual.unknown ?? []).map((date) => ({ at: timeOf(date), y: null })).filter(({ at }) => at > from && at < now)].sort((a, b) => a.at - b.at)
+            const happened = stepped ? stepRuns(steps.map((step, index) => ({ from: x(step.at), to: x((steps[index + 1] ?? step).at), y: step.y }))) : [thin(shown, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) }))]
             const startOf = (line: ExpectedLine) => (line.after === undefined ? valueAt(actual, Math.min(now, timeOf(line.asOf))) : actual.find((point) => point.date === line.after) ?? null)
             const withStart = (line: ExpectedLine, points: readonly Placed[]) => {
               const start = startOf(line)
@@ -230,9 +233,9 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
                   {lastActual ? <line x1={divide} x2={divide} y1={box.top - 14} y2={box.bottom} className={styles.divide} /> : null}
                   {lastActual ? <text x={divide - 6} y={box.top - 5} textAnchor="end" className={styles.label}>{formatInstrumentDate(lastActual.date)}</text> : null}
                   {lastActual ? <text x={divide + 6} y={box.top - 5} className={styles.label}>{divide + 60 < width ? ahead : ''}</text> : null}
-                  <path d={pathOf((stepped ? shown : thin(shown, (time) => Math.round(x(time)))).map((point) => ({ x: x(point.time), y: y(point.value) })), stepped)} className={styles.actual} />
+                  {happened.map((run, place) => <path key={place} d={pathOf(run, stepped)} className={styles.actual} data-happened="" />)}
                   {/* One point alone makes no line. */}
-                  {shown.length === 1 ? <circle cx={x(shown[0].time)} cy={y(shown[0].value)} r="4.5" className={styles.dot} data-only="" /> : null}
+                  {happened.filter((run) => run.length && run.every((point) => point.x === run[0].x)).map(([point]) => <circle key={point.x} cx={point.x} cy={point.y} r="4.5" className={styles.dot} data-only="" />)}
                   {expected.map(({ line, points }) => points.flatMap((point) => {
                     // Equal numbers stand side by side.
                     const beside = new Map<number, number>()

@@ -11,7 +11,7 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { RangeColumn } from '@/lib/instruments/charts-time'
 import {
   assumedTitle, assumedWords, choicesOf, CORRECTED, FOLLOWED, followedBefore, followedWords, groupsOf, LONGER, mainOf, measureOf, newestOf, NO_MIDDLE, olderEditions, olderTargets, openOn, openPath, OUTER, passedWords, pathsOf, saidTo, stillAhead, TARGET, whoseAre,
-  type Forecast, type InstrumentForecasts, type Said, type Target,
+  unknownIn, type Forecast, type InstrumentForecasts, type Said, type Target,
 } from '@/lib/instruments/forecasts'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 
@@ -151,7 +151,8 @@ function Past({ forecasts: all }: { forecasts: readonly Forecast[] }) {
         ariaLabel={`Past paths: ${measureOf(forecast)}`}
         unit={forecast.unit}
         drawnUnit={forecast.drawnUnit}
-        data={{ actual: { label: FOLLOWED, points: followed }, expected: newest ? [line('Newest edition')(newest)] : [], earlier: paths.slice(0, -1).map(line('Edition')) }}
+        stepped={forecast.every === 'day'}
+        data={{ actual: { label: FOLLOWED, points: followed, unknown: unknownIn(forecast) }, expected: newest ? [line('Newest edition')(newest)] : [], earlier: paths.slice(0, -1).map(line('Edition')) }}
         editionLabel="Edition"
         ahead={saidTo(forecast)}
         defaultEdition={openPath(forecast)}
