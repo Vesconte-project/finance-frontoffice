@@ -237,6 +237,7 @@ const FAILS = {
   'central-bank:qa-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
   'central-bank:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
   'central-bank:qa-asked': () => ok({ ...bankStudy('central-bank:qa-once'), instrument: { id: 'central-bank:qa-asked', kind: 'central-bank', name: 'Qa Asked Bank' } }),
+  'central-bank:qa-met': () => ok({ ...bankStudy('central-bank:qa-once'), instrument: { id: 'central-bank:qa-met', kind: 'central-bank', name: 'Qa Met Bank' } }),
   'central-bank:qa-broken': () => ok({ ...bankStudy('central-bank:qa-reserve'), instrument: { id: 'central-bank:qa-broken', kind: 'central-bank', name: 'Qa Broken Bank' }, ranges: 'none' }),
   'central-bank:qa-calm': () => ok(bankStudy('central-bank:qa-calm', CALM)),
   'central-bank:qa-late': () => ok({ ...bankStudy('central-bank:qa-still'), instrument: { id: 'central-bank:qa-late', kind: 'central-bank', name: 'Qa Late Bank' } }, 7000),

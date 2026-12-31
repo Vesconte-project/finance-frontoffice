@@ -12,6 +12,7 @@
  * - `macro:qa-brief`    a backend that does not know the question; the other indicators have no forecasts
  * - `central-bank:qa-reserve`  a rate by its own committee, the longer run apart, and output growth, which is of no page
  * - `central-bank:qa-asked`    the same rate, and a survey of it by meeting, by quarter and by year
+ * - `central-bank:qa-met`      the survey by meeting, days after one: the rate that it left is not known yet
  * - `central-bank:qa-union`    a rate that is assumed, with none to compare
  * - `central-bank:qa-still`    held in the catalogue and still to be collected
  * - `central-bank:qa-late`     five seconds late
@@ -107,6 +108,7 @@ const HELD = {
   'macro:qa-broken': [{ ...jobsItem, every: 'fortnight' }],
   'central-bank:qa-reserve': [rateItem, longer(rateItem, 3), growthItem, longer(growthItem, 1.8)],
   // In the order of the backend, which is of no meaning.
+  'central-bank:qa-met': [{ ...marketItems[0], targets: marketItems[0].targets.map((one) => (one.period === '2026-12-10' ? { ...one, followed: null, missing: 'not_complete' } : one)) }],
   'central-bank:qa-asked': [rateItem, longer(rateItem, 3), longer(marketItems[2], 3.1), marketItems[2], marketItems[1], marketItems[0]],
   'central-bank:qa-union': [assumedItem, { ...growthItem, by: 'staff', whose: 'Qa Union Bank', source: STAFF }],
   'central-bank:qa-still': [{ ...rateItem, editions: [], targets: [], knownFrom: null, missing: 'not_collected' }],

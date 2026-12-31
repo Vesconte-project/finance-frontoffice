@@ -74,7 +74,10 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   const editions = useMemo(() => earlier.map((line) => ({ line, points: place(line) })), [earlier])
   const actual = useMemo(() => timed(data.actual.points, -Infinity), [data.actual.points])
   const now = actual.at(-1)?.time ?? Math.min(...[...expected, ...editions].flatMap(({ points }) => points.map((point) => point.time)))
-  const to = Math.max(now, ...[...expected, ...editions].flatMap(({ points }) => points.map((point) => point.time)))
+  // Up to when the last known value holds: its own day or, in steps, the first day after it on which it can have changed and nobody knows to what.
+  const open = stepped && actual.length ? data.actual.unknown?.find((date) => timeOf(date) > now) : undefined
+  const until = open ? timeOf(open) : now
+  const to = Math.max(until, ...[...expected, ...editions].flatMap(({ points }) => points.map((point) => point.time)))
   const stops = useMemo<SeriesStop[]>(() => {
     const byTime = new Map<number, SeriesStop>()
     const add = (time: number, date: string) => { if (!byTime.has(time)) byTime.set(time, { time, date, gap: null }) }
@@ -164,7 +167,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
             const joined = (points: readonly Placed[]) => points.flatMap((point) => (point.value === undefined ? [] : [{ x: x(point.time), y: y(point.value) }]))
             const lastActual = shown.at(-1)
             // A value holds until the next one, and until a date that nobody has a value of.
-            const steps = [...shown.map((point) => ({ at: point.time, y: y(point.value) as number | null })), ...(data.actual.unknown ?? []).map((date) => ({ at: timeOf(date), y: null })).filter(({ at }) => at > from && at < now)].sort((a, b) => a.at - b.at)
+            const steps = [...shown.map((point) => ({ at: point.time, y: y(point.value) as number | null })), ...(data.actual.unknown ?? []).map((date) => ({ at: timeOf(date), y: null })).filter(({ at }) => at > from && at <= until)].sort((a, b) => a.at - b.at)
             const happened = stepped ? stepRuns(steps.map((step, index) => ({ from: x(step.at), to: x((steps[index + 1] ?? step).at), y: step.y }))) : [thin(shown, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) }))]
             const startOf = (line: ExpectedLine) => (line.after === undefined ? valueAt(actual, Math.min(now, timeOf(line.asOf))) : actual.find((point) => point.date === line.after) ?? null)
             const withStart = (line: ExpectedLine, points: readonly Placed[]) => {
@@ -201,7 +204,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
               const share = Math.max(0, Math.min(1, (event.clientX - frame.left) / frame.width))
               setIndex(nearestStop(stops, from + share * (to - from)))
             }
-            const divide = x(now)
+            const divide = x(until)
             return (
               <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
                 <svg width={width} height={height} className={styles.svg} aria-hidden="true">
@@ -231,7 +234,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {reference ? <text x={box.left + 4} y={y(reference.value) - 6} className={styles.label}>{reference.label}</text> : null}
                   {lastActual ? <line x1={divide} x2={divide} y1={box.top - 14} y2={box.bottom} className={styles.divide} /> : null}
-                  {lastActual ? <text x={divide - 6} y={box.top - 5} textAnchor="end" className={styles.label}>{formatInstrumentDate(lastActual.date)}</text> : null}
+                  {lastActual ? <text x={divide - 6} y={box.top - 5} textAnchor="end" className={styles.label}>{formatInstrumentDate(open ?? lastActual.date)}</text> : null}
                   {lastActual ? <text x={divide + 6} y={box.top - 5} className={styles.label}>{divide + 60 < width ? ahead : ''}</text> : null}
                   {happened.map((run, place) => <path key={place} d={pathOf(run, stepped)} className={styles.actual} data-happened="" />)}
                   {/* One point alone makes no line. */}

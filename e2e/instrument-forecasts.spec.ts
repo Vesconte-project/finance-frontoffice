@@ -153,6 +153,25 @@ test('past paths by meeting go in steps, and stop at a meeting whose rate is not
   expect(await past.locator('g[class*="expected"][data-order="0"] path').getAttribute('d')).toMatch(/^M[\d. ]+(H[\d.]+V[\d.]+)+$/)
 })
 
+for (const width of [1440, 360]) test(`days after a meeting the rate before it holds until that day, and is not read as the one it left, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/central-banks/qa-met/path')
+  const past = panel(page, 'Past paths'), chart = past.getByRole('slider', { name: /^Past paths/ })
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Oct 29, 2026: What followed \d/)
+  await expect(past.locator('svg text').filter({ hasText: 'Dec 10, 2026' })).toHaveCount(1)
+  const [line, divide] = await Promise.all([past.locator('[data-happened]').last(), past.locator('line[class*="divide"]')].map((one) => one.evaluate((drawn) => { const { x, width: wide } = (drawn as SVGGraphicsElement).getBBox(); return x + wide })))
+  expect(Math.abs(line - divide)).toBeLessThan(0.2)
+  await chart.focus()
+  // The first key opens the reading where the chart rests.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Dec 10, 2026: Newest edition \d(?!.*What followed)/)
+  await past.getByText('Table', { exact: true }).click()
+  await expect(past.getByRole('row', { name: /^Oct 29, 2026 What followed/ })).toBeVisible()
+  await expect(past.getByRole('row', { name: /^Dec 10, 2026 What followed/ })).toHaveCount(0)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
 test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {
   // One of these pages is late on purpose.
   test.setTimeout(60_000)
