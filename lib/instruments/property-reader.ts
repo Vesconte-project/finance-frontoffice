@@ -85,10 +85,10 @@ export function readLoanRates(payload: unknown, id: string): LoanRates | null {
   const raw = lineIn(payload, id, NEW_RATE, 'month')?.raw
   if (!raw) return null
   oneOf('percent')(object(raw.unit, 'unit').kind, 'unit.kind')
-  const names: Readonly<Record<string, string>> = { [id]: LOANS.own, [ALL_RATE]: LOANS.all, [AREA]: LOANS.area }, lines = each((item, where) => lineOf(item, where, 'month'))(raw.series, 'series')
+  const basis = maybe(oneOf('commissions_included'))(raw.basis, 'basis'), names: Readonly<Record<string, string>> = { [id]: LOANS.own, [ALL_RATE]: LOANS.all, [AREA]: LOANS.area }, lines = each((item, where) => lineOf(item, where, 'month'))(raw.series, 'series')
   if (lines[0]?.key !== id) refuse('series')
   const drawn = lines.filter(({ key }) => Object.hasOwn(names, key)), ranges = rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key)))
-  return { series: drawn.map((line) => drawnOf(line, names[line.key])), gaps: drawn.flatMap(({ gaps }) => gaps), ranges, sources: creditsOf(raw, { [NEW_RATE]: 'new loans', [ALL_RATE]: 'all loans', [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0)) }
+  return { ...(basis ? { withCommissions: true } : {}), series: drawn.map((line) => drawnOf(line, names[line.key])), gaps: drawn.flatMap(({ gaps }) => gaps), ranges, sources: creditsOf(raw, { [NEW_RATE]: 'new loans', [ALL_RATE]: 'all loans', [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0)) }
 }
 
 export function readLoanTypes(payload: unknown, id: string): LoanTypes | null {

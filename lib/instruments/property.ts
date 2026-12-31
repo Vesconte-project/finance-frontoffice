@@ -31,7 +31,7 @@ export type HomePrices = Read & {
   /** Null where it cannot be said: a line that goes over a new way of counting. */
   falls: { since: InstrumentDate; to: InstrumentDate; largest: PriceFall | null } | null
 }
-export type LoanRates = Read & { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
+export type LoanRates = Read & { /** The rate has the commissions in it and is only of loans agreed for the first time. Else renegotiated loans count and charges do not. */ withCommissions?: true; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
 /** How much of the new home loans has a rate that is variable or fixed for up to a year at first, in the country and in the euro area. `rest`: what is left of the country's newest month. No line at all where that month is the only one. */
 export type LoanTypes = LoanRates & { /** The country: whose money its loans are in. */ id: string; name: string; month: InstrumentDate; /** Of the country in that month. */ share: number; rest: number }
 /** Prices over incomes. `compared`: how far they stand from their own average of all the years, in percent. Else the index itself, as years counted in two ways have no average. */
@@ -63,7 +63,7 @@ const WHOLE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 export const PERCENT: InstrumentUnit = { kind: 'percent' }, RATE: InstrumentUnit = { kind: 'percent', decimals: 2 }
 export const AFTER_INFLATION = 'After inflation', BEFORE_INFLATION = 'Before inflation'
 export const LOANS = { own: 'New loans', all: 'All loans', area: 'New loans, euro area' } as const
-export const ratesNote = ({ series }: Pick<LoanRates, 'series'>) => `New loans include renegotiated ones.${series.some(({ label }) => label === LOANS.area) ? ' The euro area is of the countries that were in it each month.' : ''}`
+export const ratesNote = ({ series, withCommissions }: Pick<LoanRates, 'series' | 'withCommissions'>) => `${withCommissions ? 'Commissions included. Only loans whose rate was agreed for the first time.' : 'New loans include renegotiated ones.'}${series.some(({ label }) => label === LOANS.area) ? ' The euro area is of the countries that were in it each month.' : ''}`
 /** The two parts. The second is not all fixed: most of it can be loans that turn variable later. */
 export const LOAN_TYPES = { short: 'Variable or fixed up to 1 year', long: 'Fixed for more than 1 year at first' } as const
 /** The countries whose figures count loans in their own money too. */
