@@ -825,7 +825,7 @@ function qaqQuarterGrowth(period, revenueOf) {
 }
 
 /**
- * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v1`),
+ * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v2`),
  * and the flags the feature store derives from it: `afterInflation` = (1 + g) / (1 + i) − 1 and the
  * price case. FY2018 and FY2020 grow below inflation (FY2020 shrinks); the pace word (P7) is served
  * from the seventh growth year. Invented.
@@ -835,7 +835,9 @@ function qaqPrices(baseYear, growth) {
   const inflation = QAQ_INFLATION[baseYear]
   const priceCase = Math.abs(growth - inflation) < 0.005 ? 'in-line' : growth > inflation ? 'above' : 'below'
   const pace = baseYear < 2018 ? { paceReason: 'too-few' } : { pace: baseYear >= 2023 ? 'Growing slower' : 'Steady' }
-  return { inflation, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
+  // One month between them has no price index, so both years compare the other eleven.
+  const inflationMonthsUsed = baseYear === 2016 || baseYear === 2017 ? 11 : 12
+  return { inflation, inflationMonthsUsed, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
 }
 
 /**
@@ -857,6 +859,7 @@ function servedFields(row) {
     currencyChange: change ? { fromCurrency: change.from, toCurrency: change.to, firstPeriodEnd: change.firstPeriodEnd, earlierPeriods: change.earlierPeriods ?? null, firstFiscalYear: change.firstFiscalYear ?? null } : null,
     periodDaysDiffer: flags.periodDaysDiffer ?? null,
     inflation: num(flags.inflation),
+    inflationMonthsUsed: flags.inflationMonthsUsed ?? null,
     afterInflation: num(flags.afterInflation),
     priceCase: flags.priceCase ?? null,
     inflationReason: flags.inflationReason ?? null,

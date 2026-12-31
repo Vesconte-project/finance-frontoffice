@@ -43,6 +43,8 @@ export type ServedGrowthFields = {
   /** Quarterly growth across quarters of different lengths: [this quarter's days, the compared quarter's days]. */
   periodDaysDiffer: [number, number] | null
   inflation: number | null
+  /** Months of each year `inflation` compares: 12, or 11 when the price index has no figure for one; null on a row stored before the field. */
+  inflationMonthsUsed: number | null
   afterInflation: number | null
   priceCase: 'none' | 'high' | 'in-line' | 'above' | 'below' | null
   /** Annual growth without `afterInflation`: no-growth, no-series, index-missing, high-inflation, prices-unreadable, not-published. */
