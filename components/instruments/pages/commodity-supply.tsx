@@ -7,9 +7,10 @@ import PlaceMap from '@/components/charts/PlaceMap'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import LateBlock, { Late, type Coming } from '@/components/instruments/LateBlock'
 import RankedBars from '@/components/instruments/RankedBars'
+import SwitchPanel from '@/components/instruments/SwitchPanel'
 import credit from '@/components/instruments/SourceLines.module.css'
 import MissingValue from '@/components/ui/MissingValue'
-import { amountUnit, balanceOf, eachIs, metaOf, newest, placesOf, producerRows, stocksOf, tradeRows, withoutName, yearName, yearWords, type Supply } from '@/lib/instruments/commodity-supply'
+import { amountUnit, balanceOf, countryViews, eachIs, metaOf, newest, stocksOf, tradeRows, withoutName, workedOut, yearName, yearWords, type CountryView, type Supply } from '@/lib/instruments/commodity-supply'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { creditOf } from '@/lib/instruments/indicator'
 import type { RankedRow } from '@/lib/instruments/view'
@@ -47,18 +48,23 @@ export function StocksBlock({ name, supply }: At) {
   )
 }
 
+/** Who makes it and, where the answer has them, who holds the reserves: a choice inside the block. */
 export function ProducersBlock({ name, supply }: At) {
-  const { countries } = supply, { places, note } = countries ? placesOf(countries.producers) : { places: [], note: null }
-  const said = [eachIs(supply), note].filter(Boolean).join(' ')
+  const views = countryViews(name, supply)
+  if (!views.length) return <InstrumentPanel note={eachIs(supply) ?? undefined}><MissingValue variant="label" subject="Producing countries" reason={NO_COUNTRIES} /></InstrumentPanel>
+  const by = <T,>(of: (view: CountryView) => T) => Object.fromEntries(views.map((view) => [view.key, of(view)]))
   return (
-    <InstrumentPanel meta={countries ? `Share of world output, ${yearName(supply).toLowerCase()} ${yearWords(newest(supply))}` : undefined} note={said || undefined}>
-      {countries?.producers.areas.length ? (
+    <SwitchPanel
+      choices={[{ key: 'measure', label: 'Measure', options: views.map(({ key, label }) => ({ key, label })) }]}
+      metas={by(({ meta }) => meta)}
+      notes={by(({ note }) => note)}
+      views={by(({ map, list }) => (
         <div className={styles.places}>
-          <PlaceMap ariaLabel={`${name} output by country, on a map`} unit={{ kind: 'index', decimals: supply.unit.digits, after: ` ${supply.unit.name}` }} valueLabel="Output" places={places} />
-          <RankedBars ariaLabel={`Countries that produce the most ${name}`} unit={PERCENT} rows={producerRows(supply, countries.producers)} />
+          {map ? <PlaceMap ariaLabel={map.name} unit={map.unit} valueLabel={map.value} places={map.places} /> : null}
+          <RankedBars ariaLabel={list.name} unit={list.unit} rows={list.rows} />
         </div>
-      ) : <MissingValue variant="label" subject="Producing countries" reason={NO_COUNTRIES} />}
-    </InstrumentPanel>
+      ))}
+    />
   )
 }
 
@@ -115,7 +121,7 @@ function Credit({ supply: { credit: { links, changedOn, ...source } }, ours, of 
     </p>
   )
 }
-export const SupplyCredit = ({ supply }: { supply: Supply }) => <Credit supply={supply} ours="Shares, the rest of the world and stocks as % of use" />
+export const SupplyCredit = ({ supply }: { supply: Supply }) => <Credit supply={supply} ours={workedOut(supply)} />
 export const TradeCredit = ({ came }: { came: Coming<Supply> }) => (
   <Suspense><Late came={came} waiting={null}>{(supply) => (supply.countries ? <Credit supply={supply} of="Net exports by country" ours="Net exports, shares and the rest of the world" /> : null)}</Late></Suspense>
 )

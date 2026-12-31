@@ -6,7 +6,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
 const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
-const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
+const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], METALS = ['qa-nuggets', 'qa-flakes', 'qa-ingots'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
 const WIDTHS = [1440, 1024, 768, 390, 320]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (context: BrowserContext) => context.addInitScript(() => {
@@ -42,9 +42,12 @@ for (const [tab, addressOf] of [['supply', supplyTab], ['economy', economyTab]] 
     const seen: string[] = []
     page.on('pageerror', (error) => seen.push(error.message))
     await wider(context)
-    for (const path of CROPS.map(addressOf)) {
+    for (const path of [...CROPS, ...METALS].map(addressOf)) {
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      // The longer names and amounts are those of the reserves.
+      const reserves = page.getByRole('radio', { name: /reserves$/i })
+      if (await reserves.count()) await reserves.click()
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 })
         // The charts are drawn again for the width they are given.
@@ -107,8 +110,8 @@ for (const width of [1440, 768, 390, 320]) {
       if (away.length) moved[path] = away
     }
     const waiting = [
-      ...['qa-maize-later', 'qa-fibre-later', 'qa-weeds-later', 'qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late'].map((slug) => (page: Page) => economy(page, slug)),
-      ...['qa-husks-later', 'qa-seeds-late'].map((slug) => (page: Page) => supply(page, slug)),
+      ...['qa-maize-later', 'qa-fibre-later', 'qa-weeds-later', 'qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late', 'qa-nuggets-late'].map((slug) => (page: Page) => economy(page, slug)),
+      ...['qa-husks-later', 'qa-seeds-late', 'qa-flakes-late'].map((slug) => (page: Page) => supply(page, slug)),
     ]
     // A few at once: the more there are, the longer each takes to show its place.
     await Promise.all(Array.from({ length: 4 }, async () => {
@@ -179,6 +182,54 @@ test('the usual level stands at its own height, and the end of the line is seen 
   await expect(chart.locator('circle[data-open]')).toHaveCount(2)
   await expect(stocks(page).getByRole('listitem').filter({ hasText: /^World$/ })).toHaveCount(1)
 })
+
+for (const [size, viewport] of [['wide', { width: 1440, height: 900 }], ['a phone', { width: 390, height: 844 }]] as const) {
+  test(`a metal shows who mines it and who has reserves, one at a time and by keyboard, ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto(supplyTab('qa-nuggets'))
+    const block = chapter(page, 'producers'), production = block.getByRole('radio', { name: 'Production' }), reserves = block.getByRole('radio', { name: 'Reserves' })
+    await expect(block).toContainText('Share of world mine production, 2025, estimate')
+    await expect(block).toContainText('World total: 4,200 tonnes, rounded by the source.')
+    const made = block.getByRole('list', { name: 'Countries that produce the most Qa nuggets' }).getByRole('listitem')
+    // A phone opens on five rows and the rest, as every long list does.
+    if (viewport.width < 768) await block.getByRole('button', { name: 'Show all 8' }).click()
+    await expect(made).toHaveCount(9)
+    for (const row of await made.all()) await expect(row).toBeVisible()
+    await expect(made.nth(7)).toContainText('USWithheld')
+    await expect(made.last()).toContainText('Rest of the worldabout 1,010 tonnes24.0%')
+    await expect(block.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Australia: Mine production 900 tonnes')
+    // The choice stays under the finger that made it.
+    await production.focus()
+    const top = (await production.boundingBox())!.y
+    await page.keyboard.press('ArrowRight')
+    await expect(reserves).toBeFocused()
+    await expect(reserves).toBeChecked()
+    await expect(block).toContainText('Share of world reserves, latest')
+    await expect(block.getByRole('list', { name: 'Countries with the largest Qa nuggets reserves' }).getByRole('listitem').first()).toContainText('Australia21,000 tonnes29.6%')
+    await expect(block.getByRole('slider', { name: 'Qa nuggets reserves by country, on a map' })).toHaveAttribute('aria-valuetext', 'Australia: Reserves 21,000 tonnes')
+    expect(Math.abs((await reserves.boundingBox())!.y - top)).toBeLessThanOrEqual(1)
+    // What the source does not have waits as before.
+    await expect(page.locator('[data-being-built]')).toHaveCount(3)
+    await expect(page.getByText('Not known')).toHaveCount(0)
+    await expect(page.getByText('Shares and the rest of the world: our calculation.')).toBeVisible()
+  })
+
+  test(`reserves of a group of metals say so over the figures, ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto(supplyTab('qa-flakes'))
+    const block = chapter(page, 'producers')
+    await expect(block.getByRole('listitem').last()).toContainText('Rest of the worldToo small to tell')
+    const choice = block.getByRole('radio', { name: 'Group reserves' }), top = (await choice.boundingBox())!.y
+    await choice.click()
+    await expect(block).toContainText('Qa-group metals together, kilograms, latest')
+    const rows = block.getByRole('list', { name: 'Countries with the largest reserves, qa-group metals together' }).getByRole('listitem')
+    await expect(rows.first()).toContainText('South Africa63,000,000')
+    await expect(rows.nth(1)).toContainText('RussiaEstimate12,000,000')
+    await expect(rows.nth(4)).toContainText('USOnly a lower limit')
+    await expect(block).toContainText('World total: only a lower limit.')
+    expect(Math.abs((await choice.boundingBox())!.y - top)).toBeLessThanOrEqual(1)
+  })
+}
 
 test('a year with stocks under zero has no column, stops the line and says why', async ({ page }) => {
   await page.goto(supplyTab('qa-canes'))
