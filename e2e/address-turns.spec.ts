@@ -3,9 +3,9 @@ import { hydrated } from './fixtures/hydrated'
 
 /** The choices of a page that are asked of the server take turns (`lib/address-turn.ts`): whatever becomes of a request, the next choice is taken. */
 
-/** Requests for a page again, once it answers. Each is held until the test lets it through; the ones still held at the end go too. */
-async function held(page: Page, path: string) {
-  await hydrated(page)
+/** Requests for a page again, once it answers (`whole`: with all of it). Each is held until the test lets it through; the ones still held at the end go too. */
+async function held(page: Page, path: string, whole = true) {
+  if (whole) await hydrated(page)
   const asked: { query: URLSearchParams; pass: () => void }[] = []
   await page.route((url) => url.pathname === path, async (route) => {
     const { rsc, 'next-router-prefetch': ahead } = route.request().headers()
@@ -79,6 +79,26 @@ test('which price is read waits its turn like the currency, and both stay', asyn
   expect(price.query.get('grade')).toBe('front_brent')
   price.pass()
   await has(page, { currency: 'EUR', grade: 'front_brent' })
+})
+
+test('a choice whose control is made again when another comes beside it stays, with the one after it', async ({ page }) => {
+  // The page is some seconds in coming whole, each of the times that it is asked for.
+  test.slow()
+  await page.goto('/commodities/qa-last-month', { waitUntil: 'commit' })
+  const { asked, nth } = await held(page, '/commodities/qa-last-month', false)
+  const control = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}: `) }).filter({ visible: true })
+  // The currency answers before the page has come whole.
+  await expect.poll(() => control('Currency').evaluateAll(([button]) => Boolean(button) && Object.keys(button).some((key) => key.startsWith('__reactProps'))), { timeout: 15_000 }).toBe(true)
+  await euros(page)
+  await nth(1)
+  await expect(control('Price'), 'the currency is chosen before the price can be').toHaveCount(0)
+  await expect(control('Price')).toBeVisible({ timeout: 15_000 })
+  await choose(page, 'Price', 'Monthly average')
+  await page.waitForTimeout(300)
+  asked.forEach(({ pass }) => pass())
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await expect(page).toHaveURL(/[?&]grade=monthly/, { timeout: 40_000 })
+  await has(page, { currency: 'EUR', grade: 'monthly' })
 })
 
 for (const [minutes, stays] of [[0, true], [5, false]] as const) test(`a choice that waited in the tab ${stays ? 'goes on from there' : 'and was left there is of no later visit'}`, async ({ page }) => {
