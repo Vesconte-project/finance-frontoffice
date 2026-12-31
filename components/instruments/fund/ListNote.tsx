@@ -15,7 +15,7 @@ const SAID_FROM = 0.1
 function apartNote({ contracts, through }: FundList): string | null {
   const others = through?.others, said = [
     others ? `${others.count.toLocaleString('en-US')} ${others.count === 1 ? 'holding' : 'holdings'} the filing does not call ${others.count === 1 ? 'a share' : 'shares'}${others.share >= SAID_FROM ? ` (${share(others.share)} of the fund)` : ''}` : null,
-    contracts ? `${contracts.count.toLocaleString('en-US')} ${contracts.count === 1 ? 'contract' : 'contracts'}${contracts.share !== null && contracts.share >= SAID_FROM ? ` (${share(contracts.share)} of the fund)` : ''}` : null,
+    contracts ? `${contracts.count.toLocaleString('en-US')} ${contracts.count === 1 ? 'contract' : 'contracts'}${contracts.share !== null && contracts.share >= SAID_FROM ? ` (${share(contracts.share)} of the fund)` : contracts.share === null ? ' (size unknown)' : ''}` : null,
   ].filter(Boolean)
   return said.length ? `Not shown: ${said.join(' and ')}.` : null
 }
@@ -23,15 +23,18 @@ function apartNote({ contracts, through }: FundList): string | null {
 /** The fund by its code, to its page. */
 export const FundLink = ({ code, href }: { code: string; href: string }) => <Link prefetch={false} href={href} className={styles.fund}>{code}</Link>
 
-/** Whose list a block of an index is drawn from, and its day, beside the block's title. With `latest` the block has more days than that one. */
-export function HeldBy({ list: { date, old, through }, latest = false }: { list: FundList; latest?: boolean }) {
+/** Whose list a block of an index is drawn from, and its day, beside the block's title. With `days` the block has more days than that one: it is the `latest`, or the last that could be drawn (`to`). */
+export function HeldBy({ list: { date, old, through }, days }: { list: FundList; days?: 'latest' | 'to' }) {
   if (!through) return null
   const { code, href } = through
-  return <>Held by {href ? <FundLink code={code} href={href} /> : code}{latest ? ', latest list ' : ' on '}<time dateTime={date}>{formatInstrumentDate(date)}</time>{old ? ', more than 12 months ago' : null}</>
+  return <>Held by {href ? <FundLink code={code} href={href} /> : code}{days === 'latest' ? ', latest list ' : days ? ', lists to ' : ' on '}<time dateTime={date}>{formatInstrumentDate(date)}</time>{old ? ', more than 12 months ago' : null}</>
 }
 
 /** In place of the drawing of a list whose filing calls no line a share. */
 export const Unsaid = ({ date }: { date: string }) => <p className={styles.unsaid}>The filing of <time dateTime={date}>{formatInstrumentDate(date)}</time> does not say which lines are shares.</p>
+
+/** The days a block goes without, for its note. */
+export const leftOut = (days: readonly string[]) => `Left out, as the filing does not say which lines are shares: ${days.map((day) => formatInstrumentDate(day)).join('; ')}.`
 
 /** Said once on each tab of an index. */
 export const NotOfficial = ({ code, name }: SeenThrough) => <>{code} is {name ? `the ${name}, ` : ''}a fund that follows this index. This is not the official list of the index. </>

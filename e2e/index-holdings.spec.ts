@@ -87,6 +87,14 @@ test('an index without a list, or whose figures do not name their fund, waits as
   }
 })
 
+test('a newest filing that does not say what is a share leaves the older lists where they are', async ({ page }) => {
+  await open(page, '/indices/qa-followed-turn/members')
+  await expect(page.getByText(/^Held by QAFLC, lists to Jun 30, 2026$/)).toHaveCount(2)
+  await expect(page.getByText('The filing of Sep 30, 2026 does not say which lines are shares.')).toHaveCount(2)
+  await expect(chapter(page, 'concentration').getByText('of QAFLC in its 10 largest shares')).toBeVisible()
+  await expect(page.locator('main').getByText('Not in the latest list')).toHaveCount(0)
+})
+
 test('an old list, one whose filing does not say what is a share, and lists that do not come say so', async ({ page }) => {
   await open(page, '/indices/qa-followed-old/members')
   await expect(page.getByText('Held by QAOLD on Sep 30, 2024, more than 12 months ago')).toBeVisible()
@@ -100,7 +108,7 @@ test('an old list, one whose filing does not say what is a share, and lists that
   }
 })
 
-for (const width of [1440, 390]) test(`a list that comes after the page takes the room kept for it, ${width} wide`, async ({ page }) => {
+for (const width of [1440, 700, 390, 320]) test(`a list that comes after the page takes the room kept for it, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   const moved = await countMoves(page)
   await page.goto('/indices/qa-followed-late', { waitUntil: 'commit' })
@@ -109,6 +117,8 @@ for (const width of [1440, 390]) test(`a list that comes after the page takes th
   const tall = async () => (await map.boundingBox())!.height, kept = await tall()
   await expect(map.getByText('Held by QAFLC on Sep 30, 2026')).toBeVisible({ timeout: 15_000 })
   await streamed(page)
+  // The tallest one: every sector, and what has none.
+  for (const name of ['Communication Services', 'Sector not known']) await expect(map.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible()
   expect(Math.abs(await tall() - kept)).toBeLessThanOrEqual(24)
   expect(await moved()).toBeLessThan(0.05)
   // Without a list the block says that it waits.

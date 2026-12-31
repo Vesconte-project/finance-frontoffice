@@ -832,6 +832,13 @@ test('a filing that calls no line a share is said to say none, and never to hold
   assert.deepEqual(some.past![0].frames.map(({ date }) => date), ['2025-12-31', '2026-03-31', '2026-09-30'])
   assert.deepEqual(some.past![0].frames[0].rows, whole.past![0].frames[0].rows)
   assert.equal(some.concentration!.series[0].points.length, 3)
+  // Without the newest the older ones stay: none is called the latest, so nothing is said to be missing from it.
+  const turn = readHistory(seen('qa-followed-turn', 'members/history'), 'index:qa-followed-turn', TODAY)!
+  assert.deepEqual([turn.list!.date, turn.list!.through!.unsaid, turn.list!.old, turn.unsaid], ['2026-06-30', undefined, false, ['2026-09-30']])
+  assert.deepEqual(turn.past![0].frames.map(({ date }) => date), ['2025-12-31', '2026-03-31', '2026-06-30'])
+  assert.ok(turn.past![0].frames.every(({ rows }) => rows.length > 0 && rows.every(({ mark }) => mark !== 'gone')))
+  // Its age is its own, and not that of the newest.
+  assert.equal(readHistory(seen('qa-followed-turn', 'members/history'), 'index:qa-followed-turn', '2027-07-15')!.list!.old, true)
   const changes = readChanges(listsOf('qa-followed-gap', '2026-09-30'), [seen('qa-followed-gap', 'members', 'date=2026-06-30&page=0')], gap, TODAY)!
   assert.deepEqual([changes.unsaid, changes.entered, changes.gone], ['2026-06-30', [], []])
 })

@@ -9,7 +9,7 @@ import SortTable from '@/components/instruments/SortTable'
 import AllHoldings from '@/components/instruments/fund/AllHoldings'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
 import HoldingsMap from '@/components/instruments/fund/HoldingsMap'
-import ListNote, { FundLink, HeldBy, NotOfficial, Unsaid } from '@/components/instruments/fund/ListNote'
+import ListNote, { FundLink, HeldBy, leftOut, NotOfficial, Unsaid } from '@/components/instruments/fund/ListNote'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
 import { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
@@ -36,12 +36,15 @@ function Here<Came>({ title, answer, waiting, name, page, first, children }: At<
   return <Answered answer={answer} name={title} ticker={name} page={page} first={first} limit="instrument">{(came) => (came ? children(came) : waiting)}</Answered>
 }
 
+/** What the day of the list is among those of a block. A later one whose filing does not say what is a share leaves it the last that is drawn, and not the latest. */
+const daysOf = ({ list, only, unsaid }: Pick<FundThrough, 'list' | 'only' | 'unsaid'>) => (only ? undefined : unsaid?.some((day) => day > list!.date) ? 'to' : 'latest')
+
 export function PastBlock(at: At<FundThrough>) {
   const title = 'Fund holdings over time'
   return (
     <Here {...at} title={title}>
       {({ past, list, only, unsaid }) => (list?.through && (past || list.through.unsaid) ? (
-        <InstrumentPanel title={title} meta={<HeldBy list={list} latest={!only && !list.through.unsaid} />} note={<><NotOfficial {...list.through} /><ListNote list={list} />{unsaid ? ` Left out, as the filing does not say which lines are shares: ${unsaid.map((date) => formatInstrumentDate(date)).join('; ')}.` : null}</>}>
+        <InstrumentPanel title={title} meta={<HeldBy list={list} days={list.through.unsaid ? undefined : daysOf({ list, only, unsaid })} />} note={<><NotOfficial {...list.through} /><ListNote list={list} />{unsaid ? ` ${leftOut(unsaid)}` : null}</>}>
           {past ? <PastHoldings groupings={past} ariaLabel={`Largest shares held by ${list.through.code}`} /> : <Unsaid date={list.date} />}
         </InstrumentPanel>
       ) : at.waiting)}
@@ -53,8 +56,8 @@ export function PastBlock(at: At<FundThrough>) {
 export function ConcentrationBlock(at: At<FundThrough>) {
   return (
     <Here {...at} title="Fund concentration">
-      {({ concentration, list, only }) => (concentration && list?.through ? (
-        <InstrumentPanel meta={<HeldBy list={list} latest={!only} />} note={concentration.actsLike === null ? undefined : `As spread as ${concentration.actsLike.toLocaleString('en-US')} equal shares`}>
+      {({ concentration, list, only, unsaid }) => (concentration && list?.through ? (
+        <InstrumentPanel meta={<HeldBy list={list} days={daysOf({ list, only, unsaid })} />} note={[concentration.actsLike === null ? null : `As spread as ${concentration.actsLike.toLocaleString('en-US')} equal shares${unsaid ? '.' : ''}`, unsaid ? leftOut(unsaid) : null].filter(Boolean).join(' ') || undefined}>
           <LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />
           <ConcentrationLines series={concentration.series} lead={concentration.lead} ariaLabel={`Weight of the largest shares held by ${list.through.code}`} />
         </InstrumentPanel>

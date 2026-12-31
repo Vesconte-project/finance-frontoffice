@@ -140,7 +140,7 @@ export type FundHoldings = { list: FundList; bonds: boolean; itemName: string; /
 export type FundThrough = {
   /** The day of the list, when only one is held. */
   only?: InstrumentDate
-  /** The latest of the lists, on the page of an index. */
+  /** The latest of the lists that can be drawn, on the page of an index. A later one can be in `unsaid`. */
   list?: FundList
   /** Days left out because their filing does not say which lines are shares. */
   unsaid?: readonly InstrumentDate[]

@@ -7,11 +7,14 @@
   min-height: 27rem;
 }
 
-@media (max-width: 767.98px) {
+/* Where the map is a row for each sector (its own 36rem): measured with eleven sectors and one not known. */
+@media (max-width: 663.98px) {
   .mapRoom {
-    min-height: 56rem;
+    min-height: 62rem;
   }
+}
 
+@media (max-width: 767.98px) {
   .changesRoom {
     min-height: 40rem;
   }

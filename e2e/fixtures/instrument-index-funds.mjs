@@ -9,13 +9,13 @@ import { instrumentMarketsFixture } from './instrument-markets.mjs'
  * qa-followed-old    a fund without a page or a name, and a list of more than 12 months ago.
  * qa-followed-once   one list only.
  * qa-followed-none   a fund, and no list of it.   qa-followed-ended  no fund.
- * qa-followed-bare   four lists whose filings call no line a share.  qa-followed-gap  the same of the one before the newest.
+ * qa-followed-bare   four lists whose filings call no line a share.  qa-followed-gap  the same of the one before the newest, and qa-followed-turn of the newest.
  * qa-followed-unsaid figures without the fund they are of, as from a backend that does not send the word yet.
- * qa-followed-late   qa-followed, after the page.  qa-followed-late-none  no fund, after the page.
+ * qa-followed-late   qa-followed in twelve sectors, one of them not known, after the page.  qa-followed-late-none  no fund, after the page.
  * qa-followed-down   its lists do not come.        qa-followed-limit      nor do they over the limit; its prices do.
  */
 const NAMES = {
-  'index:qa-followed': 'Qa Followed', 'index:qa-followed-old': 'Qa Followed Old', 'index:qa-followed-once': 'Qa Followed Once', 'index:qa-followed-none': 'Qa Followed None', 'index:qa-followed-ended': 'Qa Followed Ended', 'index:qa-followed-bare': 'Qa Followed Bare', 'index:qa-followed-gap': 'Qa Followed Gap',
+  'index:qa-followed': 'Qa Followed', 'index:qa-followed-old': 'Qa Followed Old', 'index:qa-followed-once': 'Qa Followed Once', 'index:qa-followed-none': 'Qa Followed None', 'index:qa-followed-ended': 'Qa Followed Ended', 'index:qa-followed-bare': 'Qa Followed Bare', 'index:qa-followed-gap': 'Qa Followed Gap', 'index:qa-followed-turn': 'Qa Followed Turn',
   'index:qa-followed-unsaid': 'Qa Followed Unsaid', 'index:qa-followed-late': 'Qa Followed Late', 'index:qa-followed-late-none': 'Qa Followed Late None', 'index:qa-followed-down': 'Qa Followed Down', 'index:qa-followed-limit': 'Qa Followed Limit',
 }
 const FUND = 'QAFLC', PAGE_ROWS = 1000, LATE_MS = 2500
@@ -37,12 +37,17 @@ const through = (id) => (id === 'index:qa-followed-old'
 const dayOf = (id, date) => (id === 'index:qa-followed-old' ? `${Number(date.slice(0, 4)) - 2}${date.slice(4)}` : date)
 const listOf = (id, list) => ({ ...list, date: dayOf(id, list.date), published: dayOf(id, list.published) })
 
+/** As many sectors as a list can be drawn in, the last of them not known. */
+const SECTORS = ['Technology', 'Financials', 'Communication Services', 'Consumer Cyclical', 'Healthcare', 'Industrials', 'Consumer Defensive', 'Energy', 'Utilities', 'Real Estate', 'Basic Materials', null]
+const inSectors = (rows) => rows.map((row, index) => ({ ...row, sector: SECTORS[index % SECTORS.length] ?? undefined }))
+
 /** Whether the filing of a list calls no line a share: of its place from the newest. */
-const bareAt = (id, at) => id === 'index:qa-followed-bare' || (id === 'index:qa-followed-gap' && at === 1)
+const bareAt = (id, at) => id === 'index:qa-followed-bare' || (id === 'index:qa-followed-gap' && at === 1) || (id === 'index:qa-followed-turn' && at === 0)
 
 function membersOf(id, page, date) {
   const { body } = members(FUND, 0), days = history(FUND).body.dates, kept = id === 'index:qa-followed-once' ? days.slice(-1) : days, dates = kept.map((one) => dayOf(id, one.date)).reverse()
-  const at = date ? dates.indexOf(date) : 0, rows = bareAt(id, at) ? [] : at === 0 ? NOW : BEFORE
+  const at = date ? dates.indexOf(date) : 0, listed = bareAt(id, at) ? [] : at === 0 ? NOW : BEFORE
+  const rows = id === 'index:qa-followed-late' ? inSectors(listed) : listed
   if (at < 0) return { status: 404, body: { detail: 'No list on this date' } }
   return { status: 200, body: {
     ...body, dates, list: listOf(id, kept[kept.length - 1 - at]), page, pages: Math.max(1, Math.ceil(rows.length / PAGE_ROWS)), others: { ...(bareAt(id, at) ? { count: 1230, weight: 0.996 } : others), rows: page === 0 ? OTHERS : [] }, ...(bareAt(id, at) ? { noShares: true } : {}),
@@ -52,7 +57,7 @@ function membersOf(id, page, date) {
 
 function historyOf(id) {
   const { body } = history(FUND), from = id === 'index:qa-followed-once' ? body.dates.length - 1 : 0, days = body.dates.slice(from), bare = (index) => bareAt(id, days.length - 1 - index)
-  const some = (rows) => (bare(days.length - 1) ? [] : rows.map((row) => ({ ...row, weights: row.weights.slice(from).map((weight, index) => (bare(index) ? null : weight)) })))
+  const some = (rows) => (days.every((_, index) => bare(index)) ? [] : rows.map((row) => ({ ...row, weights: row.weights.slice(from).map((weight, index) => (bare(index) ? null : weight)) })))
   return { status: 200, body: {
     ...body, members: some(body.members), countries: some(body.countries), sectors: some(body.sectors), maturities: [],
     dates: days.map((one, index) => ({ ...listOf(id, one), others, ...(bare(index) ? { noShares: true, others: { count: 1230, weight: 0.996 }, holdings: NOTHING, largest1: null, largest10: null, largest50: null, likeEqual: null } : {}) })),

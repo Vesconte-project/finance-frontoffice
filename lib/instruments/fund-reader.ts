@@ -166,7 +166,7 @@ function membersOf(payload: unknown, symbol: string, page = 0) {
   if (all.rows.length !== Math.max(0, Math.min(pageRows, all.count - page * pageRows))) refuse('holdings.rows')
   if (all.groups.reduce((sum, item) => sum + item.count, 0) !== all.count) refuse('holdings.groups')
   near(all.groups.reduce((sum, item) => sum + item.weight, 0), all.weight, 'holdings.groups')
-  return { list: list(raw.list, 'list'), dates, pages, holdings: { ...all, issuers, owed }, pending: pendingOf(raw), contracts: contracts(raw.derivatives, 'derivatives'), through: through && { ...through, others: total(raw.others, 'others'), unsaid } }
+  return { list: list(raw.list, 'list'), dates, pages, holdings: { ...all, issuers, owed }, pending: pendingOf(raw), contracts: contracts(raw.derivatives, 'derivatives'), through: through && { ...through, others: total(raw.others, 'others'), unsaid, newest: [...dates].sort().at(-1) ?? '' } }
 }
 type Members = NonNullable<ReturnType<typeof membersOf>>
 
@@ -223,7 +223,8 @@ function listOf({ list: raw, contracts: held, through }: Pick<Members, 'list' | 
   const age = (Date.parse(today) - Date.parse(raw.date)) / 86_400_000
   return {
     date: raw.date, source: raw.source.code === 'sec_nport' ? 'the fund’s filing' : raw.source.name, url: raw.url?.startsWith('https://') ? raw.url : null,
-    old: through ? through.old === true : age > OLD_AFTER_DAYS,
+    // The answer says it of the newest list: an older one that is drawn in its place has its own age.
+    old: through ? through.old === true || (raw.date < through.newest && age > 366) : age > OLD_AFTER_DAYS,
     // An index is of shares alone, so any contract is something else.
     contracts: held.count > 0 && (through || held.share === null || held.share >= CONTRACTS_FROM)
       ? { count: held.count, share: held.share === null ? null : percent(held.share) } : null,
@@ -473,8 +474,9 @@ export function readThrough(payload: unknown, symbol: string, today: string): Fu
     }
   })(raw.dates, 'dates')
   if (!all.length) return index ? null : refuse('dates')
-  const listed = ({ sent: one }: (typeof all)[number], unsaid: boolean) => (seen ? { list: listOf({ list: list(one, 'dates'), contracts: contracts(one.derivatives, 'dates.derivatives'), through: { ...seen, others: total(one.others, 'dates.others'), unsaid } }, today) } : {})
-  if (all[all.length - 1].unsaid) return { ...listed(all[all.length - 1], true), concentration: null }
+  const newest = all[all.length - 1]
+  const listed = ({ sent: one }: (typeof all)[number], unsaid: boolean) => (seen ? { list: listOf({ list: list(one, 'dates'), contracts: contracts(one.derivatives, 'dates.derivatives'), through: { ...seen, others: total(one.others, 'dates.others'), unsaid, newest: newest.date } }, today) } : {})
+  if (all.every((item) => item.unsaid)) return { ...listed(newest, true), concentration: null }
   // A day whose filing does not say which lines are shares has none to draw, and no share is new beside it.
   const dates = all.filter((item) => !item.unsaid), last = dates.length - 1, whole = through(all.length)
   const weights: typeof whole = (value, where) => whole(value, where).filter((_, at) => !all[at].unsaid)
@@ -509,7 +511,7 @@ export function readThrough(payload: unknown, symbol: string, today: string): Fu
     rows: rows.flatMap(({ row, followed, weights: known }): DatedRow[] => {
       const value = known[at]
       if (value === null || value <= 0) return []
-      const latest = known[last], mark = !followed || row.kind ? undefined : latest === null ? 'gone' as const : at > 0 && known[at - 1] === null ? 'entered' as const : undefined
+      const latest = known[last], mark = !followed || row.kind ? undefined : latest === null ? newest.unsaid ? undefined : 'gone' as const : at > 0 && known[at - 1] === null ? 'entered' as const : undefined
       return [{ ...row, value: percent(value), latest: latest === null ? null : percent(latest), ...(mark ? { mark } : {}) }]
     }).sort((a, b) => Number(Boolean(a.kind)) - Number(Boolean(b.kind)) || b.value - a.value).filter((row, index) => index < RANKED || row.kind),
   }))

@@ -1361,7 +1361,7 @@ test('what an index is made of is the list of the fund that follows it: every bl
   assert.match(between(textOf(map.html), 'Events, next four weeks', 'Related indexes'), /Being built/)
   const own = between(tidy(map.html), 'Fund holdings by size', 'World markets')
   assert.match(own, /Held by QAFLC on Sep 30, 2026/)
-  assert.match(own, /QAFLC is the Qa Large Companies ETF, a fund that follows this index\. This is not the official list of the index\. From the fund’s filing, public since Nov 24, 2026\. Not shown: 2 holdings the filing does not call shares \(0\.3% of the fund\) and 2 contracts\./)
+  assert.match(own, /QAFLC is the Qa Large Companies ETF, a fund that follows this index\. This is not the official list of the index\. From the fund’s filing, public since Nov 24, 2026\. Not shown: 2 holdings the filing does not call shares \(0\.3% of the fund\) and 2 contracts \(size unknown\)\./)
   for (const [index, title] of HELD_TITLES.slice(0, 4).entries()) assert.match(between(text, title, HELD_TITLES[index + 1]), index === 3 ? /Lists of QAFLC on Jun 30, 2026 and Sep 30, 2026/ : index === 2 ? /Held by QAFLC on Sep 30, 2026/ : /Held by QAFLC, latest list Sep 30, 2026/, title)
   // Once on the tab, and never as the index's own.
   assert.equal(text.match(/This is not the official list of the index/g).length, 1)
@@ -1394,6 +1394,8 @@ test('a list that is old, the only one, or whose filing does not say what is a s
     assert.equal(text.match(/The filing of Sep 30, 2026 does not say which lines are shares\./g).length, tab === 'overview' ? 1 : 4)
     assert.doesNotMatch(tab === 'overview' ? between(text, 'Fund holdings by size', 'World markets') : text, /\b0 shares|\b0%|New in the list/)
   }
+  // Two lists that can be compared, both of long ago.
+  assert.match(old, /Lists of QAOLD on Jun 30, 2024 and Sep 30, 2024, more than 12 months ago/)
   const gap = tidy((await draw('index', 'qa-followed-gap', { tab: 'members' })).html)
   assert.match(gap, /Left out, as the filing does not say which lines are shares: Jun 30, 2026\./)
   assert.match(gap, /The filing of Jun 30, 2026 does not say which lines are shares\./)
@@ -1404,5 +1406,33 @@ test('lists that do not come say so in each block, and never that there are none
     const { html } = await draw('index', 'qa-followed', { tab: 'members', members: () => state, through: () => state, changes: () => state })
     assert.match(tidy(html), words)
     assert.equal(waiting(html).length, 1)
+  }
+})
+
+test('when only the newest filing does not say what is a share, the older lists stay, under their own days', async () => {
+  const text = tidy((await draw('index', 'qa-followed-turn', { tab: 'members' })).html), past = between(text, 'Fund holdings over time', 'Fund concentration'), weight = between(text, 'Fund concentration', 'All fund holdings')
+  for (const block of [past, weight]) {
+    assert.match(block, /Held by QAFLC, lists to Jun 30, 2026/)
+    assert.match(block, /Left out, as the filing does not say which lines are shares: Sep 30, 2026\./)
+    assert.doesNotMatch(block, /latest list|does not say which lines are shares\. /)
+  }
+  assert.match(past, /Qa Company 1 /)
+  assert.match(weight, /% of QAFLC in its 10 largest shares/)
+  // What stands on the newest list has nothing to draw.
+  for (const [title, next] of [['All fund holdings', 'Fund holding changes'], ['Fund holding changes', 'Index without changes']]) assert.match(between(text, title, next), /The filing of Sep 30, 2026 does not say which lines are shares\./)
+})
+
+test('the table says that the list is not the official one when the block that says it for the tab did not come', async () => {
+  for (const through of [() => FAILED, () => ready(null)]) {
+    const text = tidy((await draw('index', 'qa-followed', { tab: 'members', through })).html)
+    assert.equal(text.match(/This is not the official list of the index/g).length, 1)
+    assert.match(between(text, 'All fund holdings', 'Fund holding changes'), /QAFLC is the Qa Large Companies ETF, a fund that follows this index\. This is not the official list of the index\./)
+  }
+})
+
+test('the weight of the contracts is said when it is known and not tiny', async () => {
+  for (const [amountShare, count, words] of [[0.034, 2, 'and 2 contracts (3.4% of the fund).'], [0.0004, 1, 'and 1 contract.'], [null, 1, 'and 1 contract (size unknown).']]) {
+    const members = (id) => { const body = sent(`${id}/members`); Object.assign(body.derivatives, { amountShare, count }); return ready(fund.readMembers(body, id, DAY)) }
+    assert.ok(tidy((await draw('index', 'qa-followed', { tab: 'members', members })).html).includes(`calls shares (0.3% of the fund) ${words}`.replace('calls', 'call')), words)
   }
 })
