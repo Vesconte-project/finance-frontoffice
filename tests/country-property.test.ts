@@ -4,9 +4,9 @@ import { ready } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
 import { NO_FIGURES_HERE, NOT_YET } from '../lib/instruments/country-figures'
 import { headlineOf } from '../lib/instruments/headline'
-import { anewWords, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, loanTypesNote, ratesNote, restOf } from '../lib/instruments/property'
-import { readCommercialPrices, readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed, readLoanTypes } from '../lib/instruments/property-reader'
-import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed, loanTypes } from '../lib/instruments/property-source'
+import { anewWords, averagePriceMeta, averagePriceNote, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, loanTypesNote, ratesNote, restOf } from '../lib/instruments/property'
+import { readAveragePrice, readCommercialPrices, readHomePrices, readHomesAndIncomes, readLoanRates, readLoansAgreed, readLoanTypes } from '../lib/instruments/property-reader'
+import { averagePrice, commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed, loanTypes } from '../lib/instruments/property-source'
 // The answers of the stub backend.
 const { instrumentPropertyFixture } = require('../../e2e/fixtures/instrument-property.mjs') as { instrumentPropertyFixture: (path: string, query: URLSearchParams) => { status: number; body: unknown } } // eslint-disable-line @typescript-eslint/no-require-imports -- the tests compile to CommonJS
 
@@ -20,6 +20,7 @@ const reads = <T,>(line: string, read: (payload: unknown, id: string) => T | nul
   return read(body, id)
 }
 const prices = reads('house_price_index_real', readHomePrices), rates = reads('new_home_loan_rate', readLoanRates), incomes = reads('price_to_income', readHomesAndIncomes), loans = reads('new_home_loans', readLoansAgreed), types = reads('new_home_loans_variable', readLoanTypes), commercial = reads('commercial_property_prices', readCommercialPrices)
+const average = reads('average_home_price', readAveragePrice)
 const refused = (read: (change: Change) => unknown, changes: readonly Change[]) => changes.forEach((change, at) => assert.throws(() => read(change), AnswerError, `change ${at}`))
 
 test('house prices are drawn as the change since each range began, with the change that was sent', () => {
@@ -161,6 +162,31 @@ test('each quarter without a sum says why, and no recent quarter is a state and 
   assert.deepEqual(loans('qa-homes', (body) => { body.measures = [] })!.quarters, [])
 })
 
+test('the average price says which homes, how they were priced, per what and by which step, in the money that was sent', () => {
+  const sold = average('qa-homes')!, now = headlineOf({ headline: 'level', series: sold.series, range: sold.ranges[1], unit: sold.unit })!
+  assert.deepEqual([averagePriceMeta(sold), averagePriceNote(sold)], ['Prices paid per home, average of each month', 'Existing homes, no new ones, in the whole country, at the prices paid. Before inflation. The average also moves with which homes are sold.'])
+  assert.deepEqual([now.date, now.rows.map(({ label, level }) => [label, level])], ['2026-10', [['Existing homes', '€508,000']]])
+  assert.deepEqual([sold.ranges.map(({ key }) => key), sold.gaps.map(({ from, to }) => [from, to])], [['5Y', '10Y', 'All'], [['2026-09', '2026-09']]])
+  const valued = average('qa-homes-few')!
+  assert.deepEqual([averagePriceMeta(valued), averagePriceNote(valued)], ['Appraised values per m², average of each quarter', 'New and existing homes at open-market prices, in the whole country, at the values given by appraisers, not the prices paid. Before inflation. The average also moves with which homes are appraised.'])
+  const flats = average('qa-homes-few', (body) => { body.unit.currency = 'PLN'; body.homePrice = { homes: 'flats', price: 'sold' }; body.every = 'year'; body.series[0].points = body.series[0].points.filter(({ date }: Json) => date.endsWith('-01-01')); body.ranges = [] })!
+  assert.deepEqual([averagePriceMeta(flats), averagePriceNote(flats).split('.')[0], flats.unit, flats.series[0].points.at(-1)!.date], ['Prices paid per m², average of each year', 'Flats, new and existing, no houses, in the whole country, at the prices paid', { kind: 'money', currency: 'PLN', decimals: 0 }, '2026'])
+  assert.equal(average('qa-homes-none'), null)
+  refused((change) => average('qa-homes', change), [(body) => { delete body.homePrice }, (body) => { body.homePrice.homes = 'capital' }, (body) => { body.homePrice.price = 'asked' }, (body) => { body.unit.per = 'room' }, (body) => { body.unit.kind = 'index' }, (body) => { delete body.unit.currency }, (body) => { body.every = 'half_year' }, (body) => { body.basis = 'after_inflation' }, (body) => { body.series[0].key = 'house_price_index' }])
+})
+
+test('an average price that began to be counted in another way has no change over it', () => {
+  const came = average('qa-homes-few', (body) => { body.series[0].breaks = ['2006-01-01']; body.ranges.at(-1).changes = [] })!
+  assert.deepEqual([came.series[0].breaks, came.ranges.at(-1)!.changes], [['2006-Q1'], []])
+})
+
+test('the rates of loans in a money of the country say so, also where nobody has the rate of all loans', () => {
+  const { series } = rates('qa-homes')!, alone = rates('denmark', (body) => { body.series.splice(1, 1); for (const range of body.ranges) range.changes.splice(1, 1); body.sources[0].figures.splice(1, 1) })!
+  assert.deepEqual([alone.series.map(({ label }) => label), alone.sources[0].figures], [['New loans', 'New loans, euro area'], ['new loans', 'euro area', 'changes']])
+  assert.equal(ratesNote(alone), 'New loans include renegotiated ones. They are in the country’s own money, and those of the euro area in euros. The euro area is of the countries that were in it each month.')
+  assert.equal(ratesNote({ id: 'country:sweden', series: series.slice(0, 1) }), 'New loans include renegotiated ones. They are in the country’s own money.')
+})
+
 test('commercial property and homes begin at one point, end where both do, and change as was sent', () => {
   const came = commercial('qa-homes', (body) => { body.sameStart.at(-1).changes[1].value = 77.7 })!, all = came.ranges.at(-1)!
   assert.deepEqual(came.ranges.map(({ key }) => key), ['5Y', '10Y', 'All'])
@@ -229,7 +255,7 @@ test('each block asks its own question on the reader’s day, and only a country
     assert.equal(asked.at(-1), '/v1/instruments/country:qa-homes/study?line=commercial_property_prices')
     assert.deepEqual(await all('qa-homes-none'), Array(4).fill(ready(null)))
     // A line that the backend does not know is not one that the country is without.
-    for (const read of [commercialPrices, loanTypes]) assert.deepEqual([await read('country:qa-homes-old', null), await read('country:qa-homes-down', null), await read('country:qa-homes-none', null)], [ready(NOT_YET), { state: 'failed' }, ready(null)])
+    for (const read of [commercialPrices, loanTypes, averagePrice]) assert.deepEqual([await read('country:qa-homes-old', null), await read('country:qa-homes-down', null), await read('country:qa-homes-none', null)], [ready(NOT_YET), { state: 'failed' }, ready(null)])
     assert.equal((await loanTypes('country:qa-homes', null)).state, 'ready')
     assert.equal(asked.at(-1), '/v1/instruments/country:qa-homes/study?line=new_home_loans_variable')
     for (const slug of ['qa-homes-old', 'qa-homes-down']) assert.deepEqual(await all(slug), Array(4).fill({ state: 'failed' }), slug)
