@@ -221,6 +221,39 @@ test('the page keeps its market cap under the chart where the figures have none,
   }
 })
 
+test('the market cap has its place from the first paint, and nothing on the page moves when it comes late', async ({ page }) => {
+  const places = () => page.evaluate(() => ['[data-chart-facts]', '[data-chart-range]', '[data-company-figures]'].map((part) => {
+    const { y } = [...document.querySelectorAll(part)].find((one) => one.getClientRects().length)!.getBoundingClientRect()
+    return Math.round(y + window.scrollY)
+  }))
+  for (const width of [320, PHONE.width, 430, 560, 700, 1280]) {
+    for (const [why, symbol, answer, comes] of [
+      ['no row', 'QAS', { json: ANSWER }, true],
+      ['a missing figure', FULL.symbol, { json: answerWithout(FULL.symbol, ['marketCap']) }, true],
+      ['a failure', FULL.symbol, { status: 502, json: {} }, true],
+      ['a figure that has it', FULL.symbol, { json: ANSWER }, false],
+    ] as const) {
+      const said = `${width}px, ${why}`
+      let letThrough = () => {}
+      const held = new Promise<void>((resolve) => { letThrough = resolve })
+      await page.route('**/api/companies/figures', async (route) => { await held; await route.fulfill(answer) })
+      await open(page, symbol, { viewport: { width, height: 844 } })
+      await expect(block(page), said).toHaveAttribute('data-company-figures', 'loading')
+      await page.evaluate(() => document.fonts.ready)
+      // Nobody sees or hears the place while it is empty.
+      await expect(facts(page), said).not.toContainText('Market cap')
+      await expect(facts(page).locator('[data-keeps-place]'), said).toBeHidden()
+      await expect(facts(page).locator('[data-keeps-place]'), said).toHaveAttribute('aria-hidden', 'true')
+      const before = await places()
+      letThrough()
+      await expect(block(page), said).not.toHaveAttribute('data-company-figures', 'loading')
+      await expect(facts(page).getByText('Market cap', { exact: true }), said).toHaveCount(comes ? 1 : 0)
+      expect(await places(), said).toEqual(before)
+      await page.unroute('**/api/companies/figures')
+    }
+  }
+})
+
 test('the arrow keys read any company from the smallest value to the largest', async ({ page }) => {
   await open(page, FULL.symbol)
   await ready(page)

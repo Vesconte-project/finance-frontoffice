@@ -174,6 +174,15 @@
   align-items: baseline;
 }
 
+/* As wide and as tall as the fact would be, and not read: the text is only in the style. */
+.referenceLine > [data-keeps-place] {
+  visibility: hidden;
+}
+
+.referenceLine [data-text]::before {
+  content: attr(data-text);
+}
+
 .referenceLine dt {
   flex: none;
   color: var(--color-text-secondary);

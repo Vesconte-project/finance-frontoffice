@@ -427,26 +427,29 @@ function RevenueCard({ revenuePromise }: { revenuePromise: Promise<ReportedPoint
   )
 }
 
-function ReferenceLine({ facts }: { facts: readonly OverviewStat[] }) {
-  if (facts.length === 0) return null
+/** `keeps`: a fact that may come later, or not. Its place is there from the first paint, empty, so that nothing moves. */
+function ReferenceLine({ facts, keeps = null }: { facts: readonly OverviewStat[]; keeps?: OverviewStat | null }) {
+  if (facts.length === 0 && !keeps) return null
   return (
-    <dl className={styles.referenceLine} aria-label="Market reference" data-chart-facts="">
+    <dl className={styles.referenceLine} aria-label="Market reference" aria-hidden={facts.length === 0 || undefined} data-chart-facts="">
       {facts.map((fact) => (
         <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
       ))}
+      {keeps ? <div aria-hidden="true" data-keeps-place=""><dt data-text={keeps.label} /><dd data-text={keeps.value} /></div> : null}
     </dl>
   )
 }
 
 /**
  * The market cap is one of the figures under the chart. When they come without it, or do not come, the page still
- * says the one it has: last in the line, so that nothing in it moves.
+ * says the one it has: last in the line, where its place is kept while they are read and after, if they have it.
  */
 function ReferenceLineOverFigures({ ticker, marketCap, facts }: { ticker: string; marketCap: string | null; facts: readonly OverviewStat[] }) {
   const { read } = useCompanyFigures()
   const company = read.status === 'ready' ? companyOf(read.answer.companies, ticker) : null
   const isElsewhere = read.status === 'loading' || (company !== null && valueOf(company, 'marketCap') !== null)
-  return <ReferenceLine facts={marketCap && !isElsewhere ? [...facts, { label: 'Market cap', value: marketCap }] : facts} />
+  const fact = marketCap ? { label: 'Market cap', value: marketCap } : null
+  return fact && !isElsewhere ? <ReferenceLine facts={[...facts, fact]} /> : <ReferenceLine facts={facts} keeps={fact} />
 }
 
 export default function StockOverviewClient({
