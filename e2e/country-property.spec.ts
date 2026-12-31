@@ -208,3 +208,10 @@ test('no page is wider than the screen, in light and dark', async ({ page }) => 
     }
   }
 })
+
+test('a rate of new loans with the commissions in it says so, and stands without the euro area', async ({ page }) => {
+  await page.goto(homes('qa-homes-asked'))
+  const rates = chapter(page, 'rates')
+  await expect(rates).toContainText('Recurring commissions included, set-up fees not. Only loans whose rate was agreed for the first time.')
+  await expect(rates).not.toContainText(/renegotiated|euro area/)
+})

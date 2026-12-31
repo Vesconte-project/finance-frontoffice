@@ -170,3 +170,30 @@ test('a choice moves nothing over or under it, and no width is too narrow', asyn
     }
   }
 })
+
+test('what is asked for vacant homes says so over the list, over the line and under both, one of the two at a time', async ({ page }) => {
+  await open(page, 'qa-homes-asked')
+  const all = regions(page), measure = all.getByRole('combobox', { name: 'Measure' })
+  await expect(map(page)).toHaveCount(0)
+  await expect(measure.locator('option')).toHaveText(['Asking price, vacant homes', 'Asking rent, vacant homes'])
+  await expect(all).toContainText('Median price asked for vacant homes for sale, Q3 2026')
+  await expect(all).toContainText('What owners ask, not what buyers pay.')
+  await expect(all.getByRole('list', { name: /by region$/ })).toContainText('Last in Q2 2026')
+  await measure.selectOption('asking_rent')
+  await expect(all).toContainText('Median rent asked for vacant homes to let, per month, Q3 2026')
+  await expect(all.locator('[aria-busy="true"]')).toHaveCount(0)
+  await expect(all).toContainText('What owners ask, not what tenants pay.')
+  await expect(all).not.toContainText('Asking price, vacant homes, ')
+  await expect(all.locator('[data-chart-headline]')).toContainText('$1,919')
+  await expect(all).toContainText('Counted differently: Q4 2025.')
+  await expect(all).not.toContainText(/share of the price|Year of rent/)
+})
+
+for (const width of [1440, 768, 390, 320]) test(`late regions of what is asked keep their place, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries/united-states/property', { waitUntil: 'commit' })
+  const ids = ['regions', 'incomes'], before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
+  await expect(regions(page)).toContainText('Median price asked for vacant homes for sale')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  expect(Math.abs((after[1] - after[0]) - (before[1] - before[0])), `${before} ${after}`).toBeLessThanOrEqual(8)
+})

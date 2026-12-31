@@ -11,6 +11,7 @@ import { instrumentRegionsFixture } from './instrument-regions.mjs'
  * - `country:qa-homes-few`   prices alone, for less than 20 years, not back at their first high; offices by month, without homes; an average price per square metre, as appraised; public investment without the EU
  * - `country:qa-homes-none`  no line of homes, and not among the countries beside each other
  * - `country:qa-homes-plain` as the first one, for its regions (`instrument-regions.mjs`, which has those of all of them)
+ * - `country:qa-homes-asked` as the first one, with what is asked for vacant homes by region, and a rate of new loans with the commissions in it, alone
  * - `country:qa-homes-rents` as the first one, with a year of rent by place
  * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page; `country:portugal` too, with regions, whose place the site keeps by its name; `country:spain` too, with the average price of `-few`
  */
@@ -149,9 +150,11 @@ const MONTHS_OF = {
   'country:qa-homes-one': (points) => points.slice(-1),
 }
 MONTHS_OF['country:czechia'] = MONTHS_OF['country:denmark']
+/** One line alone: that of the euro area is counted in another way. */
+const withCommissions = (id, name) => { const series = [line(id, name, null, rate('2013-12-01', 3.9, 0.4), 1)]; return { ...studyOf({ id, name, key: 'new_home_loan_rate', rhythm: 'month', unit: PERCENT, series, ranges: rangesOf(series, 'points', [6, 12, 60, 120]), figures: ['new_home_loan_rate'], ours: [], attribution: BANK }), basis: 'commissions_included' } }
 const ANSWERS = {
   house_price_index_real: (id, name, few) => homePricesAnswer(id, name, { real: few ? shortLine : longLine, nominal: dearer(few ? shortLine : longLine), attribution: HOMES }),
-  new_home_loan_rate: (id, name, few) => (few ? null : loanRatesAnswer(id, name, { own: rate('2003-01-01', 2.7, 0), all: rate('2003-01-01', 2.6, 0.6).filter(({ date }) => date !== '2020-05-01'), area: rate('2003-01-01', 3.1, 0.2), attribution: BANK })),
+  new_home_loan_rate: (id, name, few) => (few ? null : id === 'country:qa-homes-asked' ? withCommissions(id, name) : loanRatesAnswer(id, name, { own: rate('2003-01-01', 2.7, 0), all: rate('2003-01-01', 2.6, 0.6).filter(({ date }) => date !== '2020-05-01'), area: rate('2003-01-01', 3.1, 0.2), attribution: BANK })),
   new_home_loans_variable: (id, name, few) => (few ? null : loanTypesAnswer(id, name, { own: (MONTHS_OF[id] ?? ((points) => points))(share(97.6, 12.3456)), area: share(44.9, 17.2), attribution: 'Source: Qa Bank, risk indicators.' })),
   price_to_income: (id, name, few) => (few ? null : incomesAnswer(id, name, { points: every('2000-01-01', '2025-01-01', 12).map((date, at) => ({ date, value: at === 25 ? 36.97 : round(10 * Math.sin(at / 4), 2) })), attribution: STATS })),
   new_home_loans: (id, name, few) => (few ? null : loansAnswer(id, name, { points: every('2003-01-01', '2026-10-01', 1).filter((date) => date !== '2015-02-01').map((date, at) => ({ date, value: 900e6 + at * 7e6 })), attribution: BANK })),
@@ -174,7 +177,7 @@ ANSWERS.average_home_price = (id, name, few) => averagePriceAnswer(id, name, few
 /** The size of a figure in the first country of its list, and how far the last one with it is under that. */
 const LISTED = { public_investment: [6, 4], property_taxes: [2.4, 2.4], price_level: [180, 120], price_level_housing: [200, 150], electricity_homes: [0.36, 0.27], electricity_companies: [0.25, 0.18], gas_homes: [0.2, 0.15] }
 const listOf = (figure) => { const [most, fall] = LISTED[figure]; return OTHERS.filter(([id]) => id !== 'country:qa-homes-few').map(([id, name], at, all) => [id, name, id.endsWith('behind') ? null : round(most - (fall * at) / (all.length - 2), 4)]) }
-const NAMES = { 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-rents': 'Qa Rented Homes', portugal: 'Qa Late Whole Homes', germany: 'Qa Late Few Homes', 'united-kingdom': 'Qa Late Rented Homes', 'qa-homes-old': 'Qa Old Homes', 'qa-homes-down': 'Qa Down Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-plain': 'Qa Plain Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
+const NAMES = { 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-rents': 'Qa Rented Homes', 'qa-homes-asked': 'Qa Asked Homes', 'united-states': 'Qa Late Asked Homes', portugal: 'Qa Late Whole Homes', germany: 'Qa Late Few Homes', 'united-kingdom': 'Qa Late Rented Homes', 'qa-homes-old': 'Qa Old Homes', 'qa-homes-down': 'Qa Down Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-plain': 'Qa Plain Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
 const OTHERS = [['country:qa-homes', NAMES['qa-homes'], 61.5], ['country:qa-homes-few', NAMES['qa-homes-few'], -12.4], ...Array.from({ length: 39 }, (_, at) => [`country:qa-place-${at + 1}`, `Qa Place ${at + 1}`, round(96 - at * 3.1, 2)]), ['country:qa-place-stopped', 'Qa Place Stopped', null], ['country:qa-place-behind', 'Qa Place Behind', null]]
 const FAILS = { 'qa-homes-old': { status: 422, body: { detail: 'No such line.' } }, 'qa-homes-down': { status: 500, body: { detail: 'fixture failure' } } }
 
@@ -202,7 +205,7 @@ export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
   if (FAILS[slug]) return FAILS[slug]
   if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
   const body = slug.startsWith('qa-homes-none') ? null : ANSWERS[key](id, name, slug === 'qa-homes-few')
-  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') || ['portugal', 'czechia', 'spain'].includes(slug) ? { delayMs: LATE_MS } : {}) }
+  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') || ['portugal', 'czechia', 'spain', 'united-states'].includes(slug) ? { delayMs: LATE_MS } : {}) }
 }
 
 /** Their rows in the search list. */
