@@ -12,6 +12,8 @@
 export type StatementRowLike = {
   lineItemId: string
   source?: string | null
+  /** The name of `source` for a reader. Null for a filing, and for a line worked out from others; absent from older payloads. */
+  sourceName?: string | null
   displayLabel: string | null
   value: number | null
   currency: string | null
@@ -449,6 +451,8 @@ export type ValueOrigin = {
   year: number
   /** The provider of the series: `sec_selection` for the company's own filings. */
   source: string | null
+  /** Its name for a reader, when the backend sends one. */
+  sourceName: string | null
   definitionId: string | null
   /** The reported concept, for a value taken as reported (us-gaap:Revenues). */
   concept: string | null
@@ -485,6 +489,7 @@ function originOf(chosen: readonly StatementRowLike[]): SeriesOrigin {
       periodEnd: last.periodEnd,
       year: yearOf(last),
       source: last.source ?? null,
+      sourceName: last.sourceName ?? null,
       definitionId: last.definitionId ?? null,
       concept: last.concept ?? null,
       accession: last.accession ?? null,
@@ -575,15 +580,23 @@ export function currentEmptyReasonText(reason: string | null | undefined): strin
   }
 }
 
-const SOURCE_NAMES: Record<string, string> = {
-  sec_selection: 'The company’s SEC filing',
-  yahoo_finance: 'Yahoo Finance, as it publishes the figure',
+const FILING = 'sec_selection'
+/** For an answer without the name of the source. */
+const UNSENT_NAMES: Readonly<Record<string, string>> = { yahoo_finance: 'Yahoo Finance' }
+const nameOf = (source: string, name: string | null | undefined) => name || UNSENT_NAMES[source]
+
+/** The provider of a value inside a sentence, by the name that the backend sends. */
+export function providerName(source: string | null, name?: string | null): string | null {
+  if (!source) return null
+  if (source === FILING) return 'the company’s SEC filing'
+  return nameOf(source, name) ?? source.replace(/_/g, ' ').replace(/^./, (first) => first.toUpperCase())
 }
 
 /** The provider of a value, named for the reader. */
-export function sourceName(source: string | null): string | null {
-  if (!source) return null
-  return SOURCE_NAMES[source] ?? source.replace(/_/g, ' ').replace(/^./, (first) => first.toUpperCase())
+export function sourceName(source: string | null, name?: string | null): string | null {
+  if (source === FILING) return 'The company’s SEC filing'
+  const provider = providerName(source, name)
+  return source && nameOf(source, name) ? `${provider}, as it publishes the figure` : provider
 }
 
 const LINE_NAMES: Record<string, string> = {

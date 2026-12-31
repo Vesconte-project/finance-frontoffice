@@ -5,9 +5,14 @@ import { companyFiguresFixture } from './companies.mjs'
 
 export type Direction = 'Higher' | 'Lower'
 export type Pick = [name: string, direction: Direction, weight?: number]
-export type Company = { symbol: string; otherSymbols: string[]; name: string; values: Record<string, { value: number | null; reason: string | null }> }
+export type Company = { symbol: string; otherSymbols: string[]; name: string; values: Record<string, { value: number | null; source: string | string[] | null; reason: string | null }> }
 
 export const ANSWER = companyFiguresFixture() as { companies: Company[] }
+/** The same answer, with another source in the place of Yahoo. */
+export function fromAnother(answer: typeof ANSWER): typeof ANSWER {
+  const named = (source: string | string[] | null) => (source === 'yahoo' ? 'Another source' : source === 'both' ? ['Another source', 'filings'] : source)
+  return { ...answer, companies: answer.companies.map((one) => ({ ...one, values: Object.fromEntries(Object.entries(one.values).map(([key, value]) => [key, { ...value, source: named(value.source) }])) })) }
+}
 export const THREE: Pick[] = [['Net margin', 'Higher', 5], ['P/E', 'Lower', 3], ['Revenue growth', 'Higher', 2]]
 export const TWO = THREE.slice(0, 2)
 export const PHONE = { width: 390, height: 844 }

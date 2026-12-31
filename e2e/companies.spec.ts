@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, uncovered,
+  ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, uncovered, fromAnother, sideways,
 } from './fixtures/companies-page'
 
 /*
@@ -601,3 +601,18 @@ test('released, a visitor goes from Today to the companies without signing in', 
   await expect(page).toHaveTitle('Build your ranking · Vesconte')
   await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
 })
+
+for (const viewport of [DESK, PHONE]) {
+  test(`at ${viewport.width} wide, how the order works names the sources of the answer`, async ({ page }) => {
+    const method = page.locator('[data-companies-stage] details').filter({ hasText: 'How the order works' })
+    await open(page, { viewport })
+    await method.locator('summary').click()
+    await expect(method.getByText('Figures from company filings and Yahoo Finance. Updated Dec 18, 2026.', { exact: true })).toBeVisible()
+
+    await page.route('**/api/companies/figures', (route) => route.fulfill({ json: fromAnother(ANSWER) }))
+    await page.reload()
+    await method.locator('summary').click()
+    await expect(method.getByText('Figures from Another source and company filings. Updated Dec 18, 2026.', { exact: true })).toBeVisible()
+    expect(await sideways(page)).toBe(0)
+  })
+}

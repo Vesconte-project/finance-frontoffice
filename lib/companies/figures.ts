@@ -102,6 +102,14 @@ const SOURCE: Readonly<Record<string, string>> = {
 /** Any other source comes with its name. */
 const sourceWords = (source: FigureSource): string => (typeof source === 'string' ? [source] : source).map((one) => (Object.hasOwn(SOURCE, one) ? SOURCE[one] : one)).join(' and ')
 
+const together = new Intl.ListFormat('en-GB', { type: 'conjunction' })
+/** "Figures from company filings and Yahoo Finance.": who says the figures of a page, from `sourcesOf`, by name, and one without a name last. Null when there is none. */
+export function figuresFrom(sources: readonly (string | null)[]): string | null {
+  const names = sources.flatMap((source) => (source === null ? [] : source === 'filings' ? 'company filings' : sourceWords(source))).sort((a, b) => a.localeCompare(b, 'en'))
+  const all = sources.includes(null) ? [...names, 'a source whose name is not available now'] : names
+  return all.length ? `Figures from ${together.format(all)}.` : null
+}
+
 /**
  * The time a value speaks for, and who says it: "Four quarters to Sep 30, 2026" and "Company
  * filings". Where the answer gives no end of period, the day of the price inside the value stands.
