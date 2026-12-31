@@ -355,7 +355,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     stocks: {
-      lead: [panel('Profit and bond yields', 260, 220, 'What companies earn on their share price, beside what these bonds pay.')],
+      lead: [panel('Profit and bond yields', 260, 220, 'What companies earn on their share price today, beside what these bonds pay.')],
       chapters: [
         chapter('link', 'Correlation', 180, 130, 'Whether shares and bonds have moved together or apart, over the years.'),
         chapter('jumps', 'Large yield moves', 210, 160, 'How each sector’s shares did in months when yields jumped or dropped.'),
@@ -379,7 +379,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     refinancing: {
-      lead: [panel('Debt maturities', 280, 220, 'How much company debt has to be repaid in each year ahead, by quality.')],
+      lead: [panel('Debt maturities', 280, 220, 'How much debt US companies have to repay in each year ahead, from their own accounts.')],
       chapters: [
         group('cost', 'Refinancing cost', [
           panel('Old and new rates', 270, 200, 'The rate on the debt that ends, beside the rate a new loan would carry.'),
@@ -395,7 +395,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: [panel('Shares and bonds', 280, 220, 'One company’s shares and the extra yield on its bonds, on the same dates.')],
       chapters: [
         chapter('paying', 'Extra yield by company', 160, 160, 'The companies that pay the most and the least to borrow.'),
-        chapter('carry', 'Debt and profit', 250, 190, 'Each company’s debt beside its profit, and how easily it covers the interest.'),
+        chapter('carry', 'Debt and profit', 250, 190, 'US companies by how many times profit covers the interest, with the debt of each.'),
         chapter('funds', 'Bond funds', 260, 220, 'Funds that hold company bonds, by years to repayment, with their cost and size.'),
       ],
     },

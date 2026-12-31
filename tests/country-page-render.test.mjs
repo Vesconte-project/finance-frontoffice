@@ -1139,6 +1139,29 @@ test('regions: a year after that of the map says under it why the map is not new
   assert.equal(text.split('2025: the regions do not add up to the country.').length - 1, 1)
 })
 
+test('regions: a year of rent has the rent, the price and the month of the chosen place, a box to find one, and what it is not', async () => {
+  const { html, text, rows } = await regions(regionsOf('qa-homes-rents')), values = rows.map((row) => Number(row.text.match(/([\d.]+)%$/)?.[1] ?? -1))
+  assert.deepEqual([...html.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map((match) => match[1]), ['Year of rent, flats', 'Year of rent, terraced houses'])
+  assert.equal(rows.length, 316)
+  assert.deepEqual(values, [...values].sort((a, b) => b - a), 'the highest first')
+  assert.match(text, /Show all 316/)
+  assert.match(html, /<input[^>]*type="search"[^>]*aria-label="Find a local authority"/)
+  assert.match(text, /Average rent £[\d,]+ a month +Average price £[\d,]+ +Month Oct 2026 +One year before [\d.]+% +Five years before [\d.]+%/)
+  assert.match(text, /before costs, Oct 2026 · Local authorities of England and Wales/)
+  for (const said of ['Average rent under new and old contracts, not what a new letting would bring.', 'The homes let are not the homes sold.', 'The two averages are made differently, so the share runs a little high.', 'Each month is an average of three months.', 'Estimates, revised later; places with few sales move more.', 'our calculation', 'Contains OS data © Crown copyright and database right 2026']) assert.ok(text.includes(said), said)
+  assert.match(text, /Outlines, simplified\. Source: Office for National Statistics licensed under the Open Government Licence v\.3\.0 ?\. Contains OS data © Crown copyright and database right 2026 ?\./)
+  assert.match(text, /Qa Town 003 +May 2026, late/)
+  assert.doesNotMatch(text, /\bbest\b|Smaller regions|No figure for/i)
+})
+
+test('regions: another list of local authorities than that of the outlines has its list alone, with all the figures', async () => {
+  const { html, text, rows } = await regions(regionsOf('qa-homes-rents', (body, end) => { if (end === 'places') body.classification = 'Local authorities 2028'; return body }))
+  assert.equal(rows.length, 316)
+  assert.doesNotMatch(html, /RegionMap/)
+  assert.doesNotMatch(text, /Contains OS data/)
+  assert.match(text, /Average rent £/)
+})
+
 test('regions: they wait, are missing or did not load, each in its own words', async () => {
   assert.ok((await regions(ready('not-yet'))).html.includes('data-being-built="true"'))
   assert.match((await regions(ready(null))).text, /None of the sources used here has this for the country/)

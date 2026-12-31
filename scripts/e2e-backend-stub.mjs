@@ -38,6 +38,7 @@ import { instrumentMarketsFixture, instrumentMarketsRows } from '../e2e/fixtures
 import { instrumentCommodityCompaniesFixture } from '../e2e/fixtures/instrument-commodity-companies.mjs'
 import { instrumentCommoditiesFixture, instrumentCommoditiesRows } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentLendingFixture, instrumentLendingRows } from '../e2e/fixtures/instrument-lending.mjs'
+import { instrumentCompanyDebtFixture, instrumentCompanyDebtRows } from '../e2e/fixtures/instrument-company-debt.mjs'
 import { instrumentProbabilitiesFixture, instrumentProbabilitiesRows } from '../e2e/fixtures/instrument-probabilities.mjs'
 import { instrumentCommoditySupplyFixture, instrumentCommoditySupplyRows } from '../e2e/fixtures/instrument-commodity-supply.mjs'
 import { instrumentBreaksFixture, instrumentBreaksRows } from '../e2e/fixtures/instrument-breaks.mjs'
@@ -402,6 +403,7 @@ const searchRows = () => [
   ...instrumentPropertyRows(),
   ...instrumentBreaksRows(),
   ...instrumentLendingRows(),
+  ...instrumentCompanyDebtRows(),
   ...instrumentProbabilitiesRows(),
   ...instrumentListedRows(),
 ]
@@ -487,7 +489,7 @@ const server = createServer((request, response) => {
   }
 
   // Invented events, forecasts, what companies depend on, funds, indicators, rates, countries, currencies, markets and commodities, whole (e2e/fixtures/instrument-*.mjs).
-  const invented = instrumentPropertyFixture(path, url.searchParams) ?? instrumentBreaksFixture(path, url.searchParams) ?? instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
+  const invented = instrumentPropertyFixture(path, url.searchParams) ?? instrumentBreaksFixture(path, url.searchParams) ?? instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentCompanyDebtFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
   if (invented) {
     for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
     const answer = () => send(response, invented.status, invented.body)
