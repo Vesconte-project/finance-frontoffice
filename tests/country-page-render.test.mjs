@@ -89,7 +89,7 @@ const wordsOf = load('lib/instruments/country-companies.ts')
 const firmsOf = load('lib/instruments/country-companies-reader.ts')
 const firms = (id, on, money = null) => { const { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(money ? { currency: money } : {})); return ready(status === 200 && ['USD', money].includes(body.currency) ? firmsOf.readCountryCompanies(body, id, money) : null) }
 /** The list of one sector, in an answer of its own. */
-const firmsIn = (id, on, money, sector) => { const opens = { set: 'based', sector, sort: 'value', page: 0, currency: money }, { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(wordsOf.askWords(opens))); return ready(status === 200 ? firmsOf.readCompaniesIn(body, id, opens) : null) }
+const firmsIn = (id, on, money, sector, set = 'based') => { const opens = { set, sector, sort: 'value', page: 0, currency: money }, { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(wordsOf.askWords(opens))); return ready(status === 200 ? firmsOf.readCompaniesIn(body, id, opens) : null) }
 /** Who holds the shares, of one the stub has it of. */
 const ownersOf = (slug) => ready(load('lib/instruments/owners-reader.ts').readOwners(instrumentStudyLinesFixture(`/v1/instruments/country:${slug}/study`, new URLSearchParams('line=listed_shares')).body, `country:${slug}`))
 /** The regions of one of the stub's countries, as its page opens on them: `change` is of either answer. */
@@ -1056,15 +1056,23 @@ test('the Companies tab waits for its answers side by side, whether or not the a
 })
 
 test('the list of all companies opens on the sector of the address, with the choice on it', async () => {
-  const at = async (sector, more) => { const { InstrumentTab } = load('components/instruments/InstrumentRoute.tsx'), { content } = await country('qa-north', '', more); return chapter(renderToStaticMarkup(await InstrumentTab({ basePath: '/countries/qa-north', content, tab: 'companies', searchParams: Promise.resolve({ sector }) })), 'list') }
+  const at = async (sector, more, set) => { const { InstrumentTab } = load('components/instruments/InstrumentRoute.tsx'), { content } = await country('qa-north', '', more); return chapter(renderToStaticMarkup(await InstrumentTab({ basePath: '/countries/qa-north', content, tab: 'companies', searchParams: Promise.resolve({ sector, set }) })), 'list') }
   const property = await at('Real Estate')
   assert.match(textOf(property), /23 companies, in US dollars/)
   assert.match(property, /<option value="Real Estate" selected="">/)
   assert.match(textOf(await at('Moon')), /260 companies, in US dollars/)
   assert.match(textOf(await at('none')), /9 companies, in US dollars/)
   assert.match(textOf(await at('')), /260 companies, in US dollars/)
-  // The whole list stands when only that of the sector does not come.
-  for (const answer of [FAILED, LIMIT, ready(null)]) assert.match(textOf(await at('Real Estate', { firmsIn: () => answer })), /260 companies, in US dollars/)
+  // Those listed there, with a sector or without.
+  const listed = await at('Energy', {}, 'listed'), every = await at(undefined, {}, 'listed')
+  for (const html of [listed, every]) assert.match(html, /aria-checked="true"[^>]*>(?:<[^>]*>)*Listed in the country/)
+  assert.match(listed, /<option value="Energy" selected="">/)
+  assert.match(textOf(every), /330 companies, in US dollars/)
+  // The whole list stands when only that of the sector does not come, and says that it is not the one asked for.
+  const missed = /The list in the address could not be shown\. These are all the companies based here\./
+  for (const answer of [FAILED, LIMIT, ready(null)]) { const text = textOf(await at('Real Estate', { firmsIn: () => answer })); assert.match(text, /260 companies, in US dollars/); assert.match(text, missed) }
+  assert.match(textOf(await at('Moon')), missed)
+  for (const sector of [undefined, '', 'Real Estate']) assert.doesNotMatch(textOf(await at(sector)), missed)
 })
 
 /** The Cost of living tab of Qa North, on the figures of one of the stub's countries. */

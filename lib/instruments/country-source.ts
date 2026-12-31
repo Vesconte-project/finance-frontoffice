@@ -6,7 +6,7 @@ import { countryOf, tiesOf } from './ties-source'
 import { answered, ask, askAt, foundBy, inTime, reading, refused, unlessUnknown, unsupportedMoney, type Found } from './ask'
 import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import type { CompaniesAbove } from './above-bonds'
-import { FIRST_PAGE, askWords, type CompaniesIn, type CompanyAsk, type CompanyPage, type CountryCompanies, overviewOf, type MapRow } from './country-companies'
+import { FIRST_PAGE, askWords, type CompaniesIn, type CompanyAsk, type CompanyPage, type CountryCompanies, type ListSet, overviewOf, type MapRow } from './country-companies'
 import { readCompaniesAbove, readCompaniesIn, readCompanyPage, readCountryCompanies } from './country-companies-reader'
 import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
 import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy, readYieldsByCountry } from './country-reader'
@@ -102,9 +102,9 @@ export async function companiesInBrief(...asked: Parameters<typeof countryCompan
   const came = await countryCompanies(...asked)
   return came.state === 'ready' && came.data ? { ...came, data: overviewOf(came.data) } : came
 }
-/** The list of one sector, by its own name, or of those without one; the country is counted in the same answer. Null from a backend that does not know the question. */
-export const countryCompaniesIn = cache(async (id: string, on: string | null, money: string | null, sector: string): Promise<Answer<CompaniesIn | null>> => (on ? { state: 'unkept', day: on } : answered(KIND, () => ofMarkets(money, null, async (currency) => {
-  const opens: CompanyAsk = { ...FIRST_PAGE, sector, currency }
+/** A list of its own: of one sector, by its own name, or of those without one, and of those listed in the country; the country is counted in the same answer. Null from a backend that does not know the question. */
+export const countryCompaniesIn = cache(async (id: string, on: string | null, money: string | null, sector: string | null, set: ListSet = 'based'): Promise<Answer<CompaniesIn | null>> => (on ? { state: 'unkept', day: on } : answered(KIND, () => ofMarkets(money, null, async (currency) => {
+  const opens: CompanyAsk = { ...FIRST_PAGE, set, sector, currency }
   return readCompaniesIn(await ask(id, `market-companies?${askWords(opens)}`, 'backend.country.companies'), id, opens)
 }))))
 /** The companies beside one maturity of a government's bonds: one request for the blocks of both. Null as above. */

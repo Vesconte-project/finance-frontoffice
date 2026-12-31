@@ -97,6 +97,22 @@ test('the property companies open in the order asked for, and the full list on t
     await page.reload()
     await expect(list).toContainText(says)
   }
+  // Which companies the list has stays with its sector.
+  await list.getByRole('radio', { name: 'Listed in the country' }).click()
+  await expect(page).toHaveURL(/\/companies\?set=listed#list$/)
+  await list.getByLabel('Sector').selectOption({ label: 'Energy' })
+  await expect(page).toHaveURL(/\/companies\?sector=Energy&set=listed#list$|\/companies\?set=listed&sector=Energy#list$/)
+  await page.reload()
+  await expect(list.getByRole('radio', { name: 'Listed in the country' })).toBeChecked()
+  await expect(list.getByLabel('Sector')).toHaveValue('Energy')
+  // The router has that address too: asking for the page again, as Retry does, keeps the last choice.
+  await list.getByLabel('Sector').selectOption({ label: 'All' })
+  await expect(page).toHaveURL(/\/companies\?set=listed#list$/)
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh())
+  await page.waitForTimeout(1500)
+  await expect(page).toHaveURL(/\/companies\?set=listed#list$/)
+  await expect(list.getByRole('radio', { name: 'Listed in the country' })).toBeChecked()
+  await expect(list.getByLabel('Sector')).toHaveValue('every')
   // The sector is of that list alone: it does not go along to another tab.
   await page.getByRole('navigation').getByRole('link', { name: 'Property', exact: true }).click()
   await expect(page).toHaveURL(/\/countries\/qa-homes\/property$/)

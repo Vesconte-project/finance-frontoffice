@@ -294,6 +294,12 @@ for (const width of [360, 1440]) test(`the two parts come late, wait or fail wit
     await page.waitForTimeout(300)
     expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${slug} moved`).toBeLessThan(0.05)
   }
+  // The premium comes a month after the extra yield: the parts stand up to the last month of both.
+  await open(page, '/credit/qa-bonds-behind')
+  const behind = chapter(page, 'earned').getByRole('slider', { name: 'Extra yield in two parts', exact: true })
+  await behind.focus()
+  await page.keyboard.press('End')
+  await expect(behind).toHaveAttribute('aria-valuetext', /Oct 2026/)
   await open(page, '/credit/qa-bonds-down')
   await expect(chapter(page, 'earned').getByText('Extra yield breakdown didn’t load')).toBeVisible()
 })

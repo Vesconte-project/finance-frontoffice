@@ -114,9 +114,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }
   }
   const companies = async (view: TabView) => {
-    const known = view.known ?? null, answer = companiesOf(id, known), firms = countryCompanies(id, known, moneyIn(view)), owners = ownersOf(id, known), sector = sectorOf(view.sector)
-    // The list opens on the sector of the address, which a link of another tab names, and on every company where that list is empty or did not come.
-    const listed: Promise<Answer<ListIn | null>> = sector === null ? firms : countryCompaniesIn(id, known, moneyIn(view), sector).then((came): Answer<ListIn | null> | Promise<Answer<ListIn | null>> => (came.state === 'ready' && came.data?.list.count ? came : firms))
+    const known = view.known ?? null, answer = companiesOf(id, known), firms = countryCompanies(id, known, moneyIn(view)), owners = ownersOf(id, known), sector = sectorOf(view.sector), set = view.set === 'listed' ? 'listed' : 'based'
+    // The list opens on what the address names, and on every company, saying so, where that is empty or did not come.
+    const listed: Promise<Answer<ListIn | null>> = sector === null && set === 'based' ? firms : countryCompaniesIn(id, known, moneyIn(view), sector, set).then((came): Answer<ListIn | null> | Promise<Answer<ListIn | null>> => (came.state === 'ready' && came.data?.list.count ? came : firms.then((all) => mapAnswer(all, (whole) => whole && { list: whole.list, missed: true }))))
     const [here, firmsHere, ownersHere, listedHere] = await Promise.all([inHand(answer), inHand(firms), inHand(owners), inHand(listed)])
     const page = instrumentHref('country', slug, 'companies'), at = { name, page, companies: firms, here: firmsHere }, after = { ...at, first: firms }
     return {

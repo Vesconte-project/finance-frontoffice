@@ -292,10 +292,12 @@ test('the list of one sector is one request, which counts the country too, and i
     assert.ok(came.state === 'ready' && came.data!.list.rows.every(({ sector }) => sector === PROPERTY_SECTOR))
     for (const [slug, sector] of [['qa-north', ''], ['qa-north', 'Moon'], ['iceland', PROPERTY_SECTOR], ['romania', PROPERTY_SECTOR], ['qa-nobody', PROPERTY_SECTOR]]) await read(slug, sector)
     await read('qa-homes', PROPERTY_SECTOR, null, '2025-01-02')
+    const listed = await countryCompaniesIn('country:qa-north', null, null, 'Energy', 'listed'), every = await countryCompaniesIn('country:qa-north', null, null, null, 'listed')
+    assert.deepEqual([listed, every].map((came) => came.state === 'ready' && [came.data!.opens.set, came.data!.opens.sector, came.data!.companies]), [['listed', 'Energy', 330], ['listed', null, 330]])
   })
   const opens = { set: 'based', sector: PROPERTY_SECTOR, sort: 'value', page: 0, currency: 'EUR' }, first = 'market-companies?set=based&sort=value&page=0&sector='
   assert.deepEqual(seen, [[opens, 23, 260], [{ ...opens, sector: '', currency: null }, 9, 260], [{ ...opens, sector: 'Moon', currency: null }, 0, 260], [{ ...opens, currency: null }, 0, 0], 'limit', null, 'unkept'])
-  assert.deepEqual(asked.map(decodeURIComponent), [`qa-homes/${first}Real Estate&currency=EUR`, `qa-north/${first}`, `qa-north/${first}Moon`, `iceland/${first}Real Estate`, `romania/${first}Real Estate`, `qa-nobody/${first}Real Estate`].map((path) => PATH + path))
+  assert.deepEqual(asked.map(decodeURIComponent), [`qa-homes/${first}Real Estate&currency=EUR`, `qa-north/${first}`, `qa-north/${first}Moon`, `iceland/${first}Real Estate`, `romania/${first}Real Estate`, `qa-nobody/${first}Real Estate`, `qa-north/${first.replace('based', 'listed')}Energy`, 'qa-north/market-companies?set=listed&sort=value&page=0'].map((path) => PATH + path))
 })
 
 test('property companies are those of the real estate sector, and a country without one says what is known', () => {

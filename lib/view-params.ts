@@ -6,7 +6,7 @@
 export const VIEW_PARAMS = ['currency', 'against', 'beside', 'known', 'grade', 'maturity', 'market', 'figure'] as const
 export type ViewParam = (typeof VIEW_PARAMS)[number]
 /** What a link can open one block of a tab on. Read with the tab it names, and left behind on the way to another. */
-export const TAB_PARAMS = ['sector'] as const
+export const TAB_PARAMS = ['sector', 'set'] as const
 export type TabParam = (typeof TAB_PARAMS)[number]
 
 /** One page-wide choice with its own options. The default is the first option unless named. */

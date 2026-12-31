@@ -85,8 +85,9 @@ export type CountryCompanies<Row = CompanyRow> = {
 
 /** One answer: the list of one sector, which is empty where the country has none of it, and how many companies the country has. `opens` is what the list was asked for. */
 export type CompaniesIn = Pick<CountryCompanies, 'companies' | 'sectors' | 'list' | 'sources'> & { opens: CompanyAsk }
-/** What the list of all companies is drawn from: with `opens` it is of a sector, without it of all of them. */
-export type ListIn = Pick<CountryCompanies, 'list'> & Partial<Pick<CompaniesIn, 'opens'>>
+/** What the list of all companies is drawn from: with `opens` it is what the address names, without it all of them. `missed`: the one of the address did not come, or is empty. */
+export type ListIn = Pick<CountryCompanies, 'list'> & Partial<Pick<CompaniesIn, 'opens'>> & { missed?: true }
+export const LIST_MISSED = 'The list in the address could not be shown. These are all the companies based here.'
 /** A sector as a choice and as the address have it: all of them, or those without one, have a word of their own. */
 const EVERY = 'every', WITHOUT = 'none'
 export const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector || WITHOUT)

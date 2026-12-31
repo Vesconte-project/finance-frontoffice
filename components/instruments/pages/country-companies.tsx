@@ -20,7 +20,7 @@ import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { dividendText } from '@/lib/dividend'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CountryLatest, FigureKey } from '@/lib/instruments/countries'
-import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, sectorKey, sectorOf, whyFew, whyNone, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type ListIn, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
+import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, LIST_MISSED, listWords, NO_SECTOR, ROW_REASON, sectorKey, sectorOf, whyFew, whyNone, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type ListIn, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { SHARES_IN_A_YEAR } from '@/lib/instruments/parts'
@@ -143,7 +143,7 @@ export function ConcentrationBlock(at: Place) {
 }
 
 export function AllCompaniesBlock({ id, ...at }: Place<ListIn> & { id: string }) {
-  return <Block {...at} title="All companies" room="list">{({ list, opens }) => <CompanyList key={opens?.sector ?? 'every'} id={id} name={at.name} page={at.page} first={list} opens={opens} />}</Block>
+  return <Block {...at} title="All companies" room="list">{({ list, opens, missed }) => <CompanyList key={opens ? askWords(opens) : 'every'} missed={missed} id={id} name={at.name} page={at.page} first={list} opens={opens} />}</Block>
 }
 
 const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, write: (value: number) => string) => { const value = row[key]; return value === null ? <MissingValue subject={`${row.name}, ${label}`} reason={ROW_REASON[row.without[key] ?? 'unavailable']} /> : <OwnFigure written={write(value)} /> }
@@ -170,8 +170,11 @@ const columnsOf = (set: ListSet, rows: readonly CompanyRow[], currency: string, 
   { key: 'priceToEarnings', label: FIGURE_WORDS.priceToEarnings.name, numeric: true, value: (row) => row.priceToEarnings, cell: (row) => figure(row, 'priceToEarnings', FIGURE_WORDS.priceToEarnings.name, times) },
   ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),
 ]
-/** The address has the sector that is drawn, so that a reload opens on it. Any other word of it stays. */
-const keepSector = (sector: string | null) => { const { pathname, search, hash } = window.location; window.history.replaceState(window.history.state, '', withViewParam(`${pathname}${search}${hash}`, 'sector', sector === null ? null : sectorKey(sector))) }
+/** The address has the list that is drawn, so that a reload opens on it; any other word of it stays. With no state of its own, the router takes the address as the page's. */
+const keepList = ({ sector, set }: CompanyAsk) => {
+  const { pathname, search, hash } = window.location, ofSector = withViewParam(`${pathname}${search}${hash}`, 'sector', sector === null ? null : sectorKey(sector))
+  window.history.replaceState(null, '', withViewParam(ofSector, 'set', set === 'listed' ? set : null))
+}
 
 /**
  * Every company, a hundred at a time, in an order and of a sector that the backend works out over all of them. While
@@ -179,11 +182,11 @@ const keepSector = (sector: string | null) => { const { pathname, search, hash }
  * `beside`: what is said of a list that is not of a whole country, and has no choice of which set it is of. One with
  * `columns` stands under other blocks: it has only those, no choice of sector, and opens on fewer rows.
  */
-export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title?: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; /** Where the list is of another reading than `first`, which the block above it was drawn from. */ changed?: string; note: (list: CompanyPage, /** Whether the list has the returns of a year. */ returns: boolean) => string; columns?: readonly string[]; /** Where the rest of it is. */ link?: ReactNode; /** Under the note: who published it. */ foot?: ReactNode } }) {
+export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, missed, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; /** It is not the list that the address names. */ missed?: true; beside?: { title?: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; /** Where the list is of another reading than `first`, which the block above it was drawn from. */ changed?: string; note: (list: CompanyPage, /** Whether the list has the returns of a year. */ returns: boolean) => string; columns?: readonly string[]; /** Where the rest of it is. */ link?: ReactNode; /** Under the note: who published it. */ foot?: ReactNode } }) {
   const start: CompanyAsk = { ...opens, currency: first.currency === 'USD' ? null : first.currency }
-  const { ask, list, again, shown, busy, read, failed, more, limit } = usePagedList({ start, first, words: askWords, address: `/api/instruments/${encodeURIComponent(id)}/market-companies`, page, analytics: 'country_companies', onDrawn: beside ? undefined : ({ sector }) => keepSector(sector) })
+  const { ask, list, again, shown, busy, read, failed, more, limit } = usePagedList({ start, first, words: askWords, address: `/api/instruments/${encodeURIComponent(id)}/market-companies`, page, analytics: 'country_companies', onDrawn: beside ? undefined : keepList })
   const has = { change: isIn(first, 'change') || isIn(list, 'change'), nextResults: isIn(first, 'nextResults') || isIn(list, 'nextResults') }
-  const news = [...(again ? [`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`] : []), ...(beside?.changed && list.version !== first.version ? [beside.changed] : [])]
+  const news = [...(missed && list === first ? [LIST_MISSED] : []), ...(again ? [`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`] : []), ...(beside?.changed && list.version !== first.version ? [beside.changed] : [])]
   const only = beside?.columns, columns = columnsOf(ask.set, list.rows, list.currency, has).filter(({ key }) => !only || only.includes(key))
   const said = [beside ? beside.note(list, has.change) : listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key] && (!only || only.includes(key))))].filter(Boolean).join(' ')
 

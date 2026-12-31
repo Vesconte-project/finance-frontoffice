@@ -11,6 +11,7 @@ import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { bondFunds } from '@/lib/instruments/bond-funds-source'
 import { companyDebt } from '@/lib/instruments/company-debt-source'
 import type { CompanyDebt } from '@/lib/instruments/company-debt'
+import { lacksPremium, PREMIUM, withPremium } from '@/lib/instruments/extra-yield'
 import { inHand } from '@/lib/instruments/events-source'
 import { lendingStandards } from '@/lib/instruments/lending-source'
 import { findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
@@ -32,16 +33,24 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     choices: [],
     read: () => marketStudy({ id: found.id, kind: 'credit', money: OWN_MONEY }),
     tabs: BEING_BUILT.credit,
-    overview: async ({ name, page, study }) => { const here = await inHand(study); return {
-      real: {
-        study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} range="10Y" waiting={waiting} /> },
-        earned: { blocks: {
-          'Extra yield breakdown': (waiting) => <BreakdownBlock name={name} page={page} first={study} answer={study} here={here} waiting={waiting} />,
-          'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} />,
-        } },
-      },
-      foot: <SourceLines answers={[study]} />,
-    } },
+    overview: async ({ name, id, page, study }) => {
+      const parted = study.then(async (came) => {
+        if (came.state !== 'ready' || !lacksPremium(came.data)) return came
+        const line = await marketStudy({ id, kind: 'credit', money: OWN_MONEY, line: PREMIUM })
+        return line.state === 'ready' ? ready(withPremium(came.data, line.data)) : line
+      }), here = await inHand(parted)
+      return {
+        real: {
+          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} range="10Y" waiting={waiting} /> },
+          earned: { blocks: {
+            'Extra yield breakdown': (waiting) => <BreakdownBlock name={name} page={page} first={study} answer={parted} here={here} waiting={waiting} />,
+            'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} />,
+          } },
+        },
+        // Without that line the page still says who published the rest.
+        foot: <SourceLines answers={[study, parted]} />,
+      }
+    },
     others: {
       refinancing: async ({ name, id, page }): Promise<DrawnTab> => {
         // Neither waits for the other. A late one has its room, and the lending its place across the page, whatever it says.
