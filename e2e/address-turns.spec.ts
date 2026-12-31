@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
+
+/** The choices of a page that are asked of the server take turns (`lib/address-turn.ts`): whatever becomes of a request, the next choice is taken. */
+
+/** Requests for a page again, once it answers. Each is held until the test lets it through; the ones still held at the end go too. */
+async function held(page: Page, path: string) {
+  await hydrated(page)
+  const asked: { query: URLSearchParams; pass: () => void }[] = []
+  await page.route((url) => url.pathname === path, async (route) => {
+    const { rsc, 'next-router-prefetch': ahead } = route.request().headers()
+    if (rsc && !ahead) await new Promise<void>((pass) => { asked.push({ query: new URL(route.request().url()).searchParams, pass }) })
+    await route.continue().catch(() => undefined)
+  })
+  return { asked, nth: async (count: number) => { await expect.poll(() => asked.length).toBeGreaterThanOrEqual(count); return asked[count - 1] } }
+}
+async function choose(page: Page, control: string, option: string) {
+  await page.getByRole('button', { name: new RegExp(`^${control}: `) }).filter({ visible: true }).click()
+  await page.getByRole('dialog', { name: control }).getByRole('link', { name: option, exact: true }).click()
+}
+const has = (page: Page, wanted: Record<string, string>, hash?: string) => expect(page).toHaveURL((url) => Object.entries(wanted).every(([name, value]) => url.searchParams.get(name) === value) && (hash === undefined || url.hash === hash))
+const euros = async (page: Page) => { await page.getByRole('button', { name: /^Currency: / }).filter({ visible: true }).click(); await page.getByRole('dialog', { name: 'Currency' }).locator('[data-currency-option="EUR"]').click() }
+
+test('the tab that is open, pressed while a choice is on its way, does not stop the next one', async ({ page }) => {
+  await page.goto('/commodities/qa-oil')
+  const { asked, nth } = await held(page, '/commodities/qa-oil')
+  await euros(page)
+  await nth(1)
+  await page.getByRole('link', { name: 'Overview', exact: true }).filter({ visible: true }).click()
+  await page.waitForTimeout(300)
+  asked.forEach(({ pass }) => pass())
+  await page.waitForTimeout(700)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await euros(page)
+  await has(page, { currency: 'EUR' })
+  await expect(page.getByRole('button', { name: 'Currency: EUR' }).filter({ visible: true })).toBeVisible()
+})
+
+for (const path of ['/countries#table', '/commodities/qa-oil#returns']) test(`the currency in use, chosen at a chapter, asks for nothing and stops nothing, ${path}`, async ({ page }) => {
+  await page.goto(path)
+  const { asked } = await held(page, path.split('#')[0])
+  await page.getByRole('button', { name: 'Currency: USD' }).filter({ visible: true }).click()
+  await page.getByRole('dialog', { name: 'Currency' }).locator('[data-currency-option=""]').click()
+  await page.waitForTimeout(300)
+  expect(asked).toHaveLength(0)
+  await has(page, {}, `#${path.split('#')[1]}`)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await euros(page)
+  await has(page, { currency: 'EUR' })
+})
+
+test('a move to a chapter while columns are on their way loses neither them nor the choice after them', async ({ page }) => {
+  await page.goto('/countries')
+  const { asked, nth } = await held(page, '/countries'), debt = page.locator('[data-research-chapter="table"]').filter({ visible: true }).getByRole('radio', { name: 'Debt' })
+  await debt.click()
+  await nth(1)
+  await page.evaluate(() => window.history.pushState(null, '', '#table'))
+  await page.waitForTimeout(300)
+  asked.forEach(({ pass }) => pass())
+  await page.waitForTimeout(300)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await has(page, { columns: 'debt' })
+  await euros(page)
+  await has(page, { columns: 'debt', currency: 'EUR' })
+  await expect(debt).toBeChecked()
+})
+
+test('which price is read waits its turn like the currency, and both stay', async ({ page }) => {
+  await page.goto('/commodities/qa-oil')
+  const { asked, nth } = await held(page, '/commodities/qa-oil')
+  await euros(page)
+  const currency = await nth(1)
+  await choose(page, 'Price', 'Qa sea oil')
+  await page.waitForTimeout(300)
+  expect(asked, 'the second waits').toHaveLength(1)
+  currency.pass()
+  const price = await nth(2)
+  expect(price.query.get('currency')).toBe('EUR')
+  expect(price.query.get('grade')).toBe('front_brent')
+  price.pass()
+  await has(page, { currency: 'EUR', grade: 'front_brent' })
+})
+
+for (const [minutes, stays] of [[0, true], [5, false]] as const) test(`a choice that waited in the tab ${stays ? 'goes on from there' : 'and was left there is of no later visit'}`, async ({ page }) => {
+  // Once this page has taken its own look at what the tab keeps.
+  await page.goto('/countries')
+  await hydrated(page)
+  await page.evaluate((at) => {
+    const from = `${location.origin}/countries`
+    sessionStorage.setItem('vesconte:address-turn', JSON.stringify({ id: 1, from, ahead: `${from}?columns=debt`, held: { with: 'qa-north.qa-south' }, asked: {}, at }))
+  }, Date.now() - minutes * 60_000)
+  await page.goto('/countries?columns=debt')
+  await hydrated(page)
+  const compared = page.getByRole('group', { name: /^Compared/ }).filter({ visible: true })
+  if (stays) await expect(compared).toContainText('Qa South')
+  else {
+    await page.waitForTimeout(300)
+    await expect(compared).toHaveCount(0)
+    await expect(page).toHaveURL(/\?columns=debt$/)
+  }
+  expect(await page.evaluate(() => sessionStorage.getItem('vesconte:address-turn')), 'it is taken once').toBeNull()
+})

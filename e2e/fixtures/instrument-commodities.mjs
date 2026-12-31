@@ -313,7 +313,8 @@ function lateReference(id, end, key, title) {
 }
 Object.assign(FAILS, {
   'commodity:qa-tardy-month': (end, key) => ok(alike('commodity:qa-tardy-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 0),
-  'commodity:qa-late-month': (end, key) => ok(alike('commodity:qa-late-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 3000),
+  // The page is drawn without its price 2.5 seconds after it was asked for: the price comes long enough after that for a test to see it wait.
+  'commodity:qa-late-month': (end, key) => ok(alike('commodity:qa-late-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 4500),
   'commodity:qa-late-hogs': (end, key) => lateReference('commodity:qa-late-hogs', end, key),
   'commodity:qa-late-metal': (end, key) => lateReference('commodity:qa-late-metal', end, key, 'Qa late metal, average of the month'),
   'commodity:qa-late-goods': (end, key) => ok(alike('commodity:qa-late-goods', 'commodity:lean-hogs', end, key), key === 'monthly' ? 3000 : 0),

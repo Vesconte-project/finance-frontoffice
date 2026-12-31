@@ -24,12 +24,7 @@ export function useAddressChoice<T extends string>(name: string, options: readon
   const choose = useCallback((value: T) => {
     setOwn({ value, over: raw })
     clearTimeout(timer.current)
-    const write = () => writeInTurn(name, () => {
-      const address = new URL(window.location.href)
-      if (value === fallback) address.searchParams.delete(name)
-      else address.searchParams.set(name, value)
-      window.history.replaceState(null, '', address)
-    }, () => setOwn(null))
+    const write = () => writeInTurn({ [name]: value === fallback ? null : value }, () => setOwn(null))
     if (rests) timer.current = setTimeout(write, REST_MS)
     else write()
   }, [raw, fallback, name, rests])
