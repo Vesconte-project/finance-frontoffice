@@ -51,7 +51,7 @@ test('types of loans that end months before the euro area’s are set beside it 
   await expect(types).toContainText('Qa Behind Homes: 77 of 121 months not published')
   await expect(types.locator('[data-series-gap]')).toHaveCount(0)
   await expect(types).toContainText(/Fixed for more than 1 year at first, Qa Behind Homes: [\d.]+% in Jul 2026/)
-  await expect(types).toContainText('They are in euros and in the country’s own money')
+  await expect(types).toContainText('in euros and in the country’s own money, renegotiated ones included')
   await expect(types).not.toContainText('Oct 2026')
 })
 
