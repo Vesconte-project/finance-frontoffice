@@ -36,7 +36,7 @@
 }
 
 .block[data-above='true'] {
-  fill: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+  fill: color-mix(in srgb, var(--text) 50%, var(--surface));
 }
 
 .block[data-lit='true'] {
@@ -52,6 +52,9 @@
 
 .name[data-above='true'] {
   fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
 }
 
 .price {
@@ -117,7 +120,7 @@
 }
 
 .bar[data-above='true'] {
-  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+  background: color-mix(in srgb, var(--text) 50%, var(--surface));
 }
 
 .mark {
