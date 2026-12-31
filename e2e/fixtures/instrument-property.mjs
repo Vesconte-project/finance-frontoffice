@@ -8,11 +8,11 @@ import { instrumentRegionsFixture } from './instrument-regions.mjs'
  * - `country:qa-homes`       every line; a fall that was made up; a month without all loans; a quarter without its three months
  * - `country:denmark`        as the first one, with the types of loans in the months that the source publishes for that country, few of the last ten years; `country:czechia` too, after the page
  * - `country:qa-homes-one`   as the first one, with one month alone of the types of loans
- * - `country:qa-homes-few`   prices alone, for less than 20 years, not back at their first high; offices by month, without homes; public investment without the EU
+ * - `country:qa-homes-few`   prices alone, for less than 20 years, not back at their first high; offices by month, without homes; an average price per square metre, as appraised; public investment without the EU
  * - `country:qa-homes-none`  no line of homes, and not among the countries beside each other
  * - `country:qa-homes-plain` as the first one, for its regions (`instrument-regions.mjs`, which has those of all of them)
  * - `country:qa-homes-rents` as the first one, with a year of rent by place
- * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page; `country:portugal` too, with regions, whose place the site keeps by its name
+ * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page; `country:portugal` too, with regions, whose place the site keeps by its name; `country:spain` too, with the average price of `-few`
  */
 const PERCENT = { kind: 'percent', currency: null }, EUR = { kind: 'money-compact', currency: 'EUR' }, LATE_MS = 3_000
 const LONG = { 6: '6M', 12: '1Y', 60: '5Y', 120: '10Y', 240: '20Y' }
@@ -90,6 +90,11 @@ export const commercialAnswer = (id, name, { kind, rhythm, own, homes, averaged 
     ...(homes ? { sameStart: rangesOf(series.map((one) => ({ ...one, points: cut(one.points) })), 'percent', [12, 60, 120]) } : {}), figures: ['commercial_property_prices', ...(homes ? ['house_price_index'] : [])], ours: averaged ? ['house_price_index'] : [], attribution,
   })
 }
+/** The average price of homes, in money. `homePrice`: which homes, and how each got its price. */
+export const averagePriceAnswer = (id, name, { homes, price, per, rhythm, currency = 'EUR', own, attribution }) => {
+  const series = [line(id, name, null, own, STEPS[rhythm])]
+  return studyOf({ id, name, key: 'average_home_price', rhythm, basis: 'current_prices', unit: { kind: 'money', currency, per }, series, ranges: rangesOf(series, 'percent', [12, 60, 120]), homePrice: { homes, price }, figures: ['average_home_price'], ours: [], attribution })
+}
 const STEPS = { month: 1, quarter: 3, half_year: 6, year: 12 }
 /** How each figure that is a line of its own is sent, and what is drawn with it. */
 const KWH = { kind: 'money', currency: 'EUR', per: 'kWh' }, LEVEL = { kind: 'index', currency: null }
@@ -161,6 +166,11 @@ for (const [key, given] of Object.entries({ ...FIGURES, price_level: LEVELS })) 
 ANSWERS.commercial_property_prices = (id, name, few) => commercialAnswer(id, name, few
   ? { kind: 'offices', rhythm: 'month', own: wave('1999-01-01', '2026-10-01', 1, 150, 40), homes: null, attribution: HOMES }
   : { kind: 'all', rhythm: 'year', averaged: true, own: every('2009-01-01', '2025-01-01', 12).map((date, at) => ({ date, value: round(110 + at * 2.5, 2) })), homes: every('2005-01-01', '2024-01-01', 12).map((date, at) => ({ date, value: round(90 + at * 7, 2) })), attribution: HOMES })
+// The names of the sources are the real ones: how long they are is part of what is drawn.
+const PRICED = 'Source: BIS, Detailed residential property prices (WS_DPP), from: '
+ANSWERS.average_home_price = (id, name, few) => averagePriceAnswer(id, name, few || id === 'country:spain'
+  ? { homes: 'open_market', price: 'appraised', per: 'square metre', rhythm: 'quarter', own: every('1995-01-01', LAST, 3).map((date, at) => ({ date, value: 700 + at * 13 })), attribution: PRICED + 'the ministry of Spain in charge of housing.' }
+  : { homes: 'existing', price: 'sold', per: 'home', rhythm: 'month', own: every('1995-01-01', '2026-10-01', 1).filter((date) => date !== '2026-09-01').map((date, at) => ({ date, value: 90_000 + at * 1_100 })), attribution: PRICED + 'Statistics Netherlands (CBS).' })
 /** The size of a figure in the first country of its list, and how far the last one with it is under that. */
 const LISTED = { public_investment: [6, 4], property_taxes: [2.4, 2.4], price_level: [180, 120], price_level_housing: [200, 150], electricity_homes: [0.36, 0.27], electricity_companies: [0.25, 0.18], gas_homes: [0.2, 0.15] }
 const listOf = (figure) => { const [most, fall] = LISTED[figure]; return OTHERS.filter(([id]) => id !== 'country:qa-homes-few').map(([id, name], at, all) => [id, name, id.endsWith('behind') ? null : round(most - (fall * at) / (all.length - 2), 4)]) }
@@ -169,7 +179,7 @@ const OTHERS = [['country:qa-homes', NAMES['qa-homes'], 61.5], ['country:qa-home
 const FAILS = { 'qa-homes-old': { status: 422, body: { detail: 'No such line.' } }, 'qa-homes-down': { status: 500, body: { detail: 'fixture failure' } } }
 
 // Under a real name: only of some countries does the site say that loans in their own money count.
-Object.assign(NAMES, { denmark: 'Qa Behind Homes', czechia: 'Qa Late Behind Homes', 'qa-homes-one': 'Qa One Month Homes' })
+Object.assign(NAMES, { denmark: 'Qa Behind Homes', czechia: 'Qa Late Behind Homes', spain: 'Qa Late Appraised Homes', 'qa-homes-one': 'Qa One Month Homes' })
 
 /** The rest of a page is another country's, under its own name. */
 export function restOf(id, name, end, query) {
@@ -192,7 +202,7 @@ export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
   if (FAILS[slug]) return FAILS[slug]
   if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
   const body = slug.startsWith('qa-homes-none') ? null : ANSWERS[key](id, name, slug === 'qa-homes-few')
-  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') || ['portugal', 'czechia'].includes(slug) ? { delayMs: LATE_MS } : {}) }
+  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') || ['portugal', 'czechia', 'spain'].includes(slug) ? { delayMs: LATE_MS } : {}) }
 }
 
 /** Their rows in the search list. */
