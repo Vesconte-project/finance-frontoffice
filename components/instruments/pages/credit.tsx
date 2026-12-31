@@ -3,10 +3,14 @@ import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
 import { MonthsBlock } from '@/components/instruments/pages/credit-tabs'
+import { DebtProfitBlock, MaturitiesBlock, type DebtAhead } from '@/components/instruments/pages/company-debt'
 import { LendingBlock } from '@/components/instruments/pages/lending'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { bondFunds } from '@/lib/instruments/bond-funds-source'
+import { companyDebt } from '@/lib/instruments/company-debt-source'
+import type { CompanyDebt } from '@/lib/instruments/company-debt'
 import { inHand } from '@/lib/instruments/events-source'
 import { lendingStandards } from '@/lib/instruments/lending-source'
 import { findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
@@ -14,6 +18,11 @@ import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page
 
 /** What banks said of their loans stands across the page, over the new bonds that still wait. Without it the two places share a row. */
 const ACROSS: BuiltTab = { ...BEING_BUILT.credit.refinancing, chapters: BEING_BUILT.credit.refinancing.chapters.map((chapter) => ('id' in chapter && chapter.id === 'door' ? { ...chapter, place: 'column', panels: chapter.panels.toReversed() } : chapter)) }
+
+/** The answer is here and has nothing: its place waits, as it does before the backend knows the question. */
+const hasNone = (here: Answer<unknown> | null) => here?.state === 'ready' && here.data === null
+/** What the first tab draws of the debt: the list stays on the other one. */
+const aheadOf = (debt: Answer<CompanyDebt | null>): Answer<DebtAhead | null> => (debt.state === 'ready' ? ready(debt.data && { scope: debt.data.scope, due: debt.data.due }) : debt)
 
 /** What companies pay to borrow over the government, by month. There is one such market, so the place of the related ones waits. */
 async function find(slug: string): Promise<InstrumentContent | null> {
@@ -32,14 +41,26 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }),
     others: {
       refinancing: async ({ name, id, page }): Promise<DrawnTab> => {
-        // The one block with figures decides how the tab is laid out: the tab comes whole when its answer is here.
-        const asked = lendingStandards(id), lending = await asked
-        if (lending.state === 'ready' && !lending.data) return { real: {}, foot: null }
-        return { tab: ACROSS, real: { door: { blocks: { 'Bank lending standards': () => <LendingBlock name={name} page={page} lending={lending} /> } } }, foot: <SourceLines answers={[asked]} /> }
+        // Neither waits for the other. A late one has its room, and the lending its place across the page, whatever it says.
+        const owed = companyDebt(id), ahead = owed.then(aheadOf), lending = lendingStandards(id), [debtHere, lendingHere] = await Promise.all([inHand(ahead), inHand(lending)])
+        return {
+          ...(hasNone(lendingHere) ? {} : { tab: ACROSS }),
+          real: {
+            ...(hasNone(debtHere) ? {} : { lead: { blocks: { 'Debt maturities': (waiting) => <MaturitiesBlock name={name} page={page} debt={ahead} here={debtHere} waiting={waiting} /> } } }),
+            ...(hasNone(lendingHere) ? {} : { door: { blocks: { 'Bank lending standards': (waiting) => <LendingBlock name={name} page={page} first={owed} lending={lending} here={lendingHere} waiting={waiting} /> } } }),
+          },
+          foot: <SourceLines answers={[owed.then((came) => (came.state === 'ready' && came.data ? ready({ sources: came.data.sources.slice(0, 1) }) : ready(null))), lending]} />,
+        }
       },
       companies: async ({ name, id, page }) => {
-        const funds = bondFunds('credit', id), here = await inHand(funds)
-        return { real: { funds: { blocks: { 'Bond funds': (waiting) => <BondFundsBlock name={name} page={page} funds={funds} here={here} waiting={waiting} /> } } }, foot: null }
+        const owed = companyDebt(id), funds = bondFunds('credit', id), [debtHere, here] = await Promise.all([inHand(owed), inHand(funds)])
+        return {
+          real: {
+            ...(hasNone(debtHere) ? {} : { carry: { blocks: { 'Debt and profit': (waiting) => <DebtProfitBlock id={id} name={name} page={page} debt={owed} here={debtHere} waiting={waiting} /> } } }),
+            funds: { blocks: { 'Bond funds': (waiting) => <BondFundsBlock name={name} page={page} first={owed} funds={funds} here={here} waiting={waiting} /> } },
+          },
+          foot: <SourceLines answers={[owed]} />,
+        }
       },
     },
   })

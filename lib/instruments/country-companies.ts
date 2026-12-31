@@ -83,13 +83,15 @@ export type CountryCompanies<Row = CompanyRow> = {
   sources: IndicatorSources
 }
 
+/** A list of companies that comes a page at a time. */
+export type PagedList = { version: string | null; count: number; rows: readonly { key: string }[] }
 /** What is drawn of the list, and what was asked for it. */
-export type DrawnList = { ask: CompanyAsk; list: CompanyPage }
+export type DrawnList<Ask = CompanyAsk, List = CompanyPage> = { ask: Ask; list: List }
 /**
  * The list with the page `ask`, which came after what is drawn. Pages of two copies are never joined: the list starts
  * again from its first page or, where that one still comes from another copy, has this page alone.
  */
-export async function withPage(drawn: DrawnList, ask: CompanyAsk, came: CompanyPage, read: (ask: CompanyAsk) => Promise<CompanyPage>): Promise<DrawnList & { again: boolean }> {
+export async function withPage<Ask extends { page: number }, List extends PagedList>(drawn: DrawnList<Ask, List>, ask: Ask, came: List, read: (ask: Ask) => Promise<List>): Promise<DrawnList<Ask, List> & { again: boolean }> {
   if (ask.page === 0) return { ask, list: came, again: false }
   if (came.version === drawn.list.version) {
     const here = new Set(drawn.list.rows.map(({ key }) => key))
