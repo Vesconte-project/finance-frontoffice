@@ -9,12 +9,13 @@ import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import Placed, { type PlacedAt } from '@/components/instruments/Placed'
+import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import { FIGURES, WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { DECISIONS_NOTE, FIGURES, WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type DecisionMoves, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { StudyView } from '@/lib/instruments/study'
 import { withViewParam } from '@/lib/view-params'
@@ -28,6 +29,8 @@ type At = { name: string; /** The address the reader is at. */ page: string; /**
 /** What was here as the page was laid out is given as it is, and is in it from the start. */
 type MaybeHere<T> = Promise<Answer<T>> | Answer<T>
 
+/** Two middle moves can differ by less than a tenth. */
+const PRECISE = { kind: 'percent', decimals: 2 } as const
 type LatestRow = CountryLatest['rows'][number]
 const Latest = ({ rows, page, chosen }: { rows: readonly LatestRow[]; page: string; chosen: FigureKey | null }) => (
   <ul className={styles.latest} aria-label="Latest figures">
@@ -97,6 +100,22 @@ const Sectors = ({ series, gaps }: Pick<CountrySectors, 'series' | 'gaps'>) => (
 /** Two sectors of no country. */
 const ROOM_SECTORS = (['manufacturing', 'services'] as const).map((key) => ({ key, label: FIGURES[key].label, points: [{ date: '2000', value: 10 }, { date: '2025', value: 60 }] }))
 export const SectorsBlock = (at: PlacedAt<CountrySectors>) => <Placed {...at} title="Output by sector" room={<Sectors series={ROOM_SECTORS} gaps={[]} />}>{(came) => <Sectors {...came} />}</Placed>
+
+const Decisions = ({ market, counts, note, rows, largest }: Omit<DecisionMoves, 'sources'>) => (
+  <InstrumentPanel title={market} meta={counts} note={note}>
+    <h3 className={styles.heading}>Usual move in a day</h3>
+    <RankedBars even ariaLabel="Usual move in a day" unit={PRECISE} rows={rows} />
+    <h3 className={styles.heading}>Largest on decision days</h3>
+    <RankedBars even ariaLabel="Largest on decision days" unit={PRECISE} signed="price" rows={largest} />
+  </InstrumentPanel>
+)
+/** The moves of no market. */
+const ROOM_DECISIONS = {
+  market: 'Stock market', counts: 'Since Jan 27, 2021, without dividends, in US dollars', note: DECISIONS_NOTE,
+  rows: ['Decision days', 'Other days'].map((name) => ({ key: name, name, basis: '40 days', value: 1 })), largest: [1, 2, 3, 4, 5].map((day) => ({ key: `${day}`, name: `Jan ${day}, 2021`, value: 1 })),
+}
+/** How far the market moves on the days its central bank decides, beside the other days, and the largest of those moves. */
+export const DecisionsBlock = (at: PlacedAt<DecisionMoves>) => <Placed {...at} title="Moves on rate decisions" room={<Decisions {...ROOM_DECISIONS} />}>{(came) => <Decisions {...came} />}</Placed>
 
 /** The market's best and worst days, each with what is known to have come out on it. The last block of its tab: one that comes late pushes nothing that is being read. */
 export function DaysBlock({ days, waiting, ...at }: At & { days: Promise<MarketDaysAnswer>; waiting: ReactNode }) {

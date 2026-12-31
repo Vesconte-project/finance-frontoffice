@@ -17,7 +17,7 @@ function troubles(page: Page) {
   return seen
 }
 
-const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries/qa-north?currency=USD', '/countries/nigeria', '/countries/vietnam?currency=USD', '/countries', '/countries?columns=market', '/countries?columns=debt&with=qa-north.qa-south.qa-place-1.qa-isle'] as const
+const PAGES = ['/countries/qa-north', '/countries/qa-north/calendar', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries/qa-north?currency=USD', '/countries/nigeria', '/countries/vietnam?currency=USD', '/countries', '/countries?columns=market', '/countries?columns=debt&with=qa-north.qa-south.qa-place-1.qa-isle'] as const
 for (const width of [1440, 390, 360]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and says nothing went wrong, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -417,6 +417,57 @@ test('a market since 1928 has each of its days on the line, and one with holes i
   await expect(days.locator('path[class*="line"]')).toHaveCount(3)
   await page.goto('/countries/qa-bent/calendar')
   await expect(days.getByText(/didn.t load/)).toBeVisible()
+})
+
+for (const width of [1440, 390, 360]) test(`the calendar has the usual move on rate decisions beside the other days, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries/qa-north/calendar')
+  const moves = chapter(page, 'moves'), usual = moves.getByRole('list', { name: 'Usual move in a day' }).getByRole('listitem')
+  await expect(usual).toHaveText([/Decision days.*48 days.*0\.94%/, /Other days.*1,494 days.*1\.01%/])
+  await expect(moves.getByRole('list', { name: 'Largest on decision days' }).getByRole('listitem')).toHaveCount(5)
+  await expect(moves.getByText('Since Jan 27, 2021, without dividends, in euros')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  // No name, note or figure runs past the panel.
+  expect(await moves.evaluate((node) => [...node.querySelectorAll('li *, h2, h3, p')].filter((inside) => inside.getBoundingClientRect().right > node.getBoundingClientRect().right + 1).map((inside) => inside.textContent))).toEqual([])
+  await page.goto('/countries/hungary/calendar')
+  await expect(moves.locator('[data-being-built]')).toHaveCount(1)
+})
+
+for (const [width, height] of [[1440, 900], [768, 900], [390, 700], [360, 700]] as const) test(`moves on rate decisions that come late, or that there are none of, move nothing under them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  for (const [slug, has] of [['qa-tardy', true], ['qa-tardy-old', false]] as const) {
+    await page.goto(`/countries/${slug}/calendar`, { waitUntil: 'commit' })
+    const ids = ['moves', 'past', 'days'], before = await topsOf(page, ids, true, 'moves'), after = await topsOf(page, ids, false, 'moves')
+    for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${slug} ${id}: ${before} ${after}`).toBeLessThanOrEqual(12)
+    await expect(chapter(page, 'moves').getByText(has ? 'Usual move in a day' : 'Being built').filter({ visible: true })).toHaveCount(1)
+  }
+})
+
+test('moves on rate decisions that did not load say so alone, and the keyboard reaches their button and nothing else', async ({ page }) => {
+  await page.goto('/countries/qa-bent/calendar')
+  const moves = chapter(page, 'moves'), retry = moves.getByRole('button')
+  await expect(moves.getByText(/didn.t load/)).toBeVisible()
+  await expect(retry).toHaveCount(1)
+  /** Every stop of the Tab key inside the block, from the last one before it to the first one after it. */
+  const stops = async () => {
+    await page.evaluate(() => { const spot = document.querySelector('[data-research-chapter="moves"]')!; spot.setAttribute('tabindex', '-1'); (spot as HTMLElement).focus() })
+    const found: string[] = []
+    for (;;) {
+      await page.keyboard.press('Tab')
+      const at = await page.evaluate(() => (document.activeElement?.closest('[data-research-chapter="moves"]') ? document.activeElement.textContent!.trim() : null))
+      if (at === null || found.length > 5) return found
+      found.push(at)
+    }
+  }
+  expect(await stops()).toEqual([await retry.innerText()])
+  await retry.focus()
+  const asked = page.waitForRequest((request) => request.url().includes('/countries/qa-bent/calendar'))
+  await page.keyboard.press('Enter')
+  await asked
+  // What came has nothing to press: the keyboard goes past it.
+  await page.goto('/countries/qa-north/calendar')
+  await expect(moves.getByText('Usual move in a day')).toBeVisible()
+  expect(await stops()).toEqual([])
 })
 
 test('the calendar has the best and worst days of the market, and each lights its place on the line', async ({ page }) => {

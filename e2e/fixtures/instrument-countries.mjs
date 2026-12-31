@@ -21,8 +21,9 @@ import { linkAll } from './links.mjs'
  * - `country:romania`     its market is one year old
  * - `country:nigeria`     a market and no figure of its economy: its page opens on the market
  * - `country:qa-century`  since 1928, drawn with 600 days and those the answer names
+ * - `country:qa-north`, `iceland`, `qa-century` and `qa-tardy` have a central bank with 48 decisions since 2021; in `iceland` some days have no price
  * - `country:qa-harbor`   two stretches of 2015 without prices
- * - `country:qa-bent`     its largest daily moves are not what the contract says
+ * - `country:qa-bent`     its largest daily moves, and those on rate decisions, are not what the contract says
  * - where a return came from: `qa-north` and `vietnam` price and dividends, and with the rate in another money than its own; `iceland` and `egypt` only in another; `qa-bent` has too little history; `hungary` is of a backend that does not know it
  * - `country:qa-tardy-figures`   its figures one by one, but for its output: each a while after the page
  * - `country:qa-tardy`, `-tardy-fund`, `-tardy-one`, `-tardy-old`   a market that comes late: two parts, those of a fund (in its own money too), one alone, and a backend that does not know them
@@ -173,6 +174,16 @@ function largestDays(all, holes = []) {
   const steps = all.slice(1).map((point, index) => ({ from: all[index].date, to: point.date, value: round((point.value / all[index].value - 1) * 100) })).filter(({ from }) => !holes.some((hole) => hole.from === from))
   return { holes, since: all[0].date, best: steps.filter(({ value }) => value > 0).sort((a, b) => b.value - a.value).slice(0, 10), worst: steps.filter(({ value }) => value < 0).sort((a, b) => a.value - b.value).slice(0, 10) }
 }
+/** The markets whose central bank has enough decisions: one every six weeks since 2021. */
+const WITH_DECISIONS = ['qa-north', 'iceland', 'qa-century', 'qa-tardy']
+/** How far it moved on the days of a decision and on the others since the first of them. */
+function decisionDays(slug, all) {
+  const decided = new Set(Array.from({ length: 48 }, (_, index) => plus('2021-01-27', index * 42)))
+  const steps = all.slice(1).map((point, index) => ({ from: all[index].date, to: point.date, value: round((point.value / all[index].value - 1) * 100) })).filter(({ to }) => to >= '2021-01-27')
+  const on = steps.filter(({ to }) => decided.has(to)), others = steps.filter(({ to }) => !decided.has(to))
+  const usual = (some, without) => { const sizes = some.map(({ value }) => Math.abs(value)).sort((a, b) => a - b), half = sizes.length >> 1; return { usual: round(sizes.length % 2 ? sizes[half] : (sizes[half - 1] + sizes[half]) / 2), days: some.length, without } }
+  return { since: on[0].to, until: steps.at(-1).to, decisions: usual(on, slug === 'iceland' ? 1 : 0), others: usual(others, slug === 'iceland' ? 12 : 0), largest: [...on].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 5) }
+}
 /** The market of a backend that does not know them. */
 const WITHOUT_DAYS = ['hungary']
 /** The market of a backend that does not know where its return came from. */
@@ -189,14 +200,14 @@ function marketStudy(slug, land, currency) {
   if (!all) return { ...NOTHING_READ, missing: 'no_rate', ...said, noParts: 'no_value' }
   // The page of a listing is in its money, where an index has none.
   const { days, holes = [], bent } = land.market, largest = bent ? 3 : largestDays(all, holes)
-  const parted = partsOf(slug, land, currency), end = all.at(-1), unit = land.market.fund ? { kind: 'money', currency: said.currency } : { kind: 'index', currency: null }
+  const decides = WITH_DECISIONS.includes(slug), parted = partsOf(slug, land, currency), end = all.at(-1), unit = land.market.fund ? { kind: 'money', currency: said.currency } : { kind: 'index', currency: null }
   const ranges = [...RANGES.flatMap(([name, months]) => { const from = on(all, months ? monthsBack(end.date, months) : plus(end.date, -7)); return from ? [[name, from]] : [] }), ['All', all[0]]]
   const named = days && [...ranges.map(([, from]) => from.date), ...[...largest.best, ...largest.worst, ...holes].flatMap(({ from, to }) => [from, to])], drawn = days ? drawnAs(all, named) : thinned(all), kept = new Set(drawn.map(({ date }) => date))
   return {
     value: { value: end.value, unit, date: end.date, says: 'market' }, missing: null, change: moveOf(land, all.at(-2), end), unit,
     series: [{ key, name: land.name, points: drawn, holes }], ranges: ranges.map(([name, from]) => ({ key: name, from: from.date, changes: [{ ...moveOf(land, from, end), series: key }] })),
     measures: [measure('below_high', PERCENT, days ? belowHigh(all).filter(({ date }) => kept.has(date)) : belowHigh(drawn), days ? { holes } : {}), measure('usual_day', PERCENT, drawn.slice(12).map(({ date }, index) => ({ date, value: round(0.7 + 0.2 * Math.sin(index / 23), 3) })))], pending: [],
-    ...(WITHOUT_DAYS.includes(slug) ? {} : { largestDays: largest }), ...said, ...parted, title: `${land.market.name}, daily close`, sources: quoted([...(parted.parts ? ['parts'] : []), 'market', 'below_high', 'usual_day', ...(WITHOUT_DAYS.includes(slug) ? [] : ['largest_days'])]),
+    ...(WITHOUT_DAYS.includes(slug) ? {} : { largestDays: largest }), ...(decides ? { decisionDays: decisionDays(slug, all) } : bent ? { decisionDays: 3 } : {}), ...said, ...parted, title: `${land.market.name}, daily close`, sources: quoted([...(parted.parts ? ['parts'] : []), 'market', 'below_high', 'usual_day', ...(WITHOUT_DAYS.includes(slug) ? [] : ['largest_days']), ...(decides ? ['decision_days'] : [])]).concat(decides ? [{ provider: 'qa_reserve', attribution: 'Source: Qa Reserve, calendar of its meetings.', figures: ['meetings'] }] : []),
   }
 }
 function marketRow(slug, figure, dates, currency) {
