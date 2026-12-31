@@ -160,11 +160,9 @@ export function parseCompanyFigures(payload: unknown): CompanyFigures | null {
 export const companyOf = (companies: readonly Company[], symbol: string): Company | null =>
   companies.find((company) => company.symbol === symbol || company.otherSymbols.includes(symbol)) ?? null
 
-/** Every source of the values of these companies, each once: `filings`, `yahoo`, the name of any other, and last a null when the source of a value has no name. */
+/** Every source of the values of these companies, each once: `filings`, `yahoo`, the name of any other, and null when the source of a value has no name. */
 export function sourcesOf(companies: readonly Company[]): readonly (string | null)[] {
-  const found = new Set(companies.flatMap(({ values }) => Object.values(values).flatMap(({ value, source }) => (value === null ? [] : source === 'both' ? ['filings', 'yahoo'] : source))))
-  const named = [...found].filter((source) => source !== null).sort((a, b) => a.localeCompare(b, 'en'))
-  return found.has(null) ? [...named, null] : named
+  return [...new Set(companies.flatMap(({ values }) => Object.values(values).flatMap(({ value, source }) => (value === null ? [] : source === 'both' ? ['filings', 'yahoo'] : source))))]
 }
 
 /** The number itself, or null when it is missing. */

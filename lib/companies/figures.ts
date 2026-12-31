@@ -103,10 +103,11 @@ const SOURCE: Readonly<Record<string, string>> = {
 const sourceWords = (source: FigureSource): string => (typeof source === 'string' ? [source] : source).map((one) => (Object.hasOwn(SOURCE, one) ? SOURCE[one] : one)).join(' and ')
 
 const together = new Intl.ListFormat('en-GB', { type: 'conjunction' })
-/** "Figures from company filings and Yahoo Finance.": who says the figures of a page, from `sourcesOf`. Null when there is none. */
+/** "Figures from company filings and Yahoo Finance.": who says the figures of a page, from `sourcesOf`, by name, and one without a name last. Null when there is none. */
 export function figuresFrom(sources: readonly (string | null)[]): string | null {
-  const names = sources.map((source) => (source === null ? 'a source whose name is not available now' : source === 'filings' ? 'company filings' : sourceWords(source)))
-  return names.length ? `Figures from ${together.format(names)}.` : null
+  const names = sources.flatMap((source) => (source === null ? [] : source === 'filings' ? 'company filings' : sourceWords(source))).sort((a, b) => a.localeCompare(b, 'en'))
+  const all = sources.includes(null) ? [...names, 'a source whose name is not available now'] : names
+  return all.length ? `Figures from ${together.format(all)}.` : null
 }
 
 /**

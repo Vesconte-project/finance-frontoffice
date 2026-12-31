@@ -16,15 +16,15 @@ test('the next results are the ones that the answer calls next, whatever the day
 
 test('description sources use an allowlist instead of exposing technical identifiers', () => {
   assert.equal(descriptionSourceLabel('yahoo_finance'), 'Yahoo Finance')
-  assert.equal(descriptionSourceLabel('feature_store.instrument'), 'Yahoo Finance')
-  for (const value of ['data_ops', 'unknown_provider', '__proto__', '', null, undefined]) {
+  // The registry of instruments does not say whose words it keeps.
+  for (const value of ['feature_store.instrument', 'data_ops', 'unknown_provider', '__proto__', '', null, undefined]) {
     assert.equal(descriptionSourceLabel(value), null)
   }
   // The name that comes in the answer is the one said. Without one, today's words.
   assert.equal(descriptionSourceLabel('sec_edgar', 'US Securities and Exchange Commission (SEC)'), 'US Securities and Exchange Commission (SEC)')
   assert.equal(descriptionSourceLabel('feature_store.instrument', 'Another source'), 'Another source')
   assert.equal(descriptionSourceLabel('yahoo_finance', 'Yahoo Finance'), 'Yahoo Finance')
-  for (const name of [null, undefined, ' ']) assert.deepEqual(['yahoo_finance', 'feature_store.instrument', 'data_ops'].map((code) => descriptionSourceLabel(code, name)), ['Yahoo Finance', 'Yahoo Finance', null])
+  for (const name of [null, undefined, ' ']) assert.deepEqual(['yahoo_finance', 'feature_store.instrument', 'data_ops'].map((code) => descriptionSourceLabel(code, name)), ['Yahoo Finance', null, null])
 })
 
 test('distinct reported dates with a colliding fiscal label survive frontend normalization', () => {

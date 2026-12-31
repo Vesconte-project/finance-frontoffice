@@ -936,6 +936,27 @@ test.describe('on a phone', () => {
   })
 })
 
+for (const width of [1440, 768, 390, 320]) {
+  test(`at ${width} wide, the note under the list keeps its height when the figures come`, async ({ page }) => {
+    const figures = Promise.withResolvers<void>()
+    await page.route('**/api/companies/figures', async (route) => {
+      await figures.promise
+      await route.fulfill({ json: ANSWER })
+    })
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/qa/watchlist?list=many')
+    const note = page.locator('[data-watchlist-stage] p').filter({ hasText: 'We own shares in at least one company shown on this site.' })
+    const height = () => note.evaluate((element) => element.getBoundingClientRect().height)
+    await expect(page.locator('[data-watchlist-stage] [data-figures="loading"]')).toBeVisible()
+    await expect(note, 'only room, no words').not.toContainText('Figures from')
+    const before = await height()
+    figures.resolve()
+    await expect(note).toContainText('Figures from company filings and Yahoo Finance.')
+    expect(await height()).toBe(before)
+  })
+}
+
 for (const viewport of [{ width: 1440, height: 900 }, PHONE]) {
   test(`at ${viewport.width} wide, the note under the list names the sources of the answer, once it is here`, async ({ page }) => {
     const note = page.locator('[data-watchlist-stage] p').filter({ hasText: 'We own shares in at least one company shown on this site.' })

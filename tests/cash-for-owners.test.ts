@@ -51,7 +51,7 @@ test('a provider series is labelled as published, with no parts claimed', () => 
   assert.equal(cashForOwners([]).latest, null)
   assert.equal(cashWords(cash), 'in fiscal 2025, as Yahoo Finance publishes it')
   const from = (extra: Partial<Row>) => cashWords(cashForOwners([{ ...rows[0]!, ...extra }]))
-  assert.equal(from({ source: 'another_source', sourceName: 'Another source' }), 'in fiscal 2025, as Another source publishes it')
+  assert.equal(from({ source: 'another_source', sourceName: 'Another source, Inc.' }), 'in fiscal 2025, as Another source, Inc. publishes it')
   assert.equal(from({ source: null }), 'in fiscal 2025, as the provider publishes it')
   assert.equal(cashWords(cashForOwners([fcf(70)])), 'in fiscal 2025, after everything the business reinvested')
   assert.equal(cashWords(cashForOwners([])), null)

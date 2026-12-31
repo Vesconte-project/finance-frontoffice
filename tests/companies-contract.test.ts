@@ -138,6 +138,8 @@ test('the sentence under the list names every source of its values, and none tha
   assert.equal(from(() => 'Another source'), 'Figures from Another source.')
   assert.equal(from(({ source }) => (source === 'yahoo' ? 'Another source' : source === 'both' ? ['Another source', 'filings'] : source)), 'Figures from Another source and company filings.')
   assert.equal(from(({ asOf, source }) => (asOf ? source : 'Another source')), 'Figures from Another source, company filings and Yahoo Finance.')
+  // In the order of the words that are shown, not of their codes: company filings come before Data house.
+  assert.equal(from(({ source }) => (source === 'yahoo' ? 'Data house' : source === 'both' ? ['Data house', 'filings'] : source)), 'Figures from company filings and Data house.')
   // A name can have a comma of its own.
   assert.equal(from(() => 'A bank, its prices'), 'Figures from A bank, its prices.')
   // A value whose source has no name is not said to be of the others.
