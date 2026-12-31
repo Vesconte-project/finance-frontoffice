@@ -121,6 +121,7 @@ test('the information note names the years drawn whose inflation covers eleven m
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QAQ/fundamentals')
+  await hydrated(page)
   const growth = page.locator('#revenue [data-block="growth"]')
   const about = growth.getByRole('button', { name: 'About growth after inflation' })
   const tip = growth.getByRole('tooltip')
