@@ -32,7 +32,7 @@ export type HomePrices = Read & {
   falls: { since: InstrumentDate; to: InstrumentDate; largest: PriceFall | null } | null
 }
 /** Which homes an average price is of, how each got its price, and what the price is of. All of it differs from one country to the next. */
-export type HomesPriced = 'all' | 'existing' | 'flats'
+export type HomesPriced = 'open_market' | 'existing' | 'flats'
 export type HowPriced = 'sold' | 'appraised'
 export type AveragePrice = Read & { homes: HomesPriced; price: HowPriced; per: 'square metre' | 'home'; every: 'month' | 'quarter' | 'year'; unit: InstrumentUnit; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
 export type LoanRates = Read & { /** The country: whose money its loans are in. */ id: string; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
@@ -117,7 +117,7 @@ export function loanColumns({ quarters, breaks }: LoansAgreed): ColumnItem[] {
 
 /** What the average is of, as its line is named and as it is said under the chart. */
 export const HOMES_PRICED: Readonly<Record<HomesPriced, { label: string; note: string }>> = {
-  all: { label: 'All homes', note: 'All homes, new and existing, in the whole country' },
+  open_market: { label: 'Homes', note: 'New and existing homes at open-market prices, in the whole country' },
   existing: { label: 'Existing homes', note: 'Existing homes, no new ones, in the whole country' },
   flats: { label: 'Flats', note: 'Flats, new and existing, no houses, in the whole country' },
 }

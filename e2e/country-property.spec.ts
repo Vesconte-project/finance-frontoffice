@@ -19,7 +19,7 @@ test('the tab is reached from the page of the country, and each block is real or
   for (const id of TO_COME) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
   for (const id of REAL) {
     await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(0)
-    await expect(chapter(page, id), id).toContainText(id === 'companies' ? 'Source: company filings' : 'Source: Qa')
+    await expect(chapter(page, id), id).toContainText(id === 'companies' ? 'Source: company filings' : id === 'average' ? 'Source: BIS, Detailed residential property prices (WS_DPP), from: Statistics Netherlands (CBS)' : 'Source: Qa')
   }
   const prices = chapter(page, 'prices'), change = prices.locator('[data-chart-headline]')
   await expect(change).toContainText('in 20 years')
@@ -68,7 +68,7 @@ test('what no source here has is said, a backend without the lines did not load,
   await page.goto(homes('qa-homes-few'))
   await expect(chapter(page, 'prices')).toContainText('Not back at its earlier level by Q2 2026.')
   await expect(chapter(page, 'commercial')).toContainText('Offices alone, without shops or industry.')
-  await expect(chapter(page, 'average')).toContainText(/Appraised values per m², average of each quarter.*All homes.*€2,3\d\d.*Q2 2026/)
+  await expect(chapter(page, 'average')).toContainText(/Appraised values per m², average of each quarter.*Homes.*€2,3\d\d.*Q2 2026/)
   await expect(chapter(page, 'average')).toContainText('at the values given by appraisers, not the prices paid')
   await expect(chapter(page, 'investment')).not.toContainText('EU average')
   for (const id of ['rates', 'incomes', 'types', 'loans', 'taxes']) await expect(chapter(page, id), id).toContainText(NO_FIGURES)
@@ -103,6 +103,16 @@ for (const width of [1440, 1024, 390]) test(`types of loans with many months mis
   await page.goto(homes('czechia'), { waitUntil: 'commit' })
   const before = await heightOf(page, 'types', true), after = await heightOf(page, 'types', false)
   await expect(chapter(page, 'types')).toContainText('Qa Late Behind Homes: 77 of 121 months not published')
+  expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
+})
+
+for (const width of [1440, 1024, 768, 390, 320]) test(`the average price of appraised homes keeps the place that its longer words take, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(homes('spain'), { waitUntil: 'commit' })
+  const before = await heightOf(page, 'average', true)
+  // The room stays under what came and is a panel too, so the second look waits for the words.
+  await expect(chapter(page, 'average')).toContainText('from: the ministry of Spain in charge of housing')
+  const after = await heightOf(page, 'average', false)
   expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
 })
 

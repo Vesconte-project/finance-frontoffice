@@ -35,10 +35,19 @@ export const ROOM_PRICES: HomePrices = {
 }
 const RATES = [line('own', LOANS.own, '2016-12', '2026-12', 3.33), line('all', LOANS.all, '2016-12', '2026-12', 3.33), line('area', LOANS.area, '2016-12', '2026-12', 3.33)]
 export const ROOM_RATES: LoanRates = { id: '', series: RATES, ranges: ranges(['6M', '1Y', '5Y', '10Y', 'All'], RATES, 'points'), gaps: GAPS('2020-04', '2020-06'), sources: credit('Source: Central banks, bank interest rates (ABC).', ['new loans', 'all loans', 'euro area', 'changes'], ['changes']) }
-const AVERAGE = [line('own', HOMES_PRICED.existing.label, '2016-12', '2026-12', 300_000)]
-export const ROOM_AVERAGE: AveragePrice = {
-  homes: 'existing', price: 'sold', per: 'home', every: 'month', unit: { kind: 'money', currency: 'EUR', decimals: 0 }, series: AVERAGE, ranges: ranges(['5Y', '10Y', 'All'], AVERAGE, 'percent'), gaps: GAPS('2020-04', '2020-04'),
-  sources: credit('Source: Central banks, detailed residential property prices (AB_CDE), from: Statistics office.', ['average price', 'changes'], ['changes']),
+/** What the average price is of in the countries that have one, and who counted: on a phone each takes other lines. Only the place is by this list. */
+const PRICED_HOMES: Readonly<Record<string, Pick<AveragePrice, 'homes' | 'price' | 'per' | 'every' | 'gaps'> & { currency: string; value: number; by: string }>> = {
+  'country:netherlands': { homes: 'existing', price: 'sold', per: 'home', every: 'month', gaps: GAPS('2020-04', '2020-04'), currency: 'EUR', value: 500_000, by: 'Statistics Netherlands (CBS)' },
+  'country:poland': { homes: 'flats', price: 'sold', per: 'square metre', every: 'year', gaps: [], currency: 'PLN', value: 9_000, by: 'Statistics Poland' },
+  'country:spain': { homes: 'open_market', price: 'appraised', per: 'square metre', every: 'quarter', gaps: [], currency: 'EUR', value: 2_000, by: 'the ministry of Spain in charge of housing' },
+}
+export function roomAverage(country: string): AveragePrice {
+  const { currency, value, by, ...of } = PRICED_HOMES[country] ?? PRICED_HOMES['country:netherlands']
+  const [from, to] = ({ month: ['2016-12', '2026-12'], quarter: ['2016-Q4', '2026-Q4'], year: ['2016', '2026'] } as const)[of.every], series = [line('own', HOMES_PRICED[of.homes].label, from, to, value)]
+  return {
+    ...of, unit: { kind: 'money', currency, decimals: 0 }, series, ranges: ranges(['5Y', '10Y', 'All'], series, 'percent'),
+    sources: credit(`Source: BIS, Detailed residential property prices (WS_DPP), from: ${by}.`, ['average price', 'changes'], ['changes']),
+  }
 }
 /** The countries with many months that the source keeps back: a line under their chart counts them. Only the place is by this list. */
 const KEPT_BACK: ReadonlySet<string> = new Set(['cyprus', 'czechia', 'denmark', 'greece', 'luxembourg', 'poland'].map((slug) => `country:${slug}`))

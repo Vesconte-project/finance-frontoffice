@@ -168,7 +168,7 @@ test('the average price says which homes, how they were priced, per what and by 
   assert.deepEqual([now.date, now.rows.map(({ label, level }) => [label, level])], ['2026-10', [['Existing homes', '€508,000']]])
   assert.deepEqual([sold.ranges.map(({ key }) => key), sold.gaps.map(({ from, to }) => [from, to])], [['5Y', '10Y', 'All'], [['2026-09', '2026-09']]])
   const valued = average('qa-homes-few')!
-  assert.deepEqual([averagePriceMeta(valued), averagePriceNote(valued)], ['Appraised values per m², average of each quarter', 'All homes, new and existing, in the whole country, at the values given by appraisers, not the prices paid. Before inflation. The average also moves with which homes are appraised.'])
+  assert.deepEqual([averagePriceMeta(valued), averagePriceNote(valued)], ['Appraised values per m², average of each quarter', 'New and existing homes at open-market prices, in the whole country, at the values given by appraisers, not the prices paid. Before inflation. The average also moves with which homes are appraised.'])
   const flats = average('qa-homes-few', (body) => { body.unit.currency = 'PLN'; body.homePrice = { homes: 'flats', price: 'sold' }; body.every = 'year'; body.series[0].points = body.series[0].points.filter(({ date }: Json) => date.endsWith('-01-01')); body.ranges = [] })!
   assert.deepEqual([averagePriceMeta(flats), averagePriceNote(flats).split('.')[0], flats.unit, flats.series[0].points.at(-1)!.date], ['Prices paid per m², average of each year', 'Flats, new and existing, no houses, in the whole country, at the prices paid', { kind: 'money', currency: 'PLN', decimals: 0 }, '2026'])
   assert.equal(average('qa-homes-none'), null)

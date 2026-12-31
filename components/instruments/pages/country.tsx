@@ -145,7 +145,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         prices: { whole: () => <HomePricesChapter {...at} prices={pricesHere ?? prices} /> },
         rates: { blocks: { 'Loan rates': () => <LoanRatesBlock {...after} rates={ratesHere ?? rates} /> } },
         incomes: { blocks: { 'Prices and incomes': () => <HomesAndIncomesBlock {...after} incomes={incomesHere ?? incomes} /> } },
-        average: { blocks: { 'Average price': (waiting) => <AveragePriceBlock {...after} average={averageHere ?? average} waiting={waiting} /> } },
+        average: { blocks: { 'Average price': (waiting) => <AveragePriceBlock {...after} id={id} average={averageHere ?? average} waiting={waiting} /> } },
         types: { blocks: { 'Loan types': (waiting) => <LoanTypesBlock {...after} id={id} types={typesHere ?? types} waiting={waiting} /> } },
         loans: { blocks: { 'New home loans': () => <LoansAgreedBlock {...after} loans={loansHere ?? loans} /> } },
         regions: { whole: (_, waiting) => <RegionsChapter {...after} id={id} known={known} regions={regionsHere ?? regions} waiting={waiting} /> },

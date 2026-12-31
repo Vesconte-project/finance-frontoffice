@@ -77,12 +77,12 @@ async function find(page: Page, term: string) {
 test('nothing under it moves with a choice or a late answer, and no width is too narrow', async ({ page }) => {
   test.setTimeout(120_000)
   const under = page.locator('[data-research-chapter="incomes"]').filter({ visible: true })
-  // Both places are read in one look: React can replace a chapter between two.
+  // Both places are read in one look: React can replace a chapter between two. The styles are here before the fonts.
   const look = () => page.evaluate(() => {
     const [from, to] = ['regions', 'incomes'].map((id) => [...document.querySelectorAll(`[data-research-chapter="${id}"]`)].map((one) => one.getBoundingClientRect()).find(({ height }) => height > 0))
-    return from && to ? to.top - from.top : null
+    return document.fonts.status === 'loaded' && from && to ? to.top - from.top : null
   })
-  const high = async () => { await expect.poll(look).not.toBeNull(); return (await look())! }
+  const high = async () => { let found: number | null = null; await expect.poll(async () => (found = await look())).not.toBeNull(); return found! }
   await open(page)
   for (const width of [1440, 1024, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 })
