@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
-import { homeView, letPastView, opensHeld, pastView, UNCHANGED, type HomeChanges, type HomeCosts } from '@/lib/instruments/home-costs'
+import { letPastView, opensHeld, pastView, sharedView, UNCHANGED, type HomeChanges, type HomeCosts } from '@/lib/instruments/home-costs'
 
 type Choices = {
   changes: HomeChanges
@@ -29,7 +29,7 @@ const NONE: Choices = { changes: UNCHANGED, change: still, held: null, hold: sti
 export const useChoices = () => useContext(Context) ?? NONE
 export function useHome(costs: HomeCosts) {
   const { changes } = useChoices()
-  return useMemo(() => homeView(costs, changes), [costs, changes])
+  return useMemo(() => sharedView(costs, changes), [costs, changes])
 }
 /** The same years, let. */
 export function useLetPast(costs: HomeCosts) {

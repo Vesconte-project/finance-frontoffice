@@ -26,7 +26,10 @@ test('what a country begins with says of each value whose it is', () => {
   // Rates of the past are fractions, as the arithmetic takes them.
   assert.ok('holds' in came.past && came.past.years.every(({ bondYield }) => bondYield < 0.2))
   assert.deepEqual(came.sources.today.map(({ figures, ours }) => [figures, ours]), [[['average price', 'average rent', 'changes in home prices'], ['changes in home prices']], [['government bonds', 'loan rate'], []]])
-  assert.deepEqual(came.sources.past.map(({ figures }) => figures), [['past years'], ['past years'], ['inflation']])
+  assert.deepEqual(came.sources.past.map(({ figures }) => figures), [[], [], ['inflation']])
+  // Letting rests on fewer: no average rent, no price changes and no inflation.
+  assert.deepEqual(came.sources.first.map(({ figures }) => figures), [['average price'], ['government bonds', 'loan rate']])
+  assert.deepEqual(came.sources.letPast.map(({ figures, ours }) => [figures, ours.length]), [[[], 1], [[], 1]])
 })
 
 test('a source whose name is long, or that is not said, is left out of the row and not cut', () => {

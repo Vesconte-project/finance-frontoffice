@@ -1086,7 +1086,7 @@ test('buying and letting: every block is there, with whose figure each value is'
   assert.match(buying, /The owner has more from year 8/)
   assert.match(buying, /Worst 10 years, 1985–95, prices −1\.6% a year: the renter has €[\d,]+ more\./)
   assert.match(buying, /The ten years overlap: only 4 separate stretches since 1978\./)
-  assert.match(buying, /those of people who already rent/)
+  assert.match(buying, /by the rents of people who already rent/)
   const values = [...html.matchAll(/<input[^>]*role="spinbutton"[^>]*>/g)].map(([field]) => ({ label: field.match(/aria-label="([^"]+)"/)[1], published: field.includes('data-published="true"') }))
   assert.deepEqual(values.filter(({ published }) => published).map(({ label }) => label).sort(), ['Home price', 'Loan rate', 'Return on money invested'])
   assert.match(buying, /Home price Qa Offices, average price, Q3 2026/)

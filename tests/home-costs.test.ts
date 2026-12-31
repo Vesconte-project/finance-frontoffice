@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changed, homeView, investedIn, isChanged, letPastView, noPast, opensHeld, orderOf, overlap, pastView, UNCHANGED, valuesOf, type HomeChanges, type HomeCosts, type MoverRow } from '../lib/instruments/home-costs'
+import { changed, homeView, investedIn, isChanged, letPastView, noPast, opensHeld, orderOf, overlap, pastView, settled, sharedView, UNCHANGED, valuesOf, type HomeChanges, type HomeCosts, type MoverRow } from '../lib/instruments/home-costs'
 import { readHomeCosts } from '../lib/instruments/home-costs-reader'
 import { ROOM_HOMES } from '../lib/instruments/home-costs-room'
 
@@ -261,7 +261,7 @@ test('the past waits for a rent of the reader, and never takes the one worked ou
 test('without a past, why, and since when there are prices', () => {
   assert.equal(pastView(RENTLESS, UNCHANGED, 10, null), null)
   assert.deepEqual(noPast(RENTLESS, true), { reason: 'No rents for Qa Asked Homes', also: 'Home prices from 1992' })
-  assert.deepEqual(noPast({ ...RENTLESS, prices: null, past: { missing: 'too_short' } }, true), { reason: 'Less than five years with every figure', also: null })
+  assert.deepEqual(noPast({ ...RENTLESS, prices: null, past: { missing: 'too_short' } }, true), { reason: 'Fewer than five years with every figure', also: null })
   assert.equal(noPast(ALL, true), null)
 })
 
@@ -269,4 +269,113 @@ test('the place of a late answer is worked out as any other', () => {
   const { today, first } = homeView(ROOM_HOMES, UNCHANGED)
   assert.equal(today.said.length, 4)
   assert.deepEqual([today.stats.length, first.stats.length, first.taken.length], [5, 4, 6])
+})
+
+/* ---------- What is said and counted ---------- */
+
+test('of an owner who never has more, the sentence says never', () => {
+  const at = (...values: [string, number][]) => homeView(ALL, values.reduce((all, [id, value]) => changed(ALL, all, id, value), UNCHANGED)).today.said.find((line) => line.startsWith('At '))
+  assert.equal(at(['b:loan_rate', 13], ['i:government_bonds', 12]), 'At 4% or 0% a year, the owner never has more in 30 years.')
+  assert.equal(at(['b:upkeep', 1.6]), 'At 4% a year, the owner has more from year 4. At 0%, never in 30 years.')
+})
+
+test('without a price, a difference is a part of the price and not of what the other has', () => {
+  const open = homeView(BARE, UNCHANGED), lines = [...open.today.said.filter((line) => /^(Worst|Best)/.test(line)), open.moves.now]
+  assert.equal(lines.length, 3)
+  for (const line of lines) assert.match(line, /has [\d.]+% of the price more\.?$/)
+  assert.doesNotMatch(homeView(ALL, UNCHANGED).moves.now, /of the price/)
+})
+
+test('the past says that the money of the renter is in bonds, whatever the reader chose', () => {
+  const shares = investedIn(ALL, UNCHANGED, 'shares', 6)!
+  for (const costs of [ALL, BARE]) for (const changes of [UNCHANGED, shares]) {
+    const { note, one } = pastView(costs, changes, 10, null)!
+    assert.match(note, /The renter’s money is in ten-year government bonds of the year of buying, whatever return is chosen above\./)
+    assert.match(one.stats.find(({ label }) => /^Renter/.test(label))!.note!, /in government bonds$/)
+  }
+  assert.match(pastView(ALL, UNCHANGED, 20, null)!.note, /of the year of buying, and then in those of ten years later,/)
+  assert.deepEqual(pastView(ALL, shares, 10, null)!.items, pastView(ALL, UNCHANGED, 10, null)!.items)
+})
+
+test('a year of buying without a yearly inflation is named, as it has no mark for another reason', () => {
+  const past = ALL.past as Extract<HomeCosts['past'], { years: unknown }>, without = (...gone: number[]) => pastView({ ...ALL, past: { ...past, years: past.years.map((one) => (gone.includes(one.year) ? { ...one, highInflation: null } : one)) } }, UNCHANGED, 10, null)!.note
+  assert.match(without(1990, 1991, 2003), /No yearly inflation for 1990 to 1991 and 2003\./)
+  // 1980 and 2020 are no years of buying here.
+  for (const note of [without(), without(1980, 2020)]) assert.doesNotMatch(note, /No yearly inflation/)
+})
+
+test('years and rooms are whole, and a value stays within what it can be', () => {
+  const row = (id: string) => rowIn(ALL, changed(ALL, UNCHANGED, 'l:let_by_room', 1), id)
+  assert.deepEqual([settled(row('b:years'), 7.6), settled(row('b:years'), 0.2), settled(row('b:years'), 99), settled(row('b:loan_years'), 12.4), settled(row('l:rooms'), 2.5), settled(row('r:empty_months'), 1.5), settled(row('b:loan_rate'), 3.12)], [8, 1, 30, 12, 3, 1.5, 3.12])
+})
+
+test('both chapters are given one view', () => {
+  assert.equal(sharedView(ALL, UNCHANGED), sharedView(ALL, UNCHANGED))
+  const later = changed(ALL, UNCHANGED, 'b:years', 12)
+  assert.equal(sharedView(ALL, later).today.years, 12)
+  assert.equal(sharedView(ALL, UNCHANGED).today.years, 10)
+})
+
+test('where a figure leaves no yearly rate, its row says so in the place of the bar', () => {
+  // Prices that fall 10% a year leave nothing of a fifth of the price, and something of all of it.
+  const falling = changed(ALL, UNCHANGED, 'b:home_prices', -10), own = rowIn(ALL, falling, 'l:own_money')
+  assert.equal(own.ends![0].result, null)
+  assert.match(own.unsaid!, /^20%: all lost, 100%: −\d+\.\d%$/)
+  assert.match(rowIn(ALL, falling, 'l:tax_on_rent').unsaid!, /^0% or 40%: all lost$/)
+  assert.equal(rowIn(ALL, UNCHANGED, 'l:own_money').unsaid, null)
+})
+
+/** A country of a few years, whose letting can be worked out by hand: no costs, half of the price borrowed, sold after a year. */
+const byHand = (years: readonly { price: number; rent: number; loanRate: number; bondYield?: number }[], held = 1): [HomeCosts, HomeChanges] => {
+  const each = years.map((one, at) => ({ year: 2000 + at, bondYield: 0.05, highInflation: null, ...one })), bought = each.slice(0, each.length - held).map(({ year }) => year)
+  const costs = { ...ALL, past: { withLoan: true, loans: [{ kind: 'existing', from: 2000, to: 2000 + years.length - 1 }], now: { price: 100, rent: 100, priceDate: '2026-Q2', rentDate: '2026-Q2' }, years: each, holds: [{ years: held, separate: 1, bought, inFull: { separate: 1, bought } }] } } as HomeCosts
+  const nothing = ['b:upkeep', 'b:insurance', 'b:yearly_tax', 'b:building_fees', 'b:cost_of_selling', 'l:cost_of_buying', 'l:empty_months', 'l:management', 'l:tax_on_rent', 'l:tax_on_gain'].reduce((all, id) => changed(costs, all, id, 0), UNCHANGED)
+  return [costs, changed(costs, nothing, 'l:own_money', 50)]
+}
+
+test('the past of letting: each year’s rate, the best, the worst, those with a loss and those that beat bonds', () => {
+  // A loan at 0% gives back what it lent, so twice the price's own rate is earned on half the price.
+  const free = { loanRate: 0 }, [costs, changes] = byHand([{ price: 100, rent: 100, ...free }, { price: 110, rent: 100, ...free }, { price: 99, rent: 110, ...free }, { price: 99, rent: 110, loanRate: 0.2 }, { price: 99, rent: 110, ...free }, { price: 693, rent: 110, ...free }, { price: 277.2, rent: 110, ...free }])
+  const { items, stats, headline } = letPastView(costs, changes, 1)!, rounded = (value: number | null) => (value === null ? null : Number(value.toFixed(3)))
+  assert.deepEqual(items.map(({ without }) => rounded(without)), [14, -6.364, 4.444, 4.444, 604.444, -59.365])
+  assert.deepEqual([0, 1, 2, 4, 5].map((at) => rounded(items[at].loan)), [28, -12.727, 8.889, null, null])
+  assert.ok(items[3].loan! < 0)
+  assert.deepEqual(items.map(({ none }) => none).slice(4), ['No single yearly rate', 'All lost'])
+  // The year without a single rate is neither the best, nor the worst, nor one that beat bonds.
+  assert.equal(headline, 'With a loan, letting returned more than bonds in 2 of 6 years')
+  assert.deepEqual(stats.map(({ value, note }) => [value, note]), [['2000', '28.0% a year with the loan, 14.0% without'], ['2005', 'Less than nothing with the loan, −59.4% without'], ['3 of 6', 'With the loan. Without it, 2']])
+})
+
+test('bonds over twenty years are of both yields, and letting without a loan rate puts in the whole price', () => {
+  const [costs, changes] = byHand(Array.from({ length: 21 }, (_, at) => ({ price: 100, rent: 100, loanRate: 0, bondYield: at < 10 ? 0.05 : 0.01 })), 20)
+  assert.ok(Math.abs(letPastView(costs, changes, 20)!.items[0].bonds - (Math.sqrt(1.05 * 1.01) - 1) * 100) < 1e-9)
+  assert.equal(homeView(BARE, UNCHANGED).first.stats.find(({ label }) => label === 'Return on own money')!.note, '105.0% of the price put in, sold after 10 years')
+})
+
+test('after costs is over what the home and its buying cost', () => {
+  // 4% less a month is 3.667%, less upkeep 1%, insurance 0.2% and yearly tax 0.3%: 2.167% of the price.
+  assert.equal(stat(homeView(ALL, UNCHANGED).first.stats, /^After costs/), '2.1%')
+  assert.equal(stat(homeView(ALL, changed(ALL, UNCHANGED, 'l:cost_of_buying', 0)).first.stats, /^After costs/), '2.2%')
+  assert.equal(stat(homeView(ALL, changed(ALL, UNCHANGED, 'l:cost_of_buying', 50)).first.stats, /^After costs/), '1.4%')
+})
+
+test('a flat and a room have their own price, and a rent that is dearer for it', () => {
+  assert.deepEqual(homeView(ALL, UNCHANGED).kinds.rows.map(({ price, monthly, rent }) => [price, Math.round(monthly), Number(rent.toFixed(3))]), [[260_000, 867, 4], [195_000, 737, 4.533], [117_000, 433, 4.444]])
+})
+
+test('the edges of the band, and prices that fall 2%, are what those changes give', () => {
+  const at = (change: number) => homeView(ALL, changed(ALL, UNCHANGED, 'b:home_prices', change)), { today, otherPrices } = homeView(ALL, UNCHANGED), { worst, best } = ALL.prices!.changes.find(({ years }) => years === 10)!
+  assert.deepEqual([today.band[10].low, today.band[10].high].map(Math.round), [at(worst.change), at(best.change)].map((view) => Math.round(view.today.owner[10])))
+  assert.equal(stat(otherPrices.stats, /^Prices down 2%/), stat(at(-2).first.stats, /^Return on own money/))
+})
+
+test('a sentence is only there where it holds', () => {
+  const lower = 'With a lower rent the renter has more, with a higher one the owner.', loan = /The loan keeps its first rate to the end\./
+  assert.ok(homeView(OPEN, UNCHANGED).today.said.includes(lower))
+  // An owner whose home gains 20% a year has more at any rent.
+  const any = homeView(OPEN, changed(OPEN, UNCHANGED, 'b:home_prices', 20))
+  assert.equal(any.rentIs, 'missing')
+  assert.ok(!any.today.said.includes(lower))
+  assert.match(homeView(ALL, UNCHANGED).today.note, loan)
+  for (const view of [homeView(BARE, UNCHANGED), homeView(ALL, changed(ALL, UNCHANGED, 'b:own_money', 100))]) assert.doesNotMatch(view.today.note, loan)
 })

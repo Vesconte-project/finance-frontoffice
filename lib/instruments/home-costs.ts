@@ -1,6 +1,6 @@
 import type { IndicatorSources } from './indicator'
 import type { InstrumentDate, InstrumentUnit } from './view'
-import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from './format'
+import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue, listed } from './format'
 import { aheadFrom, bondsOver, boughtIn, compare, evenHomePrices, evenLetting, evenRent, letHome, loanOf, lostMoney, returnOf, steady, withoutRate, type Home, type Letting, type PastYear, type Spent, type Years } from './home-costs-math'
 
 /**
@@ -73,7 +73,7 @@ export type HomeCosts = {
   prices: { from: InstrumentDate; by: string | null; changes: readonly PriceChanges[] } | null
   past: PastHomes
   /** By block. */
-  sources: { today: IndicatorSources; past: IndicatorSources }
+  sources: { today: IndicatorSources; past: IndicatorSources; /** Of letting, which rests on fewer of them. */ first: IndicatorSources; letPast: IndicatorSources }
 }
 
 /* ---------- What the reader changes ---------- */
@@ -177,6 +177,8 @@ export type MoverRow = {
   scale: number
   /** The result at the two ends, and what each end is. A null result is one that cannot be said. */
   ends: { result: number | null; text: string }[] | null
+  /** In the place of the bar, where one of its ends has no rate: what each end gives. */
+  unsaid: string | null
 }
 export type MoverGroup = { title: string; rows: MoverRow[] }
 
@@ -234,8 +236,8 @@ export function homeView(costs: HomeCosts, changes: HomeChanges) {
   const home = homeOf(values), path = pathOf(values), letting = lettingOf(values), years = Math.round(values.buying.years), withLoan = values.loanRate !== null && home.own < 1, letWithLoan = values.loanRate !== null && letting.own < 1
   const bonds = changes.invested === 'government_bonds' && !changes.own.includes('i:government_bonds') && costs.buying.find(({ key }) => key === 'invested')!.published !== null
   /** Who has more, and by how much. */
-  const more = (difference: number) => (/[1-9]/.test(amount(difference)) ? `${difference > 0 ? 'the owner' : 'the renter'} has ${amount(Math.abs(difference))} more` : 'both have the same')
-  const from = (homes: Home, along: Years) => { const { year, ever } = aheadFrom(homes, along); return { year, said: year !== null ? `from year ${year}` : ever ? 'not to the end of 30 years' : 'never in 30 years', headline: year !== null ? `The owner has more from year ${year}` : ever ? 'The renter has more after 30 years' : 'The owner never has more in 30 years' } }
+  const more = (difference: number) => (/[1-9]/.test(amount(difference)) ? `${difference > 0 ? 'the owner' : 'the renter'} has ${amount(Math.abs(difference))} ${inMoney ? '' : 'of the price '}more` : 'both have the same')
+  const from = (homes: Home, along: Years) => { const { year, ever } = aheadFrom(homes, along); return { year, ever, headline: year !== null ? `The owner has more from year ${year}` : ever ? 'The renter has more after 30 years' : 'The owner never has more in 30 years' } }
 
   /* Bought today */
   const last = years > 20 ? 30 : 20, line = compare(home, path, 30), changesOf = costs.prices?.changes ?? [], at = changesOf.find((one) => one.years === years)
@@ -245,11 +247,19 @@ export function homeView(costs: HomeCosts, changes: HomeChanges) {
   const today = from(home, path), growth = costs.buying.find(({ key }) => key === 'home_prices')!, since = costs.prices ? yearOf(costs.prices.from) : null
   const rentEven = evenRent(home, path, years), pricesEven = evenHomePrices(home, path, years, share(values.buying.home_prices)), { amount: borrowed, payment } = loanOf(home), counted = inMoney ? '' : ', % of the price paid'
   const stretch = (kind: string, one: PriceChange) => `${kind} ${years === 1 ? 'year' : `${years} years`}, ${formatFullYears(yearOf(one.from), yearOf(one.to))}, prices ${signed(one.change)} a year: ${more(ownerAt(one.change, years) - line.renter[years])}.`
-  const other = (change: number) => from(home, { ...path, value: (year) => (1 + share(change)) ** year }).said
+  const other = (change: number) => {
+    const { year, ever } = from(home, { ...path, value: (after) => (1 + share(change)) ** after })
+    return year !== null ? { from: true, said: `the owner has more from year ${year}`, after: `from year ${year}` } : ever ? { from: false, said: 'the owner has more for some years, not to the end of 30', after: 'not to the end of 30 years' } : { from: false, said: 'the owner never has more in 30 years', after: 'never in 30 years' }
+  }
+  /** From when the owner has more at two changes in home prices. The second takes its verb from the first only where that one has a year. */
+  const atBoth = (high: number, low: number) => {
+    const [one, two] = [high, low].map(other), [up, down] = [high, low].map((change) => percent(change, decimalsOf(change)))
+    return !one.from && one.said === two.said ? `At ${up} or ${down} a year, ${one.said}.` : `At ${up} a year, ${one.said}. At ${down}, ${one.from ? two.after : two.said}.`
+  }
   const said = [
     ...(rentIs === 'worked' && home.investsDifference ? ['With a lower rent the renter has more, with a higher one the owner.'] : []),
     ...(at ? [stretch('Worst', at.worst), stretch('Best', at.best)] : []),
-    ...(growth.high !== null && growth.low !== null ? [`At ${percent(growth.high, decimalsOf(growth.high))} a year, the owner has more ${other(growth.high)}. At ${percent(growth.low, decimalsOf(growth.low))}, ${other(growth.low)}.`] : []),
+    ...(growth.high !== null && growth.low !== null ? [atBoth(growth.high, growth.low)] : []),
     ...(at && since !== null ? [overlap(years, at.separate, since)] : []),
   ]
   const start = (key: string) => costs.buying.find((one) => one.key === key)?.value ?? null, far = farFrom(costs, start('home_prices'))
@@ -275,7 +285,7 @@ export function homeView(costs: HomeCosts, changes: HomeChanges) {
   inputs.set('r:empty_months', { ...empty, value: costs.byRoom.emptyMonths })
   const lead = (now: HomeChanges) => { const v = rented(valuesOf(costs, now)), after = Math.round(v.buying.years), { owner, renter } = compare(homeOf(v), pathOf(v), after); return owner[after] - renter[after] }
   const returns = (v: Values, one = lettingOf(v)) => rateOf(letHome(homeOf(v), one, pathOf(v), Math.round(v.buying.years)).flows)
-  const rowOf = (id: string, result: (now: HomeChanges) => number | null): MoverRow => {
+  const rowOf = (id: string, result: (now: HomeChanges) => number | Rate): MoverRow => {
     const input = inputs.get(id)!, { label, basis, within } = ROWS[id], key = id.slice(2), own = id === 'b:invested' ? investedId(changes.invested) : id
     const now = id === 'b:invested' ? values.buying.invested : changes.set[id] ?? input.value, [low, high] = now !== null && input.low === null && APART[id] ? APART[id](now) : [input.low, input.high], mine = changes.own.includes(own), money = inMoney && (IN_MONEY as readonly string[]).includes(key) && id.startsWith('b:')
     const scale = money ? 1200 / values.price! : 1, step = money ? roundStep(input.step / scale) : input.step, shares = id === 'b:invested' && changes.invested !== 'government_bonds'
@@ -284,11 +294,12 @@ export function homeView(costs: HomeCosts, changes: HomeChanges) {
     const whose = id === 'b:rent' && now === null ? 'Your rent' : mine || input.value === null ? 'Your figure' : began ?? 'Assumption'
     const counted = [whose, money ? 'a month' : basis, shares ? INVESTMENTS[changes.invested].toLowerCase() : undefined, id === 'l:let_by_room' ? `whole home or ${values.letting.rooms} rooms at ${inMoney ? amount((home.price * home.rent * share(values.letting.room_rent)) / 12) : `${trimmed(values.letting.room_rent)} of its rent`}` : undefined, id === 'l:loss_off_salary' ? `at a tax rate of ${trimmed(values.letting.salary_tax)}` : undefined].filter(Boolean).join(', ')
     const small = [counted, mine && began ? `${began}: ${write(input.value!)}` : '', id === 'b:home_prices' || id === 'b:rents' ? farFrom(costs, input.value) : '', id === 'b:home_prices' ? moved(costs.prices, years) : '', id === 'b:price' && now === null && costs.average ? costs.average : '', id === 'b:rent' && worked !== null ? `Both have the same at ${monthly((worked * home.price) / 12)}` : '', id === 'b:rent' && costs.averageRent ? costs.averageRent : ''].filter(Boolean).join('. ')
-    const ends = rentIs === 'missing' || now === null || low === null || high === null || !(low < high) ? null : [low, high].map((end) => ({ result: result(changed(costs, changes, own, end)), text: input.unit === 'percent' && !money ? trimmed(end) : write(end) }))
-    return { id: own, label, small, unit: money ? 'money' : input.unit, value: now === null ? null : now / scale, text: now === null ? null : write(now), published: began !== null && !mine, step, whole: money, least: within[0] / scale, most: within[1] / scale, scale, ends }
+    const ends = rentIs === 'missing' || now === null || low === null || high === null || !(low < high) ? null : [low, high].map((end) => { const came = result(changed(costs, changes, own, end)), text = input.unit === 'percent' && !money ? trimmed(end) : write(end); return typeof came === 'number' ? { result: came, text, said: '' } : { result: came.rate, text, said: came.rate === null ? came.none.short.toLowerCase() : percent(came.rate) } })
+    const unsaid = !ends?.some(({ result }) => result === null) ? null : ends[0].said === ends[1].said ? `${ends[0].text} or ${ends[1].text}: ${ends[0].said}` : ends.map(({ text, said }) => `${text}: ${said}`).join(', ')
+    return { id: own, label, small, unit: money ? 'money' : input.unit, value: now === null ? null : now / scale, text: now === null ? null : write(now), published: began !== null && !mine, step, whole: money, least: within[0] / scale, most: within[1] / scale, scale, ends: ends && ends.map(({ result, text }) => ({ result, text })), unsaid }
   }
   const lead0 = lead(changes), return0 = returns(values), byRoom = values.letting.let_by_room === 1
-  const moves = (ids: readonly string[], result: (now: HomeChanges) => number | null): MoverGroup[] => {
+  const moves = (ids: readonly string[], result: (now: HomeChanges) => number | Rate): MoverGroup[] => {
     const groups = new Map<string, MoverRow[]>()
     for (const id of ids) { const title = GROUPS[inputs.get(id)!.group] ?? GROUPS.home; groups.set(title, [...(groups.get(title) ?? []), rowOf(id, result)]) }
     return [...groups].map(([title, rows]) => ({ title, rows }))
@@ -302,7 +313,7 @@ export function homeView(costs: HomeCosts, changes: HomeChanges) {
   const after = `sold after ${years} ${years === 1 ? 'year' : 'years'}`
   const movesReturn = {
     about: `Return on own money a year, ${after}${atRent}, when one figure changes`, now: `Now, ${return0.rate === null ? return0.none.said.replace(/^./, (letter) => letter.toLowerCase()) : percent(return0.rate)}`, base: rentIs === 'missing' ? null : return0.rate, unit: PERCENT,
-    groups: moves(LETTING_ROWS.filter((id) => borrows || id !== 'l:own_money'), (now) => returns(rented(valuesOf(costs, now))).rate),
+    groups: moves(LETTING_ROWS.filter((id) => borrows || id !== 'l:own_money'), (now) => returns(rented(valuesOf(costs, now)))),
   }
 
   /* Money that does not come back */
@@ -349,6 +360,17 @@ export function homeView(costs: HomeCosts, changes: HomeChanges) {
   return { name, rentIs, inMoney, unit, amount, monthly, today: boughtToday, moves: movesResult, gone, kinds: { about: `Year ${years}, the other figures as above${atRent}${inMoney ? '' : ', in % of the price of the home above'}`, rows: kinds }, first: firstYear, otherPrices, movesReturn, byRoom }
 }
 export type HomeView = ReturnType<typeof homeView>
+const lastViews = new WeakMap<HomeCosts, { changes: HomeChanges; view: HomeView }>()
+/** `homeView`, worked out once for both chapters. */
+export function sharedView(costs: HomeCosts, changes: HomeChanges): HomeView {
+  const last = lastViews.get(costs)
+  if (last?.changes === changes) return last.view
+  const view = homeView(costs, changes)
+  lastViews.set(costs, { changes, view })
+  return view
+}
+/** A value that the reader gives a row: within what it can be, and whole where half of one is nothing, as of years. */
+export const settled = ({ least, most, unit }: Pick<MoverRow, 'least' | 'most' | 'unit'>, value: number) => { const within = Math.min(most, Math.max(least, value)); return unit === 'years' || unit === 'rooms' ? Math.round(within) : within }
 
 const SPENT = { interest: 'Loan interest', upkeep: 'Upkeep', selling: 'Costs of selling', buying: 'Costs of buying', yearlyTax: 'Yearly tax', insurance: 'Insurance', fees: 'Building fees' } as const satisfies Partial<Record<keyof Spent, string>>
 
@@ -382,7 +404,7 @@ export const pastTitle = (years: number, toLet = false) => `Bought ${toLet ? 'to
 export function noPast({ past, prices, name }: HomeCosts, borrows: boolean): { reason: string; also: string | null } | null {
   if ('holds' in past) return heldBy(past, borrows).length ? null : { reason: 'Too few years of loan rates', also: `Paid in full, from ${heldBy(past, false)[0].bought[0]}` }
   const reason = { no_home_prices: `No home prices for ${name}`, no_rents: `No rents for ${name}`, no_yields: `No government bond yields for ${name}`, prices_too_old: `The newest home prices for ${name} are too old`, rents_too_old: `The newest rents for ${name} are too old`,
-    prices_counted_anew: `Home prices for ${name} are now counted in another way`, rents_counted_anew: `Rents for ${name} are now counted in another way`, too_short: 'Less than five years with every figure' }[past.missing]
+    prices_counted_anew: `Home prices for ${name} are now counted in another way`, rents_counted_anew: `Rents for ${name} are now counted in another way`, too_short: 'Fewer than five years with every figure' }[past.missing]
   return { reason, also: prices ? `Home prices from ${yearOf(prices.from)}` : null }
 }
 
@@ -398,7 +420,7 @@ const sinceWhen = (past: Past, held: number, borrows: boolean) => {
 }
 
 /** The last month of a year, a quarter or a month. */
-const lastMonth = (date: InstrumentDate) => yearOf(date) * 12 + (date[5] === 'Q' ? Number(date[6]) * 3 : Number(date.slice(5, 7)) || 12)
+const lastMonth = (date: InstrumentDate) => yearOf(date) * 12 + (date[5] === 'Q' ? Number(date[6]) * 3 : date[5] === 'S' ? Number(date[6]) * 6 : Number(date.slice(5, 7)) || 12)
 /** Of when both indexes are, where they end more than three months apart. */
 const apart = ({ now }: Past) => (Math.abs(lastMonth(now.priceDate) - lastMonth(now.rentDate)) > 3 ? `The newest figures are rents of ${formatInstrumentDate(now.rentDate)} and home prices of ${formatInstrumentDate(now.priceDate)}. ` : '')
 
@@ -409,6 +431,12 @@ const loansSaid = (loans: Past['loans'], bought: readonly number[]) => {
 }
 
 export type PastHome = { year: number; /** Owner less renter, in % of the price paid. */ difference: number; high: boolean }
+/** The years of buying whose inflation is not known: a mark is missing there for no low figure. */
+const unmarked = (years: readonly number[]) => {
+  const runs: [number, number][] = []
+  for (const year of years) { const last = runs[runs.length - 1]; if (last && last[1] === year - 1) last[1] = year; else runs.push([year, year]) }
+  return runs.length ? `No yearly inflation for ${listed(runs.map(([from, to]) => (from === to ? String(from) : `${from} to ${to}`)))}. ` : ''
+}
 /** A home bought in each year that can be worked out, with the costs as the reader has them now. Null without a rent of today, which is moved back. */
 function pastOf(costs: HomeCosts, changes: HomeChanges, held: number, toLet: boolean) {
   const { past } = costs, values = valuesOf(costs, changes)
@@ -439,11 +467,11 @@ export function pastView(costs: HomeCosts, changes: HomeChanges, asked: number, 
       stats: [
         inMoney ? { label: 'Home price', value: amount(100), note: `${amount(later)} in ${sold}` } : { label: `Home price in ${sold}`, value: amount(later), note: 'Of the price paid' },
         { label: `Owner in ${sold}`, value: amount(one.owner[held]), note: `Home sold${borrows ? ', loan repaid' : ''}${counted}`, ...down(amount(one.owner[held])) },
-        { label: `Renter in ${sold}`, value: amount(one.renter[held]), note: home.investsDifference ? 'Own money and the monthly difference, invested' : 'Own money, invested', ...down(amount(one.renter[held])) },
+        { label: `Renter in ${sold}`, value: amount(one.renter[held]), note: home.investsDifference ? 'Own money and the monthly difference, in government bonds' : 'Own money, in government bonds', ...down(amount(one.renter[held])) },
         ...(even === null ? [] : [{ label: 'Rent at which both had the same', value: inMoney ? `${amount((even * 100) / 12)} a month` : `${percent(even * 100)} a year`, note: inMoney ? `${percent(even * 100)} ${OF_PRICE}` : 'Of the price paid' }]),
       ] satisfies HomeStat[],
     },
-    note: `${sinceWhen(past, held, borrows)} Costs: as above. ${values.buying.tax_on_gains ? 'After' : 'Before'} tax on gains of the money invested, and without any on the home. ${inMoney ? 'Past prices are the one above, moved back by the index. ' : ''}Past rents are the one above, moved back as published rents moved: those of people who already rent, so a new contract probably cost more. ${apart(past)}${borrows ? loansSaid(past.loans, each.map(({ year }) => year)) : ''}One home can do much better or worse than the average.`,
+    note: `${sinceWhen(past, held, borrows)} Costs: as above. ${values.buying.tax_on_gains ? 'After' : 'Before'} tax on gains of the money invested, and without any on the home. The renter’s money is in ten-year government bonds of the year of buying${held > 10 ? ', and then in those of ten years later' : ''}, whatever return is chosen above. ${inMoney ? 'Past prices are worked out from the price above. ' : ''}Past rents are worked out from the rent above, by the rents of people who already rent, so a new contract probably cost more. ${apart(past)}${borrows ? loansSaid(past.loans, each.map(({ year }) => year)) : ''}${unmarked(each.map(({ year }) => year).filter((year) => known.get(year)!.highInflation === null))}One home can do much better or worse than the average.`,
   }
 }
 export type PastView = NonNullable<ReturnType<typeof pastView>>
@@ -468,7 +496,7 @@ export function letPastView(costs: HomeCosts, changes: HomeChanges, asked: numbe
       ...(ranked.length ? [{ label: 'Best year to have bought', value: String(best.year), note: upper(returned(best)) }, { label: 'Worst year to have bought', value: String(worst.year), note: upper(returned(worst)) }] : []),
       { label: 'Years with a loss', value: `${each.filter((item) => main(item).lost).length} of ${each.length}`, note: borrows ? `With the loan. Without it, ${each.filter(({ without }) => without.lost).length}` : undefined },
     ] satisfies HomeStat[],
-    note: `${sinceWhen(past, held, borrows)} Costs as in the first year below. Past rents are the one of today, moved back as rents of people who already rent moved. ${apart(past)}${borrows ? loansSaid(past.loans, each.map(({ year }) => year)) : ''}Bonds are before tax.${borrows ? ` Loan interest is ${letting.lossOff > 0 ? '' : 'not '}taken off the rent for tax.` : ''}`,
+    note: `${sinceWhen(past, held, borrows)} Costs as in the first year below. Past rents are worked out from today’s rent, by the rents of people who already rent. ${apart(past)}${borrows ? loansSaid(past.loans, each.map(({ year }) => year)) : ''}Bonds are before tax.${borrows ? ` Loan interest is ${letting.lossOff > 0 ? '' : 'not '}taken off the rent for tax.` : ''}`,
   }
 }
 /** The length that the past opens on: ten years, or the longest under it. */

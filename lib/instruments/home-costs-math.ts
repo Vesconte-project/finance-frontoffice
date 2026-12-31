@@ -132,7 +132,7 @@ export const evenRent = (home: Home, path: Years, years: number) => zeroOf((rent
 /** How far on both sides, and by how much at a time, a change in home prices is looked for. */
 const FARTHEST = 0.5, APART = 0.005
 /** The change in home prices nearest to `from` at which a measure is nothing. It can rise and fall, as costs move with the price too, so its two ends alone do not tell. */
-function nearestZero(measure: (change: number) => number, from: number): number | null {
+export function nearestZero(measure: (change: number) => number, from: number): number | null {
   const within = (change: number) => Math.min(FARTHEST, Math.max(-FARTHEST, change))
   for (let away = 0; from + away < FARTHEST || from - away > -FARTHEST; away += APART) {
     const over = zeroOf(measure, within(from + away), within(from + away + APART)), under = zeroOf(measure, within(from - away - APART), within(from - away))

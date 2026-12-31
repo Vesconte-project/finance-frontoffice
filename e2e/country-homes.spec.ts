@@ -64,6 +64,14 @@ test('a figure is changed with its buttons, the arrows or by writing it, and put
   await rate.blur()
   await expect(rate).toHaveValue('12.50%')
   await expect(headline).toContainText('The owner never has more in 30 years')
+  // Half a year is none: the field shows the year that is worked out.
+  const years = field(page, 'buying', 'Years in the home'), loan = field(page, 'buying', 'Length of the loan')
+  await years.fill('7.6')
+  await years.press('Enter')
+  await expect(years).toHaveValue('8')
+  await loan.fill('12.4')
+  await loan.press('Enter')
+  await expect(loan).toHaveValue('12 years')
   await rate.fill('words')
   await rate.blur()
   await expect(rate).toHaveValue('12.50%')
@@ -100,7 +108,7 @@ test('the year sold is dragged or moved with the arrows, and a past year is pres
   await bought.focus()
   await page.keyboard.press('Home')
   await expect(chapter(page, 'buying')).toContainText('Bought in 1984')
-  await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 1984: the (owner|renter) had \d+% more/)
+  await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 1984: the (owner|renter) had \d+% of the price more/)
   // The length is one for both chapters.
   await chapter(page, 'buying').getByRole('radio', { name: '20 years' }).click()
   await expect(chapter(page, 'buying').getByRole('heading', { name: 'Bought in each year, sold twenty years later' })).toBeVisible()
@@ -116,7 +124,9 @@ test('let by the room, and money in shares only with the return that the reader 
   await expect(first).toContainText('1.5 empty months')
   await expect(field(page, 'letting', 'Rooms')).toBeVisible()
   await today.getByRole('radio', { name: 'Shares' }).click()
-  await expect(today).toContainText('Return on shares')
+  await expect(today).toContainText(/Return on shares.*Until then, government bonds\./)
+  // Until there is a return the figures are of bonds, and so is what is lit.
+  await expect(today.getByRole('radio', { name: 'Government bonds' })).toBeChecked()
   await today.getByRole('button', { name: 'Add return on shares' }).click()
   await page.keyboard.type('6')
   await page.keyboard.press('Enter')
@@ -172,6 +182,29 @@ test('the first panel comes in the place kept for it', async ({ page }) => {
   await page.goto('/countries/qa-homes-late/property', { waitUntil: 'commit' })
   const kept = await heightOf(page, 'buying', true), came = await heightOf(page, 'buying', false)
   expect(Math.abs(came - kept)).toBeLessThan(80)
+})
+
+/** The rightmost edge of what a table writes, beyond the inside of its panel, and of a cell's words beyond the cell. */
+const cutOff = (page: Page) => panel(page, 'buying', 'House, flat and room').evaluate((box) => {
+  const table = [...box.querySelectorAll('table')].find((one) => one.getClientRects().length)!, style = getComputedStyle(table.parentElement!), inside = table.parentElement!.getBoundingClientRect().right - parseFloat(style.paddingRight)
+  const words = [...table.querySelectorAll('th, td')].filter((cell) => !cell.querySelector('.sr-only')).map((cell) => { const range = document.createRange(); range.selectNodeContents(cell); return range.getBoundingClientRect().right - cell.getBoundingClientRect().right })
+  return { homes: ['House', 'Flat', 'Room'].filter((name) => [...table.querySelectorAll('th')].some((head) => head.textContent!.startsWith(name))).length, past: Math.round(Math.max(table.getBoundingClientRect().right - inside, ...words)) }
+})
+for (const width of [320, 360, 390, 768, 1440]) test(`house, flat and room stay inside their panel at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await open(page, 'qa-homes')
+  await ready(page)
+  const kinds = panel(page, 'buying', 'House, flat and room')
+  await expect(kinds.locator('table').filter({ visible: true })).toContainText('Same in year 10')
+  expect(await cutOff(page)).toEqual({ homes: 3, past: expect.any(Number) })
+  expect((await cutOff(page)).past).toBeLessThanOrEqual(0)
+  const price = field(page, 'buying', 'Home price')
+  for (const dear of ['4500000', '45000000']) {
+    await price.fill(dear)
+    await price.press('Enter')
+    await expect(kinds.locator('table').filter({ visible: true })).toContainText(dear === '4500000' ? '€4,500,000' : '€45,000,000')
+    expect((await cutOff(page)).past, dear).toBeLessThanOrEqual(0)
+  }
 })
 
 test.describe('on a phone', () => {

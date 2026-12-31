@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { aheadFrom, bondsOver, boughtIn, compare, evenHomePrices, evenLetting, evenRent, letHome, loanOf, lostMoney, returnOf, steady, withoutRate, zeroOf, type Home, type Letting, type PastYear, type Years } from '../lib/instruments/home-costs-math'
+import { aheadFrom, bondsOver, boughtIn, compare, evenHomePrices, evenLetting, evenRent, letHome, loanOf, lostMoney, nearestZero, returnOf, steady, withoutRate, zeroOf, type Home, type Letting, type PastYear, type Years } from '../lib/instruments/home-costs-math'
 
 /** The same file as in the backend, which works each case out in two other ways. */
 type Case = {
@@ -114,6 +114,12 @@ test('a past home has its own first loan rate, and bonds are bought again after 
   assert.deepEqual([0, 9, 10, 19].map(was.path.invested), [0.05, 0.05, 0.01, 0.01])
   assert.ok(Math.abs(bondsOver(was.path, 20) - (Math.sqrt(1.05 * 1.01) - 1)) < 1e-12)
   assert.equal(boughtIn(years, 1990, HOME, { price: 125, rent: 125 }), null)
+})
+
+test('of a crossing on each side, the nearer is given', () => {
+  const between = (one: number, other: number) => nearestZero((change) => (change - one) * (change - other), 0.02)!
+  assert.ok(Math.abs(between(0.018, 0.0235) - 0.018) < 1e-9)
+  assert.ok(Math.abs(between(0.0165, 0.0215) - 0.0215) < 1e-9)
 })
 
 test('of two changes in home prices at which both have the same, the one nearest to the reader’s is given', () => {

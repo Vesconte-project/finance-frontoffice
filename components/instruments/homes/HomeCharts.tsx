@@ -84,7 +84,7 @@ const POINTS = { kind: 'percent', decimals: 0 } as const
 export function PastChart({ view: { items, anyHigh, chosen, about }, onYear }: { view: PastView; onYear: (year: number) => void }) {
   const { ticks, y } = scaled(items.map(({ difference }) => difference), 4), wide = 100 / items.length, zero = y(0), index = items.findIndex(({ year }) => year === chosen), one = items[index]
   const drag = useDrag((part) => { const { year } = items[Math.min(items.length - 1, Math.floor(part * items.length))]; if (year !== chosen) onYear(year) })
-  const write = (value: number) => formatSignedInstrumentValue(value, POINTS), says = (difference: number) => (Math.round(difference) === 0 ? 'both had the same' : `${difference > 0 ? 'the owner' : 'the renter'} had ${write(Math.abs(difference)).replace('+', '')} more`)
+  const write = (value: number) => formatSignedInstrumentValue(value, POINTS), says = (difference: number) => (Math.round(difference) === 0 ? 'both had the same' : `${difference > 0 ? 'the owner' : 'the renter'} had ${write(Math.abs(difference)).replace('+', '')} of the price more`)
   const few = items.length <= 14, every = few ? 1 : 5
   return (
     <div className={styles.chart}>

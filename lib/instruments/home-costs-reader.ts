@@ -7,7 +7,10 @@ import { averageRentWords, averageWords, BUYING_KEYS, HOMES_LET, INVESTMENTS, KI
 /** What each published figure is of, in the row that starts with it. */
 const FIGURES = { average_home_price: 'average price', new_home_loan_rate: 'home loans', earlier_home_loan_rate: 'home loans', ten_year_yield: 'ten-year government bonds' } as const
 const TODAY = { average_home_price: 'average price', average_rent: 'average rent', new_home_loan_rate: 'loan rate', earlier_home_loan_rate: 'loan rate', ten_year_yield: 'government bonds', home_price_changes: 'changes in home prices' }
+const FIRST = { average_home_price: TODAY.average_home_price, new_home_loan_rate: TODAY.new_home_loan_rate, earlier_home_loan_rate: TODAY.earlier_home_loan_rate, ten_year_yield: TODAY.ten_year_yield }
 const PAST = { home_history: 'past years', inflation_runs: 'inflation' }
+/** All that a past year rests on is one figure of the answer, so its name says nothing of a source that the source does not. */
+const pastSources = (sources: unknown, names: Partial<typeof PAST>) => sourcesIn(sources, names).map((source) => ({ ...source, figures: source.figures.filter((figure) => figure !== PAST.home_history) }))
 const LOAN = oneOf(...(Object.keys(LOANS_OF) as LoanKind[]))
 const EVERY = oneOf<Every>('day', 'month', 'quarter', 'half_year', 'year')
 const units = oneOf('percent', 'money', 'years', 'months', 'rooms', 'yes_no'), groups = oneOf('home', 'growth', 'costs', 'letting', 'tax')
@@ -94,7 +97,7 @@ export function readHomeCosts(payload: unknown, id: string): HomeCosts | null {
     name, currency, buying, letting: inputsOf(raw.letting, 'letting', LETTING_KEYS, sources), byRoom: { emptyMonths: number(byRoom.emptyMonths, 'byRoom.emptyMonths'), upkeep: number(byRoom.upkeep, 'byRoom.upkeep') },
     investments: each((item, where) => { const one = object(item, where); return { key: invested(one.key, `${where}.key`), value: orNull(number)(one.value, `${where}.value`) } })(raw.investments, 'investments'),
     kinds: each((item, where) => { const one = object(item, where); return { key: kind(one.key, `${where}.key`), price: positive(one.price, `${where}.price`), rent: positive(one.rent, `${where}.rent`) } })(raw.kinds, 'kinds'),
-    average: price.value === null && average ? averageOf(average) : null, averageRent: rent && rentOf(rent), inflation: latest && { year: year(latest.year, 'inflation.latest.year'), value: number(latest.value, 'inflation.latest.value') }, prices: pricesOf(raw.homePrices, sources), past: pastOf(raw.history), sources: { today: sourcesIn(sources, TODAY), past: sourcesIn(sources, PAST) },
+    average: price.value === null && average ? averageOf(average) : null, averageRent: rent && rentOf(rent), inflation: latest && { year: year(latest.year, 'inflation.latest.year'), value: number(latest.value, 'inflation.latest.value') }, prices: pricesOf(raw.homePrices, sources), past: pastOf(raw.history), sources: { today: sourcesIn(sources, TODAY), past: pastSources(sources, PAST), first: sourcesIn(sources, FIRST), letPast: pastSources(sources, { home_history: PAST.home_history }) },
   }
 }
 

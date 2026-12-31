@@ -23,15 +23,15 @@ const PERCENT = { kind: 'percent', decimals: 1 } as const
 
 /* ---------- Buying and renting ---------- */
 
-/** Where the money of who rents is. One without a published return asks for it first, and counts once it has one. */
+/** Where the money of who rents is. One without a published return asks for it first, and is chosen once it has one: until then the figures are of what they were. */
 function useInvested(costs: HomeCosts) {
-  const { changes, change } = useChoices(), [asks, ask] = useState<Investment | null>(null), chosen = asks ?? changes.invested
+  const { changes, change } = useChoices(), [asks, ask] = useState<Investment | null>(null)
   const options = costs.investments.map(({ key }) => ({ key, label: INVESTMENTS[key] }))
   const choose = (key: Investment) => { const next = investedIn(costs, changes, key); ask(next ? null : key); if (next) change(next) }
-  const row: MoverRow | null = asks && { id: asks, label: `Return on ${INVESTMENTS[asks].toLowerCase()}`, small: '', unit: 'percent', value: null, text: null, published: false, step: 0.25, whole: false, least: -20, most: 50, scale: 1, ends: null }
+  const row: MoverRow | null = asks && { id: asks, label: `Return on ${INVESTMENTS[asks].toLowerCase()}`, small: '', unit: 'percent', value: null, text: null, published: false, step: 0.25, whole: false, least: -20, most: 50, scale: 1, ends: null, unsaid: null }
   return {
-    control: costs.investments.some(({ value }) => value !== null) ? <ChoiceControl label="Money invested in" options={options} value={chosen} onChange={choose} analyticsId="home_costs_invested" /> : null,
-    asked: row ? <div className={styles.asked}><div className={styles.name}><span>{row.label}</span><small>Your figure, a year</small></div><Stepper key={row.id} row={row} onChange={(value) => { if (value === null) return; change(investedIn(costs, changes, asks!, value)!); ask(null) }} /></div> : null,
+    control: costs.investments.some(({ value }) => value !== null) ? <ChoiceControl label="Money invested in" options={options} value={changes.invested} onChange={choose} analyticsId="home_costs_invested" /> : null,
+    asked: row ? <div className={styles.asked}><div className={styles.name}><span>{row.label}</span><small>{`Your figure, a year. Until then, ${INVESTMENTS[changes.invested].toLowerCase()}.`}</small></div><Stepper key={row.id} row={row} onChange={(value) => { if (value === null) return; change(investedIn(costs, changes, asks!, value)!); ask(null) }} /></div> : null,
   }
 }
 
@@ -94,7 +94,7 @@ const Gone = ({ view: { gone } }: { view: HomeView }) => {
   )
 }
 
-/** A table with the homes down its side, and on a phone across its head: only one of the two is there to be read. */
+/** A table with the homes down its side. On a phone they are across its head, and the name of a figure has a line of its own over the three, which leaves each amount a third of the width. Only one of the two is there to be read. */
 function Kinds({ view: { kinds, inMoney, amount, rentIs } }: { view: HomeView }) {
   type Kind = typeof kinds.rows[number]
   const columns: { label: string; cell: (kind: Kind) => string }[] = [
@@ -112,8 +112,8 @@ function Kinds({ view: { kinds, inMoney, amount, rentIs } }: { view: HomeView })
         <tbody>{kinds.rows.map((kind) => <tr key={kind.key}><th scope="row">{kind.name}<small>{kind.note}</small></th>{columns.map(({ label, cell }) => <td key={label}>{cell(kind)}</td>)}</tr>)}</tbody>
       </table>
       <table className={styles.kinds} data-narrow="">
-        <thead><tr><th scope="col"><span className="sr-only">Figure</span></th>{kinds.rows.map(({ key, name }) => <th key={key} scope="col">{name}</th>)}</tr></thead>
-        <tbody>{columns.map(({ label, cell }) => <tr key={label}><th scope="row">{label}</th>{kinds.rows.map((kind) => <td key={kind.key}>{cell(kind)}</td>)}</tr>)}</tbody>
+        <thead><tr>{kinds.rows.map(({ key, name, note }) => <th key={key} scope="col">{name}<small>{note}</small></th>)}</tr></thead>
+        {columns.map(({ label, cell }) => <tbody key={label}><tr><th scope="rowgroup" colSpan={kinds.rows.length}>{label}</th></tr><tr>{kinds.rows.map((kind) => <td key={kind.key}>{cell(kind)}</td>)}</tr></tbody>)}
       </table>
       <RentDots rows={kinds.rows} worked={rentIs === 'worked'} />
     </InstrumentPanel>
@@ -141,7 +141,7 @@ function LetPast({ costs, home }: Homes & { home: HomeView }) {
   if (!view) return <Without costs={costs} home={home} toLet />
   const { withLoan, items, headline, about, stats, note } = view
   return (
-    <InstrumentPanel title={view.title} meta={about} actions={control} note={<Foot note={note} sources={costs.sources.past} />}>
+    <InstrumentPanel title={view.title} meta={about} actions={control} note={<Foot note={note} sources={costs.sources.letPast} />}>
       <Split side={<Stats items={stats} />}>
         <Headline>{headline}</Headline>
         <p className={styles.overlap}>{view.overlaps}</p>
@@ -158,7 +158,7 @@ const WAYS = [{ key: 'whole', label: 'Whole home' }, { key: 'rooms', label: 'By 
 function First({ costs, view: { first } }: Homes & { view: HomeView }) {
   const { changes, change } = useChoices()
   return (
-    <InstrumentPanel title="First year" meta={first.about} actions={<ChoiceControl label="Homes let" options={WAYS} value={first.byRoom ? 'rooms' : 'whole'} onChange={(way) => change(changed(costs, changes, 'l:let_by_room', way === 'rooms' ? 1 : 0))} analyticsId="home_costs_rooms" />} note={<Foot note={first.note} sources={costs.sources.today} />}>
+    <InstrumentPanel title="First year" meta={first.about} actions={<ChoiceControl label="Homes let" options={WAYS} value={first.byRoom ? 'rooms' : 'whole'} onChange={(way) => change(changed(costs, changes, 'l:let_by_room', way === 'rooms' ? 1 : 0))} analyticsId="home_costs_rooms" />} note={<Foot note={first.note} sources={costs.sources.first} />}>
       <Split side={<Stats items={first.stats} />}>
         <Amounts rows={[first.rent]} most={first.most} amount={first.amount} />
         <Amounts rows={first.taken} most={first.most} amount={first.amount} quiet minus />
