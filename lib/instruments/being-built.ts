@@ -162,7 +162,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           chapter('taxes', 'Property taxes', 210, 160, 'What yearly taxes on land and buildings bring in.'),
         ],
         chapter('others', 'Other countries', 230, 200, 'House prices, public investment and property taxes of each country.'),
-        chapter('companies', 'Property companies', 180, 150, 'The listed companies and funds that own, build or lend on property in the country.'),
+        chapter('companies', 'Property companies', 180, 150, 'The listed property companies and property funds based in the country.'),
       ],
     },
     'cost-of-living': {

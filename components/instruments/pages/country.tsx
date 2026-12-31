@@ -12,13 +12,14 @@ import { CountryLineBlock, OtherCountriesChapter } from '@/components/instrument
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
 import { OwnersBlock } from '@/components/instruments/pages/owners'
+import { PropertyCompaniesBlock } from '@/components/instruments/pages/property-companies'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, COST_OF_LIVING_ELSEWHERE, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
-import { companiesInBrief, countryCompanies, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
+import { companiesInBrief, countryCompanies, countryCompaniesIn, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { COST_MEASURES, hasAny, PROPERTY_MEASURES } from '@/lib/instruments/country-figures'
 import { comparedCountries, countryLine, electricityOf } from '@/lib/instruments/country-figures-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
@@ -28,8 +29,9 @@ import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { countryRegions } from '@/lib/instruments/regions-source'
 import { commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed } from '@/lib/instruments/property-source'
+import { PROPERTY_SECTOR, propertyOf } from '@/lib/instruments/property-companies'
 import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
-import { hasNothing, type Answer } from '@/lib/instruments/answer'
+import { hasNothing, mapAnswer, type Answer } from '@/lib/instruments/answer'
 import { ownersOf } from '@/lib/instruments/study-lines-source'
 import type { BandFigures } from '@/lib/instruments/view'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
@@ -112,13 +114,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
   const companies = async (view: TabView) => {
     const answer = companiesOf(id, view.known ?? null), firms = countryCompanies(id, view.known ?? null, moneyIn(view)), owners = ownersOf(id, view.known ?? null), [here, firmsHere, ownersHere] = await Promise.all([inHand(answer), inHand(firms), inHand(owners)])
+    // The list opens on the sector of the address, which a link of another tab names.
+    const listed = view.sector === undefined ? firms : countryCompaniesIn(id, view.known ?? null, moneyIn(view), view.sector), listedHere = await inHand(listed)
     const page = instrumentHref('country', slug, 'companies'), at = { name, page, companies: firms, here: firmsHere }, after = { ...at, first: firms }
     return {
       real: {
         lead: { blocks: { 'Market by company': (waiting: React.ReactNode) => <MarketTilesBlock {...at} waiting={waiting} /> } },
         ...(hasNothing(ownersHere) ? {} : { owners: { blocks: { Ownership: (waiting: React.ReactNode) => <OwnersBlock name={name} owners={ownersHere ?? owners} waiting={waiting} /> } } }),
         concentration: { blocks: { Concentration: (waiting: React.ReactNode) => <ConcentrationBlock {...after} waiting={waiting} /> } },
-        list: { blocks: { 'All companies': (waiting: React.ReactNode) => <AllCompaniesBlock {...after} id={id} waiting={waiting} /> } },
+        list: { blocks: { 'All companies': (waiting: React.ReactNode) => <AllCompaniesBlock {...after} companies={listed} here={listedHere} id={id} waiting={waiting} /> } },
         outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={page} first={firms} answer={answer} here={here} waiting={waiting} /> } },
       },
       foot: <SourceLines answers={[firms, owners]} />,
@@ -128,9 +132,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const property = async (view: TabView): Promise<{ real: RealBlocks }> => {
     const known = view.known ?? null, prices = homePrices(id, known), rates = loanRates(id, known), incomes = homesAndIncomes(id, known), loans = loansAgreed(id, known)
     const commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known)
+    const money = moneyIn(view), firms = countryCompaniesIn(id, known, money, PROPERTY_SECTOR).then((came) => mapAnswer(came, propertyOf)), full = `${withViewParam(withViewParam(instrumentHref('country', slug, 'companies'), 'currency', money), 'sector', PROPERTY_SECTOR)}#list`
     const at = { name, page: instrumentHref('country', slug, 'property') }, after = { ...at, first: prices }
     const [pricesHere, ratesHere, incomesHere, loansHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans)])
-    const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions)])
+    const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere, firmsHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions), inHand(firms)])
     return {
       real: {
         prices: { whole: () => <HomePricesChapter {...at} prices={pricesHere ?? prices} /> },
@@ -142,6 +147,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         investment: { blocks: { 'Public investment': (waiting) => <CountryLineBlock {...after} figure="public_investment" line={investmentHere ?? investment} waiting={waiting} room={LINE_ROOM} /> } },
         taxes: { blocks: { 'Property taxes': (waiting) => <CountryLineBlock {...after} figure="property_taxes" line={taxesHere ?? taxes} waiting={waiting} room={LINE_ROOM} /> } },
         others: { whole: (_, waiting) => <OtherCountriesChapter {...after} id={id} tab="property" measures={PROPERTY_MEASURES} compared={countriesHere ?? countries} waiting={waiting} /> },
+        companies: { blocks: { 'Property companies': () => <PropertyCompaniesBlock {...after} id={id} full={full} companies={firms} here={firmsHere} /> } },
       },
     }
   }

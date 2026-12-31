@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 /** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const homes = (slug = 'qa-homes') => `/countries/${slug}/property`
-const REAL = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others'], TO_COME = ['average', 'payment', 'types', 'share', 'sold', 'licensed', 'companies']
+const REAL = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies'], TO_COME = ['average', 'payment', 'types', 'share', 'sold', 'licensed']
 const NO_FIGURES = 'None of the sources used here has this for the country.'
 
 test('the tab is reached from the page of the country, and each block is real or says what it will show', async ({ page }) => {
@@ -18,7 +18,7 @@ test('the tab is reached from the page of the country, and each block is real or
   for (const id of TO_COME) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
   for (const id of REAL) {
     await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(0)
-    await expect(chapter(page, id), id).toContainText('Source: Qa')
+    await expect(chapter(page, id), id).toContainText(id === 'companies' ? 'Source: company filings' : 'Source: Qa')
   }
   const prices = chapter(page, 'prices'), change = prices.locator('[data-chart-headline]')
   await expect(change).toContainText('in 20 years')
@@ -69,6 +69,47 @@ test('an answer that comes late keeps the page where it is', async ({ page }) =>
   }, { ids, waiting })).jsonValue()) as number[]
   const before = await tops(true), after = await tops(false)
   for (const [at, id] of ids.entries()) expect(Math.abs(after[at] - before[at]), id).toBeLessThanOrEqual(8)
+})
+
+test('the property companies open in the order asked for, and the full list on their sector', async ({ page }) => {
+  await page.goto(homes())
+  const companies = chapter(page, 'companies')
+  await expect(companies).toContainText('23 companies, in US dollars')
+  await expect(companies.getByRole('row').filter({ visible: true })).toHaveCount(11)
+  await companies.getByRole('button', { name: 'Dividend yield', exact: true }).click()
+  await expect(companies.getByRole('columnheader', { name: 'Dividend yield' })).toHaveAttribute('aria-sort', 'descending')
+  await companies.getByRole('link', { name: 'Full company list' }).click()
+  await expect(page).toHaveURL(/\/countries\/qa-homes\/companies\?sector=Real\+Estate#list$/)
+  const list = chapter(page, 'list')
+  await expect(list).toContainText('23 companies, in US dollars')
+  await expect(list.getByLabel('Sector')).toHaveValue('Real Estate')
+  await expect(list).toBeInViewport()
+  await list.getByLabel('Sector').selectOption({ label: 'All' })
+  await expect(list).toContainText('260 companies, in US dollars')
+  // The sector is of that list alone: it does not go along to another tab.
+  await page.getByRole('navigation').getByRole('link', { name: 'Property', exact: true }).click()
+  await expect(page).toHaveURL(/\/countries\/qa-homes\/property$/)
+})
+
+test('one property company, none and a failure are each said', async ({ page }) => {
+  for (const [slug, says] of [['qa-homes-few', '1 company, in US dollars'], ['qa-homes-none', 'No listed company based here is known.'], ['qa-homes-down', 'Property companies didn’t load']]) {
+    await page.goto(homes(slug))
+    await expect(chapter(page, 'companies'), slug).toContainText(says)
+  }
+})
+
+for (const width of [1440, 768, 360]) test(`property companies that come late, or none, keep their room, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  for (const slug of ['qa-homes-late', 'qa-homes-none-late']) {
+    await page.goto(homes(slug), { waitUntil: 'commit' })
+    // The room and what it holds, in one look, while it waits and when it is here.
+    const high = async (waiting: boolean) => (await (await page.waitForFunction((waiting) => {
+      const part = [...document.querySelectorAll('[data-research-chapter="companies"]')].find((one) => one.getClientRects().length > 0)
+      return part && document.fonts.status === 'loaded' && !!part.querySelector('[aria-busy="true"]') === waiting && part.getBoundingClientRect().height
+    }, waiting)).jsonValue()) as number
+    const before = await high(true), after = await high(false)
+    expect(Math.abs(after - before), slug).toBeLessThanOrEqual(8)
+  }
 })
 
 test('no page is wider than the screen, in light and dark', async ({ page }) => {

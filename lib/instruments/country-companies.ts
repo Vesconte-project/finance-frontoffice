@@ -83,6 +83,9 @@ export type CountryCompanies<Row = CompanyRow> = {
   sources: IndicatorSources
 }
 
+/** The same with the list of one sector: `opens` is what that list was asked for. Without it the country has no such sector, and the list is the whole one. */
+export type CompaniesIn = CountryCompanies & { opens?: CompanyAsk }
+
 /** What is drawn of the list, and what was asked for it. */
 export type DrawnList = { ask: CompanyAsk; list: CompanyPage }
 /**
