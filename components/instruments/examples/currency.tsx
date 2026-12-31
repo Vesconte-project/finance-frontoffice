@@ -31,7 +31,7 @@ function Overview({ view }: { view: TabView }) {
   const periods: PanelChoice = { key: 'period', label: 'Period', defaultValue: '1Y', options: options(['1W', '1W'], ['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['5Y', '5Y']) }
   const own = reader === 'EUR'
   return (
-    <InstrumentPage lead={<InstrumentHero label="Exchange rate" view={page.study} context={own ? 'against 20 currencies by trade' : `${PLURALS[reader]} for 1 euro`} defaultRange="5Y" />}>
+    <InstrumentPage lead={<InstrumentHero label="Exchange rate" view={page.study} context={own ? 'against 20 currencies by trade' : `${PLURALS[reader]} for 1 euro`} />}>
       <ResearchChapter id="against-others" label="Currency comparison" measure={MEASURES.revenue}>
         <div className={styles.sides}>
           <SwitchPanel

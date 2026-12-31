@@ -7,7 +7,9 @@ import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import Related from '@/components/instruments/Related'
+import SourceLines from '@/components/instruments/SourceLines'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import AllHoldings from '@/components/instruments/fund/AllHoldings'
 import BondLadder from '@/components/instruments/fund/BondLadder'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
@@ -17,12 +19,14 @@ import ListNote from '@/components/instruments/fund/ListNote'
 import MovedWith from '@/components/instruments/MovedWith'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
+import BeingBuilt from '@/components/ui/BeingBuilt'
 import StatePrompt from '@/components/ui/StatePrompt'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundHoldings, FundIncome, FundMap, FundMapSoon, FundMoves, FundOverlap, FundOverview, FundRiver, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
+import { FALLS_TITLE, RETURNS_TITLE, type Times } from '@/lib/instruments/times'
 
 const PERCENT = { kind: 'percent' } as const
 const BY_YEAR = 'clamp(15rem, 12rem + 8vw, 20rem)'
@@ -33,16 +37,18 @@ const chapter = (props: Omit<ComponentProps<typeof ResearchChapter>, 'children'>
 /** What each block of a fund's tab is drawn from, as it comes. The blocks without `Answer` are drawn when their figures are held. */
 type From = { /** The ticker. */ code: string; /** Its own address. */ page: string }
 
-export function Overview({ code, page, study, inside, related }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>> }) {
-  const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
+export function Overview({ code, page, study, times, timesHere, inside, related }: From & { times: Promise<Answer<Times | null>>; /** The same, when it was here as the page was laid out. */ timesHere: Answer<Times | null> | null; study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>> }) {
+  const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }, both = { name: code, page, first: study, limit: 'company', times, here: timesHere } as const
   return (
-    <InstrumentPage lead={(
+    <InstrumentPage foot={<SourceLines answers={[times]} />} lead={(
       <Answered answer={study} name={code} ticker={code} page={page} minHeight="30rem" around={chapter(growth)}>
         {(data) => (data.study
-          ? <InstrumentHero label={growth.label} view={data.study} context={data.context} defaultRange="10Y" />
+          ? <InstrumentHero label={growth.label} view={data.study} context={data.context} />
           : <ResearchChapter {...growth}><InstrumentPanel><StatePrompt id="company.prices.empty" params={{ ticker: code }} actions={() => null} /></InstrumentPanel></ResearchChapter>)}
       </Answered>
     )}>
+      <ResearchChapter id="falls" label={FALLS_TITLE}><FallsBlock {...both} waiting={<BeingBuilt height={240}>Each large fall of shares, and what the fund did from the same high to the same low.</BeingBuilt>} /></ResearchChapter>
+      <ResearchChapter id="returns" label={RETURNS_TITLE}><ReturnsBlock {...both} waiting={<BeingBuilt height={280}>The return of the fund after inflation: in recent years, since the first one and in years of high inflation.</BeingBuilt>} /></ResearchChapter>
       <Answered answer={inside} name={map.label} ticker={code} page={page} first={study} minHeight="26rem" around={chapter(map)}>
         {({ map: now, next }) => (
           <ResearchChapter {...map}>

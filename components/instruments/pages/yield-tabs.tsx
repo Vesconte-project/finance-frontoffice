@@ -49,7 +49,7 @@ export function StudyChapter({ name, page, study, line, auctions, waiting }: Omi
 function Study({ line, view, auctions, ...hero }: Auctions & { line: string; label: string; view: YieldStudy['view']; readings: ReactNode }) {
   const came = useWhenHere(auctions), next = nextAuction(auctionsIn(came), line), last = view.series[0].points.at(-1)!.date
   const drawn = useMemo(() => { const place = next ?? ('state' in auctions ? null : { label: `${maturityName(line)} auction`, date: last, unknown: true as const }); return place ? { ...view, next: place } : view }, [view, next, auctions, line, last])
-  return <InstrumentHero {...hero} view={drawn} level="The yield" defaultRange="10Y" />
+  return <InstrumentHero {...hero} view={drawn} level="The yield" />
 }
 
 export function InterestBlock({ now, line, waiting, ...at }: Now & Waiting & { line: string }) {

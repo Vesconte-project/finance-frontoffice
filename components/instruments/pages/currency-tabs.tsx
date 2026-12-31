@@ -55,7 +55,7 @@ export function RateChapter({ name, money, home, page, study, none, waiting }: O
   if (none) return around(<NoRate missing="no_basket" name={name} money={money} home={home} />)
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="var(--rate-height)" around={around}>
-      {({ chapter, missing }) => (chapter ? <InstrumentHero label="Exchange rate" view={chapter.view} context={chapter.context} defaultRange="5Y" readings={waiting} /> : around(<NoRate missing={missing ?? 'no_rate'} name={name} money={money} home={home} />))}
+      {({ chapter, missing }) => (chapter ? <InstrumentHero label="Exchange rate" view={chapter.view} context={chapter.context} readings={waiting} /> : around(<NoRate missing={missing ?? 'no_rate'} name={name} money={money} home={home} />))}
     </Answered>
   )
 }

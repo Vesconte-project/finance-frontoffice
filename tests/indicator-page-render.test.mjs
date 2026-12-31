@@ -179,7 +179,7 @@ test('a rate that is a level leads to its country, and has no reading or word of
   assert.deepEqual(headings(html), ['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
   assert.match(text, /Connected to Country Qa North The country of these figures/)
   assert.match(html, /href="\/countries\/qa-north"/)
-  assert.match(text, /\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts in 10 years/)
+  assert.match(text, /\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts since Apr 2010/)
   assert.doesNotMatch(text, /inflation|prices|key readings|our calculation/i)
   // Of many countries, it is tied to none: no heading over nothing.
   assert.deepEqual(headings(draw(Overview, from('qa-waits', { tab: true }))), ['Unemployment rate', 'Next release', 'Latest releases'])
@@ -213,11 +213,11 @@ test('what is true of a column is said in its head, and a row says only how it d
 
 test('the rate leads the first chapter, and its change says that it is the rate that changed', () => {
   const lead = (html) => textOf(/data-lead-stat[^>]*>([^]*?)<div class="InstrumentHero\.root/.exec(html)[1]).trim()
-  assert.match(lead(draw(Overview, from('qa-prices'))), /^\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts in 10 years$/)
+  assert.match(lead(draw(Overview, from('qa-prices'))), /^\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts since Apr 2010$/)
   assert.match(lead(draw(Overview, from('qa-gap'))), /^\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts since Dec 2021$/)
   const figures = read.readIndicatorStudy(answer('qa-prices', 'study'), 'macro:qa-prices')
-  figures.view.ranges.find(({ key }) => key === '10Y').changes[0].value = 0
-  assert.match(lead(draw(Overview, from('qa-prices', { study: ready(figures) }))), /The rate is unchanged in 10 years$/)
+  figures.view.ranges.find(({ key }) => key === 'All').changes[0].value = 0
+  assert.match(lead(draw(Overview, from('qa-prices', { study: ready(figures) }))), /The rate is unchanged since Apr 2010$/)
 })
 
 test('a day that is not kept is said once, with the way to today', () => {

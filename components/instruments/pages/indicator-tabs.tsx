@@ -42,7 +42,7 @@ export function Overview({ tab, links, countries, waits, ...from }: From & { /**
   return (
     <InstrumentPage foot={<SourceLines answers={[study, releases, countries]} />} lead={(
       <Answered answer={study} name={name} ticker={name} page={here} limit="instrument" minHeight="30rem" around={(inside: ReactNode) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
-        {(figures) => (figures.view ? <InstrumentHero label={figures.label} view={figures.view} level="The rate" defaultRange="10Y" />
+        {(figures) => (figures.view ? <InstrumentHero label={figures.label} view={figures.view} level="The rate" />
           : <ResearchChapter id="study" label={figures.label}><NoneRecounted subject={figures.label} recounted={figures.recounted ?? []} room="30rem" /></ResearchChapter>)}
       </Answered>
     )}>

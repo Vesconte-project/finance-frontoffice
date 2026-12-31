@@ -17,6 +17,7 @@ import { linkOf } from '../e2e/fixtures/links.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { gapPoints, instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
 import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
+import { instrumentTimesFixture } from '../e2e/fixtures/instrument-times.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
 
@@ -33,6 +34,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/times-source': { timesOf: (...asked) => times(...asked) },
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), instrumentAuctions: answer('auctions'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/probabilities-source': { rateProbabilities: () => ({ settled: { state: 'ready', data: null } }) },
@@ -76,6 +78,13 @@ const { BEING_BUILT } = load('lib/instruments/being-built.ts')
 const curves = load('components/instruments/pages/yields.tsx').default, banks = load('components/instruments/pages/central-bank.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentRatesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+/** The falls and the periods: what the stub has of one page of the kind stands for every other, and `untimed` is a backend that does not know the question. */
+let untimed = false
+const times = (kind, id) => {
+  if (untimed) return ready(null)
+  const { body } = instrumentTimesFixture(`/v1/instruments/${instrumentTimesFixture(`/v1/instruments/${id}/times`).status === 200 ? id : 'yields:qa-land'}/times`)
+  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id } }, id, kind))
+}
 const { tabsOf } = load('lib/instruments/page.ts')
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -153,12 +162,12 @@ test('a name that is no chapter or block of the tab is a mistake, never a block 
 test('the overview of a government has its figures, and only what no source gives still waits', async () => {
   const { html, content } = await curve('qa-land', 'overview'), text = textOf(html)
   assert.deepEqual(waiting(html), ['10-year, by country', '-', 'Closest'])
-  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Events', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
+  assert.deepEqual(headings(html), ['10-year yield', 'Falls of 20% or more', 'Change by period', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Events', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
   assert.equal(content.mark, undefined)
-  assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
+  assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts since Jan 2, 1985`))
   assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope, Gap to the euro area and Interest /)
   assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
-  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Falls of shares and Changes by period · Source: Qa Exchange · our calculation Inflation · Source: Qa Office · our calculation Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
 })
@@ -425,7 +434,7 @@ test('a bank with many moves has its rate, every bank, its rounds and the other 
   const { html, content } = await bank('qa-reserve'), text = textOf(html)
   assert.deepEqual(waiting(html), ['Next meeting', 'Closest'])
   assert.deepEqual(headings(html), ['Policy rate', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'World shares', 'Related central banks', 'Rate and change'])
-  assert.match(text, /4\.125% Dec 21, 2026 The rate rose 3\.50 pts in 10 years/)
+  assert.match(text, /4\.125% Dec 21, 2026 The rate fell 3\.88 pts since Jan 2, 1990/)
   assert.deepEqual([content.identity.value.date, content.identity.change.period], ['2026-12-21', 'in force since Dec 10, 2026'])
   assert.ok(!/decided/i.test(text))
   assert.match(text, /Points since before the first cut/)

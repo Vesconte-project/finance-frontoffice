@@ -7,18 +7,16 @@ import NoneRecounted from '@/components/instruments/NoneRecounted'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import LateBlock, { type Coming } from '@/components/instruments/LateBlock'
 import { goodsWords, marketName, marketNote, partNote, shopsName, type ConsumerPrices, type InflationPart, type NoFigures } from '@/lib/instruments/consumer-prices'
-import type { InstrumentDate, SeriesRange } from '@/lib/instruments/view'
+import type { InstrumentDate } from '@/lib/instruments/view'
 import styles from './StudyLines.module.css'
 
 /** What a group of goods costs in the shops and what it adds to inflation. Every word is in `lib/instruments/consumer-prices.ts`. */
 
 const PERCENT = { kind: 'percent' } as const, POINTS = { kind: 'points' } as const
-/** The range a chart opens on: ten years, or all of a shorter history. */
-const opensOn = (ranges: readonly SeriesRange[]) => (ranges.find(({ key }) => key === '10Y') ?? ranges[ranges.length - 1])?.key ?? ''
 
 /** What the goods added, over the inflation of the same months: the two are often a hundred times apart, so each has its own scale. */
 function Parts({ name, came: part }: { name: string; came: InflationPart }) {
-  const { part: own, inflation, ranges, gaps, month, goods } = part, [range, setRange] = useState(opensOn(ranges)), [cursor, setCursor] = useState<InstrumentDate | null>(null)
+  const { part: own, inflation, ranges, gaps, month, goods } = part, [range, setRange] = useState(ranges[ranges.length - 1]?.key ?? ''), [cursor, setCursor] = useState<InstrumentDate | null>(null)
   // A line can end because it is counted in another way since: the charts go on to there.
   const until = [own, ...(inflation ? [inflation.series] : [])].flatMap(({ breaks }) => breaks ?? []).reduce((late, date) => (date > late ? date : late), month), dates = { from: own.points[0].date, to: until }, together = { range, cursor, onCursor: setCursor, dates }
   const of = (key: string) => gaps.filter(({ series }) => series === key)
@@ -42,7 +40,7 @@ function Parts({ name, came: part }: { name: string; came: InflationPart }) {
 function Prices({ title, name, came: { series, market, ranges, gaps } }: { title: string; name: string; came: ConsumerPrices }) {
   return (
     <InstrumentPanel title={title} meta="Change over 12 months, euro area" note={marketNote(market) || undefined}>
-      <SeriesChart ariaLabel={`${name}, prices in shops and on the market, change over 12 months`} unit={PERCENT} headline="level" named series={series} ranges={ranges} defaultRange={opensOn(ranges)} gaps={gaps} />
+      <SeriesChart ariaLabel={`${name}, prices in shops and on the market, change over 12 months`} unit={PERCENT} headline="level" named series={series} ranges={ranges} gaps={gaps} />
     </InstrumentPanel>
   )
 }

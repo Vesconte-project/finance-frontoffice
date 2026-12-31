@@ -1,4 +1,5 @@
 import type { PageKind } from './href'
+import { CHANGES_TITLE, FALLS_TITLE, RETURNS_TITLE } from './times'
 
 /**
  * What each kind's page will show, block by block, for an instrument whose figures are not there yet. It is the
@@ -68,6 +69,10 @@ const aside = (title: string, says: string): BuiltPanel => panel(title, 130, 130
 const study = (title: string, says: string, readings: string): BuiltChapter => ({ ...chapter('study', title, 280, 200, says), aside: aside('Key readings', readings) })
 /** Who holds which side of its futures: one block, whatever the kind. */
 const positions = (what: string): BuiltChapter => chapter('positions', 'Futures positions', 240, 200, `Who is long and who is short in US futures on ${what}, each beside its usual range.`)
+/** The two that stand under the first chart, whatever the kind: what it did when shares fell, and over each period. */
+const falls = (says: string, wide = 240, phone = 220): BuiltChapter => chapter('falls', FALLS_TITLE, wide, phone, says)
+const beside = (what: string): BuiltChapter => falls(`Each large fall of shares, and what ${what} did from the same high to the same low.`)
+const returns = (title: string, says: string): BuiltChapter => chapter('returns', title, 280, 220, says)
 /** The last one, with the closest of them in a list. */
 const related = (title: string, says: string, closest: string): BuiltChapter => ({ ...chapter('related', title, 260, 160, says), aside: aside('Closest', closest) })
 
@@ -87,6 +92,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Growth', 'How the index grew over the years you choose, and whether that counts dividends.', 'Price against profit, dividends and size, each beside its usual range.'),
       chapters: [
+        falls('Every large fall of the index, how long it lasted and when the old high was reached again.', 280),
+        returns(RETURNS_TITLE, 'The return of the index after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from the price and how much from dividends.'),
         chapter('map', 'Fund holdings by size', 280, 200, 'The shares of a fund that follows the index, each sized by its weight in the fund.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
@@ -109,6 +116,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: { ...chapter('study', 'Economy', 280, 200, 'The country’s output, prices, rates and debt, one at a time, over the years you choose.'), aside: aside('Latest figures', 'The newest figure of each kind, with its period and how it is counted.') },
       chapters: [
+        falls('Every large fall of the country’s main share index, how long it lasted and when it was over.', 280),
+        returns(RETURNS_TITLE, 'The return of its shares after inflation: in recent years, since the first one and in years of high inflation.'),
         [
           chapter('sectors', 'Output by sector', 200, 160, 'How much of the country’s output manufacturing and services make, year by year.'),
           chapter('connected', 'Connected to', 200, 160, 'The central bank, the currency and the government bonds of the country, each with the reason.'),
@@ -192,6 +201,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Exchange rate', 'What one unit of the currency buys in another, over the years you choose.', 'Rates, inflation and buying power, each beside its usual range.'),
       chapters: [
+        beside('the currency'),
+        returns(CHANGES_TITLE, 'What the currency gained or lost: in recent years, since the first one and in years of high inflation.'),
         group('against-others', 'Currency comparison', [
           panel('Change by currency', 280, 160, 'What each other currency did against this one, over the period you choose.'),
           panel('Days at each rate', 130, 150, 'How many days the currency spent at each rate, and where it stands now.'),
@@ -214,11 +225,11 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Price', 'The price over the years you choose, with the events that moved it.', 'Stocks, demand and the price after inflation, each beside its usual range.'),
       chapters: [
-        chapter('returns', 'Change by period', 150, 130, 'How far the price rose or fell over each period, as traded and after inflation.'),
+        beside('the price'),
+        returns(RETURNS_TITLE, 'What the price did after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('deliveries', 'Price by delivery month', 220, 180, 'What is paid today for delivery in each month ahead, beside the same a year ago.'),
         positions('the commodity'),
         chapter('when-others-fall', '{name} and other assets', 270, 160, 'How the price did in the months when shares and bonds fell.'),
-        chapter('falls', 'Deepest falls', 280, 220, 'The largest drops from a peak, how long each lasted and how long recovery took.'),
         // Their answers can come late and take more room than their places, so nothing stands under them, here and on the tab of companies.
         related('Related companies', 'Companies whose shares move with the price, nearer when the tie is stronger.', 'The companies that move most with the price, with the return of each.'),
       ],
@@ -256,6 +267,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Price', 'The price of the coin over the years you choose, with the events that moved it.', 'Swings, supply and trading, each beside its usual range.'),
       chapters: [
+        beside('the coin'),
+        returns(RETURNS_TITLE, 'The return of the coin after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('slice', 'Portfolio with {name}', 190, 220, 'What a small part of a portfolio in the coin did to its return and its falls.'),
         chapter('entry', 'Returns by holding period', 250, 130, 'The yearly return for every date of buying and selling.'),
         group('others', '{name} and other assets', [
@@ -319,6 +332,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('10-year yield', 'What the 10-year bond has paid a year, over the years you choose, with the events that moved it.', 'The yield after inflation, the slope and the policy rate, each beside its usual range.'),
       chapters: [
+        beside('the yield'),
+        returns(CHANGES_TITLE, 'How far the yield rose or fell: in recent years, since the first one and in years of high inflation.'),
         group('pay', 'Yields by maturity', [
           panel('Interest by maturity', 170, 130, 'What the same money lent earns in a year, from three months to thirty years.'),
           panel('Change in yields', 170, 130, 'How far each maturity moved over the last week and month.'),
@@ -364,6 +379,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Extra yield', 'What companies pay to borrow over what the government pays, over the years you choose.', 'Defaults, debt and lending standards, each beside its usual range.'),
       chapters: [
+        beside('the extra yield'),
+        returns(CHANGES_TITLE, 'How far the extra yield moved: in recent years, since the first one and in years of high inflation.'),
         group('earned', 'Extra yield history', [
           panel('Extra yield breakdown', 220, 150, 'The part of the extra yield that expected defaults explain, and the part they do not.'),
           panel('Months by extra yield', 220, 160, 'How often the extra yield was at each level, and where it stands now.'),
@@ -410,7 +427,11 @@ export function builtTabs(kind: BeingBuiltKind, slug: string): Readonly<Record<s
 /** The page of an index in points that is no price of shares: it has no return, no members and no market around it. */
 export const INDEX_IN_POINTS: BuiltTab = {
   lead: chapter('study', 'Level', 280, 200, 'The level of the index over the years you choose, with its change in points.'),
-  chapters: [chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.')],
+  chapters: [
+    beside('the level'),
+    returns(CHANGES_TITLE, 'How far the level rose or fell: in recent years, since the first one and in years of high inflation.'),
+    chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.'),
+  ],
 }
 
 /** The tab of a country that none of its sources covers: that once, and the countries that have figures. */

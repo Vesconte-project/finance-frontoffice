@@ -226,8 +226,3 @@
 .awaited {
   min-height: 100svh;
 }
-
-/* A panel in a place that is taller than it. */
-.kept {
-  display: grid;
-}

@@ -16,7 +16,7 @@ import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } f
 import { headlineOf } from '@/lib/instruments/headline'
 import { OTHER_RATE } from '@/lib/instruments/rate-sources'
 import { RECOUNTED, recountedNote } from '@/lib/instruments/recounted'
-import { evened, gapsOf, heldFrom, heldStops, rateBreaksIn, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
+import { evened, gapsOf, heldFrom, heldStops, manyTimes, rateBreaksIn, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentChange } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -51,8 +51,6 @@ export type InstrumentHeroProps = {
   instead?: ReactNode
   /** The figure over the chart is of the first line alone, and the lines are named under it. */
   firstLeads?: boolean
-  /** Of the view that is shown, until the reader chooses another range that it has. */
-  defaultRange?: string
   onRange?: (key: string) => void
 }
 
@@ -64,11 +62,12 @@ export type InstrumentHeroProps = {
  * Nothing is written on the chart: a day is read by hovering, tapping, or with the arrow keys,
  * in both panes at once.
  *
- * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
+ * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" />`
  */
-export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, note, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, note, readings, more, actions, instead, firstLeads = false, onRange }: InstrumentHeroProps) {
   const [rangeKey, setRangeKey] = useState('')
-  const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges.find((item) => item.key === defaultRange) ?? view.ranges[view.ranges.length - 1]
+  // The longest, until the reader chooses another: a short one is never read before the whole history (FV-NEXT).
+  const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges[view.ranges.length - 1]
   /** What happened: of the whole subject, or what the range has of its own. */
   const happened = useMemo(() => range.marks ?? { label: 'Events', marks: view.marks ?? [] }, [range, view])
   const [chosen, setChosen] = useState(view.measures[0]?.key ?? '')
@@ -105,7 +104,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       {firstLeads && view.series.length > 1 ? <ChartLegend items={view.series.map(({ key, label: of }, line) => ({ key, label: of, look: LOOKS[line] }))} /> : null}
       <div className={styles.main} data-alone={!measure || undefined} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? rest} aria-valuetext={`${spoken(reading ?? stops[rest])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
         <ChartContainer className={styles.canvas} loadingText="">
-          {({ width, height }) => <MainPane width={width} height={height} view={view} happened={happened.marks.length > 0} lines={lines} marks={marks} mark={mark} log={range.log === true || (!led && change !== null && (head?.rows[0]?.level ?? null) !== null)} dated={!measure} {...panes} />}
+          {({ width, height }) => <MainPane width={width} height={height} view={view} happened={happened.marks.length > 0} lines={lines} marks={marks} mark={mark} log={range.log === true || (!led && change?.unit !== 'points' && manyTimes(lines))} dated={!measure} {...panes} />}
         </ChartContainer>
       </div>
       {measure ? (
