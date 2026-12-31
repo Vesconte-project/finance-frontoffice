@@ -143,6 +143,35 @@ test('columns are asked for one set at a time, and countries compared stay', asy
   await expect(table.getByRole('group', { name: /^Compared/ }).getByRole('button', { name: 'No source' }).first()).toBeVisible()
 })
 
+test('countries and columns chosen right after one another are both kept', async ({ page }) => {
+  const table = chapter(page, 'table'), compared = table.getByRole('group', { name: /^Compared/ })
+  const both = async () => {
+    await expect(compared).toContainText('Government debt, Q2 2026')
+    await expect(compared).toContainText('Qa South')
+    await expect(page).toHaveURL((url) => url.searchParams.get('with') === 'qa-north.qa-south' && url.searchParams.get('columns') === 'debt')
+  }
+  await page.goto('/countries?with=qa-north')
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  // The columns, before the page has drawn the address of the country.
+  const south = await table.getByRole('checkbox', { name: 'Compare Qa South' }).elementHandle(), debt = await table.getByRole('radio', { name: 'Debt' }).elementHandle()
+  await page.evaluate(([first, then]) => { (first as HTMLElement).click(); (then as HTMLElement).click() }, [south, debt])
+  await both()
+
+  // The country, while the columns are on their way.
+  await page.goto('/countries?with=qa-north')
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve })
+  await page.route((url) => url.searchParams.get('columns') === 'debt', async (route) => { await held; await route.continue() })
+  const asked = page.waitForRequest((request) => new URL(request.url()).searchParams.get('columns') === 'debt')
+  await table.getByRole('radio', { name: 'Debt' }).click()
+  await asked
+  await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
+  await expect(compared).toContainText('Qa South')
+  send()
+  await both()
+})
+
 test('the list keeps the focus of the reader who presses a figure', async ({ page }) => {
   await page.goto('/countries/qa-north')
   const link = latest(page).getByRole('link', { name: /^Policy rate/ })
