@@ -18,7 +18,7 @@ import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
 import { recountedNote } from '@/lib/instruments/recounted'
-import { BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
+import { acrossPeriods, BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
 
 const PERCENT = { kind: 'percent' } as const
 export const TRADED = 'traded', REAL = 'real'
@@ -95,7 +95,7 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
         const panel = (
           <SwitchPanel
             metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
-            notes={{ [TRADED]: !traded?.changes.length ? undefined : front ? noteOf(data) || undefined : together(stepped, earlyNote(traded, traded.to)), [REAL]: beside ? <Suspense><UnderReal beside={beside} note={!front ? stepped : month && !month.front ? OTHER_PRICE : together(TWO_PRICES, stepped)} /></Suspense> : undefined }}
+            notes={{ [TRADED]: !traded?.changes.length ? undefined : together(...(front ? [noteOf(data)] : [stepped, earlyNote(traded, traded.to)]), acrossPeriods(traded.changes)), [REAL]: beside ? <Suspense><UnderReal beside={beside} note={!front ? stepped : month && !month.front ? OTHER_PRICE : together(TWO_PRICES, stepped)} /></Suspense> : undefined }}
             choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
             views={{
               [TRADED]: own,

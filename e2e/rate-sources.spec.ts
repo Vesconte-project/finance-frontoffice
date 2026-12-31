@@ -101,6 +101,31 @@ for (const width of [1440, 390]) {
   })
 }
 
+test('the change of a commodity by period says it once under its bars', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/commodities/qa-two-rates?currency=EUR')
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    const periods = page.locator('[data-research-chapter="returns"]').filter({ visible: true })
+    await expect(periods.getByText(/Exchange rates from two sources\.$/)).toBeVisible()
+    await expect(periods.getByText(/two sources/).filter({ visible: true })).toHaveCount(1)
+  }
+})
+
+for (const width of [1440, 768, 390, 320]) {
+  test(`the change of a commodity by period keeps the room of its place when it comes late, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await wider(page)
+    await page.goto('/commodities/qa-two-rates-late?currency=EUR', { waitUntil: 'commit' })
+    const periods = page.locator('[data-research-chapter="returns"]').filter({ visible: true }), tall = async () => (await periods.boundingBox())!.height
+    await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
+    await page.evaluate(() => document.fonts.ready)
+    const before = await tall()
+    await expect(periods.getByText(/two sources/)).toBeVisible({ timeout: 15_000 })
+    expect(Math.abs(await tall() - before)).toBeLessThanOrEqual(1)
+  })
+}
+
 test('the funds that hold a coin say it once under them', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto('/crypto/qa-two-rates-funds/funds-companies?currency=EUR')

@@ -6,7 +6,7 @@ import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-ti
 import { listed } from './format'
 import { earlyWords, type IndicatorSources } from './indicator'
 import type { Link, Links } from './links'
-import { ACROSS_RATES } from './rate-sources'
+import { ACROSS_RATES_ALONE } from './rate-sources'
 import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
@@ -112,7 +112,7 @@ export type ByMonth = {
 /** Said under what shows the price of the month `at`, where that is an early estimate. */
 export const earlyNote = ({ early, to }: Pick<ByMonth, 'early' | 'to'>, at: InstrumentDate | null): string | null => (early && at === to ? earlyWords('The price', to) : null)
 
-export type PeriodChange = { key: string; /** Null from or to a price of zero or less, or for the reason in `missing`. */ value: number | null; missing?: string; /** "since Apr 12, 2001", where it does not start when the period does, and what else has to be known of its two ends. */ late?: string }
+export type PeriodChange = { key: string; /** Null from or to a price of zero or less, or for the reason in `missing`. */ value: number | null; missing?: string; /** "since Apr 12, 2001", where it does not start when the period does. */ late?: string; /** Its two ends have exchange rates of different sources. */ acrossRates?: true }
 /** The change of a commodity's price over each period, of the line on the page. */
 export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across' | 'noChanges' | 'ofOne'> & {
   front: boolean
@@ -127,9 +127,11 @@ export function periodsOf({ title, noChange, across, noChanges, ofOne, basis, ch
   return {
     title, noChange, across, noChanges, ofOne, front: basis === 'front contract', monthly: monthly !== null, ...(month ? { month } : {}),
     // A line of one month has a value, and no period yet.
-    traded: value ? { to: value.date, ...(early ? { early } : {}), changes: (chapter?.view.ranges ?? []).map(({ key, late, acrossRates, changes: [change] }) => { const said = [late, acrossRates && ACROSS_RATES].filter(Boolean).join(', '); return { key, value: change?.value ?? null, ...(said ? { late: said } : {}) } }) } : null,
+    traded: value ? { to: value.date, ...(early ? { early } : {}), changes: (chapter?.view.ranges ?? []).map(({ key, late, acrossRates, changes: [change] }) => ({ key, value: change?.value ?? null, ...(late ? { late } : {}), ...(acrossRates ? { acrossRates } : {}) })) } : null,
   }
 }
+/** Said once under the bars of the periods. It names none of them: a longer note takes a row more than the place of a price that comes late. */
+export const acrossPeriods = (changes: readonly PeriodChange[]): string | null => (changes.some(({ key, value, acrossRates }) => value !== null && acrossRates && Object.hasOwn(SPAN, key)) ? ACROSS_RATES_ALONE : null)
 /** The line by month of the grade that is read, or nothing: "monthly_brent" for "front_brent". */
 export const monthlyOf = (lines: readonly MarketLine[], line = lines[0]?.key ?? ''): string | null => lines.find(({ key, basis }) => basis === 'average of the month' && gradeOf(key) === gradeOf(line))?.key ?? null
 

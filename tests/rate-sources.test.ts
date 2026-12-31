@@ -6,8 +6,8 @@ import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../l
 import { readMoves, readRelated, readStudy } from '../lib/instruments/fund-reader'
 import { acrossWords } from '../lib/instruments/held-funds'
 import { readMarketRelated, readMarketStudy } from '../lib/instruments/market-reader'
-import { periodsOf, type MarketKind } from '../lib/instruments/markets'
-import { acrossNote, otherRateNote } from '../lib/instruments/rate-sources'
+import { acrossPeriods, periodsOf, type MarketKind } from '../lib/instruments/markets'
+import { acrossNote, acrossRows, otherRateNote } from '../lib/instruments/rate-sources'
 import { MULTIPLIED, partNotes, partsOfCountry } from '../lib/instruments/return-parts'
 import { rateBreaksIn, runsOf, timed, timeOf } from '../lib/instruments/series'
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any -- the tests compile to CommonJS, and change whatever they like in an answer */
@@ -67,11 +67,21 @@ test('a change over the day says so after its period, and one that is not keeps 
   assert.ok(market(COIN, coin).change!.period!.endsWith(`, ${ACROSS}`))
 })
 
-test('the periods of a commodity say it beside each change', () => {
-  const body = sent(`${OIL}/study`, 'currency=EUR'), late = (answer: Json) => periodsOf(market(OIL, answer)).traded!.changes.map((one) => one.late)
-  const plain = late(without(body))
-  assert.deepEqual(late(body), plain.map((words, at) => (crossed(body)[at] ? [words, ACROSS].filter(Boolean).join(', ') : words)))
-  assert.ok(late(body).includes(ACROSS))
+test('the periods of a commodity say it once for all of them', () => {
+  const body = sent(`${OIL}/study`, 'currency=EUR'), changes = (answer: Json) => periodsOf(market(OIL, answer)).traded!.changes
+  assert.equal(acrossPeriods(changes(body)), 'Exchange rates from two sources.')
+  assert.equal(acrossPeriods(changes(without(body))), null)
+  // The day that a change starts on stays what it was, and one without a figure has nothing to say it of.
+  assert.deepEqual(changes(body).map(({ late }) => late), changes(without(body)).map(({ late }) => late))
+  assert.equal(acrossPeriods(changes(body).map((one) => (one.acrossRates && one.key !== 'All' ? { ...one, value: null } : one))), null)
+})
+
+test('a table of rows names the periods in the order of its columns, and a change that is missing is none of them', () => {
+  const row = (changes: Record<string, number | null>, acrossRates?: string[]) => ({ changes, acrossRates }), PERIODS = ['1M', '1Y', '5Y']
+  // The first row is too young for a month's neighbour: the order is still the one of the table.
+  assert.equal(acrossRows(PERIODS, [row({ '1M': null, '1Y': 2, '5Y': 3 }, ['1Y', '5Y']), row({ '1M': 1, '1Y': 2, '5Y': 3 }, ['1M', '1Y', '5Y'])]), 'Changes over 1M, 1Y and 5Y have exchange rates from two sources.')
+  assert.equal(acrossRows(PERIODS, [row({ '1M': 1, '1Y': 2, '5Y': 3 }), row({ '1M': 1, '1Y': 2, '5Y': 3 }, ['1Y'])]), 'Some changes over 1Y have exchange rates from two sources.')
+  assert.equal(acrossRows(PERIODS, [row({ '1M': 1, '1Y': 2, '5Y': null })]), null)
 })
 
 test('where a return came from says it under the parts of each period that goes over the day', () => {

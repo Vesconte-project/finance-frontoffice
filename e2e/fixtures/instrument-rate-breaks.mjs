@@ -8,7 +8,7 @@
  * - `crypto:qa-two-rates`      a coin in dollars, read in euros, with the others beside it
  * - `crypto:qa-two-rates-funds`   the same with the funds that hold it, read in euros
  * - every country in Swedish kronor (`COUNTRIES_IN`): their changes over 1M, 1Y and 5Y, but those of one that no rate changed for
- * - `commodity:qa-two-rates`   a price in dollars, read in euros
+ * - `commodity:qa-two-rates`   a price in dollars, read in euros, and `-late` the same, with its price long after the page
  * - `QAFTR`                    a fund in dollars, read in euros: its line, the funds beside it, and what the exchange rate did in each year
  */
 import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
@@ -44,6 +44,7 @@ const ASKED = {
   'crypto:qa-two-rates': { fixture: instrumentMarketsFixture, base: 'crypto:qa-bit', name: 'Qa Two Rates', own: 'USD' },
   'crypto:qa-two-rates-funds': { fixture: instrumentMarketsFixture, base: 'crypto:qa-funds', name: 'Qa Two Rates Funds', own: 'USD' },
   'commodity:qa-two-rates': { fixture: instrumentCommoditiesFixture, base: 'commodity:qa-oil', name: 'Qa two rates', own: 'USD' },
+  'commodity:qa-two-rates-late': { fixture: instrumentCommoditiesFixture, base: 'commodity:qa-oil', name: 'Qa two rates late', own: 'USD', delayMs: 3000 },
   QAFTR: { fixture: instrumentFundFixture, base: 'QAFLC', name: 'Qa Two Rates Fund', own: 'USD' },
 }
 
@@ -63,7 +64,7 @@ export function instrumentRateBreaksFixture(path, query = new URLSearchParams())
   if (!came || came.status !== 200) return came
   const was = (came.body.instrument ?? came.body.instruments?.[0])?.name, text = JSON.stringify(came.body).replaceAll(`"${known.base}"`, `"${id}"`), body = JSON.parse(was ? text.replaceAll(JSON.stringify(was), JSON.stringify(known.name)) : text)
   const converted = query.get('currency') && query.get('currency') !== known.own, line = query.get('line') ?? undefined, counts = !known.line || line === known.line || rest !== 'study'
-  return { ...came, body: converted && counts && Object.hasOwn(WAYS, rest ?? '') ? WAYS[rest](body) : body, ...(known.delayMs && line === known.line ? { delayMs: known.delayMs } : {}) }
+  return { ...came, body: converted && counts && Object.hasOwn(WAYS, rest ?? '') ? WAYS[rest](body) : body, ...(known.delayMs && line === known.line && rest === 'study' ? { delayMs: known.delayMs } : {}) }
 }
 
 /** Their rows in the search list. */
