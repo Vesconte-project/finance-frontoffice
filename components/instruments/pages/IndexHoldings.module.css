@@ -1,0 +1,47 @@
+/* The room a block keeps when its answer comes after the page: that of a full one. */
+.mapRoom {
+  min-height: calc(clamp(22rem, 14rem + 18vw, 32rem) + 12.75rem);
+}
+
+.changesRoom {
+  min-height: 27rem;
+}
+
+/* Where the map is a row for each sector (its own 36rem): measured with eleven sectors and one not known. */
+@media (max-width: 663.98px) {
+  .mapRoom {
+    min-height: 62rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .changesRoom {
+    min-height: 40rem;
+  }
+}
+
+.sides {
+  display: grid;
+  gap: 1.75rem 2.5rem;
+  min-width: 0;
+}
+
+.sides section {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.sides h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@container instrument-page (width >= 60rem) {
+  .sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -6,11 +6,14 @@ import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
 import { ready, type Answer } from './answer'
 import { answered, ask, BAND_MS, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
-import { readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
-import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
+import { isSeenThrough, listBefore, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
+import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, ListChanges, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
 
-/** Reads what a fund's page draws, one request for each answer however many blocks use it. */
+/** Reads what a fund's page draws, and an index's of the fund it is seen through, by the id of either: one request for each answer however many blocks use it. */
+
+/** Nothing is held of it. An index has no list too where the backend does not know the question of an index yet. */
+const noneHeld = (id: string, error: unknown) => notFound(error) || (isSeenThrough(id) && unsupportedMoney(error))
 
 const fetched = (symbol: string, end: string, context: string) => ask(symbol, end, `backend.fund.${context}`)
 
@@ -37,12 +40,12 @@ async function added(symbol: string, read: FundRead, money: string | null): Prom
 /** What it holds now; `data` is null when no list of it is held, or nobody knows the ticker. */
 export const fundMembers = cache(async (symbol: string): Promise<Answer<FundMembers | null>> => {
   try {
-    const members = readMembers(await fetched(symbol, 'members', 'members'), symbol, today())
+    const members = readMembers(await first(symbol, 'members', 'members'), symbol, today())
     sawPart(symbol, 'list', members !== null)
     if (members) sawPart(symbol, 'spread', members.river !== null)
     return ready(members)
   } catch (error) {
-    if (!notFound(error)) return failure('fund', error)
+    if (!noneHeld(symbol, error)) return failure('fund', error)
     sawPart(symbol, 'list', false)
     return ready(null)
   }
@@ -60,8 +63,33 @@ export const fundMap = cache(async (symbol: string): Promise<Answer<FundMapSoon>
 
 const answer = <T,>(read: () => Promise<T>) => answered('fund', read)
 
-export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough>> =>
-  answer(async () => readThrough(await fetched(symbol, 'members/history', 'history'), symbol)))
+/** What it held on every date. Null only for an index that no fund's list is held of. */
+export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough | null>> => answer(async () => {
+  try {
+    return readThrough(await fetched(symbol, 'members/history', 'history'), symbol, today())
+  } catch (error) {
+    if (isSeenThrough(symbol) && noneHeld(symbol, error)) return null
+    throw error
+  }
+}))
+
+/** What is in its newest list and not in the one before, and the other way round: both are read whole. */
+export const fundChanges = cache((symbol: string): Promise<Answer<ListChanges | null>> => answer(async () => {
+  let newest: unknown
+  try {
+    newest = await first(symbol, 'members', 'members')
+  } catch (error) {
+    if (noneHeld(symbol, error)) return null
+    throw error
+  }
+  const lists = listBefore(newest, symbol)
+  if (!lists) return null
+  const page = (date: string, number: number) => fetched(symbol, `members?date=${date}&page=${number}`, 'changes')
+  const rest = (date: string, pages: number) => Promise.all(Array.from({ length: pages - 1 }, (_, index) => page(date, index + 1)))
+  const before = async (date: string) => { const start = await page(date, 0); return [start, ...await rest(date, listBefore(start, symbol)?.pages ?? 1)] }
+  const [now, then] = await Promise.all([rest(lists.date, lists.pages), lists.before ? before(lists.before) : []])
+  return readChanges([newest, ...now], then, symbol, today())
+}))
 
 export const fundOverlap = cache((symbol: string): Promise<Answer<FundOverlap | null>> =>
   answer(async () => readOverlap(await fetched(symbol, 'overlap', 'overlap'), symbol)))
