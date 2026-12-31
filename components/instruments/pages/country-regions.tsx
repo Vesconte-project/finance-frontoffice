@@ -18,7 +18,7 @@ import { dataOf, heldOf, limitOf, useKeyedReads, type Held } from '@/hooks/useKe
 import { NO_FIGURES, NO_FIGURES_HERE } from '@/lib/instruments/country-figures'
 import { PLACES, roomRegions } from '@/lib/instruments/country-rooms'
 import { outlinesOf, type Outlines } from '@/lib/instruments/outlines'
-import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, rentWords, FEW_PLACES, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
+import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, rentWords, fewPlaces, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
 import styles from './CountryRegions.module.css'
 
 /**
@@ -97,7 +97,7 @@ function Places({ view, place, busy, onSelect, many }: { view: PlacesView; place
   const told = rent ? <Told view={view} place={place} /> : null
   return (
     <div className={styles.busy} aria-busy={busy || undefined}>
-      <InstrumentPanel meta={viewWords(view)} note={<>{view.period ? null : <span className={styles.foot}>{FEW_PLACES}</span>}{later ? <span className={styles.foot}>{later}</span> : null}{note ? <span className={styles.foot}>{note}</span> : null}<SourceWords sources={view.sources} />{outlines ? <Credit {...outlines} /> : null}</>}>
+      <InstrumentPanel meta={viewWords(view)} note={<>{view.period ? null : <span className={styles.foot}>{fewPlaces(figure)}</span>}{later ? <span className={styles.foot}>{later}</span> : null}{note ? <span className={styles.foot}>{note}</span> : null}<SourceWords sources={view.sources} />{outlines ? <Credit {...outlines} /> : null}</>}>
         {outlines ? (
           <div className={styles.pair}>
             <div>

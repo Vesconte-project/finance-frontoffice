@@ -35,7 +35,7 @@ export type HomePrices = Read & {
 export type HomesPriced = 'open_market' | 'existing' | 'flats'
 export type HowPriced = 'sold' | 'appraised'
 export type AveragePrice = Read & { homes: HomesPriced; price: HowPriced; per: 'square metre' | 'home'; every: 'month' | 'quarter' | 'year'; unit: InstrumentUnit; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
-export type LoanRates = Read & { /** The country: whose money its loans are in. */ id: string; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
+export type LoanRates = Read & { /** The country: whose money its loans are in. */ id: string; /** The rate has the recurring commissions in it, not the set-up fees, and is only of loans agreed for the first time. Else renegotiated loans count and charges do not. */ withCommissions?: true; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
 /** How much of the new home loans has a rate that is variable or fixed for up to a year at first, in the country and in the euro area. `rest`: what is left of the country's newest month. No line at all where that month is the only one. */
 export type LoanTypes = LoanRates & { name: string; month: InstrumentDate; /** Of the country in that month. */ share: number; rest: number }
 /** Prices over incomes. `compared`: how far they stand from their own average of all the years, in percent. Else the index itself, as years counted in two ways have no average. */
@@ -69,9 +69,9 @@ export const AFTER_INFLATION = 'After inflation', BEFORE_INFLATION = 'Before inf
 export const LOANS = { own: 'New loans', all: 'All loans', area: 'New loans, euro area' } as const
 /** The countries of the EU whose loans are in their own money. */
 const OWN_MONEY: ReadonlySet<string> = new Set(['country:czechia', 'country:denmark', 'country:poland', 'country:sweden'])
-export const ratesNote = ({ id, series }: Pick<LoanRates, 'id' | 'series'>) => {
+export const ratesNote = ({ id, series, withCommissions }: Pick<LoanRates, 'id' | 'series' | 'withCommissions'>) => {
   const area = series.some(({ label }) => label === LOANS.area)
-  return `New loans include renegotiated ones.${OWN_MONEY.has(id) ? ` They are in the country’s own money${area ? ', and those of the euro area in euros' : ''}.` : ''}${area ? ' The euro area is of the countries that were in it each month.' : ''}`
+  return `${withCommissions ? 'Recurring commissions included, set-up fees not. Only loans whose rate was agreed for the first time.' : 'New loans include renegotiated ones.'}${OWN_MONEY.has(id) ? ` They are in the country’s own money${area ? ', and those of the euro area in euros' : ''}.` : ''}${area ? ' The euro area is of the countries that were in it each month.' : ''}`
 }
 /** The two parts. The second is not all fixed: most of it can be loans that turn variable later. */
 export const LOAN_TYPES = { short: 'Variable or fixed up to 1 year', long: 'Fixed for more than 1 year at first' } as const

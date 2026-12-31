@@ -137,6 +137,10 @@ test('a fall below one percent keeps its decimal', () => {
 test('the euro area is spoken of only where its line is', () => {
   assert.equal(ratesNote(rates('qa-homes')!), 'New loans include renegotiated ones. The euro area is of the countries that were in it each month.')
   assert.equal(ratesNote(rates('qa-homes', (body) => { body.series.pop() })!), 'New loans include renegotiated ones.')
+  // A country that counts in another way says its own, and never that renegotiated loans are in it.
+  const own = rates('qa-homes-asked')!
+  assert.deepEqual([own.withCommissions, own.series.map(({ label }) => label), ratesNote(own)], [true, ['New loans'], 'Recurring commissions included, set-up fees not. Only loans whose rate was agreed for the first time.'])
+  assert.throws(() => rates('qa-homes-asked', (body) => { body.basis = 'another' }), AnswerError)
 })
 
 test('prices over incomes counted in two ways are drawn without the average that they do not have', () => {

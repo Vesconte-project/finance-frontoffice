@@ -14,8 +14,9 @@ import { LowerPane, MainPane, readLines, useStudyReading, written } from '@/comp
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
+import { OTHER_RATE } from '@/lib/instruments/rate-sources'
 import { RECOUNTED, recountedNote } from '@/lib/instruments/recounted'
-import { evened, gapsOf, heldFrom, heldStops, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
+import { evened, gapsOf, heldFrom, heldStops, rateBreaksIn, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentChange } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -84,14 +85,14 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key), recountsOf(item)) : evened(timed(item.points, from), recountsOf(item), happened.marks.map(({ date }) => timeOf(date)))))
+    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key), recountsOf(item)) : evened(timed(item.points, from), recountsOf(item), [...happened.marks, ...rateBreaksIn(item)].map(({ date }) => timeOf(date)))))
     const gaps = gapsOf(view.gaps ?? [], series[0].key), own = recountsOf(series[0], lines[0]), stops = series[0].draw === 'steps' ? heldStops(lines[0], gaps, own) : stopsOf([lines[0]], gaps, from, own), to = stops[stops.length - 1].time
-    return { from, to, lines, stops, recounts: series.map((item, line) => recountsOf(item, lines[line]).filter(({ time }) => time <= to)) }
+    return { from, to, lines, stops, recounts: series.map((item, line) => recountsOf(item, lines[line]).filter(({ time }) => time <= to)), rates: [...new Set(series.flatMap((item, line) => rateBreaksIn(item, lines[line]).filter(({ time }) => time <= to).map(({ date }) => date)))].sort() }
   }, [view, range, happened])
-  const { from, to, lines, stops, recounts } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
+  const { from, to, lines, stops, recounts, rates } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
   const marks = useMemo(() => happened.marks.map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [happened, from, to])
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
-  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : readLines({ view, lines, recounts }, at).map((row) => `${view.series.length > 1 ? `${row.label} ` : ''}${written(row.value, view.unit)}${row.anew ? `, ${RECOUNTED}` : ''}`).join(', ')}`
+  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : readLines({ view, lines, recounts }, at).map((row) => `${view.series.length > 1 ? `${row.label} ` : ''}${written(row.value, view.unit)}${row.anew ? `, ${RECOUNTED}` : ''}${row.turned ? `, ${OTHER_RATE}` : ''}`).join(', ')}`
 
   // A range that goes over a new way of counting has no change: its value stands then, never that of a shorter one.
   const led = level || over, counts = range.context ?? context, change = range.changes[0] ?? null, head = headlineOf({ headline: led || !change ? 'level' : 'return', series: firstLeads ? view.series.slice(0, 1) : view.series, range, unit: view.unit })
@@ -122,7 +123,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       <RecountNotes lines={[
         ...view.series.map(({ key, label: of }, line) => ({ key, of: view.series.length > 1 ? of : undefined, from: recounts[line].map(({ date }) => date) })),
         ...(measure ? [{ key: measure.key, of: measure.label, from: recountsOf(measure).filter(({ time }) => time > from && time <= to).map(({ date }) => date) }] : []),
-      ]} />
+      ]} rates={rates} />
       <div className={styles.foot}>
         <p className={styles.next}>
           {note ? <span>{note}</span> : null}

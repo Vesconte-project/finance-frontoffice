@@ -320,7 +320,7 @@ export function tickerSummaryFixture(ticker) {
     ] : [],
     ...(['QAS', 'QAM'].includes(ticker) ? { profile: {
       ticker, about: 'A synthetic company description for browser QA.',
-      aboutSource: ticker === 'QAS' ? 'yahoo_finance' : 'data_ops', aboutFetchedAt: '2026-10-30T23:55:00Z',
+      ...(ticker === 'QAS' ? { aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance' } : { aboutSource: 'data_ops', aboutSourceName: null }), aboutFetchedAt: '2026-10-30T23:55:00Z',
       returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [],
       profile: [], portfolio: [], distributions: [], risk: [],
     } } : {}),

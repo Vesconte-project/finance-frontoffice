@@ -21,6 +21,7 @@ import type { CountrySet } from '@/lib/instruments/country'
 import { placeOf, REGIONS } from '@/lib/instruments/country-places'
 import { formatInstrumentDate, listed } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
+import { acrossNote } from '@/lib/instruments/rate-sources'
 
 /** The blocks of the page of all countries that have figures. What each asks for is in the address, and is asked of the server; the one drawn stays until it comes. */
 
@@ -91,8 +92,9 @@ const inRegion = (region: string) => ({ key }: { key: string }) => region === 'A
 function MarketTables({ view, asked, choice }: { view: CountriesMarket; asked: CountriesAsked; choice: ReactNode }) {
   const [region, setRegion] = useState('All'), here = inRegion(region)
   const groups = view.groups.map((group) => ({ ...group, rows: group.rows.filter(here) })).filter(({ rows }) => rows.length), none = view.none.filter(here)
+  const across = acrossNote(groups.flatMap(({ rows }) => rows.flatMap((row) => view.periods.flatMap((period) => (row.changes[period] === null ? [] : [{ period, across: row.acrossRates?.includes(period) ?? false }])))))
   return (
-    <InstrumentPanel note={view.missing ? undefined : `Changes in ${moneyWords(view.money)}, to ${formatInstrumentDate(view.date!)}.`}>
+    <InstrumentPanel note={view.missing ? undefined : [`Changes in ${moneyWords(view.money)}, to ${formatInstrumentDate(view.date!)}.`, across].filter(Boolean).join(' ')}>
       <ChoiceRow>
         {choice}
         {view.missing ? null : <ChoiceControl listed label="Region" options={everyOption(REGIONS)} value={region} onChange={setRegion} />}

@@ -174,6 +174,14 @@ test('the line follows the type when nothing else is reported, and a page is sen
   for (const [symbol, address] of Object.entries(pages)) assert.equal(html.includes(address), symbol === 'AAPL', symbol)
 })
 
+test('the line under the description names who wrote it, by the name in the answer', () => {
+  const under = (fundamentals) => draw('QAS', { description: 'It makes things.', fundamentals: { aboutFetchedAt: '2026-10-30T23:55:00Z', holdings: [], sectorWeights: [], distributions: [], risk: [], ...fundamentals } }).match(/data-description-source="">(.*?)<\/p>/)?.[1]
+  assert.equal(under({ aboutSource: 'yahoo_finance' }), 'Source: Yahoo Finance · retrieved Oct 30, 2026')
+  assert.equal(under({ aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance' }), 'Source: Yahoo Finance · retrieved Oct 30, 2026')
+  assert.equal(under({ aboutSource: 'another_source', aboutSourceName: 'Another source' }), 'Source: Another source · retrieved Oct 30, 2026')
+  assert.equal(under({ aboutSource: 'another_source', aboutSourceName: null }), undefined)
+})
+
 /* ---- The check run by hand ---- */
 
 test('the check tells a refusal to robots from an address that is wrong', () => {

@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import type { Phase } from '@/lib/companies/choice'
+import { figuresFrom } from '@/lib/companies/figures'
 import type { Order } from '@/lib/companies/order'
 import { METHOD, OWN_ORDER, OWN_SHARES } from '@/lib/companies/words'
 import { formatFullDay } from '@/lib/format-date'
@@ -21,19 +22,19 @@ export default function Aside({ board, order, phase, size, stageRef }: { board: 
       </div>
       <div className={styles.note}>
         <p>{phase === 'ordered' ? `${OWN_ORDER} ` : ''}{OWN_SHARES}</p>
-        <Method asOf={catalogue.asOf} />
+        <Method asOf={catalogue.asOf} from={figuresFrom(catalogue.sources)} />
         {size === 'phone' && board.folded && board.choice.counted.length > 1 ? <p className={styles.barKey}><BarKey /></p> : null}
       </div>
     </aside>
   )
 }
 
-function Method({ asOf }: { asOf: string }) {
+function Method({ asOf, from }: { asOf: string; from: string | null }) {
   return (
     <details className={styles.method}>
       <summary>How the order works</summary>
       <ol>{METHOD.map((step) => <li key={step}>{step}</li>)}</ol>
-      <p>Figures from company filings and Yahoo Finance. Updated {formatFullDay(asOf)}.</p>
+      <p>{[from, `Updated ${formatFullDay(asOf)}.`].filter(Boolean).join(' ')}</p>
     </details>
   )
 }

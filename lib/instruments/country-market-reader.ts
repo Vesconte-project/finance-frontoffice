@@ -134,7 +134,7 @@ export function readCountriesMarket(payload: unknown, money: string, listed: rea
   const bubbles = lands.flatMap(([id, name]): CountryBubble[] => {
     const place = placeOf(slugOf(id)), own = found.get(id)
     return place ? [{
-      key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}), ...(own?.row.late ? { late: own.row.late } : {}),
+      key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}), ...(own?.row.late ? { late: own.row.late } : {}), ...(own?.row.acrossRates ? { acrossRates: own.row.acrossRates } : {}),
       sizes: Object.fromEntries(SIZES.map(([key]) => [key, [size(id, key)]])), shades: Object.fromEntries(periods.map((period) => [period, [own?.row.changes[period] ?? null]])),
       missing: Object.fromEntries(periods.flatMap((period) => (own && own.row.changes[period] !== null ? [] : [[period, own ? own.row.why ?? NOT_OLD : WITHOUT_MARKET.no_figures]]))),
     }] : []

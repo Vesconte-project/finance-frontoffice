@@ -80,6 +80,8 @@ export function recountsOf({ points, breaks = [] }: Pick<InstrumentSeries, 'poin
   const from = drawn ? drawn[0]?.time ?? Infinity : timeOf(points[0]?.at ?? points[0]?.date ?? '')
   return breaks.map((date) => ({ date, time: timeOf(points.find((point) => point.date === date)?.at ?? date) })).filter(({ time }) => time > from)
 }
+/** The first days at an exchange rate of another source (`rate-sources.ts`), by the same rule: they are marked, and the line goes on over them. */
+export const rateBreaksIn = ({ points, rateBreaks }: Pick<InstrumentSeries, 'points' | 'rateBreaks'>, drawn?: readonly TimedPoint[]): Recount[] => recountsOf({ points, breaks: rateBreaks }, drawn)
 /** The one that stands between two times: what was so at the first of them is not known to be so at the other. */
 const crossed = (recounts: readonly Recount[], from: number, to: number) => recounts.some(({ time }) => time > from && time <= to)
 /** The one since which a line has no figure yet at a time: a rate over 12 months has none until both its ends are counted alike. */

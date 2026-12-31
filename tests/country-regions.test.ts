@@ -55,7 +55,7 @@ test('every outline names its source with a link, and none is of Eurostat', () =
 })
 
 test('the place of late regions is drawn with as many of them as the country has, and with its map', () => {
-  const sizes = Object.entries(codes).map(([country, levels]) => [country, (levels.nuts3 ?? levels.municipality).length])
+  const sizes = Object.entries(codes).map(([country, levels]) => [country, (levels.nuts3 ?? levels.municipality ?? levels.census_region).length])
   assert.deepEqual(Object.values(PLACES).map(([...one]) => one).sort(), sizes.sort())
   for (const [id, [country, many]] of Object.entries(PLACES)) {
     const { view, many: has } = roomRegions(id)!, [level] = Object.keys(codes[country]).slice(-1) as PlaceLevel[]
@@ -280,6 +280,37 @@ test('the line of a year of rent goes by month, with its missing months open and
   assert.deepEqual(rentLine(without.id).points, [])
   assert.equal(lineWords({ redrawn: null, marks: ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((date) => ({ date, marks: ['provisional'] as const })) }), 'Provisional: 5 months from Jun 2026 to Oct 2026.')
   assert.throws(() => rentLine(holed.id, (body) => { body.every = 'year' }), AnswerError)
+})
+
+const ASKED = 'country:qa-homes-asked'
+test('what is asked for vacant homes is read by quarter, and says that it is asked and of vacant homes', () => {
+  const price = places('asking_price', () => {}, ASKED), rent = places('asking_rent', () => {}, ASKED)
+  assert.deepEqual([price.period, price.level, price.unit, outlinesOf(price)], ['2026-Q3', 'census_region', { kind: 'money', currency: 'USD', decimals: 0 }, null])
+  assert.equal(viewWords(price), 'Median price asked for vacant homes for sale, Q3 2026 · Census regions')
+  assert.equal(viewWords(rent), 'Median rent asked for vacant homes to let, per month, Q3 2026 · Census regions')
+  assert.deepEqual([price.places.map(({ value }) => value === null), missingOf(price.places[0]), withoutWords(price)], [[true, false, false, false], 'Last in Q2 2026', 'No figure for Q3 2026'])
+  assert.ok(price.whole!.value > 1e5 && rent.whole!.value < 1e4)
+  // Neither is worked out from the other, and no place carries a rent beside a price.
+  assert.ok([...price.places, ...rent.places].every((place) => place.rent === undefined) && !price.figures.some((key) => key.startsWith('year_of_rent')))
+})
+test('without the words that say it is asked, or with another step or unit, it is refused whole', () => {
+  for (const change of [(body: Json) => { body.basis = 'current_prices' }, (body: Json) => { body.basis = null }, (body: Json) => { body.every = 'year' }, (body: Json) => { body.unit.per = 'year' }, (body: Json) => { body.date = '2026-08-01' }])
+    assert.throws(() => places('asking_rent', change, ASKED), AnswerError)
+})
+test('the line of what is asked goes by quarter, with its missing quarter, its new counts and the country', () => {
+  const of = (place: string) => readPlaceLine(sent(ASKED, 'study', { place, line: 'asking_rent' }), ASKED, place, 'asking_rent'), first = of('US1')
+  assert.deepEqual(first.gaps, [{ from: '2020-Q2', to: '2020-Q2', series: 'own', reason: 'Not published' }])
+  assert.deepEqual([first.breaks, first.whole!.breaks, first.points[0].date, first.points.at(-1)!.date], [['1989-Q1', '1993-Q1', '2002-Q1'], ['1989-Q1', '1993-Q1', '2002-Q1'], '1988-Q1', '2026-Q2'])
+  assert.equal(lineWords(first), 'Counted differently: Q4 2025.')
+  const many = { ...first, marks: Array.from({ length: 5 }, (_, at) => ({ date: `202${at}-Q1`, marks: ['estimate' as const] })) }
+  assert.equal(lineWords(many), 'Estimate: 5 quarters from Q1 2020 to Q1 2024.')
+})
+test('a hole over the end of a year has every quarter of it', () => {
+  const body = sent(ASKED, 'study', { place: 'US2', line: 'asking_rent' }), gone = ['2020-10-01', '2021-01-01', '2021-04-01']
+  body.series[0].points = body.series[0].points.filter(({ date }: Json) => !gone.includes(date))
+  body.series[0].holes = [{ from: '2020-07-01', to: '2021-07-01' }]
+  body.place.emptyYears = [{ date: gone[1], reason: 'not_compared' }]
+  assert.deepEqual(readPlaceLine(body, ASKED, 'US2', 'asking_rent').gaps.map(({ from, to, reason }) => [from, to, reason]), [['2020-Q4', '2020-Q4', 'No figures'], ['2021-Q1', '2021-Q1', 'Not compared with the country yet'], ['2021-Q2', '2021-Q2', 'No figures']])
 })
 
 test('a place is found by any part of its name, with or without its accents', () => {

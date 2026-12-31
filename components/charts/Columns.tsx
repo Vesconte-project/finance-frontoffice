@@ -112,7 +112,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   // Over a stack that only rises, its top is the total.
   const totalled = Boolean(totalLabel) && (grouped || stacks.some((stack) => stack.low < 0))
   const write = (value: number) => (signed ? formatSignedInstrumentValue(value, unit) : formatInstrumentValue(value, unit))
-  const titleOf = (item: ColumnItem) => [item.name ?? item.label, item.open, item.apart].filter(Boolean).join(', ')
+  const titleOf = (item: ColumnItem) => [item.name ?? item.label, item.open, item.apart, item.said].filter(Boolean).join(', ')
   const rowsOf = (item: ColumnItem): (ReadingRow & { value: string })[] => [
     ...item.values.flatMap((value, part) => (value === null && !item.missing ? [] : [{ key: String(part), label: names[part], ...markOf(part), value: value === null ? item.missing! : write(value) }])),
     ...(totalLabel && item.total !== undefined ? [{ key: 'total', label: totalLabel, look: totalled ? 'inkRing' as const : undefined, value: write(item.total) }] : []),

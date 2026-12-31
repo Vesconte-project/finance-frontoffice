@@ -369,6 +369,11 @@ test('what is left out over a hole is said, and the line is broken there', () =>
   assert.deepEqual([at([]).notes, daysOf(null, ({ largestDays }) => { delete largestDays.holes }).notes], [[], []])
 })
 
+test('a long closure of the exchange is said with what is left out, and is no hole of the line', () => {
+  const days = daysOf(null, ({ largestDays, series }) => { largestDays.holes = [{ from: '2015-06-26', to: '2015-08-03' }]; series[0].holes = [] })
+  assert.deepEqual([days.notes, days.gaps], [['No prices between Jun 26, 2015 and Aug 3, 2015: the change over them is left out.'], []])
+})
+
 test('a hole of the line is days without prices, and a reading is broken where it says', () => {
   const body = sent('country:qa-harbor/study', 'line=market'), own = [{ from: '2014-12-18', to: '2015-09-01' }]
   for (const measure of body.measures) measure.holes = own
