@@ -28,7 +28,7 @@ function troubles(page: Page) {
 /** A tab nobody answers waits whole. */
 const whole = (kind: 'index' | 'crypto' | 'credit', tab: string) => blocksOf(BEING_BUILT[kind][tab]).length
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/indices/qa-prices', 1], ['/indices/qa-paid?figure=price_only', 1], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 2], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
+const PAGES = [['/indices/qa-prices', 1], ['/indices/qa-paid?figure=price_only', 1], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 1], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 2], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -172,16 +172,13 @@ test("a coin follows the reader's currency, and its years and its orbit with it"
   await expect(chapter(page, 'related').getByText('Qa Prices')).toHaveCount(0)
 })
 
-test('the reader chooses the year a fund with a part of the coin starts, and opens what the coin moved with', async ({ page }) => {
+test('the reader chooses the year a fund with a part of the coin starts', async ({ page }) => {
   await open(page, '/crypto/qa-bit')
-  const slice = chapter(page, 'slice'), others = chapter(page, 'others')
+  const slice = chapter(page, 'slice')
   await expect(slice.getByText(/in US dollars, Dec 30, 2020 to/)).toBeVisible()
   await slice.getByLabel('Start').selectOption('2023')
   await expect(slice.getByText(/in US dollars, Dec 30, 2022 to/)).toBeVisible()
   await expect(slice.getByText(/not a forecast and not advice/)).toBeVisible()
-  await others.getByRole('button', { name: /Large US companies/ }).click()
-  await expect(others.getByText(/Luck alone gives a link at least this far from 0 in/)).toHaveCount(4)
-  await expect(others.getByText(/Of 100 dates picked at random, the shaded range holds the link in 95/)).toBeVisible()
 })
 
 test('a coin without a portfolio says why, and a slow or failed calculation leaves the rest of the page', async ({ page }) => {
@@ -191,7 +188,7 @@ test('a coin without a portfolio says why, and a slow or failed calculation leav
     await expect(chapter(page, 'slice').getByText('Too new'), slug).toHaveCount(slug === 'qa-young' ? 1 : 0)
   }
   // The last one closes the portfolio alone.
-  await expect(chapter(page, 'others').getByRole('button', { name: /Large US companies/ })).toBeVisible()
+  await expect(chapter(page, 'others').getByRole('link', { name: 'Large US companies' })).toBeVisible()
   await open(page, '/crypto/qa-no-ties')
   await expect(page.getByText('Portfolio with Qa No Ties didn’t load')).toBeVisible()
   await expect(page.getByText('Correlation didn’t load')).toBeVisible()
@@ -216,16 +213,66 @@ for (const width of [390, 1440]) test(`a portfolio that comes late takes the roo
   await expect.poll(async () => Math.abs(await heightOf(page, 'slice', false) - kept) / kept).toBeLessThan(0.06)
 })
 
-test('the weeks of a link are fetched only when they are asked for', async ({ page }) => {
-  await open(page, '/crypto/qa-bit')
-  const others = chapter(page, 'others'), scripts: string[] = []
-  await others.getByRole('button', { name: /Large US companies/ }).click()
-  await expect(others.getByText('Range', { exact: true })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(request.url()) })
-  await others.getByRole('radio', { name: 'By week' }).click()
-  await expect(others.getByLabel('Weeks of Qa Bit and of Large US companies').first()).toBeVisible()
-  expect(scripts.length).toBeGreaterThan(0)
+test('the reader chooses the period of the correlations with the keyboard, and one without it keeps its place', async ({ page }) => {
+  await open(page, '/indices/qa-prices')
+  const part = chapter(page, 'moved-with'), rows = part.getByRole('listitem'), first = rows.first(), period = part.getByRole('radio', { name: '3 years' })
+  await expect(rows).toHaveCount(5)
+  await expect(first).toContainText('−0.45Opposite')
+  await expect(rows.last()).toContainText('Not measured')
+  await period.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(part.getByRole('radio', { name: '1 year' })).toBeChecked()
+  // The fund of one year is the furthest from 0 in it.
+  await expect(first).toContainText('Qa New Fund')
+  await expect(first).toContainText('+0.55Together')
+  await expect(first.getByRole('img', { name: /3 years: Not measured/ })).toBeVisible()
+  await expect(first.getByRole('link', { name: 'Qa New Fund' })).toHaveAttribute('href', '/stocks/QANEW')
+  await part.getByText('Exact figures').focus()
+  await page.keyboard.press('Enter')
+  const table = part.getByRole('table')
+  await expect(table.getByRole('row', { name: /^US bonds 1977–86 \+0\.31 / })).toContainText('Qa government bonds before 2007, 10-year, worked out from its yield')
+  await expect(table.getByRole('row')).toHaveCount(1 + 3 + 5 * 3 + 8)
+})
+
+for (const width of [320, 390, 768, 1100, 1280, 1440]) test(`no words of the correlations cover others or a dot, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  for (const path of ['/indices/qa-prices', '/stocks/QAFLC/exposure', '/crypto/qa-bit']) {
+    await open(page, path)
+    const block = page.locator('[data-correlation]').filter({ visible: true })
+    for (const span of ['1 year', '3 years', '10 years']) {
+      await block.getByRole('radio', { name: span }).click()
+      const covered = await block.evaluate((root) => {
+        const box = (one: Element | Range) => one.getBoundingClientRect(), faults: string[] = []
+        const seen = (one: Element) => box(one).width > 1 && box(one).height > 1
+        // Every piece of text that is drawn, and every dot.
+        const words: { name: string; box: DOMRect }[] = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          const parent = node.parentElement!
+          if (!node.textContent!.trim() || !seen(parent) || parent.closest('.sr-only, table, summary, [role="radiogroup"]')) continue
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          for (const rect of range.getClientRects()) words.push({ name: node.textContent!, box: rect })
+        }
+        const dots = [...root.querySelectorAll('li i[class*="past"], li i[class*="dot"]')].filter(seen).map((one) => ({ name: one.className, box: box(one) }))
+        const over = (a: DOMRect, b: DOMRect, by: number) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > by && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > by
+        const all = [...words, ...dots]
+        all.forEach((one, at) => all.slice(at + 1).forEach((other) => { if (over(one.box, other.box, 2)) faults.push(`${one.name} / ${other.name}`) }))
+        const edge = box(root)
+        for (const one of all) if (one.box.left < edge.left - 1 || one.box.right > edge.right + 1) faults.push(`${one.name} over the edge`)
+        return faults
+      })
+      expect(covered, `${path} ${span}`).toEqual([])
+    }
+    expect(await overflow(page), path).toBeLessThanOrEqual(0)
+  }
+})
+
+for (const width of [390, 1440]) test(`the correlations that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/crypto/qa-late-ties', { waitUntil: 'commit' })
+  const kept = await heightOf(page, 'others', true)
+  await expect(chapter(page, 'others').getByText('Exact figures')).toBeVisible({ timeout: 10_000 })
+  await expect.poll(async () => Math.abs(await heightOf(page, 'others', false) - kept) / kept).toBeLessThan(0.08)
 })
 
 test('a money without a rate says so and leads to dollars, and one the backend does not count in leaves dollars', async ({ page }) => {
