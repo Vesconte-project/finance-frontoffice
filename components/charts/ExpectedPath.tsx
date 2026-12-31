@@ -16,6 +16,8 @@ import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './ExpectedPath.module.css'
 
 const NOT_KNOWN = 'Not known'
+/** How far a pointer can be from a date, in pixels, and still be on its dot. */
+const DOT = 5
 type Placed = ExpectedPoint & { time: number }
 const place = (line: ExpectedLine): Placed[] => line.points.map((point) => ({ ...point, time: timeOf(point.date) })).filter((point) => Number.isFinite(point.time))
 
@@ -209,8 +211,10 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
               const frame = event.currentTarget.getBoundingClientRect()
               const share = Math.max(0, Math.min(1, (event.clientX - frame.left) / frame.width))
               const time = from + share * (to - from)
-              // In steps it is the one that holds at the pointer, though the next one is nearer.
-              setIndex(stepped ? Math.max(stops.findIndex((stop) => stop.time >= from), stops.findLastIndex((stop) => stop.time <= time)) : nearestStop(stops, time))
+              const near = nearestStop(stops, time)
+              // In steps, away from every dot, it is the one that holds at the pointer, though the next one is nearer.
+              const between = stepped && Math.abs(x(stops[near].time) - x(time)) > DOT
+              setIndex(between ? Math.max(stops.findIndex((stop) => stop.time >= from), stops.findLastIndex((stop) => stop.time <= time)) : near)
             }
             const divide = x(until)
             return (

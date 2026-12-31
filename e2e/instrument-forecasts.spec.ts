@@ -181,13 +181,16 @@ for (const width of [1440, 360]) test(`a pointer on past paths by meeting reads 
   await chart.scrollIntoViewIfNeeded()
   const frame = (await chart.locator('svg').first().boundingBox())!, ends = await past.locator('[data-happened]').evaluateAll((lines) => lines.map((line) => { const { x, width: wide } = (line as SVGPathElement).getBBox(); return [x, x + wide] }))
   const at = (x: number) => page.mouse.move(frame.x + x, frame.y + frame.height / 2)
-  // Right before the unknown meeting it is still the rate of January, though March is nearer.
-  await at(ends[0][1] - 1.5)
+  // Nearer to the unknown meeting than to January it is still the rate of January.
+  await at(ends[0][1] - 6)
   await expect.poll(text).toMatch(/^Jan 29, 2026: What followed \d/)
   // From that day to the next one nobody knows the rate, up to its end.
-  for (const x of [ends[0][1] + 1.5, ends[1][0] - 1.5]) { await at(x); await expect.poll(text, String(x)).toMatch(/^Mar 19, 2026: What followed Not known/) }
-  await at(ends[1][0] + 1.5)
-  await expect.poll(text).toMatch(/^Apr 30, 2026: What followed \d/)
+  for (const x of [ends[0][1] - 3, ends[0][1] + 3, ends[1][0] - 6]) { await at(x); await expect.poll(text, String(x)).toMatch(/^Mar 19, 2026: What followed Not known/) }
+  // On a dot it is that one, on both of its sides, and at the right edge the last date.
+  for (const x of [ends[1][0] - 3, ends[1][0] + 3]) { await at(x); await expect.poll(text, String(x)).toMatch(/^Apr 30, 2026: What followed \d/) }
+  const area = (await chart.locator('svg > rect').last().boundingBox())!
+  await page.mouse.move(area.x + area.width - 1, area.y + area.height / 2)
+  await expect.poll(text).toMatch(/^Dec 10, 2027: Newest edition \d/)
   // The edition being read lies over what followed, and what followed over the other editions.
   const order = await chart.locator('svg').first().evaluate((svg) => [...svg.querySelectorAll('path')].flatMap((path) => { const of = path.closest('g[class]')?.getAttribute('class') ?? ''; return path.hasAttribute('data-happened') ? ['happened'] : /past/.test(of) ? ['edition'] : /faint/.test(of) ? ['others'] : /expected/.test(of) ? ['newest'] : [] }))
   expect(order.filter((one, place) => one !== order[place - 1])).toEqual(['others', 'happened', 'edition', 'newest'])
