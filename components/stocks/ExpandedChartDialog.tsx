@@ -27,7 +27,7 @@ import {
   type ChartView,
   type ExpandedChartRange,
 } from '@/lib/expanded-chart'
-import { ADJUSTED_PRICE_LABEL, readyAdjustedOverlays, type TechnicalChartPayload } from '@/lib/price-basis'
+import { ADJUSTED_PRICE_LABEL, overlaysStopOn, readyAdjustedOverlays, type TechnicalChartPayload } from '@/lib/price-basis'
 import type { OhlcPoint } from '@/lib/ohlc-data'
 import { DISPLAY_CURRENCY_PARAM, missingPriceConversions } from '@/lib/display-currency'
 import CurrencyCompare from './CurrencyCompare'
@@ -162,6 +162,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
     return () => controller.abort()
   }, [ticker, eventsAttempt])
   const readyOverlays = readyAdjustedOverlays(overlayPayload, bars)
+  const stopped = overlaysStopOn(readyOverlays.filter(({ key }) => selectedIndicators.includes(key)), bars)
 
   const [viewRequest, setViewRequest] = useState(() => ({ view: viewForRange(bars, range), id: 0 }))
   const [measure, setMeasure] = useState<ChartMeasure | null>(null)
@@ -348,7 +349,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
         <header className={styles.header}>
           <h2 id="expanded-chart-title" className={styles.title}>{ticker}</h2>
           <p className={styles.subtitle}>
-            {comparing ? 'Compared across currencies · change since the start of the range' : `Price chart${resolution ? ` · ${resolution}` : ''}${currencyCode ? ` · ${currencyCode}` : ''} · ${ADJUSTED_PRICE_LABEL}`}
+            {comparing ? 'Compared across currencies · change since the start of the range' : `Price chart${resolution ? ` · ${resolution}` : ''}${currencyCode ? ` · ${currencyCode}` : ''} · ${ADJUSTED_PRICE_LABEL}${stopped ? ` · Indicators to ${formatDate(stopped)}` : ''}`}
           </p>
           {missingConversions.length > 0 ? (
             <p className={styles.subtitle} role="status" data-conversion-coverage="">

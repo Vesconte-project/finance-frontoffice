@@ -3618,6 +3618,8 @@ html.chrome-scrolled .dock-search {
   --text-body: color-mix(in srgb, var(--text) 72%, var(--text-muted));
   --text-small: color-mix(in srgb, var(--text) 80%, var(--text-muted));
   --accent: #2557D6;
+  /* The bars beside the coloured ones: 3 to 1 on a panel and on the page, and in dark as far from the accent as that allows. */
+  --quiet-bar: color-mix(in srgb, var(--text) 50%, var(--surface));
   --up: #0F7B55;
   --down: #C2362B;
   --btn-primary-bg: #2557D6;
@@ -3670,6 +3672,7 @@ html.chrome-scrolled .dock-search {
     --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
     --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
     --accent: #C99A48;
+    --quiet-bar: color-mix(in srgb, var(--text) 40%, var(--surface));
     --up: #6FAF86;
     --down: #D07565;
     --btn-primary-bg: #ECE6DA;
@@ -3715,6 +3718,7 @@ html.chrome-scrolled .dock-search {
     --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
     --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
     --accent: #C99A48;
+    --quiet-bar: color-mix(in srgb, var(--text) 40%, var(--surface));
     --up: #6FAF86;
     --down: #D07565;
     --btn-primary-bg: #ECE6DA;

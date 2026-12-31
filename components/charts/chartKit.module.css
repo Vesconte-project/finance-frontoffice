@@ -172,7 +172,7 @@
 }
 
 .swatch[data-look='quietBox'] {
-  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+  background: var(--quiet-bar);
 }
 
 .swatch[data-look='diamond'] {

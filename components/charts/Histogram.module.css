@@ -37,7 +37,7 @@
 
 /* Ink, not a paler accent: 3 to 1 on the page, and it still leaves the marked bars alone in colour. */
 .bar[data-quiet='true'] {
-  fill: color-mix(in srgb, var(--text) 46%, var(--surface));
+  fill: var(--quiet-bar);
 }
 
 [data-lit='true'] > .bar {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CURVE, instrumentCommoditiesFixture, priceOn } from './fixtures/instrument-commodities.mjs'
-import { heightOf } from './fixtures/late-room'
+import { heightOf, topsOf } from './fixtures/late-room'
 import { streamed } from './fixtures/streaming'
 
 /** The pages of commodities, and the positions of every kind that has them, on a backend's answers (e2e/fixtures/instrument-commodities.mjs). */
@@ -516,6 +516,23 @@ for (const width of WIDTHS) test(`a price by month of the front contract that co
     const after = await tall(ids)
     for (const id of ids) expect(Math.abs(after[id] - before[id]), `${path} ${id} ${before[id]} ${after[id]}`).toBeLessThan(2)
   }
+})
+
+for (const height of [900, 700]) test(`a first chart that comes late has the room it was kept, by month too, ${height} high`, async ({ page }) => {
+  test.setTimeout(90_000)
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height })
+    // Its title is its own name, which is not said again.
+    await page.goto('/commodities/qa-late-metal?grade=monthly', { waitUntil: 'commit' })
+    const [from, to] = await topsOf(page, ['study', 'returns'], true, 'study'), [start, end] = await topsOf(page, ['study', 'returns'], false, 'study')
+    expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
+    await expect(chapter(page, 'study').locator('[data-lead-stat]')).toHaveText(/in 5 years, average of the month, in US dollars a tonne$/)
+  }
+})
+
+test('a price by month of other goods than the page says which', async ({ page }) => {
+  await open(page, '/commodities/lean-hogs?grade=monthly')
+  await expect(chapter(page, 'study').locator('[data-lead-stat]')).toContainText('Hogs in live weight, sold by US producers, cash price')
 })
 
 test('a word nobody knows, or an answer that fails, is of its own block, and one month so far has a value', async ({ page }) => {

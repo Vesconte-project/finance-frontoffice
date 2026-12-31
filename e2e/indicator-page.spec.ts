@@ -111,7 +111,8 @@ test.describe('a tab that turns out not to be there', () => {
     test(`leaves alone the reader who has left it, on ${when}`, async ({ page }) => {
       await page.goto(address, { waitUntil: 'commit' })
       await page.locator('a[href="/"]:visible').first().click()
-      await expect(page).toHaveURL(/:\d+\/$/)
+      // Another page of the site, which the server may have to build first: 9 s at most were seen, on a busy development server.
+      await page.waitForURL(/:\d+\/$/, { waitUntil: 'commit', timeout: 15_000 })
       await listed(page)
       await expect(page).toHaveURL(/:\d+\/$/)
     })

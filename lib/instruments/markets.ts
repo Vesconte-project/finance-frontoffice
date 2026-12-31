@@ -27,11 +27,14 @@ export type MonthOf = { front: boolean; ours: boolean }
 export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null; /** Only of a line by month, where the backend says it. */ month?: MonthOf }
 /** A month worked out from the price of each day is sent under the title of that price. */
 export const monthTitle = (title: string, month?: MonthOf) => (month?.ours ? `${title.replace(/, daily close$/, '')}, average of the month’s daily closes` : title)
-/** What a price by month is, beside its unit; and, of one that is of no contract, the goods it is of: another grade or place than the contract's, which its title names. */
-export const monthSays = (title: string, month?: MonthOf): { says: string; about?: string } => ({
-  says: `${month?.front ? 'front contract, ' : ''}average of the month${month?.ours ? '’s daily closes' : ''}`,
-  ...(month && !month.front ? { about: title.replace(/, average of the month(’s daily closes)?$/, '') } : {}),
-})
+/** What a price by month is, beside its unit; and, of one that is of no contract, the goods it is of: another grade or place than the contract's, which its title names. A title that is the name of the page says nothing more. */
+export function monthSays(name: string, title: string, month?: MonthOf): { says: string; about?: string } {
+  const goods = title.replace(/, average of the month(’s daily closes)?$/, '')
+  return {
+    says: `${month?.front ? 'front contract, ' : ''}average of the month${month?.ours ? '’s daily closes' : ''}`,
+    ...(month && !month.front && goods.toLowerCase() !== name.toLowerCase() ? { about: goods } : {}),
+  }
+}
 /** The periods a change is shown over, by the backend's name of each. */
 export const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
 /** Why the price of a commodity has no change since the day before, or over a week or a month: which contract it was of is not known, or that contract had no price then. */

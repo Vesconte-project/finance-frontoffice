@@ -819,7 +819,7 @@ export const countryCalendar = remember((slug: CountrySlug, choice: CountryChoic
 function ownMarket(series: (currency: string) => readonly SeriesPoint[]): OwnMarket {
   return {
     yearReturns: (currency) => {
-      const points = series(currency), ends = frameYears.map((year) => points.filter((point) => point.date <= yearEnd(year)).at(-1)!.value)
+      const points = series(currency), ends = frameYears.map(yearEnd).map((end) => points.filter((point) => point.date <= end).at(-1)!.value)
       return ends.map((end, index) => (index === ends.length - 1 ? round(changeOver(points, '1Y', PRICE_CHANGE)!.value, 1) : round((end / (index === 0 ? points[0].value : ends[index - 1]) - 1) * 100, 1)))
     },
     fiveYears: (currency) => round((Math.pow(1 + changeOver(series(currency), '5Y', PRICE_CHANGE)!.value / 100, 1 / 5) - 1) * 100, 1),

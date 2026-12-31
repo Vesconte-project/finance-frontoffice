@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { countryPoints } from './fixtures/instrument-countries.mjs'
+import { DRAWN, topsOf } from './fixtures/late-room'
 
 /** The pages of countries on a backend's answers (e2e/fixtures/instrument-countries.mjs). */
 
@@ -54,13 +55,53 @@ test('a figure of the list is drawn, and the band and the address say it', async
   await expect(page.getByRole('heading', { name: 'Economic output' })).toBeVisible()
   await expect(band(page).locator('time').first()).toHaveText('2025')
   await latest(page).getByRole('link', { name: /^Inflation/ }).click()
-  await expect(page).toHaveURL(/\/countries\/qa-north\?figure=inflation$/)
+  await page.waitForURL(/\/countries\/qa-north\?figure=inflation$/, DRAWN)
   await expect(chapter(page, 'study').getByRole('heading', { name: 'Inflation' })).toBeVisible()
   await expect(band(page).locator('[data-instrument-value]')).toContainText(percent('qa-north', 'inflation'))
   await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
   await expect(latest(page).getByRole('link', { name: /^Inflation/ })).toHaveAttribute('aria-current', 'true')
   await page.goto('/countries/qa-north?figure=government_debt')
   await expect(band(page).locator('time').first()).toHaveText('Q2 2026')
+})
+
+for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [700, 900], [390, 700], [320, 700]] as const) test(`figures that come late move no chapter under them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await page.goto('/countries/qa-tardy-figures?figure=inflation', { waitUntil: 'commit' })
+  // From the top of the first chapter: the band over it has words of its own to wait for.
+  const ids = ['study', 'sectors', 'stock-market', 'market-map'], before = await topsOf(page, ids, true, 'study'), after = await topsOf(page, ids, false)
+  for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(12)
+})
+
+test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
+  const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
+  expect(body).toContain('data-research-chapter="sectors"')
+  // A place that waits is a template with the block sent after the page: a slow browser draws it, and then moves.
+  for (const id of ['study', 'sectors']) expect(body.slice(body.lastIndexOf(`data-research-chapter="${id}"`)), id).not.toMatch(/<template id="B:|aria-busy="true"/)
+})
+
+test('the picture behind the page waits while the page has something to do, and never stops', async ({ page }) => {
+  // A view that is chosen is drawn between frames: a picture that takes every frame holds it back for seconds on a slow machine.
+  await page.addInitScript(() => {
+    const kept = window as unknown as { drawn: number; idle: IdleRequestCallback[]; free: boolean }, asked = window.requestIdleCallback.bind(window), clear = CanvasRenderingContext2D.prototype.clearRect
+    Object.assign(kept, { drawn: 0, idle: [], free: false })
+    window.requestIdleCallback = (callback, options) => {
+      if (kept.free) return asked(callback, options)
+      if (options?.timeout) setTimeout(() => callback({ didTimeout: true, timeRemaining: () => 0 }), options.timeout)
+      return kept.idle.push(callback)
+    }
+    CanvasRenderingContext2D.prototype.clearRect = function (...place) { if (this.canvas instanceof HTMLCanvasElement && this.canvas.matches('[data-ticker-universe]')) kept.drawn += 1; clear.apply(this, place) }
+  })
+  await page.goto('/countries/qa-north')
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: number }).drawn)
+  await expect.poll(drawn).toBeGreaterThan(0)
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+  const before = await drawn()
+  await page.waitForTimeout(1500)
+  const kept = await drawn() - before
+  expect(kept, 'it is alive, and its height is that of the band').toBeGreaterThan(0)
+  expect(kept, 'and leaves the frames to the page').toBeLessThanOrEqual(20)
+  await page.evaluate(() => { const kept = window as unknown as { idle: IdleRequestCallback[]; free: boolean }; kept.free = true; for (const callback of kept.idle.splice(0)) callback({ didTimeout: false, timeRemaining: () => 10 }) })
+  await expect.poll(async () => await drawn() - before).toBeGreaterThan(40)
 })
 
 test('a tab opened on a figure has it in the band, and one whose figure did not come keeps no empty place', async ({ page }) => {
@@ -105,6 +146,74 @@ test('columns are asked for one set at a time, and countries compared stay', asy
   await page.reload()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
   await expect(table.getByRole('group', { name: /^Compared/ }).getByRole('button', { name: 'No source' }).first()).toBeVisible()
+})
+
+test('countries and columns chosen right after one another are both kept', async ({ page }) => {
+  const table = chapter(page, 'table'), compared = table.getByRole('group', { name: /^Compared/ })
+  const both = async () => {
+    await expect(compared).toContainText('Government debt, Q2 2026')
+    await expect(compared).toContainText('Qa South')
+    await expect(page).toHaveURL((url) => url.searchParams.get('with') === 'qa-north.qa-south' && url.searchParams.get('columns') === 'debt')
+  }
+  await page.goto('/countries?with=qa-north')
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  // The columns, before the page has drawn the address of the country.
+  const south = await table.getByRole('checkbox', { name: 'Compare Qa South' }).elementHandle(), columns = await debt(page).elementHandle()
+  await page.evaluate(([first, then]) => { (first as HTMLElement).click(); (then as HTMLElement).click() }, [south, columns])
+  await both()
+
+  // The country, while the columns are on their way.
+  await page.goto('/countries?with=qa-north')
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  const send = await hold(page, 'columns', 'debt', () => debt(page).click())
+  await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
+  await expect(compared).toContainText('Qa South')
+  send()
+  await both()
+})
+
+/** Holds the answer to one choice until it is let go. */
+async function hold(page: Page, name: string, value: string, choose: () => Promise<unknown>) {
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve }), of = (url: URL) => url.searchParams.get(name) === value
+  await page.route(of, async (route) => { await held; await route.continue().catch(() => undefined) })
+  const asked = page.waitForRequest((request) => of(new URL(request.url())))
+  await choose()
+  await asked
+  return () => send()
+}
+const debt = (page: Page) => chapter(page, 'table').getByRole('radio', { name: 'Debt' })
+
+test('two choices of different blocks are both kept while the first is on its way', async ({ page }) => {
+  const vertical = page.getByRole('combobox', { name: 'Vertical' }).filter({ visible: true })
+  const columns = () => debt(page).click(), figure = () => vertical.selectOption({ label: 'Unemployment' })
+  for (const [name, value, first, then] of [['columns', 'debt', columns, figure], ['y', 'unemployment', figure, columns]] as const) {
+    await page.goto('/countries')
+    const send = await hold(page, name, value, first)
+    await then()
+    send()
+    await expect(page, name).toHaveURL((url) => url.searchParams.get('columns') === 'debt' && url.searchParams.get('y') === 'unemployment')
+    await expect(debt(page), name).toBeChecked()
+    await expect(vertical, name).toHaveValue('unemployment')
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+})
+
+test('a country ticked while columns are on their way is not written into the page the reader goes back to', async ({ page }) => {
+  await page.goto('/countries?with=qa-isle')
+  const table = chapter(page, 'table')
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  await expect(table.getByRole('checkbox', { name: 'Compare Qa South' })).toBeVisible()
+  await page.evaluate(() => window.history.pushState(null, '', '/countries?with=qa-north'))
+  await expect(table.getByRole('checkbox', { name: 'Compare Qa North' })).toBeChecked()
+  const send = await hold(page, 'columns', 'debt', () => debt(page).click())
+  await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
+  await page.goBack({ waitUntil: 'commit' })
+  await expect(page).toHaveURL(/\?with=qa-isle$/)
+  send()
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\?with=qa-isle$/)
+  await expect(table.getByRole('checkbox', { name: 'Compare Qa South' })).not.toBeChecked()
 })
 
 test('the list keeps the focus of the reader who presses a figure', async ({ page }) => {

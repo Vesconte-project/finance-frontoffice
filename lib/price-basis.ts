@@ -23,7 +23,7 @@ export type ChartOverlay = {
   key: string
   price_basis: 'adjusted'
   unit: 'price' | 'index_0_100'
-  points: Array<{ price_basis: 'adjusted'; date: string; value: number | null; upper?: number | null; lower?: number | null }>
+  points: Array<BarDays & { price_basis: 'adjusted'; date: string; value: number | null; upper?: number | null; lower?: number | null }>
 }
 export type TechnicalChartPayload = {
   price_basis: 'adjusted'
@@ -39,4 +39,17 @@ export function readyAdjustedOverlays(payload: TechnicalChartPayload | null, bar
       || !Array.isArray(series.points) || series.points.some(point => !point || point.price_basis !== 'adjusted' || typeof point.date !== 'string'
         || [point.value, point.upper, point.lower].some(value => value !== null && value !== undefined && (typeof value !== 'number' || !Number.isFinite(value)))))) return []
   return payload.series
+}
+
+/**
+ * The last day of the lines drawn over the prices, where the prices go on after it. Null where they end together. It is read from
+ * the values themselves: `asOf` of the answer is the first day of its last week in a weekly one, and does not know of a day without a conversion.
+ */
+export function overlaysStopOn(drawn: readonly ChartOverlay[], bars: readonly (BarDays & { date: string })[]): string | null {
+  const onChart = new Set(bars.map(({ date }) => date)), last = bars.at(-1)
+  const ends = drawn.flatMap(({ points }) => {
+    const end = points.filter(({ date, value }) => onChart.has(date) && typeof value === 'number').at(-1)
+    return end ? [end.lastDay ?? end.date] : []
+  }).sort()
+  return last && ends.length && ends[0] < (last.lastDay ?? last.date) ? ends[0] : null
 }

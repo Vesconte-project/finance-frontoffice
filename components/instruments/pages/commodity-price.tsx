@@ -33,10 +33,10 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
   const own = !byMonth ? given : { ...given, counted: <InRoomOf words={AS_TRADED}>{given.counted}</InRoomOf>, view: { ...given.view, measures: given.view.measures.map((one) => ({ ...one, room: one.asTraded })) } }
   // Chosen only once its answer is here.
   const came = byMonth && prices === REAL ? use(byMonth) : null
-  if (!came) return <InstrumentHero {...own} actions={actions} />
-  if (came.state !== 'ready') return <InstrumentHero {...own} actions={actions} instead={<Answered answer={came} name="Price after inflation" ticker={name} page={page} limit="instrument" compact>{() => null}</Answered>} />
+  if (!came) return <InstrumentHero {...own} inLine actions={actions} />
+  if (came.state !== 'ready') return <InstrumentHero {...own} inLine actions={actions} instead={<Answered answer={came} name="Price after inflation" ticker={name} page={page} limit="instrument" compact>{() => null}</Answered>} />
   const line = came.data?.real?.line
-  if (!line) return <InstrumentHero {...own} actions={actions} />
+  if (!line) return <InstrumentHero {...own} inLine actions={actions} />
   const ends = line.view.series[0].points.at(-1)?.date
   // The room of what is said under the price as traded is kept: the readings under it on a phone do not move.
   const said = ends && came.data ? earlyNote(came.data, ends) : null, traded = typeof given.note === 'string' ? given.note : undefined, note = said || traded ? <InRoomOf words={traded}>{said}</InRoomOf> : undefined

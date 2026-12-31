@@ -12,6 +12,7 @@
 | `--text` | `#0B1220` | `#ECE6DA` | Primary text |
 | `--text-muted` | `#566173` | `#A9B0BB` | Cool text base and low emphasis metadata; derived roles adjust reading hierarchy |
 | `--accent` | `#2557D6` | `#C99A48` | Focus, selection, active indicator, small ETF nodes in the homepage network |
+| `--quiet-bar` | Ink 50% on the panel | Ink 40% on the panel | The bars and blocks beside the coloured ones in column charts, histograms and the cost curve, and their key |
 | `--vesconte-link` | `--accent` | `#5488CE` | Connections from the symbol in the mobile company bar |
 | `--up` | `#0F7B55` | `#6FAF86` | Positive data and chart marks |
 | `--down` | `#C2362B` | `#D07565` | Negative data and chart marks |

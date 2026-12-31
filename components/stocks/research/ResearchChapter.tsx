@@ -83,21 +83,24 @@ export default function ResearchChapter({
 
 /**
  * The chapter's large number. `label` names it above the value at reading size,
- * so the number's meaning is read with it; `context` finishes the sentence.
+ * so the number's meaning is read with it; `context` finishes the sentence,
+ * on one line where the chapter is wide enough with `inLine`.
  */
 export function LeadStat({
   value,
   context,
   tone,
   label,
+  inLine = false,
 }: {
   value: ReactNode
   context?: ReactNode
   tone?: 'up' | 'down'
   label?: string
+  inLine?: boolean
 }) {
   return (
-    <div className={styles.lead} data-lead-stat>
+    <div className={styles.lead} data-lead-stat data-in-line={inLine || undefined}>
       {label ? <p className={styles.leadLabel}>{label}</p> : null}
       <p className={styles.leadLine}>
         <span className={styles.leadValue} data-tone={tone}>{value}</span>

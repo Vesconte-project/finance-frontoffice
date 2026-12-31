@@ -56,9 +56,10 @@
   fill: var(--measure);
 }
 
+/* Ink, as in a histogram and in the key (`quietBox`): 3 to 1 on a panel and on the page. */
 .column[data-quiet='true'] rect,
 .column rect[data-part='1'] {
-  fill: color-mix(in oklab, var(--measure) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+  fill: var(--quiet-bar);
 }
 
 .column rect[data-shade] {

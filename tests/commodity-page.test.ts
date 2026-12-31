@@ -744,6 +744,17 @@ test('after inflation the line says the same of its months as the price does', (
   assert.deepEqual(line(HOGS), ['average of the month, in Nov 2026 US$ a hundredweight', 'Hogs in live weight, sold by US producers, cash price'])
 })
 
+test('a price by month whose title is the name of the page says no more than what it is, after inflation too', () => {
+  const about = (title: string) => {
+    const one = monthOf(HOGS, (answer) => { answer.title = title; ofMonth(answer).title = title }), months = one.byMonth!
+    assert.ok(months.state === 'ready')
+    return [one.name, one.chapter!.about, months.data!.real!.line!.about]
+  }
+  assert.deepEqual(about('Lean hogs, average of the month'), ['Lean hogs', undefined, undefined])
+  assert.deepEqual(about('LEAN HOGS, average of the month'), ['Lean hogs', undefined, undefined])
+  assert.deepEqual(about('Lean hogs, US, average of the month'), ['Lean hogs', 'Lean hogs, US', 'Lean hogs, US'])
+})
+
 test('what a month is of is said whole, in the words of the contract, or refused', () => {
   const refused: ((line: Json, answer: Json) => void)[] = [
     (line) => { delete line.average }, (line) => { delete line.priceOf }, (line) => { line.average = null }, (line) => { line.priceOf = null },
