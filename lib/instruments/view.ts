@@ -23,7 +23,7 @@ export type InstrumentUnit =
   | { kind: 'points'; decimals?: number; most?: number; /** Published rounded, so that a zero can be a little more or a little less: "about 0 pts". */ about?: true }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
   | { kind: 'index'; decimals?: number; after?: string; sent?: number }
-  | { kind: 'count' }
+  | { kind: 'count'; /** Of a shortened one, 1.21M: one where nothing is said. */ decimals?: number }
 
 /** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), half a year (`2026-S1`), a year (`2025`). In one series all are alike, so they sort as text. */
 export type InstrumentDate = string
@@ -193,6 +193,8 @@ export type RankedRow = {
   href?: string
   value: number | null
   missing?: string
+  /** It can be chosen without a value too: a region on a map, whose line has earlier years. */
+  selectable?: true
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
   /** What is said of the value, in a line of its own under the row: how far it could be off. */

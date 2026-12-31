@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 /** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const homes = (slug = 'qa-homes') => `/countries/${slug}/property`
-const REAL = ['prices', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others'], TO_COME = ['regions', 'average', 'payment', 'types', 'share', 'sold', 'licensed', 'companies']
+const REAL = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others'], TO_COME = ['average', 'payment', 'types', 'share', 'sold', 'licensed', 'companies']
 const NO_FIGURES = 'None of the sources used here has this for the country.'
 
 test('the tab is reached from the page of the country, and each block is real or says what it will show', async ({ page }) => {
@@ -59,12 +59,16 @@ test('what no source here has is said, a backend without the lines did not load,
 test('an answer that comes late keeps the page where it is', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(homes('qa-homes-late'), { waitUntil: 'commit' })
-  await expect(chapter(page, 'regions')).toBeVisible()
-  await expect(chapter(page, 'prices').locator('[aria-busy="true"]')).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  const top = async (id: string) => (await chapter(page, id).boundingBox())!.y, ids = ['regions', 'commercial', 'taxes', 'others', 'companies'], before = await Promise.all(ids.map(top))
-  await expect(page.locator('[aria-busy="true"]').filter({ visible: true })).toHaveCount(0)
-  for (const [at, id] of ids.entries()) expect(Math.abs((await top(id)) - before[at]), id).toBeLessThanOrEqual(8)
+  const ids = ['regions', 'commercial', 'taxes', 'others', 'companies']
+  // Where each chapter begins, in one look at the page: React can take a place away between finding it and measuring it.
+  const tops = async (waiting: boolean) => (await (await page.waitForFunction(({ ids, waiting }) => {
+    const drawn = (selector: string) => [...document.querySelectorAll(selector)].filter((one) => one.getClientRects().length > 0)
+    const places = ids.flatMap((id) => drawn(`[data-research-chapter="${id}"]`).slice(0, 1).map((one) => one.getBoundingClientRect().y))
+    const waits = drawn(waiting ? '[data-research-chapter="prices"] [aria-busy="true"]' : '[aria-busy="true"]').length > 0
+    return document.fonts.status === 'loaded' && waits === waiting && places.length === ids.length && places
+  }, { ids, waiting })).jsonValue()) as number[]
+  const before = await tops(true), after = await tops(false)
+  for (const [at, id] of ids.entries()) expect(Math.abs(after[at] - before[at]), id).toBeLessThanOrEqual(8)
 })
 
 test('no page is wider than the screen, in light and dark', async ({ page }) => {

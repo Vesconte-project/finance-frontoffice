@@ -56,6 +56,12 @@ const series = (key, breaks, points = year(2000, 2025)) => ({ key, label: key, p
 const chart = (list, props = {}) => html(SeriesChart, { ariaLabel: 'Two lines', unit: PERCENT, series: list, ...props })
 const hero = (view) => html(Hero, { id: 'study', label: 'Rate', view: { unit: PERCENT, measures: [], ranges: [{ key: 'All', from: '2000', changes: [] }], ...view }, level: true })
 
+test('missing stretches of one line for one reason are said together, days apart from each other by more than the comma in a date', () => {
+  const missing = (dates, gaps) => textOf(/<ul[^>]*aria-label="Missing dates".*?<\/ul>/.exec(chart([series('Rate', null, dates.map((date, at) => ({ date, value: 10 + at })))], { headline: 'none', gaps: gaps.map(([from, to]) => ({ from, to, reason: 'No trading' })) }))[0]).trim()
+  assert.equal(missing(['2020-12-02', '2020-12-07', '2021-03-01', '2021-03-03'], [['2020-12-03', '2020-12-04'], ['2021-03-02', '2021-03-02']]), 'Dec 3, 2020 to Dec 4, 2020; Mar 2, 2021: no trading')
+  assert.equal(missing(['2019', '2021', '2023'], [['2020', '2020'], ['2022', '2022']]), '2020, 2022: no trading')
+})
+
 test('the line over columns stops at a new way of its own, and the columns do not', () => {
   const Columns = load('components/charts/Columns.tsx').default, items = Array.from({ length: 10 }, (_, at) => ({ key: `${at}`, label: `${2010 + at}`, values: [30 + at], line: 10 + at }))
   const draw = (change = {}, at = 6) => html(Columns, { ariaLabel: 'Stocks', unit: PERCENT, series: ['World'], items: items.map((item, place) => (place === at ? { ...item, ...change } : item)), lineLabel: 'World without one' })

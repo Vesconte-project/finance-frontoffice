@@ -4,7 +4,7 @@ import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-time'
 import { listed } from './format'
-import type { IndicatorSources } from './indicator'
+import { earlyWords, type IndicatorSources } from './indicator'
 import type { Link, Links } from './links'
 import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
@@ -63,6 +63,8 @@ export type MarketStudy = {
   /** What the month on the page is the average of. Absent for a price by day, and where the backend does not say it. */
   month?: MonthOf
   value: InstrumentIdentity['value']
+  /** Its source marks that value as an early estimate. Without it nothing says that it is final. */
+  early?: true
   change: InstrumentIdentity['change']
   noChange: NoChange | null
   /** The periods, by key, that start on the price of another contract than the one now in front. One of which it is not known is not here. */
@@ -73,7 +75,7 @@ export type MarketStudy = {
   ofOne: boolean
   chapter: { view: StudyView; context?: string; /** The goods it is of, where they are not the contract's. */ about?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
-  levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
+  levels: { value: number; date: InstrumentDate; early?: true; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
   /** Only of a commodity by month: null where the backend does not have it, and failed where it is not what the contract says. */
   byMonth: Answer<ByMonth | null>
   /** Only of an index: where its return came from. Null where the backend does not say it. */
@@ -90,6 +92,8 @@ export type ByMonth = {
   /** The money of the price: "in US dollars". */
   counted: string
   to: InstrumentDate
+  /** The price of `to` is an early estimate. */
+  early?: true
   falls: Falls | null
   /** Null where no price index of its money is known. `to`: the last month both have. `without`: how many months in between have no index. */
   real: {
@@ -101,6 +105,9 @@ export type ByMonth = {
   } | null
   sources: IndicatorSources
 }
+/** Said under what shows the price of the month `at`, where that is an early estimate. */
+export const earlyNote = ({ early, to }: Pick<ByMonth, 'early' | 'to'>, at: InstrumentDate | null): string | null => (early && at === to ? earlyWords('The price', to) : null)
+
 export type PeriodChange = { key: string; /** Null from or to a price of zero or less, or for the reason in `missing`. */ value: number | null; missing?: string; /** "since Apr 12, 2001", where it does not start when the period does. */ late?: string }
 /** The change of a commodity's price over each period, of the line on the page. */
 export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across' | 'noChanges' | 'ofOne'> & {
@@ -109,14 +116,14 @@ export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across' | 'noCha
   monthly: boolean
   month?: MonthOf
   /** Null when the reader's money has no rate. */
-  traded: { to: InstrumentDate; changes: readonly PeriodChange[] } | null
+  traded: { to: InstrumentDate; /** The price of `to` is an early estimate. */ early?: true; changes: readonly PeriodChange[] } | null
 }
-export function periodsOf({ title, noChange, across, noChanges, ofOne, basis, chapter, value, lines }: MarketStudy, grade?: string): Periods {
+export function periodsOf({ title, noChange, across, noChanges, ofOne, basis, chapter, value, early, lines }: MarketStudy, grade?: string): Periods {
   const monthly = monthlyOf(lines, grade), month = lines.find(({ key }) => key === monthly)?.month
   return {
     title, noChange, across, noChanges, ofOne, front: basis === 'front contract', monthly: monthly !== null, ...(month ? { month } : {}),
     // A line of one month has a value, and no period yet.
-    traded: value ? { to: value.date, changes: (chapter?.view.ranges ?? []).map(({ key, late, changes: [change] }) => ({ key, value: change?.value ?? null, ...(late ? { late } : {}) })) } : null,
+    traded: value ? { to: value.date, ...(early ? { early } : {}), changes: (chapter?.view.ranges ?? []).map(({ key, late, changes: [change] }) => ({ key, value: change?.value ?? null, ...(late ? { late } : {}) })) } : null,
   }
 }
 /** The line by month of the grade that is read, or nothing: "monthly_brent" for "front_brent". */

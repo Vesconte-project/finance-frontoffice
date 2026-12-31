@@ -6,9 +6,12 @@
  * `s0` to `s6` are for parts with an order of their own: one colour, the chapter's, from
  * light to strong. `--edge` is the outline of a shade that is under 3:1 against the card, and `--outline` that of a
  * part drawn hollow, which every shade has.
+ *
+ * `n0` to `n6` are the other side of zero, of a change: ink, as strong as `s0` to `s6` at the same distance from it, and
+ * with flat stripes, so that the two sides are told apart without the colour too. `zero` is neither.
  */
 .shade { --edge: transparent; --outline: var(--shade); }
-.shade:is([data-shade='1'], [data-shade='2'], [data-shade='5'], [data-shade='6'], [data-shade='7'], [data-shade='8'], [data-shade='9'], [data-shade='rest'], [data-shade='unknown'], [data-shade='s0'], [data-shade='s1'], [data-shade='s2'], [data-shade='s3']) { --edge: color-mix(in srgb, var(--text) 50%, var(--surface)); --outline: var(--edge); }
+.shade:is([data-shade='1'], [data-shade='2'], [data-shade='5'], [data-shade='6'], [data-shade='7'], [data-shade='8'], [data-shade='9'], [data-shade='rest'], [data-shade='unknown'], [data-shade='s0'], [data-shade='s1'], [data-shade='s2'], [data-shade='s3'], [data-shade='n0'], [data-shade='n1'], [data-shade='n2'], [data-shade='zero']) { --edge: color-mix(in srgb, var(--text) 50%, var(--surface)); --outline: var(--edge); }
 .shade[data-shade='s0'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 18%, var(--surface)); }
 .shade[data-shade='s1'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 31%, var(--surface)); }
 .shade[data-shade='s2'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 45%, var(--surface)); }
@@ -16,6 +19,12 @@
 .shade[data-shade='s4'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 73%, var(--surface)); }
 .shade[data-shade='s5'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 86%, var(--surface)); }
 .shade[data-shade='s6'] { --shade: var(--chapter-measure, var(--accent)); }
+.shade[data-shade='n0'] { --shade: color-mix(in srgb, var(--text) 28%, var(--surface)); }
+.shade[data-shade='n1'] { --shade: color-mix(in srgb, var(--text) 40%, var(--surface)); }
+.shade[data-shade='n2'] { --shade: color-mix(in srgb, var(--text) 52%, var(--surface)); }
+.shade[data-shade='n4'] { --shade: color-mix(in srgb, var(--text) 68%, var(--surface)); }
+.shade[data-shade='n6'] { --shade: color-mix(in srgb, var(--text) 86%, var(--surface)); }
+.shade[data-shade='zero'] { --shade: var(--surface); }
 .shade[data-shade='0'] { --shade: var(--accent); }
 .shade[data-shade='1'] { --shade: color-mix(in srgb, var(--text) 30%, var(--surface)); }
 .shade[data-shade='2'] { --shade: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
@@ -43,6 +52,10 @@
 .swatch[data-shade='unknown'],
 .swatch[data-hatched='true'] {
   background: repeating-linear-gradient(135deg, var(--shade) 0 3px, var(--line-strong) 3px 4px);
+}
+
+.shade.shade:is([data-shade='n0'], [data-shade='n1'], [data-shade='n2'], [data-shade='n4'], [data-shade='n6']) {
+  background: repeating-linear-gradient(180deg, var(--shade) 0 3px, var(--surface) 3px 4px);
 }
 
 @media (forced-colors: active) {

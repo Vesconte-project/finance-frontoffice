@@ -8,7 +8,7 @@ import InstrumentHero, { type InstrumentHeroProps } from '@/components/instrumen
 import { PRICES, REAL, TRADED } from '@/components/instruments/pages/commodity-tabs'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
-import type { ByMonth } from '@/lib/instruments/markets'
+import { earlyNote, type ByMonth } from '@/lib/instruments/markets'
 import styles from './Market.module.css'
 
 type Prices = typeof PRICES.options[number]['key']
@@ -38,11 +38,13 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
   const line = came.data?.real?.line
   if (!line) return <InstrumentHero {...own} actions={actions} />
   const ends = line.view.series[0].points.at(-1)?.date
+  // The room of what is said under the price as traded is kept: the readings under it on a phone do not move.
+  const said = ends && came.data ? earlyNote(came.data, ends) : null, traded = typeof given.note === 'string' ? given.note : undefined, note = said || traded ? <InRoomOf words={traded}>{said}</InRoomOf> : undefined
   const measures = given.view.measures.map((one) => {
     const day = one.points[one.points.length - 1].date
     return { ...one, ...(one.asTraded ? { name: one.asTraded, room: one.name } : {}), of: day === ends ? undefined : day }
   })
-  return <InstrumentHero {...own} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads defaultRange="All" />
+  return <InstrumentHero {...own} note={note} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads defaultRange="All" />
 }
 
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */

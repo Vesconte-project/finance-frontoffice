@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
 import { formatInstrumentDate } from '../lib/instruments/format'
-import { gapAt, gapsOf, heightAt, runsOf, stopAt, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
+import { gapAt, gapsOf, heightAt, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '../lib/instruments/series'
+
+test('a line of two figures of a year has the two years under it, and no month', () => {
+  const [from, to] = ['2024', '2025'].map(timeOf)
+  assert.deepEqual(timeTicks(from, to, 8, true).map(({ label }) => label), ['2024', '2025'])
+  assert.ok(timeTicks(from, to, 8).length > 2)
+})
 
 test('a gap breaks the line and stays a place to stop on', () => {
   const points = timed(['2025-08', '2025-09', '2025-11'].map((date, value) => ({ date, value })), 0)

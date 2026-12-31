@@ -170,6 +170,16 @@ test('what the market price is says its month, its contract and its money, and n
   for (const words of [vapour, pods, rind]) assert.doesNotMatch(words, /follow|cause|because|lead|pass/i)
 })
 
+test('a market price of an early estimate says so beside the shops, and one without the mark says nothing of it', () => {
+  const marked = (early: unknown, more: Change = () => {}) => shops('qa-pods', (body) => { body.market.newest.early = early; more(body) }).market, plain = shops('qa-pods').market
+  assert.equal(marketNote(marked(true)), `${marketNote(plain)} The market price in Nov 2026 is an early estimate.`)
+  assert.ok(!('early' in plain) && !('early' in marked(false)))
+  assert.doesNotMatch(marketNote(plain), /early|final/)
+  assert.throws(() => marked('yes'), AnswerError)
+  // It is of the last month that is drawn.
+  assert.throws(() => marked(true, (body) => { body.market.newest = { ...body.market.newest, date: '2026-10-01' } }), AnswerError)
+})
+
 test('a market whose months are worked out from days says so, and one that names a price of the goods adds nothing', () => {
   const told = (slug: string, priceOf: unknown, average: unknown, title?: string) => { const { market, series } = shops(slug, (answer) => { Object.assign(answer.market, { priceOf, average, ...(title ? { title } : {}) }) }); return { note: marketNote(market), line: series[1].label } }
   const ours = told('qa-pods', 'front_contract', 'our_mean', 'Pods (QAX), front futures contract, daily close')

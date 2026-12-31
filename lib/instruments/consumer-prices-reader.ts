@@ -59,9 +59,11 @@ export function readConsumerPrices(payload: unknown, id: string): ConsumerPrices
   const basis = orNull(oneOf('month_average', 'front_contract'))(sent.basis, 'market.basis'), of = monthIn(sent, 'market', basis === 'month_average'), named = orNull(words)(sent.title, 'market.title'), title = named && monthTitle(named, of.month), missing = orNull(oneOf('no_price', 'no_rate'))(sent.missing, 'market.missing')
   if (shops?.key !== id || lines.length !== (missing ? 1 : 2) || (traded && (traded.key !== 'market' || title === null))) refuse('series')
   monthOf(raw, 'percent', 'consumer_prices_12m', shops.points)
+  const newest = maybe(object)(sent.newest, 'market.newest'), early = newest && maybe(flag)(newest.early, 'market.newest.early') ? month(newest.date, 'market.newest.date') : null
+  if (early && early !== traded?.points.at(-1)?.date) refuse('market.newest')
   return {
     goods, series: [{ key: id, label: shopsName(goods), ...drawnOf(shops) }, ...(traded ? [{ key: traded.key, label: marketName(title!), ...drawnOf(traded) }] : [])],
-    market: { title, basis, ...of, currency: orNull(words)(sent.currency, 'market.currency'), countedIn: words(sent.countedIn, 'market.countedIn'), missing },
+    market: { title, basis, ...of, currency: orNull(words)(sent.currency, 'market.currency'), countedIn: words(sent.countedIn, 'market.countedIn'), missing, ...(early ? { early } : {}) },
     ranges: rangesOf(raw), gaps: lines.flatMap(({ gaps }) => gaps), sources: sourcesIn(raw.sources, FIGURES),
   }
 }
