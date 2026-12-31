@@ -4,6 +4,7 @@ import { GET } from '../app/api/instruments/[id]/market-companies/route'
 import { aboveWords, besideWords, bondWords, firstAbove, listedWords, stepsOf, whyUncounted, type CompaniesAbove } from '../lib/instruments/above-bonds'
 import { AnswerError } from '../lib/instruments/contract'
 import { readCompaniesAbove, readCompanyPage } from '../lib/instruments/country-companies-reader'
+import { earnedWords, profitBars, profitWords, whyNoMiddle } from '../lib/instruments/profit-yields'
 import { companiesAbove } from '../lib/instruments/country-source'
 // The answers of the stub backend.
 const { instrumentMarketCompaniesFixture } = require('../../e2e/fixtures/instrument-market-companies.mjs') as { instrumentMarketCompaniesFixture: (path: string, search: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
@@ -15,7 +16,7 @@ const LINE = '10y', sent = (slug: string, more = ''): Json => structuredClone(in
 const read = (slug: string, change: (body: Json) => void = () => {}) => { const body = sent(slug); change(body); return readCompaniesAbove(body, `yields:${slug}`, LINE) }
 const refused = (change: (body: Json) => void, slug = 'qa-land') => assert.throws(() => read(slug, change), AnswerError)
 /** Every company that the stub has there, counted again from its rows. */
-const everyOne = () => sent('qa-old', '&limit=500').list.rows as { dividendYield: number | null }[]
+const everyOne = () => sent('qa-old', '&limit=500').list.rows as { dividendYield: number | null; priceToEarnings: number | null; without: Record<string, string> }[]
 const total = (steps: readonly { count: number }[]) => steps.reduce((sum, { count }) => sum + count, 0)
 
 test('those above the bond are counted, and the list has them alone', () => {
@@ -74,7 +75,7 @@ test('too few companies, and bonds without a yield, say why and keep the list', 
   assert.doesNotMatch(listedWords(read('qa-land')!.list, true), /every company/)
   assert.deepEqual([whyUncounted(few.over, few.companies), whyUncounted(few.over, 40), whyUncounted(old.over, old.companies)], ['Fewer than 5 companies', 'Too few dividend yields', 'No bond yield of the last week'])
   // Fewer than five, and no yield either.
-  assert.equal(read('qa-few', (body) => { Object.assign(body.over, { value: null, date: null, missing: 'no_yield' }); body.list = { ...body.list, count: 3, rows: [] } })!.over.missing, 'no_yield')
+  assert.equal(read('qa-few', (body) => { Object.assign(body.over, { value: null, date: null, missing: 'no_yield' }); body.profitYields.missing = 'no_yield'; body.list = { ...body.list, count: 3, rows: [] } })!.over.missing, 'no_yield')
 })
 
 test('nobody there, countries that are not known and a backend that has only countries are no answer at all', () => {
@@ -98,6 +99,67 @@ test('an answer that does not add up is refused', () => {
   refused((body) => { body.list.count -= 1 })
   refused((body) => { body.list.rows.at(-1).dividendYield = body.over.value / 100 })
   refused((body) => { body.instrument.kind = 'country' })
+})
+
+test('the profits over the price are counted beside the same yield, with the losses apart from what nobody knows', () => {
+  const { profits, over, companies } = read('qa-land')!, all = everyOne(), earned = all.flatMap(({ priceToEarnings }) => (priceToEarnings === null ? [] : [100 / priceToEarnings])).sort((one, other) => one - other)
+  assert.ok(profits)
+  assert.deepEqual([profits.of, profits.losses], [earned.length, all.filter(({ without }) => without.priceToEarnings === 'loss').length])
+  assert.equal(profits.companies, earned.filter((one) => one > over.value!).length)
+  assert.equal(profits.of + profits.losses + Object.values(profits.without).reduce((sum, some) => sum + some, 0), companies)
+  assert.ok(profits.losses > 0 && !('loss' in profits.without) && Object.keys(profits.without).length > 0)
+  // With the losses as the lowest: so many of all are under the middle one.
+  assert.ok(Math.abs(profits.losses + earned.filter((one) => one < profits.middle!).length - (profits.of + profits.losses) / 2) <= 1)
+  const bars = profitBars(profits, over), cut = bars.filter(({ past }) => past !== undefined)
+  assert.deepEqual([total(bars), cut.length, cut[0].past], [profits.of, 1, earned.filter((one) => one > over.value! && one < cut[0].to).length])
+  assert.deepEqual([bars.at(-1)!.open, bars.at(-1)!.to - bars.at(-1)!.from], [true, 1])
+})
+
+test('the words of the profits are of today, and call no share cheap or dear', () => {
+  const { profits, over } = read('qa-land')!, under = read('qa-under')!, area = read('euro-area')!
+  assert.equal(earnedWords(profits!, over), `of ${profits!.of + profits!.losses} with a known profit or loss are above the 10-year, ${over.value!.toFixed(2)}% on Dec 22, 2026`)
+  assert.match(earnedWords({ ...profits!, companies: 1 }, over), /^of \d+ with a known profit or loss is above /)
+  const said = profitWords('yields:qa-land', profits!, over)
+  assert.match(said, /^Today only, for the companies on this site based in the country\. Profit of the last 12 months, over the share price\. The source does not say when those months end, and it differs by company\./)
+  assert.match(said, new RegExp(`${profits!.losses} companies had a loss or no profit: they stand apart, and count as the lowest\\.`))
+  assert.match(said, / \d+ other companies have no known profit and are not counted\./)
+  assert.match(said, /The interest of a bond is agreed beforehand; a profit is not, and is seldom paid out whole\.$/)
+  assert.match(profitWords('yields:qa-land', { ...profits!, losses: 1, without: { checking: 1 } }, over), / 1 company had a loss or no profit: it stands apart, and counts as the lowest\. 1 other company has no known profit and is not counted\./)
+  assert.doesNotMatch(profitWords('yields:qa-land', { ...profits!, losses: 0, without: {} }, over), /loss|other compan/)
+  assert.match(profitWords('yields:qa-under', under.profits!, under.over), /A loss is not above the bond’s yield, even one under zero\./)
+  assert.doesNotMatch(said, /under zero|euro/)
+  assert.match(profitWords('yields:euro-area', area.profits!, area.over), /^Today only, for the companies on this site based in a euro country\..* The bonds are of the governments rated AAA alone\./)
+  for (const words of [said, profitWords('yields:euro-area', under.profits!, under.over)]) { assert.doesNotMatch(words, /cheap|dear|expensive|better|\b[Ww]e\b|\b[Oo]ur\b/); for (const one of words.split('. ')) assert.ok(one.split(' ').length <= 20, one) }
+})
+
+test('without a middle company or a yield the block says why', () => {
+  const few = read('qa-few')!, old = read('qa-old')!
+  assert.deepEqual([few.profits!.missing, few.profits!.middle, few.profits!.steps, whyNoMiddle(few.profits!, few.companies), whyNoMiddle(few.profits!, 40)], ['few_companies', null, [], 'Fewer than 5 companies', 'Too few known profits'])
+  assert.deepEqual([old.profits!.missing, old.profits!.companies, typeof old.profits!.middle], ['no_yield', null, 'number'])
+  assert.ok(profitBars(old.profits!, old.over).every(({ past }) => past === undefined))
+  const lost = read('qa-land', ({ profitYields: said }) => Object.assign(said, { of: 100, losses: 100, middle: null, companies: 10, without: { checking: 60 }, bins: [{ from: 0, to: 1, companies: 60 }, { from: 1, to: null, companies: 40 }] }))
+  assert.equal(whyNoMiddle(lost!.profits!, lost!.companies), 'Half or more had no profit')
+  // A backend that counts the dividends alone: the profits wait, and the rest stays.
+  const before = read('qa-land', (body) => { delete body.profitYields })!
+  assert.deepEqual([before.profits, before.over.missing], [null, null])
+})
+
+test('profits that do not add up are refused', () => {
+  const wrong = (change: (profits: Json) => void, slug = 'qa-land') => refused((body) => change(body.profitYields), slug)
+  wrong((said) => { said.of -= 1 })
+  wrong((said) => { said.losses += 1 })
+  wrong((said) => { said.without = { ...said.without, loss: said.losses }; said.losses = 0 })
+  wrong((said) => { said.companies = null })
+  wrong((said) => { said.companies = said.of + 1 })
+  wrong((said) => { said.companies = 0 })
+  wrong((said) => { said.middle = null })
+  wrong((said) => { said.middle = -1 })
+  wrong((said) => { said.missing = 'no_yield' })
+  wrong((said) => { said.missing = 'few_companies' })
+  wrong((said) => { said.bins = [] })
+  wrong((said) => { said.bins[3].companies += 1 })
+  wrong((said) => { said.bins.at(-1).to = 12 })
+  wrong((said) => { said.missing = null; said.companies = 1 }, 'qa-old')
 })
 
 test('a page of the list is read with its maturity, and a sector is a part of those above', () => {

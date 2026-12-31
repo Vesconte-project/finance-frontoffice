@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Where a return came from (e2e/fixtures/instrument-markets.mjs, instrument-countries.mjs), and the companies above a bond (instrument-market-companies.mjs). */
 
+const profits = (page: Page) => page.getByRole('region', { name: 'Profit and bond yields', exact: true }).filter({ visible: true })
 /** With the hidden ones too: to say how many there are, that one is hidden, or what a page without JavaScript was sent. */
 const anywhere = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
 /** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
@@ -40,8 +41,8 @@ for (const width of [1440, 768, 390, 320]) {
       const wider = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(wider) }
       wider()
       const look = () => {
-        if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter], h3')) {
-          if (!node.offsetParent || (node.tagName === 'H3' && node.textContent !== 'Dividend yield') || getComputedStyle(node).visibility === 'hidden') continue
+        if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter], h2, h3')) {
+          if (!node.offsetParent || (node.tagName !== 'SECTION' && !['Dividend yield', 'Profit and bond yields'].includes(node.textContent!)) || getComputedStyle(node).visibility === 'hidden') continue
           const name = node.dataset.researchChapter ?? node.textContent!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[name] ??= [])
           if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
         }
@@ -178,4 +179,39 @@ test('the table of the bars says how many of the one the yield falls in are abov
   const table = paying.getByRole('region', { name: 'Companies by dividend yield' })
   await expect(table.getByRole('cell', { name: /^\d+, \d+ above$/ })).toHaveCount(1)
   await expect(table.getByRole('rowheader').last()).toHaveText(/^\d\.\d% or more$/)
+})
+
+test('the profits over the price stand around the yield of the chosen maturity, with the losses apart and what the bond promises', async ({ page }) => {
+  await page.goto('/yields/qa-land/stocks?maturity=2y')
+  const block = profits(page)
+  await expect(block).toContainText('Today, 9 in 10 values from Dec 23, 2026 or later')
+  await expect(block).toContainText('of the share price is the profit of the middle company')
+  await expect(block).toContainText('with a known profit or loss are above the 2-year, 2.45% on Dec 22, 2026')
+  await expect(block).toContainText('26 companies had a loss or no profit')
+  await expect(block).toContainText('30 other companies have no known profit and are not counted')
+  await expect(block).toContainText('The interest of a bond is agreed beforehand; a profit is not')
+  // The keys read the losses first, and then each bar.
+  const chart = block.getByRole('slider')
+  await chart.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(chart).toHaveAttribute('aria-valuetext', 'Loss or no profit: 26 companies')
+  await page.keyboard.press('End')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^11% or more: \d+ compan/)
+  await block.getByText('Table', { exact: true }).click()
+  await expect(block.getByRole('cell', { name: /^\d+, \d+ above$/ })).toHaveCount(1)
+})
+
+test('where there is no profit to compare the block says why, keeps its place or tells what failed', async ({ page }) => {
+  for (const [slug, said] of [['qa-few', 'Fewer than 5 companies'], ['qa-old', 'No bond yield of the last week'], ['qa-partial', 'Profit and bond yields didn’t load']]) {
+    await page.goto(`/yields/${slug}/stocks`)
+    await expect(page.getByText(said).filter({ visible: true }).first(), slug).toBeVisible()
+  }
+  for (const slug of ['qa-long-none', 'qa-older']) {
+    await page.goto(`/yields/${slug}/stocks`)
+    await expect(page.locator('[data-being-built]').filter({ visible: true, hasText: 'What companies earn on their share price today' }), slug).toHaveCount(1)
+  }
+  // At the reader's limit there is one message for the tab.
+  await page.goto('/yields/qa-long-over/stocks')
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
+  await expect(page.locator('[data-instrument-panel="notice"]').filter({ visible: true })).toHaveCount(1)
 })
