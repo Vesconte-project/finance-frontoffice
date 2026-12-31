@@ -6,10 +6,10 @@ const voss: Insider = { name: 'Voss Anneliese', roles: ['director'], title: null
 const side = (people = 0, byPerson: unknown[] = [], more = false) => ({ people, trades: people * 2, more, byPerson })
 const person = (value: number | null = 371_000) => ({ insiders: [voss], trades: 2, shares: 2_000, value })
 const row = { id: 'a:1', insiders: [voss], tradedOn: '2026-12-10', code: 'P', kind: 'purchase', direction: 'acquired', derivative: false, security: 'Common Stock', shares: 2_000, price: 185.5,
-  value: 371_000, sharesAfter: 10_000, ownership: 'direct', form: '4', filedOn: '2026-12-12', amended: false, documentUrl: 'https://www.sec.gov/a.htm', kindName: 'SEC filing', when: null }
+  value: 371_000, sharesAfter: 10_000, ownership: 'direct', form: '4', filedOn: '2026-12-12', amended: false, doubted: false, documentUrl: 'https://www.sec.gov/a.htm', kindName: 'SEC filing', when: null }
 const answer = {
   available: true, reason: null, symbol: 'QAS', count: 1, readUntil: '2026-12-30', since: '2024-10-01', source: 'sec_ownership_forms', sourceName: 'US Securities and Exchange Commission (SEC)', historyWindow: null,
-  totals: [{ months: 3, from: '2026-09-30', whole: true, purchases: side(1, [person()]), sales: side() }, { months: 12, from: '2025-12-31', whole: true, purchases: side(1, [person()]), sales: side(2, [person(null)]) }],
+  totals: [{ months: 3, from: '2026-09-30', until: '2026-12-30', whole: true, doubted: false, purchases: side(1, [person()]), sales: side() }, { months: 12, from: '2025-12-31', until: '2026-12-30', whole: true, doubted: false, purchases: side(1, [person()]), sales: side(2, [person(null)]) }],
   rows: [row],
 }
 const read = (over: Record<string, unknown> = {}) => parseInsiderTrades({ ...answer, ...over }, 'QAS')
@@ -20,7 +20,7 @@ test('an answer gives its two periods and its newest trades', () => {
   assert.deepEqual(came.periods.map(({ key, label, from }) => [key, label, from]), [['3', '3 months', '2026-09-30'], ['12', '12 months', '2025-12-31']])
   assert.deepEqual([came.periods[1].bought.people, came.periods[1].sold.people], [1, 2])
   assert.equal(came.latest[0].insiders[0].name, 'Voss Anneliese')
-  assert.deepEqual([came.readUntil, came.sourceName], ['2026-12-30', 'US Securities and Exchange Commission (SEC)'])
+  assert.deepEqual([came.periods[0].until, came.unread, came.sourceName], ['2026-12-30', false, 'US Securities and Exchange Commission (SEC)'])
 })
 
 test('a period that is not whole is named by its first day, and two that begin on one day are one', () => {
@@ -37,12 +37,15 @@ test('what is not there yet, a company that is not at the SEC and one without tr
   assert.deepEqual(read({ ...nothing, reason: 'company_not_with_the_sec', since: null, readUntil: null }), { state: 'not_there' })
   const none = trades({ count: 0, rows: [], reason: 'no_insider_trades', totals: answer.totals.map((total) => ({ ...total, purchases: side(), sales: side() })) })
   assert.deepEqual([none.periods[0].bought.people, none.latest.length], [0, 0])
+  assert.equal(trades({ count: 0, rows: [], reason: 'some_forms_not_read' }).unread, true)
+  // The days that were read ended before both periods begin.
+  assert.deepEqual(read({ totals: [], readUntil: '2025-06-01' }), { state: 'being_built' })
   // Forms are here, and no day is complete yet: nobody can count them.
   assert.deepEqual(read({ totals: [], since: null, readUntil: null }), { state: 'being_built' })
 })
 
 test('an answer of another company or of another shape is no answer', () => {
-  for (const bad of [null, [], 'x', { ...answer, symbol: 'QAM' }, { ...answer, available: 'yes' }, { ...answer, totals: null }, { ...answer, rows: {} }, { ...answer, source: '' }, { ...answer, readUntil: 'soon' },
+  for (const bad of [null, [], 'x', { ...answer, symbol: 'QAM' }, { ...answer, available: 'yes' }, { ...answer, totals: null }, { ...answer, rows: {} }, { ...answer, source: '' }, { ...answer, totals: [{ ...answer.totals[0], until: 'soon' }] }, { ...answer, totals: [{ ...answer.totals[0], doubted: undefined }] }, { ...answer, rows: [{ ...row, doubted: null }] },
     { ...answer, totals: [{ ...answer.totals[0], purchases: { ...side(), people: -1 } }] }, { ...answer, totals: [{ ...answer.totals[0], sales: null }] }, { ...answer, totals: [{ ...answer.totals[0], from: '3 months ago' }] },
     { ...answer, rows: [{ ...row, tradedOn: null }] }, { ...answer, rows: [{ ...row, insiders: [] }] }, { ...answer, rows: [{ ...row, shares: '2000' }] },
     { ...answer, rows: [{ ...row, documentUrl: 'javascript:alert(1)' }] }, { ...answer, reason: 'a_new_reason', totals: [] }]) {

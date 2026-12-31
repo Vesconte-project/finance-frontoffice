@@ -8,7 +8,7 @@ import { buttonClass } from '@/components/ui/Button'
 import DocumentLink from '@/components/ui/DocumentLink'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
-import { formatFullDay } from '@/lib/format-date'
+import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { insiderNames, insiderRole, shareWords, tradeWords, type InsiderPeriod, type InsiderSide, type InsiderTrade, type InsiderTradesRead } from '@/lib/insider-trades'
 import { MISSING_REASON } from '@/lib/missing-value'
 import styles from './Insiders.module.css'
@@ -36,17 +36,20 @@ export default function InsidersChapter({ ticker, trades }: { ticker: string; tr
   )
 }
 
-function Periods({ periods, readUntil, sourceName }: Extract<InsiderTradesRead, { state: 'read' }>) {
+function Periods({ periods, unread, sourceName }: Extract<InsiderTradesRead, { state: 'read' }>) {
   const by = (read: (period: InsiderPeriod) => ReactNode) => Object.fromEntries(periods.map((period) => [period.key, read(period)]))
   return (
     <SwitchPanel
       choices={[{ key: 'period', label: 'Period', options: periods.map(({ key, label }) => ({ key, label })), defaultValue: periods.at(-1)!.key }]}
-      metas={by(({ from }) => `Trades since ${formatFullDay(from)}`)}
+      metas={by(({ from, until }) => formatDayRange(from, until))}
       views={by((period) => <Sides period={period} />)}
-      note={`Shares only, without options, grants or gifts. ${sourceName} · Read until ${formatFullDay(readUntil)}`}
+      notes={by(({ doubted }) => ['Shares only, without options, grants or gifts.', unread ? 'A form could not be read.' : doubted ? AMENDED : null, sourceName].filter(Boolean).join(' '))}
     />
   )
 }
+
+/** Said of a trade, and of a period with one. */
+const AMENDED = 'A later amendment may change this.'
 
 /** Both sides on one scale. */
 function Sides({ period: { bought, sold } }: { period: InsiderPeriod }) {
@@ -91,6 +94,7 @@ function Latest({ trades }: { trades: readonly InsiderTrade[] }) {
           <p className={styles.said}>{tradeWords(trade)}</p>
           <p className={styles.who}>{insiderNames(trade.insiders)}</p>
           <p className={styles.who}><time dateTime={trade.tradedOn}>{formatFullDay(trade.tradedOn)}</time> · <DocumentLink href={trade.documentUrl} of={`filed by ${insiderNames(trade.insiders)}`}>Form {trade.form}</DocumentLink></p>
+          {trade.doubted ? <p className={styles.who} data-insider-doubted="">{AMENDED}</p> : null}
         </li>
       ))}
     </ol>

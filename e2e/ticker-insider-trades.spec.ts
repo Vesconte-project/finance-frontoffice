@@ -24,6 +24,8 @@ test('what insiders bought and sold: people by period, the newest trades, and ro
 test('no trade is zero people; not there yet is Being built; a company outside the SEC says so', async ({ page }) => {
   await page.goto('/stocks/QAM/ownership')
   await expect(page.locator('#insiders [data-insider-side="bought"]')).toContainText('0 people')
+  await page.goto('/stocks/QAF/ownership')
+  await expect(page.locator('#insiders')).toContainText('A form could not be read.')
   await page.goto('/stocks/QAQ/ownership')
   await expect(page.locator('#insiders [data-being-built-badge]')).toBeVisible()
   await page.goto('/stocks/QAK/ownership')

@@ -16,7 +16,8 @@ export type Insider = { name: string; roles: (keyof typeof ROLES)[]; title: stri
 export type InsiderSum = { insiders: Insider[]; trades: number; shares: number | null; value: number | null }
 /** `more`: persons beyond those of `byPerson`. */
 export type InsiderSide = { people: number; trades: number; more: boolean; byPerson: InsiderSum[] }
-export type InsiderPeriod = { key: string; label: string; from: string; bought: InsiderSide; sold: InsiderSide }
+/** `doubted`: a later amendment may change a trade of it, and the forms do not say how. */
+export type InsiderPeriod = { key: string; label: string; from: string; until: string; doubted: boolean; bought: InsiderSide; sold: InsiderSide }
 export type InsiderTrade = {
   id: string
   insiders: Insider[]
@@ -29,13 +30,15 @@ export type InsiderTrade = {
   shares: number | null
   price: number | null
   form: string
+  doubted: boolean
   documentUrl: string
 }
 export type InsiderTrades =
   | { state: 'being_built' }
   /** The company has no number at the SEC that we know. */
   | { state: 'not_there' }
-  | { state: 'read'; periods: InsiderPeriod[]; latest: InsiderTrade[]; readUntil: string; sourceName: string }
+  /** `unread`: a form of the company could not be read, so that none is not said. */
+  | { state: 'read'; periods: InsiderPeriod[]; latest: InsiderTrade[]; unread: boolean; sourceName: string }
 
 /** What the page has of it: the answer, or that it could not be read. */
 export type InsiderTradesRead = InsiderTrades | { state: 'failed' }
@@ -74,11 +77,11 @@ const side = (value: unknown): InsiderSide => {
   }
 }
 
-/** While the older forms are being read a period begins later than its name says, so its first day names it. Two that begin together are one. */
+/** A period that is not whole begins later or ends earlier than its name says, or lacks a form: its first day names it. Two that begin together are one. */
 function periods(value: unknown): InsiderPeriod[] {
   const read = list(value, (one) => {
     const months = count(one.months), from = day(one.from)
-    return { key: String(months), label: flag(one.whole) ? `${months} months` : `Since ${formatMonth(from)}`, from, bought: side(one.purchases), sold: side(one.sales) }
+    return { key: String(months), label: flag(one.whole) ? `${months} months` : `Since ${formatMonth(from)}`, from, until: day(one.until), doubted: flag(one.doubted), bought: side(one.purchases), sold: side(one.sales) }
   })
   return read.filter((period, index) => !read.slice(0, index).some(({ from }) => from === period.from))
 }
@@ -87,7 +90,7 @@ const trade = (one: Raw): InsiderTrade => {
   must(one.direction === 'acquired' || one.direction === 'disposed')
   return {
     id: text(one.id), insiders: insiders(one.insiders), tradedOn: day(one.tradedOn), kind: KINDS.find((kind) => kind === one.kind) ?? 'other', direction: one.direction,
-    derivative: flag(one.derivative), security: orNull(one.security, text), shares: amount(one.shares), price: amount(one.price), form: text(one.form), documentUrl: document(one.documentUrl),
+    derivative: flag(one.derivative), security: orNull(one.security, text), shares: amount(one.shares), price: amount(one.price), form: text(one.form), doubted: flag(one.doubted), documentUrl: document(one.documentUrl),
   }
 }
 
@@ -98,12 +101,12 @@ export function parseInsiderTrades(value: unknown, ticker: string): InsiderTrade
     must(answer.symbol === ticker)
     if (!flag(answer.available) || answer.reason === 'no_insider_trades_collected_yet') return { state: 'being_built' }
     if (answer.reason === 'company_not_with_the_sec') return { state: 'not_there' }
-    must(answer.reason === null || answer.reason === 'no_insider_trades')
+    must(answer.reason === null || answer.reason === 'no_insider_trades' || answer.reason === 'some_forms_not_read')
     const sourceName = figureSourceName(answer), latest = list(answer.rows, trade), read = periods(answer.totals)
     must(sourceName !== null)
-    // Without a stretch of days of which every form was read, nobody can count.
-    if (answer.readUntil === null || !read.length) return { state: 'being_built' }
-    return { state: 'read', periods: read, latest, readUntil: day(answer.readUntil), sourceName }
+    // Without a stretch of days of which every form was read, or with one that ended before the periods begin, nobody can count.
+    if (!read.length) return { state: 'being_built' }
+    return { state: 'read', periods: read, latest, unread: answer.reason === 'some_forms_not_read', sourceName }
   } catch (error) {
     if (error instanceof Malformed) return null
     throw error

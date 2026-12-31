@@ -55,6 +55,10 @@ test('the block says how many people bought and sold, who, and the newest trades
   // Those who filed together are one, and an amount that the form leaves out is not zero.
   assert.match(text, /\|Qa Harbour Fund LP and 1 other\|Owner of over 10% · 150,000 shares\|/)
   assert.match(text, /\|Okafor Chidi\|[^|]+· 800 shares\|Not reported\|/)
+  // What a later amendment may change says so, in the list and in the period.
+  assert.match(text, /\|Sold 800 shares, price not reported\|Okafor Chidi\|[^|]+\| · \|Form 4\|.{0,90}\|A later amendment may change this\.\|/)
+  assert.equal(text.match(/A later amendment may change this/g).length, 2)
+  assert.match(text, /grants or gifts\. A later amendment may change this\. US Securities/)
   assert.match(text, /\|Sold 30,000 shares at \$189\.40\|/)
   assert.equal(html.match(/<li><p class="said">/g).length, 5)
   assert.match(html, /href="https:\/\/www\.sec\.gov\/Archives\/[^"]+" target="_blank"/)
@@ -66,13 +70,20 @@ test('no trade: zero is said as a figure, and until which day it was read', asyn
   const text = textOf(await draw('QAM'))
   assert.match(text, /\|Bought\|0 people\|/)
   assert.match(text, /\|Sold\|0 people\|/)
-  assert.match(text, /Read until [A-Z][a-z]{2} \d+, \d{4}/)
+  assert.match(text, /\|[A-Z][a-z]{2} \d+[^|]* – [^|]*\d+, \d{4}\|/)
+  assert.doesNotMatch(text, /amendment|could not be read/)
   assert.doesNotMatch(text, /Being built|Latest trades/)
+})
+
+test('none is not said alone of a company with a form that could not be read', async () => {
+  const text = textOf(await draw('QAF'))
+  assert.match(text, /\|Sold\|0 people\|/)
+  assert.match(text, /A form could not be read\./)
 })
 
 test('while the history is being read there is one period, named by its first day', async () => {
   const text = textOf(await draw('QAL'))
-  assert.match(text, /\|Trades since [A-Z][a-z]{2} \d+, \d{4}\|/)
+  assert.match(text, /\|[A-Z][a-z]{2} \d+[^|]* – [^|]*\d+, \d{4}\|/)
   assert.doesNotMatch(text, /3 months|12 months/)
 })
 
