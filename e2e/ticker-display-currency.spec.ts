@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { hydrated } from './fixtures/hydrated'
+import { streamed } from './fixtures/streaming'
 
 /*
  * Listings we track and the display currency on the ticker pages, against the
@@ -207,6 +208,9 @@ for (const width of [320, 390, 768, 1366, 1920]) {
   test(`the price as quoted fits the header at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/stocks/QAP')
+    // The header is streamed: now and then the page has loaded and it is still unseen, with no box.
+    await streamed(page)
+    await expect(page.locator('[data-ticker-price-quoted]')).toBeVisible()
     const [price, quoted] = await Promise.all(['[data-ticker-price]', '[data-ticker-price-quoted]'].map((part) => page.locator(part).boundingBox()))
     expect(price && quoted).toBeTruthy()
     expect(quoted!.x + quoted!.width).toBeLessThanOrEqual(width)
