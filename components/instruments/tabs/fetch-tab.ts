@@ -4,7 +4,9 @@ import { INSTRUMENT_KINDS, type InstrumentKind } from '../../../lib/instruments/
 const KNOWN = new Map<string, (() => Promise<unknown>)[]>()
 
 /** What is here already, in the shape `dynamic()` asks for: React then draws it at once, and does not leave the tab to come back to it. */
-const here = <Value>(value: Value) => ({ then: (next: (value: Value) => unknown) => here(next(value)) }) as unknown as Promise<Value>
+function here<Value>(value: Value) {
+  return { then: (next: (value: Value) => unknown) => here(next(value)) } as unknown as Promise<Value>
+}
 
 /** The tab the page was opened on: the end of its address, or the first one. A ticker can be a company, which has none of a fund's. */
 const isOpened = (kind: InstrumentKind, key: string) => {
