@@ -291,6 +291,8 @@ const NOT_CONTACTED: Readonly<Record<string, string>> = {
   'lib/instruments/outlines.ts sgx.geodatenzentrum.de': 'a link the reader opens',
   'lib/instruments/outlines.ts stat.fi': 'a link the reader opens',
   'lib/instruments/outlines.ts data-osi.opendata.arcgis.com': 'a link the reader opens',
+  'lib/instruments/outlines.ts www.ons.gov.uk': 'a link the reader opens',
+  'lib/instruments/outlines.ts www.nationalarchives.gov.uk': 'a link the reader opens',
   'lib/instruments/outlines.ts www.istat.it': 'a link the reader opens',
   'lib/instruments/outlines.ts www.pdok.nl': 'a link the reader opens',
   'lib/instruments/outlines.ts www.kartverket.no': 'a link the reader opens',
