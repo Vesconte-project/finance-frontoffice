@@ -156,8 +156,10 @@ test('a result says who gave its day only where that is not who gave its figures
   const facts = (names: object, event = result) => eventDetails([event], { earnings: [{ ...ROW, earningsDate: '2026-07-30', ...names }], next: null, actions: [], documents: [], compactMoney: String })[event.id].facts
   assert.deepEqual(facts({ daySourceName: SEC, figuresSourceName: 'Yahoo Finance' }).at(-1), { label: 'Day from', value: SEC, wide: true })
   const plain = facts({})
+  // Its figures can be of several sources, and then have no one name: who gave the day is still said.
+  assert.deepEqual(facts({ daySourceName: SEC, figuresSourceName: null }), facts({ daySourceName: SEC, figuresSourceName: 'Yahoo Finance' }))
   // The same one, one without a name, and an answer that says neither.
-  for (const names of [{ daySourceName: SEC, figuresSourceName: SEC }, { daySourceName: null, figuresSourceName: 'Yahoo Finance' }, { daySourceName: SEC, figuresSourceName: null }, { daySourceName: SEC }]) assert.deepEqual(facts(names), plain)
+  for (const names of [{ daySourceName: SEC, figuresSourceName: SEC }, { daySourceName: null, figuresSourceName: 'Yahoo Finance' }, { daySourceName: null, figuresSourceName: null }]) assert.deepEqual(facts(names), plain)
   assert.ok(plain.length && plain.every(({ label }) => label !== 'Day from'))
   // A result to come has no figures to compare it with.
   assert.ok(facts({ daySourceName: SEC, figuresSourceName: 'Yahoo Finance' }, mark('d', '2026-07-30', 'earnings', 'Results', { state: 'due' })).every(({ label }) => label !== 'Day from'))
