@@ -2,7 +2,7 @@ import 'server-only'
 import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapMember } from './charts'
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
-import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
+import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, ListChanges, ListedShare, RelatedFunds, SizedFund } from './fund'
 import { count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
@@ -69,10 +69,33 @@ const head: Read<{ id: string; name: string | null }> = (value, where) => {
 /** The answer is on the fund that was asked for. */
 const own = (value: unknown, symbol: string) => (head(value, 'instrument').id === symbol.toUpperCase() ? undefined : refuse('instrument.id'))
 
+/** A fund's id is its ticker; an index's names its kind. What an index has is a fund's list, and says so. */
+export const isSeenThrough = (id: string) => id.startsWith('index:')
+/**
+ * The fund whose list an answer on an index is of. Null without one, also from a backend that does not send the word yet:
+ * figures without the name of their fund would read as the index's own.
+ */
+const seenThrough = (raw: Raw) => {
+  if (raw.through === null || raw.through === undefined) return null
+  const through = object(raw.through, 'through'), fund = object(through.fund, 'through.fund'), code = words(fund.id, 'through.fund.id')
+  // The words of the page are of a fund that follows the index and publishes a list each quarter.
+  oneOf('follows')(through.relation, 'through.relation')
+  oneOf('quarter')(through.every, 'through.every')
+  if (flag(through.official, 'through.official')) refuse('through.official')
+  return { code, name: orNull(words)(fund.name, 'through.fund.name'), href: flag(fund.hasPage, 'through.fund.hasPage') ? instrumentHref('fund', code) : null, old: orNull(flag)(through.old, 'through.old') }
+}
+
+/** Whether the filing of a list calls no line of it a share. */
+const unsaidIn = (raw: Raw, shares: number, where: string) => {
+  const unsaid = maybe(flag)(raw.noShares, `${where}.noShares`) === true
+  if (unsaid && shares) refuse(`${where}.noShares`)
+  return unsaid
+}
+
 const list = (value: unknown, where: string) => {
   const raw = object(value, where), source = object(raw.source, `${where}.source`)
   return {
-    date: day(raw.date, `${where}.date`),
+    date: day(raw.date, `${where}.date`), published: maybe(day)(raw.published, `${where}.published`),
     source: { code: words(source.code, `${where}.source.code`), name: words(source.name, `${where}.source.name`) },
     reference: orNull(words)(raw.reference, `${where}.reference`),
     url: orNull(words)(raw.url, `${where}.url`),
@@ -126,7 +149,8 @@ type Issuers = ReturnType<typeof issuersOf>
 function membersOf(payload: unknown, symbol: string, page = 0) {
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
-  const dates = each(day)(raw.dates, 'dates')
+  const dates = each(day)(raw.dates, 'dates'), index = isSeenThrough(symbol), through = index ? seenThrough(raw) : undefined
+  if (index && !through) return null
   if (raw.list === null) return dates.length ? refuse('list') : null
   const holdings = object(raw.holdings, 'holdings'), pageRows = count(raw.pageRows, 'pageRows'), pages = count(raw.pages, 'pages')
   const all = { ...total(holdings, 'holdings'), groups: each(group)(holdings.groups, 'holdings.groups'), rows: toldApart(each(position)(holdings.rows, 'holdings.rows')) }
@@ -137,11 +161,12 @@ function membersOf(payload: unknown, symbol: string, page = 0) {
     if (parts.reduce((sum, item) => sum + item.count, 0) !== all.count) refuse('holdings.issuers')
     near(parts.reduce((sum, item) => sum + item.weight, 0), all.weight, 'holdings.issuers')
   }
+  const unsaid = through ? unsaidIn(raw, all.count, 'answer') : false
   if (count(raw.page, 'page') !== page) refuse('page')
   if (all.rows.length !== Math.max(0, Math.min(pageRows, all.count - page * pageRows))) refuse('holdings.rows')
   if (all.groups.reduce((sum, item) => sum + item.count, 0) !== all.count) refuse('holdings.groups')
   near(all.groups.reduce((sum, item) => sum + item.weight, 0), all.weight, 'holdings.groups')
-  return { list: list(raw.list, 'list'), pages, holdings: { ...all, issuers, owed }, pending: pendingOf(raw), contracts: contracts(raw.derivatives, 'derivatives') }
+  return { list: list(raw.list, 'list'), dates, pages, holdings: { ...all, issuers, owed }, pending: pendingOf(raw), contracts: contracts(raw.derivatives, 'derivatives'), through: through && { ...through, others: total(raw.others, 'others'), unsaid, newest: [...dates].sort().at(-1) ?? '' } }
 }
 type Members = NonNullable<ReturnType<typeof membersOf>>
 
@@ -194,13 +219,16 @@ const shortName = (item: Held) => (isBond(item) ? [couponOf(item), item.maturity
 /** A listing's page: a company's and a fund's share an address. */
 const pageOf = (item: Held) => (item.listing ? instrumentHref('fund', item.listing) : undefined)
 
-function listOf(raw: Members['list'], held: Members['contracts'], today: string): FundList {
+function listOf({ list: raw, contracts: held, through }: Pick<Members, 'list' | 'contracts' | 'through'>, today: string): FundList {
   const age = (Date.parse(today) - Date.parse(raw.date)) / 86_400_000
   return {
     date: raw.date, source: raw.source.code === 'sec_nport' ? 'the fund’s filing' : raw.source.name, url: raw.url?.startsWith('https://') ? raw.url : null,
-    old: age > OLD_AFTER_DAYS,
-    contracts: held.count > 0 && (held.share === null || held.share >= CONTRACTS_FROM)
+    // The answer says it of the newest list: an older one that is drawn in its place has its own age.
+    old: through ? through.old === true || (raw.date < through.newest && age > 366) : age > OLD_AFTER_DAYS,
+    // An index is of shares alone, so any contract is something else.
+    contracts: held.count > 0 && (through || held.share === null || held.share >= CONTRACTS_FROM)
       ? { count: held.count, share: held.share === null ? null : percent(held.share) } : null,
+    ...(through ? { through: { code: through.code, name: through.name, href: through.href, published: raw.published, others: through.others.count ? { count: through.others.count, share: percent(through.others.weight) } : null, ...(through.unsaid ? { unsaid: true as const } : {}) } } : {}),
   }
 }
 
@@ -240,6 +268,9 @@ function drawn({ name, weight, count, tiles, others }: Place): TreemapGroup {
   return { key: name, name, weight: percent(add(named, 'weight') + rest), members }
 }
 
+/** What a row is. One company can have two kinds of shares, so on an index too a row is a share and not a company. */
+const itemOf = ({ through }: Members) => (through ? 'Share' : 'Holding')
+
 /**
  * How a map is grouped and what its tiles are, from what the fund holds:
  * - shares: a tile for each company, by sector, or by country when few have a sector;
@@ -260,8 +291,8 @@ function mapOf(members: Members, today: string): FundMap {
   const places = issuers ? [...groups].map(([name, { kind, weight, count }]) => ({ name, weight, count, tiles: issuerTiles(issuers.rows, kind), others: othersOfKind(kind) })) : placesByHolding(groups, members.pages === 1)
   const owed = -percent(holdings.owed?.weight ?? 0), countries = !bonds && !sectors
   return {
-    list: listOf(members.list, members.contracts, today), itemName: issuers ? 'Issuer' : bonds ? 'Bond' : 'Holding', countries,
-    ariaLabel: issuers ? 'Issuers by kind of bond' : bonds ? 'Bonds by kind' : sectors ? 'Holdings by sector' : 'Holdings by country in the filing',
+    list: listOf(members, today), itemName: issuers ? 'Issuer' : bonds ? 'Bond' : itemOf(members), countries,
+    ariaLabel: members.through ? `Shares held by ${members.through.code}, by ${sectors ? 'sector' : 'country in the filing'}` : issuers ? 'Issuers by kind of bond' : bonds ? 'Bonds by kind' : sectors ? 'Holdings by sector' : 'Holdings by country in the filing',
     groups: places.map(drawn).filter((group) => group.members.length).sort((a, b) => b.weight - a.weight),
     owed: owed >= OWED_FROM ? owed : null,
     smaller: issuers ? issuers.others.issuers + issuers.rows.filter((issuer) => !issuer.kinds.some(isNamed)).length : 0,
@@ -310,11 +341,11 @@ function holdingsOf(members: Members, symbol: string, today: string): FundHoldin
   const { holdings } = members, bonds = ofBonds(holdings), issuer = bonds && members.pages === 1 ? issuerOf(holdings.rows) : null
   const columns: MemberColumn[] = bonds ? [...(issuer === null ? [COLUMN.issuer] : []), COLUMN.due, COLUMN.coupon, COLUMN.kind, COLUMN.country] : [...(sectorsKnown(holdings) ? [COLUMN.sector] : []), COLUMN.country]
   const table: FundTable = {
-    symbol: symbol.toUpperCase(), reference: referenceOf(members.list), date: members.list.date, columns, pages: members.pages, count: holdings.count,
+    symbol: members.through ? symbol : symbol.toUpperCase(), reference: referenceOf(members.list), date: members.list.date, columns, pages: members.pages, count: holdings.count,
     rows: holdings.rows.slice(0, ROWS_FIRST).map(rowOf(bonds)),
     groups: holdings.groups.map((item): MemberOthers => ({ cells: cellsOf(item), count: item.count, weight: percent(item.weight) })),
   }
-  return { list: listOf(members.list, members.contracts, today), bonds, itemName: bonds ? 'Bond' : 'Holding', ...(issuer === null ? {} : { issuer }), table }
+  return { list: listOf(members, today), bonds, itemName: bonds ? 'Bond' : itemOf(members), ...(issuer === null ? {} : { issuer }), table }
 }
 
 /**
@@ -365,7 +396,7 @@ function riverOf(members: Members, symbol: string, today: string): FundRiver | n
   const companies = all.filter((node) => node.stage === 'company').sort((a, b) => sectorAt(a) - sectorAt(b) || bySize(a, b))
   const owed = -percent(holdings.owed?.weight ?? 0)
   return {
-    list: listOf(members.list, members.contracts, today),
+    list: listOf(members, today),
     stages: [
       { key: 'fund', name: 'Fund' }, ...(bonds ? [] : [{ key: 'company', name: 'Holdings' }]),
       ...(middles.length ? [{ key: 'middle', name: bonds ? 'Kinds' : 'Sectors' }] : []), { key: 'country', name: COUNTRY },
@@ -387,7 +418,7 @@ export type FundMembers = { map: FundMap; holdings: FundHoldings; river: FundRiv
 /** `/members`: what it holds now. `later` when the map waits for issuers that are still being added up. Null when no list of the fund is held: it then has no page of its own. */
 export function readMembers(payload: unknown, symbol: string, today: string): FundMembers | null {
   const members = membersOf(payload, symbol)
-  return members && members.holdings.count > 0 ? { map: mapOf(members, today), holdings: holdingsOf(members, symbol, today), river: riverOf(members, symbol, today), later: ofBonds(members.holdings) && members.pending.includes('issuers') } : null
+  return members && (members.holdings.count > 0 || members.through?.unsaid) ? { map: mapOf(members, today), holdings: holdingsOf(members, symbol, today), river: riverOf(members, symbol, today), later: ofBonds(members.holdings) && members.pending.includes('issuers') } : null
 }
 
 /** `/members?page=`: more rows of the same list. */
@@ -396,33 +427,77 @@ export function readRows(payload: unknown, symbol: string, page: number): FundRo
   return { reference: referenceOf(members.list), page, rows: members.holdings.rows.map(rowOf(ofBonds(members.holdings))) }
 }
 
-/** `/members/history`: what it held on every date. */
-export function readThrough(payload: unknown, symbol: string): FundThrough {
-  const raw = object(payload, 'answer')
+/**
+ * Two of its lists, each whole and in its pages: which shares are in one and not in the other. Only that is known: not the day,
+ * and not why. The pages of `before` are none when only one list is held. Null when the newer one has no share.
+ */
+export function readChanges(now: readonly unknown[], before: readonly unknown[], symbol: string, today: string): ListChanges | null {
+  const wholeOf = (pages: readonly unknown[]) => {
+    const read = pages.map((payload, page) => membersOf(payload, symbol, page) ?? refuse('list')), [first] = read
+    if (read.length !== first.pages || read.some((page) => referenceOf(page.list) !== referenceOf(first.list) || page.list.date !== first.list.date)) refuse('pages')
+    return { ...first, rows: toldApart(read.flatMap((page) => page.holdings.rows)) }
+  }
+  const start = membersOf(now[0], symbol), then = before.length ? membersOf(before[0], symbol) : null
+  const none = { from: then?.list.date ?? null, entered: [], gone: [] }
+  if (start?.through?.unsaid) return { ...none, list: listOf(start, today), unsaid: start.list.date }
+  if (!start?.holdings.count) return null
+  if (then?.through?.unsaid) return { ...none, list: listOf(start, today), unsaid: then.list.date }
+  const newer = wholeOf(now), older = before.length ? wholeOf(before) : null
+  // Beside a list without a share every one would be new.
+  if (older && (older.list.date >= newer.list.date || !older.rows.length)) refuse('dates')
+  const missingIn = (rows: readonly Position[], other: readonly Position[]) => {
+    const there = new Set(other.map((row) => row.key))
+    return rows.flatMap((row): ListedShare[] => (there.has(row.key) ? [] : [{ key: row.key, name: fullName(row), href: pageOf(row), weight: percent(row.weight) }]))
+  }
+  return { list: listOf(newer, today), from: older?.list.date ?? null, entered: older ? missingIn(newer.rows, older.rows) : [], gone: older ? missingIn(older.rows, newer.rows) : [] }
+}
+/** The day of the list before the one of an answer, and how many pages that one has. Null when there is nothing to read. */
+export function listBefore(payload: unknown, symbol: string): { pages: number; date: string; before: string | null } | null {
+  const members = membersOf(payload, symbol)
+  if (!members) return null
+  const { date } = members.list
+  return { pages: members.pages, date, before: members.dates.filter((one) => one < date).sort().at(-1) ?? null }
+}
+
+/** `/members/history`: what it held on every date. Null for an index that no fund's list is held of. */
+export function readThrough(payload: unknown, symbol: string, today: string): FundThrough | null {
+  const raw = object(payload, 'answer'), index = isSeenThrough(symbol)
   own(raw.instrument, symbol)
-  const dates = each((item, where) => {
+  const seen = index ? seenThrough(raw) : undefined
+  if (index && !seen) return null
+  const all = each((item, where) => {
     const one = object(item, where)
     return {
-      date: day(one.date, `${where}.date`), holdings: total(one.holdings, `${where}.holdings`),
+      sent: one, unsaid: seen ? unsaidIn(one, total(one.holdings, `${where}.holdings`).count, where) : false, date: day(one.date, `${where}.date`), holdings: total(one.holdings, `${where}.holdings`),
       largest1: orNull(number)(one.largest1, `${where}.largest1`), largest10: orNull(number)(one.largest10, `${where}.largest10`),
       largest50: orNull(number)(one.largest50, `${where}.largest50`), likeEqual: orNull(number)(one.likeEqual, `${where}.likeEqual`),
     }
   })(raw.dates, 'dates')
-  if (!dates.length) refuse('dates')
-  const weights = through(dates.length), last = dates.length - 1
+  if (!all.length) return index ? null : refuse('dates')
+  const newest = all[all.length - 1]
+  const listed = ({ sent: one }: (typeof all)[number], unsaid: boolean) => (seen ? { list: listOf({ list: list(one, 'dates'), contracts: contracts(one.derivatives, 'dates.derivatives'), through: { ...seen, others: total(one.others, 'dates.others'), unsaid, newest: newest.date } }, today) } : {})
+  if (all.every((item) => item.unsaid)) return { ...listed(newest, true), concentration: null }
+  // A day whose filing does not say which lines are shares has none to draw, and no share is new beside it.
+  const dates = all.filter((item) => !item.unsaid), last = dates.length - 1, whole = through(all.length)
+  const weights: typeof whole = (value, where) => whole(value, where).filter((_, at) => !all[at].unsaid)
   const members = each((item, where) => { const one = held(item, where); return { ...one, followed: flag(one.raw.followed, `${where}.followed`), weights: weights(one.raw.weights, `${where}.weights`) } })(raw.members, 'members')
   const parts = (key: 'country' | 'sector') => each((item, where) => { const one = object(item, where); return { of: orNull(words)(one[key], `${where}.${key}`), weights: weights(one.weights, `${where}.weights`) } })
   const countries = parts('country')(raw.countries, 'countries'), sectors = parts('sector')(raw.sectors, 'sectors')
   const maturities = each((item, where) => { const one = object(item, where); return { year: count(one.year, `${where}.year`), weights: weights(one.weights, `${where}.weights`) } })(raw.maturities, 'maturities')
 
+  if (seen && !dates[last].holdings.count) return null
   const now = dates[last], line = (key: 'largest1' | 'largest10' | 'largest50', label: string) => ({ key, label, points: dates.flatMap((item) => { const value = item[key]; return value === null ? [] : [{ date: item.date, value: percent(value) }] }) })
   const lines = [line('largest50', 'Largest 50'), line('largest10', 'Largest 10'), line('largest1', 'Largest')].filter(({ key, points: known }) => known.length && dates.length > 1 && (key !== 'largest50' || now.holdings.count > 50))
   const concentration = now.holdings.count > 10 && now.largest10 !== null
-    ? { series: lines, lead: { share: percent(now.largest10), unit: { kind: 'percent', part: true } as const, words: 'of the fund in its largest 10' }, actsLike: now.likeEqual === null ? null : Math.round(now.likeEqual), count: now.holdings.count }
+    ? { series: lines, lead: { share: percent(now.largest10), unit: { kind: 'percent', part: true } as const, words: seen ? `of ${seen.code} in its 10 largest shares` : 'of the fund in its largest 10' }, actsLike: now.likeEqual === null ? null : Math.round(now.likeEqual), count: now.holdings.count }
     : null
 
   // Several dates are chosen from, and each says its own.
-  const only = dates.length === 1 ? { only: now.date } : {}
+  const only = {
+    ...(dates.length === 1 ? { only: now.date } : {}),
+    ...listed(now, false),
+    ...(dates.length < all.length ? { unsaid: all.flatMap((item) => (item.unsaid ? [item.date] : [])) } : {}),
+  }
   const inBonds = maturities.reduce((sum, item) => sum + (item.weights[last] ?? 0), 0) > now.holdings.weight / 2
   if (inBonds) {
     const due = members.filter((item) => item.maturity !== null && (item.weights[last] ?? 0) > 0), of = (keep: (kind: string) => boolean) => due.reduce((sum, item) => sum + (keep(item.kind ?? '') ? item.weights[last]! : 0), 0)
@@ -436,13 +511,13 @@ export function readThrough(payload: unknown, symbol: string): FundThrough {
     rows: rows.flatMap(({ row, followed, weights: known }): DatedRow[] => {
       const value = known[at]
       if (value === null || value <= 0) return []
-      const latest = known[last], mark = !followed || row.kind ? undefined : latest === null ? 'gone' as const : at > 0 && known[at - 1] === null ? 'entered' as const : undefined
+      const latest = known[last], mark = !followed || row.kind ? undefined : latest === null ? newest.unsaid ? undefined : 'gone' as const : at > 0 && known[at - 1] === null ? 'entered' as const : undefined
       return [{ ...row, value: percent(value), latest: latest === null ? null : percent(latest), ...(mark ? { mark } : {}) }]
     }).sort((a, b) => Number(Boolean(a.kind)) - Number(Boolean(b.kind)) || b.value - a.value).filter((row, index) => index < RANKED || row.kind),
   }))
   const unknown = sectors.find((item) => item.of === null)?.weights[last] ?? 0
   const past = [
-    { key: 'holding', label: 'Holding', frames: framesOf(toldApart(members).map((item) => ({ row: { key: item.key, name: fullName(item), href: pageOf(item) }, followed: item.followed, weights: item.weights }))) },
+    { key: 'holding', label: seen ? 'Share' : 'Holding', frames: framesOf(toldApart(members).map((item) => ({ row: { key: item.key, name: fullName(item), href: pageOf(item) }, followed: item.followed, weights: item.weights }))) },
     ...(sectors.length > 1 && unknown <= now.holdings.weight * SECTOR_UNKNOWN_MAX ? [{ key: 'sector', label: 'Sector', frames: framesOf(sectors.map((item) => ({ row: { key: item.of ?? NO_SECTOR, name: item.of ?? NO_SECTOR, ...(item.of ? {} : { kind: 'unknown' as const }) }, followed: false, weights: item.weights }))) }] : []),
     ...(countries.filter((item) => item.weights[last] !== null).length > 1 ? [{ key: 'country', label: COUNTRY, frames: framesOf(countries.map((item) => ({ row: { key: item.of ?? NOT_KNOWN, name: countryName(item.of), ...(item.of ? {} : { kind: 'unknown' as const }) }, followed: false, weights: item.weights }))) }] : []),
   ]

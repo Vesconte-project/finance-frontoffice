@@ -16,6 +16,7 @@ import { instrumentStudyLinesFixture } from '../e2e/fixtures/instrument-study-li
 import { instrumentCompanyDebtFixture } from '../e2e/fixtures/instrument-company-debt.mjs'
 import { instrumentLendingFixture } from '../e2e/fixtures/instrument-lending.mjs'
 import { instrumentCommoditySupplyFixture } from '../e2e/fixtures/instrument-commodity-supply.mjs'
+import { instrumentIndexFundsFixture } from '../e2e/fixtures/instrument-index-funds.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
 
 /* The pages of indexes, coins, commodities and company credit, drawn as the site draws them: which blocks are real, which wait, and what a choice changes. */
@@ -42,6 +43,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
+  '@/lib/instruments/fund-source': { fundMembers: (id) => onward(answers.members(id).settled), fundThrough: (id) => onward(answers.through(id).settled), fundChanges: (id) => answers.changes(id) },
   '@/lib/instruments/study-lines-source': { consumerPricesOf: answer('shops'), inflationPartOf: answer('part') },
   '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
@@ -77,13 +79,13 @@ const read = load('lib/instruments/market-reader.ts')
 const positions = load('lib/instruments/positions-reader.ts')
 const { readCoinBeside, readCommodityBeside } = load('lib/instruments/beside-reader.ts')
 const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
-const sent = (path, query = '') => structuredClone((instrumentCompanyDebtFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentLendingFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommodityCompaniesFixture(`/v1/instruments/${path}`) ?? instrumentCommoditySupplyFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
+const sent = (path, query = '') => structuredClone((instrumentIndexFundsFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCompanyDebtFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentLendingFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommodityCompaniesFixture(`/v1/instruments/${path}`) ?? instrumentCommoditySupplyFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
 const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'from=2026-12-25&to=2027-01-22' : which === 'meetings' ? `kind=meeting&from=${on ?? '2026-12-25'}` : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 /** The positions the stub backend has of an instrument, or that it has none. */
-const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
+const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)) ?? { status: 404 }; return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 for (const kept of [FAILED, LIMIT]) kept.then = (next) => { next(kept.settled); return kept }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
@@ -100,11 +102,15 @@ const supply = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/inst
 const lineOf = (line, reader) => (slug) => { const id = `commodity:${slug}`; return ready(load('lib/instruments/consumer-prices-reader.ts')[reader](instrumentStudyLinesFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body, id)) }
 const shopsOf = lineOf('consumer_prices_euro_area', 'readConsumerPrices'), partOf = lineOf('inflation_part_euro_area', 'readInflationPart'), NOTHING = ready(null)
 const industry = load('lib/instruments/commodity-companies-reader.ts')
+/** The lists of the fund an index is seen through, as its source reads them. */
+const fund = load('lib/instruments/fund-reader.ts'), DAY = '2026-12-19'
+const listed = (id, end, reader) => { const came = instrumentIndexFundsFixture(`/v1/instruments/${id}/${end}`); return ready(came ? reader(structuredClone(came.body), id, DAY) : null) }
+const lists = (id) => { const from = fund.listBefore(sent(`${id}/members`), id), pages = (date) => [0, 1].slice(0, from.pages).map((page) => sent(`${id}/members`, `date=${date}&page=${page}`)); return ready(from && fund.readChanges(pages(from.date), from.before ? pages(from.before).filter((_, page) => page === 0 || !id.endsWith('-gap')) : [], id, DAY)) }
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
-    events, companies, supply, positions: held, shops: () => NOTHING, part: () => NOTHING,
+    events, companies, supply, positions: held, members: (one) => listed(one, 'members', fund.readMembers), through: (one) => listed(one, 'members/history', fund.readThrough), changes: (one) => (instrumentIndexFundsFixture(`/v1/instruments/${one}/members`)?.body.list ? lists(one) : ready(null)), shops: () => NOTHING, part: () => NOTHING,
     around: (one) => ready(industry.readCompaniesAround(sent(`${one}/related`), one)), moved: (one) => ready(industry.readCompaniesMoved(sent(`${one}/exposure`), one)),
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
@@ -127,7 +133,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
 
 test('an index of shares has its growth, the markets of the world and its orbit, and the blocks nobody answers wait in their places', async () => {
   const { html, content } = await draw('index', 'qa-prices'), text = textOf(html)
-  assert.deepEqual(headings(html), ['Growth', 'Return breakdown', 'Members by size', 'World markets', 'Events, next four weeks', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related indexes'])
+  assert.deepEqual(headings(html), ['Growth', 'Return breakdown', 'Fund holdings by size', 'World markets', 'Events, next four weeks', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related indexes'])
   assert.deepEqual(waiting(html), ['-'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'members'])
   assert.match(text, /in 5 years, without dividends/)
@@ -1111,13 +1117,13 @@ test('events that fail, or that the backend does not know, are of their block al
 })
 
 test('an index says where a year of its return came from, and one that cannot has no such chapter', async () => {
-  const text = between(textOf((await draw('index', 'qa-prices')).html), 'Return breakdown', 'Members by size')
+  const text = between(textOf((await draw('index', 'qa-prices')).html), 'Return breakdown', 'Fund holdings by size')
   assert.match(text, /Return a year, with dividends .*Dec 23, 2016 to Dec 24, 2026 .*Price .*Dividends .*The parts multiply, so they do not add up to the total\./)
   assert.doesNotMatch(text, /Exchange rate|fund/)
   // Without ten years it opens on the longest there is, and the return has the colour of its sign.
   const short = () => { const body = sent('index:qa-prices/study'); body.parts = body.parts.filter(({ range }) => range !== '10Y'); return onward({ state: 'ready', data: read.readMarketStudy(body, 'index:qa-prices', { kind: 'index', money: 'USD' }) }) }
   const longest = (await draw('index', 'qa-prices', { study: short })).html
-  assert.match(between(textOf(longest), 'Return breakdown', 'Members by size'), /Jan 2, 1990 to Dec 24, 2026/)
+  assert.match(between(textOf(longest), 'Return breakdown', 'Fund holdings by size'), /Jan 2, 1990 to Dec 24, 2026/)
   assert.match(longest, /<strong data-tone="up">\+[\d.]+%<\/strong> <span>Jan 2, 1990 to/)
   for (const slug of ['qa-small', 'qa-reward']) assert.ok(!headings((await draw('index', slug)).html).includes('Return breakdown'), slug)
   // A backend that does not say them leaves the place as it is.
@@ -1234,6 +1240,22 @@ test('the supply of a crop fills three blocks of its tab, with one crop year on 
   assert.match(html, /<a href="https:\/\/example\.test\/licence"[^>]*>Licence<\/a>/)
 })
 
+test('the supply of a metal fills the block of its countries alone, and what its source does not have waits as before', async () => {
+  for (const slug of ['qa-nuggets', 'qa-flakes', 'qa-ingots']) {
+    const { html } = await draw('commodity', slug, { tab: 'supply-demand' }), text = textOf(html), name = `Qa ${slug.slice(3)}`
+    assert.deepEqual(headings(html), [`${name} in storage`, 'Producing countries', 'Supply and use', 'Demand forecasts'], slug)
+    assert.equal(waiting(html).length, 3, slug)
+    assert.doesNotMatch(text, /Not known|stocks as|\d\.0 (million )?(tonnes|kilograms)|years left|\bwe\b|\?/i, slug)
+    assert.match(text, /Source: Qa Mine Office, Metals of the World\. ?Shares(?: and the rest of the world)?: our calculation\. Last change/, slug)
+    assert.equal(text.match(/rounded by the source/g).length, 1, slug)
+    // One measure is no choice.
+    assert.equal(/role="radiogroup" aria-label="Measure"/.test(html), slug !== 'qa-ingots', slug)
+    const { html: economy } = await draw('commodity', slug, { tab: 'economy' })
+    assert.match(textOf(economy), /Which countries sell more than they buy, and what part of world trade that is\./, slug)
+    assert.doesNotMatch(economy, /Mine Office|No figures by country/, slug)
+  }
+})
+
 test('one that has both companies and a supply shows each in its own tab, and waits for neither', async () => {
   const both = { supply: () => supply('commodity:qa-maize') }, tab = async (tab) => (await draw('commodity', 'qa-metal', { tab, ...both })).html
   assert.match(textOf(await tab('supply-demand')), /World without China.*Rest of the world.*Change in stocks/)
@@ -1275,10 +1297,10 @@ test('net exports on their way keep the room of a full list, and nothing in it i
   assert.match(late, /^<div class="Market\.awaited">/)
 })
 
-test('a world without countries says so in both places, and what adds up to more than the world says that its shares are not worked out', async () => {
+test('a world without countries says so, and has no net exports to show, and what adds up to more than the world says that its shares are not worked out', async () => {
   const husks = textOf((await draw('commodity', 'qa-husks', { tab: 'supply-demand' })).html)
   assert.match(husks, /Producing countries: No figures by country/)
-  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Net exports by country: No figures by country/)
+  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Which countries sell more than they buy, and what part of world trade that is\./)
   assert.match(textOf((await draw('commodity', 'qa-chaff', { tab: 'supply-demand' })).html), /410\.0 million tonnes ?Not calculated/)
 })
 
@@ -1338,4 +1360,95 @@ test('without the two lines, or before they come, the tab keeps its blocks', asy
   assert.match(textOf(one.lead), /Shops: Vapour/)
   const late = await economyOf('qa-vapour', { shops: () => new Promise(() => {}), part: () => new Promise(() => {}) })
   for (const block of [late.lead, late.part]) { assert.match(block, /InPlaceOf\.place" aria-hidden="true"/); assert.match(block, /aria-busy="true"/) }
+})
+
+const HELD_TITLES = ['Fund holdings over time', 'Fund concentration', 'All fund holdings', 'Fund holding changes', 'Index without changes']
+/** The words as they are read: a tag before a comma is no space. */
+const tidy = (html) => textOf(html).replace(/ (?=[,.;)])/g, '')
+/** What a reader of a block sees and hears: its text and its labels. */
+const said = (html) => `${tidy(html)} ${[...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map(([, words]) => words).join(' ')}`
+
+test('what an index is made of is the list of the fund that follows it: every block says whose it is and of which day', async () => {
+  const map = await draw('index', 'qa-followed'), tab = await draw('index', 'qa-followed', { tab: 'members' }), text = tidy(tab.html)
+  assert.deepEqual(headings(tab.html), HELD_TITLES)
+  assert.equal(waiting(tab.html).length, 1)
+  // Only its events, which the stub has none of.
+  assert.deepEqual(waiting(map.html), ['-'])
+  assert.match(between(textOf(map.html), 'Events, next four weeks', 'Related indexes'), /Being built/)
+  const own = between(tidy(map.html), 'Fund holdings by size', 'World markets')
+  assert.match(own, /Held by QAFLC on Sep 30, 2026/)
+  assert.match(own, /QAFLC is the Qa Large Companies ETF, a fund that follows this index\. This is not the official list of the index\. From the fund’s filing, public since Nov 24, 2026\. Not shown: 2 holdings the filing does not call shares \(0\.3% of the fund\) and 2 contracts \(size unknown\)\./)
+  for (const [index, title] of HELD_TITLES.slice(0, 4).entries()) assert.match(between(text, title, HELD_TITLES[index + 1]), index === 3 ? /Lists of QAFLC on Jun 30, 2026 and Sep 30, 2026/ : index === 2 ? /Held by QAFLC on Sep 30, 2026/ : /Held by QAFLC, latest list Sep 30, 2026/, title)
+  // Once on the tab, and never as the index's own.
+  assert.equal(text.match(/This is not the official list of the index/g).length, 1)
+  assert.match(text, /1,230 shares in all/)
+  assert.match(text, /of QAFLC in its 10 largest shares/)
+  assert.match(own, /Tiles show weight, not return\./)
+  // The one that waits is of the index itself.
+  for (const html of [own, said(tab.html).replaceAll('The index against a copy of it that kept its old members.', '')]) assert.doesNotMatch(html, /\bmembers?\b|\bcompanies (of|in) the index\b|\b(joined|left the index)\b/i)
+  assert.match(tab.html, /<a href="\/stocks\/QAFLC"[^>]*>QAFLC<\/a>/)
+  // What is new and what is gone, each with its weight in the list that has it.
+  const changes = between(text, 'Fund holding changes', 'Index without changes')
+  assert.match(changes, /New in the list .*Weight, Sep 30, 2026.*Qa Company 9 .*Gone from the list .*Weight, Jun 30, 2026.*Qa Left Company .*0\.31%/)
+})
+
+test('an index without a list waits as before, and so does one whose figures do not say whose they are', async () => {
+  for (const slug of ['qa-prices', 'qa-followed-none', 'qa-followed-ended', 'qa-followed-unsaid']) {
+    const map = await draw('index', slug), tab = await draw('index', slug, { tab: 'members' })
+    assert.deepEqual([waiting(map.html).length, waiting(tab.html).length], [slug === 'qa-prices' ? 1 : 2, 5], slug)
+    assert.ok(!/\d|QAFLC/.test(tidy(tab.html)), slug)
+  }
+})
+
+test('a list that is old, the only one, or whose filing does not say what is a share says so', async () => {
+  const old = tidy((await draw('index', 'qa-followed-old', { tab: 'members' })).html)
+  assert.match(old, /Held by QAOLD, latest list Sep 30, 2024, more than 12 months ago.*All fund holdings Held by QAOLD on Sep 30, 2024, more than 12 months ago/)
+  assert.match(old, /QAOLD is a fund that follows this index\./)
+  assert.match(tidy((await draw('index', 'qa-followed-once', { tab: 'members' })).html), /Only one list so far/)
+  for (const tab of ['overview', 'members']) {
+    const { html } = await draw('index', 'qa-followed-bare', { tab }), text = tidy(html)
+    assert.equal(text.match(/The filing of Sep 30, 2026 does not say which lines are shares\./g).length, tab === 'overview' ? 1 : 4)
+    assert.doesNotMatch(tab === 'overview' ? between(text, 'Fund holdings by size', 'World markets') : text, /\b0 shares|\b0%|New in the list/)
+  }
+  // Two lists that can be compared, both of long ago.
+  assert.match(old, /Lists of QAOLD on Jun 30, 2024 and Sep 30, 2024, more than 12 months ago/)
+  const gap = tidy((await draw('index', 'qa-followed-gap', { tab: 'members' })).html)
+  assert.match(gap, /Left out, as the filing does not say which lines are shares: Jun 30, 2026\./)
+  assert.match(gap, /The filing of Jun 30, 2026 does not say which lines are shares\./)
+})
+
+test('lists that do not come say so in each block, and never that there are none', async () => {
+  for (const [state, words] of [[FAILED, /did(n’t| not) load|could(n’t| not) load/i], [LIMIT, /4 minutes/]]) {
+    const { html } = await draw('index', 'qa-followed', { tab: 'members', members: () => state, through: () => state, changes: () => state })
+    assert.match(tidy(html), words)
+    assert.equal(waiting(html).length, 1)
+  }
+})
+
+test('when only the newest filing does not say what is a share, the older lists stay, under their own days', async () => {
+  const text = tidy((await draw('index', 'qa-followed-turn', { tab: 'members' })).html), past = between(text, 'Fund holdings over time', 'Fund concentration'), weight = between(text, 'Fund concentration', 'All fund holdings')
+  for (const block of [past, weight]) {
+    assert.match(block, /Held by QAFLC, lists to Jun 30, 2026/)
+    assert.match(block, /Left out, as the filing does not say which lines are shares: Sep 30, 2026\./)
+    assert.doesNotMatch(block, /latest list|does not say which lines are shares\. /)
+  }
+  assert.match(past, /Qa Company 1 /)
+  assert.match(weight, /% of QAFLC in its 10 largest shares/)
+  // What stands on the newest list has nothing to draw.
+  for (const [title, next] of [['All fund holdings', 'Fund holding changes'], ['Fund holding changes', 'Index without changes']]) assert.match(between(text, title, next), /The filing of Sep 30, 2026 does not say which lines are shares\./)
+})
+
+test('the table says that the list is not the official one when the block that says it for the tab did not come', async () => {
+  for (const through of [() => FAILED, () => ready(null)]) {
+    const text = tidy((await draw('index', 'qa-followed', { tab: 'members', through })).html)
+    assert.equal(text.match(/This is not the official list of the index/g).length, 1)
+    assert.match(between(text, 'All fund holdings', 'Fund holding changes'), /QAFLC is the Qa Large Companies ETF, a fund that follows this index\. This is not the official list of the index\./)
+  }
+})
+
+test('the weight of the contracts is said when it is known and not tiny', async () => {
+  for (const [amountShare, count, words] of [[0.034, 2, 'and 2 contracts (3.4% of the fund).'], [0.0004, 1, 'and 1 contract.'], [null, 1, 'and 1 contract (size unknown).']]) {
+    const members = (id) => { const body = sent(`${id}/members`); Object.assign(body.derivatives, { amountShare, count }); return ready(fund.readMembers(body, id, DAY)) }
+    assert.ok(tidy((await draw('index', 'qa-followed', { tab: 'members', members })).html).includes(`calls shares (0.3% of the fund) ${words}`.replace('calls', 'call')), words)
+  }
 })

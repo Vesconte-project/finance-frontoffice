@@ -11,6 +11,7 @@ import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { PriceChapter } from '@/components/instruments/pages/commodity-price'
 import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { hasStocks, hasTrade, hasUse } from '@/lib/instruments/commodity-supply'
 import { supplyOf } from '@/lib/instruments/commodity-supply-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { inHand } from '@/lib/instruments/events-source'
@@ -56,20 +57,20 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }
     return { real, foot: <SourceLines answers={[moved]} /> }
   }
-  /** One answer decides the tab: without it every block says what it will show. */
+  /** One answer decides the tab: without it every block says what it will show, and so does one that it has no figure for. */
   const supplyDemand: OtherTab = async ({ name }) => {
     const supply = await supplyOf(id)
     if (!supply) return { real: {}, foot: null }
     const at = { name, supply }, real: RealBlocks = {
-      lead: { blocks: { '{name} in storage': () => <StocksBlock {...at} /> } },
+      ...(hasStocks(supply) ? { lead: { blocks: { '{name} in storage': () => <StocksBlock {...at} /> } } } : {}),
       producers: { blocks: { 'Producing countries': () => <ProducersBlock {...at} /> } },
-      balance: { blocks: { 'Supply and use': () => <BalanceBlock {...at} /> } },
+      ...(hasUse(supply) ? { balance: { blocks: { 'Supply and use': () => <BalanceBlock {...at} /> } } } : {}),
     }
     return { real, foot: <SupplyCredit supply={supply} /> }
   }
   const economy: OtherTab = async ({ name, page }) => {
     // Asked for together, before any is waited for.
-    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then(ready), prices = consumerPricesOf(id), part = inflationPartOf(id)
+    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then((supply) => ready(supply && hasTrade(supply) ? supply : null)), prices = consumerPricesOf(id), part = inflationPartOf(id)
     const [here, pricesHere, partHere] = await Promise.all([inHand(trade), inHand(prices), inHand(part)])
     return {
       real: {

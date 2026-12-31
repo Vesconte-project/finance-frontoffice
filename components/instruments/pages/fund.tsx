@@ -1,5 +1,5 @@
 import { currencyUnit } from '@/lib/currency'
-import { mapAnswer, ready } from '@/lib/instruments/answer'
+import { mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { hadPart } from '@/lib/instruments/listed-funds'
@@ -23,13 +23,16 @@ function FundOverviewTab({ code, page, traded, view }: Fund & { view: TabView })
   )
 }
 
+/** What a page of a fund always has: an answer without it did not load. */
+const there = <T,>(answer: Answer<T | null>): Answer<T> => (answer.state !== 'ready' ? answer : answer.data ? ready(answer.data) : { state: 'failed' })
+
 function FundHoldingsTab({ code, page }: Fund) {
   return (
     <Holdings
       code={code} page={page}
       // A list that was here when the page was found and is not any more did not load.
-      holdings={fundMembers(code).then((answer) => (answer.state !== 'ready' ? answer : answer.data ? ready(answer.data.holdings) : { state: 'failed' }))}
-      through={fundThrough(code)}
+      holdings={fundMembers(code).then((answer) => mapAnswer(there(answer), ({ holdings }) => holdings))}
+      through={fundThrough(code).then(there)}
       overlap={fundOverlap(code)}
     />
   )
@@ -40,7 +43,7 @@ function FundExposureTab({ code, page, traded, view }: Fund & { view: TabView })
     <Exposure
       code={code} page={page}
       // What the fund is known not to have is neither asked for nor given a place.
-      river={hadPart(code, 'spread') === false ? null : fundMembers(code).then((answer) => (answer.state !== 'ready' ? answer : answer.data ? ready(answer.data.river) : { state: 'failed' }))}
+      river={hadPart(code, 'spread') === false ? null : fundMembers(code).then((answer) => mapAnswer(there(answer), ({ river }) => river))}
       moves={hadPart(code, 'moves') === false ? null : moneyAsked(view.currency, traded).then((asked) => fundMoves(code, asked, traded))}
     />
   )

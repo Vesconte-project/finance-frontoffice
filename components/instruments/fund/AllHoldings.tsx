@@ -1,12 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import { useRouter } from 'next/navigation'
 import MembersTable from '@/components/instruments/MembersTable'
 import MarketLimit from '@/components/stocks/MarketLimit'
 import { othersOf, type MemberRow } from '@/lib/instruments/charts-funds'
 import type { FundRows, FundTable } from '@/lib/instruments/fund'
-import { instrumentHref } from '@/lib/instruments/href'
 import { LIST_FIRST } from '@/lib/instruments/rows'
 import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
 
@@ -14,7 +13,7 @@ import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read
  * Every holding of a fund that can have many thousands: the page comes with the largest, and the others are
  * read when the reader asks for them, a page at a time, and drawn a few at a time. Totals and filters count all of them from the start.
  */
-export default function AllHoldings({ table, itemName }: { table: FundTable; itemName: string }) {
+export default function AllHoldings({ table, itemName, page: address, ariaLabel = 'All holdings', counted }: { table: FundTable; itemName: string; /** The address the reader is at. */ page: string; ariaLabel?: string; counted?: ComponentProps<typeof MembersTable>['counted'] }) {
   const { symbol, reference, date, columns, count, pages, groups } = table
   const router = useRouter()
   const [rows, setRows] = useState(table.rows)
@@ -48,10 +47,10 @@ export default function AllHoldings({ table, itemName }: { table: FundTable; ite
   return (
     <>
       <MembersTable
-        ariaLabel="All holdings" itemName={itemName} columns={columns} rows={rows} others={others} phone={LIST_FIRST}
+        ariaLabel={ariaLabel} counted={counted} itemName={itemName} columns={columns} rows={rows} others={others} phone={LIST_FIRST}
         more={count > table.rows.length ? { read: reach, busy: state === 'busy', failed: state === 'failed' } : undefined}
       />
-      {typeof state === 'object' ? <MarketLimit {...state} page={instrumentHref('fund', symbol, 'holdings')} /> : null}
+      {typeof state === 'object' ? <MarketLimit {...state} page={address} /> : null}
     </>
   )
 }

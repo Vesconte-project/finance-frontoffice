@@ -3,7 +3,6 @@ import Answered from '@/components/instruments/Answered'
 import River from '@/components/charts/River'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Columns from '@/components/charts/Columns'
-import Treemap from '@/components/charts/Treemap'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -13,6 +12,7 @@ import AllHoldings from '@/components/instruments/fund/AllHoldings'
 import BondLadder from '@/components/instruments/fund/BondLadder'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
 import CostAndSize from '@/components/instruments/fund/CostAndSize'
+import HoldingsMap from '@/components/instruments/fund/HoldingsMap'
 import ListNote from '@/components/instruments/fund/ListNote'
 import MovedWith from '@/components/instruments/MovedWith'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
@@ -60,9 +60,6 @@ export function Overview({ code, page, study, inside, related }: From & { study:
   )
 }
 
-function HoldingsMap({ map: { list, groups, countries, owed, smaller, ariaLabel, itemName } }: { map: FundMap }) {
-  return <InstrumentPanel note={<ListNote list={list} countries={countries} owed={owed} smaller={smaller} contracts />}><Treemap groups={groups} date={list.date} ariaLabel={ariaLabel} memberName={itemName} /></InstrumentPanel>
-}
 const NextMap = ({ next }: { next: Promise<FundMap> }) => <HoldingsMap map={use(next)} />
 
 export function Holdings({ code, page, holdings, through, overlap }: From & { holdings: Promise<Answer<FundHoldings>>; through: Promise<Answer<FundThrough>>; overlap: Promise<Answer<FundOverlap | null>> }) {
@@ -87,7 +84,7 @@ export function Holdings({ code, page, holdings, through, overlap }: From & { ho
       <Answered answer={holdings} name={all.label} ticker={code} page={page} first={through} minHeight="30rem" around={chapter(all)}>
         {({ list, table, itemName, issuer }) => (
           <ResearchChapter {...all}>
-            <InstrumentPanel note={<ListNote list={list} issuer={issuer} contracts />}><AllHoldings key={table.reference} table={table} itemName={itemName} /></InstrumentPanel>
+            <InstrumentPanel note={<ListNote list={list} issuer={issuer} contracts />}><AllHoldings key={table.reference} table={table} itemName={itemName} page={page} /></InstrumentPanel>
           </ResearchChapter>
         )}
       </Answered>
