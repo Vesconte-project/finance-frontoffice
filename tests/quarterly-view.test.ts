@@ -260,8 +260,8 @@ test('the years whose inflation compares eleven months are named, and only those
     growthRow(2027, 0.05, { priceCase: 'none', inflationReason: 'index-missing' }),
   ], [], 'annual')!.rows
   assert.deepEqual(rows.map((row) => row.inflationMonths), [null, 12, 11, 11, null], 'a year without the field is not taken for eleven or for twelve')
-  assert.equal(elevenMonthsNote(rows), 'Fiscal 2025 and 2026: inflation compares the same 11 months a year apart. One month has no price index.')
-  assert.equal(elevenMonthsNote(rows.slice(0, 3)), 'Fiscal 2025: inflation compares the same 11 months a year apart. One month has no price index.')
+  assert.equal(elevenMonthsNote(rows), 'Fiscal 2025 and 2026: inflation covers 11 months instead of 12, because one month has no published price figure.')
+  assert.equal(elevenMonthsNote(rows.slice(0, 3)), 'Fiscal 2025: inflation covers 11 months instead of 12, because one month has no published price figure.')
   assert.equal(elevenMonthsNote(rows.slice(0, 2)), null)
   assert.equal(elevenMonthsNote([]), null)
   // Quarters have no inflation, so nothing to say about its months.

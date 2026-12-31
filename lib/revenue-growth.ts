@@ -110,12 +110,12 @@ export function hasPrices(rows: readonly GrowthPeriod[]): boolean {
   return rows.some((row) => row.inflation !== null)
 }
 
-/** One line naming the shown years whose served inflation compares eleven months; null when none does. */
+/** One sentence for the ⓘ naming the shown years whose served inflation compares eleven months; null when none does. */
 export function elevenMonthsNote(shown: readonly GrowthPeriod[]): string | null {
   const years = shown.filter((row) => row.inflation !== null && row.inflationMonths === 11).map((row) => row.year)
   if (!years.length) return null
   const named = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(years.map(String))
-  return `Fiscal ${named}: inflation compares the same 11 months a year apart. One month has no price index.`
+  return `Fiscal ${named}: inflation covers 11 months instead of 12, because one month has no published price figure.`
 }
 
 const median = (values: number[]) => {

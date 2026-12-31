@@ -86,8 +86,6 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 
 **Inflation not adjusted.** A year with growth but no served `afterInflation` draws a plain bar; its label adds the served `inflationReason` in a few words ("No price index", "Price index incomplete", "Prices unavailable", "Inflation not published yet"), and the header keeps the after-inflation slot as a dashed missing mark with that reason.
 
-**Eleven months.** When a year in the window has a served `inflationMonthsUsed` of 11, one line under the chart names those years: "Fiscal 2025 and 2026: inflation compares the same 11 months a year apart. One month has no price index." A row without the field says nothing.
-
 **Legend.** Names only, under the title, and only what the window draws:
 - "Up to inflation", "Above inflation", and "Below inflation" when a hatch is drawn.
 - Phones: "Inflation", "Above", "Below".
@@ -114,7 +112,7 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 | `plan-window` | No pace word: it is judged on years before your plan. |
 | `not-published` | No pace word yet. |
 
-**ⓘ.** Method sentence: "Inflation compares average consumer prices in the reporting currency's area with the same months a year earlier. 'After inflation' shows whether reported growth beat it; it is not a measure of units sold."
+**ⓘ.** Method sentence: "Inflation compares average consumer prices in the reporting currency's area with the same months a year earlier. 'After inflation' shows whether reported growth beat it; it is not a measure of units sold." When a year in the drawn window has a served `inflationMonthsUsed` of 11, a second sentence names those years: "Fiscal 2025 and 2026: inflation covers 11 months instead of 12, because one month has no published price figure." A row without the field adds nothing, and nothing shows outside the ⓘ.
 
 ## 5. Free cash flow
 

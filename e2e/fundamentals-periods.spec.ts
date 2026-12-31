@@ -116,25 +116,33 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   expect(errors).toEqual([])
 })
 
-test('one line names the years shown whose inflation compares eleven months', async ({ page }, info) => {
+test('the information note names the years drawn whose inflation covers eleven months', async ({ page }, info) => {
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QAQ/fundamentals')
   const growth = page.locator('#revenue [data-block="growth"]')
-  const note = growth.locator('[data-note="months"]:visible')
-  const says = (years: string) => `Fiscal ${years}: inflation compares the same 11 months a year apart. One month has no price index.`
+  const about = growth.getByRole('button', { name: 'About growth after inflation' })
+  const tip = growth.getByRole('tooltip')
+  const note = tip.locator('[data-note="months"]:visible')
+  const says = (years: string) => `Fiscal ${years}: inflation covers 11 months instead of 12, because one month has no published price figure.`
+  // Nothing about it outside the note.
+  await expect(growth.locator('[data-note="months"]')).toHaveCount(await tip.locator('[data-note="months"]').count())
   // The wide window draws both years.
+  await about.hover()
+  await expect(tip).toHaveCSS('opacity', '1')
   await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
+  await expect(about).toHaveAccessibleDescription(new RegExp(`units sold\\.\\s*Fiscal ${LAST - 9} and ${LAST - 8}: [^:]+\\.$`))
   await overflow(page)
   await capture(page, info, 'growth-eleven-months-1440', '#revenue [data-block="growth"]')
   // The phone's nine years start at the second one: the first is not named.
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(note).toHaveText(says(String(LAST - 8)))
+  await about.focus()
+  await expect(tip).toHaveCSS('opacity', '1')
   await overflow(page)
   await capture(page, info, 'growth-eleven-months-390', '#revenue [data-block="growth"]')
   // Moved back, the window draws both again.
-  const strip = growth.getByRole('slider', { name: 'Years shown' }).locator('visible=true')
-  await strip.press('Home')
+  await growth.getByRole('slider', { name: 'Years shown' }).locator('visible=true').press('Home')
   await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
   // Quarters have no inflation, so nothing to say about its months.
   await page.goto('/stocks/QAQ/fundamentals?period=quarters')

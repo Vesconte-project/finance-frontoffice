@@ -234,11 +234,9 @@ function Strip({ rows, start, end, onMove, wide, quarters }: { rows: GrowthPerio
 /**
  * Both drawings are rendered, wide and compact, and the block's own width picks one with a
  * container query (as ChartFrame does for its plots), so a phone never paints the wide window
- * first. Both share the window's position; each keeps its own pick.
+ * first. Both share the window's position, which the block holds; each keeps its own pick.
  */
-export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean }) {
-  const [end, setEnd] = useState(rows.length - 1)
-  if (!rows.length) return null
+function GrowthChart({ rows, breaks, quarters, end, setEnd }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean; end: number; setEnd: (end: number) => void }) {
   return (
     <div className={styles.growthChart} data-growth-chart="">
       <GrowthView rows={rows} breaks={breaks} quarters={quarters} wide end={end} setEnd={setEnd} />
@@ -247,20 +245,24 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
   )
 }
 
+/** The periods one drawing shows when its window ends at `end`. */
+function drawnWindow(rows: GrowthPeriod[], end: number, quarters: boolean, wide: boolean) {
+  const span = Math.min(rows.length, quarters ? (wide ? 20 : 8) : (wide ? 18 : 9))
+  const clamp = (v: number) => Math.min(rows.length - 1, Math.max(span - 1, v))
+  const shownEnd = clamp(end)
+  const start = shownEnd - span + 1
+  return { span, clamp, start, shownEnd, shown: rows.slice(start, shownEnd + 1) }
+}
+
 function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
   rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean; wide: boolean; end: number; setEnd: (end: number) => void
 }) {
   const hatchId = `gh-${useId().replace(/:/g, '')}`
   const [active, setActive] = useState<string | null>(null)
-  const span = Math.min(rows.length, quarters ? (wide ? 20 : 8) : (wide ? 18 : 9))
-  const clamp = (v: number) => Math.min(rows.length - 1, Math.max(span - 1, v))
-  const shownEnd = clamp(end)
-  const start = shownEnd - span + 1
+  const { span, clamp, start, shownEnd, shown } = drawnWindow(rows, end, quarters, wide)
   const latest = rows.at(-1)
   // Clipping is decided on the shown bars.
-  const shown = rows.slice(start, shownEnd + 1)
   const clip = clipLimit(shown.flatMap((r) => (r.growth === null ? [] : [r.growth])))
-  const note = elevenMonthsNote(shown)
   if (!latest) return null
   const box: PlotBox = wide ? { width: 600, height: 232 } : { width: 320, height: 256 }
   return (
@@ -284,7 +286,6 @@ function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
         <Plot rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} hatchId={hatchId} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
-      {note ? <p className={styles.monthsNote} data-note="months">{note}</p> : null}
     </div>
   )
 }
@@ -294,11 +295,13 @@ const METHOD = 'Inflation compares average consumer prices in the reporting curr
 /**
  * The block under Revenue's main chart. Header: the latest growth figure and period, the served
  * growth after inflation (Years; a dashed mark with the served reason when it is not served for a
- * year with growth), and the served pace word. The method sentence and the served reason a pace
- * word is withheld sit behind the ⓘ.
+ * year with growth), and the served pace word. The method sentence, the drawn years
+ * whose inflation covers eleven months and the served reason a pace word is withheld sit behind
+ * the ⓘ.
  */
 export function GrowthBlock({ rows, breaks, pace, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; pace: Pace; quarters?: boolean }) {
   const tipId = `growth-method-${useId().replace(/:/g, '')}`
+  const [end, setEnd] = useState(rows.length - 1)
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
   const prices = !quarters && hasPrices(rows)
@@ -309,7 +312,7 @@ export function GrowthBlock({ rows, breaks, pace, quarters = false }: { rows: Gr
   const unadjusted = !quarters && real === null && latest.growth !== null ? inflationWords(latest.inflationReason) : null
   const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (
-    <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
+    <section className={`${fundamentalsStyles.chartPanel} ${styles.block} ${styles.growthBlock}`} data-block="growth" aria-label="Growth">
       <div className={styles.blockHead}>
         <h3 className={styles.blockTitle}>
           Growth
@@ -320,6 +323,10 @@ export function GrowthBlock({ rows, breaks, pace, quarters = false }: { rows: Gr
               </button>
               <span id={tipId} role="tooltip" className={styles.methodTip}>
                 {prices ? METHOD : null}
+                {prices ? (['wide', 'compact'] as const).map((variant) => {
+                  const note = elevenMonthsNote(drawnWindow(rows, end, quarters, variant === 'wide').shown)
+                  return note ? <span key={variant} className={styles.monthsNote} data-note="months" data-drawn={variant}>{note}</span> : null
+                }) : null}
                 {gap ? <span className={styles.methodGap}>{gap}</span> : null}
               </span>
             </span>
@@ -341,7 +348,7 @@ export function GrowthBlock({ rows, breaks, pace, quarters = false }: { rows: Gr
           </span>
         </p>
       </div>
-      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} />
+      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} end={end} setEnd={setEnd} />
     </section>
   )
 }
