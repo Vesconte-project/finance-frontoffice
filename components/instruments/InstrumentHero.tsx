@@ -36,6 +36,8 @@ export type InstrumentHeroProps = {
   counted?: ReactNode
   /** Under the change: whose line it is, and what has to be known of it. Each in a `span`. */
   about?: ReactNode
+  /** The change, what it counts and `about` are one line where the chapter is wide, so that how much there is to say moves nothing. */
+  inLine?: boolean
   /** The quiet line at the foot, across from the ranges: who published it, where the tab does not say it for all. */
   note?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
@@ -63,7 +65,7 @@ export type InstrumentHeroProps = {
  *
  * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
  */
-export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, note, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, note, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
   const [rangeKey, setRangeKey] = useState('')
   const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges.find((item) => item.key === defaultRange) ?? view.ranges[view.ranges.length - 1]
   /** What happened: of the whole subject, or what the range has of its own. */
@@ -95,8 +97,8 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
   const lead = view.series.length > 1 && !firstLeads
     ? <div className={styles.lines}><ChartHeadline view={head} named />{about ? <span className={styles.about}>{about}</span> : null}</div>
     : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{counts ? <span className={styles.moved}>{counts}</span> : null}{about ? <span className={styles.about}>{about}</span> : null}</>} />
-    : !change ? head && <LeadStat value={head.rows[0].level} context={<>{[head.date && formatInstrumentDate(head.date), counts].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
-    : <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, counts].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
+    : !change ? head && <LeadStat inLine={inLine} value={head.rows[0].level} context={<>{[head.date && formatInstrumentDate(head.date), counts].filter(Boolean).join(', ')}{about ? <span className={styles.about} data-in-line={inLine || undefined}>{about}</span> : null}</>} />
+    : <LeadStat inLine={inLine} value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, counts].filter(Boolean).join(', ')}{about ? <span className={styles.about} data-in-line={inLine || undefined}>{about}</span> : null}</>} />
   const chart = (
     <div ref={root} className={styles.root} data-instrument-hero="">
       {firstLeads && view.series.length > 1 ? <ChartLegend items={view.series.map(({ key, label: of }, line) => ({ key, label: of, look: LOOKS[line] }))} /> : null}

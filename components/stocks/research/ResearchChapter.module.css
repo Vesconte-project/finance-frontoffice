@@ -234,6 +234,11 @@
   color: var(--text-body);
 }
 
+.lead[data-in-line] .leadContext {
+  flex: 1 1 26rem;
+  max-width: none;
+}
+
 /* ---- Chapter note ---- */
 
 .note {
