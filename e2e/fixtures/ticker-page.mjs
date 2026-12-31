@@ -310,9 +310,9 @@ export function tickerSummaryFixture(ticker) {
       asOf,
     },
     earningsHistory: ticker === 'QAS' ? [
-      { ticker, earningsDate: '2026-07-30', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
+      { ticker, earningsDate: '2026-07-30', daySourceName: 'Yahoo Finance', figuresSourceName: 'Yahoo Finance', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
-      { ticker, earningsDate: '2026-04-30', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
+      { ticker, earningsDate: '2026-04-30', daySourceName: 'US Securities and Exchange Commission (SEC)', figuresSourceName: 'Yahoo Finance', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
       // No estimate this quarter: the table shows the missing-value mark with its reason.
       { ticker, earningsDate: '2026-01-29', ...qasResults('2026-01-29', '2026Q1'), fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,

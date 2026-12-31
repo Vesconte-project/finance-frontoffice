@@ -37,4 +37,7 @@ test('distinct reported dates with a colliding fiscal label survive frontend nor
   // Results have a name of their own: two of one day are two, and one name twice is told apart by nobody.
   const named = normalizeEarningsHistory([{ ...row('2014-07-15'), resultId: 'a' }, { ...row('2014-07-15'), resultId: 'b' }, { ...row('2014-09-23'), resultId: 'c' }, { ...row('2014-09-24'), resultId: 'c' }])
   assert.deepEqual([named.rows.map((item) => item.resultId), named.duplicateKeys], [['a', 'b'], ['c']])
+  // Who gave the day and who gave the figures go on as they came, and one that did not come is null.
+  const [said] = normalizeEarningsHistory([{ ...row('2014-07-15'), daySourceName: 'Qa filings', figuresSourceName: 'Qa figures' }]).rows, [plain] = normalized.rows
+  assert.deepEqual([said.daySourceName, said.figuresSourceName, plain.daySourceName, plain.figuresSourceName], ['Qa filings', 'Qa figures', null, null])
 })
