@@ -19,12 +19,7 @@ export function useAddressList(name: string, known: readonly string[], most: num
   const choose = useCallback((list: readonly string[]) => {
     const value = list.join('.')
     setOwn({ value, over: raw })
-    writeInTurn(name, () => {
-      const address = new URL(window.location.href)
-      if (value) address.searchParams.set(name, value)
-      else address.searchParams.delete(name)
-      window.history.replaceState(null, '', address)
-    }, () => setOwn(null))
+    writeInTurn({ [name]: value || null }, () => setOwn(null))
   }, [raw, name])
   const asked = own && own.over === raw ? own.value : raw
   return [[...new Set(asked.split('.'))].filter((key) => known.includes(key)).slice(0, most), choose]

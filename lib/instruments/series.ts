@@ -1,4 +1,5 @@
 import { formatDayMonth, formatMonthTick, formatYearTick, parseDate } from '../format-date'
+import { listed } from './format'
 import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint } from './view'
 
@@ -39,31 +40,36 @@ export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | nul
   }) ?? null
 }
 
-/** A period by its place among all of its length; a day among days. */
-const placeOf = (time: number, months: number) => { const day = new Date(time); return months ? Math.floor((day.getUTCFullYear() * 12 + day.getUTCMonth()) / months) : Math.floor(time / DAY_MS) }
+/** A period by its place among all of its length: of months, or of days. A week starts on Monday, and has its day whichever that is: a report a day late for a holiday is of its week. */
+const placeOf = (time: number, months: number, days: number) => { const day = new Date(time); return months ? Math.floor((day.getUTCFullYear() * 12 + day.getUTCMonth()) / months) : Math.floor((time / DAY_MS + 3) / days) }
 const PERIODS: Readonly<Record<number, string>> = { 1: 'months', 3: 'quarters', 6: 'halves', 12: 'years' }
+/** Whether a line of days has one a week: most of its steps are of a week, give or take a holiday. */
+function isWeekly(points: readonly TimedPoint[]): boolean {
+  const steps = points.slice(1).map(({ time }, index) => (time - points[index].time) / DAY_MS)
+  return steps.filter((step) => step >= 6 && step <= 8).length > steps.length / 2
+}
 
 /** The most stretches without a figure that a line has marked and named. The names of four take two or three lines on a phone; more are a row of boxes over the line, and a list that nobody reads. */
 export const NAMED_GAPS = 4
 /**
  * What is said of a line with more missing stretches than that, in place of a box and a name for each: "77 of 121 months
  * not published", from its first period drawn to its last. Null for a line with fewer. Periods missing one after the other
- * are one stretch. Of days only the stretches are counted, as nobody publishes on all of them.
+ * are one stretch. Of days only the stretches are counted, as nobody publishes on all of them; of a line with one day a week, the weeks.
  */
 export function manyGaps(gaps: readonly SeriesGap[], points: readonly TimedPoint[], from: number, to: number): string | null {
   if (gaps.length <= NAMED_GAPS) return null
-  const months = monthsIn(gaps[0].from), missing: [first: number, last: number][] = []
-  for (const [first, last] of gaps.map((gap) => [placeOf(Math.max(from, timeOf(gap.from)), months), placeOf(Math.min(to, timeOf(gap.to)), months)]).sort(([one], [two]) => one - two)) {
+  const months = monthsIn(gaps[0].from), weekly = !months && isWeekly(points), of = (time: number) => placeOf(time, months, weekly ? 7 : 1), missing: [first: number, last: number][] = []
+  for (const [first, last] of gaps.map((gap) => [of(Math.max(from, timeOf(gap.from))), of(Math.min(to, timeOf(gap.to)))]).sort(([one], [two]) => one - two)) {
     const before = missing.at(-1)
     if (before && first <= before[1] + 1) before[1] = Math.max(before[1], last)
     else missing.push([first, last])
   }
   if (missing.length <= NAMED_GAPS) return null
-  const reasons = new Set(gaps.map(({ reason }) => reason)), [reason] = reasons
-  const why = reasons.size > 1 ? ' without a figure' : reason === 'Not published' ? ' not published' : `: ${reason[0].toLowerCase()}${reason.slice(1)}`
-  if (!months) return `${missing.length} stretches of days${why}`
-  const ends = points.map(({ time }) => placeOf(time, months)), first = Math.min(...ends, missing[0][0]), last = Math.max(...ends, missing[missing.length - 1][1])
-  return `${missing.reduce((sum, [start, end]) => sum + end - start + 1, 0)} of ${last - first + 1} ${PERIODS[months]}${why}`
+  const reasons = [...new Set(gaps.map(({ reason }) => `${reason[0].toLowerCase()}${reason.slice(1)}`))]
+  const why = reasons.length > 1 ? ` without a figure: ${listed(reasons, 'or')}` : reasons[0] === 'not published' ? ' not published' : `: ${reasons[0]}`
+  if (!months && !weekly) return `${missing.length} stretches of days${why}`
+  const ends = points.map(({ time }) => of(time)), first = Math.min(...ends, missing[0][0]), last = Math.max(...ends, missing[missing.length - 1][1])
+  return `${missing.reduce((sum, [start, end]) => sum + end - start + 1, 0)} of ${last - first + 1} ${weekly ? 'weeks' : PERIODS[months]}${why}`
 }
 
 /** The first period of another way of counting (`recounted.ts`), where it stands on the axis of its line. */
@@ -148,9 +154,9 @@ export function stopsOf(series: readonly (readonly TimedPoint[])[], gaps: readon
   const byTime = new Map<number, SeriesStop>()
   for (const points of series) for (const { time, date } of points) if (!byTime.has(time)) byTime.set(time, { time, date, gap: null })
   for (const gap of gaps) {
-    const start = timeOf(gap.from)
-    // Two series can miss different dates: the stop is still a date to one of them.
-    if (start >= from && !byTime.has(start)) byTime.set(start, { time: start, date: gap.from, gap })
+    // One that began before what is drawn is stopped on where the drawing begins. Two series can miss different dates: the stop is still a date to one of them.
+    const start = Math.max(from, timeOf(gap.from))
+    if (gapAt([gap], start) && !byTime.has(start)) byTime.set(start, { time: start, date: gap.from, gap })
   }
   for (const { time, date, series: line } of recounts) if (time >= from && !byTime.has(time)) byTime.set(time, { time, date, gap: { from: date, to: date, reason: RECOUNTED_ALONE, ...(line ? { series: line } : {}) } })
   return [...byTime.values()].sort((a, b) => a.time - b.time)

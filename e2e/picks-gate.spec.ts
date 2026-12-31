@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CANARY_NAMES, CANARY_SYMBOLS } from './fixtures/picks-canary.mjs'
 import { WEEKLY_SECTOR, WEEKLY_SYMBOLS } from './fixtures/picks-weekly.mjs'
 import { PREVIEW_ROW_COUNT, PREVIEW_SYMBOL_PATTERN } from '../lib/ranking-preview'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * The rankings gate, checked where it actually matters: the bytes sent to the browser.
@@ -49,7 +50,7 @@ for (const reading of READINGS) {
   test(`anonymous visitors receive no ranked names on ${reading}`, async ({ page, request }) => {
     const response = await page.goto(`/picks/${reading}`)
     expect(response?.status()).toBe(200)
-    await page.waitForLoadState('networkidle')
+    await hydrated(page)
 
     // What the reader sees, whatever state the ranking is in.
     expect(await page.locator('main a[href^="/stocks/"]').count()).toBe(0)
@@ -191,7 +192,7 @@ test.describe('a locked ranking sends no ranked row', () => {
 
     const landing = await page.goto('/picks/long-term')
     expect(landing?.status()).toBe(200)
-    await page.waitForLoadState('networkidle')
+    await hydrated(page)
     await expectMadeUpPreview(page)
 
     // The document itself: no company link, no ranked card, in the HTML or its flight data.

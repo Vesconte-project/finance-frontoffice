@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * The personal area: the watchlist, saved AI research and the old addresses
@@ -92,7 +93,7 @@ async function expectFindCompanyOpensSearch(page: Page) {
 test.describe('personal area, signed out', () => {
   test('the watchlist is private', async ({ page }) => {
     await page.goto('/dashboard/watchlist')
-    await page.waitForLoadState('networkidle')
+    await expect(page).toHaveURL(/\/dashboard\/watchlist$|\/sign-in/)
     // Clerk protects the personal area; without Clerk the page shows its own invite.
     const url = new URL(page.url())
     if (url.pathname === '/dashboard/watchlist') {
@@ -554,7 +555,7 @@ test.describe('personal area, signed in', () => {
           await page.setViewportSize(size)
           await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
           await page.goto(screen.path)
-          await page.waitForLoadState('networkidle')
+          await hydrated(page)
           const file = `${captureDir}/${screen.name}-${viewport}-${colorScheme}`
           await page.screenshot({ path: `${file}.png` })
           await page.screenshot({ path: `${file}-full.png`, fullPage: true })
@@ -602,7 +603,7 @@ test.describe('personal area, signed in', () => {
             page = await context.newPage()
             await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
             await page.goto(paths[view])
-            await page.waitForLoadState('networkidle')
+            await hydrated(page)
             if (!touch) await page.mouse.move(0, 0)
             const file = `${dir}/${count}-${viewport}-${colorScheme}`
             await page.screenshot({ path: `${file}.png` })
@@ -628,7 +629,7 @@ test.describe('personal area, signed in', () => {
               }
             }
             await page.goto(paths[view])
-            await page.waitForLoadState('networkidle')
+            await hydrated(page)
             if (!touch) await page.mouse.move(0, 0)
             await page.screenshot({ path: `${file}-full.png`, fullPage: true })
             await page.close()
@@ -668,7 +669,7 @@ test.describe('personal area, signed in', () => {
         const page = await context.newPage()
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         await page.goto('/dashboard/watchlist')
-        await page.waitForLoadState('networkidle')
+        await hydrated(page)
         const file = `${dir}/${size.width}x${size.height}-${colorScheme}`
         await page.screenshot({ path: `${file}-load.png` })
         const row = page.locator('[data-watchlist-row="QAD"]')

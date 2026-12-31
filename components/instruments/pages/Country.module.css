@@ -54,6 +54,29 @@
   line-height: 1.35;
 }
 
+/* The list and, unseen where it stands beside the chart, one of every figure. Under the chart there is only the list: nothing blank between it and the next chapter. */
+.latestRoom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.latestRoom > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.latestRoom > [aria-hidden] {
+  display: none;
+}
+
+@container research-chapter (width >= 56rem) {
+  .latestRoom > [aria-hidden] {
+    display: grid;
+    visibility: hidden;
+  }
+}
+
 /* ---------- Moves on rate decisions ---------- */
 
 .heading {

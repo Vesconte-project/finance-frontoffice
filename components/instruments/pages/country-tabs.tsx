@@ -63,12 +63,16 @@ function roomOf(asked: FigureKey): { level: string; context: string; view: Study
 export function StudyChapter({ name, page, first, study, asked, latest, lines }: At & { study: MaybeHere<CountryStudy>; /** The figure of the address. */ asked: FigureKey; latest: MaybeHere<CountryLatest>; /** The figures it is known to have, null while that is not known. One with none says so at once, with nothing to wait for. */ lines: readonly FigureKey[] | null }) {
   // The chapter itself, unseen: its words take as many lines, and its chart is as tall.
   const around = (label: string, inside: ReactNode, aside?: ReactNode) => <InstrumentHero label={label} {...roomOf(asked)} defaultRange="10Y" readings={aside} instead={inside} />
-  const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={first} latest={latest} lines={lines} chosen={chosen} />
+  const card = (chosen: FigureKey | null, known = lines) => {
+    const list = <LatestCard name={name} page={page} first={first} latest={latest} lines={known} chosen={chosen} />
+    // The line can say which figures there are only once it comes, and the list then has their room alone. Beside the chart the chapter keeps the height it had.
+    return lines || 'state' in latest ? list : <div className={styles.latestRoom}><div aria-hidden="true"><ChapterCard title="Latest figures"><Latest rows={ROOM_LATEST} page={page} chosen={null} /></ChapterCard></div>{list}</div>
+  }
   if (lines && !lines.length) return <ResearchChapter id="study" label="Economy"><NoFigure name={name} page={page} some={false} /></ResearchChapter>
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" around={(inside) => around(FIGURES[asked].title ?? FIGURES[asked].label, inside, card(null))}>
       {({ view, figure, lines: known, title: label, value, counts, note }) => {
-        const readings = known.length ? card(figure) : undefined
+        const readings = known.length ? card(figure, known) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
           ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />

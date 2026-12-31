@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 
 /* The compact (scrolled) header: where the reader is, a readable search with
    its shortcut, and result rows that show the ticker as listed. The index is
@@ -72,7 +73,8 @@ test.describe('compact header', () => {
   test('names the company, its tab and goes back to the top', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     const place = page.locator('.site-header__context')
     await expect(place).toBeHidden()
 
@@ -88,7 +90,8 @@ test.describe('compact header', () => {
   test('the place waits until the page heading has scrolled under the bar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     // At the top, after the page has replaced its heading while loading, the
     // place is not marked as scrolled away.
     await page.waitForTimeout(1200)
@@ -104,7 +107,8 @@ test.describe('compact header', () => {
   test('keyboard: Tab reaches the place, Enter goes to the top and focus lands on the page heading', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     await scrollIntoCompact(page)
     const place = page.locator('.site-header__context')
     await expect(place).toBeVisible()
@@ -137,7 +141,8 @@ test.describe('compact header', () => {
   test('a company picked from the compact search opens at its top', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('qak')
@@ -150,7 +155,8 @@ test.describe('compact header', () => {
   test('the open search panel takes the header backdrop, and a press on it acts on nothing', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
     await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible()
@@ -166,7 +172,8 @@ test.describe('compact header', () => {
     // Short enough for the ranking's title to scroll under the bar.
     await page.setViewportSize({ width: 1440, height: 480 })
     await withIndex(page)
-    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await page.goto('/picks/weekly')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await expect(page.locator('.site-header__context')).toHaveAttribute('aria-label', 'This week, back to top')
   })
@@ -174,7 +181,8 @@ test.describe('compact header', () => {
   test('the compact field reads Search, and the shortcut opens it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await expect(page.locator('.site-header__search-hint')).toBeVisible()
     await expect(page.locator('.site-header__search-hint-word')).toHaveText('Search')
@@ -196,7 +204,8 @@ test.describe('compact header', () => {
   test('results lead with the listing name, its ticker right after it, the venue below', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('qa')
@@ -259,7 +268,8 @@ test.describe('compact header', () => {
       } catch {}
     })
     await withIndex(page)
-    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await page.goto('/picks/weekly')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.locator('.site-header__search-trigger').click()
     const row = page.getByRole('option', { name: /QANV-B\.CO/ }).first()
@@ -288,7 +298,8 @@ test.describe('compact header', () => {
     })
     await withIndex(page, withMarks)
     await withLogos(page)
-    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await page.goto('/picks/weekly')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.locator('[data-header-search] input').click()
     await page.keyboard.type('qa')
@@ -314,7 +325,8 @@ test.describe('compact header', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await withIndex(page, { ...INDEX, items: INDEX.items.map((item) => ({ ...item, logo: '/logos/qa-micro.svg' })) })
     await withLogos(page)
-    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await page.goto('/picks/weekly')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.locator('.site-header__search-trigger').click()
     await page.keyboard.type('qa')
@@ -333,7 +345,8 @@ test.describe('compact header', () => {
   test('no logo on show: rows start with the name, with no empty tiles', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await page.goto('/picks/weekly')
+    await hydrated(page)
     await scrollIntoCompact(page)
     await page.locator('[data-header-search] input').click()
     await page.keyboard.type('qa')
@@ -345,7 +358,8 @@ test.describe('compact header', () => {
     test(`phone ${width}px: the bar fits; a long name truncates, its ticker stays whole`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 })
       await withIndex(page)
-      await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+      await page.goto('/picks/weekly')
+      await hydrated(page)
       await scrollIntoCompact(page)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
       await page.locator('.site-header__search-trigger').click()
@@ -376,7 +390,8 @@ test.describe('compact header', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    await page.goto('/stocks/QAM')
+    await hydrated(page)
     await scrollIntoCompact(page)
     const transition = await page.locator('.site-header__context').evaluate((node) => getComputedStyle(node).transitionProperty)
     expect(transition).not.toContain('max-width')

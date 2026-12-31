@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openFeatures } from './fixtures/features'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * A sideways swipe over a ticker page moves between research tabs in the order
@@ -21,8 +22,9 @@ async function swipe(page: Page, from: { x: number; y: number }, to: { x: number
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
-/** The swipe handler is attached once it has turned off the browser's own overscroll. */
+/** The page has come in, and the swipe handler is attached: it is once it has turned off the browser's own overscroll. */
 async function swipeReady(page: Page) {
+  await hydrated(page)
   await page.waitForFunction(() => document.documentElement.style.overscrollBehaviorX === 'none')
 }
 
@@ -34,7 +36,6 @@ async function headingCentre(page: Page) {
 
 test('swiping left opens the next tab, swiping right the previous one', async ({ page }) => {
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
 
   const start = await headingCentre(page)
@@ -42,7 +43,6 @@ test('swiping left opens the next tab, swiping right the previous one', async ({
   await expect(page).toHaveURL(/\/stocks\/QAS\/events$/)
 
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const again = await headingCentre(page)
   await swipe(page, { x: 70, y: again.y }, { x: 320, y: again.y })
@@ -51,7 +51,6 @@ test('swiping left opens the next tab, swiping right the previous one', async ({
 
 test('the page follows the finger and the next tab slides in beside it', async ({ page }) => {
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const start = await headingCentre(page)
   const cdp = await page.context().newCDPSession(page)
@@ -78,7 +77,6 @@ test('the page follows the finger and the next tab slides in beside it', async (
 
 test('a vertical or short gesture never changes the tab', async ({ page }) => {
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const start = await headingCentre(page)
 
@@ -94,11 +92,10 @@ test('a vertical or short gesture never changes the tab', async ({ page }) => {
 test('a swipe that starts on a chart stays with the chart', async ({ page }) => {
   // QAM is a repository fixture with a full hero chart.
   await page.goto('/stocks/QAM')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const chart = page.locator('[data-stock-ticker-layout] [data-arrival-part="content"] svg').first()
+  await expect.poll(async () => (await chart.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(200)
   const box = await chart.boundingBox()
-  test.skip(!box || box.width < 200, 'no chart drawn on this fixture')
   const y = box!.y + box!.height / 2
   await swipe(page, { x: box!.x + box!.width - 30, y }, { x: box!.x + 30, y })
   await page.waitForTimeout(600)
@@ -111,7 +108,6 @@ async function quickSwipe(page: Page, y: number) {
 
 test('swipes that follow one another faster than tabs load are never ignored', async ({ page }) => {
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const { y } = await headingCentre(page)
 
@@ -123,7 +119,6 @@ test('swipes that follow one another faster than tabs load are never ignored', a
   // Three in a row the other way: Rankings, Valuation, Financials, Fundamentals
   // (Signals has no tab while it is unpublished, lib/signals-publication.ts).
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const back = async () => swipe(page, { x: 90, y }, { x: 330, y })
   await back()
@@ -138,7 +133,6 @@ test('swipes that follow one another faster than tabs load are never ignored', a
 for (const offset of [-170, -300]) {
   test(`a swipe over a panel still ${-offset}px from its place follows the finger`, async ({ page }) => {
     await page.goto('/stocks/QAS/rankings')
-    await page.waitForLoadState('networkidle')
     await swipeReady(page)
     const { y } = await headingCentre(page)
     const back = async () => swipe(page, { x: 90, y }, { x: 330, y })
@@ -171,7 +165,6 @@ for (const offset of [-170, -300]) {
 
 test('a swipe while the next tab is still on its way works anywhere below the tab bar', async ({ page }) => {
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   // Hold the Events tab back, so the second swipe happens while it is loading.
   await page.route(/\/stocks\/QAS\/events\?_rsc/, async (route) => {
@@ -191,7 +184,6 @@ test('a swipe while the next tab is still on its way works anywhere below the ta
 test('with the assistant released, a swipe goes from tab to tab of the bar, which has no AI Research', async ({ page, context, baseURL }) => {
   await openFeatures(context, baseURL, 'released')
   await page.goto('/stocks/QAS/ownership')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   await swipe(page, { x: 320, y: 420 }, { x: 80, y: 428 })
   await expect(page).toHaveURL(/\/stocks\/QAS\/methodology$/)
@@ -200,7 +192,6 @@ test('with the assistant released, a swipe goes from tab to tab of the bar, whic
 test('a swipe that starts on the assistant’s button changes the tab, and a tap still opens it', async ({ page, context, baseURL }) => {
   await openFeatures(context, baseURL)
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   const star = page.locator('[data-assistant] > button').first()
   const { x, y, width, height } = (await star.boundingBox())!
@@ -214,7 +205,6 @@ test('a swipe that starts on the assistant’s button changes the tab, and a tap
 
 test('the tab bar selects the chosen tab at once, before its route arrives', async ({ page }) => {
   await page.goto('/stocks/QAS/rankings')
-  await page.waitForLoadState('networkidle')
   await swipeReady(page)
   await page.route(/\/stocks\/QAS\/events\?_rsc/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
