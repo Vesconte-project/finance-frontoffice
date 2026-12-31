@@ -22,12 +22,13 @@ import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { dividendText } from '@/lib/dividend'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CountryLatest, FigureKey } from '@/lib/instruments/countries'
-import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, whyFew, whyNone, withPage, type CompaniesIn, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
+import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, sectorKey, sectorOf, whyFew, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListIn, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
 import { SHARES_IN_A_YEAR } from '@/lib/instruments/parts'
 import { cn } from '@/lib/utils'
+import { withViewParam } from '@/lib/view-params'
 import styles from './CountryCompanies.module.css'
 
 /**
@@ -144,7 +145,7 @@ export function ConcentrationBlock(at: Place) {
   )
 }
 
-export function AllCompaniesBlock({ id, ...at }: Place<CompaniesIn> & { id: string }) {
+export function AllCompaniesBlock({ id, ...at }: Place<ListIn> & { id: string }) {
   return <Block {...at} title="All companies" room="list">{({ list, opens }) => <CompanyList key={opens?.sector ?? 'every'} id={id} name={at.name} page={at.page} first={list} opens={opens} />}</Block>
 }
 
@@ -172,8 +173,8 @@ const columnsOf = (set: ListSet, rows: readonly CompanyRow[], currency: string, 
   { key: 'priceToEarnings', label: FIGURE_WORDS.priceToEarnings.name, numeric: true, value: (row) => row.priceToEarnings, cell: (row) => figure(row, 'priceToEarnings', FIGURE_WORDS.priceToEarnings.name, times) },
   ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),
 ]
-const EVERY = 'every', WITHOUT = 'none'
-const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector || WITHOUT), sectorOf = (key: string) => (key === EVERY ? null : key === WITHOUT ? '' : key)
+/** The address has the sector that is drawn, so that a reload opens on it. Any other word of it stays. */
+const keepSector = (sector: string | null) => { const { pathname, search, hash } = window.location; window.history.replaceState(window.history.state, '', withViewParam(`${pathname}${search}${hash}`, 'sector', sector === null ? null : sectorKey(sector))) }
 
 /**
  * Every company, a hundred at a time, in an order and of a sector that the backend works out over all of them. While
@@ -181,7 +182,7 @@ const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector |
  * `beside`: what is said of a list that is not of a whole country, and has no choice of which set it is of. One with
  * `columns` stands under other blocks: it has only those, no choice of sector, and opens on fewer rows.
  */
-export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title?: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; /** Where the list is of another reading than `first`, which the block above it was drawn from. */ changed?: string; note: (list: CompanyPage) => string; columns?: readonly string[]; /** Where the rest of it is. */ link?: ReactNode; /** Under the note: who published it. */ foot?: ReactNode } }) {
+export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title?: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; /** Where the list is of another reading than `first`, which the block above it was drawn from. */ changed?: string; note: (list: CompanyPage, /** Whether the list has the returns of a year. */ returns: boolean) => string; columns?: readonly string[]; /** Where the rest of it is. */ link?: ReactNode; /** Under the note: who published it. */ foot?: ReactNode } }) {
   const start: CompanyAsk = { ...opens, currency: first.currency === 'USD' ? null : first.currency }
   const [drawn, setDrawn] = useState<DrawnList & { again?: boolean }>({ ask: start, list: first })
   const [asked, setAsked] = useState<CompanyAsk>(start), [state, setState] = useState<RowsState>('idle')
@@ -191,12 +192,13 @@ export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside 
   const busy = state === 'busy', shown = busy ? asked : ask
   const news = [...(again ? [`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`] : []), ...(beside?.changed && list.version !== first.version ? [beside.changed] : [])]
   const only = beside?.columns, columns = columnsOf(ask.set, list.rows, list.currency, has).filter(({ key }) => !only || only.includes(key))
-  const said = [beside ? beside.note(list) : listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key] && (!only || only.includes(key))))].filter(Boolean).join(' ')
+  const said = [beside ? beside.note(list, has.change) : listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key] && (!only || only.includes(key))))].filter(Boolean).join(' ')
 
   async function read(next: CompanyAsk) {
     const words = askWords(next), own = ++turn.current, known = held.current.get(words)
     setAsked(next)
-    if (known) { setDrawn({ ask: next, list: known }); setState('idle'); return }
+    const draw = (came: typeof drawn) => { setDrawn(came); setState('idle'); if (!beside) keepSector(came.ask.sector) }
+    if (known) { draw({ ask: next, list: known }); return }
     setState('busy')
     try {
       const readPage = (one: CompanyAsk) => readMoreRows<CompanyPage>(`/api/instruments/${encodeURIComponent(id)}/market-companies?${askWords(one)}`)
@@ -205,8 +207,7 @@ export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside 
       if (came.again) held.current.clear()
       if (came.ask.page === 0) held.current.set(askWords(came.ask), came.list)
       if (own !== turn.current) return
-      setDrawn(came)
-      setState('idle')
+      draw(came)
     } catch (error) {
       if (own === turn.current) setState(stateAfter(error))
     }
@@ -217,7 +218,7 @@ export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside 
   return (
     <InstrumentPanel title={beside?.title} meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={beside?.foot ? <>{said ? <span className={styles.said}>{said}</span> : null}{beside.foot}</> : said || undefined} actions={only ? beside.link : (
       <ChoiceRow>
-        <ChoiceControl listed label="Sector" value={sectorKey(shown.sector)} options={[{ key: EVERY, label: 'All' }, ...list.sectors.map((sector) => ({ key: sectorKey(sector ?? ''), label: sector ?? NO_SECTOR }))]} onChange={(key) => choose({ sector: sectorOf(key) })} analyticsId="country_companies_sector" />
+        <ChoiceControl listed label="Sector" value={sectorKey(shown.sector)} options={[{ key: sectorKey(null), label: 'All' }, ...list.sectors.map((sector) => ({ key: sectorKey(sector ?? ''), label: sector ?? NO_SECTOR }))]} onChange={(key) => choose({ sector: sectorOf(key) })} analyticsId="country_companies_sector" />
         {beside ? null : <ChoiceControl label="Companies" value={shown.set} options={[{ key: 'based', label: 'Based in the country' }, { key: 'listed', label: 'Listed in the country' }]} onChange={(set) => choose({ set, sector: null })} analyticsId="country_companies_set" />}
       </ChoiceRow>
     )}>

@@ -1,6 +1,5 @@
-import { daysWords, type CompaniesIn, type CompanyAsk, type CompanyPage } from './country-companies'
+import type { CompaniesIn, CompanyAsk, CompanyPage } from './country-companies'
 import type { IndicatorSources } from './indicator'
-import type { InstrumentDate } from './view'
 
 /**
  * The listed property companies of a country: those of the real estate sector, which is all that an answer says of what a
@@ -9,8 +8,6 @@ import type { InstrumentDate } from './view'
  */
 export const PROPERTY_SECTOR = 'Real Estate'
 export type PropertyCompanies = {
-  /** Nine in ten of the market values of the country are of this day or a later one. */
-  on: InstrumentDate | null
   /** All that are based in the country, and those of them without a known sector. */
   companies: number
   unplaced: number
@@ -18,19 +15,20 @@ export type PropertyCompanies = {
   /** Null where none is of the sector. */
   opened: { ask: CompanyAsk; list: CompanyPage } | null
 }
-export function propertyOf(came: CompaniesIn | null): PropertyCompanies {
-  if (!came) return { on: null, companies: 0, unplaced: 0, sources: [], opened: null }
-  const { on, companies, sectors, sources, opens, list } = came
-  return { on, companies, unplaced: sectors.find(({ name }) => name === null)?.companies ?? 0, sources, opened: opens ? { ask: opens, list } : null }
+/** Null where the backend does not have the companies of the country, which says nothing of how many there are. */
+export const propertyOf = (came: CompaniesIn | null): PropertyCompanies | null => came && {
+  companies: came.companies, unplaced: came.sectors.find(({ name }) => name === null)?.companies ?? 0, sources: came.sources, opened: came.list.count ? { ask: came.opens, list: came.list } : null,
 }
 
 const many = (count: number) => count.toLocaleString('en-US')
 /** Which companies these are, and what the list cannot say. */
-export const propertyNote = ({ on, unplaced }: Pick<PropertyCompanies, 'on' | 'unplaced'>): string => [
-  'Owners, developers, agents and property funds, some of which lend. Home builders and banks are in other sectors. Returns include dividends.',
+export const propertyNote = ({ unplaced }: Pick<PropertyCompanies, 'unplaced'>, returns: boolean): string => [
+  'Owners, developers, agents and property funds, some of which lend. Home builders and banks are in other sectors.',
+  ...(returns ? ['Returns include dividends.'] : []),
   ...(unplaced ? [`${many(unplaced)} other ${unplaced === 1 ? 'company' : 'companies'} based here ${unplaced === 1 ? 'has' : 'have'} no known sector.`] : []),
-  ...(on ? [`${daysWords(on)}.`] : []),
 ].join(' ')
+/** From a backend without the companies of the country: that says nothing of whether there are any. */
+export const UNKNOWN_HERE = { reason: 'Not available', why: 'Which listed companies are based here is not known.' }
 /** Why there is none: a company without a known sector could be one. */
 export function whyNoProperty({ companies, unplaced }: Pick<PropertyCompanies, 'companies' | 'unplaced'>): string {
   if (!companies) return 'No listed company based here is known.'

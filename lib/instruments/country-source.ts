@@ -7,7 +7,7 @@ import { answered, ask, askAt, foundBy, inTime, reading, refused, unlessUnknown,
 import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import type { CompaniesAbove } from './above-bonds'
 import { FIRST_PAGE, askWords, type CompaniesIn, type CompanyAsk, type CompanyPage, type CountryCompanies, overviewOf, type MapRow } from './country-companies'
-import { readCompaniesAbove, readCompanyPage, readCountryCompanies } from './country-companies-reader'
+import { readCompaniesAbove, readCompaniesIn, readCompanyPage, readCountryCompanies } from './country-companies-reader'
 import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
 import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy, readYieldsByCountry } from './country-reader'
 import { INSTRUMENT_KINDS } from './kinds'
@@ -102,13 +102,11 @@ export async function companiesInBrief(...asked: Parameters<typeof countryCompan
   const came = await countryCompanies(...asked)
   return came.state === 'ready' && came.data ? { ...came, data: overviewOf(came.data) } : came
 }
-/** The same with the list of one sector, by its own name; an empty one is the companies without a sector. Only a sector that the country has is asked for. */
-export async function countryCompaniesIn(id: string, on: string | null, money: string | null, sector: string): Promise<Answer<CompaniesIn | null>> {
-  const came = await countryCompanies(id, on, money)
-  if (came.state !== 'ready' || !came.data?.sectors.some(({ name }) => (name ?? '') === sector)) return came
-  const all = came.data, { currency } = all.list, opens: CompanyAsk = { ...FIRST_PAGE, sector, currency: currency === 'USD' ? null : currency }
-  return answered(KIND, async () => ({ ...all, opens, list: await companyPage(id, opens) }))
-}
+/** The list of one sector, by its own name, or of those without one; the country is counted in the same answer. Null from a backend that does not know the question. */
+export const countryCompaniesIn = cache(async (id: string, on: string | null, money: string | null, sector: string): Promise<Answer<CompaniesIn | null>> => (on ? { state: 'unkept', day: on } : answered(KIND, () => ofMarkets(money, null, async (currency) => {
+  const opens: CompanyAsk = { ...FIRST_PAGE, sector, currency }
+  return readCompaniesIn(await ask(id, `market-companies?${askWords(opens)}`, 'backend.country.companies'), id, opens)
+}))))
 /** The companies beside one maturity of a government's bonds: one request for the blocks of both. Null as above. */
 export const companiesAbove = cache(async (id: string, on: string | null, line: string): Promise<Answer<CompaniesAbove | null>> => (on ? { state: 'unkept', day: on } : answered(KIND, async () => {
   const sent = await ask(id, `market-companies?over=${line}&sort=dividendYield`, 'backend.yields.companies').catch(unlessUnknown)

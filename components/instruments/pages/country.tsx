@@ -5,6 +5,7 @@ import SourceLines from '@/components/instruments/SourceLines'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
 import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
+import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
 import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { RegionsChapter } from '@/components/instruments/pages/country-regions'
 import { HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
@@ -35,7 +36,7 @@ import { hasNothing, mapAnswer, type Answer } from '@/lib/instruments/answer'
 import { ownersOf } from '@/lib/instruments/study-lines-source'
 import type { BandFigures } from '@/lib/instruments/view'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
-import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/view-params'
+import { carryViewParams, viewDefault, viewValue, withViewParam, type TabChoices, type ViewParam } from '@/lib/view-params'
 
 const { overview: OVERVIEW } = BEING_BUILT.country
 /** What the readings that are no chart's say while they are still to come. */
@@ -113,9 +114,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }
   }
   const companies = async (view: TabView) => {
-    const answer = companiesOf(id, view.known ?? null), firms = countryCompanies(id, view.known ?? null, moneyIn(view)), owners = ownersOf(id, view.known ?? null), [here, firmsHere, ownersHere] = await Promise.all([inHand(answer), inHand(firms), inHand(owners)])
-    // The list opens on the sector of the address, which a link of another tab names.
-    const listed = view.sector === undefined ? firms : countryCompaniesIn(id, view.known ?? null, moneyIn(view), view.sector), listedHere = await inHand(listed)
+    const known = view.known ?? null, answer = companiesOf(id, known), firms = countryCompanies(id, known, moneyIn(view)), owners = ownersOf(id, known), sector = sectorOf(view.sector)
+    // The list opens on the sector of the address, which a link of another tab names, and on every company where that list is empty or did not come.
+    const listed: Promise<Answer<ListIn | null>> = sector === null ? firms : countryCompaniesIn(id, known, moneyIn(view), sector).then((came): Answer<ListIn | null> | Promise<Answer<ListIn | null>> => (came.state === 'ready' && came.data?.list.count ? came : firms))
+    const [here, firmsHere, ownersHere, listedHere] = await Promise.all([inHand(answer), inHand(firms), inHand(owners), inHand(listed)])
     const page = instrumentHref('country', slug, 'companies'), at = { name, page, companies: firms, here: firmsHere }, after = { ...at, first: firms }
     return {
       real: {
@@ -132,7 +134,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const property = async (view: TabView): Promise<{ real: RealBlocks }> => {
     const known = view.known ?? null, prices = homePrices(id, known), rates = loanRates(id, known), incomes = homesAndIncomes(id, known), loans = loansAgreed(id, known)
     const commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known)
-    const money = moneyIn(view), firms = countryCompaniesIn(id, known, money, PROPERTY_SECTOR).then((came) => mapAnswer(came, propertyOf)), full = `${withViewParam(withViewParam(instrumentHref('country', slug, 'companies'), 'currency', money), 'sector', PROPERTY_SECTOR)}#list`
+    const money = moneyIn(view), firms = countryCompaniesIn(id, known, money, PROPERTY_SECTOR).then((came) => mapAnswer(came, propertyOf)), full = `${withViewParam(carryViewParams(instrumentHref('country', slug, 'companies'), { get: (param) => view[param as ViewParam] ?? null }), 'sector', PROPERTY_SECTOR)}#list`
     const at = { name, page: instrumentHref('country', slug, 'property') }, after = { ...at, first: prices }
     const [pricesHere, ratesHere, incomesHere, loansHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans)])
     const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere, firmsHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions), inHand(firms)])

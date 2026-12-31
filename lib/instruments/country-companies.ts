@@ -83,8 +83,14 @@ export type CountryCompanies<Row = CompanyRow> = {
   sources: IndicatorSources
 }
 
-/** The same with the list of one sector: `opens` is what that list was asked for. Without it the country has no such sector, and the list is the whole one. */
-export type CompaniesIn = CountryCompanies & { opens?: CompanyAsk }
+/** One answer: the list of one sector, which is empty where the country has none of it, and how many companies the country has. `opens` is what the list was asked for. */
+export type CompaniesIn = Pick<CountryCompanies, 'companies' | 'sectors' | 'list' | 'sources'> & { opens: CompanyAsk }
+/** What the list of all companies is drawn from: with `opens` it is of a sector, without it of all of them. */
+export type ListIn = Pick<CountryCompanies, 'list'> & Partial<Pick<CompaniesIn, 'opens'>>
+/** A sector as a choice and as the address have it: all of them, or those without one, have a word of their own. */
+const EVERY = 'every', WITHOUT = 'none'
+export const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector || WITHOUT)
+export const sectorOf = (key: string | undefined) => (!key || key === EVERY ? null : key === WITHOUT ? '' : key)
 
 /** What is drawn of the list, and what was asked for it. */
 export type DrawnList = { ask: CompanyAsk; list: CompanyPage }

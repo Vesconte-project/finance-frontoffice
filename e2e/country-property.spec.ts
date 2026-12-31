@@ -86,6 +86,17 @@ test('the property companies open in the order asked for, and the full list on t
   await expect(list).toBeInViewport()
   await list.getByLabel('Sector').selectOption({ label: 'All' })
   await expect(list).toContainText('260 companies, in US dollars')
+  // The address follows what is drawn: a reload opens on the same list.
+  await expect(page).toHaveURL(/\/countries\/qa-homes\/companies#list$/)
+  await page.reload()
+  await expect(list).toContainText('260 companies, in US dollars')
+  for (const [label, says, word] of [['No sector', '9 companies', 'none'], ['Real Estate', '23 companies', 'Real\\+Estate']]) {
+    await list.getByLabel('Sector').selectOption({ label })
+    await expect(list).toContainText(says)
+    await expect(page).toHaveURL(new RegExp(`\\?sector=${word}#list$`))
+    await page.reload()
+    await expect(list).toContainText(says)
+  }
   // The sector is of that list alone: it does not go along to another tab.
   await page.getByRole('navigation').getByRole('link', { name: 'Property', exact: true }).click()
   await expect(page).toHaveURL(/\/countries\/qa-homes\/property$/)

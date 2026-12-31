@@ -2,7 +2,7 @@ import 'server-only'
 import { MISSING_CODES, type MissingCode } from '../companies/contract'
 import { count, day, each, headOf, lateIn, maybe, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
 import { firstAbove, type AboveBonds, type CompaniesAbove } from './above-bonds'
-import { FIRST_PAGE, lackingOf, LIST_SETS, type CompanyAsk, type CompanyCount, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
+import { FIRST_PAGE, lackingOf, LIST_SETS, type CompaniesIn, type CompanyAsk, type CompanyCount, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
 import { countryNamed } from './dependence-reader'
 import type { IndicatorSources } from './indicator'
 
@@ -100,6 +100,12 @@ const sourcesOf = (raw: Raw): IndicatorSources => each(oneOf('filings', 'yahoo')
 /** One page of the list. A set without companies has a page without rows. */
 export function readCompanyPage(payload: unknown, id: string, asked: CompanyAsk): CompanyPage {
   return pageOf(wholeOf(payload, id, asked) ?? refuse('missing'), asked)
+}
+
+/** The list of one sector, and how many companies the country has. A country without any has an empty one; null is only for what has no companies of its own. */
+export function readCompaniesIn(payload: unknown, id: string, asked: CompanyAsk): CompaniesIn | null {
+  const whole = wholeOf(payload, id, asked)
+  return whole && { companies: whole.companies, sectors: whole.sectors, sources: sourcesOf(whole.raw), opens: asked, list: pageOf(whole, asked) }
 }
 
 /** The companies based in a country, with the first page of them. Null where there are none, and for what is no country with companies of its own. */

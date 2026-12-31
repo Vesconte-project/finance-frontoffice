@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/market-companies/route'
 import { AnswerError } from '../lib/instruments/contract'
-import { countedWords, countryMap, daysWords, leftWords, listWords, NO_SECTOR, whyFew, whyNone, withPage, type CompanyAsk, type CompanyPage } from '../lib/instruments/country-companies'
-import { readCompanyPage, readCountryCompanies } from '../lib/instruments/country-companies-reader'
+import { countedWords, countryMap, daysWords, leftWords, listWords, NO_SECTOR, sectorKey, sectorOf, whyFew, whyNone, withPage, type CompanyAsk, type CompanyPage } from '../lib/instruments/country-companies'
+import { readCompaniesIn, readCompanyPage, readCountryCompanies } from '../lib/instruments/country-companies-reader'
 import { countryCompanies, countryCompaniesIn } from '../lib/instruments/country-source'
 import { hueOf } from '../lib/instruments/hues'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -284,35 +284,40 @@ test('each way a backend can answer', async () => {
   assert.deepEqual(await against(async () => { assert.deepEqual(await countryCompanies('country:qa-north', '2025-01-02', null), { state: 'unkept', day: '2025-01-02' }) }), [])
 })
 
-test('the list of one sector comes with the rest of the country, and one that it does not have leaves the whole list', async () => {
+test('the list of one sector is one request, which counts the country too, and is empty where the country has none', async () => {
   const PATH = '/v1/instruments/country:', seen: unknown[] = []
-  const read = async (slug: string, sector: string, money: string | null = null, on: string | null = null) => { const came = await countryCompaniesIn(`country:${slug}`, on, money, sector); seen.push(came.state !== 'ready' ? came.state : came.data && [came.data.opens ?? null, came.data.list.count, came.data.companies]); return came }
+  const read = async (slug: string, sector: string, money: string | null = null, on: string | null = null) => { const came = await countryCompaniesIn(`country:${slug}`, on, money, sector); seen.push(came.state !== 'ready' ? came.state : came.data && [came.data.opens, came.data.list.count, came.data.companies]); return came }
   const asked = await against(async () => {
     const came = await read('qa-homes', PROPERTY_SECTOR, 'EUR')
     assert.ok(came.state === 'ready' && came.data!.list.rows.every(({ sector }) => sector === PROPERTY_SECTOR))
-    for (const [slug, sector] of [['qa-north', ''], ['qa-north', 'Moon'], ['iceland', PROPERTY_SECTOR], ['romania', PROPERTY_SECTOR]]) await read(slug, sector)
+    for (const [slug, sector] of [['qa-north', ''], ['qa-north', 'Moon'], ['iceland', PROPERTY_SECTOR], ['romania', PROPERTY_SECTOR], ['qa-nobody', PROPERTY_SECTOR]]) await read(slug, sector)
     await read('qa-homes', PROPERTY_SECTOR, null, '2025-01-02')
   })
-  const opens = { set: 'based', sector: PROPERTY_SECTOR, sort: 'value', page: 0, currency: 'EUR' }
-  assert.deepEqual(seen, [[opens, 23, 260], [{ ...opens, sector: '', currency: null }, 9, 260], [null, 260, 260], null, 'limit', 'unkept'])
-  // Nothing is asked twice, and nothing of a sector that is not there.
-  assert.deepEqual(asked, ['qa-homes/market-companies?currency=EUR', 'qa-homes/market-companies?set=based&sort=value&page=0&sector=Real%20Estate&currency=EUR'.replace('%20', ' '), 'qa-north/market-companies', 'qa-north/market-companies?set=based&sort=value&page=0&sector=', 'qa-north/market-companies', 'iceland/market-companies', 'romania/market-companies'].map((path) => PATH + path))
+  const opens = { set: 'based', sector: PROPERTY_SECTOR, sort: 'value', page: 0, currency: 'EUR' }, first = 'market-companies?set=based&sort=value&page=0&sector='
+  assert.deepEqual(seen, [[opens, 23, 260], [{ ...opens, sector: '', currency: null }, 9, 260], [{ ...opens, sector: 'Moon', currency: null }, 0, 260], [{ ...opens, currency: null }, 0, 0], 'limit', null, 'unkept'])
+  assert.deepEqual(asked.map(decodeURIComponent), [`qa-homes/${first}Real Estate&currency=EUR`, `qa-north/${first}`, `qa-north/${first}Moon`, `iceland/${first}Real Estate`, `romania/${first}Real Estate`, `qa-nobody/${first}Real Estate`].map((path) => PATH + path))
 })
 
 test('property companies are those of the real estate sector, and a country without one says what is known', () => {
-  const whole = readCountryCompanies(sent('qa-homes'), 'country:qa-homes')!, opens = { ...FIRST, sector: PROPERTY_SECTOR }, list = readCompanyPage(sent('qa-homes', 'set=based&sort=value&page=0&sector=Real Estate'), 'country:qa-homes', opens)
-  const some = propertyOf({ ...whole, opens, list })
-  assert.deepEqual([some.opened!.list.count, some.opened!.ask, some.companies, some.unplaced, some.on], [23, opens, 260, 9, '2026-12-23'])
-  assert.match(propertyNote(some), /^Owners, developers, agents and property funds, some of which lend\. Home builders and banks are in other sectors\. .*9 other companies based here have no known sector\. 9 in 10 values from Dec 23, 2026 or later\.$/)
-  assert.doesNotMatch(propertyNote({ ...some, unplaced: 0, on: null }), /no known sector|9 in 10/)
-  assert.match(propertyNote({ ...some, unplaced: 1 }), /1 other company based here has no known sector\./)
-  // Without a list of its own the whole one is not taken for it, nor sent to the browser.
-  assert.deepEqual(propertyOf(whole), { on: '2026-12-23', companies: 260, unplaced: 9, sources: whole.sources, opened: null })
+  const read = (slug: string) => propertyOf(readCompaniesIn(sent(slug, 'set=based&sort=value&page=0&sector=Real Estate'), `country:${slug}`, { ...FIRST, sector: PROPERTY_SECTOR })), some = read('qa-homes')!
+  assert.deepEqual([some.opened!.list.count, some.opened!.ask, some.companies, some.unplaced], [23, { ...FIRST, sector: PROPERTY_SECTOR }, 260, 9])
+  assert.equal(propertyNote(some, true), 'Owners, developers, agents and property funds, some of which lend. Home builders and banks are in other sectors. Returns include dividends. 9 other companies based here have no known sector.')
+  // The note speaks of no column that is not there, and of no day that is of the whole country.
+  assert.doesNotMatch(propertyNote({ unplaced: 0 }, false), /[Rr]eturns|no known sector|9 in 10/)
+  assert.match(propertyNote({ unplaced: 1 }, true), /1 other company based here has no known sector\./)
+  assert.deepEqual([read('qa-south')!.opened, read('qa-south')!.companies, read('iceland')!.opened, read('iceland')!.companies], [null, 3, null, 0])
+  // Of a backend without the answer it is not known whether there are any.
+  assert.equal(propertyOf(null), null)
   assert.equal(whyNoProperty({ companies: 260, unplaced: 9 }), 'None of the 260 listed companies based here is known to be in real estate. 9 have no known sector.')
   assert.equal(whyNoProperty({ companies: 1, unplaced: 0 }), 'The one listed company based here is in another sector.')
   assert.equal(whyNoProperty({ companies: 1, unplaced: 1 }), 'The one listed company based here has no known sector.')
   assert.equal(whyNoProperty({ companies: 3, unplaced: 0 }), 'All 3 listed companies based here are in other sectors.')
-  assert.equal(whyNoProperty(propertyOf(null)), 'No listed company based here is known.')
+  assert.equal(whyNoProperty({ companies: 0, unplaced: 0 }), 'No listed company based here is known.')
+})
+
+test('a sector is the same word in the address and in the choice', () => {
+  for (const sector of [null, '', 'Real Estate']) assert.equal(sectorOf(sectorKey(sector)), sector)
+  assert.deepEqual([sectorOf(undefined), sectorOf('')], [null, null])
 })
 
 test('the site reads the next rows by its own address, and refuses what is no question', async () => {

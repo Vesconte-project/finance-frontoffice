@@ -145,11 +145,12 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (!ROWS[slug]) return NONE
   if (slug === 'qa-north' && ((query.get('sector') === 'Energy' && query.get('page') === '1') || query.get('sort') === 'priceToEarnings')) return UNREADY
   const every = query.get('set') === 'listed' && ROWS[slug].length > 100 ? [...ROWS[slug], ...ELSEWHERE] : ROWS[slug]
-  // Only the first answer is late: what a reader asks for after it is not.
+  // Only the first answer is late: what a reader asks for after it is not. That of the property companies is of their sector.
+  const opening = !query.has('sort') || (slug.startsWith('qa-homes') && query.get('sector') === 'Real Estate' && query.get('sort') === 'value' && query.get('page') === '0')
   const code = query.get('currency') ?? 'USD'
   if (RATES[code] === undefined) return { status: 422, body: { detail: 'No such currency.' } }
   const answer = answerOf(id, NAMES[slug], every, query)
   // Parts of an amount and the days are the same in any money.
   if (RATES[code] === null) return { status: 200, body: { ...answerOf(id, NAMES[slug], every.map(unrated), query), currency: code, asOf: answer.asOf, priceToProfit: answer.priceToProfit, dividendYield: answer.dividendYield } }
-  return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && !query.has('sort') ? LATE_MS : 0 }
+  return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && opening ? LATE_MS : 0 }
 }
