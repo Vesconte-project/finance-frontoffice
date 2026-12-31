@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { topsOf } from './fixtures/late-room'
 
 /** The regions of a country: one choice held by a map, a list and a line (e2e/fixtures/instrument-regions.mjs). */
 
@@ -161,10 +162,9 @@ test('a choice moves nothing over or under it, and no width is too narrow', asyn
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(120)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${slug}, ${width}`).toBeLessThanOrEqual(0)
-      const under = page.locator('[data-research-chapter="incomes"]').filter({ visible: true }), high = async () => (await under.boundingBox())!.y - (await regions(page).boundingBox())!.y
+      const high = async () => { const [own, under] = await topsOf(page, ['regions', 'incomes'], false); return under - own }
       const buttons = regions(page).getByRole('list', { name: /by region$/ }).getByRole('button'), before = await high()
       await buttons.nth(2).click()
-      await expect(regions(page).locator('[aria-busy="true"]')).toHaveCount(0)
       expect(Math.abs((await high()) - before), `${slug}, ${width}`).toBeLessThanOrEqual(8)
       await buttons.nth(0).click()
     }

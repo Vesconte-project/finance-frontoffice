@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, use, useOptimistic, useState, useTransition, type ReactNode } from 'react'
+import { Suspense, use, useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ScatterPath from '@/components/charts/ScatterPath'
@@ -13,9 +13,10 @@ import styles from '@/components/instruments/country/Country.module.css'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { nextAddress, pageAsked } from '@/lib/address-turn'
 import { everyOption } from '@/lib/choice'
 import type { Answer } from '@/lib/instruments/answer'
-import { countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
+import { countriesAsked, countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
 import type { CountrySet } from '@/lib/instruments/country'
 import { placeOf, REGIONS } from '@/lib/instruments/country-places'
 import { formatInstrumentDate, listed } from '@/lib/instruments/format'
@@ -27,12 +28,17 @@ type At = { page: string; first: Promise<Answer<unknown>>; waiting: ReactNode }
 
 /** Asks for the page again with some of its address changed. What was chosen shows at once. */
 function useAsked(now: CountriesAsked): [shown: CountriesAsked, busy: boolean, ask: (next: Partial<CountriesAsked>) => void] {
-  const router = useRouter(), params = useSearchParams()
+  const router = useRouter()
   const [busy, start] = useTransition(), [shown, show] = useOptimistic(now)
+  const drawn = useRef<(() => void) | null>(null)
+  const settle = () => { drawn.current?.(); drawn.current = null }
+  useEffect(() => { if (!busy) settle() }, [busy])
+  useEffect(() => settle, [])
   return [shown, busy, (next) => start(() => {
-    const whole = { ...shown, ...next }
-    show(whole)
-    router.replace(countriesHref(whole, params?.toString()), { scroll: false })
+    drawn.current ??= pageAsked()
+    show({ ...shown, ...next })
+    // From the address itself: another block can have asked for something else, or a country been ticked, and this one hears of it only once it is drawn.
+    router.replace(nextAddress((query) => countriesHref({ ...countriesAsked(Object.fromEntries(new URLSearchParams(query))), ...next }, query)), { scroll: false })
   })]
 }
 

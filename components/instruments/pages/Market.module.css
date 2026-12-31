@@ -1,6 +1,14 @@
-/* While the line is read its place is as high as the chart and its readings, which stand under it until the page is wide. */
+/* While the line is read its place is as high as the chart, which follows the height of the screen (`.main` of InstrumentHero), and its readings, which stand under it until the page is wide. */
 .study {
-  --study-height: 42rem;
+  --study-chart: clamp(13rem, 100svh - 36rem, 24rem);
+  --study-height: calc(var(--study-chart) + 21.75rem);
+}
+
+@media (max-width: 767.98px) {
+  .study {
+    --study-chart: 14rem;
+    --study-height: 42rem;
+  }
 }
 
 .study[data-bare] {
@@ -15,14 +23,28 @@
 
 @container research-chapter (width >= 56rem) {
   .study {
-    --study-height: 35rem;
+    --study-height: calc(var(--study-chart) + 14.75rem);
   }
 }
 
-/* A commodity says over its chart what its price is of, on two lines more. */
+/* The readings of a commodity are two, or one by month. On a phone what its price is of stands over the chart, on two lines more. */
+@container research-chapter (width < 56rem) {
+  .study[data-priced] {
+    --study-height: calc(var(--study-chart) + 29.5rem);
+  }
+
+  .study[data-monthly] {
+    --study-height: calc(var(--study-chart) + 26.625rem);
+  }
+}
+
 @container research-chapter (width < 32.5rem) {
   .study[data-priced] {
-    --study-height: 45.75rem;
+    --study-height: calc(var(--study-chart) + 31.75rem);
+  }
+
+  .study[data-monthly] {
+    --study-height: calc(var(--study-chart) + 29.625rem);
   }
 }
 

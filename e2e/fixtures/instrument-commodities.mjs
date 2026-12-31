@@ -27,6 +27,7 @@ import { linkOf } from './links.mjs'
  * - `qa-recounted`       the oil, with the prices that its inflation is measured by counted in another way since Jan 2008
  * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same
  * - `qa-tardy-month`     the palladium, with its price by month and what it moved beside sent late; `qa-late-month` with its price late too; `qa-halved-month` with neither of the first two
+ * - `qa-late-hogs`       the hogs, with its prices late; `qa-late-metal` the same, with a price by month whose title is its own name
  * - `qa-month`           one month so far of a price that took the place of another, `qa-word` an exposure that says why it has nothing in a word nobody knows
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
@@ -59,7 +60,7 @@ const COMMODITIES = {
 const NOTHING = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
 /** Those that the backend answered itself. */
 const REAL = [...new Set(Object.keys(ANSWERS).map((path) => path.match(/commodity:[a-z-]+/)[0]))]
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore', 'commodity:qa-late-hogs': 'Qa late hogs', 'commodity:qa-late-metal': 'Qa late metal' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -303,9 +304,18 @@ function oneMonth(id, end, key) {
   const own = alike(id, 'commodity:lean-hogs', end, key)
   return key !== 'monthly' ? own : { ...own, value: { ...own.value, date: '2026-11-01' }, change: null, series: [], ranges: [], measures: [], falls: [], fallsSince: '2026-11-01', afterInflation: { ...own.afterInflation, missing: 'no_price_index', index: null, without: [], ranges: [], since: null, falls: null, moneyOf: null, series: [] } }
 }
+/** Its prices late, that by month of a reference price: of the goods that `title` names, or of those of the hogs. */
+function lateReference(id, end, key, title) {
+  const own = alike(id, 'commodity:lean-hogs', end, key)
+  if (end !== 'study' || key?.startsWith('positions')) return ok(own)
+  const titled = title ? { ...(key === 'monthly' ? { title } : {}), lines: own.lines.map((line) => (line.key === 'monthly' ? { ...line, title } : line)) } : {}
+  return ok({ ...own, ...titled, ...(title ? { unit: { ...own.unit, per: 'tonne' } } : {}) }, 3000)
+}
 Object.assign(FAILS, {
   'commodity:qa-tardy-month': (end, key) => ok(alike('commodity:qa-tardy-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 0),
   'commodity:qa-late-month': (end, key) => ok(alike('commodity:qa-late-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 3000),
+  'commodity:qa-late-hogs': (end, key) => lateReference('commodity:qa-late-hogs', end, key),
+  'commodity:qa-late-metal': (end, key) => lateReference('commodity:qa-late-metal', end, key, 'Qa late metal, average of the month'),
   'commodity:qa-halved-month': (end, key) => (end === 'exposure' || key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(alike('commodity:qa-halved-month', 'commodity:palladium', end, key))),
   'commodity:qa-month': (end, key) => ok(oneMonth('commodity:qa-month', end, key)),
   'commodity:qa-word': (end, key) => ok({ ...alike('commodity:qa-word', 'commodity:palladium', end, key), ...(end === 'exposure' ? { missing: 'a_word_nobody_knows' } : {}) }),

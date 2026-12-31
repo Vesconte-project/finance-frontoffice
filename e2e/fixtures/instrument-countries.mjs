@@ -24,6 +24,7 @@ import { linkAll } from './links.mjs'
  * - `country:qa-harbor`   two stretches of 2015 without prices
  * - `country:qa-bent`     its largest daily moves are not what the contract says
  * - where a return came from: `qa-north` and `vietnam` price and dividends, and with the rate in another money than its own; `iceland` and `egypt` only in another; `qa-bent` has too little history; `hungary` is of a backend that does not know it
+ * - `country:qa-tardy-figures`   its figures one by one, but for its output: each a while after the page
  * - `country:qa-tardy`, `-tardy-fund`, `-tardy-one`, `-tardy-old`   a market that comes late: two parts, those of a fund (in its own money too), one alone, and a backend that does not know them
  * - every other one has no index; these last are in no list of countries
  * - `country:qa-limit`, `-down`, `-refused`, `-broken`, `-slow`, `-stuck`: each way a page can fail or wait
@@ -85,6 +86,7 @@ const ASIDE = {
   'qa-tardy': { name: 'Qa Tardy', seed: 13, size: 0.3, market: { ...PRICES } },
   'qa-tardy-fund': { name: 'Qa Tardy Fund', seed: 14, size: 0.3, market: { ...PRICES, name: 'Qa Tardy Shares Fund', fund: 'QATF' } },
   'qa-tardy-one': { name: 'Qa Tardy One', seed: 15, size: 0.3, market: { id: 'index:qa-small', name: 'Qa Small', money: 'USD' } },
+  'qa-tardy-figures': { name: 'Qa Tardy Figures', seed: 17, size: 0.3, market: { ...PRICES } },
   'qa-tardy-old': { name: 'Qa Tardy Old', seed: 16, size: 0.3, market: { ...PRICES } },
   'qa-bent': { name: 'Qa Bent', seed: 12, size: 0.3, market: { ...PRICES, bent: true } },
 }
@@ -270,6 +272,8 @@ function links(slug, land) {
 
 /** The market of this one comes long after its page. */
 const LATE_MARKET = { vietnam: 1500, 'qa-tardy': 1500, 'qa-tardy-fund': 1500, 'qa-tardy-one': 1500, 'qa-tardy-old': 1500 }
+/** The figures of this one, but the one its page opens on. */
+const LATE_FIGURES = { 'qa-tardy-figures': 3000 }
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
 const DOWN = () => ({ status: 500, body: { detail: 'fixture failure' } })
@@ -290,7 +294,7 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
     if (slug === 'qa-limit') return LIMIT()
     if (FAILING[slug] || slug === 'qa-partial') return DOWN()
     if (NOTHING[slug]) return ok({ instruments: [{ id: `country:${slug}`, kind: 'country', name: NOTHING[slug].name }], every: query.get('every'), dates: query.get('dates')?.split(',') ?? ['2026-01-01'], knownOn: null, rows: [], sources: [] })
-    return LANDS[slug] ? ok(values(query)) : null
+    return LANDS[slug] ? ok(values(query), LATE_FIGURES[slug]) : null
   }
   const [, id = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|links|related)$/) ?? [], slug = decodeURIComponent(id).match(/^country:(.+)$/)?.[1]
   if (!slug) return null
@@ -303,7 +307,7 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
   const line = query.get('line')
   if (line && line !== 'market' && !LINES.includes(line)) return { status: 422, body: { detail: 'No such line here.' } }
   if (NOTHING[slug]) return ok({ instrument: { id: `country:${slug}`, kind: 'country', name: land.name }, value: null, missing: line === 'market' ? 'no_index' : 'no_source', ...(line === 'market' ? { noParts: 'no_value' } : {}), change: null, unit: null, series: [], ranges: [], measures: [], pending: [], ...(line ? { line } : {}), lines: [] })
-  return ok(study(slug, land, line ?? (linesOf(land).length ? 'output' : 'market'), query.get('currency')), line === 'market' ? LATE_MARKET[slug] : 0)
+  return ok(study(slug, land, line ?? (linesOf(land).length ? 'output' : 'market'), query.get('currency')), line === 'market' ? LATE_MARKET[slug] : line && line !== 'output' ? LATE_FIGURES[slug] : 0)
 }
 
 /** Their rows in the search list. */

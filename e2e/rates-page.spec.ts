@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { impliedOn, yieldOn } from './fixtures/instrument-rates.mjs'
-import { heightOf } from './fixtures/late-room'
+import { DRAWN, heightOf } from './fixtures/late-room'
 
 /** The pages of government bonds and central banks on a backend's answers (e2e/fixtures/instrument-rates.mjs). */
 
@@ -51,12 +51,12 @@ test('the maturity in the address changes the band and every block, on each tab'
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('10y', '2026-12-22'))
   await band(page).getByRole('button', { name: 'Maturity: 10-year' }).click()
   await page.getByRole('link', { name: '2-year', exact: true }).click()
-  await expect(page).toHaveURL(/\/yields\/qa-land\?maturity=2y$/)
+  await page.waitForURL(/\/yields\/qa-land\?maturity=2y$/, DRAWN)
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
   await expect(page.getByRole('heading', { name: '2-year yield', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '2-year yield, daily change' })).toBeVisible()
   await page.getByRole('link', { name: 'Curve', exact: true }).first().click()
-  await expect(page).toHaveURL(/\/yields\/qa-land\/curve\?maturity=2y$/)
+  await page.waitForURL(/\/yields\/qa-land\/curve\?maturity=2y$/, DRAWN)
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
 })
 

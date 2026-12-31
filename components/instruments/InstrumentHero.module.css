@@ -32,6 +32,16 @@
   display: none;
 }
 
+@container research-chapter (width >= 32.5rem) {
+  .about[data-in-line]:not(:empty) {
+    display: inline;
+  }
+
+  .about[data-in-line]:not(:empty)::before {
+    content: ' · ';
+  }
+}
+
 /* The figure and the chart, as far apart as the chapter puts them. */
 .whole {
   display: grid;

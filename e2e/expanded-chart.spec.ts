@@ -238,6 +238,19 @@ test('adjusted chart draws only ready same-basis overlays', async ({ page }) => 
   expect(errors).toEqual([])
 })
 
+test('indicators that stop before the prices say their last day, only while they are drawn', async ({ page }) => {
+  const payload = tickerTechnicalSeriesFixture(TICKER, { ready: true })
+  await page.route('**/api/stocks/QAS/technical-series', route => route.fulfill({ json: { ...payload, series: payload.series.map((line) => ({ ...line, points: line.points.slice(0, -4) })) } }))
+  const { dialog } = await openExpandedChart(page)
+  const averages = dialog.getByRole('button', { name: 'Moving averages', exact: true }), said = dialog.getByText(/ · Indicators to [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
+  await expect(averages).toHaveAttribute('aria-pressed', 'false')
+  await expect(said).toHaveCount(0)
+  await averages.click()
+  await expect(said).toBeVisible()
+  await averages.click()
+  await expect(said).toHaveCount(0)
+})
+
 test('ready overlays with an incorrect price basis stay unavailable', async ({ page }) => {
   const payload = tickerTechnicalSeriesFixture(TICKER, { ready: true })
   const mismatched = { ...payload, series: payload.series.map(series => ({ ...series, price_basis: 'raw' })) }

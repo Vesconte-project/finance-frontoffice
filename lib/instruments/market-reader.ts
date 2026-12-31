@@ -170,7 +170,7 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const own = lines.find(({ key }) => key === line)
   if (months !== (basis === 'average of the month') || own?.basis !== basis) refuse('basis')
   if (!months && currency !== money) refuse('unit.currency')
-  const month = own?.month, title = monthTitle(words(raw.title, 'title'), month), of: ReturnType<typeof monthSays> = months ? monthSays(title, month) : { says: basis ?? '' }, inOwn = `in ${moneyWords(currency)}`
+  const month = own?.month, title = monthTitle(words(raw.title, 'title'), month), of: ReturnType<typeof monthSays> = months ? monthSays(name, title, month) : { says: basis ?? '' }, inOwn = `in ${moneyWords(currency)}`
   const head = {
     name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, ...(month ? { month } : {}), levels: null, parts: ready(null), sources: sourcesIn(raw.sources, FIGURES),
   }
