@@ -92,7 +92,7 @@ const notOver = (drawn: readonly (string | false)[]): string[] => {
 /** A block that the answer has no figure for keeps saying what it will show. */
 export const hasStocks = ({ world }: Supply) => world.some(({ stocksOfUse, noStocks }) => stocksOfUse !== null || noStocks === 'Under zero')
 export const hasUse = ({ world }: Supply) => world.some(({ use, stocksChange }) => use !== null || stocksChange !== null)
-export const hasTrade = ({ countries }: Supply) => !countries || countries.netExports.areas.length > 0
+export const hasTrade = ({ countries }: Supply) => Boolean(countries?.netExports.areas.length)
 
 /* ---------- Stocks at year end ---------- */
 
@@ -123,12 +123,14 @@ const REST = 'Rest of the world', NOT_WORKED_OUT = 'Not calculated'
 const ofPart = (share: number) => formatInstrumentValue(share, { ...PERCENT, part: true })
 const linked = ({ key, name, href }: Area) => ({ key, name, ...(href ? { href } : {}) })
 const WHY: Readonly<Record<Unknown, string>> = { withheld: 'Withheld', not_available: 'Not available', too_small: 'Too small to show', only_a_lower_limit: 'Only a lower limit', only_an_upper_limit: 'Only an upper limit', within_rounding: 'Too small to tell' }
-const ownState = ({ state }: Amount) => (state === undefined ? [] : [state === 'past' ? 'not an estimate' : state])
+const ownState = ({ state }: Amount) => (state === undefined ? [] : [state === 'past' ? 'not marked as an estimate' : state])
+/** A part that is worked out from a rounded world has no decimal to give. */
+const aboutPart = (share: number) => { const text = formatInstrumentValue(share, { ...PERCENT, decimals: 0, part: true }); return text.startsWith('<') ? text : `about ${text}` }
 /** Bars are parts of the world's output, and each says its amount. Where the world has no total, `amounts`, there is no part of it to draw. */
 export function producerRows({ unit }: { unit: AmountUnit }, { areas, unknown = [], rest }: Ranked, amounts = false): RankedRow[] {
   const row = (amount: Rest) => {
     const { value, share, why, about, published } = amount, drawn = amounts ? value : share, basis = [...(amounts || value === null ? [] : [`${about ? 'about ' : ''}${amountWords(unit, value)}`]), ...ownState(amount), ...(published && value !== null ? ['as published'] : [])].join(', ')
-    return { value: drawn, ...(drawn === null ? { missing: why ? WHY[why] : NOT_WORKED_OUT } : {}), ...(basis ? { basis: amounts ? upper(basis) : basis } : {}) }
+    return { value: drawn, ...(about && !amounts && share !== null ? { written: aboutPart(share) } : {}), ...(drawn === null ? { missing: why ? WHY[why] : NOT_WORKED_OUT } : {}), ...(basis ? { basis: amounts ? upper(basis) : basis } : {}) }
   }
   return [
     ...areas.map((area) => ({ ...linked(area), ...row(area) })), ...unknown.map((area) => ({ ...linked(area), value: null, missing: WHY[area.why] })),
@@ -158,7 +160,7 @@ export function countryViews(name: string, supply: Supply): CountryView[] {
   const view = (key: CountryView['key'], ranked: Ranked, unit: AmountUnit, amounts: boolean, words: { label: string; meta: string; map: string; value: string; list: string; notes: (string | null)[] }): CountryView[] => {
     const rows = producerRows({ unit }, ranked, amounts), { places, note } = placesOf(ranked)
     return rows.length ? [{
-      key, label: words.label, meta: words.meta, note: [...words.notes, note].filter(Boolean).join(' '),
+      key, label: words.label, meta: words.meta, note: [...words.notes, ranked.rest?.about && ranked.unknown?.length ? 'The rest includes countries without a figure.' : null, note].filter(Boolean).join(' '),
       map: ranked.areas.length ? { name: `${words.map}, on a map`, value: words.value, unit: { ...amountUnit({ unit }), after: ` ${unit.name}` }, places } : null,
       list: { name: words.list, unit: amounts ? amountUnit({ unit }) : PERCENT, rows },
     }] : []

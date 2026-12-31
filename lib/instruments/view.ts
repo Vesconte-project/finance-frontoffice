@@ -193,6 +193,8 @@ export type RankedRow = {
   href?: string
   value: number | null
   missing?: string
+  /** The value in words, where it is less exact than the others of the list: "about 24%". */
+  written?: string
   /** It can be chosen without a value too: a region on a map, whose line has earlier years. */
   selectable?: true
   /** What the row rests on: "held by QAOIL, 8.2%". */

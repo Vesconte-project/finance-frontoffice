@@ -91,7 +91,7 @@ function countriesOf(value: unknown, now: SupplyYear): Supply['countries'] {
     const shown = areas.slice(0, most), unknown = [...members].flatMap(([key, { member, at }]) => (member[measure] === undefined ? [] : unknownOf(areaOf(key, member.country, at), amountOf(member[measure], `${at}.${measure}`))))
     return {
       areas: shown.map((key) => { const found = members.get(key) ?? refuse(`${where}.areas`); return { ...areaOf(key, found.member.country, found.at), ...amountOf(found.member[measure], `${found.at}.${measure}`) } }),
-      ...(unknown.length ? { unknown } : {}), rest: restOf(rest[shown.length - 1]),
+      ...(unknown.length ? { unknown } : {}), rest: restOf(shown.length || !unknown.length ? rest[shown.length - 1] : leftOf(object(raw.rest, 'countries.rest')[measure], `countries.rest.${measure}`)),
     }
   }
   return { producers: first('output', PRODUCERS), netExports: first('netExports', TRADERS) }
@@ -109,7 +109,7 @@ function reservesOf(value: unknown): Supply['reserves'] {
     ...yearOf(raw, 'reserves'), measured, group: oneOf('instrument', 'group')(raw.of, 'reserves.of') === 'group',
     unit: { name: words(object(raw.unit, 'reserves.unit').name, 'reserves.unit.name'), digits: digitsOf(total ?? Math.max(0, ...members.map((member) => member.value ?? 0))), trimmed: true },
     world: { value: total, rounded: world.roundedTo !== undefined, ...whyIn(world, 'reserves.world') },
-    ranked: { areas, ...(unknown.length ? { unknown } : {}), rest: restOf(after[areas.length - 1]) },
+    ranked: { areas, ...(unknown.length ? { unknown } : {}), rest: restOf(areas.length || !unknown.length ? after[areas.length - 1] : leftOf(raw.rest, 'reserves.rest')) },
   }
 }
 
@@ -123,10 +123,12 @@ export function readSupply(payload: unknown, id: string): Supply | null {
   })(raw.world, 'world')
   if (!world.length || new Set(world.map(({ label }) => label)).size !== world.length) refuse('world')
   const recounted = recountedIn(raw, 'answer', raw, world)
-  const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), named = sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes('world')) ?? refuse('sources')
+  const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), sourceOf = (figure: string) => sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes(figure))
   const most = Math.max(...world.map(({ output, use }) => output ?? use ?? 0))
   // Both are new: a backend that does not send them yet has neither.
   const titles = raw.measured === undefined ? {} : object(raw.measured, 'measured'), output = titles.output === undefined ? null : measuredOf(titles.output, 'measured.output'), reserves = raw.reserves === undefined ? undefined : reservesOf(raw.reserves)
+  // The block of a metal says itself what its source did to the world, so the credit is that of the countries.
+  const named = (output && sourceOf('countries')) ?? sourceOf('world') ?? refuse('sources')
   return {
     unit: { name: words(unit.name, 'unit.name'), one: orNull(words)(unit.one, 'unit.one'), kilograms: amount(unit.kilograms, 'unit.kilograms'), digits: digitsOf(most), ...(output ? { trimmed: true } : {}) },
     ...(output ? { output: { ...output, world: worldOf(raw, world) } } : {}), ...(reserves ? { reserves } : {}),

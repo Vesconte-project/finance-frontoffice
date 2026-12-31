@@ -1240,7 +1240,8 @@ test('the supply of a metal fills the block of its countries alone, and what its
     assert.deepEqual(headings(html), [`${name} in storage`, 'Producing countries', 'Supply and use', 'Demand forecasts'], slug)
     assert.equal(waiting(html).length, 3, slug)
     assert.doesNotMatch(text, /Not known|stocks as|\d\.0 (million )?(tonnes|kilograms)|years left|\bwe\b|\?/i, slug)
-    assert.match(text, /Source: Qa Mine Office, Metals of the World\. World total rounded by the source\. ?Shares(?: and the rest of the world)?: our calculation\. Last change/, slug)
+    assert.match(text, /Source: Qa Mine Office, Metals of the World\. ?Shares(?: and the rest of the world)?: our calculation\. Last change/, slug)
+    assert.equal(text.match(/rounded by the source/g).length, 1, slug)
     // One measure is no choice.
     assert.equal(/role="radiogroup" aria-label="Measure"/.test(html), slug !== 'qa-ingots', slug)
     const { html: economy } = await draw('commodity', slug, { tab: 'economy' })
@@ -1290,10 +1291,10 @@ test('net exports on their way keep the room of a full list, and nothing in it i
   assert.match(late, /^<div class="Market\.awaited">/)
 })
 
-test('a world without countries says so in both places, and what adds up to more than the world says that its shares are not worked out', async () => {
+test('a world without countries says so, and has no net exports to show, and what adds up to more than the world says that its shares are not worked out', async () => {
   const husks = textOf((await draw('commodity', 'qa-husks', { tab: 'supply-demand' })).html)
   assert.match(husks, /Producing countries: No figures by country/)
-  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Net exports by country: No figures by country/)
+  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Which countries sell more than they buy, and what part of world trade that is\./)
   assert.match(textOf((await draw('commodity', 'qa-chaff', { tab: 'supply-demand' })).html), /410\.0 million tonnes ?Not calculated/)
 })
 

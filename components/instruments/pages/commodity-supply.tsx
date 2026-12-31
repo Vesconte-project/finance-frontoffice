@@ -94,9 +94,10 @@ const Bars = ({ name, rows, unit }: { name: string; rows: readonly RankedRow[]; 
 )
 function Traders({ name, supply }: At) {
   const each = eachIs(supply), { countries } = supply
+  if (!countries) return null
   return (
-    <InstrumentPanel meta={countries ? metaOf(supply) : undefined} note={countries ? `Exports less imports. World trade is all that the world exports.${each ? ` ${each}` : ''}` : undefined}>
-      {countries?.netExports.areas.length ? <Bars name={name} rows={tradeRows(countries.netExports)} unit={amountUnit(supply)} /> : <MissingValue variant="label" subject="Net exports by country" reason={NO_COUNTRIES} />}
+    <InstrumentPanel meta={metaOf(supply)} note={`Exports less imports. World trade is all that the world exports.${each ? ` ${each}` : ''}`}>
+      <Bars name={name} rows={tradeRows(countries.netExports)} unit={amountUnit(supply)} />
     </InstrumentPanel>
   )
 }

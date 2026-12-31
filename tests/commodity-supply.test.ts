@@ -170,7 +170,8 @@ test('a crop is drawn alike by a backend that says what is measured and by one t
 
 test('a block has figures where the answer has some, whatever the commodity', () => {
   const blocks = (slug: string, change?: (body: Json) => void) => { const supply = has(slug, change); return [hasStocks(supply), hasUse(supply), hasTrade(supply)] }
-  for (const slug of ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes']) assert.deepEqual(blocks(slug), [true, true, true], slug)
+  for (const slug of ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-chaff', 'qa-canes']) assert.deepEqual(blocks(slug), [true, true, true], slug)
+  assert.deepEqual(blocks('qa-husks'), [true, true, false])
   for (const slug of ['qa-nuggets', 'qa-flakes', 'qa-ingots']) assert.deepEqual(blocks(slug), [false, false, false], slug)
   assert.deepEqual(blocks('qa-nuggets', (body) => { body.world[0].use = 4000 }), [false, true, false])
   assert.deepEqual(blocks('qa-nuggets', (body) => { body.world[1].stocksOfUse = 12 }), [true, false, false])
@@ -178,11 +179,14 @@ test('a block has figures where the answer has some, whatever the commodity', ()
 
 test('what is mined is said in the words of the answer, with its year, the rounding of the world and no decimal that says nothing', () => {
   const [made, kept] = views('qa-nuggets')
-  assert.deepEqual([made.label, made.meta, made.note], ['Production', 'Share of world mine production, 2025, estimate', 'Nugget content. World total: 4,200 tonnes, rounded by the source.'])
+  assert.deepEqual([made.label, made.meta, made.note], ['Production', 'Share of world mine production, 2025, estimate', 'Nugget content. World total: 4,200 tonnes, rounded by the source. The rest includes countries without a figure.'])
   assert.deepEqual([made.map!.name, made.map!.value, made.list.name], ['Qa nuggets mine production by country, on a map', 'Mine production', 'Countries that produce the most Qa nuggets'])
   assert.deepEqual(made.list.rows[0], { key: 'AU', name: 'Australia', value: 21.4, basis: '900 tonnes' })
-  assert.deepEqual([kept.label, kept.meta, kept.note], ['Reserves', 'Share of world reserves, latest', 'Nugget content. Latest edition, with data to 2025. World total: 71,000 tonnes, rounded by the source.'])
+  assert.deepEqual([kept.label, kept.meta, kept.note], ['Reserves', 'Share of world reserves, latest', 'Nugget content. Latest edition, with data to 2025. World total: 71,000 tonnes, rounded by the source. The rest includes countries without a figure.'])
   assert.deepEqual([kept.list.rows[0].basis, kept.list.name, kept.map!.name], ['21,000 tonnes', 'Countries with the largest Qa nuggets reserves', 'Qa nuggets reserves by country, on a map'])
+  // What the source did to its world is said once, in the block, and only of a world that it rounds.
+  assert.equal(has('qa-nuggets').credit.words, 'Source: Qa Mine Office, Metals of the World.')
+  assert.doesNotMatch(views('qa-nuggets', (body) => { delete body.reserves.world.roundedTo })[1].note, /rounded|World total/)
   const smelted = views('qa-ingots')
   assert.deepEqual(smelted.map(({ key, meta, note }) => [key, meta, note]), [['output', 'Share of world smelter production, 2025, estimate', 'World total: 73 million tonnes, rounded by the source.']])
   assert.deepEqual(smelted[0].list.rows.slice(0, 3).map(({ basis }) => basis), ['44 million tonnes', '4.2 million tonnes', '3.95 million tonnes'])
@@ -193,7 +197,7 @@ test('what is mined is said in the words of the answer, with its year, the round
 
 test('a country without a figure stays in the list with its reason, before the rest, and is no zero', () => {
   const [made, kept] = views('qa-nuggets')
-  assert.deepEqual(made.list.rows.slice(7), [{ key: 'US', name: 'US', value: null, missing: 'Withheld' }, { key: 'rest', name: 'Rest of the world', rest: true, value: 24, basis: 'about 1,010 tonnes' }])
+  assert.deepEqual(made.list.rows.slice(7), [{ key: 'US', name: 'US', value: null, missing: 'Withheld' }, { key: 'rest', name: 'Rest of the world', rest: true, value: 24, written: 'about 24%', basis: 'about 1,010 tonnes' }])
   assert.deepEqual(kept.list.rows.slice(7).map(({ key, value, missing }) => [key, value, missing]), [['US', null, 'Withheld'], ['KZ', null, 'Not available'], ['rest', 18.3, undefined]])
   assert.ok(!made.map!.places.some(({ key }) => key === 'US'))
   const why = (reason: string) => views('qa-nuggets', (body) => { body.countries.members.at(-1).output.why = reason })[0].list.rows[7].missing
@@ -203,7 +207,7 @@ test('a country without a figure stays in the list with its reason, before the r
 })
 
 test('a figure that is not what its year is says so, and a rest lost in the rounding is too small to tell', () => {
-  assert.equal(views('qa-nuggets')[0].list.rows.find(({ key }) => key === 'CA')!.basis, '520 tonnes, not an estimate')
+  assert.equal(views('qa-nuggets')[0].list.rows.find(({ key }) => key === 'CA')!.basis, '520 tonnes, not marked as an estimate')
   const [made, kept] = views('qa-flakes')
   assert.deepEqual(made.list.rows.at(-1), { key: 'rest', name: 'Rest of the world', rest: true, value: null, missing: 'Too small to tell' })
   assert.deepEqual(kept.list.rows.slice(0, 2), [{ key: 'ZA', name: 'South Africa', value: 63000000 }, { key: 'RU', name: 'Russia', value: 12000000, basis: 'Estimate' }])
@@ -211,13 +215,23 @@ test('a figure that is not what its year is says so, and a rest lost in the roun
 
 test('the rest is the figure of the source where it has one, and about as much as is left where it is worked out', () => {
   const last = (slug: string, change?: (body: Json) => void) => views(slug, change)[0].list.rows.at(-1)!
-  assert.deepEqual([last('qa-ingots').basis, last('qa-ingots').value], ['13.4 million tonnes, not an estimate, as published', 18.4])
+  assert.deepEqual([last('qa-ingots').basis, last('qa-ingots').value], ['13.4 million tonnes, not marked as an estimate, as published', 18.4])
   // With countries that come later in the list it is a sum of figures: neither published nor about.
   const rest = (change: Json) => last('qa-nuggets', (body) => { body.countries.orders[0].rest[6] = change }).basis
   assert.deepEqual([rest({ value: 1000, share: 23.8 }), rest({ value: 1000, share: 23.8, within: 50 })], ['1,000 tonnes', 'about 1,000 tonnes'])
   assert.deepEqual(['qa-maize', 'qa-nuggets', 'qa-flakes', 'qa-ingots'].map((slug) => workedOut(has(slug))), ['Shares, the rest of the world and stocks as % of use', 'Shares and the rest of the world', 'Shares', 'Shares'])
   const withheld = last('qa-ingots', (body) => { body.countries.orders[0].rest[5] = { value: null, share: null, why: 'withheld' } })
   assert.deepEqual([withheld.value, withheld.missing, withheld.basis], [null, 'Withheld', undefined])
+  // Neither has a rest that is exact, or a list where every country has its figure, anything to say of those without one.
+  const noted = (change: (body: Json) => void) => views('qa-nuggets', change)[0].note.includes('The rest includes')
+  assert.deepEqual([noted(() => {}), noted((body) => { body.countries.orders[0].rest[6] = { value: 1000, share: 23.8 } }), noted((body) => { body.countries.members.pop() })], [true, false, false])
+  assert.deepEqual([0.3, 1.6].map((share) => last('qa-nuggets', (body) => { body.countries.orders[0].rest[6] = { value: 60, share, within: 50 } }).written), ['<1%', 'about 2%'])
+  // Where no country has a figure, the rest is still the one that the source gives.
+  const bare = views('qa-nuggets', (body) => {
+    Object.assign(body.countries, { members: body.countries.members.slice(-1), orders: [], rest: { output: { value: 1000, share: 23.8, published: true } } })
+    Object.assign(body.reserves, { members: body.reserves.members.slice(-1), restAfter: [], rest: { value: 9000, share: 12.7, published: true } })
+  })
+  assert.deepEqual(bare.map(({ map, list }) => [map, list.rows.map(({ key, basis, missing }) => [key, basis ?? missing])]), [[null, [['US', 'Withheld'], ['rest', '1,000 tonnes, as published']]], [null, [['KZ', 'Not available'], ['rest', '9,000 tonnes, as published']]]])
   // One country over a world that is rounded has its amount, and no share.
   assert.deepEqual(views('qa-nuggets', (body) => { body.countries.members[0].output = { value: 4240, share: null } })[0].list.rows[0], { key: 'AU', name: 'Australia', value: null, missing: 'Not calculated', basis: '4,240 tonnes' })
 })

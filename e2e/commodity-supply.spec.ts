@@ -196,7 +196,7 @@ for (const [size, viewport] of [['wide', { width: 1440, height: 900 }], ['a phon
     await expect(made).toHaveCount(9)
     for (const row of await made.all()) await expect(row).toBeVisible()
     await expect(made.nth(7)).toContainText('USWithheld')
-    await expect(made.last()).toContainText('Rest of the worldabout 1,010 tonnes24.0%')
+    await expect(made.last()).toContainText('Rest of the worldabout 1,010 tonnesabout 24%')
     await expect(block.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Australia: Mine production 900 tonnes')
     // The choice stays under the finger that made it.
     await production.focus()
