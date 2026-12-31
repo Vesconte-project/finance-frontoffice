@@ -186,9 +186,9 @@ test('the profits over the price stand around the yield of the chosen maturity, 
   const block = profits(page)
   await expect(block).toContainText('Today, 9 in 10 values from Dec 23, 2026 or later')
   await expect(block).toContainText('of the share price is the profit of the middle company')
-  await expect(block).toContainText('with a known profit or loss are above the 2-year, 2.45% on Dec 22, 2026')
-  await expect(block).toContainText('26 companies had a loss or no profit')
-  await expect(block).toContainText('30 other companies have no known profit and are not counted')
+  await expect(block).toContainText('companies counted are above the 2-year, 2.45% on Dec 22, 2026')
+  await expect(block).toContainText('Of those counted, 26 had a loss or no profit')
+  await expect(block).toContainText('30 other companies have no known profit over price and are not counted')
   await expect(block).toContainText('The interest of a bond is agreed beforehand; a profit is not')
   // The keys read the losses first, and then each bar.
   const chart = block.getByRole('slider')

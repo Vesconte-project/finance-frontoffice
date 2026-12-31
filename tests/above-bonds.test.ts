@@ -117,28 +117,33 @@ test('the profits over the price are counted beside the same yield, with the los
 
 test('the words of the profits are of today, and call no share cheap or dear', () => {
   const { profits, over } = read('qa-land')!, under = read('qa-under')!, area = read('euro-area')!
-  assert.equal(earnedWords(profits!, over), `of ${profits!.of + profits!.losses} with a known profit or loss are above the 10-year, ${over.value!.toFixed(2)}% on Dec 22, 2026`)
-  assert.match(earnedWords({ ...profits!, companies: 1 }, over), /^of \d+ with a known profit or loss is above /)
+  assert.equal(earnedWords(profits!, over), `of ${profits!.of + profits!.losses} companies counted are above the 10-year, ${over.value!.toFixed(2)}% on Dec 22, 2026`)
+  assert.match(earnedWords({ ...profits!, companies: 1 }, over), /^of \d+ companies counted is above /)
   const said = profitWords('yields:qa-land', profits!, over)
   assert.match(said, /^Today only, for the companies on this site based in the country\. Profit of the last 12 months, over the share price\. The source does not say when those months end, and it differs by company\./)
-  assert.match(said, new RegExp(`${profits!.losses} companies had a loss or no profit: they stand apart, and count as the lowest\\.`))
-  assert.match(said, / \d+ other companies have no known profit and are not counted\./)
+  assert.match(said, new RegExp(`Of those counted, ${profits!.losses} had a loss or no profit: they stand apart, and count as the lowest\\.`))
+  assert.match(said, / \d+ other companies have no known profit over price and are not counted\./)
   assert.match(said, /The interest of a bond is agreed beforehand; a profit is not, and is seldom paid out whole\.$/)
-  assert.match(profitWords('yields:qa-land', { ...profits!, losses: 1, without: { checking: 1 } }, over), / 1 company had a loss or no profit: it stands apart, and counts as the lowest\. 1 other company has no known profit and is not counted\./)
+  assert.match(profitWords('yields:qa-land', { ...profits!, losses: 1, without: { checking: 1 } }, over), / Of those counted, 1 had a loss or no profit: it stands apart, and counts as the lowest\. 1 other company has no known profit over price and is not counted\./)
   assert.doesNotMatch(profitWords('yields:qa-land', { ...profits!, losses: 0, without: {} }, over), /loss|other compan/)
   assert.match(profitWords('yields:qa-under', under.profits!, under.over), /A loss is not above the bond’s yield, even one under zero\./)
+  assert.match(said, / A share can be in another currency than the bond\. /)
   assert.doesNotMatch(said, /under zero|euro/)
+  // Without a chart nothing stands apart in it, nor is anything the lowest.
+  const few = profitWords('yields:qa-few', { ...profits!, of: 3, losses: 1, steps: [], middle: null, companies: null, missing: 'few_companies', without: { currency: 6 } }, over)
+  assert.match(few, / 1 company had a loss or no profit\. 6 other companies have no known profit over price and are not counted\. /)
+  assert.doesNotMatch(few, /apart|lowest|Of those/)
   assert.match(profitWords('yields:euro-area', area.profits!, area.over), /^Today only, for the companies on this site based in a euro country\..* The bonds are of the governments rated AAA alone\./)
   for (const words of [said, profitWords('yields:euro-area', under.profits!, under.over)]) { assert.doesNotMatch(words, /cheap|dear|expensive|better|\b[Ww]e\b|\b[Oo]ur\b/); for (const one of words.split('. ')) assert.ok(one.split(' ').length <= 20, one) }
 })
 
 test('without a middle company or a yield the block says why', () => {
   const few = read('qa-few')!, old = read('qa-old')!
-  assert.deepEqual([few.profits!.missing, few.profits!.middle, few.profits!.steps, whyNoMiddle(few.profits!, few.companies), whyNoMiddle(few.profits!, 40)], ['few_companies', null, [], 'Fewer than 5 companies', 'Too few known profits'])
+  assert.deepEqual([few.profits!.missing, few.profits!.middle, few.profits!.steps, whyNoMiddle(few.profits!, few.companies), whyNoMiddle(few.profits!, 40)], ['few_companies', null, [], 'Fewer than 5 companies', 'Too few known figures'])
   assert.deepEqual([old.profits!.missing, old.profits!.companies, typeof old.profits!.middle], ['no_yield', null, 'number'])
   assert.ok(profitBars(old.profits!, old.over).every(({ past }) => past === undefined))
   const lost = read('qa-land', ({ profitYields: said }) => Object.assign(said, { of: 100, losses: 100, middle: null, companies: 10, without: { checking: 60 }, bins: [{ from: 0, to: 1, companies: 60 }, { from: 1, to: null, companies: 40 }] }))
-  assert.equal(whyNoMiddle(lost!.profits!, lost!.companies), 'Half or more had no profit')
+  assert.equal(whyNoMiddle(lost!.profits!, lost!.companies), 'Half or more of those counted had no profit')
   // A backend that counts the dividends alone: the profits wait, and the rest stays.
   const before = read('qa-land', (body) => { delete body.profitYields })!
   assert.deepEqual([before.profits, before.over.missing], [null, null])

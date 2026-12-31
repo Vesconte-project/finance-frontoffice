@@ -792,7 +792,7 @@ test('the companies above a bond are counted, drawn around its yield and listed'
 test('the profits of the companies over their price are drawn around the yield of the bond, with the losses apart', async () => {
   const whole = (await curve('qa-land', 'stocks')).html, { profits } = above('yields:qa-land', null, '10y').settled.data
   const part = (html) => { const text = textOf(html), from = text.indexOf('Profit and bond yields'); return text.slice(from, text.indexOf('Correlation', from)) }
-  assert.match(part(whole), new RegExp(`^Profit and bond yields Today, 9 in 10 values from Dec 23, 2026 or later 3\\.30% of the share price is the profit of the middle company ${profits.companies} of ${profits.of + profits.losses} with a known profit or loss are above the 10-year, 2\\.79% on Dec 22, 2026`))
+  assert.match(part(whole), new RegExp(`^Profit and bond yields Today, 9 in 10 values from Dec 23, 2026 or later 3\\.30% of the share price is the profit of the middle company ${profits.companies} of ${profits.of + profits.losses} companies counted are above the 10-year, 2\\.79% on Dec 22, 2026`))
   assert.match(part(whole), / Loss 0% .* 10-year, 2\.79% Profit over price/)
   assert.doesNotMatch(part(whole), / None |cheap|expensive/)
   assert.ok(Math.abs(profits.middle - 3.3) < 0.006)
