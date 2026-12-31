@@ -65,7 +65,7 @@ test('the reader chooses whether an index counts dividends, and the band, the ch
   await expect(value(page)).toContainText(levelOn('index:qa-prices', 'total_return', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
   await expect(band(page)).toContainText('with dividends')
   await expect(chapter(page, 'study').getByText(/in 5 years, with dividends/)).toBeVisible()
-  await page.getByRole('link', { name: 'Members', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Fund holdings', exact: true }).first().click()
   await expect(page).toHaveURL(/\/indices\/qa-prices\/members\?figure=total_return$/)
   await expect(value(page)).toContainText(levelOn('index:qa-prices', 'total_return', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 })
@@ -88,7 +88,7 @@ test('an index in points has its level and its days, and no tab or block of an i
   await expect(chapter(page, 'study').getByText(/(Up|Down) [\d.]+ pts in 5 years/)).toBeVisible()
   await expect(chapter(page, 'levels').getByText(/of days lower/)).toHaveCount(4)
   for (const id of ['related', 'beside', 'map']) await expect(anywhere(page, id)).toHaveCount(0)
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Fund holdings', exact: true })).toHaveCount(0)
 })
 
 test('the same when its figures come after the band', async ({ page }) => {
@@ -97,7 +97,7 @@ test('the same when its figures come after the band', async ({ page }) => {
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Level', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(chapter(page, 'levels')).toBeVisible()
   for (const id of ['related', 'beside', 'map', 'due', 'moved']) await expect(anywhere(page, id)).toBeHidden()
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Fund holdings', exact: true })).toHaveCount(0)
   await expect(band(page)).toContainText('pts')
 })
 
