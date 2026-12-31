@@ -7,7 +7,7 @@ test('aggregate ownership reads independently and fits the chapter at every widt
   const chapter = page.locator('#who-owns')
   await expect(chapter.locator('[data-ownership-reading="institutions"]')).toContainText('90%')
   await expect(chapter.locator('[data-ownership-reading="insiders"]')).toContainText('20%')
-  await expect(chapter).toContainText('Captured')
+  await expect(chapter).toContainText('Yahoo Finance · Captured')
   await expect(chapter).toContainText('Largest holders')
   await expect(chapter.locator('[data-being-built-badge]')).toHaveCount(1)
   await expect(page.locator('#insiders [data-being-built-badge]').first()).toBeVisible()
@@ -29,6 +29,7 @@ test('aggregate ownership reads independently and fits the chapter at every widt
 test('partial zero, absent and stale ownership preserve Being built without guessed groups', async ({ page }) => {
   await page.goto('/stocks/QAM/ownership')
   await expect(page.locator('[data-ownership-reading="insiders"]')).toContainText('0%')
+  await expect(page.locator('[data-ownership-snapshot]')).toContainText('US Securities and Exchange Commission (SEC) · Captured')
   await expect(page.locator('[data-ownership-reading="institutions"] [data-being-built-badge]')).toBeVisible()
   for (const ticker of ['QAL', 'QAK']) {
     await page.goto(`/stocks/${ticker}/ownership`)

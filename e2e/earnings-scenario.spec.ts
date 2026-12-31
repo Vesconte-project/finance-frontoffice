@@ -3,11 +3,14 @@ test('reader sets a thirty-year discounted scenario, sensitivity and history bey
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
  await page.goto('/stocks/QA30/valuation')
  const block=page.locator('#price-assumes')
+ const source='US Securities and Exchange Commission (SEC) · Captured'
+ await expect(block).toContainText(source)
  await block.getByRole('spinbutton',{name:'Annual earnings per share growth',exact:true}).fill('10')
  await block.getByRole('spinbutton',{name:'Future P/E',exact:true}).fill('20')
  await block.getByRole('spinbutton',{name:'Return you require per year',exact:true}).fill('10')
  await block.getByRole('spinbutton',{name:'Years from now',exact:true}).fill('30')
  await expect(block).toContainText('Scenario value today · 30 years')
+ await expect(block).toContainText(source)
  await expect(block.getByRole('table')).toBeVisible()
  await expect(block).toContainText('Dividends are excluded')
  for(const width of [320,390,480,768,820,1024,1366,1440,1536,1920]){

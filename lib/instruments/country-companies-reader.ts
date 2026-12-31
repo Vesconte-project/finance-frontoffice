@@ -11,7 +11,9 @@ import type { ProfitYields } from './profit-yields'
 
 const LARGEST = [1, 5, 10], VALUES = ['value', 'dividendYield', 'priceToEarnings'] as const
 const ADDRESS = /^[A-Z0-9][A-Z0-9.^=-]*$/
-export const PUBLISHERS = { filings: 'Source: company filings.', yahoo: 'Source: Yahoo Finance.' }
+const PUBLISHERS: Readonly<Record<string, string>> = { filings: 'company filings', yahoo: 'Yahoo Finance' }
+/** Any other source comes with its name. */
+export const publisherWords = (source: string) => `Source: ${Object.hasOwn(PUBLISHERS, source) ? PUBLISHERS[source] : source}.`
 /** Of a fraction, with the digits that were sent. */
 const percent = (share: number) => Number((share * 100).toPrecision(6))
 const part: Read<number> = (value, where) => { const share = number(value, where); return share >= 0 && share <= 1 ? percent(share) : refuse(where) }
@@ -110,7 +112,7 @@ function pageOf({ raw, money, companies, value, sectors, unknown, version }: Non
   return { version, currency: money, rows, count: all, all: companies, without: value.without, unknown, sectors: sectors.map(({ name }) => name) }
 }
 
-const sourcesOf = (raw: Raw): IndicatorSources => each(oneOf('filings', 'yahoo'))(raw.sources, 'sources').map((source) => ({ words: PUBLISHERS[source], figures: ['Companies'], ours: ['Companies'] }))
+const sourcesOf = (raw: Raw): IndicatorSources => each(words)(raw.sources, 'sources').map((source) => ({ words: publisherWords(source), figures: ['Companies'], ours: ['Companies'] }))
 
 /** One page of the list. A set without companies has a page without rows. */
 export function readCompanyPage(payload: unknown, id: string, asked: CompanyAsk): CompanyPage {

@@ -10,7 +10,7 @@ import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
 import { writeFigure } from '@/lib/companies/format'
 import { capital } from '@/lib/companies/figures'
-import { besideDue, datesWords, DEBT_WORD, debtAskWords, dueName, FIRST_DEBTS, LEASES, leftOutWords, NOT_THE_BONDS, outsideWords, paleWords, stepWords, TWICE, whoseWords, whyFewDebts, type CompanyDebt, type DebtDue, type DebtFigure, type DebtPage, type DebtRow, type DebtScope, type DebtSort } from '@/lib/instruments/company-debt'
+import { besideDue, datesWords, DEBT_WORD, debtAskWords, dueName, FIRST_DEBTS, leasesWords, leftOutWords, NOT_THE_BONDS, outsideWords, paleWords, stepWords, TWICE, whoseWords, whyFewDebts, type CompanyDebt, type DebtDue, type DebtFigure, type DebtPage, type DebtRow, type DebtScope, type DebtSort } from '@/lib/instruments/company-debt'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import list from './CountryCompanies.module.css'
@@ -26,7 +26,7 @@ const sentences = (...all: readonly (string | false | null | undefined)[]) => al
 /** Figures that are nobody's, for the room they take: every reason and long names, so that no real block is taller. */
 const LEFT_OUT = { unavailable: 1000, incomplete: 100, checking: 100, 'out-of-date': 100, currency: 100, 'not-collected': 100, 'with-leases': 100, 'no-interest': 100 }
 const PART_DUE = { value: 1e12, companies: 1000, notSaid: 0 }, DAY = '2000-12-31'
-const ROOM_SCOPE: DebtScope = { country: 'US', currency: 'USD', companies: 1000, financial: 1000, sectorUnknown: 100, countryUnknown: 100 }
+const ROOM_SCOPE: DebtScope = { country: 'US', currency: 'USD', companies: 1000, financial: 1000, sectorUnknown: 100, countryUnknown: 100, others: ['Yahoo'] }
 const ROOM_DUE: DebtDue = { few: false, of: 1000, without: { ...LEFT_OUT, 'with-leases': 0, 'no-interest': 0 }, known: 1e13, share: 50, years: [2001, 2002, 2003, 2004, 2005].map((year) => ({ ...PART_DUE, year })), now: 2001, after: { ...PART_DUE, year: 2005 }, undated: { ...PART_DUE, year: 2004 }, passed: { ...PART_DUE, year: 2000 }, from: DAY, to: DAY, moved: 100 }
 
 /* ---------- What is due in each year ---------- */
@@ -38,7 +38,7 @@ const MATURITIES = 'Debt maturities'
 function Due({ scope, due }: { scope: DebtScope; due: DebtDue }) {
   const unit = moneyIn(scope.currency)
   return (
-    <InstrumentPanel title={MATURITIES} meta={capital(whoseWords(scope))} note={sentences(due.few ? null : besideDue(due, unit), outsideWords(scope), due.few ? null : TWICE)}>
+    <InstrumentPanel title={MATURITIES} meta={capital(whoseWords(scope))} note={sentences(due.few ? null : besideDue(due, unit, scope), outsideWords(scope), due.few ? null : TWICE)}>
       {due.few
         ? <p className={figure.figure}><MissingValue variant="label" subject={MATURITIES} reason={whyFewDebts(due, scope.companies)} /></p>
         : (
@@ -53,7 +53,7 @@ function Due({ scope, due }: { scope: DebtScope; due: DebtDue }) {
             />
           </>
         )}
-      <p className={styles.said}>{sentences(!due.few && paleWords(due), datesWords(due), leftOutWords(due, 'with no repayment table'), NOT_THE_BONDS)}</p>
+      <p className={styles.said}>{sentences(!due.few && paleWords(due), datesWords(due), leftOutWords(due, 'with no repayment table', scope), NOT_THE_BONDS)}</p>
     </InstrumentPanel>
   )
 }
@@ -72,7 +72,7 @@ function Cover({ scope, cover }: Pick<CompanyDebt, 'scope' | 'cover'>) {
       {cover.few
         ? <p className={figure.figure}><MissingValue variant="label" subject={COVER} reason={whyFewDebts(cover, scope.companies)} /></p>
         : <RankedBars even ariaLabel="Companies by times that profit covers interest" unit={COUNT} rows={cover.steps.map((step) => ({ key: String(step.from), name: stepWords(step), value: step.companies, basis: `${formatInstrumentValue(step.debt, unit)} of debt${step.share === null ? '' : `, ${formatInstrumentValue(step.share, PART)}`}` }))} />}
-      <p className={styles.said}>{sentences(`${many(cover.of)} of ${many(scope.companies)} ${whoseWords(scope)} are counted.`, leftOutWords(cover, 'with a figure not found'), NOT_THE_BONDS)}</p>
+      <p className={styles.said}>{sentences(`${many(cover.of)} of ${many(scope.companies)} ${whoseWords(scope)} are counted.`, leftOutWords(cover, 'with a figure not found', scope), NOT_THE_BONDS)}</p>
     </InstrumentPanel>
   )
 }
@@ -104,7 +104,7 @@ function DebtList({ id, page, first, scope }: { id: string; page: string; first:
   const { ask, list: drawn, again, shown, busy, read, failed, more, limit } = usePagedList({ start: FIRST_DEBTS, first, words: debtAskWords, address: `/api/instruments/${encodeURIComponent(id)}/debt`, page, analytics: 'credit_debt' })
   const news = sentences(again && `The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`, drawn.version !== first.version && `This list and “${COVER}” are from two readings and can differ.`)
   return (
-    <InstrumentPanel title="Companies" meta={`${many(drawn.count)} ${drawn.count === 1 ? 'company' : 'companies'}, in ${moneyWords(scope.currency)}`} note={sentences('Profit is before interest and tax, and debt to profit is how many years of it the debt equals.', LEASES, outsideWords(scope), TWICE)}>
+    <InstrumentPanel title="Companies" meta={`${many(drawn.count)} ${drawn.count === 1 ? 'company' : 'companies'}, in ${moneyWords(scope.currency)}`} note={sentences('Profit is before interest and tax, and debt to profit is how many years of it the debt equals.', leasesWords(scope), outsideWords(scope), TWICE)}>
       <div className={list.list} aria-busy={busy || undefined} data-company-list="">
         {failed}
         {news ? <p className={list.none} role="status">{news}</p> : null}
