@@ -38,10 +38,10 @@ export default function ValueOrigin({ subject, origin }: { subject: string; orig
       <div className={styles.body}>
         {latest ? (
           <dl className={styles.facts}>
-            {sourceName(latest.source) ? (
+            {sourceName(latest.source, latest.sourceName) ? (
               <div>
                 <dt>Source</dt>
-                <dd>{sourceName(latest.source)}</dd>
+                <dd>{sourceName(latest.source, latest.sourceName)}</dd>
               </div>
             ) : null}
             {latest.accession ? (

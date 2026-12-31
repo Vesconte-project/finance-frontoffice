@@ -58,6 +58,7 @@ export interface TickerSectorWeight {
 export interface TickerFundamentals {
   about: string | null
   aboutSource?: string | null
+  aboutSourceName?: string | null
   aboutFetchedAt?: string | null
   marketCap: string | null
   snapshot: TickerFinancialRow[]
@@ -347,6 +348,7 @@ function normalizeBackendProfilePayload(
 
   const fundamentals: TickerFundamentals = {
     aboutSource: getString(record.aboutSource),
+    aboutSourceName: getString(record.aboutSourceName),
     aboutFetchedAt: getString(record.aboutFetchedAt),
     about:
       getString(record.about) ??

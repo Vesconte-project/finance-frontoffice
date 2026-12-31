@@ -8,7 +8,7 @@
  * (accession) as the free cash flow, so the parts on screen are the parts of
  * that figure.
  */
-import { lineItemOrigin, quarterOf, type ReportedPoint, type SeriesOrigin, type StatementRowLike } from './statement-reading'
+import { lineItemOrigin, providerName, quarterOf, type ReportedPoint, type SeriesOrigin, type StatementRowLike } from './statement-reading'
 import type { StatementPeriod } from './statement-period'
 
 type Row = StatementRowLike & { statementType?: string }
@@ -103,4 +103,11 @@ export function cashForOwners(cashflow: readonly Row[], period: StatementPeriod 
       shareBasedPay: valued(pay) && pay.currency === currency ? pay.value : null,
     },
   }
+}
+
+/** The year of the latest free cash flow, and what it is: after our own list of reinvestments, or as its provider publishes it. */
+export function cashWords({ latest, origin }: CashForOwners): string | null {
+  if (!latest) return null
+  const provider = origin.latest && providerName(origin.latest.source, origin.latest.sourceName)
+  return `in fiscal ${latest.year}, ${latest.ourDefinition ? 'after everything the business reinvested' : `as ${provider ?? 'the provider'} publishes it`}`
 }
