@@ -16,8 +16,8 @@ export type Insider = { name: string; roles: (keyof typeof ROLES)[]; title: stri
 export type InsiderSum = { insiders: Insider[]; trades: number; shares: number | null; value: number | null }
 /** `filers`: those who filed, alone or together, and not persons. `more`: others than those of `byFiler`. */
 export type InsiderSide = { filers: number; trades: number; more: boolean; byFiler: InsiderSum[] }
-/** `doubted`: a later amendment may change a trade of it, or bring one into it, and the forms do not say how. */
-export type InsiderPeriod = { key: string; label: string; from: string; until: string; doubted: boolean; bought: InsiderSide; sold: InsiderSide }
+/** `unread`: a form of it could not be read, so a trade can be missing. `doubted`: a later amendment may change a trade of it, or bring one into it, and the forms do not say how. */
+export type InsiderPeriod = { key: string; label: string; from: string; until: string; unread: boolean; doubted: boolean; bought: InsiderSide; sold: InsiderSide }
 export type InsiderTrade = {
   id: string
   insiders: Insider[]
@@ -37,11 +37,9 @@ export type InsiderTrades =
   | { state: 'being_built' }
   /** The company has no number at the SEC that we know. */
   | { state: 'not_there' }
-  /** `unread`: a form of the company could not be read, so that none is not said. */
-  | { state: 'read'; periods: InsiderPeriod[]; latest: InsiderTrade[]; unread: boolean; sourceName: string }
-
-/** What the page has of it: the answer, or that it could not be read. */
-export type InsiderTradesRead = InsiderTrades | { state: 'failed' }
+  /** It could not be read, here or by the backend, and it can be the next time. */
+  | { state: 'failed' }
+  | { state: 'read'; periods: InsiderPeriod[]; latest: InsiderTrade[]; sourceName: string }
 
 type Raw = Record<string, unknown>
 /** What is not of the contract. It ends the reading, and the answer is then no answer. */
@@ -81,7 +79,7 @@ const side = (value: unknown): InsiderSide => {
 function periods(value: unknown): InsiderPeriod[] {
   const read = list(value, (one) => {
     const months = count(one.months), from = day(one.from)
-    return { key: String(months), label: flag(one.whole) ? `${months} months` : `Since ${formatMonth(from)}`, from, until: day(one.until), doubted: flag(one.doubted), bought: side(one.purchases), sold: side(one.sales) }
+    return { key: String(months), label: flag(one.whole) ? `${months} months` : `Since ${formatMonth(from)}`, from, until: day(one.until), unread: flag(one.unread), doubted: flag(one.doubted), bought: side(one.purchases), sold: side(one.sales) }
   })
   return read.filter((period, index) => !read.slice(0, index).some(({ from }) => from === period.from))
 }
@@ -99,14 +97,15 @@ export function parseInsiderTrades(value: unknown, ticker: string): InsiderTrade
   try {
     const answer = row(value)
     must(answer.symbol === ticker)
-    if (!flag(answer.available) || answer.reason === 'no_insider_trades_collected_yet') return { state: 'being_built' }
+    if (!flag(answer.available)) return { state: 'failed' }
+    if (answer.reason === 'no_insider_trades_collected_yet') return { state: 'being_built' }
     if (answer.reason === 'company_not_with_the_sec') return { state: 'not_there' }
     must(answer.reason === null || answer.reason === 'no_insider_trades' || answer.reason === 'some_forms_not_read')
     const sourceName = figureSourceName(answer), latest = list(answer.rows, trade), read = periods(answer.totals)
     must(sourceName !== null)
     // Without a stretch of days of which every form was read, or with one that ended before the periods begin, nobody can count.
     if (!read.length) return { state: 'being_built' }
-    return { state: 'read', periods: read, latest, unread: answer.reason === 'some_forms_not_read', sourceName }
+    return { state: 'read', periods: read, latest, sourceName }
   } catch (error) {
     if (error instanceof Malformed) return null
     throw error
@@ -125,7 +124,8 @@ export function insiderNames([first, ...others]: readonly Insider[]): string {
   return others.length ? `${first.name} and ${others.length} ${others.length === 1 ? 'other' : 'others'}` : first.name
 }
 
-const number = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+/** A part of a share is not zero shares: a small number keeps two figures. */
+const number = (value: number) => value.toLocaleString('en-US', value < 10 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 0 })
 export const shareWords = (shares: number) => `${number(shares)} ${number(shares) === '1' ? 'share' : 'shares'}`
 
 const VERBS: Record<InsiderTrade['kind'], Record<InsiderTrade['direction'], readonly [verb: string, end?: string]>> = {

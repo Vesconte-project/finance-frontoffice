@@ -10,7 +10,7 @@ import type { PricePeriod } from '@/lib/capital-reading'
 import { formatCompactMoney } from '@/lib/currency'
 import { currentResearchSnapshot } from '@/lib/research-evidence'
 import { parseOwnershipSnapshot } from '@/lib/ownership-snapshot'
-import type { InsiderTradesRead } from '@/lib/insider-trades'
+import type { InsiderTrades } from '@/lib/insider-trades'
 import { marketCapCurrency, tickerMarketCap } from '@/lib/ticker-page-stats'
 import type { StockResearchData } from '@/lib/stock-research'
 import styles from './StockOwnershipResearch.module.css'
@@ -105,7 +105,7 @@ type OwnershipProps = {
   /** Shares bought back by year and whether counts are on today's basis (spec 3.7). */
   shareCounts?: ShareCounts | null
   /** What insiders bought and sold; a fund has none. */
-  insiderTrades?: InsiderTradesRead
+  insiderTrades?: InsiderTrades
 }
 
 function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurrency, priceByYear, priceByQuarter, shareCounts = null, insiderTrades = { state: 'being_built' } }: OwnershipProps) {

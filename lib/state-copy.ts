@@ -667,9 +667,9 @@ export const STATE_COPY = {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
-    title: 'No SEC insider filings for {ticker}',
+    title: 'No SEC number found for {ticker}',
     primary: 'Open events',
-    where: 'Company page: what insiders bought and sold, for a company that is not at the SEC',
+    where: 'Company page: what insiders bought and sold, for a company whose number at the SEC we do not know',
   },
   'calendar.failed': {
     status: 'error',

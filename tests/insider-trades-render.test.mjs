@@ -44,6 +44,11 @@ const draw = async (ticker, status = 200) => {
   Object.assign(BACKEND, { status, asked: [] })
   return renderToStaticMarkup(React.createElement(Chapter, { ticker, trades: await getInsiderTrades(ticker) }))
 }
+/** One of its periods, as after a click. */
+const drawPeriod = async (ticker, key) => {
+  const trades = await getInsiderTrades(ticker)
+  return textOf(renderToStaticMarkup(React.createElement(Chapter, { ticker, trades: { ...trades, periods: trades.periods.filter((period) => period.key === key) } })))
+}
 const textOf = (html) => html.replace(/<[^>]+>/g, '|').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\|+/g, '|')
 
 test('the block says how many filers bought and sold, who, and the newest trades with their form', async () => {
@@ -75,10 +80,27 @@ test('no trade: zero is said as a figure, and until which day it was read', asyn
   assert.doesNotMatch(text, /Being built|Latest trades/)
 })
 
-test('none is not said alone of a company with a form that could not be read', async () => {
+test('a form that could not be read is said of each period that lacks it, with trades and without', async () => {
+  BACKEND.status = 200
+  for (const [ticker, sold] of [['QAF', 9], ['QAG', 0]]) {
+    const year = await drawPeriod(ticker, '12')
+    assert.match(year, new RegExp(`\\|Sold\\|${sold} filers\\|`))
+    assert.match(year, /grants or gifts\. A form could not be read\. US Securities/)
+    assert.doesNotMatch(await drawPeriod(ticker, '3'), /could not be read/)
+  }
+  // One thing does not hide the other.
+  const trades = await getInsiderTrades('QAF')
+  const both = textOf(renderToStaticMarkup(React.createElement(Chapter, { ticker: 'QAF', trades: { ...trades, periods: trades.periods.map((period) => ({ ...period, doubted: true })) } })))
+  assert.match(both, /A form could not be read\. A later amendment may change this\. US Securities/)
+})
+
+test('a list that is cut says what it shows, and a part of a share is not zero', async () => {
   const text = textOf(await draw('QAF'))
-  assert.match(text, /\|Sold\|0 filers\|/)
-  assert.match(text, /A form could not be read\./)
+  assert.match(text, /\|Sold\|9 filers\|14 trades\|.*\|Largest 2 shown\|/)
+  assert.doesNotMatch(text, /\d more/)
+  assert.match(text, /\|Voss Anneliese\|Director · 0\.4 shares\|/)
+  assert.match(text, /\|Bought 0\.4 shares at \$185\.50\|/)
+  assert.doesNotMatch(textOf(await draw('QAS')), /Largest/)
 })
 
 test('while the history is being read there is one period, named by its first day', async () => {
@@ -87,13 +109,13 @@ test('while the history is being read there is one period, named by its first da
   assert.doesNotMatch(text, /3 months|12 months/)
 })
 
-test('not there yet is being built, also from a backend that does not have it; a failure and a company outside the SEC are not', async () => {
+test('not there yet is being built, also from a backend that does not have it; a failure and a company without a number at the SEC are not', async () => {
   for (const text of [textOf(await draw('QAE')), textOf(await draw('QAS', 404))]) {
     assert.match(text, /Being built/)
     assert.doesNotMatch(text, /Bought|filers/)
   }
-  for (const status of [500, 503, 429]) assert.match(textOf(await draw('QAS', status)), /Insider trades didn’t load.*Try again/)
+  for (const [ticker, status] of [['QAS', 500], ['QAS', 503], ['QAS', 429], ['QAH', 200]]) assert.match(textOf(await draw(ticker, status)), /Insider trades didn’t load.*Try again/)
   const outside = textOf(await draw('QAK'))
-  assert.match(outside, /No SEC insider filings for QAK/)
+  assert.match(outside, /No SEC number found for QAK/)
   assert.doesNotMatch(outside, /Being built|\b0\b/)
 })

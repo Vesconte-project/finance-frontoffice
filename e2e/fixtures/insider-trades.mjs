@@ -24,9 +24,9 @@ const answer = (symbol, more) => ({
   available: true, reason: null, symbol, count: more.rows?.length ?? 0, readUntil: back(1), since: back(800), source: 'sec_ownership_forms',
   sourceName: 'US Securities and Exchange Commission (SEC)', historyWindow: { tier: 'anonymous', years: 2, since: back(730), earlierPeriodsExist: false }, totals: [], rows: [], ...more,
 })
-const period = (months, days, purchases, sales, more = {}) => ({ months, from: back(days), until: back(1), whole: true, doubted: false, purchases, sales, ...more })
+const period = (months, days, purchases, sales, more = {}) => ({ months, from: back(days), until: back(1), whole: true, unread: false, doubted: false, purchases, sales, ...more })
 
-/** QAS has trades of every kind; QAM has none; the history of QAL is still being read; QAK is not at the SEC; a form of QAF could not be read. Any other is not there yet. */
+/** QAS has trades of every kind; QAM has none; the history of QAL is still being read; of QAK we know no number at the SEC; a form of the last twelve months could not be read of QAF, which has trades, and of QAG, which has none; the answer of QAH could not be read. Any other is not there yet. */
 export function insiderTradesFixture(symbol, limit = 100) {
   const body = all(symbol), rows = body.rows.slice(0, limit)
   return { ...body, count: rows.length, rows }
@@ -52,7 +52,12 @@ function all(symbol) {
     since: back(40), totals: [period(3, 40, side(), side(sum([LIND], 1, 30_000, 5_682_000)), { whole: false }), period(12, 40, side(), side(sum([LIND], 1, 30_000, 5_682_000)), { whole: false })],
     rows: [trade(1, [LIND], 12, 'S', 'sale', 'disposed', 30_000, 189.4)],
   })
-  if (symbol === 'QAF') return answer(symbol, { reason: 'some_forms_not_read', totals: [period(3, 92, side(), side(), { whole: false }), period(12, 365, side(), side(), { whole: false })] })
+  if (symbol === 'QAF') return answer(symbol, {
+    totals: [period(3, 92, side(sum([VOSS], 1, .4, 74.2)), side()), period(12, 365, side(sum([VOSS], 1, .4, 74.2)), { ...side(sum([LIND], 2, 60_000, 11_340_000), sum([ORTEGA], 1, 4_500, 838_350)), filers: 9, trades: 14, more: true }, { whole: false, unread: true })],
+    rows: [trade(1, [VOSS], 12, 'P', 'purchase', 'acquired', .4, 185.5), trade(2, [LIND], 150, 'S', 'sale', 'disposed', 30_000, 189.4)],
+  })
+  if (symbol === 'QAG') return answer(symbol, { reason: 'some_forms_not_read', totals: [period(3, 92, side(), side()), period(12, 365, side(), side(), { whole: false, unread: true })] })
+  if (symbol === 'QAH') return answer(symbol, { available: false, reason: 'insider_trades_unavailable', readUntil: null, since: null, historyWindow: null })
   if (symbol === 'QAK') return answer(symbol, { reason: 'company_not_with_the_sec', readUntil: null, since: null, historyWindow: null })
-  return answer(symbol, { available: false, reason: 'insider_trades_unavailable', readUntil: null, since: null, historyWindow: null })
+  return answer(symbol, { reason: 'no_insider_trades_collected_yet', readUntil: null, since: null, historyWindow: null })
 }

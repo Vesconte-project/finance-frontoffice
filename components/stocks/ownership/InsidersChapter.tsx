@@ -9,7 +9,7 @@ import DocumentLink from '@/components/ui/DocumentLink'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
-import { insiderNames, insiderRole, shareWords, tradeWords, type InsiderPeriod, type InsiderSide, type InsiderTrade, type InsiderTradesRead } from '@/lib/insider-trades'
+import { insiderNames, insiderRole, shareWords, tradeWords, type InsiderPeriod, type InsiderSide, type InsiderTrade, type InsiderTrades } from '@/lib/insider-trades'
 import { MISSING_REASON } from '@/lib/missing-value'
 import styles from './Insiders.module.css'
 
@@ -17,7 +17,7 @@ import styles from './Insiders.module.css'
  * What insiders bought and sold: how many filed, who and for how much, and the newest trades with their form.
  * No colour tells the two sides apart, because neither is good or bad news, and no amount is added up over filers.
  */
-export default function InsidersChapter({ ticker, trades }: { ticker: string; trades: InsiderTradesRead }) {
+export default function InsidersChapter({ ticker, trades }: { ticker: string; trades: InsiderTrades }) {
   return (
     <ResearchChapter
       id="insiders"
@@ -36,14 +36,14 @@ export default function InsidersChapter({ ticker, trades }: { ticker: string; tr
   )
 }
 
-function Periods({ periods, unread, sourceName }: Extract<InsiderTradesRead, { state: 'read' }>) {
+function Periods({ periods, sourceName }: Extract<InsiderTrades, { state: 'read' }>) {
   const by = (read: (period: InsiderPeriod) => ReactNode) => Object.fromEntries(periods.map((period) => [period.key, read(period)]))
   return (
     <SwitchPanel
       choices={[{ key: 'period', label: 'Period', options: periods.map(({ key, label }) => ({ key, label })), defaultValue: periods.at(-1)!.key }]}
       metas={by(({ from, until }) => formatDayRange(from, until))}
       views={by((period) => <Sides period={period} />)}
-      notes={by(({ doubted }) => ['Shares only, without options, grants or gifts.', unread ? 'A form could not be read.' : doubted ? AMENDED : null, sourceName].filter(Boolean).join(' '))}
+      notes={by(({ unread, doubted }) => ['Shares only, without options, grants or gifts.', unread && 'A form could not be read.', doubted && AMENDED, sourceName].filter(Boolean).join(' '))}
     />
   )
 }
@@ -81,7 +81,7 @@ function Side({ name, side: { filers, trades, more, byFiler }, max }: { name: st
           }))}
         />
       ) : null}
-      {more ? <p className={styles.trades}>{(filers - byFiler.length).toLocaleString('en-US')} more</p> : null}
+      {more ? <p className={styles.trades}>Largest {byFiler.length} shown</p> : null}
     </section>
   )
 }

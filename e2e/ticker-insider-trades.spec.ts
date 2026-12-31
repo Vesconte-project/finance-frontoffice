@@ -21,13 +21,15 @@ test('what insiders bought and sold: filers by period, the newest trades, and ro
   expect(errors).toEqual([])
 })
 
-test('no trade is zero filers; not there yet is Being built; a company outside the SEC says so', async ({ page }) => {
+test('no trade is zero filers; not there yet is Being built; a company without a number at the SEC says so', async ({ page }) => {
   await page.goto('/stocks/QAM/ownership')
   await expect(page.locator('#insiders [data-insider-side="bought"]')).toContainText('0 filers')
   await page.goto('/stocks/QAF/ownership')
   await expect(page.locator('#insiders')).toContainText('A form could not be read.')
+  await page.locator('#insiders').getByRole('radio', { name: '3 months' }).click()
+  await expect(page.locator('#insiders')).not.toContainText('A form could not be read.')
   await page.goto('/stocks/QAQ/ownership')
   await expect(page.locator('#insiders [data-being-built-badge]')).toBeVisible()
   await page.goto('/stocks/QAK/ownership')
-  await expect(page.locator('#insiders')).toContainText('No SEC insider filings for QAK')
+  await expect(page.locator('#insiders')).toContainText('No SEC number found for QAK')
 })
