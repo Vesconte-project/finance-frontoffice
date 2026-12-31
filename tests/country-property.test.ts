@@ -139,7 +139,7 @@ test('the euro area is spoken of only where its line is', () => {
   assert.equal(ratesNote(rates('qa-homes', (body) => { body.series.pop() })!), 'New loans include renegotiated ones.')
   // A country that counts in another way says its own, and never that renegotiated loans are in it.
   const own = rates('qa-homes-asked')!
-  assert.deepEqual([own.withCommissions, own.series.map(({ label }) => label), ratesNote(own)], [true, ['New loans'], 'Commissions included. Only loans whose rate was agreed for the first time.'])
+  assert.deepEqual([own.withCommissions, own.series.map(({ label }) => label), ratesNote(own)], [true, ['New loans'], 'Recurring commissions included, set-up fees not. Only loans whose rate was agreed for the first time.'])
   assert.throws(() => rates('qa-homes-asked', (body) => { body.basis = 'another' }), AnswerError)
 })
 
