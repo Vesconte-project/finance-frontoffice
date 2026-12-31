@@ -161,6 +161,8 @@ test('a blank in the falls says all its months and why, and one line says it und
 
 test('the readings under a price after inflation say that they are as traded and keep their place, and one that did not load moves nothing', async ({ page }) => {
   test.setTimeout(90_000)
+  // A reading that is pressed brings its pane into view: at once, so that the next press is not on a page that moves.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const price = chapter(page, 'study'), aside = price.locator('[data-chapter-aside]')
   // Letters a fiftieth of their size further apart, because they are wider on some machines: a wording that just fits there is where the other one does not.
   await page.addInitScript(() => {
@@ -528,6 +530,17 @@ for (const height of [900, 700]) test(`a first chart that comes late has the roo
     const [from, to] = await topsOf(page, ['study', 'returns'], true, 'study'), [start, end] = await topsOf(page, ['study', 'returns'], false, 'study')
     expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
     await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toHaveText(/in 5 years, average of the month, in US dollars a tonne$/)
+  }
+})
+
+for (const path of ['qa-late-month', 'qa-late-month?grade=monthly', 'qa-late-metal?grade=monthly', 'qa-late-goods?grade=monthly']) test(`what is under a price that comes late stays where it is from a phone to a tablet, ${path}`, async ({ page }) => {
+  test.setTimeout(120_000)
+  // The words under the chart take one line or two, by the unit they end in.
+  for (const width of [390, 450, 480, 500, 530, 552, 560, 640, 767, 768]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/commodities/${path}`, { waitUntil: 'commit' })
+    const [from, to] = await topsOf(page, ['study', 'returns'], true, 'study'), [start, end] = await topsOf(page, ['study', 'returns'], false, 'study')
+    expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(1)
   }
 })
 
