@@ -2,7 +2,7 @@ import type { CompanyAsk, CompanyPage } from './country-companies'
 import { countryFigure, lineFigure, type ByCountry, type CountryFigure, type CountryLine, type LineFigure } from './country-figures'
 import type { IndicatorSources } from './indicator'
 import { OUTLINES } from './outlines'
-import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, LOAN_TYPES, PERCENT, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
+import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, HOMES_PRICED, LOANS, LOAN_TYPES, PERCENT, type AveragePrice, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
 import { PROPERTY_SECTOR, type PropertyCompanies } from './property-companies'
 import { PLACE_FIGURES, type Place, type PlacesView, type RegionsOpening } from './regions'
 import { NAMED_GAPS } from './series'
@@ -34,7 +34,21 @@ export const ROOM_PRICES: HomePrices = {
   sources: credit(BANKS, ['prices after inflation', 'prices before inflation', 'largest fall', 'changes'], ['changes', 'largest fall']),
 }
 const RATES = [line('own', LOANS.own, '2016-12', '2026-12', 3.33), line('all', LOANS.all, '2016-12', '2026-12', 3.33), line('area', LOANS.area, '2016-12', '2026-12', 3.33)]
-export const ROOM_RATES: LoanRates = { series: RATES, ranges: ranges(['6M', '1Y', '5Y', '10Y', 'All'], RATES, 'points'), gaps: GAPS('2020-04', '2020-06'), sources: credit('Source: Central banks, bank interest rates (ABC).', ['new loans', 'all loans', 'euro area', 'changes'], ['changes']) }
+export const ROOM_RATES: LoanRates = { id: '', series: RATES, ranges: ranges(['6M', '1Y', '5Y', '10Y', 'All'], RATES, 'points'), gaps: GAPS('2020-04', '2020-06'), sources: credit('Source: Central banks, bank interest rates (ABC).', ['new loans', 'all loans', 'euro area', 'changes'], ['changes']) }
+/** What the average price is of in the countries that have one, and who counted: on a phone each takes other lines. Only the place is by this list. */
+const PRICED_HOMES: Readonly<Record<string, Pick<AveragePrice, 'homes' | 'price' | 'per' | 'every' | 'gaps'> & { currency: string; value: number; by: string }>> = {
+  'country:netherlands': { homes: 'existing', price: 'sold', per: 'home', every: 'month', gaps: GAPS('2020-04', '2020-04'), currency: 'EUR', value: 500_000, by: 'Statistics Netherlands (CBS)' },
+  'country:poland': { homes: 'flats', price: 'sold', per: 'square metre', every: 'year', gaps: [], currency: 'PLN', value: 9_000, by: 'Statistics Poland' },
+  'country:spain': { homes: 'open_market', price: 'appraised', per: 'square metre', every: 'quarter', gaps: [], currency: 'EUR', value: 2_000, by: 'the ministry of Spain in charge of housing' },
+}
+export function roomAverage(country: string): AveragePrice {
+  const { currency, value, by, ...of } = PRICED_HOMES[country] ?? PRICED_HOMES['country:netherlands']
+  const [from, to] = ({ month: ['2016-12', '2026-12'], quarter: ['2016-Q4', '2026-Q4'], year: ['2016', '2026'] } as const)[of.every], series = [line('own', HOMES_PRICED[of.homes].label, from, to, value)]
+  return {
+    ...of, unit: { kind: 'money', currency, decimals: 0 }, series, ranges: ranges(['5Y', '10Y', 'All'], series, 'percent'),
+    sources: credit(`Source: BIS, Detailed residential property prices (WS_DPP), from: ${by}.`, ['average price', 'changes'], ['changes']),
+  }
+}
 /** The countries with many months that the source keeps back: a line under their chart counts them. Only the place is by this list. */
 const KEPT_BACK: ReadonlySet<string> = new Set(['cyprus', 'czechia', 'denmark', 'greece', 'luxembourg', 'poland'].map((slug) => `country:${slug}`))
 /** Of the country by its name, which is written in a sentence too: a longer one can take a second line. */
@@ -95,24 +109,28 @@ export const ROOM_COMPANIES: PropertyCompanies = {
 export const PLACES: Readonly<Record<string, readonly [code: string, places: number]>> = {
   'country:austria': ['AT', 35], 'country:belgium': ['BE', 44], 'country:cyprus': ['CY', 1], 'country:czechia': ['CZ', 14], 'country:denmark': ['DK', 11], 'country:finland': ['FI', 19], 'country:france': ['FR', 101],
   'country:germany': ['DE', 400], 'country:greece': ['EL', 52], 'country:ireland': ['IE', 8], 'country:italy': ['IT', 107], 'country:luxembourg': ['LU', 1], 'country:netherlands': ['NL', 40], 'country:norway': ['NO', 17],
-  'country:poland': ['PL', 73], 'country:portugal': ['PT', 26], 'country:spain': ['ES', 59], 'country:sweden': ['SE', 21], 'country:switzerland': ['CH', 26], 'country:turkey': ['TR', 81], 'country:united-kingdom': ['GB', 316],
+  'country:poland': ['PL', 73], 'country:portugal': ['PT', 26], 'country:spain': ['ES', 59], 'country:sweden': ['SE', 21], 'country:switzerland': ['CH', 26], 'country:turkey': ['TR', 81], 'country:united-kingdom': ['GB', 316], 'country:united-states': ['US', 4],
 }
 /** A year of rent by place, which one country has in the place of the other measures. */
 const RENTS: Pick<PlacesView, 'figure' | 'figures' | 'level' | 'codes' | 'unit' | 'money' | 'period'> = {
   figure: 'year_of_rent_flats', figures: ['year_of_rent_flats', 'year_of_rent_terraced_houses'], level: 'municipality', codes: OUTLINES.GB.codes ?? '', unit: { kind: 'percent', decimals: 1 }, money: { rent: { kind: 'money', currency: 'GBP', decimals: 0 }, price: { kind: 'money', currency: 'GBP', decimals: 0 } }, period: '2026-10',
 }
 const ARRIVALS: typeof RENTS = { figure: 'net_arrivals', figures: ['net_arrivals', 'population_change'], level: 'nuts3', codes: 'NUTS 2024', unit: { kind: 'index', decimals: 1 }, period: '2024' }
+/** What is asked for vacant homes, which another has in the place of them. */
+const ASKED: typeof RENTS = { figure: 'asking_price', figures: ['asking_price', 'asking_rent'], level: 'census_region', codes: 'Census regions 2023', unit: { kind: 'money', currency: 'USD', decimals: 0 }, period: '2026-Q3' }
 /** What the chapter opens on, and how many places the whole list has. Null for a country without regions. */
 export function roomRegions(id: string): RegionsOpening & { many: number } | null {
   if (!Object.hasOwn(PLACES, id)) return null
-  const [code, many] = PLACES[id], drawn = Math.min(many, opensOn(16)), rents = code === 'GB', of = rents ? RENTS : ARRIVALS, name = 'A region by its name'
+  const [code, many] = PLACES[id], drawn = Math.min(many, opensOn(16)), rents = code === 'GB', asked = code === 'US', of = rents ? RENTS : asked ? ASKED : ARRIVALS, name = 'A region by its name'
   // Of a change, on both sides of zero, so that the shades of the map are as many as they can be, with one place that has no figure.
-  const valueOf = (at: number) => (rents ? 9.9 - (7 * at) / drawn : 19.9 - (30 * at) / drawn)
-  const places = Array.from({ length: drawn }, (_, at): Place => ({ id: `${code}${String(at).padStart(3, '0')}`, name, parent: null, value: at && at === drawn - 1 ? null : valueOf(at), marks: [], ...(rents ? { rent: { month: '2026-10', late: false, rent: 1_000, price: 200e3, yearBefore: 5.5, fiveYearsBefore: 5.5 } } : {}) }))
+  const valueOf = (at: number) => (rents ? 9.9 - (7 * at) / drawn : asked ? 500e3 - 60e3 * at : 19.9 - (30 * at) / drawn)
+  const places = Array.from({ length: drawn }, (_, at): Place => ({ id: `${code}${String(at).padStart(3, '0')}`, name, parent: null, value: !asked && at && at === drawn - 1 ? null : valueOf(at), marks: [], ...(rents ? { rent: { month: '2026-10', late: false, rent: 1_000, price: 200e3, yearBefore: 5.5, fiveYearsBefore: 5.5 } } : {}) }))
   const sources = credit(rents ? 'Source: Statistics office, an index of private rents: monthly price statistics, licensed under an open licence v.3.0.' : OFFICE, [PLACE_FIGURES[of.figure].label.toLowerCase()], rents ? [PLACE_FIGURES[of.figure].label.toLowerCase()] : [])
+  // What is said under a line that was counted again, and of one quarter, takes room too.
+  const [from, to] = asked ? ['1988-Q1', '2026-Q3'] : ['2014', '2024'], anew = asked ? { breaks: ['1989-Q1', '1993-Q1', '2002-Q1'] } : {}
   return {
     many,
-    view: { ...of, places, whole: rents ? null : { name: 'The country', value: 5, marks: [] }, empty: [], sources },
-    line: { state: 'ready', data: { figure: of.figure, id: places[0].id, name, unit: of.unit, points: line('own', name, '2014', '2024', valueOf(0)).points, gaps: GAPS('2019', '2021'), whole: rents ? null : { name: 'The country', points: line('whole', '', '2014', '2024', 5).points }, marks: [], redrawn: null, sources } },
+    view: { ...of, places, whole: rents ? null : { name: 'The country', value: asked ? 350e3 : 5, marks: [] }, empty: [], sources },
+    line: { state: 'ready', data: { figure: of.figure, id: places[0].id, name, unit: of.unit, points: line('own', name, from, to, valueOf(0)).points, ...anew, gaps: asked ? [] : GAPS('2019', '2021'), whole: rents ? null : { name: 'The country', points: line('whole', '', from, to, asked ? 350e3 : 5).points, ...anew }, marks: asked ? [{ date: '2025-Q4', marks: ['other_definition'] }] : [], redrawn: null, sources } },
   }
 }

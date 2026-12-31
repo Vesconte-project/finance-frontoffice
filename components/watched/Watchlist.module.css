@@ -186,6 +186,11 @@
   line-height: 1.5;
 }
 
+.room::after {
+  content: ' ' attr(data-room);
+  visibility: hidden;
+}
+
 .method summary {
   display: flex;
   gap: 8px;

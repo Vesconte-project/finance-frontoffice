@@ -11,7 +11,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
 import { changeTone, formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
-import { MULTIPLIED, NO_PARTS, partRows, partScale, type PartsAnswer, type PartsOf, type ReturnPeriod } from '@/lib/instruments/return-parts'
+import { NO_PARTS, partNotes, partRows, partScale, type PartsAnswer, type PartsOf, type ReturnPeriod } from '@/lib/instruments/return-parts'
 import styles from './Figure.module.css'
 
 const PERCENT = { kind: 'percent' } as const
@@ -21,8 +21,7 @@ const OPENS_ON = '10Y'
 /** Where the return of a market came from, one period at a time: a bar for each part, all of them from one zero and on one scale. */
 function ReturnParts({ title, periods, fund, own, money }: Omit<PartsOf, 'parts'> & { title: string; periods: readonly ReturnPeriod[] }) {
   const [key, choose] = useState(OPENS_ON), period = periods.find((one) => one.key === key) ?? periods[periods.length - 1]
-  const { from, to, yearly, basis, total, currency } = period, rows = partRows(period, { own, money }), written = formatSignedInstrumentValue(total, PERCENT)
-  const notes = [...(rows.filter(({ value }) => value !== null).length > 1 ? [MULTIPLIED] : [])]
+  const { from, to, yearly, basis, total, currency } = period, rows = partRows(period, { own, money }), notes = partNotes(period), written = formatSignedInstrumentValue(total, PERCENT)
   return (
     <InstrumentPanel
       meta={`${yearly ? 'Return a year' : 'Return over 1 year'}, ${basis}${money && (currency !== null || fund) ? `, in ${moneyWords(money)}` : ''}`}

@@ -3,12 +3,13 @@ import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapM
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
 import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, ListChanges, ListedShare, RelatedFunds, SizedFund } from './fund'
-import { count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { acrossRates, count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, rateBreaksOf, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
 import { linkIn, linksIn } from './links-reader'
 import { moneyWords } from './money-words'
+import { ACROSS_RATES } from './rate-sources'
 import type { StudyMeasure } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity } from './view'
 
@@ -173,7 +174,7 @@ type Members = NonNullable<ReturnType<typeof membersOf>>
 const change = (value: unknown, where: string) => {
   const raw = object(value, where)
   oneOf('percent')(raw.unit, `${where}.unit`)
-  return { value: number(raw.value, `${where}.value`), from: day(raw.from, `${where}.from`), to: day(raw.to, `${where}.to`), payouts: orNull(oneOf('payouts'))(raw.basis, `${where}.basis`) !== null }
+  return { value: number(raw.value, `${where}.value`), from: day(raw.from, `${where}.from`), to: day(raw.to, `${where}.to`), payouts: orNull(oneOf('payouts'))(raw.basis, `${where}.basis`) !== null, across: acrossRates(raw, where) }
 }
 
 /* ---------- Words ---------- */
@@ -579,7 +580,7 @@ export const SIZES = 'net_assets'
 /** What one fund costs a year and its size, each left out of the answer when there is none. A backend that does not say whose figure a size is has only those of filed lists. */
 export const costAndSizeOf = (raw: Raw, where: string) => ({
   cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
-  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`), source: maybe(oneOf('filings', 'yahoo'))(one.source, `${at}.source`) ?? 'filings' } })(raw.netAssets, `${where}.netAssets`),
+  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`), source: one.source === undefined ? 'filings' : orNull(words)(one.source, `${at}.source`) } })(raw.netAssets, `${where}.netAssets`),
 })
 type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof costAndSizeOf>
 
@@ -630,7 +631,7 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
   const connections = tied.filter((peer) => near.includes(peer) || others.includes(peer)).map(({ fund, change: moved, line, link, shared }): Connection => ({
     key: fund.id, kind: 'fund', name: fund.name ?? fund.id, short: fund.id, href: instrumentHref('fund', fund.id), link,
     group: shared !== null && shared >= CLOSE_FROM ? SHARING : OTHERS,
-    basis: shared === null ? 'holdings not compared' : shared >= CLOSE_FROM ? `${Math.round(shared)}% in the same holdings` : `less than ${CLOSE_FROM}% in the same holdings`,
+    basis: [shared === null ? 'holdings not compared' : shared >= CLOSE_FROM ? `${Math.round(shared)}% in the same holdings` : `less than ${CLOSE_FROM}% in the same holdings`, ...(moved?.across ? [ACROSS_RATES] : [])].join(', '),
     ...(line ? { mini: line } : {}),
     ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', ...lateIn('1Y', moved.from, moved.to), tone: 'price', basis } } : {}),
   }))
@@ -655,7 +656,7 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
   const unit = orNull(unitOf)(raw.unit, 'unit'), context = basisIn(named && unit && 'currency' in unit ? unit.currency ?? null : null)
-  const said = (one: ReturnType<typeof change>, period: string): InstrumentChange => ({ value: one.value, unit: 'percent', period, tone: 'price', ...(one.payouts ? { basis: context } : {}) })
+  const said = (one: ReturnType<typeof change>, period: string): InstrumentChange => ({ value: one.value, unit: 'percent', period: one.across ? `${period}, ${ACROSS_RATES}` : period, tone: 'price', ...(one.payouts ? { basis: context } : {}) })
   const price = orNull((value, where) => {
     const one = object(value, where)
     oneOf('close')(one.says, `${where}.says`)
@@ -689,7 +690,7 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
   const gaps = series.flatMap((item) => item.gaps ?? [])
   return {
     band, context,
-    study: { series: series.map(({ key, points }) => ({ key, points, label: 'With payouts' })), unit, ranges, measures, ...(gaps.length ? { gaps } : {}), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
+    study: { series: series.map(({ key, points }) => ({ key, points, label: 'With payouts', ...rateBreaksOf(raw) })), unit, ranges, measures, ...(gaps.length ? { gaps } : {}), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 
@@ -708,7 +709,7 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
     const columns = each((item, at): ColumnItem => {
       const year = object(item, at), label = String(count(year.year, `${at}.year`)), to = orNull(day)(year.to, `${at}.to`)
       if (to) open = { year: Number(label), to }
-      return { key: label, label, values: [number(year.own, `${at}.own`), number(year.effect, `${at}.effect`)], total: number(year.total, `${at}.total`), ...(to ? { open: toDay(to) } : {}) }
+      return { key: label, label, values: [number(year.own, `${at}.own`), number(year.effect, `${at}.effect`)], total: number(year.total, `${at}.total`), ...(acrossRates(year, at) ? { said: ACROSS_RATES } : {}), ...(to ? { open: toDay(to) } : {}) }
     })(one.years, `${where}.years`)
     return { key: code, label: `In ${code}`, totalLabel: `Return in ${moneyWords(code)}, with payouts`, columns, open: open as { year: number; to: string } | null }
   })(raw.effects, 'effects')

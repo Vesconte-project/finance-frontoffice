@@ -56,13 +56,15 @@ export type DebtRow = Readonly<Record<DebtFigure, number | null>> & {
   sector: string
   /** The end of the fiscal year of every number here. */
   end: InstrumentDate | null
-  /** Its debt is that of Yahoo, which has the leases in it. */
+  /** Its debt is not that of its filings: that of Yahoo has the leases in it, and that of any other source can. */
   leases: boolean
   without: Readonly<Partial<Record<DebtFigure, DebtReason>>>
 }
 export type DebtPage = { version: string; count: number; rows: readonly DebtRow[] }
+/** What the sentences here call Yahoo. */
+export const YAHOO = 'Yahoo'
 /** Who the companies are, and who is not among them. */
-export type DebtScope = { country: string; currency: string; companies: number; financial: number; sectorUnknown: number; countryUnknown: number }
+export type DebtScope = { country: string; currency: string; companies: number; financial: number; sectorUnknown: number; countryUnknown: number; /** Who gives a figure of theirs beside the filings, by the name for a reader. */ others: readonly string[] }
 export type CompanyDebt = { scope: DebtScope; due: DebtDue; cover: InterestCover; list: DebtPage; sources: IndicatorSources }
 
 /** In the place of a number. */
@@ -71,14 +73,19 @@ export const DEBT_WORD: Readonly<Record<DebtReason, string>> = {
   'not-collected': 'Not collected', 'short-year': 'Year not 12 months', not_read: 'Could not be read', 'with-leases': 'Only with leases', 'no-interest': 'Paid no interest', 'no-profit': 'No profit', 'no-debt': 'No debt',
 }
 const many = (count: number) => count.toLocaleString('en-US')
-const LEFT: Readonly<Record<DebtReason, string>> = {
+const LEFT: Readonly<Record<Exclude<DebtReason, 'with-leases'>, string>> = {
   unavailable: '', incomplete: 'with a part missing', checking: 'being checked', 'out-of-date': 'with accounts out of date', currency: 'in another or unclear currency',
-  'not-collected': 'with interest not collected', 'short-year': 'with a year that is not 12 months', not_read: 'that could not be read this time', 'with-leases': 'with debt from Yahoo alone, which includes leases', 'no-interest': 'that paid no interest', 'no-profit': 'with no profit', 'no-debt': 'with no debt',
+  'not-collected': 'with interest not collected', 'short-year': 'with a year that is not 12 months', not_read: 'that could not be read this time', 'no-interest': 'that paid no interest', 'no-profit': 'with no profit', 'no-debt': 'with no debt',
 }
+/** The answer names who gives any figure, not who gives a debt: of more than one, no sentence says which. Without a name it is another source. */
+const debtFrom = ({ others }: DebtScope) => others.join(' or ') || 'another source'
+/** Only Yahoo is known to count the leases in. */
+const withLeases = ({ others }: DebtScope) => (others.length === 1 && others[0] === YAHOO ? 'includes' : 'can include')
 /** "Left out: 640 with no repayment table, 88 being checked." The most common reason first; `none` says what was not found. */
-export function leftOutWords({ without }: DebtCount, none: string): string | null {
+export function leftOutWords({ without }: DebtCount, none: string, scope: DebtScope): string | null {
   const left = (Object.entries(without) as [DebtReason, number][]).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
-  return left.length ? `Left out: ${left.map(([reason, count]) => `${many(count)} ${reason === 'unavailable' ? none : LEFT[reason]}`).join(', ')}.` : null
+  const words = (reason: DebtReason) => (reason === 'unavailable' ? none : reason === 'with-leases' ? `with debt from ${debtFrom(scope)} alone, which ${withLeases(scope)} leases` : LEFT[reason])
+  return left.length ? `Left out: ${left.map(([reason, count]) => `${many(count)} ${words(reason)}`).join(', ')}.` : null
 }
 /** The least companies that the backend adds up. */
 const LEAST_OF = 5
@@ -99,17 +106,17 @@ export function outsideWords({ financial, sectorUnknown, countryUnknown }: DebtS
   return [...(out.length ? [`Not counted: ${out.join(', and ')}.`] : []), ...(countryUnknown ? [`${many(countryUnknown)} ${countryUnknown === 1 ? 'other on this site has' : 'others on this site have'} no known country.`] : [])].join(' ')
 }
 export const TWICE = 'Debt of a maker of cars or machines can include its own bank’s. A company controlled by another listed one counts twice.'
-export const LEASES = 'Debt from Yahoo includes leases: it is in no sum, and by debt it is listed after that of the filings.'
+export const leasesWords = (scope: DebtScope) => `Debt from ${debtFrom(scope)} ${withLeases(scope)} leases: it is in no sum, and by debt it is listed after that of the filings.`
 /** What the known debt has that no column can, and what it does not have. */
-export const KNOWN = 'Known debt has commercial paper, due in weeks and in no column, but not debt that only Yahoo gives.'
+export const knownWords = (scope: DebtScope) => `Known debt has commercial paper, due in weeks and in no column, but not debt that only ${debtFrom(scope)} gives.`
 
 /** What the columns do not have: what is over, what has no year, and fiscal years moved to calendar ones. */
-export function besideDue({ undated, passed, moved, share }: DebtDue, unit: InstrumentUnit): string {
+export function besideDue({ undated, passed, moved, share }: DebtDue, unit: InstrumentUnit, scope: DebtScope): string {
   const worth = ({ value }: DueYear) => (value === null ? 'an amount not known' : formatInstrumentValue(value, unit))
   const out = [...(undated ? [`${worth(undated)} due after ${undated.year} with no year given`] : []), ...(passed ? [`${worth(passed)} due by the end of ${passed.year}`] : [])]
   return [
     ...(out.length ? [`Not in a column: ${out.join(', and ')}.`] : []),
-    ...(share === null ? [] : [KNOWN]),
+    ...(share === null ? [] : [knownWords(scope)]),
     ...(moved ? [`The fiscal year of ${many(moved)} ${moved === 1 ? 'company' : 'companies'} is in the calendar year with most of its months.`] : []),
   ].join(' ')
 }

@@ -6,7 +6,7 @@ import { heightOf, topsOf } from './fixtures/late-room'
 /** Only what the reader sees: for a moment React keeps a hidden copy of a part that it streams (e2e/fixtures/streaming.ts). */
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const homes = (slug = 'qa-homes') => `/countries/${slug}/property`
-const REAL = ['prices', 'regions', 'rates', 'incomes', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies'], TO_COME = ['average', 'payment', 'share', 'sold', 'licensed']
+const REAL = ['prices', 'regions', 'rates', 'incomes', 'average', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies'], TO_COME = ['payment', 'share', 'sold', 'licensed']
 const NO_FIGURES = 'None of the sources used here has this for the country.'
 
 test('the tab is reached from the page of the country, and each block is real or says what it will show', async ({ page }) => {
@@ -19,7 +19,7 @@ test('the tab is reached from the page of the country, and each block is real or
   for (const id of TO_COME) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
   for (const id of REAL) {
     await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(0)
-    await expect(chapter(page, id), id).toContainText(id === 'companies' ? 'Source: company filings' : 'Source: Qa')
+    await expect(chapter(page, id), id).toContainText(id === 'companies' ? 'Source: company filings' : id === 'average' ? 'Source: BIS, Detailed residential property prices (WS_DPP), from: Statistics Netherlands (CBS)' : 'Source: Qa')
   }
   const prices = chapter(page, 'prices'), change = prices.locator('[data-chart-headline]')
   await expect(change).toContainText('in 20 years')
@@ -34,6 +34,9 @@ test('the tab is reached from the page of the country, and each block is real or
   await expect(others.getByRole('radio', { name: 'Public investment' })).toBeChecked()
   await expect(others).toContainText('2025, of the 41 countries with that year.')
   await expect(chapter(page, 'commercial')).toContainText('All commercial property in the country, in one figure.')
+  // A price says which homes it is of, how they were priced, per what and when.
+  await expect(chapter(page, 'average')).toContainText(/Prices paid per home, average of each month.*Existing homes.*€508,000.*Oct 2026/)
+  await expect(chapter(page, 'average')).toContainText('Existing homes, no new ones, in the whole country, at the prices paid.')
   // The two parts of the new loans, with their month, and the euro area beside the country.
   const types = chapter(page, 'types')
   await expect(types).toContainText(/Variable or fixed up to 1 year.*Qa Homes.*12\.3%.*Euro area.*17\.2%.*Oct 2026/)
@@ -65,16 +68,19 @@ test('what no source here has is said, a backend without the lines did not load,
   await page.goto(homes('qa-homes-few'))
   await expect(chapter(page, 'prices')).toContainText('Not back at its earlier level by Q2 2026.')
   await expect(chapter(page, 'commercial')).toContainText('Offices alone, without shops or industry.')
+  await expect(chapter(page, 'average')).toContainText(/Appraised values per m², average of each quarter.*Homes.*€2,3\d\d.*Q2 2026/)
+  await expect(chapter(page, 'average')).toContainText('at the values given by appraisers, not the prices paid')
   await expect(chapter(page, 'investment')).not.toContainText('EU average')
   for (const id of ['rates', 'incomes', 'types', 'loans', 'taxes']) await expect(chapter(page, id), id).toContainText(NO_FIGURES)
   await page.goto(homes('qa-homes-none'))
+  await expect(chapter(page, 'average')).toContainText(NO_FIGURES)
   await expect(chapter(page, 'others')).toContainText('Qa No Homes is not among them.')
   await page.goto(homes('qa-homes-old'))
   await expect(chapter(page, 'prices')).toContainText('House prices didn’t load')
   await expect(chapter(page, 'rates')).toContainText('Loan rates didn’t load')
   await expect(page.getByText(NO_FIGURES)).toHaveCount(0)
   // What was never on the page is still to come.
-  for (const id of ['types', 'commercial', 'investment', 'taxes']) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
+  for (const id of ['average', 'types', 'commercial', 'investment', 'taxes']) await expect(chapter(page, id).locator('[data-being-built="true"]'), id).toHaveCount(1)
   await expect(chapter(page, 'others')).toContainText('Ten years to Q2 2026')
 })
 
@@ -87,7 +93,7 @@ for (const [width, height, letters] of [[1440, 900, 0], [1024, 900, 0], [768, 90
     document.adoptedStyleSheets = [sheet]
   }, letters)
   await page.goto(homes('portugal'), { waitUntil: 'commit' })
-  const ids = ['prices', 'regions', 'rates', 'incomes', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
+  const ids = ['prices', 'regions', 'rates', 'incomes', 'average', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
   const before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
   for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(8)
 })
@@ -97,6 +103,16 @@ for (const width of [1440, 1024, 390]) test(`types of loans with many months mis
   await page.goto(homes('czechia'), { waitUntil: 'commit' })
   const before = await heightOf(page, 'types', true), after = await heightOf(page, 'types', false)
   await expect(chapter(page, 'types')).toContainText('Qa Late Behind Homes: 77 of 121 months not published')
+  expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
+})
+
+for (const width of [1440, 1024, 768, 390, 320]) test(`the average price of appraised homes keeps the place that its longer words take, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(homes('spain'), { waitUntil: 'commit' })
+  const before = await heightOf(page, 'average', true)
+  // The room stays under what came and is a panel too, so the second look waits for the words.
+  await expect(chapter(page, 'average')).toContainText('from: the ministry of Spain in charge of housing')
+  const after = await heightOf(page, 'average', false)
   expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
 })
 
@@ -191,4 +207,11 @@ test('no page is wider than the screen, in light and dark', async ({ page }) => 
       }
     }
   }
+})
+
+test('a rate of new loans with the commissions in it says so, and stands without the euro area', async ({ page }) => {
+  await page.goto(homes('qa-homes-asked'))
+  const rates = chapter(page, 'rates')
+  await expect(rates).toContainText('Recurring commissions included, set-up fees not. Only loans whose rate was agreed for the first time.')
+  await expect(rates).not.toContainText(/renegotiated|euro area/)
 })

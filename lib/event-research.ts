@@ -6,6 +6,8 @@ import { readWhen, type When } from './when'
 export type SafeEarningsObservation = {
   resultId: string | null
   earningsDate: string
+  daySourceName: string | null
+  figuresSourceName: string | null
   fiscalPeriod: string | null
   epsActual: number | null
   epsEstimate: number | null
@@ -46,6 +48,8 @@ export function normalizeEarningsHistory(rows: EarningsHistoryRow[]): EarningsHi
     return [{
       resultId: row.resultId ?? null,
       earningsDate: row.earningsDate,
+      daySourceName: row.daySourceName ?? null,
+      figuresSourceName: row.figuresSourceName ?? null,
       fiscalPeriod: row.fiscalPeriod,
       epsActual: finiteNumber(row.epsActual),
       epsEstimate: finiteNumber(row.epsEstimate),

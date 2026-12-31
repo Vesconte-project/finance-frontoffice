@@ -145,7 +145,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           chapter('rates', 'Loan rates', 210, 160, 'The interest on new home loans and on all home loans, over the years.'),
         ],
         [
-          chapter('average', 'Average price', 180, 150, 'What homes sold for on average, quarter by quarter.'),
+          chapter('average', 'Average price', 180, 150, 'What homes in the country cost on average, over the years.'),
           chapter('payment', 'Monthly payment', 180, 150, 'What the loan on an average home costs a month, at the price and rate of each date.'),
         ],
         [

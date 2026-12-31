@@ -83,10 +83,9 @@ function Facts({ rows, investorPage = null }: { rows: TickerFinancialRow[]; inve
  * built. What it depends on is what its annual report says (`WhatItDependsOn`).
  */
 function BusinessDescription({ data }: { data: StockResearchData }) {
-  const source = data.fundamentals.aboutSource
   const fetchedAt = data.fundamentals.aboutFetchedAt
   const date = formatFullDay(fetchedAt)
-  const sourceLabel = descriptionSourceLabel(source)
+  const sourceLabel = descriptionSourceLabel(data.fundamentals.aboutSource, data.fundamentals.aboutSourceName)
   return (
     <div>
       <p className={business.description} data-business-description="">{data.description}</p>

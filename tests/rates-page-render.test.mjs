@@ -894,6 +894,11 @@ test('the note, the key and the lines of the year are of the funds that came', a
   const all = await drawn(() => {}), most = await drawn((body) => { body.peers = Array.from({ length: 60 }, (_, at) => ({ ...body.peers[0], instrument: { ...body.peers[0].instrument, id: `QX${at}` } })) })
   assert.match(textOf(most), /At most the 60 largest are listed\./)
   assert.doesNotMatch(textOf(all), /At most the/)
+  // Said once, and in no row.
+  const across = await drawn((body) => { for (const peer of body.peers) if (peer.change) peer.change.acrossRateSources = true })
+  assert.equal(textOf(across).split('Changes over 1 year have exchange rates from two sources.').length, 2)
+  assert.equal(textOf(across).split('two sources').length, 2)
+  assert.doesNotMatch(textOf(all), /two sources/)
   // No bar, and so nothing to say of one, and no scale over it.
   const without = await drawn((body) => { for (const peer of body.peers) { delete peer.yearsFrom; delete peer.yearsTo; delete peer.years; peer.noYears = 'few_dated' } })
   assert.match(all, /aria-label="Years until repaid"/)

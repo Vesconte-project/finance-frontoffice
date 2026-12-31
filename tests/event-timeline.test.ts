@@ -151,6 +151,18 @@ test('a chosen event says what the page already knows about it, as reported', ()
   assert.equal(formatAmount(1234.5, 'EUR'), '€1,234.50')
 })
 
+test('a result says who gave its day only where that is not who gave its figures', () => {
+  const SEC = 'US Securities and Exchange Commission (SEC)', result = mark('r', '2026-07-30', 'earnings', 'Results')
+  const facts = (names: object, event = result) => eventDetails([event], { earnings: [{ ...ROW, earningsDate: '2026-07-30', ...names }], next: null, actions: [], documents: [], compactMoney: String })[event.id].facts
+  assert.deepEqual(facts({ daySourceName: SEC, figuresSourceName: 'Yahoo Finance' }).at(-1), { label: 'Day from', value: SEC, wide: true })
+  const plain = facts({})
+  // The same one, one without a name, and an answer that says neither.
+  for (const names of [{ daySourceName: SEC, figuresSourceName: SEC }, { daySourceName: null, figuresSourceName: 'Yahoo Finance' }, { daySourceName: SEC, figuresSourceName: null }, { daySourceName: SEC }]) assert.deepEqual(facts(names), plain)
+  assert.ok(plain.length && plain.every(({ label }) => label !== 'Day from'))
+  // A result to come has no figures to compare it with.
+  assert.ok(facts({ daySourceName: SEC, figuresSourceName: 'Yahoo Finance' }, mark('d', '2026-07-30', 'earnings', 'Results', { state: 'due' })).every(({ label }) => label !== 'Day from'))
+})
+
 test('the figures of a result are those of the same result, by its name', () => {
   const nothing = { actions: [], documents: [], compactMoney: String }
   const quarters = [{ ...ROW, resultId: 'q3', earningsDate: '2026-07-31' }, { ...ROW, resultId: 'q2', earningsDate: '2026-07-30', fiscalPeriod: '2026Q2' }]

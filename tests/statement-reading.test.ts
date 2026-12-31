@@ -17,6 +17,7 @@ import {
   summaryFigure,
   lineItemOrigin,
   measureOrigin,
+  providerName,
   sourceName,
   type StatementRowLike,
 } from '../lib/statement-reading'
@@ -223,7 +224,7 @@ test('a series states where its latest figure comes from, exactly as the backend
   ]
   const origin = measureOrigin(rows, 'revenue')
   assert.deepEqual(origin.latest, {
-    periodEnd: '2025-09-30', year: 2025, source: 'sec_selection', definitionId: 'sec_selection.revenue.v1',
+    periodEnd: '2025-09-30', year: 2025, source: 'sec_selection', sourceName: null, definitionId: 'sec_selection.revenue.v1',
     concept: 'us-gaap:Revenues', accession: '0000320193-25-000079', composition: [],
   })
   assert.deepEqual(origin.empty, [])
@@ -251,6 +252,15 @@ test('an empty value is a named gap with its reason, never a zero or an older re
   assert.equal(emptyReasonText('something_new'), 'the figure could not be verified')
   assert.equal(sourceName('sec_selection'), 'The company’s SEC filing')
   assert.equal(sourceName(null), null)
+  // The name that comes in the answer, as a sentence of its own and inside one.
+  const said = (...origin: Parameters<typeof sourceName>) => [sourceName(...origin), providerName(...origin)]
+  assert.deepEqual(said('sec_selection', null), ['The company’s SEC filing', 'the company’s SEC filing'])
+  for (const name of [undefined, null, 'Yahoo Finance']) assert.deepEqual(said('yahoo_finance', name), ['Yahoo Finance, as it publishes the figure', 'Yahoo Finance'])
+  assert.deepEqual(said('another_source', 'Another source, Inc.'), ['Another source, Inc., as it publishes the figure', 'Another source, Inc.'])
+  assert.deepEqual(said('another_source'), ['Another source', 'Another source'])
+  assert.deepEqual(said(null, 'Another source'), [null, null])
+  const other = { source: 'another_source', sourceName: 'Another source, Inc.', definitionId: 'another_source.revenue.provider' }
+  assert.equal(measureOrigin([row('revenue', 2025, 400, other)], 'revenue').latest?.sourceName, 'Another source, Inc.')
 })
 
 // feature-store CURRENT_EMPTY_REASONS (feature_store/features/financial_ratios.py), and the reasons of a figure its source does not give now.

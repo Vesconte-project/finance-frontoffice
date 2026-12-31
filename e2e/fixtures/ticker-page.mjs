@@ -84,6 +84,8 @@ function modelCaptureTime() {
 const PAUSED_FIXTURES = ['QAPAUSE', 'QAPAUSEFAIL', 'QAPAUSENONE']
 
 /** True for the fixture listings that are suspended. */
+const SEC_SOURCE = { source: 'sec_edgar', sourceName: 'US Securities and Exchange Commission (SEC)' }
+
 export function isSuspendedFixture(ticker) {
   return ticker === 'QASUSP' || PAUSED_FIXTURES.includes(ticker)
 }
@@ -246,7 +248,7 @@ export function tickerSummaryFixture(ticker) {
   const observedAt = new Date().toISOString()
   // Still in the backend summary. No page may show it or send it to the browser (no-analyst-ratings.spec.ts).
   const analystConsensus = ticker === 'QAS' ? {
-    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
+    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',sourceName:'Yahoo Finance',observedAt,providerAsOf:null,
     currency:'USD',targets:{low:401.37,median:402.91,mean:411.53,high:483.29},analystOpinionCount:12,
     recommendation:'buy',referencePrice:{value:320,currency:'USD',asOf:observedAt},medianUpside:.25,
   } : null
@@ -266,13 +268,13 @@ export function tickerSummaryFixture(ticker) {
       asOf,
     },
     ownershipSnapshot: ['QAS', 'QAM', 'QAK'].includes(ticker) ? {
-      symbol: ticker, source: 'yahoo_finance', unit: 'fraction', providerAsOf: null,
+      symbol: ticker, ...(ticker === 'QAM' ? SEC_SOURCE : { source: 'yahoo_finance', sourceName: 'Yahoo Finance' }), unit: 'fraction', providerAsOf: null,
       observedAt: new Date(Date.now() - (ticker === 'QAK' ? 15 * DAY_MS : 60_000)).toISOString(),
       institutionsFraction: ticker === 'QAM' ? null : .9,
       insidersFraction: ticker === 'QAM' ? 0 : .2,
     } : null,
     earningsModelInputs: ticker==='QA30'||ticker==='QASUSP'?{
-      version:'earnings_model_inputs.v1',symbol:ticker,source:'yahoo_finance',currency:'USD',eps:2,
+      version:'earnings_model_inputs.v1',symbol:ticker,...SEC_SOURCE,currency:'USD',eps:2,
       epsBasis:'provider_trailing_eps',observedAt:modelCaptureTime().toISOString(),
       price:fixture.price,priceDate:modelCaptureTime().toISOString().slice(0,10),priceBasis:'raw',
     }:null,
@@ -308,9 +310,9 @@ export function tickerSummaryFixture(ticker) {
       asOf,
     },
     earningsHistory: ticker === 'QAS' ? [
-      { ticker, earningsDate: '2026-07-30', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
+      { ticker, earningsDate: '2026-07-30', daySourceName: 'Yahoo Finance', figuresSourceName: 'Yahoo Finance', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
-      { ticker, earningsDate: '2026-04-30', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
+      { ticker, earningsDate: '2026-04-30', daySourceName: 'US Securities and Exchange Commission (SEC)', figuresSourceName: 'Yahoo Finance', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
       // No estimate this quarter: the table shows the missing-value mark with its reason.
       { ticker, earningsDate: '2026-01-29', ...qasResults('2026-01-29', '2026Q1'), fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
@@ -318,7 +320,7 @@ export function tickerSummaryFixture(ticker) {
     ] : [],
     ...(['QAS', 'QAM'].includes(ticker) ? { profile: {
       ticker, about: 'A synthetic company description for browser QA.',
-      aboutSource: ticker === 'QAS' ? 'yahoo_finance' : 'data_ops', aboutFetchedAt: '2026-10-30T23:55:00Z',
+      ...(ticker === 'QAS' ? { aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance' } : { aboutSource: 'data_ops', aboutSourceName: null }), aboutFetchedAt: '2026-10-30T23:55:00Z',
       returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [],
       profile: [], portfolio: [], distributions: [], risk: [],
     } } : {}),
@@ -823,7 +825,7 @@ function qaqQuarterGrowth(period, revenueOf) {
 }
 
 /**
- * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v1`),
+ * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v2`),
  * and the flags the feature store derives from it: `afterInflation` = (1 + g) / (1 + i) − 1 and the
  * price case. FY2018 and FY2020 grow below inflation (FY2020 shrinks); the pace word (P7) is served
  * from the seventh growth year. Invented.
@@ -833,7 +835,9 @@ function qaqPrices(baseYear, growth) {
   const inflation = QAQ_INFLATION[baseYear]
   const priceCase = Math.abs(growth - inflation) < 0.005 ? 'in-line' : growth > inflation ? 'above' : 'below'
   const pace = baseYear < 2018 ? { paceReason: 'too-few' } : { pace: baseYear >= 2023 ? 'Growing slower' : 'Steady' }
-  return { inflation, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
+  // One month between them has no price index, so both years compare the other eleven.
+  const inflationMonthsUsed = baseYear === 2016 || baseYear === 2017 ? 11 : 12
+  return { inflation, inflationMonthsUsed, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
 }
 
 /**
@@ -855,6 +859,7 @@ function servedFields(row) {
     currencyChange: change ? { fromCurrency: change.from, toCurrency: change.to, firstPeriodEnd: change.firstPeriodEnd, earlierPeriods: change.earlierPeriods ?? null, firstFiscalYear: change.firstFiscalYear ?? null } : null,
     periodDaysDiffer: flags.periodDaysDiffer ?? null,
     inflation: num(flags.inflation),
+    inflationMonthsUsed: flags.inflationMonthsUsed ?? null,
     afterInflation: num(flags.afterInflation),
     priceCase: flags.priceCase ?? null,
     inflationReason: flags.inflationReason ?? null,

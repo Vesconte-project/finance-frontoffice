@@ -26,6 +26,7 @@ export const HomesAndIncomesBlock = dynamic(ofTab('country', 'property', () => i
 export const LoanRatesBlock = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.LoanRatesBlock)))
 export const LoansAgreedBlock = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.LoansAgreedBlock)))
 export const LoanTypesBlock = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.LoanTypesBlock)))
+export const AveragePriceBlock = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.AveragePriceBlock)))
 export const CommercialPricesBlock = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.CommercialPricesBlock)))
 export const CountryLineBlock = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.CountryLineBlock)))
 export const OtherCountriesChapter = dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.OtherCountriesChapter)))

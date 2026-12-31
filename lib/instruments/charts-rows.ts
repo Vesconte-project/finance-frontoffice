@@ -61,6 +61,8 @@ export type ColumnItem = {
   lineApart?: string
   /** Still running, or an estimate: drawn hollow, with its word in the reading. */
   open?: string
+  /** What has to be known of its value, in words, after its name in the reading: "with exchange rates from two sources". */
+  said?: string
   /** A second value on the same scale, drawn as a line across the column. */
   tick?: number
   /** Drawn lighter: the other side of a comparison. */

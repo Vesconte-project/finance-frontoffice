@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clipLimit, formatGrowth, growthPeriods, inflationWords, lengthNote, paceWords, reasonWords } from '../lib/revenue-growth'
+import { clipLimit, elevenMonthsNote, formatGrowth, growthPeriods, inflationWords, lengthNote, paceWords, reasonWords } from '../lib/revenue-growth'
 import {
   derivedWords,
   historyTier,
@@ -251,6 +251,22 @@ test('Years: every figure, case, reason and word is the served typed field, neve
   assert.equal(result.rows[1].afterInflation, 0.0588)
   assert.deepEqual(result.pace, { word: 'Steady', reason: null }, 'the latest row carries the word')
   assert.deepEqual(result.breaks, [])
+})
+
+test('the years whose inflation compares eleven months are named, and only those', () => {
+  const priced = (monthsUsed?: number | null) => ({ inflation: 0.027, afterInflation: 0.03, priceCase: 'above' as const, ...(monthsUsed === undefined ? {} : { inflationMonthsUsed: monthsUsed }) })
+  const rows = growthPeriods([
+    growthRow(2023, 0.05, priced()), growthRow(2024, 0.05, priced(12)), growthRow(2025, 0.05, priced(11)), growthRow(2026, 0.05, priced(11)),
+    growthRow(2027, 0.05, { priceCase: 'none', inflationReason: 'index-missing' }),
+  ], [], 'annual')!.rows
+  assert.deepEqual(rows.map((row) => row.inflationMonths), [null, 12, 11, 11, null], 'a year without the field is not taken for eleven or for twelve')
+  assert.equal(elevenMonthsNote(rows), 'Fiscal 2025 and 2026: inflation covers 11 months instead of 12, because one month has no published price figure.')
+  assert.equal(elevenMonthsNote(rows.slice(0, 3)), 'Fiscal 2025: inflation covers 11 months instead of 12, because one month has no published price figure.')
+  assert.equal(elevenMonthsNote(rows.slice(0, 2)), null)
+  assert.equal(elevenMonthsNote([]), null)
+  // Quarters have no inflation, so nothing to say about its months.
+  const quarters = growthPeriods([growthRow(2025, 0.05, priced(11), 'Q1', '2025-03-31')], [], 'quarterly')!.rows
+  assert.equal(elevenMonthsNote(quarters), null)
 })
 
 test('a missing value keeps its served reason, in a few words; never zero', () => {

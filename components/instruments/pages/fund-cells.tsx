@@ -5,7 +5,7 @@ import MiniLine from '@/components/instruments/MiniLine'
 import Since from '@/components/instruments/Since'
 import MissingValue from '@/components/ui/MissingValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { SIZE_UNREAD, whyNoMoney, type HeldFund } from '@/lib/instruments/held-funds'
+import { SIZE_UNREAD, sizeProvider, whyNoMoney, type HeldFund } from '@/lib/instruments/held-funds'
 import styles from './FundCells.module.css'
 
 /** The figures that the rows of every fund have, whatever it holds. Each says in its own place that it is missing. */
@@ -16,12 +16,12 @@ export const costFigure: FundFigure<HeldFund> = { label: 'Yearly cost', cell: ({
   ? <span className={styles.two}><span>{formatInstrumentValue(cost.value, COST)}</span>{cost.waived ? <small>after waiver</small> : null}</span>
   : <MissingValue subject={`Yearly cost of ${name}`} reason="Not known" detail="No prospectus on file says it." />) }
 
-/** One that is Yahoo's says so under it. `dated`: with its own day there. */
+/** One of a data provider says so under it. `dated`: with its own day there. */
 export const sizeFigure = ({ dated = false, width }: { dated?: boolean; width?: string } = {}): FundFigure<HeldFund> => ({ label: 'Size', width, cell: ({ size, without, name }) => {
   if (without.size === 'unread') return <MissingValue subject={`Size of ${name}`} reason={SIZE_UNREAD} />
   if (!size) return <MissingValue subject={`Size of ${name}`} reason="Not known" detail={without.size && whyNoMoney(without.size)} />
   const written = formatInstrumentValue(size.value, { kind: 'money-compact', currency: size.currency })
-  const under = [size.source === 'yahoo' ? 'Yahoo' : null, dated ? formatInstrumentDate(size.date) : null].filter(Boolean).join(', ')
+  const under = [sizeProvider(size.source), dated ? formatInstrumentDate(size.date) : null].filter(Boolean).join(', ')
   return under ? <span className={styles.two}><span>{written}</span><small>{under}</small></span> : written
 } })
 
