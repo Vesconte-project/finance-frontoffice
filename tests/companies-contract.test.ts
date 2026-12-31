@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { catalogueOf } from '../lib/companies/catalogue'
 import { FIGURE_KEYS, MISSING_CODES, parseCompanyFigures, valueOf, type FigureKey } from '../lib/companies/contract'
-import { FIGURE_WORDS, MISSING_WORD, figureSentence, provenance, whyMissing } from '../lib/companies/figures'
+import { FIGURE_WORDS, MISSING_WORD, figureSentence, figuresFrom, provenance, whyMissing } from '../lib/companies/figures'
 import { readRepoFile } from './copy-scan'
 
 /** The backend's own example of the answer: 12 invented companies and the eight figures. */
@@ -123,6 +124,26 @@ test('a value says the time it speaks for and its source', () => {
   assert.deepEqual([from('Another source'), from(['Another source', 'filings'])], ['Another source', 'Another source and Company filings'])
   assert.deepEqual([from(null), from([]), from(['filings', 7])], Array(3).fill('Source name not available now'))
   assert.deepEqual(provenance('latest', { value: null, asOf: '2026-12-11', periodEnd: null, source: null, reason: 'out-of-date' }), { when: null, day: null, who: null })
+})
+
+test('the sentence under the list names every source of its values, and none that gave no value', () => {
+  const from = (source?: (value: Record<string, unknown>) => unknown) => {
+    const body = raw()
+    if (source) for (const { values } of body.companies) for (const value of Object.values(values)) if (value.value !== null) value.source = source(value)
+    return figuresFrom(catalogueOf(parse(body)).sources)
+  }
+  assert.equal(from(), 'Figures from company filings and Yahoo Finance.')
+  assert.equal(from(() => 'both'), 'Figures from company filings and Yahoo Finance.')
+  assert.equal(from(() => 'filings'), 'Figures from company filings.')
+  assert.equal(from(() => 'Another source'), 'Figures from Another source.')
+  assert.equal(from(({ source }) => (source === 'yahoo' ? 'Another source' : source === 'both' ? ['Another source', 'filings'] : source)), 'Figures from Another source and company filings.')
+  assert.equal(from(({ asOf, source }) => (asOf ? source : 'Another source')), 'Figures from Another source, company filings and Yahoo Finance.')
+  // A name can have a comma of its own.
+  assert.equal(from(() => 'A bank, its prices'), 'Figures from A bank, its prices.')
+  // A value whose source has no name is not said to be of the others.
+  assert.equal(from(({ source }) => (source === 'yahoo' ? null : source)), 'Figures from company filings, Yahoo Finance and a source whose name is not available now.')
+  assert.equal(from(() => null), 'Figures from a source whose name is not available now.')
+  assert.equal(figuresFrom([]), null)
 })
 
 test('the words of a figure say how it is worked out, never which direction is better', () => {

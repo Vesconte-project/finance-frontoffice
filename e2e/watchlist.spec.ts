@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { writeFigure } from '../lib/companies/format'
-import { ANSWER, PHONE, orderOf, sideways } from './fixtures/companies-page'
+import { ANSWER, PHONE, fromAnother, orderOf, sideways } from './fixtures/companies-page'
 import { KEPT, NAMES, RANKING, SAVED, columns, companyOf, list, names, openWatchlist, order, row, show, valueOf } from './fixtures/watchlist-page'
 
 /*
@@ -935,3 +935,22 @@ test.describe('on a phone', () => {
     await expect(heading).not.toHaveCSS('box-shadow', 'none')
   })
 })
+
+for (const viewport of [{ width: 1440, height: 900 }, PHONE]) {
+  test(`at ${viewport.width} wide, the note under the list names the sources of the answer, once it is here`, async ({ page }) => {
+    const note = page.locator('[data-watchlist-stage] p').filter({ hasText: 'We own shares in at least one company shown on this site.' })
+    await page.setViewportSize(viewport)
+    await openWatchlist(page)
+    await expect(note).toHaveText(/We own shares in at least one company shown on this site\. Figures from company filings and Yahoo Finance\.$/)
+
+    await page.route('**/api/companies/figures', (route) => route.fulfill({ json: fromAnother(ANSWER) }))
+    await page.reload()
+    await expect(note).toHaveText(/ Figures from Another source and company filings\.$/)
+    expect(await sideways(page)).toBe(0)
+
+    await page.route('**/api/companies/figures', (route) => route.fulfill({ status: 503, json: { error: 'backend_unavailable' } }))
+    await page.reload()
+    await expect(page.locator('[data-figures-failed]')).toBeVisible()
+    await expect(note, 'no figure is here to have a source').not.toContainText('Figures from')
+  })
+}
