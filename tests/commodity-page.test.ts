@@ -475,6 +475,17 @@ test('each quarter is the one its last month ends, with the changes of that same
   assert.deepEqual([bonds.quarters.length, bonds.quarters[0].quarter, bonds.quarters[0].own], [raw.own.length - 8, '2017-Q1', raw.own[8]])
 })
 
+test('the newest quarter and month say that they come from an early estimate, and nothing is said without the mark', () => {
+  const marked = beside(OIL, (answer) => { answer.quarters.early = true; answer.currencies[0].early = true; answer.quarters.beside[1].changes[answer.quarters.ends.length - 1] = null })
+  const [shares, bonds] = marked.quarters!.beside
+  assert.deepEqual(shares.quarters.flatMap(({ quarter, early }) => (early ? [quarter] : [])), ['2026-Q3'])
+  // The last one is not among those of the bonds here, and no other takes its mark.
+  assert.ok(bonds.quarters.at(-1)!.quarter === '2026-Q2' && bonds.quarters.every(({ early }) => early === undefined))
+  assert.deepEqual(marked.currencies!.windows.map(({ early }) => early), [true, undefined])
+  for (const change of [() => {}, (answer: Json) => { answer.quarters.early = false; answer.currencies[0].early = false }]) assert.doesNotMatch(JSON.stringify(beside(OIL, change)), /early/)
+  assert.throws(() => beside(OIL, (answer) => { answer.quarters.early = 'yes' }), AnswerError)
+})
+
 test('a quarter without inflation is neither above nor below, and is counted', () => {
   const { quarters } = beside(OIL), [shares] = quarters!.beside
   assert.equal(quarters!.high, 'Qa inflation above 4%')

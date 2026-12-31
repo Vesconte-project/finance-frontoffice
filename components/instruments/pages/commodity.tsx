@@ -99,7 +99,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const timesHere = await inHand(times), shown = study && (study.lines.find(({ key }) => key === grade) ?? study.lines[0] ?? null)
       return {
         real: {
-          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} money={money} line={shown} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
+          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} money={money} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
           falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
           returns: { blocks: { [RETURNS_TITLE]: (waiting) => <ReturnsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },

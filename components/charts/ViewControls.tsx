@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { CurrencyFace, CurrencyList } from '@/components/stocks/DisplayCurrencySelect'
 import currency from '@/components/stocks/DisplayCurrencySelect.module.css'
 import Dialog from '@/components/ui/Dialog'
+import { useAddressTurn } from '@/hooks/useAddressTurn'
 import { useDisplayCurrencies, useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { offersChoice } from '@/lib/choice'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -86,6 +87,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const sheet = open === 'all'
   // One list closes on a choice; the sheet stays, since the reader may set two.
   const chosen = () => { if (!sheet) setOpen(null) }
+  const [, ask] = useAddressTurn(), choose = (param: View['param'], value: string | null) => ask((query) => withViewParam(`${pathname}${query}`, param, value))
   const show = (what: string, button: HTMLButtonElement) => {
     opener.current = button
     setOpen(what)
@@ -111,6 +113,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
       status={view.codes ? 'ready' : currencies.status === 'loading' ? 'loading' : available ? 'ready' : 'unavailable'}
       hrefFor={(code) => withViewParam(address, 'currency', code)}
       onChoose={chosen}
+      onAsk={(code) => choose('currency', code)}
     />
   ) : (
     <ul className={cn(currency.list, view.options.length > 6 && currency.grid)} aria-label={view.label}>
@@ -126,6 +129,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
               className={currency.row}
               aria-current={current ? 'true' : undefined}
               onClick={chosen}
+              onNavigate={(event) => { event.preventDefault(); choose(view.param, option.value === viewDefault(view) ? null : option.value) }}
             >
               <span className={styles.option}>{option.label}</span>
               {current ? <Check className={currency.check} size={15} strokeWidth={1.5} aria-hidden="true" /> : null}

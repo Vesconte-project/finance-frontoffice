@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, inOrder, newestOf, olderEditions, olderTargets, openOn, openPath, passedWords, pathsOf, stillAhead, targetDate, whoseAre, type Target } from '../lib/instruments/forecasts'
+import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, inOrder, newestOf, olderEditions, olderTargets, openOn, openPath, passedWords, pathsOf, stillAhead, targetDate, whoseAre, type Target, unknownIn } from '../lib/instruments/forecasts'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import { readInstrumentForecasts } from '../lib/instruments/forecasts-reader'
 import { hasForecasts, instrumentForecasts } from '../lib/instruments/forecasts-source'
@@ -108,9 +108,10 @@ test('what followed is said with what it is, and where there is none, why', () =
   assert.equal(of(jobs, '2013'), 'The published figures do not cover all of 2013.')
   assert.equal(of(prices, '2025'), 'We hold no figure of this measure to set beside it.')
   assert.match(of(meetings, '2025-06-18'), /^What followed: \d\.\d+%, the rate after the meeting of Jun 18, 2025\.$/)
-  assert.equal(of(meetings, '2025-01-29'), 'The rate after the meeting of Jan 29, 2025 is not set beside it.')
+  assert.deepEqual([unknownIn(meetings), unknownIn(jobs)], [['2025-01-29', '2026-03-19'], []])
+  assert.equal(of(meetings, '2025-01-29'), 'The rate after the meeting of Jan 29, 2025 is not known.')
   // Of one just held, it is not about how much of a day the figures cover.
-  assert.equal(followedWords({ ...next, missing: 'not_complete' }, meetings, null), `The rate after the meeting of ${formatInstrumentDate(next.period)} is not set beside it.`)
+  assert.equal(followedWords({ ...next, missing: 'not_complete' }, meetings, null), `The rate after the meeting of ${formatInstrumentDate(next.period)} is not known.`)
   assert.match(of(quarters, '2025-Q2'), /^What followed: \d\.\d+%, the rate at the end of Q2 2025\.$/)
   const words = followedWords({ ...jobs.targets[3], followed: { value: 2.4, says: 'change_of_averages', early: false }, missing: null }, jobs, null)
   assert.equal(words, 'What followed: 2.4%, our average of the months, against the year before.')

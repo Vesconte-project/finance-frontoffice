@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mount, serveComponent } from './fixtures/mount'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The site search's own state (components/search/TickerSearchCombobox.tsx): which row is marked, the
@@ -56,7 +57,7 @@ test('reduced motion: the placeholder holds still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
   await page.goto('/')
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await page.clock.fastForward(12_000)
   await expect(field(page)).toHaveAttribute('placeholder', PLACEHOLDER)
 })
@@ -88,7 +89,7 @@ test('the index is asked for once in a tab, and recent picks lead the list', asy
   await openField(page)
   await expect(page.getByRole('option').first()).toHaveAccessibleName(/^Alpha Three, AMD, .*Recent$/)
   await expect(search.locator('.animate-spin')).toHaveCount(0)
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   expect(index.asked).toBe(1)
   expect(errors).toEqual([])
 })
@@ -101,7 +102,7 @@ test('an index that fails says so, and using the field again asks again', async 
   await field(page).fill('alpha')
   const listbox = page.locator('[data-dock-search] [role="listbox"]')
   await expect(listbox.getByText('Search isn’t working right now.')).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   const asked = index.asked
   index.fail = false
   await field(page).pressSequentially(' ')

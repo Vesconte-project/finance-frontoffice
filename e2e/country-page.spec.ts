@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { countryPoints } from './fixtures/instrument-countries.mjs'
+import { hydrated } from './fixtures/hydrated'
 import { DRAWN, topsOf } from './fixtures/late-room'
 
 /** The pages of countries on a backend's answers (e2e/fixtures/instrument-countries.mjs). */
@@ -95,6 +96,22 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`a list with a figure
   const [from, to] = await topsOf(page, ['study', 'sectors'], true, 'study'), [start, end] = await topsOf(page, ['study', 'sectors'], false)
   expect(Math.abs((end - start) - (to - from)), `${to - from} ${end - start}`).toBeLessThanOrEqual(8)
   await expect(latest(page).getByRole('listitem')).toHaveCount(12)
+})
+
+for (const width of [1440, 1024, 768, 390, 360]) test(`a country with few figures whose chart comes late too has no blank in its list, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries/qa-tardy-few', { waitUntil: 'commit' })
+  const ids = ['study', 'sectors'], card = chapter(page, 'study').locator('[data-chapter-aside]'), chart = chapter(page, 'study').getByRole('slider')
+  const waits = await topsOf(page, ids, true, 'study')
+  await expect(chart).toBeVisible({ timeout: 15_000 })
+  await expect(card.locator('[aria-busy="true"]').filter({ visible: true }), 'the list comes after the chart').toHaveCount(1)
+  const drawn = await topsOf(page, ids, true, 'study'), came = await topsOf(page, ids, false, 'study')
+  expect(Math.abs((came[1] - came[0]) - (drawn[1] - drawn[0])), `${drawn} ${came}`).toBeLessThanOrEqual(8)
+  // Beside the chart nothing under them moves at all.
+  if (width >= 1024) expect(Math.abs((came[1] - came[0]) - (waits[1] - waits[0])), `${waits} ${came}`).toBeLessThanOrEqual(8)
+  const rows = latest(page).filter({ visible: true }).getByRole('listitem')
+  await expect(rows).toHaveCount(4)
+  for (const blank of await rows.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height - row.firstElementChild!.getBoundingClientRect().height))) expect(blank).toBeLessThanOrEqual(3)
 })
 
 test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
@@ -223,6 +240,124 @@ test('two choices of different blocks are both kept while the first is on its wa
     await expect(debt(page), name).toBeChecked()
     await expect(vertical, name).toHaveValue('unemployment')
     await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+})
+
+/** Requests for the page again, once it answers, as they are asked for. Each is held until the test lets it through or makes it fail; the page itself, asked for whole, always comes. */
+async function requests(page: Page) {
+  await hydrated(page)
+  const asked: { query: URLSearchParams; pass: () => void; fail: () => void }[] = []
+  await page.route((url) => url.pathname === '/countries', async (route) => {
+    if (!route.request().headers().rsc) return route.continue()
+    const pass = await new Promise<boolean>((resolve) => { asked.push({ query: new URL(route.request().url()).searchParams, pass: () => resolve(true), fail: () => resolve(false) }) })
+    await (pass ? route.continue() : route.abort()).catch(() => undefined)
+  })
+  return { asked, nth: async (count: number) => { await expect.poll(() => asked.length).toBe(count); return asked[count - 1] } }
+}
+const vertical = (page: Page) => page.getByRole('combobox', { name: 'Vertical' }).filter({ visible: true })
+const inAddress = (page: Page, wanted: Record<string, string>) => expect(page).toHaveURL((url) => Object.entries(wanted).every(([name, value]) => url.searchParams.get(name) === value))
+
+for (const width of [1440, 390, 360]) for (const moment of ['before the country is ticked', 'after the country is ticked'] as const) test(`a country stays when the request for other columns fails ${moment}, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries?with=qa-north')
+  const table = chapter(page, 'table'), { nth } = await requests(page)
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  const south = table.getByRole('checkbox', { name: 'Compare Qa South' })
+  await expect(south).toBeVisible()
+  await debt(page).click()
+  const columns = await nth(1)
+  if (moment === 'after the country is ticked') await south.check()
+  else {
+    // The browser asks for the whole page, and the old one is still here to be pressed: by itself, as an unfinished page holds the actions of a test.
+    await page.route((url) => url.pathname === '/countries', async (route) => { if (route.request().isNavigationRequest()) await new Promise((resolve) => setTimeout(resolve, 600)); await route.fallback() })
+    await south.evaluate((box: HTMLInputElement) => window.addEventListener('beforeunload', () => setTimeout(() => { box.click(); sessionStorage.setItem('test:ticked', String(box.checked)) }, 100)))
+  }
+  columns.fail()
+  await inAddress(page, { with: 'qa-north.qa-south', columns: 'debt' })
+  if (moment === 'before the country is ticked') expect(await page.evaluate(() => sessionStorage.getItem('test:ticked'))).toBe('true')
+  const compared = table.getByRole('group', { name: /^Compared/ })
+  await expect(compared).toContainText('Government debt, Q2 2026')
+  await expect(compared).toContainText('Qa South')
+})
+
+for (const width of [1440, 390, 360]) for (const [first, then] of [['pass', 'pass'], ['pass', 'fail'], ['fail', 'pass']] as const) test(`one request at a time: a choice made meanwhile waits, and both stay when the first will ${first} and the second ${then}, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries')
+  const { asked, nth } = await requests(page)
+  await debt(page).click()
+  const columns = await nth(1)
+  await vertical(page).selectOption({ label: 'Unemployment' })
+  await expect(vertical(page), 'what was chosen shows at once').toHaveValue('unemployment')
+  await expect(debt(page)).toBeChecked()
+  await page.waitForTimeout(300)
+  expect(asked, 'the second waits').toHaveLength(1)
+  columns[first]()
+  // A request that fails opens its address as a whole page, which then asks for the rest in the same way.
+  if (first === 'pass') {
+    const figure = await nth(2)
+    expect(figure.query.get('columns')).toBe('debt')
+    expect(figure.query.get('y')).toBe('unemployment')
+    figure[then]()
+  }
+  await inAddress(page, { columns: 'debt', y: 'unemployment' })
+  await expect(debt(page)).toBeChecked()
+  await expect(vertical(page)).toHaveValue('unemployment')
+  await page.waitForTimeout(300)
+  const count = first === 'pass' ? 2 : 1
+  expect(asked).toHaveLength(count)
+  // And the page answers to the next choice.
+  await vertical(page).selectOption({ label: 'Inflation' })
+  ;(await nth(count + 1)).pass()
+  await inAddress(page, { columns: 'debt', y: 'inflation' })
+})
+
+test('the currency takes its turn too: an old request that fails late does not erase it', async ({ page }) => {
+  await page.goto('/countries')
+  const { asked, nth } = await requests(page)
+  await debt(page).click()
+  const columns = await nth(1)
+  await page.getByRole('button', { name: 'Currency: USD' }).filter({ visible: true }).click()
+  await page.getByRole('dialog', { name: 'Currency' }).locator('[data-currency-option="EUR"]').click()
+  await page.waitForTimeout(300)
+  expect(asked).toHaveLength(1)
+  columns.fail()
+  await inAddress(page, { columns: 'debt', currency: 'EUR' })
+  await expect(page.getByRole('button', { name: 'Currency: EUR' }).filter({ visible: true })).toBeVisible()
+  await expect(debt(page)).toBeChecked()
+})
+
+test('a reader who left while columns were on their way comes back to a page that answers', async ({ page }) => {
+  await page.goto('/countries')
+  const { nth } = await requests(page), table = chapter(page, 'table')
+  await debt(page).click()
+  await nth(1)
+  await vertical(page).selectOption({ label: 'Unemployment' })
+  // To a page where nothing takes turns, and so nothing sees that the reader has left.
+  await page.locator('a[href="/pricing"]').filter({ visible: true }).first().click()
+  await expect(page).toHaveURL(/\/pricing$/)
+  await expect(table).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/countries$/)
+  await expect(debt(page)).not.toBeChecked()
+  await expect(vertical(page)).not.toHaveValue('unemployment')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await debt(page).click()
+  await inAddress(page, { columns: 'debt' })
+})
+
+test('a choice that waited is not written into another address', async ({ page }) => {
+  await page.goto('/countries?with=qa-north')
+  const { nth } = await requests(page), table = chapter(page, 'table')
+  await table.getByRole('button', { name: /^Show all/ }).click()
+  await debt(page).click()
+  await nth(1)
+  await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  for (const address of ['/countries?with=qa-north', '/countries?with=qa-north&columns=debt']) {
+    await page.goto(address)
+    await expect(table.getByRole('group', { name: 'Columns' }).or(table.getByRole('radiogroup', { name: 'Columns' })).first()).toBeVisible()
+    await page.waitForTimeout(300)
+    await inAddress(page, { with: 'qa-north' })
   }
 })
 
@@ -438,6 +573,20 @@ test('a market since 1928 has each of its days on the line, and one with holes i
   await expect(days.locator('path[class*="line"]')).toHaveCount(3)
   await page.goto('/countries/qa-bent/calendar')
   await expect(days.getByText(/didn.t load/)).toBeVisible()
+})
+
+test('all of the months a market was shut read as such in its first chart', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/countries/qa-harbor')
+  const market = chapter(page, 'stock-market'), chart = market.getByRole('slider')
+  await market.getByRole('radio', { name: 'All', exact: true }).click()
+  await chart.scrollIntoViewIfNeeded()
+  const line = (await chart.locator('path[data-line="measure"]').boundingBox())!, first = Date.parse('1987-01-02'), last = Date.parse('2026-12-24')
+  // Prices came back on May 13, 2015: three weeks before is far nearer to that than to the day they stopped.
+  for (const day of ['2015-01-20', '2015-04-22']) {
+    await page.mouse.move(line.x + line.width * (Date.parse(day) - first) / (last - first), line.y + line.height / 2)
+    await expect(chart, day).toHaveAttribute('aria-valuetext', /^Dec \d+, 2014: No prices$/)
+  }
 })
 
 for (const width of [1440, 390, 360]) test(`the calendar has the usual move on rate decisions beside the other days, ${width} wide`, async ({ page }) => {

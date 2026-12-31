@@ -12,6 +12,7 @@
  * - `macro:qa-brief`    a backend that does not know the question; the other indicators have no forecasts
  * - `central-bank:qa-reserve`  a rate by its own committee, the longer run apart, and output growth, which is of no page
  * - `central-bank:qa-asked`    the same rate, and a survey of it by meeting, by quarter and by year
+ * - `central-bank:qa-met`      the survey by meeting, days after one: the rate that it left is not known yet
  * - `central-bank:qa-union`    a rate that is assumed, with none to compare
  * - `central-bank:qa-still`    held in the catalogue and still to be collected
  * - `central-bank:qa-late`     five seconds late
@@ -81,8 +82,9 @@ const farItem = forecast({ ...SURVEY_ITEM, horizon: 'longer-term', title: 'Qa La
 const ASKING = ['2025-01', '2025-03', '2025-04', '2025-06', '2025-07', '2025-09', '2025-10', '2025-12', '2026-01', '2026-03', '2026-04', '2026-06', '2026-07', '2026-09', '2026-10', '2026-12']
 const MARKET_ITEM = { measure: 'policy_rate_forecast', by: 'survey', whose: 'Qa Exchange Office', survey: 'market-expectations', says: 'most-likely', policy: 'own', source: MARKET, keys: 'answers', base: rate, editions: ASKING }
 const SITTINGS = [2025, 2026, 2027].flatMap((year) => ['01-29', '03-19', '04-30', '06-18', '07-30', '09-17', '10-29', '12-10'].map((day) => `${year}-${day}`)), whenIs = (edition) => yearOf(edition) + (Number(edition.slice(5)) - 1) / 12
-/** The rate that each meeting left: of the first of them the day is not proven. */
-const afterMeeting = (day) => (day > '2026-12-20' ? [null, 'not_ended'] : day < '2025-02-01' ? [null, 'not_counted']
+/** The rate that each meeting left: of the first of them, and of one a year later, the day is not proven. */
+const UNPROVEN = '2026-03-19'
+const afterMeeting = (day) => (day > '2026-12-20' ? [null, 'not_ended'] : day < '2025-02-01' || day === UNPROVEN ? [null, 'not_counted']
   : [{ value: Math.round(rate(whenIs(day.slice(0, 7))) * 4) / 4 + 0.125, says: 'level_after_meeting', title: 'Policy rate of the central bank: Qa Reserve', source: RECORDS, early: false }, null])
 const marketItems = [
   forecast({ ...MARKET_ITEM, counted: null, every: 'day', title: 'Qa rate after each meeting', more: true, targets: SITTINGS, had: (day) => ASKING.filter((edition) => edition <= day.slice(0, 7) && whenIs(edition) >= whenIs(day.slice(0, 7)) - 1), followed: afterMeeting }),
@@ -106,6 +108,7 @@ const HELD = {
   'macro:qa-broken': [{ ...jobsItem, every: 'fortnight' }],
   'central-bank:qa-reserve': [rateItem, longer(rateItem, 3), growthItem, longer(growthItem, 1.8)],
   // In the order of the backend, which is of no meaning.
+  'central-bank:qa-met': [{ ...marketItems[0], targets: marketItems[0].targets.map((one) => (one.period === '2026-12-10' ? { ...one, followed: null, missing: 'not_complete' } : one)) }],
   'central-bank:qa-asked': [rateItem, longer(rateItem, 3), longer(marketItems[2], 3.1), marketItems[2], marketItems[1], marketItems[0]],
   'central-bank:qa-union': [assumedItem, { ...growthItem, by: 'staff', whose: 'Qa Union Bank', source: STAFF }],
   'central-bank:qa-still': [{ ...rateItem, editions: [], targets: [], knownFrom: null, missing: 'not_collected' }],

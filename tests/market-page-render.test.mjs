@@ -675,10 +675,10 @@ test('a price after inflation that is late, limited or did not load says so in i
   assert.doesNotMatch((await lateMonths()).split('data-research-chapter="falls"')[0], />After inflation</)
   for (const [settled, says] of [[{ state: 'failed' }, /Price after inflation didn.t load/], [LIMIT.settled, /in about 4 minutes/]]) {
     const traded = await priceOf('qa-oil', '', byMonth(null, settled)), real = await priceOf('qa-oil', 'real', byMonth(null, settled))
-    assert.match(textOf(traded), /As traded After inflation [−+][\d.]+% since Aug 23, 2000/)
+    assert.match(textOf(traded), /As traded After inflation .+ [−+][\d.]+% since Aug 23, 2000/)
     assert.match(textOf(real), says)
     // As tall as what it stands for, which is there unseen.
-    assert.match(real, /class="InPlaceOf\.place" aria-hidden="true"><div class="InstrumentHero\.whole">.*since Aug 23, 2000/)
+    assert.match(real, /class="InPlaceOf\.place" aria-hidden="true"><div class="InstrumentHero\.whole" data-fits="">.*since Jan 2, 1986/)
     assert.match(real, /aria-label="Key readings"/)
   }
 })
@@ -763,6 +763,15 @@ test('each quarter stands beside shares or bonds, says what each axis counts, an
   const { html } = await draw('commodity', 'qa-oil', { quarters: FAILED })
   assert.match(textOf(html), /Qa oil and other assets didn.t load/)
   assert.match(textOf(html), /since Aug 23, 2000, front contract/)
+})
+
+test('an early estimate is said beside the newest quarter and the newest month of a price, and nowhere without the mark', async () => {
+  const parts = async (slug) => { const quarters = (await draw('commodity', slug, { deliveries: FAILED, positions: FAILED })).html, currencies = (await draw('commodity', slug, { tab: 'economy' })).html, from = (html, id) => textOf(html.slice(html.indexOf(`data-research-chapter="${id}"`))); return [between(from(quarters, 'when-others-fall'), 'and other assets', 'Shares'), between(from(currencies, 'currencies'), 'Currencies and the price', 'Luck alone')] }
+  const [quarters, currencies] = await parts('qa-many-early'), plain = await parts('qa-many')
+  assert.match(quarters, /One dot for each quarter, the last with an early estimate\. Qa/)
+  assert.match(currencies, /by month, to Nov 2026, early estimate\. Qa/)
+  for (const text of [quarters, currencies]) assert.equal(text.match(/early estimate/g).length, 1)
+  assert.doesNotMatch(plain.join(), /early|estimate/i)
 })
 
 test('every currency that was compared is drawn, with its range and its luck, and no block of the tab is lost', async () => {

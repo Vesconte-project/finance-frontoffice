@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CUT_WEEK, FAILED_WEEK, FULL_WEEK } from './fixtures/calendar.mjs'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * The public calendar: week and month views for everyone. Runs anonymously against the
@@ -33,7 +34,7 @@ async function fits(page: Page, width: number) {
 async function capture(page: Page, name: string) {
   if (!process.env.PLAYWRIGHT_CAPTURE) return
   // A screenshot hides the caret with an inline style; taken before hydration it reads as a mismatch.
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await page.screenshot({ path: `test-results/calendar-${name}.png`, fullPage: true })
 }
 

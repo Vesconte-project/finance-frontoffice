@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
+import { EARLY } from '@/lib/instruments/indicator'
 import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
 import type { BlockAt, CommodityBeside, Deliveries, MarketLine } from '@/lib/instruments/markets'
 
@@ -51,18 +52,20 @@ export function QuartersBlock({ name, page, first, quarters, line, waiting }: Bl
   return (
     <Answered answer={quarters} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight={room} around={(inside) => <div className={styles.quartersRoom}>{inside}</div>}>
       {(data) => (data && 'missing' in data ? <Apart from="shares or bonds" room={room} within={styles.quartersRoom} /> : data ? (
-        <SwitchPanel
-          metas={Object.fromEntries(data.beside.map(({ key, unknown }) => [key, `One dot for each quarter. ${data.title}${unknown ? `. Inflation is not known in ${unknown} of them` : ''}`]))}
-          choices={[{ key: 'other', label: 'Compare', options: data.beside.map(({ key }) => ({ key, label: BESIDE[key] })) }]}
-          views={Object.fromEntries(data.beside.map(({ key, name: fund, quarters: held, unknown }) => [key, (
-            <ScatterPath
-              key={key} ariaLabel={`${name} and ${key}, by quarter`} itemName="Quarter"
-              items={held.map(({ quarter, own, other, high }) => ({ key: quarter, name: formatInstrumentDate(quarter), x: other, y: own, filled: high === true }))}
-              x={{ label: `${fund}, return`, unit: PERCENT, signed: true }} y={{ label: `${name}, price change`, unit: PERCENT, signed: true }}
-              {...(data.high ? { filledLabel: data.high, plainLabel: unknown ? 'Not above, or not known' : 'Other quarters' } : {})}
-            />
-          )]))}
-        />
+        <div className={`${styles.quartersRoom} ${styles.quartersHeld}`}>
+          <SwitchPanel
+            metas={Object.fromEntries(data.beside.map(({ key, unknown, quarters: held }) => [key, `One dot for each quarter${held.at(-1)?.early ? ', the last with an early estimate' : ''}. ${data.title}${unknown ? `. Inflation is not known in ${unknown} of them` : ''}`]))}
+            choices={[{ key: 'other', label: 'Compare', options: data.beside.map(({ key }) => ({ key, label: BESIDE[key] })) }]}
+            views={Object.fromEntries(data.beside.map(({ key, name: fund, quarters: held, unknown }) => [key, (
+              <ScatterPath
+                key={key} ariaLabel={`${name} and ${key}, by quarter`} itemName="Quarter"
+                items={held.map(({ quarter, own, other, high, early }) => ({ key: quarter, name: `${formatInstrumentDate(quarter)}${early ? `, ${EARLY.toLowerCase()}` : ''}`, x: other, y: own, filled: high === true }))}
+                x={{ label: `${fund}, return`, unit: PERCENT, signed: true }} y={{ label: `${name}, price change`, unit: PERCENT, signed: true }}
+                {...(data.high ? { filledLabel: data.high, plainLabel: unknown ? 'Not above, or not known' : 'Other quarters' } : {})}
+              />
+            )]))}
+          />
+        </div>
       ) : waiting)}
     </Answered>
   )
@@ -75,17 +78,19 @@ export function CurrenciesBlock({ name, page, currencies, line, waiting }: Omit<
   return (
     <Answered answer={currencies} name={title} ticker={name} page={page} limit="instrument" minHeight={room} around={(inside) => <div className={styles.currenciesRoom}>{inside}</div>}>
       {(data) => (data && 'missing' in data ? <Apart from="currencies" room={room} within={styles.currenciesRoom} /> : data ? (
-        <SwitchPanel
-          metas={Object.fromEntries(data.windows.map(({ key, to, compared }) => [key, `${compared} currencies compared, each in US dollars, by month, to ${formatInstrumentDate(to)}. ${data.title}`]))}
-          choices={[{ key: 'years', label: 'Period', defaultValue: data.windows[data.windows.length - 1].key, options: data.windows.map(({ key }) => ({ key, label: YEARS[key] })) }]}
-          views={Object.fromEntries(data.windows.map(({ key, currencies: held }) => [key, (
-            <div key={key} className={styles.said}>
-              <p>{SCALE}</p>
-              <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} wide={8} rows={held.map(({ id, name: label, href, link }) => ({ key: id, name: label, href, value: link?.value ?? null, missing: 'Did not move', under: link ? doubtWords(link) : undefined }))} />
-              <LinkFigures caption={`Links of currencies with ${name}, ${YEARS[key]}`} each="Months" rows={held.flatMap(({ id, name: label, link }) => (link ? [{ key: id, name: label, link }] : []))} />
-            </div>
-          )]))}
-        />
+        <div className={`${styles.currenciesRoom} ${styles.currenciesHeld}`}>
+          <SwitchPanel
+            metas={Object.fromEntries(data.windows.map(({ key, to, early, compared }) => [key, `${compared} currencies compared, each in US dollars, by month, to ${formatInstrumentDate(to)}${early ? `, ${EARLY.toLowerCase()}` : ''}. ${data.title}`]))}
+            choices={[{ key: 'years', label: 'Period', defaultValue: data.windows[data.windows.length - 1].key, options: data.windows.map(({ key }) => ({ key, label: YEARS[key] })) }]}
+            views={Object.fromEntries(data.windows.map(({ key, currencies: held }) => [key, (
+              <div key={key} className={styles.said}>
+                <p>{SCALE}</p>
+                <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} wide={8} rows={held.map(({ id, name: label, href, link }) => ({ key: id, name: label, href, value: link?.value ?? null, missing: 'Did not move', under: link ? doubtWords(link) : undefined }))} />
+                <LinkFigures caption={`Links of currencies with ${name}, ${YEARS[key]}`} each="Months" rows={held.flatMap(({ id, name: label, link }) => (link ? [{ key: id, name: label, link }] : []))} />
+              </div>
+            )]))}
+          />
+        </div>
       ) : waiting)}
     </Answered>
   )

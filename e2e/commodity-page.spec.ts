@@ -199,7 +199,8 @@ for (const colorScheme of ['light', 'dark'] as const) test(`a week and a month a
   for (const width of [1440, 1024, 768, 480, 360, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await page.waitForTimeout(150)
-    const under = async () => Math.round((await range('1W').boundingBox())!.y - (await plot.boundingBox())!.y)
+    // From the top of the chapter: what is said over the chart takes its lines from the chart too.
+    const under = async () => Math.round((await range('1W').boundingBox())!.y - (await price.boundingBox())!.y)
     await range('5Y').click()
     const before = await under()
     for (const key of ['1Y', '1W']) {
@@ -431,24 +432,29 @@ for (const height of [900, 700]) test(`a first chart that comes late has the roo
     await page.goto('/commodities/qa-late-metal?grade=monthly', { waitUntil: 'commit' })
     const [from, to] = await topsOf(page, ['study', 'falls'], true, 'study'), [start, end] = await topsOf(page, ['study', 'falls'], false, 'study')
     expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
-    await expect(chapter(page, 'study').locator('[data-lead-stat]')).toHaveText(/since .*, average of the month, in US dollars a tonne$/)
+    await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toHaveText(/since .*, average of the month, in US dollars a tonne$/)
   }
 })
 
-test('a price by month that comes late has room for the goods it is of, once the page knows them', async ({ page }) => {
-  test.setTimeout(90_000)
+for (const [slug, of] of [['qa-late-hogs', 'before the page knows them'], ['qa-late-goods', 'once the page knows them']] as const) test(`a price by month that comes late has room for the goods it is of, ${of}`, async ({ page }) => {
+  test.setTimeout(120_000)
   for (const width of [...WIDTHS, 600, 320]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/commodities/qa-late-goods?grade=monthly', { waitUntil: 'commit' })
+    await page.goto(`/commodities/${slug}?grade=monthly`, { waitUntil: 'commit' })
     const [from, to] = await topsOf(page, ['study', 'falls'], true, 'study'), [start, end] = await topsOf(page, ['study', 'falls'], false, 'study')
     expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
-    await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toContainText('Hogs in live weight, sold by US producers, cash price')
+    const lead = chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true }), plot = chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })
+    await expect(lead).toContainText('Hogs in live weight, sold by US producers, cash price')
+    // They take it from the chart, which stands clear of them and is still one.
+    const [words, drawn] = [(await lead.boundingBox())!, (await plot.boundingBox())!]
+    expect(drawn.y, `${width}`).toBeGreaterThanOrEqual(words.y + words.height + 8)
+    expect(drawn.height, `${width}`).toBeGreaterThan(150)
   }
 })
 
 test('a price by month of other goods than the page says which', async ({ page }) => {
   await open(page, '/commodities/lean-hogs?grade=monthly')
-  await expect(chapter(page, 'study').locator('[data-lead-stat]')).toContainText('Hogs in live weight, sold by US producers, cash price')
+  await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toContainText('Hogs in live weight, sold by US producers, cash price')
 })
 
 test('a word nobody knows, or an answer that fails, is of its own block, and one month so far has a value', async ({ page }) => {
@@ -470,6 +476,23 @@ test('a price by month of less than five years opens on all it has', async ({ pa
   await expect(study.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
   await expect(study.getByRole('radio', { name: '5Y', exact: true })).toHaveCount(0)
   await expect(page.getByText(/Source: Insee, updated on Dec 17, 2026/).filter({ visible: true }).first()).toBeVisible()
+})
+
+for (const width of [1440, 768, 390, 320]) for (const slug of ['qa-many-early', 'qa-many']) test(`quarters and currencies keep the room of an early estimate, with and without one, ${slug}, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
+  const block = chapter(page, 'when-others-fall'), quarters = await heightOf(page, 'when-others-fall', true)
+  await expect(block.getByText(slug === 'qa-many' ? /^One dot for each quarter\. / : /^One dot for each quarter, the last with an early estimate\. /).filter({ visible: true })).toHaveCount(1, { timeout: 10_000 })
+  expect(Math.abs(await heightOf(page, 'when-others-fall', false) - quarters)).toBeLessThan(2)
+  await block.getByText('Table', { exact: true }).click()
+  await expect(block.getByRole('row', { name: slug === 'qa-many' ? /^Q3 2026 / : /^Q3 2026, early estimate/ })).toBeVisible()
+  await expect(block.getByRole('row', { name: /early estimate/ })).toHaveCount(slug === 'qa-many' ? 0 : 1)
+  await page.goto(`/commodities/${slug}/economy`, { waitUntil: 'commit' })
+  const kept = await heightOf(page, 'currencies', true)
+  await expect(chapter(page, 'currencies').getByText(slug === 'qa-many' ? /to Nov 2026\. / : /to Nov 2026, early estimate\. /).filter({ visible: true })).toHaveCount(1, { timeout: 10_000 })
+  expect(Math.abs(await heightOf(page, 'currencies', false) - kept)).toBeLessThan(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
 
 for (const width of [390, 1440]) test(`quarters and many currencies that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {

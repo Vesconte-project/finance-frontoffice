@@ -186,7 +186,8 @@ export type ExpectedLine = {
 }
 
 export type ExpectedData = {
-  actual: { label: string; points: readonly SeriesPoint[] }
+  /** `unknown`: dates on which it can have changed and nobody knows to what, oldest first. A stepped line holds until there, and stops until its next point. */
+  actual: { label: string; points: readonly SeriesPoint[]; unknown?: readonly InstrumentDate[] }
   /** Current expectations, at most three. The first one's ranges are filled, the others' outlined. */
   expected: readonly ExpectedLine[]
   /** What each range covers, widest first: "95% of outcomes". */

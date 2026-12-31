@@ -7,7 +7,7 @@ import InRoomOf from '@/components/instruments/InRoomOf'
 import InstrumentHero, { MovedLead, type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
-import { earlyNote, monthSays, type ByMonth, type MarketLine } from '@/lib/instruments/markets'
+import { earlyNote, type ByMonth } from '@/lib/instruments/markets'
 import styles from './Market.module.css'
 
 const TRADED = 'traded', REAL = 'real'
@@ -45,16 +45,13 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
     const day = one.points[one.points.length - 1].date
     return { ...one, ...(one.asTraded ? { name: one.asTraded, room: one.name } : {}), of: day === ends ? undefined : day }
   })
-  return <InstrumentHero {...own} note={note} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads />
+  return <InstrumentHero {...own} leadRoom={undefined} note={note} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads />
 }
 
-/** The place of a price that is on its way: what will be said of it, as far as `line` is known. Its unit is not: those of goods that are said are farm animals, most often sold by the hundredweight. */
-function PriceRoom({ name, line, monthly }: { name: string; line: MarketLine | null; monthly: boolean }) {
-  const { says, about } = monthly ? monthSays(name, line?.title ?? name, line?.month) : { says: 'front contract', about: undefined }
-  return <div className={styles.priced} data-monthly={monthly || undefined}><MovedLead inLine value="+10.5%" says={['since Jan 2, 1986', says, `in US dollars a ${about ? 'hundredweight' : 'tonne'}`]} about={about} /></div>
-}
+/** What every price has over its chart, of no commodity. The goods that one by month is of are named only by its answer, in words of any length: they take their room from the chart. */
+const PriceLead = ({ monthly }: { monthly: boolean }) => <MovedLead inLine value="+10.5%" says={['since Jan 2, 1986', monthly ? 'average of the month' : 'front contract', 'in US dollars a tonne']} />
 
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */
-export function PriceChapter({ byMonth, line, monthly, ...study }: Omit<Parameters<typeof StudyChapter>[0], 'label' | 'room' | 'hero'> & Pick<AfterInflation, 'byMonth'> & { /** The line that is asked for, null while the commodity has not said which it has. */ line: MarketLine | null; /** It is a price by month. */ monthly: boolean }) {
-  return <StudyChapter {...study} label="Price" room={<PriceRoom name={study.name} line={line} monthly={monthly} />} hero={(own) => <PriceHero {...own} name={study.name} page={study.page} byMonth={byMonth} />} />
+export function PriceChapter({ byMonth, monthly, ...study }: Omit<Parameters<typeof StudyChapter>[0], 'label' | 'room' | 'hero'> & Pick<AfterInflation, 'byMonth'> & { /** It is a price by month. */ monthly: boolean }) {
+  return <StudyChapter {...study} label="Price" room={<div className={styles.priced} data-monthly={monthly || undefined}><PriceLead monthly={monthly} /></div>} hero={(own) => <PriceHero {...own} leadRoom={<PriceLead monthly={monthly} />} name={study.name} page={study.page} byMonth={byMonth} />} />
 }

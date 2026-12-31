@@ -4,6 +4,7 @@ import { createClerkClient } from '@clerk/backend'
 import { randomBytes } from 'node:crypto'
 import { qaqLastYear, tickerFinancialStatementsFixture } from './fixtures/ticker-page.mjs'
 import { windowStart, type HistoryTier } from '../lib/statement-period'
+import { hydrated } from './fixtures/hydrated'
 
 /**
  * Fundamentals by year and by quarter (docs/design/quarterly-view-spec.md) on fixture tickers:
@@ -120,6 +121,7 @@ test('the information note names the years drawn whose inflation covers eleven m
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QAQ/fundamentals')
+  await hydrated(page)
   const growth = page.locator('#revenue [data-block="growth"]')
   const about = growth.getByRole('button', { name: 'About growth after inflation' })
   const tip = growth.getByRole('tooltip')
@@ -146,6 +148,7 @@ test('the information note names the years drawn whose inflation covers eleven m
   await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
   // Quarters have no inflation, so nothing to say about its months.
   await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await hydrated(page)
   await expect(growth.locator('[data-growth-chart]')).toBeVisible()
   await expect(growth.locator('[data-note="months"]')).toHaveCount(0)
   expect(errors).toEqual([])
@@ -286,7 +289,7 @@ test('each view reads only the statements it draws, once', async ({ page }) => {
     await backendCalls()
     await page.goto(path)
     await expect(page.locator('#revenue [data-chart-frame]').first()).toBeVisible()
-    await page.waitForLoadState('networkidle')
+    await hydrated(page)
     const calls = await backendCalls()
     reads[view] = calls.flatMap((call) => {
       const url = new URL(call, stub)

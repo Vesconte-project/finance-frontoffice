@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The Model Lab alerts inbox on its synthetic fixtures (MODEL_LAB_FIXTURES=true).
@@ -94,7 +95,7 @@ test.describe('review capture', () => {
           await page.setViewportSize(size)
           await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
           await page.goto('/alerts')
-          await page.waitForLoadState('networkidle')
+          await hydrated(page)
           // The fixture-only "States" switcher is a review tool, not part of the page.
           await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
           const file = `${captureDir}/${screen.name}-${viewport}-${colorScheme}`
@@ -111,7 +112,7 @@ test.describe('review capture', () => {
         await page.setViewportSize(size)
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         await page.goto('/alerts')
-        await page.waitForLoadState('networkidle')
+        await hydrated(page)
         await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
         await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Recent strong performers/ }).click()
         await page.getByRole('button', { name: /^Remove filter/ }).waitFor()
