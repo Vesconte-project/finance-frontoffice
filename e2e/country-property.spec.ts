@@ -101,8 +101,7 @@ for (const [width, height, letters] of [[1440, 900, 0], [1024, 900, 0], [768, 90
 for (const width of [1440, 1024, 390]) test(`types of loans with many months missing keep the place of the line that counts them, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await page.goto(homes('czechia'), { waitUntil: 'commit' })
-  const height = ([top, next]: readonly number[]) => next - top, ids = ['types', 'loans']
-  const before = height(await topsOf(page, ids, true, 'types')), after = height(await topsOf(page, ids, false, 'types'))
+  const before = await heightOf(page, 'types', true), after = await heightOf(page, 'types', false)
   await expect(chapter(page, 'types')).toContainText('Qa Late Behind Homes: 77 of 121 months not published')
   expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
 })

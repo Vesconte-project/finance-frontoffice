@@ -152,7 +152,7 @@ MONTHS_OF['country:czechia'] = MONTHS_OF['country:denmark']
 const ANSWERS = {
   house_price_index_real: (id, name, few) => homePricesAnswer(id, name, { real: few ? shortLine : longLine, nominal: dearer(few ? shortLine : longLine), attribution: HOMES }),
   new_home_loan_rate: (id, name, few) => (few ? null : loanRatesAnswer(id, name, { own: rate('2003-01-01', 2.7, 0), all: rate('2003-01-01', 2.6, 0.6).filter(({ date }) => date !== '2020-05-01'), area: rate('2003-01-01', 3.1, 0.2), attribution: BANK })),
-  new_home_loans_variable: (id, name, few) => (few ? null : loanTypesAnswer(id, name, { own: (MONTHS_OF[id] ?? ((points) => points))(share(97.6, 12.3456)), area: share(44.9, 17.2), attribution: 'Source: Qa Bank, risk indicators.' })),
+  new_home_loans_variable: (id, name, few) => (few ? null : loanTypesAnswer(id, name, { own: (MONTHS_OF[id] ?? ((points) => points))(share(97.6, 12.3456)), area: share(44.9, 17.2), attribution: 'Source: Qa Bank series, risk assessment indicators (QAI).' })),
   price_to_income: (id, name, few) => (few ? null : incomesAnswer(id, name, { points: every('2000-01-01', '2025-01-01', 12).map((date, at) => ({ date, value: at === 25 ? 36.97 : round(10 * Math.sin(at / 4), 2) })), attribution: STATS })),
   new_home_loans: (id, name, few) => (few ? null : loansAnswer(id, name, { points: every('2003-01-01', '2026-10-01', 1).filter((date) => date !== '2015-02-01').map((date, at) => ({ date, value: 900e6 + at * 7e6 })), attribution: BANK })),
 }
