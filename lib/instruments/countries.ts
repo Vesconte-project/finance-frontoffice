@@ -1,5 +1,5 @@
 import type { ViewChoice } from '../view-params'
-import { COUNTRY_SETS, type BigDays, type CountryMapView, type CountryMeasure, type CountryRow, type CountrySet, type CountryShade, type LineMark } from './country'
+import { COUNTRY_SETS, markDate, type BigDays, type CountryMapView, type CountryMeasure, type CountryRow, type CountrySet, type CountryShade, type LineMark } from './country'
 import { ready, type Answer } from './answer'
 import type { ScatterAxis, ScatterItem } from './charts-time'
 import { decisionsKnown, type InstrumentEvents } from './events'
@@ -97,6 +97,8 @@ export type CountryMarket = {
   view: StudyView | null
   /** Its best and worst days. Null where the backend does not say them. */
   days: Answer<LargestDays | null>
+  /** How far it moved on the days its central bank decided. Null where the backend does not say it: no bank, or too few decisions. */
+  decisions: Answer<DecisionDays | null>
   /** Where its return came from. Null where the backend does not say it. */
   parts: Answer<ReturnParts | null>
   sources: IndicatorSources
@@ -104,6 +106,12 @@ export type CountryMarket = {
 /** The largest changes from one day with a price to the next, the largest first. */
 export type LargestDays = { since: InstrumentDate; /** The last day with a price before each long stretch without one, and the first after it. The change over it is in neither list. */ holes: readonly { from: InstrumentDate; to: InstrumentDate }[]; best: readonly DayStep[]; worst: readonly DayStep[]; sources: IndicatorSources }
 export type DayStep = { from: InstrumentDate; to: InstrumentDate; value: number }
+
+/** The size in the middle of some changes, up or down, how many they are, and how many were left out for want of a price. */
+export type UsualMove = { usual: number; days: number; without: number }
+export type DecisionDays = { since: InstrumentDate; decisions: UsualMove; others: UsualMove; /** The largest of them, up or down. */ largest: readonly DayStep[]; sources: IndicatorSources }
+/** The same as it is drawn. */
+export type DecisionMoves = { market: string; counts: string; rows: readonly RankedRow[]; largest: readonly RankedRow[]; note: string; sources: IndicatorSources }
 
 /** The same on the line of the market, with what is known to have come out on each day. */
 export type MarketDays = BigDays & { market: string; counts: string; unit: InstrumentUnit; /** Since when each kind of event is known, and what is left out. */ notes: readonly string[]; sources: IndicatorSources }
@@ -119,10 +127,27 @@ function leftOut(holes: LargestDays['holes']): string[] {
   const said = holes.map(({ from, to }) => `between ${formatInstrumentDate(from)} and ${formatInstrumentDate(to)}`)
   return [`No prices ${said.join(', nor ')}: the ${said.length > 1 ? 'changes over them are' : 'change over them is'} left out.`]
 }
+const marketName = ({ follows }: CountryMarket) => (follows ? `${follows.fund ? 'Fund ' : ''}${follows.name}` : 'Stock market')
+const inWords = (money: string | null) => (money ? `, in ${moneyWords(money)}` : '')
+const counted = (count: number, of: string) => `${count.toLocaleString('en-US')} ${count === 1 ? of : `${of}s`}`
+/** Null where nothing is said of them: the place then waits. */
+export function decisionMoves(market: CountryMarket | null): Answer<DecisionMoves | null> {
+  if (!market) return ready(null)
+  if (market.decisions.state !== 'ready') return market.decisions
+  const { decisions: { data: found }, context, money } = market
+  if (!found) return ready(null)
+  const { decisions, others } = found, left = [...(decisions.without ? [counted(decisions.without, 'decision day')] : []), ...(others.without ? [counted(others.without, 'other day')] : [])]
+  return ready({
+    market: marketName(market), counts: `Since ${formatInstrumentDate(found.since)}, ${context}${inWords(money)}`,
+    rows: [{ key: 'decisions', name: 'Decision days', basis: counted(decisions.days, 'day'), value: decisions.usual }, { key: 'others', name: 'Other days', basis: counted(others.days, 'day'), value: others.usual }],
+    largest: found.largest.map(({ from, to, value }) => ({ key: to, name: markDate({ date: to, ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }), value })),
+    note: ['The usual move is the middle one at the close, up or down, whether or not the rate changed.', ...(left.length ? [`Left out without a price: ${left.join(' and ')}.`] : [])].join(' '), sources: found.sources,
+  })
+}
 /** Null where the backend says no such days. An event is of a day when it came after the price before it, and a figure that is not the one of that day is not said. */
 export function marketDays(market: CountryMarket | null, events: InstrumentEvents | null): MarketDaysAnswer {
   if (!market) return ready(null)
-  const { missing, view, follows, context, money, value } = market
+  const { missing, view, context, money, value } = market
   if (missing) return ready({ missing, sources: [] })
   if (market.days.state !== 'ready') return market.days
   const days = market.days.data
@@ -141,7 +166,7 @@ export function marketDays(market: CountryMarket | null, events: InstrumentEvent
   const up = days.best.map(mark), down = days.worst.map(mark)
   return ready({
     points: view.series[0].points, gaps: view.gaps, up, down, unit: value.unit, sources: days.sources,
-    market: follows ? `${follows.fund ? 'Fund ' : ''}${follows.name}` : 'Stock market', counts: `Closes since ${formatInstrumentDate(days.since)}, ${context}${money ? `, in ${moneyWords(money)}` : ''}`,
+    market: marketName(market), counts: `Closes since ${formatInstrumentDate(days.since)}, ${context}${inWords(money)}`,
     notes: [
       ...(starts.length ? [`Beside each day, what came out: ${starts.map(({ words, from }) => `${words} since ${formatInstrumentDate(from)}`).join(' and ')}.`] : []),
       ...([...up, ...down].some(({ title }) => title.includes(' in force')) ? [IN_FORCE] : []), ...leftOut(days.holes),

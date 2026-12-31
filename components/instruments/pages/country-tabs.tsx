@@ -8,12 +8,13 @@ import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import { WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type DecisionMoves, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Country.module.css'
@@ -25,6 +26,8 @@ import styles from './Country.module.css'
 type At = { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first: Promise<Answer<unknown>> }
 
 const STUDY_ROOM = '30rem'
+/** Two middle moves can differ by less than a tenth. */
+const PRECISE = { kind: 'percent', decimals: 2 } as const
 
 /** The figure of the address over the years, with the newest of every other beside it. */
 export function StudyChapter({ name, page, study, title, latest, none }: Omit<At, 'first'> & { study: Promise<Answer<CountryStudy>>; title: string; latest: Promise<Answer<CountryLatest>>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
@@ -81,6 +84,22 @@ export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promis
       {(came) => (came ? (
         <InstrumentPanel note="Shares of output as published. Farming, building, mining and energy are not in either.">
           <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={came.series} gaps={came.gaps} />
+        </InstrumentPanel>
+      ) : waiting)}
+    </Answered>
+  )
+}
+
+/** How far the market moves on the days its central bank decides, beside the other days, and the largest of those moves. */
+export function DecisionsBlock({ moves, waiting, ...at }: At & { moves: Promise<Answer<DecisionMoves | null>> | Answer<DecisionMoves | null>; waiting: ReactNode }) {
+  return (
+    <Answered answer={moves} ticker={at.name} {...at} name="Moves on rate decisions" limit="instrument" compact around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
+      {(came) => (came ? (
+        <InstrumentPanel title={came.market} meta={came.counts} note={came.note}>
+          <h3 className={styles.heading}>Usual move in a day</h3>
+          <RankedBars even ariaLabel="Usual move in a day" unit={PRECISE} rows={came.rows} />
+          <h3 className={styles.heading}>Largest on decision days</h3>
+          <RankedBars even ariaLabel="Largest on decision days" unit={PRECISE} signed="price" rows={came.largest} />
         </InstrumentPanel>
       ) : waiting)}
     </Answered>

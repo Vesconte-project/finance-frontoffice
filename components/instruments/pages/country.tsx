@@ -6,7 +6,7 @@ import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
 import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
 import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
-import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { DaysBlock, DecisionsBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { RegionsChapter } from '@/components/instruments/pages/country-regions'
 import { HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
 import { CountryLineBlock, OtherCountriesChapter } from '@/components/instruments/pages/country-figures'
@@ -18,7 +18,7 @@ import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, COST_OF_LIVING_ELSEWHERE, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
-import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { decisionMoves, FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { companiesInBrief, countryCompanies, countryCompaniesIn, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { COST_MEASURES, hasAny, PROPERTY_MEASURES } from '@/lib/instruments/country-figures'
@@ -108,9 +108,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     const { events, here } = await eventsOf(view), page = instrumentHref('country', slug, 'calendar')
     // The market is asked for on every tab: its days cost no request more. What came out on them can fail, and they stay.
     const days = own.then((came): MarketDaysAnswer | Promise<MarketDaysAnswer> => (came.state !== 'ready' ? came : events.then((out) => marketDays(came.data, out.state === 'ready' ? out.data : null))))
+    const moves = own.then((came) => (came.state === 'ready' ? decisionMoves(came.data) : came))
     return {
-      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} waiting={waiting} /> } } },
-      foot: <SourceLines answers={[events, days]} />,
+      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, moves: { blocks: { 'Moves on rate decisions': (waiting: React.ReactNode) => <DecisionsBlock name={name} page={page} first={events} moves={moves} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} waiting={waiting} /> } } },
+      foot: <SourceLines answers={[events, moves, days]} />,
     }
   }
   const companies = async (view: TabView) => {

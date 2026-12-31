@@ -180,7 +180,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: [panel('Events', 230, 220, 'The reports, meetings and rate changes that the country has, past and due, each on its day.')],
       chapters: [
         [
-          chapter('moves', 'Release-day moves', 260, 220, 'How far the market usually moves on the day each report is published.'),
+          chapter('moves', 'Moves on rate decisions', 260, 220, 'How far the market usually moves on the days the central bank decides its rate.'),
           chapter('past', 'Expected and published', 260, 200, 'What was expected of each past report, what was published and how the market moved.'),
         ],
         chapter('days', 'Largest daily moves', 280, 220, 'The market’s best and worst days, with what was published on each.'),

@@ -53,3 +53,12 @@
   font-size: 0.75rem;
   line-height: 1.35;
 }
+
+/* ---------- Moves on rate decisions ---------- */
+
+.heading {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
