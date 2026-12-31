@@ -9,9 +9,9 @@
  * `tests/country-regions.test.ts` holds its codes to those of the register.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const [downloads, register, tool] = process.argv.slice(2)
 if (!tool) throw new Error('Usage: node scripts/country-outlines.mjs <downloads> <places.json> <mapshaper>')
@@ -19,13 +19,15 @@ const OUT = new URL('../lib/instruments/outlines/', import.meta.url).pathname
 /** The longer side of the drawing, and how close two corners of an outline can be. */
 const BOX = 1000, CORNER = 2.2
 
-const live = JSON.parse(readFileSync(register, 'utf8')).places.filter(({ last, replaced_by: gone }) => !last && !gone)
+/** Each office that defines places has a register of its own, beside that of Eurostat. */
+const live = readdirSync(dirname(register)).filter((file) => /^places(_\w+)?\.json$/.test(file)).flatMap((file) => JSON.parse(readFileSync(join(dirname(register), file), 'utf8')).places).filter(({ last, replaced_by: gone }) => !last && !gone)
 const plain = (name) => name.toLowerCase().replaceAll('ı', 'i').replaceAll('ø', 'o').normalize('NFD').replace(/[^a-z]/g, '')
 
 /**
  * `from`: file, its projection where the file does not say it, and what is kept of it. `name`: what a shape is called in it, or its code.
  * `same`: names that the register writes in another way, by code. `split`: a shape of several places, by where each part of it stands.
- * `frames`: far parts, each with a box of its own: which places, where, and how wide.
+ * `frames`: far parts, each with a box of its own: which places, where, and how wide. One with a `name` is not far but small: its places are drawn
+ * where they are, and again in the box, larger. `levels`: those that it has, the smallest first; a `municipality` is a part of no larger one.
  */
 const NE = (country, name = 'name') => ({ from: 'ne/ne_10m_admin_1_states_provinces.shp', keep: `adm0_a3=="${country}"`, name })
 const COUNTRIES = {
@@ -46,6 +48,8 @@ const COUNTRIES = {
     ...NE('FRA'), same: { FR102: 'Seien-et-Marne', FRF12: 'Haute-Rhin', FRY30: 'Guyane française' },
     frames: ['FRY1', 'FRY2', 'FRY3', 'FRY4', 'FRY5'].map((code, at) => ({ of: new RegExp(`^${code}`), x: 60 + at * 190, y: 1040, width: 110, height: 130 })),
   },
+  // The City of London and the Isles of Scilly have no rent of their own, and are not in the register.
+  GB: { from: 'gb/lad.json', keep: '/^[EW]/.test(LAD26CD)&&!/^E(06000053|09000001)$/.test(LAD26CD)', name: 'LAD26CD', levels: ['municipality'], frames: [{ of: /^E09/, x: 624, y: 44, width: 300, name: 'London' }] },
   IE: {
     from: 'ie/a.json', crs: 'EPSG:2157', name: 'ENG_NAME_VALUE', words: / (city and |city & )?(county|city) council$|^county /gi,
     same: {
@@ -75,6 +79,7 @@ const NATURAL_EARTH = join(downloads, NE('').from)
 function codesOf(code, { name, same = {}, split = {}, levels = ['nuts3'] }) {
   const country = code === 'EL' ? 'GR' : code, codes = {}
   for (const { place, name: own } of live.filter((one) => one.country === country && one.level === levels[0])) {
+    if (levels[0] === 'municipality') { codes[place] = place; continue }
     const names = [same[place] ?? own.replace(/s? län$|^Kraj | kraj$/g, '')].flat()
     for (const one of [...names, place]) codes[plain(one) || one] = place
     if (/^(NUTS|g_id)/.test(name)) codes[place] = place
@@ -129,20 +134,20 @@ function frame(features, { x, y, width, height }, levels) {
     }).join('')
   }
   const read = (end, key) => Object.fromEntries(json(`${out}-${end}.json`).features.map((feature) => [feature.properties[key], pathOf(feature)]))
-  return { size: [Math.round(across / unit), Math.round(down / unit)], paths: { ...(levels.includes('nuts3') ? { nuts3: read(3, 'id') } : {}), nuts2: read(2, 'parent') } }
+  return { size: [Math.round(across / unit), Math.round(down / unit)], paths: { ...(levels.includes('nuts3') ? { nuts3: read(3, 'id') } : {}), [levels.at(-1)]: read(2, 'parent') } }
 }
 
 for (const [code, about] of Object.entries(COUNTRIES)) {
   if (process.env.ONLY && !process.env.ONLY.split(',').includes(code)) continue
-  const { features } = shapesOf(code, about), levels = about.levels ?? ['nuts3', 'nuts2'], frames = about.frames ?? [], far = (feature) => frames.find(({ of }) => of.test(feature.properties.id))
+  const { features } = shapesOf(code, about), levels = about.levels ?? ['nuts3', 'nuts2'], frames = about.frames ?? [], far = (feature) => frames.find(({ of, name }) => !name && of.test(feature.properties.id))
   const main = frame(features.filter((feature) => !far(feature)), { x: 0, y: 0, width: BOX, height: BOX }, levels)
   const drawn = Object.fromEntries(levels.map((level) => [level, { ...main.paths[level] }])), insets = []
   let [left, top, right, bottom] = [0, 0, ...main.size]
-  for (const { of, x, y, width, height = width } of frames) {
+  for (const { of, x, y, width, height = width, name } of frames) {
     const own = frame(features.filter(({ properties }) => of.test(properties.id)), { x, y, width, height }, levels)
     for (const level of levels) for (const [id, path] of Object.entries(own.paths[level])) drawn[level][id] = (drawn[level][id] ?? '') + path
-    const pad = 14, inset = [x - pad, y - pad, own.size[0] + pad * 2, own.size[1] + pad * 2]
-    insets.push({ box: inset, only: Object.fromEntries(levels.flatMap((level) => { const ids = Object.keys(own.paths[level]); return ids.length === 1 ? [[level, ids[0]]] : [] })) }); left = Math.min(left, inset[0]); top = Math.min(top, inset[1]); right = Math.max(right, inset[0] + inset[2]); bottom = Math.max(bottom, inset[1] + inset[3])
+    const pad = 14, head = name ? 26 : 0, inset = [x - pad, y - pad - head, own.size[0] + pad * 2, own.size[1] + pad * 2 + head]
+    insets.push({ box: inset, ...(name ? { name } : {}), only: Object.fromEntries(levels.flatMap((level) => { const ids = Object.keys(own.paths[level]); return ids.length === 1 ? [[level, ids[0]]] : [] })) }); left = Math.min(left, inset[0]); top = Math.min(top, inset[1]); right = Math.max(right, inset[0] + inset[2]); bottom = Math.max(bottom, inset[1] + inset[3])
   }
   const sorted = (paths) => Object.fromEntries(Object.entries(paths).sort(([a], [b]) => (a < b ? -1 : 1)))
   const file = JSON.stringify({ box: [left - 4, top - 4, right - left + 8, bottom - top + 8], insets, ...Object.fromEntries(levels.map((level) => [level, sorted(drawn[level])])) })
