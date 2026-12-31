@@ -148,6 +148,7 @@ test('the information note names the years drawn whose inflation covers eleven m
   await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
   // Quarters have no inflation, so nothing to say about its months.
   await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await hydrated(page)
   await expect(growth.locator('[data-growth-chart]')).toBeVisible()
   await expect(growth.locator('[data-note="months"]')).toHaveCount(0)
   expect(errors).toEqual([])
