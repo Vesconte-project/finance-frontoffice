@@ -1,13 +1,15 @@
 import 'server-only'
-import { day, each, headOf, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, words } from './contract'
+import { day, each, flag, headOf, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, words, type Read } from './contract'
 import { NOT_YET, type Known } from './country-figures'
 import { lineIn, lineOf } from './country-line-reader'
-import { isPlaceFigure, LEFT_OUT, MARKS, placeFigure, type EmptyYear, type Place, type PlaceFigure, type PlaceLevel, type PlaceLine, type PlaceMark, type PlacesView } from './regions'
-import type { InstrumentUnit, SeriesGap } from './view'
+import { isPlaceFigure, LEFT_OUT, MARKS, placeFigure, type EmptyYear, type Place, type PlaceFigure, type PlaceLevel, type PlaceLine, type PlaceMark, type PlaceRent, type PlacesView } from './regions'
+import type { InstrumentDate, InstrumentUnit, SeriesGap } from './view'
 
 /** The one file that knows how the backend speaks of the regions of a country: `/places`, and `/study?place=`. An answer of another shape is refused whole. */
 
-const levelIn = oneOf<PlaceLevel>('nuts2', 'nuts3'), yearIn = (value: unknown, where: string) => periodOf(day(value, where), 'year', where)
+const levelIn = oneOf<PlaceLevel>('nuts2', 'nuts3', 'municipality'), yearIn: Read<InstrumentDate> = (value, where) => periodOf(day(value, where), 'year', where)
+/** A year of rent is of a month, and every other figure is of a year. */
+const everyOf = (figure: PlaceFigure) => (placeFigure(figure).rent ? 'month' : 'year'), dateIn = (figure: PlaceFigure): Read<InstrumentDate> => (value, where) => periodOf(day(value, where), everyOf(figure), where)
 /** A mark that is not known here is still said. */
 const marksIn = each((value, where): PlaceMark => { const mark = words(value, where); return Object.hasOwn(MARKS, mark) ? mark as PlaceMark : 'other' })
 
@@ -29,6 +31,13 @@ function rounded(value: number, { kind }: InstrumentUnit): number {
   const step = 10 ** (String(Math.trunc(value)).length - 6), at = Math.floor(value / step), over = value / step - at
   return (over > 0.5 || (over === 0.5 && at % 2 === 1) ? at + 1 : at) * step
 }
+/** A rent, or a price, of a home: an amount to be written whole. */
+const homeMoney = (value: unknown, where: string, per?: string): InstrumentUnit => { const sent = object(value, where); oneOf('money', 'money-compact')(sent.kind, `${where}.kind`); if (per) oneOf(per)(sent.per, `${where}.per`); return { kind: 'money', currency: words(sent.currency, `${where}.currency`), decimals: 0 } }
+const moneyIn = (value: unknown) => { const sent = object(value, 'rentAndPrice'); return { rent: homeMoney(sent.rent, 'rentAndPrice.rent', 'month'), price: homeMoney(sent.price, 'rentAndPrice.price') } }
+function rentIn(value: unknown, where: string): PlaceRent {
+  const own = object(value, where), share = (key: string) => orNull(number)(own[key], `${where}.${key}`)
+  return { month: dateIn('year_of_rent_flats')(own.date, `${where}.date`), late: flag(own.late, `${where}.late`), rent: number(own.rent, `${where}.rent`), price: number(own.price, `${where}.price`), yearBefore: share('yearBefore'), fiveYearsBefore: share('fiveYearsBefore') }
+}
 const WHOLE = 'country'
 const creditedIn = (raw: { sources?: unknown }, figure: PlaceFigure) => sourcesIn(raw.sources, { [figure]: placeFigure(figure).label.toLowerCase(), [WHOLE]: 'the whole country' })
 /** The years that no region has, each with why. */
@@ -48,22 +57,22 @@ export function readPlaces(payload: unknown, id: string): Known<PlacesView> {
   if (missing === 'no_places' || missing === 'no_source') return missing === 'no_places' ? NOT_YET : null
   const figure = words(raw.figure, 'figure')
   if (!isPlaceFigure(figure)) return refuse('figure')
-  oneOf('year')(raw.every, 'every')
+  oneOf(everyOf(figure))(raw.every, 'every')
   basisIn(raw.basis, figure)
-  const unit = unitIn(raw.unit, 'unit', figure), whole = orNull(object)(raw.whole, 'whole')
+  const { rent } = placeFigure(figure), unit = unitIn(raw.unit, 'unit', figure), whole = orNull(object)(raw.whole, 'whole')
   const seen = new Set<string>(), places = each((item, where): Place => {
     const one = object(item, where), own = words(one.id, `${where}.id`), parent = orNull(object)(one.parent, `${where}.parent`), value = orNull(number)(one.value, `${where}.value`), last = maybe(yearIn)(one.lastYear, `${where}.lastYear`)
     if (seen.has(own)) refuse(`${where}.id`)
     seen.add(own)
-    if (value === null) oneOf('not_this_year', 'no_source')(one.missing, `${where}.missing`)
-    return { id: own, name: words(one.name, `${where}.name`), parent: parent && words(parent.id, `${where}.parent.id`), value: value === null ? null : rounded(value, unit), marks: marksIn(one.marks, `${where}.marks`), ...(value === null && last ? { last } : {}) }
+    const missing = value === null ? oneOf('not_this_year', 'no_source', 'not_known_then')(one.missing, `${where}.missing`) : null
+    return { id: own, name: words(one.name, `${where}.name`), parent: parent && words(parent.id, `${where}.parent.id`), value: value === null ? null : rounded(value, unit), marks: marksIn(one.marks, `${where}.marks`), ...(value === null && last ? { last } : {}), ...(missing === 'not_known_then' ? { later: true } : {}), ...(rent && value !== null ? { rent: rentIn(one.yearOfRent, `${where}.yearOfRent`) } : {}) }
   })(raw.places, 'places')
   // Without a year that most of them have there is no figure at all, and each still has its line.
   if (!places.length || places.some(({ value }) => value !== null) === (missing === 'few_places')) refuse('places')
   return {
     // A measure that is new in the backend waits for its words here.
     figure, figures: figuresIn(raw.figures),
-    level: levelIn(raw.level, 'level'), unit, period: missing ? null : yearIn(raw.date, 'date'), places,
+    level: levelIn(raw.level, 'level'), codes: words(raw.classification, 'classification'), unit, ...(rent ? { money: moneyIn(raw.rentAndPrice) } : {}), period: missing ? null : dateIn(figure)(raw.date, 'date'), places,
     whole: whole && { name, value: rounded(number(whole.value, 'whole.value'), unit), marks: marksIn(whole.marks, 'whole.marks') }, empty: emptyIn(raw.emptyYears, 'emptyYears'), sources: creditedIn(raw, figure),
   }
 }
@@ -80,18 +89,18 @@ function gapsBy(holes: readonly SeriesGap[], empty: readonly EmptyYear[]): Serie
 }
 
 export function readPlaceLine(payload: unknown, id: string, place: string, figure: PlaceFigure): PlaceLine {
-  const came = lineIn(payload, id, figure, 'year'), raw = came?.raw ?? headOf(payload, id, 'country').raw, own = object(raw.place, 'place'), name = words(own.name, 'place.name')
+  const every = everyOf(figure), dated = dateIn(figure), came = lineIn(payload, id, figure, every), raw = came?.raw ?? headOf(payload, id, 'country').raw, own = object(raw.place, 'place'), name = words(own.name, 'place.name')
   if (own.id !== place) refuse('place.id')
   if (!came) return { figure, id: place, name, unit: null, points: [], gaps: [], whole: null, marks: [], redrawn: null, sources: [] }
   basisIn(raw.basis, figure)
-  const lines = each((item, where) => lineOf(item, where, 'year'))(raw.series, 'series'), [mine] = lines, whole = lines.find(({ key }) => key === WHOLE)
+  const lines = each((item, where) => lineOf(item, where, every))(raw.series, 'series'), [mine] = lines, whole = lines.find(({ key }) => key === WHOLE)
   if (mine?.key !== place) refuse('series')
   const unit = unitIn(raw.unit, 'unit', figure), drawn = (points: PlaceLine['points']) => points.map((point) => ({ ...point, value: rounded(point.value, unit) }))
   const since = maybe(yearIn)(own.inForceSince, 'place.inForceSince'), was = each((item, where) => words(object(item, where).name, `${where}.name`))(own.replaces, 'place.replaces')
   return {
-    figure, id: place, name, unit, points: drawn(mine.points), ...(mine.breaks ? { breaks: mine.breaks } : {}), gaps: [...gapsBy(mine.gaps, emptyIn(own.emptyYears, 'place.emptyYears')), ...(whole?.gaps ?? []).map(({ from, to }) => ({ from, to, series: 'whole', reason: LEFT_OUT.not_known }))],
+    figure, id: place, name, unit, points: drawn(mine.points), ...(mine.breaks ? { breaks: mine.breaks } : {}), gaps: [...(every === 'year' ? gapsBy(mine.gaps, emptyIn(own.emptyYears, 'place.emptyYears')) : mine.gaps.map((gap) => ({ ...gap, series: 'own', reason: LEFT_OUT.not_known }))), ...(whole?.gaps ?? []).map(({ from, to }) => ({ from, to, series: 'whole', reason: LEFT_OUT.not_known }))],
     whole: whole ? { name: came.name, points: drawn(whole.points), ...(whole.breaks ? { breaks: whole.breaks } : {}) } : null,
-    marks: each((item, where) => { const one = object(item, where); return { date: yearIn(one.date, `${where}.date`), marks: marksIn(one.marks, `${where}.marks`) } })(own.marks, 'place.marks'),
+    marks: each((item, where) => { const one = object(item, where); return { date: dated(one.date, `${where}.date`), marks: marksIn(one.marks, `${where}.marks`) } })(own.marks, 'place.marks'),
     redrawn: since && was.length && mine.points[0].date < since ? { since, was } : null, sources: creditedIn(raw, figure),
   }
 }

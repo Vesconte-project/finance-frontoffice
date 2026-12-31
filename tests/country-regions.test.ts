@@ -7,7 +7,7 @@ import { AnswerError } from '../lib/instruments/contract'
 import { NOT_YET } from '../lib/instruments/country-figures'
 import { centreOf, nextPlace } from '../lib/instruments/outline-geometry'
 import { OUTLINES, outlinesOf } from '../lib/instruments/outlines'
-import { lineWords, leftOut, missingOf, placeIn, ranked, rowsOf, shadeLimits, shadesOf, viewWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
+import { calledOf, foundIn, lineWords, leftOut, missingOf, placeIn, ranked, rentWords, rowsOf, shadeLimits, shadesOf, viewWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
 import { readOpening, readPlaceLine, readPlaces } from '../lib/instruments/regions-reader'
 import { countryRegions } from '../lib/instruments/regions-source'
 // The answers of the stub backend.
@@ -28,7 +28,7 @@ test('every outline is of a region in force, and every region of a country with 
   for (const [country, { levels, size }] of Object.entries(OUTLINES)) {
     const file = JSON.parse(fileOf(country))
     assert.deepEqual([file.box[2], file.box[3]], [...size], country)
-    assert.deepEqual(['nuts3', 'nuts2'].filter((level) => level in file), [...levels], country)
+    assert.deepEqual(['nuts3', 'nuts2', 'municipality'].filter((level) => level in file), [...levels], country)
     for (const level of levels) assert.deepEqual(Object.keys(file[level]).sort(), [...codes[country][level]].sort(), `${country} ${level}`)
     for (const { only } of file.insets) for (const [level, id] of Object.entries(only)) assert.ok(id as string in file[level], `${country} ${id}`)
   }
@@ -49,13 +49,17 @@ test('every outline names its source with a link, and none is of Eurostat', () =
   }
   assert.deepEqual(OUTLINES.DE.credit.slice(0, 2).map(({ words }) => words), ['© BKG (2026)', 'dl-de/by-2-0'])
   assert.deepEqual(OUTLINES.FI.credit.map(({ words }) => words), ['Statistics Finland, regions 2024, downloaded December 30, 2026', 'CC BY 4.0'])
+  assert.deepEqual(OUTLINES.GB.credit.map(({ words }) => words), ['Source: Office for National Statistics licensed under the Open Government Licence v.3.0', 'Contains OS data © Crown copyright and database right 2026'])
   assert.deepEqual(OUTLINES.PT.credit.slice(0, 2).map(({ words }) => words), ['Direção-Geral do Território', 'CC BY 4.0'])
 })
 
 test('a level without outlines has no map', () => {
-  assert.equal(outlinesOf('PL911', 'nuts3'), null)
-  assert.equal(outlinesOf('DK011', 'nuts3'), null)
-  assert.equal(outlinesOf('DK01', 'nuts2'), OUTLINES.DK)
+  const of = (id: string, level: PlaceLevel, list = 'NUTS 2024') => outlinesOf({ level, codes: list, places: [{ id }] })
+  assert.equal(of('PL911', 'nuts3'), null)
+  assert.equal(of('DK011', 'nuts3'), null)
+  assert.deepEqual(of('DK01', 'nuts2'), { ...OUTLINES.DK, country: 'DK' })
+  assert.equal(of('E06000001', 'municipality', 'Local authorities 2026')?.country, 'GB')
+  assert.equal(of('E06000001', 'municipality', 'Local authorities 2028'), null, 'the outlines of one list are not drawn for the places of another')
 })
 
 test('the regions of a year are read with what they lack', () => {
@@ -215,11 +219,58 @@ test('an arrow goes to the nearest region on that side', () => {
 })
 
 test('from each region of a map the arrows reach every other one', () => {
-  for (const country of ['PT', 'DE', 'FR', 'NO']) {
-    const spots = new Map(Object.entries(JSON.parse(fileOf(country)).nuts3 as Record<string, string>).map(([id, path]) => [id, centreOf(path)])), [first] = spots.keys(), seen = new Set([first]), left = [first]
+  for (const country of ['PT', 'DE', 'FR', 'NO', 'GB']) {
+    const spots = new Map(Object.entries(((file) => file.nuts3 ?? file.municipality)(JSON.parse(fileOf(country))) as Record<string, string>).map(([id, path]) => [id, centreOf(path)])), [first] = spots.keys(), seen = new Set([first]), left = [first]
     for (let at = left.pop(); at; at = left.pop()) for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { const next = nextPlace(key, at, spots, [])!; if (!seen.has(next)) { seen.add(next); left.push(next) } }
     assert.equal(seen.size, spots.size, country)
   }
+})
+
+const RENTED = 'country:qa-homes-rents', FLATS = 'year_of_rent_flats', TERRACED = 'year_of_rent_terraced_houses'
+const rents = (change: (body: Json) => void = () => {}) => { const body = sent(RENTED, 'places', { figure: FLATS }); change(body); return readPlaces(body, RENTED) as PlacesView }
+const rentLine = (at: string, change: (body: Json) => void = () => {}) => { const body = sent(RENTED, 'study', { place: at, line: FLATS }); change(body); return readPlaceLine(body, RENTED, at, FLATS) }
+
+test('a year of rent is read by month, with the rent and the price of each place', () => {
+  const view = rents((body) => { body.places[0].value = 7.1; body.places[0].yearOfRent = { date: '2026-10-01', rent: 1156, price: 194576, late: false, yearBefore: 6.8, fiveYearsBefore: null } })
+  assert.deepEqual([view.figures, view.level, view.period, view.whole, view.places.length], [[FLATS, TERRACED], 'municipality', '2026-10', null, 316])
+  assert.deepEqual(view.places[0].rent, { month: '2026-10', late: false, rent: 1156, price: 194576, yearBefore: 6.8, fiveYearsBefore: null })
+  assert.deepEqual(rentWords(view, view.places[0]).map(({ says }) => says), ['£1,156 a month', '£194,576', 'Oct 2026', '6.8%', null])
+  assert.deepEqual([view.places[4].value, view.places[4].rent, missingOf(view.places[4]), rentWords(view, view.places[4])], [null, undefined, 'No figures', []])
+  assert.equal(viewWords(view), 'Twelve months of rent as a share of the price of flats, before costs, Oct 2026 · Local authorities of England and Wales')
+  assert.deepEqual([calledOf(view).one, calledOf({ level: 'municipality', codes: 'Another list 2026' }).one], ['local authority', 'municipality'])
+})
+
+test('a place of another month says it, and one that is late says that too', () => {
+  const view = rents(), rows = new Map(rowsOf(view.places, undefined, view.period).map((row) => [row.key, row.basis]))
+  assert.deepEqual([2, 3, 0].map((at) => rows.get(view.places[at].id)), ['May 2026, late', 'Sep 2026', undefined])
+  assert.equal(rentWords(view, view.places[2])[2].says, 'May 2026, late')
+})
+
+test('a place whose figure was read after the past day says so', () => {
+  const view = rents((body) => { body.places[4].missing = 'not_known_then' })
+  assert.deepEqual([missingOf(view.places[4]), rowsOf(view.places).at(-1)?.missing], ['Not known then', 'Not known then'])
+  assert.throws(() => rents((body) => { body.places[4].missing = 'something_new' }), AnswerError)
+})
+
+test('a year of rent of another shape is refused whole', () => {
+  const changes: ((body: Json) => void)[] = [
+    (body) => { body.every = 'year' }, (body) => { body.date = '2026-10-15' }, (body) => { delete body.places[0].yearOfRent }, (body) => { body.places[0].yearOfRent.rent = null }, (body) => { delete body.places[0].yearOfRent.late },
+    (body) => { body.rentAndPrice = null }, (body) => { body.rentAndPrice.rent.per = 'week' }, (body) => { body.rentAndPrice.price.kind = 'count' }, (body) => { body.unit.kind = 'per_thousand' }, (body) => { body.classification = null },
+  ]
+  changes.forEach((change, at) => assert.throws(() => rents(change), AnswerError, `change ${at}`))
+})
+
+test('the line of a year of rent goes by month, with its missing months open and no line of the country', () => {
+  const [, , , , without, , holed] = rents().places, own = rentLine(holed.id)
+  assert.deepEqual([own.points.at(-1)?.date, own.whole, own.gaps], ['2026-10', null, [{ from: '2024-03', to: '2024-03', series: 'own', reason: 'No figures' }]])
+  assert.deepEqual(rentLine(without.id).points, [])
+  assert.equal(lineWords({ redrawn: null, marks: ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((date) => ({ date, marks: ['provisional'] as const })) }), 'Provisional: 5 months from Jun 2026 to Oct 2026.')
+  assert.throws(() => rentLine(holed.id, (body) => { body.every = 'year' }), AnswerError)
+})
+
+test('a place is found by any part of its name, with or without its accents', () => {
+  const all = ['Ynys Môn', 'Bristol, City of', 'City of Qa'].map((name) => ({ name })), names = (term: string) => foundIn(all, term).map(({ name }) => name)
+  assert.deepEqual([names('mon'), names(' of CITY'), names('MÔN'), names('leeds')], [['Ynys Môn'], ['Bristol, City of', 'City of Qa'], ['Ynys Môn'], []])
 })
 
 /** The backend, answered by the stub. */
@@ -268,6 +319,7 @@ test('the site answers on a measure and on a region, and asks the backend nothin
     assert.equal((await (await get(getPlaces, HOMES, 'figure=home_income&known=2026-12-30')).json()).figure, 'home_income')
     assert.match(asked[0], /figure=home_income&known_on=2026-12-30$/)
     assert.equal((await (await get(getLine, HOMES, 'place=PT150&figure=net_arrivals')).json()).id, 'PT150')
+    assert.equal((await (await get(getLine, RENTED, `place=E06000001&figure=${FLATS}`)).json()).id, 'E06000001')
     const before = asked.length
     for (const [from, id, query] of [[getPlaces, HOMES, 'figure=other'], [getPlaces, 'fund:x', 'figure=home_income'], [getPlaces, HOMES, 'figure=home_income&known=x'], [getLine, HOMES, 'place=../x&figure=home_income'], [getLine, HOMES, 'place=PT150&figure=x']] as const) assert.equal((await get(from, id, query)).status, 400, query)
     assert.equal(asked.length, before)

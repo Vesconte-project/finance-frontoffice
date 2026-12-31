@@ -92,6 +92,19 @@
   cursor: pointer;
 }
 
+.insetName {
+  /* In the units of the drawing, which a phone shows at a third of their size and a wide page at half. */
+  fill: var(--text-small);
+  font-size: 34px;
+  pointer-events: none;
+}
+
+@container instrument-page (width >= 60rem) {
+  .insetName {
+    font-size: 24px;
+  }
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;

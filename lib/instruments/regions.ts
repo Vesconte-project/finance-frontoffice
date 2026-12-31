@@ -7,11 +7,18 @@ import type { InstrumentDate, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint 
  * A country by region: one measure at a time, on a map and in a list, and the line of one region over the years. A measure is an entry
  * of `PLACE_FIGURES`, with every word about it; `regions-reader.ts` reads them and `components/instruments/pages/country-regions.tsx`
  * draws them. Nothing is worked out here: no average of the regions, no score, and no figure of another year or of a larger region.
+ *
+ * A measure is of one year of the whole map or, with `rent`, of the last month of each place, which then says its own.
  */
 
-/** The backend's names of the two sizes of region: `nuts2` is made of `nuts3`. Not every measure comes for the small ones. */
-export type PlaceLevel = 'nuts2' | 'nuts3'
-export const LEVELS: Readonly<Record<PlaceLevel, string>> = { nuts3: 'Smaller regions', nuts2: 'Larger regions' }
+/** The backend's names of the sizes of place: `nuts2` is made of `nuts3`, and a `municipality` has a council of its own. Not every measure comes for the small ones. */
+export type PlaceLevel = 'nuts2' | 'nuts3' | 'municipality'
+/** What the places of a map are called: one of them, and all of them. */
+type Called = { one: string; all: string }
+const LEVELS: Readonly<Record<PlaceLevel, Called>> = { nuts3: { one: 'region', all: 'Smaller regions' }, nuts2: { one: 'region', all: 'Larger regions' }, municipality: { one: 'municipality', all: 'Municipalities' } }
+/** Where the office that lists them has a name of its own for them, by its list without the year. */
+const LISTS: Readonly<Record<string, Called>> = { 'Local authorities': { one: 'local authority', all: 'Local authorities of England and Wales' } }
+export const calledOf = ({ level, codes }: Pick<PlacesView, 'level' | 'codes'>): Called => LISTS[codes.replace(/ \d{4}$/, '')] ?? LEVELS[level]
 
 type Kept = {
   /** One or two words, in the choice of measures. */
@@ -29,16 +36,26 @@ type Kept = {
   adds?: true
   /** What has to be known of it. */
   note?: string
+  /** A year of rent in the price, each place in its own last month. */
+  rent?: true
 }
+const yearOfRent = (homes: string) => ({
+  label: `Year of rent, ${homes}`, counts: `Twelve months of rent as a share of the price of ${homes}, before costs`, sent: 'percent', basis: null, rent: true,
+  note: 'The rent is the average under new and old contracts, not what a new letting would bring. The homes let and the homes sold are not the same homes. The two averages are made differently, so the share runs a little high. The figure of each month is an average of three months. Both are estimates and are revised; places with few sales move more.',
+} as const)
 export const PLACE_FIGURES = {
   net_arrivals: { label: 'Net arrivals', counts: 'People who moved in less those who moved out, per 1,000 residents', sent: 'per_thousand', basis: null, signed: true, per: 'per 1,000 residents', note: 'Moves inside the country count too, and so do corrections of the count.' },
   population_change: { label: 'Population change', counts: 'People gained or lost in the year, per 1,000 residents', sent: 'per_thousand', basis: null, signed: true, per: 'per 1,000 residents', note: 'Counts births, deaths and moves.' },
   home_income: { label: 'Income', counts: 'After taxes, per person a year', sent: 'money', basis: 'current_prices', per: 'per person a year', note: 'Before inflation.' },
   unemployment_15_to_74: { label: 'Unemployment', counts: 'Without a job, of people aged 15 to 74 who work or look for work', sent: 'percent', basis: null, note: 'From a survey, so small regions move more from year to year.' },
   short_let_nights: { label: 'Short lets', counts: 'Nights that guests stayed in the year', sent: 'count', basis: null, per: 'nights', adds: true, note: 'Booked on the large platforms. A big region has more nights because it is big.' },
+  year_of_rent_flats: yearOfRent('flats'),
+  year_of_rent_terraced_houses: yearOfRent('terraced houses'),
 } as const satisfies Record<string, Kept>
 export type PlaceFigure = keyof typeof PLACE_FIGURES
 export const placeFigure = (figure: PlaceFigure): Kept => PLACE_FIGURES[figure]
+/** The countries whose places have a year of rent: their block is taller, and its room is kept before the answer comes. */
+export const RENTED: ReadonlySet<string> = new Set(['country:united-kingdom'])
 /** A figure as it is written, a change with its sign. */
 export const placeWords = ({ figure, unit }: Pick<PlacesView, 'figure' | 'unit'>, value: number, short = false) => (placeFigure(figure).signed ? formatSignedInstrumentValue : formatInstrumentValue)(value, unit, short)
 export const isPlaceFigure = (key: string): key is PlaceFigure => Object.hasOwn(PLACE_FIGURES, key)
@@ -58,7 +75,13 @@ export type Place = {
   marks: readonly PlaceMark[]
   /** The year of its last figure, for one without a figure in the year of the map. */
   last?: InstrumentDate
+  /** Of a past day: it has a figure now, which had not been read by then. */
+  later?: true
+  /** What a year of rent is worked out from. */
+  rent?: PlaceRent
 }
+/** Of the month of a place: its rent, its price, and the share of the same month in earlier years. `late`: the month is too old to be the one of today. */
+export type PlaceRent = { month: InstrumentDate; late: boolean; rent: number; price: number; yearBefore: number | null; fiveYearsBefore: number | null }
 /** Why no region has a year. `not_known`: the region of a line alone has none. */
 export const LEFT_OUT = {
   places_do_not_add_up: 'The regions do not add up to the country', not_compared: 'Not compared with the country yet', not_published: 'Not published', not_known: 'No figures',
@@ -72,7 +95,11 @@ export type PlacesView = {
   /** Those that the country has, in the order to show. */
   figures: readonly PlaceFigure[]
   level: PlaceLevel
+  /** The list that the codes are of, with its year: the outlines have to be of the same one. */
+  codes: string
   unit: InstrumentUnit
+  /** How the rent and the price of each place are written. */
+  money?: { rent: InstrumentUnit; price: InstrumentUnit }
   /** Null where no year has a figure of most regions: none is drawn with one, and each has its line. */
   period: InstrumentDate | null
   places: readonly Place[]
@@ -107,11 +134,34 @@ export type RegionsOpening = { view: PlacesView; line: Answer<PlaceLine> }
 /** The highest first, then by name those that had a figure once, and those that never had one. */
 export const ranked = (places: readonly Place[]): Place[] => [...places].sort((a, b) => (a.value === null || b.value === null ? Number(a.value === null) - Number(b.value === null) || Number(!a.last) - Number(!b.last) : b.value - a.value) || a.name.localeCompare(b.name, 'en'))
 
-export const missingOf = ({ last }: Place) => (last ? `Last in ${last}` : 'No figures')
-/** The rows of the list. `shades`: those of the map beside it, where there is one. */
-export const rowsOf = (places: readonly Place[], shades?: ReadonlyMap<string, string>): RankedRow[] => ranked(places).map((place) => ({
-  key: place.id, name: place.name, value: place.value, selectable: true, ...(place.value === null ? { missing: missingOf(place) } : {}), ...(shades?.has(place.id) ? { shade: shades.get(place.id) } : {}), ...(place.marks.length ? { basis: place.marks.map((mark) => MARKS[mark]).join(', ') } : {}),
+/** "Oct 2026", and that it is late. */
+export const monthOf = ({ month, late }: Pick<PlaceRent, 'month' | 'late'>) => `${formatInstrumentDate(month)}${late ? ', late' : ''}`
+/** What a place is worked out from, for the one that is chosen: each with its name. */
+export function rentWords({ unit, money }: Pick<PlacesView, 'unit' | 'money'>, { rent: own }: Pick<Place, 'rent'>): { label: string; says: string | null }[] {
+  if (!own || !money) return []
+  const share = (value: number | null) => (value === null ? null : formatInstrumentValue(value, unit))
+  return [
+    { label: 'Average rent', says: `${formatInstrumentValue(own.rent, money.rent)} a month` }, { label: 'Average price', says: formatInstrumentValue(own.price, money.price) }, { label: 'Month', says: monthOf(own) },
+    { label: 'One year before', says: share(own.yearBefore) }, { label: 'Five years before', says: share(own.fiveYearsBefore) },
+  ]
+}
+
+export const missingOf = ({ last, later }: Place) => (later ? 'Not known then' : last ? `Last in ${last}` : 'No figures')
+/** What a row says under its name: a month that is not that of the map or is late, and what the source marked. */
+const basisOf = ({ rent, marks }: Place, period?: InstrumentDate | null) => [...(rent && (rent.late || rent.month !== period) ? [monthOf(rent)] : []), ...marks.map((mark) => MARKS[mark])].join(', ')
+/** The rows of the list. `shades`: those of the map beside it, where there is one. `period`: that of the map. */
+export const rowsOf = (places: readonly Place[], shades?: ReadonlyMap<string, string>, period?: InstrumentDate | null): RankedRow[] => ranked(places).map((place) => ({
+  key: place.id, name: place.name, value: place.value, selectable: true, ...(place.value === null ? { missing: missingOf(place) } : {}), ...(shades?.has(place.id) ? { shade: shades.get(place.id) } : {}), ...(basisOf(place, period) ? { basis: basisOf(place, period) } : {}),
 }))
+
+/** From so many places on, one is looked for by its name. */
+export const SEARCHED = 100
+const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/** Those whose name has every word that was written, with or without its accents. */
+export function foundIn<One extends { name: string }>(places: readonly One[], term: string): One[] {
+  const words = plain(term).split(/\s+/).filter(Boolean)
+  return places.filter(({ name }) => { const own = plain(name); return words.every((word) => own.includes(word)) })
+}
 
 /**
  * The region that stands for the one a reader chose, in a measure that can be of other regions: itself, the larger one that it
@@ -161,7 +211,7 @@ export function shadeLimits(view: Parameters<typeof shadesOf>[0], shades: Readon
 }
 
 /** "After taxes, per person a year, 2023 · Larger regions". A country of one region has no size of them. */
-export const viewWords = ({ figure, period, level, places }: Pick<PlacesView, 'figure' | 'period' | 'level' | 'places'>) => `${placeFigure(figure).counts}${period ? `, ${formatInstrumentDate(period)}` : ''}${places.length > 1 ? ` · ${LEVELS[level]}` : ''}`
+export const viewWords = ({ figure, period, level, codes, places }: Pick<PlacesView, 'figure' | 'period' | 'level' | 'codes' | 'places'>) => `${placeFigure(figure).counts}${period ? `, ${formatInstrumentDate(period)}` : ''}${places.length > 1 ? ` · ${calledOf({ level, codes }).all}` : ''}`
 
 /** In the place of the year, where there is none. */
 export const FEW_PLACES = 'No single year has figures for most of these regions. Each one has its own line.'
@@ -173,7 +223,7 @@ export function leftOut({ period, empty }: Pick<PlacesView, 'period' | 'empty'>)
   return years.size ? [...years].map(([reason, dates]) => `${dates.join(', ')}: ${LEFT_OUT[reason].toLowerCase()}.`).join(' ') : null
 }
 
-/** More years than these are said by how many there are. */
+/** More years, or months, than these are said by how many there are. */
 const NAMED = 4
 /** What the line of a region has to say of itself: what its source marked, and that it was drawn anew. */
 export function lineWords({ marks, redrawn }: Pick<PlaceLine, 'marks' | 'redrawn'>): string {
@@ -181,6 +231,6 @@ export function lineWords({ marks, redrawn }: Pick<PlaceLine, 'marks' | 'redrawn
   for (const { date, marks: said } of marks) for (const mark of said) years.set(mark, [...(years.get(mark) ?? []), date])
   return [
     redrawn ? `This region was drawn in ${redrawn.since}, in place of ${listed(redrawn.was)}. Earlier years are worked out by the source.` : null,
-    ...[...years].map(([mark, dates]) => `${MARKS[mark]}: ${dates.length > NAMED ? `${dates.length} years from ${dates[0]} to ${dates[dates.length - 1]}` : listed(dates)}.`),
+    ...[...years].map(([mark, dates]) => `${MARKS[mark]}: ${dates.length > NAMED ? `${dates.length} ${dates[0].length > 4 ? 'months' : 'years'} from ${formatInstrumentDate(dates[0])} to ${formatInstrumentDate(dates[dates.length - 1])}` : listed(dates.map(formatInstrumentDate))}.`),
   ].filter(Boolean).join(' ')
 }

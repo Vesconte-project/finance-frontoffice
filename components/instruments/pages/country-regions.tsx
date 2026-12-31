@@ -11,19 +11,20 @@ import { Block, None, type At, type Came } from '@/components/instruments/pages/
 import MarketLimit from '@/components/stocks/MarketLimit'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import Button from '@/components/ui/Button'
+import Input from '@/components/ui/Input'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { dataOf, heldOf, limitOf, useKeyedReads, type Held } from '@/hooks/useKeyedReads'
 import { NO_FIGURES, NO_FIGURES_HERE } from '@/lib/instruments/country-figures'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { outlinesOf, type Outlines } from '@/lib/instruments/outlines'
-import { leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, FEW_PLACES, rowsOf, shadeLimits, shadesOf, viewWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
+import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, RENTED, rentWords, FEW_PLACES, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
 import styles from './CountryRegions.module.css'
 
 /**
  * A country by region (`lib/instruments/regions.ts`): a choice of measure, a map with the list of the regions beside it, and
  * under them the line of the one that is chosen in either. Where nobody's outlines may be used there is no map, and the list
- * has the width; a country of one region has its line alone.
+ * has the width; a country of one region has its line alone. A long list has a box to find a place by its name.
  */
 const REGIONS = 'Regions'
 /** Under that of the map, the list and the line, which is another at each width: `.late` keeps it, and stretches a panel to it. */
@@ -32,7 +33,7 @@ type Open = RegionsOpening & { /** The country, as the backend names it. */ id: 
 
 export function RegionsChapter({ id, known, regions, waiting, ...at }: At & { id: string; known: string | null; regions: Came<RegionsOpening>; /** The chapter as it waits. */ waiting: ReactNode }) {
   const chapter = (inside: ReactNode) => <ResearchChapter id="regions" label={REGIONS}><div className={'then' in regions ? styles.late : undefined}>{inside}</div></ResearchChapter>
-  return <div className={styles.rooms}><Block answer={regions} title={REGIONS} room={ROOM} waiting={waiting} around={chapter} {...at}>{(came) => chapter(<Regions {...came} id={id} known={known} page={at.page} />)}</Block></div>
+  return <div className={styles.rooms} data-tall={RENTED.has(id) || undefined}><Block answer={regions} title={REGIONS} room={ROOM} waiting={waiting} around={chapter} {...at}>{(came) => chapter(<Regions {...came} id={id} known={known} page={at.page} />)}</Block></div>
 }
 
 /** In the place of figures that did not come, with the room of the ones before. */
@@ -74,10 +75,20 @@ function Regions({ view: first, line, id, known, page }: Open) {
 const saysOf = (view: PlacesView, place: Place) => (place.value === null ? missingOf(place) : placeWords(view, place.value))
 
 function Places({ view, place, busy, onSelect }: { view: PlacesView; place: Place; busy: boolean; onSelect: (key: string) => void }) {
-  const { figure, level, unit, places, whole } = view, { label, signed, note, adds } = placeFigure(figure), later = leftOut(view), order = ranked(places), outlines = outlinesOf(place.id, level)
-  const shades = shadesOf(view), someWithout = places.some(({ value }) => value === null), name = `${label} by region`, country = whole && `${whole.name}${whole.marks.length ? ` (${whole.marks.map((mark) => MARKS[mark].toLowerCase()).join(', ')})` : ''}`
-  const bars = <RankedBars ariaLabel={name} unit={unit} rows={rowsOf(places, outlines ? shades : undefined)} signed={signed && 'neutral'} reference={whole && country && !adds ? { value: whole.value, label: country } : undefined} selected={place.id} onSelect={onSelect} flows={!outlines} wide={outlines ? 10 : 16} />
-  const list = whole && adds ? <div className={styles.listed}><p className={styles.whole}>{country} <strong>{placeWords(view, whole.value)}</strong></p>{bars}</div> : bars
+  const { figure, level, unit, places, whole, period } = view, { label, signed, note, adds, rent } = placeFigure(figure), later = leftOut(view), order = ranked(places), outlines = outlinesOf(view), called = calledOf(view), [term, setTerm] = useState('')
+  const shades = shadesOf(view), someWithout = places.some(({ value }) => value === null), name = `${label} by ${called.one}`, country = whole && `${whole.name}${whole.marks.length ? ` (${whole.marks.map((mark) => MARKS[mark].toLowerCase()).join(', ')})` : ''}`
+  // The bars keep their scale while a name is looked for.
+  const found = term.trim() ? foundIn(places, term) : null, values = places.flatMap(({ value }) => (value === null ? [] : [value]))
+  const bars = <RankedBars ariaLabel={name} unit={unit} rows={rowsOf(found ?? places, outlines ? shades : undefined, period)} {...(found ? { max: Math.max(...values), min: Math.min(...values), even: true } : {})} signed={signed && 'neutral'} reference={whole && country && !adds ? { value: whole.value, label: country } : undefined} selected={place.id} onSelect={onSelect} flows={!outlines} wide={outlines ? 10 : 16} />
+  const search = places.length >= SEARCHED ? (
+    <div className={styles.search}>
+      <Input type="search" placeholder={`Find a ${called.one}`} aria-label={`Find a ${called.one}`} value={term} onChange={(event) => setTerm(event.target.value)} autoComplete="off" />
+      <p aria-live="polite">{found ? (found.length ? `${found.length} found` : `No ${called.one} matches.`) : null}</p>
+    </div>
+  ) : null
+  const all = whole && adds ? <p className={styles.whole}>{country} <strong>{placeWords(view, whole.value)}</strong></p> : null
+  const list = search || all ? <div className={styles.listed} data-searched={search ? '' : undefined}><div>{all}{search}</div>{found?.length === 0 ? null : bars}</div> : bars
+  const told = rent ? <Told view={view} place={place} /> : null
   return (
     <div className={styles.busy} aria-busy={busy || undefined}>
       <InstrumentPanel meta={viewWords(view)} note={<>{view.period ? null : <span className={styles.foot}>{FEW_PLACES}</span>}{later ? <span className={styles.foot}>{later}</span> : null}{note ? <span className={styles.foot}>{note}</span> : null}<SourceWords sources={view.sources} />{outlines ? <Credit {...outlines} /> : null}</>}>
@@ -85,19 +96,27 @@ function Places({ view, place, busy, onSelect }: { view: PlacesView; place: Plac
           <div className={styles.pair}>
             <div>
               <RegionMap
-                country={place.id.slice(0, 2)} level={level} outlines={outlines} ariaLabel={`${name}, map`} selected={place.id} onSelect={onSelect}
+                country={outlines.country} level={level} outlines={outlines} ariaLabel={`${name}, map`} selected={place.id} onSelect={onSelect}
                 places={order.map((one) => ({ key: one.id, name: one.name, says: saysOf(view, one), shade: shades.get(one.id) }))}
-                limits={shadeLimits(view, shades)} without={someWithout ? (view.period ? `No figure for ${formatInstrumentDate(view.period)}` : 'No shared year') : undefined}
+                limits={shadeLimits(view, shades)} without={someWithout ? (rent ? 'No figures' : period ? `No figure for ${formatInstrumentDate(period)}` : 'No shared year') : undefined}
               />
-              <p className={styles.chosen}><strong>{place.name}</strong> <span>{saysOf(view, place)}</span></p>
+              {told ?? <p className={styles.chosen}><strong>{place.name}</strong> <span>{saysOf(view, place)}</span></p>}
             </div>
             {list}
           </div>
-        ) : list}
+        ) : <>{told}{list}</>}
       </InstrumentPanel>
     </div>
   )
 }
+
+/** The chosen place with what its figure is worked out from. */
+const Told = ({ view, place }: { view: PlacesView; place: Place }) => (
+  <div className={styles.told}>
+    <p><strong>{place.name}</strong> <span>{saysOf(view, place)}</span></p>
+    {place.rent ? <dl>{rentWords(view, place).map(({ label, says }) => <div key={label}><dt>{label}</dt><dd>{says ?? <MissingValue variant="label" subject={label} reason="No figures" />}</dd></div>)}</dl> : null}
+  </div>
+)
 
 /** Who drew the outlines, as each asks to be named, and that they are drawn with fewer points here. */
 const Credit = ({ credit }: Outlines) => <span className={styles.foot}>Outlines, simplified: {credit.map(({ words, href }, index) => <span key={href}>{index ? ', ' : null}<a href={href} target="_blank" rel="noreferrer">{words}</a></span>)}.</span>
