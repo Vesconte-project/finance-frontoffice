@@ -17,6 +17,7 @@ import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
+import { ACROSS_RATES_ALONE } from '@/lib/instruments/rate-sources'
 import { recountedNote } from '@/lib/instruments/recounted'
 import { acrossPeriods, BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
 
@@ -74,10 +75,10 @@ function noteOf({ traded, noChange, noChanges, ofOne }: Periods): string {
 type Placed = { line: MarketLine | null | undefined }
 /** Its title, or while that is not known one as long as they come. */
 const titleOf = (name: string, line: Placed['line']) => line?.title ?? (line === undefined ? `${name} (NYMEX), front futures contract, average of the month’s daily closes` : `${name}, average of the month`)
-/** The block with nothing in it, as tall as it will be: a price by day has every period, and one by month none under six months. */
-function PeriodsPlace({ name, daily, line }: Pick<Placed, 'line'> & { name: string; daily: boolean }) {
+/** The block with nothing in it, as tall as it will be: a price by day has every period, and one by month none under six months. Read in a chosen money, its exchange rates can be from two sources. */
+function PeriodsPlace({ name, daily, line, converted }: Pick<Placed, 'line'> & { name: string; daily: boolean; converted: boolean }) {
   const changes = Object.keys(SPAN).slice(daily ? 0 : 2).map((key) => ({ key, value: 0 }))
-  return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${titleOf(name, line)}, to ${formatInstrumentDate('2026-12')}`} note={daily ? LONGER : line === undefined || line?.month?.front ? canStep('These changes') : undefined} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
+  return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${titleOf(name, line)}, to ${formatInstrumentDate('2026-12')}`} note={together(daily ? LONGER : line === undefined || line?.month?.front ? canStep('These changes') : null, converted ? ACROSS_RATES_ALONE : null)} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
 }
 
 /** What comes after the lines were not known takes the room that was kept for the longest of them, and no less. */
@@ -85,8 +86,8 @@ const Kept = ({ place, children }: { place: ReactNode; children: ReactNode }) =>
 
 /** How far the price of a commodity moved over each period, and by month after inflation (`beside`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
-export function PeriodsBlock({ name, page, first, periods, beside: months, daily, line }: BlockAt & Placed & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ beside: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean }) {
-  const title = 'Change by period', place = <PeriodsPlace name={name} daily={daily} line={line} />
+export function PeriodsBlock({ name, page, first, periods, beside: months, daily, converted, line }: BlockAt & Placed & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ beside: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean; /** It is read in a money that was chosen. */ converted: boolean }) {
+  const title = 'Change by period', place = <PeriodsPlace name={name} daily={daily} line={line} converted={converted} />
   return (
     <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
       {(data) => {
@@ -107,7 +108,7 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
             }}
           />
         )
-        return daily || line !== undefined ? panel : <Kept place={place}>{panel}</Kept>
+        return !converted && (daily || line !== undefined) ? panel : <Kept place={place}>{panel}</Kept>
       }}
     </Answered>
   )
