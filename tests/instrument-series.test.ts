@@ -60,6 +60,14 @@ test('a line with one day a week counts its weeks, also where a holiday moves th
   assert.equal(manyGaps(gaps, points, points[0].time, points[points.length - 1].time), '6 of 52 weeks without a figure: held back or not published')
 })
 
+test('a week begins on Monday', () => {
+  // Reports on a Monday and on the Sunday six days after it are of one week, and the next Monday is of another.
+  const monday = (week: number, after = 0) => new Date(Date.UTC(2025, 0, 6) + (week * 7 + after) * 86_400_000).toISOString().slice(0, 10)
+  const without = [2, 5, 8, 11, 14], points = timed(Array.from({ length: 20 }, (_, week) => week).filter((week) => !without.includes(week)).map((week) => ({ date: monday(week), value: week })), 0)
+  const gaps = without.map((week) => ({ from: monday(week), to: monday(week, 6), reason: 'Not published' }))
+  assert.equal(manyGaps(gaps, points, points[0].time, points[points.length - 1].time), '5 of 20 weeks not published')
+})
+
 test('a stretch without a figure that began before what is drawn is read where the drawing begins', () => {
   const points = timed(['2025-01', '2025-09', '2025-10'].map((date, value) => ({ date, value })), timeOf('2025-04')), gaps = [{ from: '2025-02', to: '2025-08', reason: 'Not published' }], from = timeOf('2025-04')
   const stops = stopsOf([points], gaps, from)
