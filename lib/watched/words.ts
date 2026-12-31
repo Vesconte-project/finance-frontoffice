@@ -45,8 +45,6 @@ export const METHOD = [
   'Companies missing a figure are listed after the others.',
 ] as const
 
-export const SOURCES = 'Figures from company filings and Yahoo Finance.'
-
 /** What is the reader's in the list; null while nothing is chosen. */
 export function ownChoice(figures: number, order: ListOrder): string | null {
   if (figures === 0) return null
