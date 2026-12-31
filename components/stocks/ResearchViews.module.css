@@ -497,7 +497,8 @@
   .page *::before,
   .page *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    /* None at all: the shortest one still shows every change of colour a frame late, also where nothing has a transition. */
+    transition-duration: 0s !important;
   }
 }
 
