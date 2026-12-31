@@ -1,5 +1,9 @@
-/** Only curated, reader-facing source names may appear beside a description. */
-export function descriptionSourceLabel(source: string | null | undefined): string | null {
+/**
+ * Who wrote a description, for the reader: the name that the backend sends (`aboutSourceName`). Where it sends none, only a
+ * code with its name here is said, and never the code itself.
+ */
+export function descriptionSourceLabel(source: string | null | undefined, name?: string | null): string | null {
+  if (name?.trim()) return name
   switch (source) {
     case 'yahoo_finance':
     // The instrument registry keeps the provider's own description, so its source is the provider.
