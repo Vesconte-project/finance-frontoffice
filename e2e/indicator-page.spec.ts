@@ -141,7 +141,7 @@ test('the rate leads its chapter whatever period is chosen or month is read', as
   const chapter = page.locator('[data-research-chapter="study"]').filter({ visible: true }), lead = chapter.locator('[data-lead-stat]')
   const rate = await band(page).locator('[data-instrument-value]').textContent()
   await expect(lead).toContainText(`${rate}Nov 2026`)
-  await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 10 years/)
+  await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts since \w{3} \d{4}/)
   await chapter.getByRole('radio', { name: '1Y' }).click()
   await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 1 year/)
   await chapter.getByRole('slider').press('ArrowLeft')
