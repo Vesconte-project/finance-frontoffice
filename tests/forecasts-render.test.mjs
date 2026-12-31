@@ -425,6 +425,12 @@ test('the last known rate holds to the first meeting after it whose rate is not 
     assert.match(html, /aria-valuetext="Oct 28, 2026: What followed 3\.875%/, why)
     assert.ok(!html.includes('data-only'), why)
   }
+  // Its table has a row for each meeting whose rate is not known, in its place, and never the rate from before it.
+  opened = true
+  try {
+    const rows = tableOf(drawn(900, [...known, at('2027-03-17', 4)], { unknown: ['2026-12-09', '2027-01-27'] }).html, 'Qa').filter((row) => row.Source === 'What followed')
+    assert.deepEqual(rows.map((row) => [row.Date, row.Value]), [['Mar 17, 2027', '4.0%'], ['Jan 27, 2027', 'Not known'], ['Dec 9, 2026', 'Not known'], ['Oct 28, 2026', '3.875%'], ['Sep 16, 2026', '3.625%']])
+  } finally { opened = false }
   // One rate alone is a line too. With none unknown after it, it ends on its own day.
   assert.match(drawn(300, known.slice(1), { unknown }).lines[0], /^M[\d. ]+H/)
   assert.equal(drawn(900, known, { unknown: ['2026-10-01'], expected: [newest(at('2026-12-09', 4))] }).dated, 'Oct 28, 2026')

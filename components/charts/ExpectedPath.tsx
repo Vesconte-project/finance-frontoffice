@@ -15,6 +15,7 @@ import { nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop }
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './ExpectedPath.module.css'
 
+const NOT_KNOWN = 'Not known'
 type Placed = ExpectedPoint & { time: number }
 const place = (line: ExpectedLine): Placed[] => line.points.map((point) => ({ ...point, time: timeOf(point.date) })).filter((point) => Number.isFinite(point.time))
 
@@ -74,26 +75,31 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   const editions = useMemo(() => earlier.map((line) => ({ line, points: place(line) })), [earlier])
   const actual = useMemo(() => timed(data.actual.points, -Infinity), [data.actual.points])
   const now = actual.at(-1)?.time ?? Math.min(...[...expected, ...editions].flatMap(({ points }) => points.map((point) => point.time)))
-  // Up to when the last known value holds: its own day or, in steps, the first day after it on which it can have changed and nobody knows to what.
-  const open = stepped && actual.length ? data.actual.unknown?.find((date) => timeOf(date) > now) : undefined
+  // In steps, the days on which it can have changed and nobody knows to what.
+  const unknown = useMemo(() => new Map((stepped ? data.actual.unknown ?? [] : []).map((date) => [timeOf(date), date])), [stepped, data.actual.unknown])
+  // Up to when the last known value holds: its own day, or the first of those after it.
+  const open = actual.length ? [...unknown].find(([time]) => time > now)?.[1] : undefined
   const until = open ? timeOf(open) : now
   const to = Math.max(until, ...[...expected, ...editions].flatMap(({ points }) => points.map((point) => point.time)))
   const stops = useMemo<SeriesStop[]>(() => {
     const byTime = new Map<number, SeriesStop>()
     const add = (time: number, date: string) => { if (!byTime.has(time)) byTime.set(time, { time, date, gap: null }) }
     actual.forEach((point) => add(point.time, point.date))
+    if (actual.length) unknown.forEach((date, time) => { if (time > actual[0].time) add(time, date) })
     expected.forEach(({ points }) => points.forEach((point) => { if (point.time >= now) add(point.time, point.date) }))
     if (!actual.length) editions.forEach(({ points }) => points.forEach((point) => add(point.time, point.date)))
     return [...byTime.values()].sort((a, b) => a.time - b.time)
-  }, [actual, expected, editions, now])
+  }, [actual, unknown, expected, editions, now])
 
   // An edition is named by a month, which is not the day it was published.
   const named = editionLabel !== 'Date'
   const looks: readonly MarkLook[] = ['expected', 'inkRing', 'diamond']
+  /** What had happened by a day. Null after the last value, and where nobody knows it. */
+  const happenedAt = (time: number) => (time <= now && !unknown.has(time) ? valueAt(actual, time) : null)
   const rowsAt = (time: number): ReadingRow[] => {
     const rows: ReadingRow[] = []
-    const happened = time <= now ? valueAt(actual, time) : null
-    if (happened) rows.push({ key: 'actual', label: data.actual.label, look: 'measure', value: formatInstrumentValue(happened.value, unit) })
+    const happened = happenedAt(time)
+    if (happened || unknown.has(time)) rows.push({ key: 'actual', label: data.actual.label, look: 'measure', value: happened ? formatInstrumentValue(happened.value, unit) : NOT_KNOWN })
     const add = (line: ExpectedLine, points: readonly Placed[], look: MarkLook) => {
       const point = pointAt(points, time)
       if (!point) return
@@ -167,7 +173,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
             const joined = (points: readonly Placed[]) => points.flatMap((point) => (point.value === undefined ? [] : [{ x: x(point.time), y: y(point.value) }]))
             const lastActual = shown.at(-1)
             // A value holds until the next one, and until a date that nobody has a value of.
-            const steps = [...shown.map((point) => ({ at: point.time, y: y(point.value) as number | null })), ...(data.actual.unknown ?? []).map((date) => ({ at: timeOf(date), y: null })).filter(({ at }) => at > from && at <= until)].sort((a, b) => a.at - b.at)
+            const steps = [...shown.map((point) => ({ at: point.time, y: y(point.value) as number | null })), ...[...unknown.keys()].map((at) => ({ at, y: null })).filter(({ at }) => at > from && at <= until)].sort((a, b) => a.at - b.at)
             const happened = stepped ? stepRuns(steps.map((step, index) => ({ from: x(step.at), to: x((steps[index + 1] ?? step).at), y: step.y }))) : [thin(shown, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) }))]
             const startOf = (line: ExpectedLine) => (line.after === undefined ? valueAt(actual, Math.min(now, timeOf(line.asOf))) : actual.find((point) => point.date === line.after) ?? null)
             const withStart = (line: ExpectedLine, points: readonly Placed[]) => {
@@ -195,14 +201,16 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
             const seen = stop && stop.time >= from ? stop : null
             const rows = seen ? rowsAt(seen.time) : []
             const marks = seen ? [
-              ...(seen.time <= now && valueAt(actual, seen.time) ? [{ key: 'actual', y: y(valueAt(actual, seen.time)!.value) }] : []),
+              ...[happenedAt(seen.time)].flatMap((point) => (point ? [{ key: 'actual', y: y(point.value) }] : [])),
               ...(seen.time > now ? expected.flatMap(({ line, points }) => { const point = pointAt(points, seen.time); return point?.value === undefined ? [] : [{ key: line.key, y: y(point.value) }] }) : []),
               ...(past ? [pointAt(editions[edition].points, seen.time)].flatMap((point) => (point?.value === undefined || point === null ? [] : [{ key: 'past', y: y(point.value) }])) : []),
             ] : []
             const read = (event: PointerEvent<SVGRectElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
               const share = Math.max(0, Math.min(1, (event.clientX - frame.left) / frame.width))
-              setIndex(nearestStop(stops, from + share * (to - from)))
+              const time = from + share * (to - from)
+              // In steps it is the one that holds at the pointer, though the next one is nearer.
+              setIndex(stepped ? Math.max(stops.findIndex((stop) => stop.time >= from), stops.findLastIndex((stop) => stop.time <= time)) : nearestStop(stops, time))
             }
             const divide = x(until)
             return (
@@ -225,18 +233,19 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
                       {fansOf(line, points).slice(0, 1).map((band) => <path key={band.order} d={band.edges} />)}
                     </g>
                   )))}
-                  {past && inView[edition] ? (
-                    <g className={styles.past}>
-                      <path d={pathOf(withStart(past, inView[edition].points), stepped)} />
-                      {fansOf(past, inView[edition].points).map((band) => <path key={band.order} d={band.edges} />)}
-                    </g>
-                  ) : null}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {reference ? <text x={box.left + 4} y={y(reference.value) - 6} className={styles.label}>{reference.label}</text> : null}
                   {lastActual ? <line x1={divide} x2={divide} y1={box.top - 14} y2={box.bottom} className={styles.divide} /> : null}
                   {lastActual ? <text x={divide - 6} y={box.top - 5} textAnchor="end" className={styles.label}>{formatInstrumentDate(open ?? lastActual.date)}</text> : null}
                   {lastActual ? <text x={divide + 6} y={box.top - 5} className={styles.label}>{divide + 60 < width ? ahead : ''}</text> : null}
                   {happened.map((run, place) => <path key={place} d={pathOf(run, stepped)} className={styles.actual} data-happened="" />)}
+                  {/* Over what followed, which is thicker: one that said the same would not be seen under it. */}
+                  {past && inView[edition] ? (
+                    <g className={styles.past}>
+                      <path d={pathOf(withStart(past, inView[edition].points), stepped)} />
+                      {fansOf(past, inView[edition].points).map((band) => <path key={band.order} d={band.edges} />)}
+                    </g>
+                  ) : null}
                   {/* One point alone makes no line. */}
                   {happened.filter((run) => run.length && run.every((point) => point.x === run[0].x)).map(([point]) => <circle key={point.x} cx={point.x} cy={point.y} r="4.5" className={styles.dot} data-only="" />)}
                   {expected.map(({ line, points }) => points.flatMap((point) => {
@@ -295,9 +304,9 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
               ...ranges.map((label, order) => (point.ranges?.[order] ? `${formatInstrumentValue(point.ranges[order].low, unit)} to ${formatInstrumentValue(point.ranges[order].high, unit)}` : <MissingValue key={label} variant="label" reason="No range" />)),
             ],
           }))),
-          ...[...data.actual.points].slice(-60).reverse().map((point) => ({
+          ...[...data.actual.points.map(({ date, value }) => ({ date, value })), ...[...unknown.values()].map((date) => ({ date, value: null }))].sort((a, b) => timeOf(a.date) - timeOf(b.date)).slice(-60).reverse().map((point) => ({
             key: `actual-${point.date}`,
-            cells: [formatInstrumentDate(point.date), data.actual.label, 'Happened', formatInstrumentValue(point.value, unit), ...ranges.map(() => '')],
+            cells: [formatInstrumentDate(point.date), data.actual.label, 'Happened', point.value === null ? <MissingValue key="value" variant="label" reason={NOT_KNOWN} /> : formatInstrumentValue(point.value, unit), ...ranges.map(() => '')],
           })),
         ]}
       />

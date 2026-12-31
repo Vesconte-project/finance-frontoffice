@@ -165,11 +165,32 @@ for (const width of [1440, 360]) test(`days after a meeting the rate before it h
   // The first key opens the reading where the chart rests.
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(chart).toHaveAttribute('aria-valuetext', /^Dec 10, 2026: Newest edition \d(?!.*What followed)/)
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Dec 10, 2026: What followed Not known, Newest edition \d/)
   await past.getByText('Table', { exact: true }).click()
   await expect(past.getByRole('row', { name: /^Oct 29, 2026 What followed/ })).toBeVisible()
-  await expect(past.getByRole('row', { name: /^Dec 10, 2026 What followed/ })).toHaveCount(0)
+  await expect(past.getByRole('row', { name: /^Dec 10, 2026 What followed Happened Not known/ })).toHaveCount(1)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+for (const width of [1440, 360]) test(`a pointer on past paths by meeting reads the step under it, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/central-banks/qa-asked/path')
+  const past = panel(page, 'Past paths'), chart = past.getByRole('slider', { name: /^Past paths/ }), text = () => chart.getAttribute('aria-valuetext')
+  await past.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Survey, by meeting' })
+  await expect(past.locator('[data-happened]')).toHaveCount(2)
+  await chart.scrollIntoViewIfNeeded()
+  const frame = (await chart.locator('svg').first().boundingBox())!, ends = await past.locator('[data-happened]').evaluateAll((lines) => lines.map((line) => { const { x, width: wide } = (line as SVGPathElement).getBBox(); return [x, x + wide] }))
+  const at = (x: number) => page.mouse.move(frame.x + x, frame.y + frame.height / 2)
+  // Right before the unknown meeting it is still the rate of January, though March is nearer.
+  await at(ends[0][1] - 1.5)
+  await expect.poll(text).toMatch(/^Jan 29, 2026: What followed \d/)
+  // From that day to the next one nobody knows the rate, up to its end.
+  for (const x of [ends[0][1] + 1.5, ends[1][0] - 1.5]) { await at(x); await expect.poll(text, String(x)).toMatch(/^Mar 19, 2026: What followed Not known/) }
+  await at(ends[1][0] + 1.5)
+  await expect.poll(text).toMatch(/^Apr 30, 2026: What followed \d/)
+  // The edition being read lies over what followed, and what followed over the other editions.
+  const order = await chart.locator('svg').first().evaluate((svg) => [...svg.querySelectorAll('path')].flatMap((path) => { const of = path.closest('g[class]')?.getAttribute('class') ?? ''; return path.hasAttribute('data-happened') ? ['happened'] : /past/.test(of) ? ['edition'] : /faint/.test(of) ? ['others'] : /expected/.test(of) ? ['newest'] : [] }))
+  expect(order.filter((one, place) => one !== order[place - 1])).toEqual(['others', 'happened', 'edition', 'newest'])
 })
 
 test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {
