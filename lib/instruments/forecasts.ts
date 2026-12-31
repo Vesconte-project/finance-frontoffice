@@ -26,7 +26,7 @@ export type Followed = { value: number; says: FollowedSays; early: boolean }
 export type Target = { period: InstrumentDate; /** Oldest first. */ said: readonly Said[]; followed: Followed | null; missing: TargetGap | null }
 
 export type Every = 'year' | 'quarter' | 'month' | 'day'
-export type FollowedSays = 'level_at_end' | 'average' | 'change_of_averages'
+export type FollowedSays = 'level_at_end' | 'level_after_meeting' | 'average' | 'change_of_averages'
 export type TargetGap = 'not_ended' | 'not_held' | 'not_counted' | 'not_complete' | 'not_known_then'
 
 export type Forecast = {
@@ -156,14 +156,17 @@ const OUR = { average: 'our average of the months', change_of_averages: 'our ave
 /** What followed, or why nothing stands there, in one line. */
 export function followedWords({ period, followed, missing }: Target, { unit, every }: Forecast, on: string | null): string {
   const target = formatInstrumentDate(period)
-  if (followed) return `${FOLLOWED}: ${valueIn(followed.value, unit)}, ${followed.says === 'level_at_end' ? `the rate at the end of ${target}` : OUR[followed.says]}${followed.early ? ', with an early estimate' : ''}.`
+  if (followed) {
+    const what = followed.says === 'level_at_end' ? `the rate at the end of ${target}` : followed.says === 'level_after_meeting' ? `the rate after the meeting of ${target}` : OUR[followed.says]
+    return `${FOLLOWED}: ${valueIn(followed.value, unit)}, ${what}${followed.early ? ', with an early estimate' : ''}.`
+  }
   if (missing === 'not_ended') {
     const [had, has] = every === 'day' ? ['had not come', 'is still to come'] : ['had not ended', 'has not ended']
     return on ? `${target} ${had} on ${formatInstrumentDate(on)}.` : `${target} ${has}.`
   }
+  if (every === 'day' && (missing === 'not_complete' || missing === 'not_counted')) return `The rate after the meeting of ${target} is not set beside it.`
   if (missing === 'not_complete') return `The published figures do not cover all of ${target}.`
   if (missing === 'not_known_then') return `What followed was not known on ${formatInstrumentDate(on ?? '')}.`
-  if (missing === 'not_counted' && every === 'day') return 'The rate after each meeting is not set beside it yet.'
   return missing === 'not_counted' ? 'The published figures cannot be counted in this way.' : 'We hold no figure of this measure to set beside it.'
 }
 
