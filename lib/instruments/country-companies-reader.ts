@@ -10,7 +10,7 @@ import type { IndicatorSources } from './indicator'
 
 const LARGEST = [1, 5, 10], VALUES = ['value', 'dividendYield', 'priceToEarnings'] as const
 const ADDRESS = /^[A-Z0-9][A-Z0-9.^=-]*$/
-const PUBLISHERS = { filings: 'Source: company filings.', yahoo: 'Source: Yahoo Finance.' }
+export const PUBLISHERS = { filings: 'Source: company filings.', yahoo: 'Source: Yahoo Finance.' }
 /** Of a fraction, with the digits that were sent. */
 const percent = (share: number) => Number((share * 100).toPrecision(6))
 const part: Read<number> = (value, where) => { const share = number(value, where); return share >= 0 && share <= 1 ? percent(share) : refuse(where) }

@@ -1,0 +1,114 @@
+import { MISSING_WORD } from '../companies/figures'
+import { formatInstrumentDate, formatInstrumentValue } from './format'
+import type { IndicatorSources } from './indicator'
+import type { InstrumentDate, InstrumentUnit } from './view'
+
+/** The debt of the companies based where a credit market is, by their yearly accounts. `company-debt-reader.ts` reads them; every word about them is here. */
+
+export const DEBT_SORTS = ['debt', 'debtToProfit', 'interestCover', 'name'] as const
+export type DebtSort = (typeof DEBT_SORTS)[number]
+export type DebtAsk = { sort: DebtSort; page: number }
+export const FIRST_DEBTS: DebtAsk = { sort: 'debt', page: 0 }
+export const debtAskWords = ({ sort, page }: DebtAsk) => `sort=${sort}&page=${page}`
+
+/** Why nobody says a number of a company: it was not found, or cannot be right. */
+export type NotKnown = 'unavailable' | 'incomplete' | 'checking' | 'out-of-date' | 'currency' | 'not-collected' | 'short-year' | 'not_read'
+/** Why a company is not counted, though the number is known. */
+type NotCounted = 'with-leases' | 'no-interest'
+/** Why a number does not exist: nothing is missing. */
+type NoSuch = 'no-profit' | 'no-interest' | 'no-debt'
+export type DebtReason = NotKnown | NotCounted | NoSuch
+export type DebtLacking = Readonly<Partial<Record<DebtReason, number>>>
+export type DebtCount = { of: number; without: DebtLacking }
+
+export type DueYear = { year: number; value: number | null; companies: number; /** How many do not say a part of it, which can only be small. */ notSaid: number }
+/** What is due in each year. Without enough companies there is only their count. */
+export type DebtDue = DebtCount & {
+  few: boolean
+  /** All the known debt, of the filings, and in percent how much of it is that of these companies. */
+  known: number | null
+  share: number | null
+  years: readonly DueYear[]
+  /** The year of today, part of which can be repaid. */
+  now: number
+  /** All that is due after its year. */
+  after: DueYear | null
+  /** What older accounts say is due after its year, without saying when. It is in no other part. */
+  undated: DueYear | null
+  /** What was due by the end of its year, by accounts that are older. */
+  passed: DueYear | null
+  /** The oldest and the newest balance. */
+  from: InstrumentDate | null
+  to: InstrumentDate | null
+  /** How many have a fiscal year that does not end with the calendar one. */
+  moved: number
+}
+/** From so many times up to the next; both are null of the companies that had no profit. */
+export type CoverStep = { from: number | null; to: number | null; companies: number; debt: number; share: number | null }
+export type InterestCover = DebtCount & { few: boolean; steps: readonly CoverStep[] }
+
+export const DEBT_FIGURES = ['debt', 'profit', 'interest', 'debtToProfit', 'interestCover'] as const
+export type DebtFigure = (typeof DEBT_FIGURES)[number]
+export type DebtRow = Readonly<Record<DebtFigure, number | null>> & {
+  key: string
+  name: string
+  href: string | null
+  sector: string
+  /** The end of the fiscal year of every number here. */
+  end: InstrumentDate | null
+  /** Its debt is that of Yahoo, which has the leases in it. */
+  leases: boolean
+  without: Readonly<Partial<Record<DebtFigure, DebtReason>>>
+}
+export type DebtPage = { version: string; count: number; rows: readonly DebtRow[] }
+/** Who the companies are, and who is not among them. */
+export type DebtScope = { country: string; currency: string; companies: number; financial: number; sectorUnknown: number; countryUnknown: number }
+export type CompanyDebt = { scope: DebtScope; due: DebtDue; cover: InterestCover; list: DebtPage; sources: IndicatorSources }
+
+/** In the place of a number. */
+export const DEBT_WORD: Readonly<Record<DebtReason, string>> = {
+  unavailable: 'Not found', incomplete: 'Partly missing', checking: MISSING_WORD.checking, 'out-of-date': MISSING_WORD['out-of-date'], currency: 'Other or unclear currency',
+  'not-collected': 'Not collected', 'short-year': 'Year not 12 months', not_read: 'Could not be read', 'with-leases': 'Only with leases', 'no-interest': 'Paid no interest', 'no-profit': 'No profit', 'no-debt': 'No debt',
+}
+const many = (count: number) => count.toLocaleString('en-US')
+const LEFT: Readonly<Record<DebtReason, string>> = {
+  unavailable: '', incomplete: 'with a part missing', checking: 'being checked', 'out-of-date': 'with accounts out of date', currency: 'in another or unclear currency',
+  'not-collected': 'with interest not collected', 'short-year': 'with a year that is not 12 months', not_read: 'that could not be read this time', 'with-leases': 'with debt from Yahoo alone, which includes leases', 'no-interest': 'that paid no interest', 'no-profit': 'with no profit', 'no-debt': 'with no debt',
+}
+/** "Left out: 640 with no repayment table, 88 being checked." The most common reason first; `none` says what was not found. */
+export function leftOutWords({ without }: DebtCount, none: string): string | null {
+  const left = (Object.entries(without) as [DebtReason, number][]).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
+  return left.length ? `Left out: ${left.map(([reason, count]) => `${many(count)} ${reason === 'unavailable' ? none : LEFT[reason]}`).join(', ')}.` : null
+}
+/** The least companies that the backend adds up. */
+const LEAST_OF = 5
+export function whyFewDebts({ of, without }: DebtCount, companies: number): string {
+  if (companies < LEAST_OF) return `Fewer than ${LEAST_OF} companies`
+  return without.not_read && of + without.not_read >= LEAST_OF ? DEBT_WORD.not_read : 'Too few with the figure'
+}
+
+/** Who they are. */
+export const whoseWords = ({ country }: DebtScope) => `companies on this site based in ${/^[A-Z]+$/.test(country) ? 'the ' : ''}${country}`
+export const NOT_THE_BONDS = 'These companies are not the ones whose bonds are in the yield of this page.'
+export const datesWords = ({ from, to }: DebtDue) => (from && to ? `Accounts from ${formatInstrumentDate(from)} to ${formatInstrumentDate(to)}. Debt repaid or borrowed since is not in them.` : null)
+/** Who is not asked at all. */
+export function outsideWords({ financial, sectorUnknown, countryUnknown }: DebtScope): string {
+  const out = [...(financial ? [`${many(financial)} banks, insurers and mortgage owners`] : []), ...(sectorUnknown ? [`${many(sectorUnknown)} with no known sector`] : [])]
+  return [...(out.length ? [`Not counted: ${out.join(', and ')}.`] : []), ...(countryUnknown ? [`${many(countryUnknown)} ${countryUnknown === 1 ? 'other on this site has' : 'others on this site have'} no known country.`] : [])].join(' ')
+}
+export const TWICE = 'The debt of a maker of cars or machines can include that of its own bank. A company controlled by another listed one is in the accounts of both, so its debt counts twice.'
+export const LEASES = 'Debt from Yahoo includes leases: it is listed after the others and is in no sum.'
+
+/** What the columns do not have: what is over, what has no year, and fiscal years moved to calendar ones. */
+export function besideDue({ undated, passed, moved }: DebtDue, unit: InstrumentUnit): string {
+  const worth = ({ value }: DueYear) => (value === null ? 'an amount not known' : formatInstrumentValue(value, unit))
+  const out = [...(undated ? [`${worth(undated)} due after ${undated.year} with no year given`] : []), ...(passed ? [`${worth(passed)} that was due by the end of ${passed.year}`] : [])]
+  return [
+    ...(out.length ? [`Not in a column: ${out.join(', and ')}.`] : []),
+    ...(moved ? [`${many(moved)} ${moved === 1 ? 'company has a fiscal year that does' : 'companies have fiscal years that do'} not end in December: each is in the calendar year with most of its months.`] : []),
+  ].join(' ')
+}
+/** "Due in 2027, 1,012 companies". */
+export const dueName = ({ year, companies, notSaid }: DueYear, when = 'in') => `Due ${when} ${year}, ${many(companies)} ${companies === 1 ? 'company' : 'companies'}${notSaid ? `, ${many(notSaid)} with a small part not said` : ''}`
+
+export const stepWords = ({ from, to }: Pick<CoverStep, 'from' | 'to'>) => (from === null ? 'No profit' : to === null ? `${from} times or more` : from === 0 ? `Less than ${to === 1 ? 'once' : `${to} times`}` : `${from} to ${to} times`)

@@ -34,6 +34,6 @@ function Standards({ sizes, ranges }: Lending) {
   )
 }
 
-export function LendingBlock({ lending, name, page }: { name: string; /** The address the reader is at. */ page: string; lending: Answer<Lending | null> }) {
-  return <Answered answer={lending} ticker={name} page={page} name={TITLE} limit="instrument">{(came) => (came ? <Standards {...came} /> : null)}</Answered>
+export function LendingBlock({ lending, name, page, first }: { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first?: Promise<Answer<unknown>>; lending: Answer<Lending | null> }) {
+  return <Answered answer={lending} ticker={name} page={page} first={first} name={TITLE} limit="instrument">{(came) => (came ? <Standards {...came} /> : null)}</Answered>
 }
