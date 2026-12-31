@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { besideDue, DEBT_SORTS, KNOWN, leftOutWords, outsideWords, paleWords, stepWords, whoseWords, whyFewDebts, type CompanyDebt, type DebtAsk } from '../lib/instruments/company-debt'
+import { besideDue, DEBT_SORTS, knownWords, leasesWords, leftOutWords, outsideWords, paleWords, stepWords, whoseWords, whyFewDebts, type CompanyDebt, type DebtAsk } from '../lib/instruments/company-debt'
 import { readCompanyDebt, readDebtPage } from '../lib/instruments/company-debt-reader'
 import { AnswerError } from '../lib/instruments/contract'
 // The answers of the stub backend.
@@ -18,24 +18,24 @@ test('the years come as they were sent, with how much of the known debt they are
   const { due, scope } = read(), body = sent()
   assert.deepEqual(due.years.map(({ year, value }) => [year, value]), body.maturities.years.map(({ year, value }: Json) => [year, value]))
   assert.deepEqual([due.known, due.share, due.from, due.to, due.now], [body.debt.value, 86.8721, '2025-01-31', '2026-06-30', 2026])
-  assert.deepEqual(scope, { country: 'US', currency: 'USD', companies: 140, financial: 27, sectorUnknown: 4, countryUnknown: 12 })
+  assert.deepEqual(scope, { country: 'US', currency: 'USD', companies: 140, financial: 27, sectorUnknown: 4, countryUnknown: 12, others: ['Yahoo'] })
   assert.equal(whoseWords(scope), 'companies on this site based in the US')
 })
 
 test('those left out are said with the reason of each, the most common first, and nothing is said where none is', () => {
-  const { due, cover } = read()
-  assert.equal(leftOutWords(due, 'with no repayment table'), 'Left out: 21 with no repayment table, 10 with a part missing, 10 being checked, 1 with accounts out of date.')
-  assert.match(leftOutWords(cover, 'with a figure not found')!, /10 with debt from Yahoo alone, which includes leases, .*10 that paid no interest/)
-  assert.equal(leftOutWords({ of: 9, without: {} }, ''), null)
+  const { due, cover, scope } = read()
+  assert.equal(leftOutWords(due, 'with no repayment table', scope), 'Left out: 21 with no repayment table, 10 with a part missing, 10 being checked, 1 with accounts out of date.')
+  assert.match(leftOutWords(cover, 'with a figure not found', scope)!, /10 with debt from Yahoo alone, which includes leases, .*10 that paid no interest/)
+  assert.equal(leftOutWords({ of: 9, without: {} }, '', scope), null)
   assert.equal(outsideWords(read().scope), 'Not counted: 27 banks, insurers and mortgage owners, and 4 with no known sector. 12 others on this site have no known country.')
 })
 
 test('what stands in no column is said with its amount, and what the known debt has and leaves out', () => {
-  const { due } = read(), unit = { kind: 'money-compact', currency: 'USD' } as const
-  assert.equal(besideDue(due, unit), `Not in a column: $45.02B due after 2029 with no year given, and $8.4B due by the end of 2025. ${KNOWN} The fiscal year of 20 companies is in the calendar year with most of its months.`)
+  const { due, scope } = read(), KNOWN = knownWords(scope), unit = { kind: 'money-compact', currency: 'USD' } as const
+  assert.equal(besideDue(due, unit, scope), `Not in a column: $45.02B due after 2029 with no year given, and $8.4B due by the end of 2025. ${KNOWN} The fiscal year of 20 companies is in the calendar year with most of its months.`)
   assert.match(KNOWN, /commercial paper, due in weeks and in no column, but not debt that only Yahoo gives/)
   // Without the known debt nothing is said of it.
-  assert.ok(!besideDue({ ...due, share: null }, unit).includes(KNOWN))
+  assert.ok(!besideDue({ ...due, share: null }, unit, scope).includes(KNOWN))
   assert.equal(paleWords(due), '2026 is pale: some may be repaid by now.')
   assert.equal(paleWords({ ...due, now: 2025 }), null)
 })
@@ -97,4 +97,17 @@ test('a source is credited where a figure is from it, and not otherwise', () => 
   assert.deepEqual(other.sources.map(({ words }) => words), ['Source: company filings.', 'Source: Another source.'])
   // Only the filings are known to leave the leases out.
   assert.deepEqual(other.list.rows.slice(0, 2).map(({ leases }) => leases), [true, true])
+})
+
+test('the sentences on debt that is not of the filings name whoever the answer names, and say of Yahoo alone that it includes leases', () => {
+  const said = (...sources: string[]) => { const { scope, cover } = read(ID, (body) => { body.sources = sources }); return [leasesWords(scope), knownWords(scope), leftOutWords({ of: cover.of, without: { 'with-leases': 10 } }, '', scope)] }
+  const words = (who: string, leases: string) => [
+    `Debt from ${who} ${leases} leases: it is in no sum, and by debt it is listed after that of the filings.`,
+    `Known debt has commercial paper, due in weeks and in no column, but not debt that only ${who} gives.`,
+    `Left out: 10 with debt from ${who} alone, which ${leases} leases.`]
+  assert.deepEqual(said('filings', 'yahoo'), words('Yahoo', 'includes'))
+  assert.deepEqual(said('Another source', 'filings'), words('Another source', 'can include'))
+  assert.deepEqual(said('Another source', 'filings', 'yahoo'), words('Another source or Yahoo', 'can include'))
+  // A source without a name is in no list.
+  assert.deepEqual(said('filings'), words('another source', 'can include'))
 })
