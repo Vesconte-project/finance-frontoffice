@@ -128,6 +128,14 @@ export function breaksOf(one: Raw, where: string, every: Every = 'day'): { break
   return breaks.length ? { breaks } : {}
 }
 
+/** The first days at an exchange rate of another source, for an answer whose line was read in another money (`rate-sources.ts`). */
+export function rateBreaksOf(raw: Raw): { rateBreaks?: InstrumentDate[] } {
+  const { breaks } = breaksOf({ breaks: raw.rateBreaks }, 'rateBreaks')
+  return breaks ? { rateBreaks: breaks } : {}
+}
+/** Whether the two ends of a change have exchange rates of different sources. */
+export const acrossRates = (change: Raw, where: string) => maybe(flag)(change.acrossRateSources, `${where}.acrossRateSources`) === true
+
 /** For a line of `/study` without any figure because each would be of two ways of counting. Null when that is not why. */
 export function onlyRecounted(raw: Raw, every: Every = 'day'): OnlyRecounted | null {
   const { breaks } = breaksOf(raw, 'answer', every)
