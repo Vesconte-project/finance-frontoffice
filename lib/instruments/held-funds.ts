@@ -1,4 +1,5 @@
 import { formatInstrumentDate, listed } from './format'
+import { acrossNote } from './rate-sources'
 import type { InstrumentChange, InstrumentDate } from './view'
 
 /** The funds that hold what a page is about, bonds or a coin: what their rows share. `held-funds-reader.ts` reads them; the words are here. */
@@ -32,6 +33,8 @@ export type HeldFund = {
   size: { value: number; currency: string; date: InstrumentDate; source: SizeSource } | null
   /** Over 12 months, with payouts. */
   change: InstrumentChange | null
+  /** The two ends of `change` have exchange rates of different sources. */
+  acrossRates?: true
   line: readonly number[] | null
   /** Where the figure is there and its money is not. `unread`: the sizes could not be read for now, and it may have one. */
   without: { size?: NoMoney | 'unread'; change?: NoMoney }
@@ -65,4 +68,6 @@ export function sizeWords(sizes: readonly { date: InstrumentDate; source: SizeSo
 /** The most funds of one page that are sent: past it, only the largest come. */
 const MOST = 60
 export const listedWords = (count: number) => (count >= MOST ? `At most the ${MOST} largest are listed.` : null)
+/** Null where none has such a change. */
+export const acrossWords = (funds: readonly Pick<HeldFund, 'change' | 'acrossRates'>[]) => acrossNote(funds.flatMap(({ change, acrossRates }) => (change ? [{ period: '1 year', across: acrossRates === true }] : [])))
 export const waivedWords = (funds: readonly Pick<HeldFund, 'cost'>[]) => (funds.some(({ cost }) => cost?.waived) ? 'A fee waiver can end.' : null)

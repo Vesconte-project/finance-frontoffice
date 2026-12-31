@@ -150,6 +150,8 @@ export type InstrumentSeries = {
   points: readonly SeriesPoint[]
   /** The first periods of another way of counting, oldest first (`recounted.ts`): the line stops before each and starts again on it. One can come after the last point. Left out when there is none. */
   breaks?: readonly InstrumentDate[]
+  /** The first days at an exchange rate of another source, oldest first (`rate-sources.ts`): the line goes on over them. Left out when there is none. */
+  rateBreaks?: readonly InstrumentDate[]
   /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
   draw?: 'line' | 'steps' | 'dots'
   /** How its own figures are written, when the source publishes fewer decimals than the line beside it. */
@@ -163,6 +165,8 @@ export type SeriesRange = {
   from: InstrumentDate
   /** "since Apr 12, 2001", where the change does not start when the range's name says. */
   late?: string
+  /** Its two ends have exchange rates of different sources (`rate-sources.ts`): the change says so, and so does a list of them. */
+  acrossRates?: true
   /** The change over the range, one per series that has one. */
   changes: readonly (InstrumentChange & { series: string })[]
   /**

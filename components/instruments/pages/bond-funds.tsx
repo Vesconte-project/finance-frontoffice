@@ -11,7 +11,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
 import { inYears, NO_FUNDS, whyNoYears, yearsScale, yearsWords, type BondFundGroups, type BondFunds, type BondFund } from '@/lib/instruments/bond-funds'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import { lineScale, listedWords, sizeWords, waivedWords } from '@/lib/instruments/held-funds'
+import { acrossWords, lineScale, listedWords, sizeWords, waivedWords } from '@/lib/instruments/held-funds'
 import cells from './FundCells.module.css'
 import styles from './BondFunds.module.css'
 
@@ -31,7 +31,7 @@ function Years({ years, why, date, name }: BondFund) {
 /** Each fund with the years of its bonds on one scale, soonest repaid first, and those linked to inflation apart from the others. */
 function Funds({ groups, beside }: { groups: BondFundGroups; beside: string | null }) {
   const funds = groups.flatMap((group) => group.funds), scale = yearsScale(funds), domain = lineScale(funds)
-  const notes = [beside, listedWords(funds.length), sizeWords(funds.flatMap(({ size }) => size ?? [])), waivedWords(funds)].filter(Boolean).join(' ')
+  const notes = [beside, listedWords(funds.length), sizeWords(funds.flatMap(({ size }) => size ?? [])), waivedWords(funds), acrossWords(funds)].filter(Boolean).join(' ')
   return (
     <InstrumentPanel meta="Years until the bonds are repaid" note={notes || undefined}>
       {scale ? <YearsKey /> : null}

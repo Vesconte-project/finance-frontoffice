@@ -1,6 +1,6 @@
 import 'server-only'
 import { ready, type Answer } from './answer'
-import { apart, day, each, words, flag, number, object, oneOf, orNull, refuse, type Raw } from './contract'
+import { acrossRates, apart, day, each, words, flag, number, object, oneOf, orNull, refuse, type Raw } from './contract'
 import { DIVIDENDS } from './markets'
 import { NO_PARTS, type NoParts, type ReturnParts, type ReturnPeriod } from './return-parts'
 
@@ -25,7 +25,7 @@ function periodOf(value: unknown, where: string): ReturnPeriod {
   if ((dividends !== null && without.dividends !== undefined) || (currency !== null && without.currency !== undefined)) refuse(`${where}.without`)
   if (from >= to || yearly !== (key !== '1Y') || (!apartWhy && (basis === 'with_dividends') !== (dividends !== null || inPrice))) refuse(where)
   if (Math.abs((times(price) * times(dividends) * times(currency) - 1) * 100 - total) > ROUNDED * times(Math.abs(total))) refuse(`${where}.total`)
-  return { key, from, to, yearly, basis: DIVIDENDS[basis], total, price, dividends, inPrice, currency, unsaid: { ...(apartWhy ? { dividends: apartWhy } : {}), ...(rateWhy ? { currency: rateWhy } : {}) } }
+  return { key, from, to, yearly, basis: DIVIDENDS[basis], total, price, dividends, inPrice, currency, ...(currency !== null && acrossRates(raw, where) ? { acrossRates: true as const } : {}), unsaid: { ...(apartWhy ? { dividends: apartWhy } : {}), ...(rateWhy ? { currency: rateWhy } : {}) } }
 }
 
 export function returnPartsIn(kind: string, raw: Raw): Answer<ReturnParts | null> {
