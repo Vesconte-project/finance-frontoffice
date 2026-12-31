@@ -179,14 +179,12 @@ export default function TickerUniverse({ node }: { node?: string }) {
       // (menu-open-signal); an arrival flight always finishes.
       if (rafId || resting || !visible || document.hidden || (reducedMotion && done) || (done && headerMenuOpen())) return
       // At rest it leaves the processor to what the reader asked for.
-      if (done) resting = onIdleFrame(tick)
+      if (done) resting = onIdleFrame(tick, lastFrame)
       else rafId = requestAnimationFrame(tick)
     }
     function tick(now: number) {
       rafId = 0
       resting = null
-      // At rest the turn is slow enough for half the frame rate.
-      if (done && now - lastFrame < 30) { schedule(); return }
       lastFrame = now
       frame(now)
     }
@@ -194,7 +192,7 @@ export default function TickerUniverse({ node }: { node?: string }) {
     /** Now, in place of a frame that waits. */
     function redraw() {
       resting?.()
-      frame(performance.now())
+      tick(performance.now())
     }
 
     const observer = new IntersectionObserver(([entry]) => {
