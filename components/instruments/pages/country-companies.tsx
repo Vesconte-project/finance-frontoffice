@@ -56,7 +56,7 @@ const TooFew = ({ of, came }: { of: string; came: CountryCompanies<MapRow> }) =>
  * One block of them. `room` names the height it is given while its answer is on its way (the stylesheet has them), and
  * keeps whatever that turns out to be: an answer that comes late then moves nothing.
  */
-export function Block<Came>({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place<Came> & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list' | 'property'; around?: (inside: ReactNode) => ReactNode; children: (came: Came) => ReactNode }) {
+export function Block<Came>({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place<Came> & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list'; around?: (inside: ReactNode) => ReactNode; children: (came: Came) => ReactNode }) {
   const inRoom = (inside: ReactNode) => <div className={cn(styles.room, styles[`${room}Room`])} data-kept={!here || undefined}>{inside}</div>
   return (
     <Answered answer={here ?? companies} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" compact={room === 'readings'} around={(inside) => inRoom(around(inside))}>

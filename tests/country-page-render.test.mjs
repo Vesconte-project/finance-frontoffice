@@ -557,7 +557,7 @@ test('the calendar says how far the market moves on rate decisions, or keeps the
   assert.match(moves(html), /Moves on rate decisions .*Qa Prices Since Jan 27, 2021, without dividends, in euros Usual move in a day .*Decision days 48 days .*0\.94% .*Other days 1,494 days .*1\.01% .*Largest on decision days May 29, 2024 .*\+1\.42% Dec 29, 2021 .*−1\.38%/)
   assert.match(textOf(html), /Moves on rate decisions and Largest daily moves · Source: Yahoo Finance · our calculation Rate decision dates · Source: Qa Reserve, calendar of its meetings\./)
   assert.ok(!waiting(html).includes('Moves on rate decisions'))
-  assert.match(moves((await country('iceland', '', {}, 'calendar')).html), /Left out without a price: 1 decision day and 12 other changes\./)
+  assert.match(moves((await country('iceland', '', {}, 'calendar')).html), /Left out for a missing price or a long closure: 1 decision day and 12 other changes\./)
   for (const slug of ['hungary', 'qa-isle', 'qa-harbor']) assert.match(moves((await country(slug, '', {}, 'calendar')).html), /Being built/, slug)
   assert.match(moves((await country('qa-north', '', { market: FAILED }, 'calendar')).html), /didn’t load/)
   // The events of the calendar are another answer.
@@ -1014,6 +1014,15 @@ test('homes: figures counted in another way stay, with since when, and without w
   assert.doesNotMatch(text, /its average since|Average since/)
   assert.match(text, /No recent quarter +The newest quarters are not whole, or are counted in two ways\./)
   assert.doesNotMatch(text, /didn’t load|Try again/)
+})
+
+test('no two parts of a page have one id, the unseen place of a late block among them', async () => {
+  const late = (came) => Object.assign(Promise.resolve(came.settled), { settled: came.settled, late: true }), all = (given) => Object.fromEntries(Object.entries(given).map(([key, came]) => [key, typeof came === 'function' ? (...asked) => late(came(...asked)) : late(came)]))
+  for (const [tab, more] of [['property', {}], ['property', { regions: ready('not-yet'), compared: ready('not-yet') }], ['property', { prices: ready(null) }], ['cost-of-living', {}]]) {
+    const { html } = await country('qa-north', '', all({ ...property(), firmsIn, ...more }), tab), ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
+    assert.match(html, /InPlaceOf\.place" aria-hidden="true"/)
+    assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), [], tab)
+  }
 })
 
 test('property: what the backend does not know yet is announced in its place, and only the measures it has are offered', async () => {

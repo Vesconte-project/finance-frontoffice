@@ -16,8 +16,9 @@ import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { dataOf, heldOf, limitOf, useKeyedReads, type Held } from '@/hooks/useKeyedReads'
 import { NO_FIGURES, NO_FIGURES_HERE } from '@/lib/instruments/country-figures'
+import { PLACES, roomRegions } from '@/lib/instruments/country-rooms'
 import { outlinesOf, type Outlines } from '@/lib/instruments/outlines'
-import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, ROOMS, rentWords, FEW_PLACES, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
+import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, rentWords, FEW_PLACES, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
 import styles from './CountryRegions.module.css'
 
 /**
@@ -26,13 +27,19 @@ import styles from './CountryRegions.module.css'
  * has the width; a country of one region has its line alone. A long list has a box to find a place by its name.
  */
 const REGIONS = 'Regions'
-/** Under that of the map, the list and the line, which is another at each width: `.late` keeps it, and stretches a panel to it. */
-const ROOM = 'calc(var(--regions-room) - 4rem)'
 type Open = RegionsOpening & { /** The country, as the backend names it. */ id: string; known: string | null; page: string }
 
 export function RegionsChapter({ id, known, regions, waiting, ...at }: At & { id: string; known: string | null; regions: Came<RegionsOpening>; /** The chapter as it waits. */ waiting: ReactNode }) {
-  const chapter = (inside: ReactNode) => <ResearchChapter id="regions" label={REGIONS}><div className={'then' in regions ? styles.late : undefined}>{inside}</div></ResearchChapter>
-  return <div className={styles.rooms} data-room={ROOMS[id]}><Block answer={regions} title={REGIONS} room={ROOM} waiting={waiting} around={chapter} {...at}>{(came) => chapter(<Regions {...came} id={id} known={known} page={at.page} />)}</Block></div>
+  const chapter = (inside: ReactNode, unseen?: true) => <ResearchChapter id={unseen ? 'regions-place' : 'regions'} label={REGIONS}>{inside}</ResearchChapter>
+  // Of a country that is not in the table the backend has no regions: it stands from the start as it will, and no map has a place.
+  const has = Object.hasOwn(PLACES, id)
+  return <Block answer={regions} title={REGIONS} room={has ? <Room id={id} page={at.page} /> : null} waits={has ? undefined : waiting} waiting={waiting} chapter={chapter} {...at}>{(came) => <Regions {...came} id={id} known={known} page={at.page} />}</Block>
+}
+
+/** The rows that the list of the country opens on, none of them real, and the room of its map. It asks for nothing. */
+function Room({ id, page }: Pick<Open, 'id' | 'page'>) {
+  const [opening] = useState(() => roomRegions(id))
+  return opening && <Regions {...opening} id={id} known={null} page={page} />
 }
 
 /** In the place of figures that did not come, with the room of the ones before. */
@@ -47,7 +54,7 @@ const Instead = ({ held, name, room, page, again }: { held: Held<PlacesView | No
   )
 }
 
-function Regions({ view: first, line, id, known, page }: Open) {
+function Regions({ view: first, line, many, id, known, page }: Open & { /** Unseen, it draws only some of so many places. */ many?: number }) {
   const [asked, setAsked] = useState<PlaceFigure>(first.figure), [chosen, setChosen] = useState<Pick<Place, 'id' | 'parent'>>(() => ranked(first.places)[0])
   const site = `/api/instruments/${encodeURIComponent(id)}`, on = known ? `&known=${known}` : ''
   const views = useKeyedReads<PlacesView | NoPlaces>({ [first.figure]: first }, asked, `${site}/places?figure=${asked}${on}`)
@@ -62,7 +69,7 @@ function Regions({ view: first, line, id, known, page }: Open) {
   return (
     <div className={styles.regions}>
       <ChoiceControl label="Measure" value={asked} onChange={(next) => { views.retry(next); setAsked(next) }} options={first.figures.map((key) => ({ key, label: placeFigure(key).label }))} listed />
-      {view && place ? (alone ? null : <Places view={view} place={place} busy={views.wanted} onSelect={choose} />)
+      {view && place ? (alone ? null : <Places view={view} place={place} busy={views.wanted} onSelect={choose} many={many} />)
         : none ? <None title={placeFigure(figure).label} subject={placeFigure(figure).label} reason={NO_FIGURES} why={NO_FIGURES_HERE} />
           : <Instead held={views.held[figure]} name={placeFigure(figure).label} room="34rem" page={page} again={() => views.again(figure)} />}
       {none ? null : one ? <Line line={one} alone={alone} later={alone && view ? leftOut(view) : null} credited={!alone && Boolean(view?.sources.length)} busy={lines.wanted || views.wanted} /> : <Instead held={read} name={place?.name ?? 'This region'} room="28rem" page={page} again={() => lines.again(drawn)} />}
@@ -73,11 +80,11 @@ function Regions({ view: first, line, id, known, page }: Open) {
 
 const saysOf = (view: PlacesView, place: Place) => (place.value === null ? missingOf(place) : placeWords(view, place.value))
 
-function Places({ view, place, busy, onSelect }: { view: PlacesView; place: Place; busy: boolean; onSelect: (key: string) => void }) {
+function Places({ view, place, busy, onSelect, many }: { view: PlacesView; place: Place; busy: boolean; onSelect: (key: string) => void; many?: number }) {
   const { figure, level, unit, places, whole, period } = view, { label, signed, note, adds, rent } = placeFigure(figure), later = leftOut(view), order = ranked(places), outlines = outlinesOf(view), called = calledOf(view), [term, setTerm] = useState('')
   const shades = shadesOf(view), name = `${label} by ${called.one}`, country = whole && `${whole.name}${whole.marks.length ? ` (${whole.marks.map((mark) => MARKS[mark].toLowerCase()).join(', ')})` : ''}`
   // The bars keep their scale while a name is looked for. A measure of fewer places has no box, and is not cut by what was written in it.
-  const searched = places.length >= SEARCHED, found = searched && term.trim() ? foundIn(places, term) : null, values = places.flatMap(({ value }) => (value === null ? [] : [value]))
+  const searched = (many ?? places.length) >= SEARCHED, found = searched && term.trim() ? foundIn(places, term) : null, values = places.flatMap(({ value }) => (value === null ? [] : [value]))
   const bars = <RankedBars ariaLabel={name} unit={unit} rows={rowsOf(found ?? places, outlines ? shades : undefined, period)} {...(found ? { max: Math.max(...values), min: Math.min(...values), even: true } : {})} signed={signed && 'neutral'} reference={whole && country && !adds ? { value: whole.value, label: country } : undefined} selected={place.id} onSelect={onSelect} flows={!outlines} wide={outlines ? 10 : 16} />
   const search = searched ? (
     <div className={styles.search}>
@@ -97,7 +104,7 @@ function Places({ view, place, busy, onSelect }: { view: PlacesView; place: Plac
               <RegionMap
                 country={outlines.country} level={level} outlines={outlines} ariaLabel={`${name}, map`} selected={place.id} onSelect={onSelect}
                 places={order.map((one) => ({ key: one.id, name: one.name, says: saysOf(view, one), shade: shades.get(one.id) }))}
-                limits={shadeLimits(view, shades)} without={withoutWords(view)}
+                limits={shadeLimits(view, shades)} without={withoutWords(view)} unseen={many === undefined ? undefined : true}
               />
               {told ?? <p className={styles.chosen}><strong>{place.name}</strong> <span>{saysOf(view, place)}</span></p>}
             </div>

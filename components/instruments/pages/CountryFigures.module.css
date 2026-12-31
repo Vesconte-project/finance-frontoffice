@@ -9,8 +9,3 @@
   font-size: 0.875rem;
   line-height: 1.5;
 }
-
-/* What is still being built, in the room kept for a block that came late. */
-.waiting {
-  display: grid;
-}

@@ -54,8 +54,6 @@ export const PLACE_FIGURES = {
 } as const satisfies Record<string, Kept>
 export type PlaceFigure = keyof typeof PLACE_FIGURES
 export const placeFigure = (figure: PlaceFigure): Kept => PLACE_FIGURES[figure]
-/** The countries whose block is taller, since its list has a box to find a place or, with it, what a year of rent is made of: its room is kept before the answer comes. */
-export const ROOMS: Readonly<Record<string, 'search' | 'rent'>> = { 'country:france': 'search', 'country:germany': 'search', 'country:italy': 'search', 'country:united-kingdom': 'rent' }
 /** A figure as it is written, a change with its sign. */
 export const placeWords = ({ figure, unit }: Pick<PlacesView, 'figure' | 'unit'>, value: number, short = false) => (placeFigure(figure).signed ? formatSignedInstrumentValue : formatInstrumentValue)(value, unit, short)
 export const isPlaceFigure = (key: string): key is PlaceFigure => Object.hasOwn(PLACE_FIGURES, key)

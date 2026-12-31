@@ -7,7 +7,7 @@
  * - `country:qa-homes-none`  one region
  * - `country:qa-homes-plain` 73 regions of a country whose outlines may not be used
  * - `country:qa-homes-rents` 316 places of an office with codes of its own, by a year of rent; one late, one a month behind, one without. `country:united-kingdom` has the same, invented too, and answers after the page: the site keeps the room of its answer by its name; `country:germany` too, with 400 regions and, by income, 38
- * - `country:qa-homes-old`   a backend that does not know the question; `-down` one that fails; `-late` answers after the page
+ * - `country:qa-homes-old`   a backend that does not know the question; `-down` one that fails; `-late` says after the page that it knows of none; `country:portugal` answers after it, as the first one
  */
 import { readFileSync } from 'node:fs'
 
@@ -17,7 +17,7 @@ const PER_THOUSAND = { kind: 'per_thousand', currency: null }, MEASURES = {
   home_income: { level: 'nuts2', unit: { kind: 'money', currency: 'EUR', per: 'person' }, basis: 'current_prices', size: 14_000, swing: 4_000 }, unemployment_15_to_74: { level: 'nuts2', unit: { kind: 'percent', currency: null }, size: 6.4, swing: 2.6 },
   short_let_nights: { level: 'nuts3', unit: { kind: 'count', currency: null }, size: 600_000, swing: 580_000 },
 }
-const ALL = Object.keys(MEASURES), RENTS = ['year_of_rent_flats', 'year_of_rent_terraced_houses'], COUNTRIES = { 'qa-homes': ['PT', ALL], 'qa-homes-late': ['PT', ALL], 'qa-homes-few': ['DE', ['net_arrivals', 'short_let_nights']], germany: ['DE', ['net_arrivals', 'short_let_nights', 'home_income']], 'qa-homes-none': ['LU', ['net_arrivals']], 'qa-homes-plain': ['PL', ALL], 'qa-homes-rents': ['GB', RENTS], 'united-kingdom': ['GB', RENTS] }
+const ALL = Object.keys(MEASURES), RENTS = ['year_of_rent_flats', 'year_of_rent_terraced_houses'], COUNTRIES = { 'qa-homes': ['PT', ALL], portugal: ['PT', ALL], 'qa-homes-few': ['DE', ['net_arrivals', 'short_let_nights']], germany: ['DE', ['net_arrivals', 'short_let_nights', 'home_income']], 'qa-homes-none': ['LU', ['net_arrivals']], 'qa-homes-plain': ['PL', ALL], 'qa-homes-rents': ['GB', RENTS], 'united-kingdom': ['GB', RENTS] }
 const LEFT_OUT = new Set([2020, 2022]), day = (year) => `${year}-01-01`, unitOf = ({ kind, currency, per }) => ({ kind, currency, ...(per ? { per } : {}) })
 const nameOf = (id) => `Qa Region ${id.slice(2)}`, parentOf = (id, level) => (level === 'nuts3' ? { id: id.slice(0, 4), name: nameOf(id.slice(0, 4)), level: 'nuts2' } : { id: id.slice(0, 3), name: nameOf(id.slice(0, 3)), level: 'nuts1' })
 /** Those that lack something in the country with every measure. */
@@ -72,12 +72,12 @@ export function instrumentRegionsFixture(slug, name, end, query) {
   if (slug === 'qa-homes-old') return { status: end === 'places' ? 404 : 422, body: { detail: 'Not Found' } }
   if (slug === 'qa-homes-down') return { status: 500, body: { detail: 'fixture failure' } }
   const instrument = { id: `country:${slug}`, kind: 'country', name }
-  if (!COUNTRIES[slug]) return { status: 200, body: { instrument, figure: 'net_arrivals', figures: [], knownFrom: null, knownOn: null, missing: 'no_places', level: null, classification: null, unit: null, basis: null, every: null, date: null, places: [], whole: null, emptyYears: [], sources: [] } }
+  if (!COUNTRIES[slug]) return { status: 200, delayMs: slug === 'qa-homes-late' ? 3_000 : 0, body: { instrument, figure: 'net_arrivals', figures: [], knownFrom: null, knownOn: null, missing: 'no_places', level: null, classification: null, unit: null, basis: null, every: null, date: null, places: [], whole: null, emptyYears: [], sources: [] } }
   if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
   const [country, keys] = COUNTRIES[slug], key = query.get(end === 'places' ? 'figure' : 'line') ?? keys[0]
   if (!keys.includes(key)) return { status: 422, body: { detail: 'No such figure.' } }
   if (RENTS.includes(key)) return { status: 200, delayMs: slug === 'united-kingdom' ? 3_000 : 0, body: rentAnswer(end, instrument, key, place) }
-  const { level, unit, basis = null } = MEASURES[key], codes = CODES[country][level], delayMs = ['qa-homes-late', 'germany'].includes(slug) ? 3_000 : 0, head = { instrument, unit: unitOf(unit), basis, every: 'year', missing: null, sources: sourceOf(key) }
+  const { level, unit, basis = null } = MEASURES[key], codes = CODES[country][level], delayMs = ['portugal', 'germany'].includes(slug) ? 3_000 : 0, head = { instrument, unit: unitOf(unit), basis, every: 'year', missing: null, sources: sourceOf(key) }
   if (end === 'places') {
     const lines = codes.map((id, at) => pointsOf(id, key, at)), years = [...new Set(lines.flatMap((points) => points.map(({ date }) => date)))].sort()
     // The newest year that two in three of them have.

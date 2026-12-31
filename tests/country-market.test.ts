@@ -346,7 +346,7 @@ test('the moves on rate decisions are drawn as sent, beside those of the other d
 
 test('days left out for want of a price are counted, one in its own words', () => {
   const left = (decisions: number, others: number) => { const body = sent(`${NORTH}/study`, 'line=market'); body.decisionDays.decisions.without = decisions; body.decisionDays.others.without = others; return movesOf(body).note.split('chance.')[1].trim() }
-  assert.deepEqual([left(0, 0), left(1, 0), left(0, 1), left(2, 1200)], ['', 'Left out without a price: 1 decision day.', 'Left out without a price: 1 other change.', 'Left out without a price: 2 decision days and 1,200 other changes.'])
+  assert.deepEqual([left(0, 0), left(1, 0), left(0, 1), left(2, 1200)], ['', 'Left out for a missing price or a long closure: 1 decision day.', 'Left out for a missing price or a long closure: 1 other change.', 'Left out for a missing price or a long closure: 2 decision days and 1,200 other changes.'])
 })
 
 test('a market without them has no moves, and those that are not what the contract says fail alone', () => {
