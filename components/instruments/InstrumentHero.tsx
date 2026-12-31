@@ -38,6 +38,8 @@ export type InstrumentHeroProps = {
   about?: ReactNode
   /** The change, what it counts and `about` are one line where the chapter is wide, so that how much there is to say moves nothing. */
   inLine?: boolean
+  /** The figure over the chart as it is known before its line is here, unseen: with it and the chart at its full height the two keep one height, and what has more to say takes it from the chart. */
+  leadRoom?: ReactNode
   /** The quiet line at the foot, across from the ranges: who published it, where the tab does not say it for all. */
   note?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
@@ -65,7 +67,7 @@ export type InstrumentHeroProps = {
  *
  * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
  */
-export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, note, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, leadRoom, note, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
   const [rangeKey, setRangeKey] = useState('')
   const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges.find((item) => item.key === defaultRange) ?? view.ranges[view.ranges.length - 1]
   /** What happened: of the whole subject, or what the range has of its own. */
@@ -132,12 +134,14 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
     </div>
   )
 
+  const whole = <div className={styles.whole} data-fits={leadRoom ? '' : undefined}>{leadRoom ? <div className={styles.leadRoom} aria-hidden="true">{leadRoom}</div> : null}{lead}{chart}</div>
+
   return (
     <ResearchChapter
       id={id}
       label={label}
       actions={actions}
-      lead={instead ? null : lead}
+      lead={instead || leadRoom ? null : lead}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings" meta={counted}>
           <ul className={styles.readings} aria-label="Key readings">
@@ -158,7 +162,7 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
         </ChapterCard>
       ) : readings}
     >
-      {instead ? <InPlaceOf place={<div className={styles.whole}>{lead}{chart}</div>}>{instead}</InPlaceOf> : chart}
+      {instead ? <InPlaceOf place={whole}>{instead}</InPlaceOf> : leadRoom ? whole : chart}
     </ResearchChapter>
   )
 }

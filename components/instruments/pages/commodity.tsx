@@ -96,7 +96,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const line = monthOf(grade), shown = study && (study.lines.find(({ key }) => key === grade) ?? study.lines[0] ?? null)
       return {
         real: {
-          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} range="5Y" money={money} line={shown} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
+          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} range="5Y" money={money} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
           returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} line={line} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
           ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={line} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },

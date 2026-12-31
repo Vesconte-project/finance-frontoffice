@@ -759,7 +759,7 @@ test('a price after inflation that is late, limited or did not load says so in i
     assert.match(textOf(traded), /As traded After inflation [−+][\d.]+% in 5 years/)
     assert.match(textOf(real), says)
     // As tall as what it stands for, which is there unseen.
-    assert.match(real, /class="InPlaceOf\.place" aria-hidden="true"><div class="InstrumentHero\.whole">.*in 5 years/)
+    assert.match(real, /class="InPlaceOf\.place" aria-hidden="true"><div class="InstrumentHero\.whole" data-fits="">.*in 5 years/)
     assert.match(real, /aria-label="Key readings"/)
   }
 })
