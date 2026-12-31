@@ -28,3 +28,6 @@ export const BondFundsBlock = dynamic(ofTab('yields', 'stocks', () => import('./
 export const AboveBondsBlock = dynamic(ofTab('yields', 'stocks', () => import('./yields-stocks').then((tab) => tab.AboveBondsBlock)))
 export const HigherYieldsBlock = dynamic(ofTab('yields', 'stocks', () => import('./yields-stocks').then((tab) => tab.HigherYieldsBlock)))
 export const ProfitYieldsBlock = dynamic(ofTab('yields', 'stocks', () => import('./yields-stocks').then((tab) => tab.ProfitYieldsBlock)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }

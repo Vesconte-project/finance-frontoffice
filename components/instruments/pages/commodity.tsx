@@ -1,5 +1,5 @@
 import { findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { BalanceBlock, CompaniesMovedBlock, ConsumerPricesBlock, CurrenciesBlock, DeliveriesChapter, FallsBlock, InflationPartBlock, NetExportsBlock, PeriodsBlock, PositionsChapter, PriceChapter, ProducersBlock, QuartersBlock, RelatedChapter, SellersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/tabs/commodity'
+import { BalanceBlock, CompaniesMovedBlock, ConsumerPricesBlock, CurrenciesBlock, DeliveriesChapter, FallsBlock, InflationPartBlock, NetExportsBlock, PeriodsBlock, PositionsChapter, PriceChapter, ProducersBlock, QuartersBlock, RelatedChapter, SellersBlock, StocksBlock, SupplyCredit, TabCode, TradeCredit } from '@/components/instruments/tabs/commodity'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
 import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
@@ -105,5 +105,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   return unread ? { ...page, awaited: { overview: [{ param: 'grade', label: 'Price', options: [{ value: '', label: 'Front contract' }] }] }, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
 }
 
-const source: InstrumentSource = { kind: 'commodity', find }
+const source: InstrumentSource = { kind: 'commodity', find, code: <TabCode /> }
 export default source

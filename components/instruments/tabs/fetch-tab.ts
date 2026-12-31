@@ -1,6 +1,10 @@
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../../../lib/instruments/kinds'
 
-const KNOWN = new Map<string, () => Promise<unknown>>()
+/** The blocks of a tab, by what fetches each: all of them are in one file. */
+const KNOWN = new Map<string, (() => Promise<unknown>)[]>()
+
+/** What is here already, in the shape `dynamic()` asks for: React then draws it at once, and does not leave the tab to come back to it. */
+const here = <Value>(value: Value) => ({ then: (next: (value: Value) => unknown) => here(next(value)) }) as unknown as Promise<Value>
 
 /** The tab the page was opened on: the end of its address, or the first one. A ticker can be a company, which has none of a fund's. */
 const isOpened = (kind: InstrumentKind, key: string) => {
@@ -16,13 +20,15 @@ const isOpened = (kind: InstrumentKind, key: string) => {
  * it, and until then what the reader sees would not answer them.
  */
 export function ofTab<Block>(kind: InstrumentKind, key: string, fetch: () => Promise<Block>): () => Promise<Block> {
-  const first = !KNOWN.has(`${kind}/${key}`)
-  KNOWN.set(`${kind}/${key}`, fetch)
-  if (first && isOpened(kind, key)) fetchTab(kind, key)
-  return fetch
+  const tab = `${kind}/${key}`, blocks = KNOWN.get(tab) ?? []
+  let came: { block: Block } | null = null
+  const ask = () => (came ? here(came.block) : fetch().then((block) => { came = { block }; return block }))
+  KNOWN.set(tab, [...blocks, ask])
+  if (isOpened(kind, key)) void ask().catch(() => undefined)
+  return ask
 }
 
 /** Fetches the code of a tab the reader is about to open. One that does not come is asked for again when the tab is drawn. */
 export function fetchTab(kind: InstrumentKind, key: string): void {
-  void KNOWN.get(`${kind}/${key}`)?.().catch(() => undefined)
+  for (const ask of KNOWN.get(`${kind}/${key}`) ?? []) Promise.resolve(ask()).catch(() => undefined)
 }

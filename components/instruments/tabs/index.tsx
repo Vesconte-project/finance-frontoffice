@@ -19,3 +19,6 @@ export const AllBlock = dynamic(ofTab('index', 'members', () => import('./index-
 export const ChangesBlock = dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.ChangesBlock)))
 export const ConcentrationBlock = dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.ConcentrationBlock)))
 export const PastBlock = dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.PastBlock)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }

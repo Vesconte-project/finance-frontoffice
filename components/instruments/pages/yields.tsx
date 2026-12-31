@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { AboveBondsBlock, BondFundsBlock, BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, HigherYieldsBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, MonthEvents, PositionsChapter, PriceBlock, ProfitYieldsBlock, RelatedBonds, StudyChapter } from '@/components/instruments/tabs/yields'
+import { AboveBondsBlock, BondFundsBlock, BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, HigherYieldsBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, MonthEvents, PositionsChapter, PriceBlock, ProfitYieldsBlock, RelatedBonds, StudyChapter, TabCode } from '@/components/instruments/tabs/yields'
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
@@ -139,5 +139,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'yields', find }
+const source: InstrumentSource = { kind: 'yields', find, code: <TabCode /> }
 export default source

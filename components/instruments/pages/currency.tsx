@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { AfterInflationBlock, ChangesBlock, DebtChapter, FundReturnBlock, LevelsBlock, PolicyRatesBlock, PositionsChapter, RateChapter, RelatedChapter, SharesBlock, UsersChapter, YieldsBlock } from '@/components/instruments/tabs/currency'
+import { AfterInflationBlock, ChangesBlock, DebtChapter, FundReturnBlock, LevelsBlock, PolicyRatesBlock, PositionsChapter, RateChapter, RelatedChapter, SharesBlock, TabCode, UsersChapter, YieldsBlock } from '@/components/instruments/tabs/currency'
 import SourceLines from '@/components/instruments/SourceLines'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -70,5 +70,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'currency', find }
+const source: InstrumentSource = { kind: 'currency', find, code: <TabCode /> }
 export default source

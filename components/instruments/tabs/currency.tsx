@@ -17,3 +17,6 @@ export const AfterInflationBlock = dynamic(ofTab('currency', 'rates', () => impo
 export const PolicyRatesBlock = dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.PolicyRatesBlock)))
 export const YieldsBlock = dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.YieldsBlock)))
 export const DebtChapter = dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.DebtChapter)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }

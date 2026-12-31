@@ -62,7 +62,9 @@ test('the code of a tab brings none of another tab’s own', () => {
 test('a tab is fetched ahead by what draws it, whatever its kind', () => {
   assert.deepEqual(LISTS.map(({ kind }) => kind).sort(), Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company').sort())
   for (const { kind, file } of LISTS) {
-    const lines = read(file).split('\n').filter((line) => line.startsWith('export '))
+    const all = read(file).split('\n').filter((line) => line.startsWith('export ')), lines = all.filter((line) => line !== 'export function TabCode() { return null }')
+    // The frame of the page has it, so that the code is asked for before React comes to the tab. A fund's frame is a company's too.
+    assert.equal(all.length - lines.length, kind === 'fund' ? 0 : 1, file)
     for (const line of lines) {
       // Its `import()` has to be written inside `dynamic()`, or the page is sent without asking for the code of its tab.
       const [, name, of, key, path, picked] = /^export const (\w+) = dynamic\(ofTab\('([a-z-]+)', '([a-z-]+)', \(\) => import\('(.+)'\)\.then\(\(tab\) => tab\.(\w+)\)\)\)$/.exec(line) ?? assert.fail(line)
@@ -86,19 +88,32 @@ test('the tab a page is opened on is fetched with the first scripts, and no othe
   const know = (path: string, kind: InstrumentKind, keys: readonly string[]) => {
     site.window = { location: { pathname: path } }
     fetched.length = 0
-    // Two blocks of one tab are one file.
-    for (const key of keys) for (const block of ['A', 'B']) ofTab(kind, key, async () => { fetched.push(`${kind}/${key}/${block}`) })
+    for (const key of keys) ofTab(kind, key, async () => { fetched.push(`${kind}/${key}`) })
     return [...fetched]
   }
   try {
-    assert.deepEqual(know('/countries/portugal', 'country', ['overview', 'companies']), ['country/overview/A'])
-    assert.deepEqual(know('/yields/italy/curve', 'yields', ['overview', 'curve']), ['yields/curve/A'])
+    assert.deepEqual(know('/countries/portugal', 'country', ['overview', 'companies']), ['country/overview'])
+    assert.deepEqual(know('/yields/italy/curve', 'yields', ['overview', 'curve']), ['yields/curve'])
     // Another kind's page, a drawn page of the gallery and a company, which shares its address with the funds.
     assert.deepEqual(know('/yields/italy', 'credit', ['overview']), [])
     assert.deepEqual(know('/qa/instruments/crypto', 'crypto', ['overview']), [])
     assert.deepEqual(know('/stocks/AAPL', 'fund', ['overview', 'holdings']), [])
     fetchTab('fund', 'holdings')
     fetchTab('fund', 'nothing')
-    assert.deepEqual(fetched, ['fund/holdings/B'])
+    assert.deepEqual(fetched, ['fund/holdings'])
   } finally { delete site.window }
+})
+
+test('a block whose code is here is drawn at once, and one that did not come is asked for again', async () => {
+  const { ofTab } = await import('../components/instruments/tabs/fetch-tab')
+  let asked = 0
+  const ask = ofTab('fund', 'cost', async () => { asked += 1; if (asked === 1) throw new Error('offline'); return 'drawn' })
+  await assert.rejects(ask())
+  assert.equal(await ask(), 'drawn')
+  // As React and `dynamic()` read it: within the call, and through one more step.
+  const seen: string[] = []
+  ask().then((block) => ({ default: block })).then(({ default: block }) => { seen.push(block) })
+  assert.deepEqual(seen, ['drawn'])
+  assert.equal(await ask(), 'drawn')
+  assert.equal(asked, 2)
 })

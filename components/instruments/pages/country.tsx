@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { AllCompaniesBlock, AllEvents, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, ForeignCompaniesBlock, HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, SectorsBlock, StockMarketChapter, StudyChapter } from '@/components/instruments/tabs/country'
+import { AllCompaniesBlock, AllEvents, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, ForeignCompaniesBlock, HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, SectorsBlock, StockMarketChapter, StudyChapter, TabCode } from '@/components/instruments/tabs/country'
 import SourceLines from '@/components/instruments/SourceLines'
 import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
@@ -184,5 +184,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'country', find }
+const source: InstrumentSource = { kind: 'country', find, code: <TabCode /> }
 export default source

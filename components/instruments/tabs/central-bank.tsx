@@ -18,3 +18,6 @@ export const RateHistory = dynamic(ofTab('central-bank', 'path', () => import('.
 export const RatePath = dynamic(ofTab('central-bank', 'path', () => import('./central-bank-path').then((tab) => tab.RatePath)))
 export const RatePaths = dynamic(ofTab('central-bank', 'path', () => import('./central-bank-path').then((tab) => tab.RatePaths)))
 export const RateProbabilities = dynamic(ofTab('central-bank', 'path', () => import('./central-bank-path').then((tab) => tab.RateProbabilities)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }

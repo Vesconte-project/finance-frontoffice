@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { CoinCompaniesBlock, CoinFundsBlock, LinksBlock, MovesBlock, PortfolioBlock, PositionsChapter, RelatedChapter, StudyChapter, YearsBlock } from '@/components/instruments/tabs/crypto'
+import { CoinCompaniesBlock, CoinFundsBlock, LinksBlock, MovesBlock, PortfolioBlock, PositionsChapter, RelatedChapter, StudyChapter, TabCode, YearsBlock } from '@/components/instruments/tabs/crypto'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -51,5 +51,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   })
 }
 
-const source: InstrumentSource = { kind: 'crypto', find }
+const source: InstrumentSource = { kind: 'crypto', find, code: <TabCode /> }
 export default source

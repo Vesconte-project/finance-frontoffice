@@ -13,3 +13,6 @@ export const LendingBlock = dynamic(ofTab('credit', 'refinancing', () => import(
 
 export const DebtProfitBlock = dynamic(ofTab('credit', 'companies', () => import('./credit-companies').then((tab) => tab.DebtProfitBlock)))
 export const BondFundsBlock = dynamic(ofTab('credit', 'companies', () => import('./credit-companies').then((tab) => tab.BondFundsBlock)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }

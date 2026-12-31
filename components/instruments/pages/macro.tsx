@@ -1,6 +1,6 @@
 import { Chapter, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
-import { ForecastsTab, Overview, Releases } from '@/components/instruments/tabs/macro'
+import { ForecastsTab, Overview, Releases, TabCode } from '@/components/instruments/tabs/macro'
 import SourceLines from '@/components/instruments/SourceLines'
 import { ownChapters } from '@/lib/instruments/being-built'
 import { inHand } from '@/lib/instruments/events-source'
@@ -42,5 +42,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'macro', find }
+const source: InstrumentSource = { kind: 'macro', find, code: <TabCode /> }
 export default source

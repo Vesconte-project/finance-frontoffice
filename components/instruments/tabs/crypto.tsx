@@ -14,3 +14,6 @@ export const PositionsChapter = dynamic(ofTab('crypto', 'overview', () => import
 
 export const CoinCompaniesBlock = dynamic(ofTab('crypto', 'funds-companies', () => import('./crypto-funds-companies').then((tab) => tab.CoinCompaniesBlock)))
 export const CoinFundsBlock = dynamic(ofTab('crypto', 'funds-companies', () => import('./crypto-funds-companies').then((tab) => tab.CoinFundsBlock)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }

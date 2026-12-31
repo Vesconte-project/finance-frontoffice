@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { BondFundsBlock, BreakdownBlock, DebtProfitBlock, LendingBlock, MaturitiesBlock, MonthsBlock, StudyChapter } from '@/components/instruments/tabs/credit'
+import { BondFundsBlock, BreakdownBlock, DebtProfitBlock, LendingBlock, MaturitiesBlock, MonthsBlock, StudyChapter, TabCode } from '@/components/instruments/tabs/credit'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import type { DebtAhead } from '@/components/instruments/pages/company-debt'
@@ -75,5 +75,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   })
 }
 
-const source: InstrumentSource = { kind: 'credit', find }
+const source: InstrumentSource = { kind: 'credit', find, code: <TabCode /> }
 export default source

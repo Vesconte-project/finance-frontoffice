@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { AllBlock, ChangesBlock, ConcentrationBlock, DueEvents, LateLevels, LevelsBlock, OfShares, PastBlock, PositionsChapter, RelatedChapter, ReturnPartsBlock, SizeBlock, StudyChapter, WorldBlock } from '@/components/instruments/tabs/index'
+import { AllBlock, ChangesBlock, ConcentrationBlock, DueEvents, LateLevels, LevelsBlock, OfShares, PastBlock, PositionsChapter, RelatedChapter, ReturnPartsBlock, SizeBlock, StudyChapter, TabCode, WorldBlock } from '@/components/instruments/tabs/index'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab, type OtherTab } from '@/components/instruments/pages/market'
 import { mapAnswer, type Answer } from '@/lib/instruments/answer'
@@ -88,5 +88,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   } : page
 }
 
-const source: InstrumentSource = { kind: 'index', find }
+const source: InstrumentSource = { kind: 'index', find, code: <TabCode /> }
 export default source

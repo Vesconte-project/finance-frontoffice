@@ -38,3 +38,6 @@ export const CostInCountriesChapter = dynamic(ofTab('country', 'cost-of-living',
 export const DaysBlock = dynamic(ofTab('country', 'calendar', () => import('./country-calendar').then((tab) => tab.DaysBlock)))
 export const DecisionsBlock = dynamic(ofTab('country', 'calendar', () => import('./country-calendar').then((tab) => tab.DecisionsBlock)))
 export const AllEvents = dynamic(ofTab('country', 'calendar', () => import('./country-calendar').then((tab) => tab.AllEvents)))
+
+/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
+export function TabCode() { return null }
