@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test'
 /**
  * The page has come whole and answers: its document has ended, nothing that was streamed is still out of its place, no block in view
  * says that it is being read, React holds every link, button and field that the reader sees, all that comes in with a movement
- * has come in, and the sign-in has started, where the page has one. That start is of another company's script, which asks for things
+ * has come in, and the sign-in has started or failed to, where the page has one. That start is of another company's script, which asks for things
  * of its own: a test that goes on to another page before it ends calls them off, and that is written to the console as an error, of
  * the next page. Of what else the page asks for by itself nothing is said: a test that needs an answer waits for that one.
  *
@@ -28,8 +28,9 @@ export async function hydrated(page: Page) {
       return false
     }
     const still = parts.find((part) => !held(part) && waits(part))
-    // Its script is in the page before it runs.
-    if (document.querySelector('script[data-clerk-js-script]') && !(window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded) return 'the start of the sign-in'
+    // Its script is in the page before it runs, and out of it when it does not come. One that says it failed has ended its start too.
+    const signIn = (window as unknown as { Clerk?: { loaded?: boolean; status?: string } }).Clerk
+    if (document.querySelector('script[data-clerk-js-script]') && !signIn?.loaded && signIn?.status !== 'error') return 'the start of the sign-in'
     if (!parts.length || still) return still?.outerHTML.slice(0, 160) ?? 'every control'
     // One without an end is a decoration, and one that follows the scroll moves with the reader.
     const moving = document.getAnimations().find(({ playState, timeline, effect }) => playState === 'running' && timeline === document.timeline && effect?.getComputedTiming().endTime !== Infinity)
