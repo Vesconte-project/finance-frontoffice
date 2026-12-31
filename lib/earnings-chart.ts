@@ -7,6 +7,9 @@
 export type EarningsObservation = {
   resultId?: string | null
   earningsDate: string
+  /** Who gave the day, and who the figures, by the names that the backend sends. */
+  daySourceName?: string | null
+  figuresSourceName?: string | null
   fiscalPeriod: string | null
   epsActual: number | null
   epsEstimate: number | null

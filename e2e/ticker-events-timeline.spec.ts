@@ -128,3 +128,25 @@ test('results that came without an hour say so, and no hour is made up', async (
   await expect(page.locator('[data-event-timeline]')).not.toContainText(/\d\d:\d\d|UTC|New York time/)
   expect(errors).toEqual([])
 })
+
+for (const width of [1440, 390, 320]) {
+  test(`a result whose day is of another source than its figures says which, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/stocks/QAS/events')
+    const timeline = page.locator('[data-event-timeline]'), reading = page.locator('[data-timeline-reading]')
+    const plot = timeline.locator(`[data-chart-variant="${width >= 900 ? 'wide' : 'compact'}"]`), results = plot.locator('button[data-state="out"]')
+    await expect(plot.getByRole('button').first()).toBeVisible()
+    await timeline.getByRole('button', { name: /^Results/ }).first().click()
+    // The one before the last: its day is of a filing.
+    await results.nth(-2).click()
+    await expect(reading).toContainText('Results for 2026Q2')
+    await expect(reading.locator('[data-timeline-facts] > div').last()).toHaveText('Day fromUS Securities and Exchange Commission (SEC)')
+    const out = await reading.evaluate((box) => [...box.querySelectorAll('dt, dd')].filter((one) => one.scrollWidth > one.clientWidth + 1 || one.getBoundingClientRect().right > box.getBoundingClientRect().right + 1).map((one) => one.textContent))
+    expect(out).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // The last one has both of the same source.
+    await results.last().click()
+    await expect(reading).toContainText('Results for 2026Q3')
+    await expect(reading).not.toContainText('Day from')
+  })
+}
