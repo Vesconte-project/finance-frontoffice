@@ -16,7 +16,7 @@ export type Insider = { name: string; roles: (keyof typeof ROLES)[]; title: stri
 export type InsiderSum = { insiders: Insider[]; trades: number; shares: number | null; value: number | null }
 /** `filers`: those who filed, alone or together, and not persons. `more`: others than those of `byFiler`. */
 export type InsiderSide = { filers: number; trades: number; more: boolean; byFiler: InsiderSum[] }
-/** `doubted`: a later amendment may change a trade of it, and the forms do not say how. */
+/** `doubted`: a later amendment may change a trade of it, or bring one into it, and the forms do not say how. */
 export type InsiderPeriod = { key: string; label: string; from: string; until: string; doubted: boolean; bought: InsiderSide; sold: InsiderSide }
 export type InsiderTrade = {
   id: string

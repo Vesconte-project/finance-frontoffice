@@ -48,7 +48,7 @@ function Periods({ periods, unread, sourceName }: Extract<InsiderTradesRead, { s
   )
 }
 
-/** Said of a trade, and of a period with one. */
+/** Said of a trade, and of a period with one, or into which the amendment may bring one. */
 const AMENDED = 'A later amendment may change this.'
 
 /** Both sides on one scale. */
