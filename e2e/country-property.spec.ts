@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { topsOf } from './fixtures/late-room'
 
 /** The Property tab of a country: its figures, what is still to come and what no source here has (e2e/fixtures/instrument-property.mjs). */
 
@@ -60,14 +61,7 @@ test('an answer that comes late keeps the page where it is', async ({ page }) =>
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(homes('qa-homes-late'), { waitUntil: 'commit' })
   const ids = ['regions', 'commercial', 'taxes', 'others', 'companies']
-  // Where each chapter begins, in one look at the page: React can take a place away between finding it and measuring it.
-  const tops = async (waiting: boolean) => (await (await page.waitForFunction(({ ids, waiting }) => {
-    const drawn = (selector: string) => [...document.querySelectorAll(selector)].filter((one) => one.getClientRects().length > 0)
-    const places = ids.flatMap((id) => drawn(`[data-research-chapter="${id}"]`).slice(0, 1).map((one) => one.getBoundingClientRect().y))
-    const waits = drawn(waiting ? '[data-research-chapter="prices"] [aria-busy="true"]' : '[aria-busy="true"]').length > 0
-    return document.fonts.status === 'loaded' && waits === waiting && places.length === ids.length && places
-  }, { ids, waiting })).jsonValue()) as number[]
-  const before = await tops(true), after = await tops(false)
+  const before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
   for (const [at, id] of ids.entries()) expect(Math.abs(after[at] - before[at]), id).toBeLessThanOrEqual(8)
 })
 
