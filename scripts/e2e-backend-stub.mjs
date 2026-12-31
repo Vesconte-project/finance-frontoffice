@@ -25,6 +25,7 @@ import {
 } from '../e2e/fixtures/market-atlas.mjs'
 import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixtures/instrument-indicators.mjs'
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
+import { insiderTradesFixture } from '../e2e/fixtures/insider-trades.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
 import { AUCTION_STATES, setAuctions } from '../e2e/fixtures/instrument-auctions.mjs'
@@ -691,6 +692,12 @@ const server = createServer((request, response) => {
   const disclosuresRoute = path.match(/^\/v1\/tickers\/([^/]+)\/disclosures$/)
   if (disclosuresRoute && isFixtureTicker(decodeURIComponent(disclosuresRoute[1]))) {
     send(response, 200, tickerDisclosuresFixture(decodeURIComponent(disclosuresRoute[1])))
+    return
+  }
+
+  const insidersRoute = path.match(/^\/v1\/tickers\/([^/]+)\/insider-trades$/)
+  if (insidersRoute && isFixtureTicker(decodeURIComponent(insidersRoute[1]))) {
+    send(response, 200, insiderTradesFixture(decodeURIComponent(insidersRoute[1]), Number(url.searchParams.get('limit') ?? 100)))
     return
   }
 

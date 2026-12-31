@@ -54,7 +54,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: 'events.timeline', tab: 'events', chapter: 'timeline', label: 'Events on the price', kinds: BOTH, topics: ['events', 'timeline', 'calendar', 'splits', 'stock split', 'ex-dividend date', 'dividend dates', 'what happened', 'payment date'] },
   { id: 'events.next-event', tab: 'events', chapter: 'next-event', label: 'Next earnings', kinds: EQUITY, topics: ['earnings date', 'next results', 'results date', 'when does it report', 'next report', 'upcoming', 'when are earnings'] },
   { id: 'events.reported-against-estimate', tab: 'events', chapter: 'reported-against-estimate', label: 'Reported against estimate', kinds: EQUITY, topics: ['earnings', 'eps', 'earnings per share', 'earnings surprise', 'estimates', 'analysts', 'beat or miss', 'quarterly results', 'last results'] },
-  { id: 'events.documents', tab: 'events', chapter: 'documents', label: 'Filings and documents', kinds: BOTH, topics: ['filings', 'documents', 'sec filings', '10-K', '10-Q', '8-K', 'annual report', 'quarterly report', 'sec', 'insider trading', 'insider trades', 'insider buying'] },
+  { id: 'events.documents', tab: 'events', chapter: 'documents', label: 'Filings and documents', kinds: BOTH, topics: ['filings', 'documents', 'sec filings', '10-K', '10-Q', '8-K', 'annual report', 'quarterly report', 'sec'] },
 
   { id: 'relationships.related-companies', tab: 'relationships', chapter: 'related-companies', label: 'Moves most with', kinds: BOTH, topics: ['relationships', 'related companies', 'similar companies', 'correlation', 'moves with', 'atlas', 'peers', 'competitors', 'competition'] },
 
@@ -64,6 +64,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: 'business.distributions-risk', tab: 'business', chapter: 'distributions-risk', label: 'Distributions and risk', kinds: FUND, topics: ['fund terms'] },
 
   { id: 'ownership.who-owns', tab: 'ownership', chapter: 'who-owns', label: 'Who owns the shares', kinds: EQUITY, topics: ['who owns it', 'ownership', 'owners', 'shareholders', 'holders', 'institutions', 'institutional ownership', 'insider ownership', 'insiders'] },
+  { id: 'ownership.insiders', tab: 'ownership', chapter: 'insiders', label: 'What insiders bought and sold', kinds: EQUITY, topics: ['insider trading', 'insider trades', 'insider buying', 'insider selling'] },
   { id: 'ownership.buybacks', tab: 'ownership', chapter: 'buybacks', label: 'Buybacks', kinds: EQUITY, topics: ['buyback', 'share repurchases', 'repurchased shares', 'buying back shares'] },
   { id: 'ownership.shares-outstanding', tab: 'ownership', chapter: 'shares-outstanding', label: 'Shares outstanding', kinds: EQUITY, topics: ['share count', 'number of shares', 'dilution', 'is it diluting', 'shares'] },
   { id: 'ownership.price-pays-for', tab: 'ownership', chapter: 'price-pays-for', label: 'What the price pays for', kinds: EQUITY, topics: ['enterprise value', 'capital structure', 'market value'] },

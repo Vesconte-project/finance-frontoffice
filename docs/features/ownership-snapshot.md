@@ -18,7 +18,9 @@ unknown date of the holdings.
 A snapshot that is malformed, has an unexpected source, unit or symbol, is dated in
 the future or is older than 14 calendar days is ignored. With neither reading the
 chapter keeps Being built; with only one, the other reading shows a Being built
-badge. The "Largest holders" aside and the insider-trades chapter remain Being
-built. Fund pages do not show corporate ownership.
+badge. The "Largest holders" aside remains Being built. The trades of insiders are
+another measure, in their own chapter ("What insiders bought and sold",
+`components/stocks/ownership/InsidersChapter.tsx`), and are never compared with this
+percentage. Fund pages do not show corporate ownership.
 
 Tests: `tests/ownership-snapshot.test.ts`, `e2e/ticker-ownership-snapshot.spec.ts`.
