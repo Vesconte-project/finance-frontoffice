@@ -5,6 +5,7 @@ import { getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory, shareCounts } from '@/lib/capital-statements'
 import { pricePeriods } from '@/lib/capital-reading'
 import { BACKEND_HISTORY_PERIOD_DAYS_MAX, getClosesIn } from '@/lib/finance'
+import { getInsiderTrades } from '@/lib/insider-trades-source'
 import { currentResearchSnapshot } from '@/lib/research-evidence'
 import { summaryDate } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
@@ -22,9 +23,10 @@ export default async function OwnershipPage({ params, searchParams }: { params: 
   if (!data) return <ResearchFailed ticker={ticker} />
   // Prices follow the page: in the display currency only when the page's amounts are.
   const { points: prices, currency: pricesConverted } = await getClosesIn(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX, data.displayCurrency).catch(() => ({ points: [], currency: null }))
-  const [balance,cashflow] = data.kind === 'fund' ? [null,null] : await Promise.all([
+  const [balance,cashflow,insiderTrades] = data.kind === 'fund' ? [null,null,undefined] : await Promise.all([
     getTickerFinancialStatements(ticker, { statementType: 'balance_sheet', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getTickerFinancialStatements(ticker, { statementType: 'cash_flow', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
+    getInsiderTrades(ticker),
   ])
   const annual=capitalHistory(balance?.available ? balance.rows : [],cashflow?.available ? cashflow.rows : [])
   const snapshot = currentResearchSnapshot(data)
@@ -41,6 +43,7 @@ export default async function OwnershipPage({ params, searchParams }: { params: 
       priceByYear={pricePeriods(prices, 'year', priceSince)}
       priceByQuarter={pricePeriods(prices, 'quarter', priceSince)}
       shareCounts={shareCounts(balance?.available ? balance.rows : [], cashflow?.available ? cashflow.rows : [])}
+      insiderTrades={insiderTrades}
     />
     </>
   )

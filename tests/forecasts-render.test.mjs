@@ -231,13 +231,15 @@ test('a survey of a rate is a choice beside the committee, and one asked by meet
   assert.ok(!past.includes('held since'))
 })
 
-test('the path of a bank leaves out the meetings that were held, and a mean is drawn with one decimal in every block', async () => {
+test('the path of a bank begins at the rate that the last meeting left, and leaves out what was expected of those held, and a mean is drawn with one decimal in every block', async () => {
   const came = answer('central-bank:qa-asked').settled.data, [, meetings] = came.forecasts
-  const first = async (forecasts) => tableOf(await bank('qa-asked', ready({ ...came, forecasts })), 'Policy rate, after each meeting: edition of Dec 2026').map((row) => row.Meeting)
+  const first = async (forecasts) => tableOf(await bank('qa-asked', ready({ ...came, forecasts })), 'Policy rate, after each meeting: edition of Dec 2026')
   opened = true
   try {
     const drawn = await first([meetings])
-    assert.ok(drawn.includes('Jan 29, 2027') && !drawn.includes('Dec 10, 2026'), drawn.join())
+    assert.deepEqual(drawn.slice(0, 2).map((row) => row.Meeting), ['Dec 10, 2026', 'Jan 29, 2027'])
+    // Of the last one held only the rate that it left, where the path begins.
+    assert.deepEqual([drawn[0].Median, /^\d\.\d+%$/.test(drawn[0]['What followed']), drawn[1]['What followed']], ['', true, ''], JSON.stringify(drawn.slice(0, 2)))
   } finally { opened = false }
   const long = (said) => said.map((one) => ({ ...one, middle: 2.991, inner: { low: 2.881, high: 3.123 } }))
   const mean = { ...meetings, drawnUnit: { ...meetings.unit, most: 1 }, targets: meetings.targets.map((one) => ({ ...one, said: long(one.said) })), longer: long(meetings.longer) }

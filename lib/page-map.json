@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sha256": "e3d7de8eaed5be3f19c8709ac4a9220242fa124d5f9db6f14989312087a1daa7",
+  "sha256": "1955b3d8ebc80965f51d47705ed160f264b42b8b36194b4e53ef7c44169c44e2",
   "destinations": [
     {
       "id": "overview.price",
@@ -239,6 +239,15 @@
       "tab": "ownership",
       "chapter": "who-owns",
       "label": "Who owns the shares",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "ownership.insiders",
+      "tab": "ownership",
+      "chapter": "insiders",
+      "label": "What insiders bought and sold",
       "kinds": [
         "equity"
       ]

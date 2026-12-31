@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
 import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, inOrder, newestOf, olderEditions, olderTargets, openOn, openPath, passedWords, pathsOf, stillAhead, targetDate, whoseAre, type Target } from '../lib/instruments/forecasts'
+import { formatInstrumentDate } from '../lib/instruments/format'
 import { readInstrumentForecasts } from '../lib/instruments/forecasts-reader'
 import { hasForecasts, instrumentForecasts } from '../lib/instruments/forecasts-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -106,7 +107,10 @@ test('what followed is said with what it is, and where there is none, why', () =
   assert.equal(of(jobs, '2026', '2026-03-31'), '2026 had not ended on Mar 31, 2026.')
   assert.equal(of(jobs, '2013'), 'The published figures do not cover all of 2013.')
   assert.equal(of(prices, '2025'), 'We hold no figure of this measure to set beside it.')
-  assert.equal(of(meetings, '2025-06-18'), 'The rate after each meeting is not set beside it yet.')
+  assert.match(of(meetings, '2025-06-18'), /^What followed: \d\.\d+%, the rate after the meeting of Jun 18, 2025\.$/)
+  assert.equal(of(meetings, '2025-01-29'), 'The rate after the meeting of Jan 29, 2025 is not set beside it.')
+  // Of one just held, it is not about how much of a day the figures cover.
+  assert.equal(followedWords({ ...next, missing: 'not_complete' }, meetings, null), `The rate after the meeting of ${formatInstrumentDate(next.period)} is not set beside it.`)
   assert.match(of(quarters, '2025-Q2'), /^What followed: \d\.\d+%, the rate at the end of Q2 2025\.$/)
   const words = followedWords({ ...jobs.targets[3], followed: { value: 2.4, says: 'change_of_averages', early: false }, missing: null }, jobs, null)
   assert.equal(words, 'What followed: 2.4%, our average of the months, against the year before.')
@@ -164,6 +168,9 @@ test('of a path only what is still to come is drawn, and that the rest is left o
   // One whose dates have all passed is drawn whole.
   const past = { ...meetings, targets: meetings.targets.map((one) => ({ ...one, missing: 'not_counted' as const })) }
   assert.deepEqual([stillAhead(past).length, passedWords(past)], [said.length, 'Every meeting of this edition has been held.'])
+  // The one just held stays until the rate it left is there to take its place.
+  const held = { ...meetings, targets: meetings.targets.map((one) => (one.period === '2026-12-10' ? { ...one, followed: null, missing: 'not_complete' as const } : one)) }
+  assert.deepEqual([stillAhead(held)[0].target.period, stillAhead(held).length, passedWords(held)], ['2026-12-10', ahead.length + 1, null])
   assert.equal(passedWords({ ...rate, targets: rate.targets.map((one) => ({ ...one, missing: 'not_complete' as const })) }), 'Every year of this edition has ended.')
 })
 

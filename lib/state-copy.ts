@@ -655,6 +655,22 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: 'Company page: the figures under the price chart, when the answer says when to ask again',
   },
+  'company.insiders.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Insider trades didn’t load',
+    primary: 'Try again',
+    where: 'Company page: what insiders bought and sold, when it cannot be read',
+  },
+  'company.insiders.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No insider trades available for {ticker}',
+    primary: 'Open events',
+    where: 'Company page: what insiders bought and sold, for a company whose number at the SEC we do not know',
+  },
   'calendar.failed': {
     status: 'error',
     surface: 'inline',

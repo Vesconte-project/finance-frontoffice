@@ -10,7 +10,6 @@ test('aggregate ownership reads independently and fits the chapter at every widt
   await expect(chapter).toContainText('Yahoo Finance · Captured')
   await expect(chapter).toContainText('Largest holders')
   await expect(chapter.locator('[data-being-built-badge]')).toHaveCount(1)
-  await expect(page.locator('#insiders [data-being-built-badge]').first()).toBeVisible()
   await expect(chapter.locator('svg, canvas')).toHaveCount(0)
   for (const width of [320, 390, 480, 768, 820, 1024, 1366, 1440, 1536, 1920]) {
     await page.setViewportSize({ width, height: width === 1366 ? 768 : 900 })
