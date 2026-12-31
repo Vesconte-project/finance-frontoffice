@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
+import { readCoinFunds } from '../lib/instruments/coin-funds-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../lib/instruments/country-market-reader'
 import { readMoves, readRelated, readStudy } from '../lib/instruments/fund-reader'
-import { figuresOf } from '../lib/instruments/held-funds-reader'
+import { acrossWords } from '../lib/instruments/held-funds'
 import { readMarketRelated, readMarketStudy } from '../lib/instruments/market-reader'
 import { periodsOf, type MarketKind } from '../lib/instruments/markets'
-import { otherRateNote } from '../lib/instruments/rate-sources'
+import { acrossNote, otherRateNote } from '../lib/instruments/rate-sources'
 import { MULTIPLIED, partNotes, partsOfCountry } from '../lib/instruments/return-parts'
 import { rateBreaksIn, runsOf, timed, timeOf } from '../lib/instruments/series'
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any -- the tests compile to CommonJS, and change whatever they like in an answer */
@@ -94,17 +95,36 @@ test('the others beside a coin, a country and a fund say it with what else they 
   assert.deepEqual(funds(fund).map(({ basis }) => basis), funds(without(fund)).map(({ basis, change }) => (change ? `${basis}, ${ACROSS}` : basis)))
 })
 
-test('a row of the countries and a fund that holds a coin say it beside the change', (it) => {
+/** The stock markets of the countries in kronor, whose rates have another source since a day of the last month. */
+const inKronor = () => sent('values', 'kind=country&figures=change_1d,change_1w,change_1m,change_1y,change_5y,output,population&dates=2026-12-25&currency=SEK')
+const countries = (it: TestContext, body: Json) => {
   // An invented country has no place on the map, which the reader logs.
   it.mock.method(console, 'error', () => {})
-  const body = sent('values', `kind=country&figures=change_1y&dates=2026-12-25&currency=USD&instrument=${COUNTRY}`), names = body.instruments
-  const row = (answer: Json) => { const read = readCountriesMarket(answer, 'USD', names); assert.ok(read); return JSON.stringify(read) }
-  const plain = row(body)
-  body.rows.find(({ line }: Json) => line === 'market').newest.acrossRateSources = true
-  assert.ok(!plain.includes(ACROSS) && row(body).includes(ACROSS))
-  const held = { currency: 'EUR', missing: null, change: { value: 4, unit: 'percent', from: '2025-12-24', to: '2026-12-24', basis: 'payouts' }, line: null, cost: null, netAssets: null }
-  const late = (more: Json = {}) => figuresOf({ ...held, change: { ...held.change, ...more } } as Json, 'peer', 'crypto', false).change!.late
-  assert.deepEqual([late(), late({ acrossRateSources: true })], [undefined, ACROSS])
+  return readCountriesMarket(body, 'SEK', body.instruments)!
+}
+
+test('a country keeps the periods that go over the day apart from the day a change starts on', (it) => {
+  const body = inKronor(), { groups, map } = countries(it, body), rows = new Map(groups.flatMap((group) => group.rows).map((row) => [row.key, row]))
+  assert.deepEqual(rows.get('hungary')!.acrossRates, ['1M', '1Y', '5Y'])
+  assert.equal(rows.get('iceland')!.acrossRates, undefined)
+  assert.deepEqual(map.bubbles.find(({ key }) => key === 'hungary')!.acrossRates, ['1M', '1Y', '5Y'])
+  // Whatever else the answer says, nothing else of it changes.
+  assert.deepEqual(JSON.parse(JSON.stringify(countries(it, body), (key, value) => (key === 'acrossRates' ? undefined : value))), JSON.parse(JSON.stringify(countries(it, without(body)))))
+  assert.doesNotMatch(JSON.stringify([...rows.values()].map(({ late }) => late ?? null)), /sources/)
+})
+
+test('a table says once over which periods, and whether it is of every change', () => {
+  const of = (...changes: [string, boolean][]) => acrossNote(changes.map(([period, across]) => ({ period, across })))
+  assert.equal(of(['1M', true], ['1M', false], ['1Y', true]), 'Some changes over 1M and 1Y have exchange rates from two sources.')
+  assert.equal(of(['1D', false], ['1M', true], ['1M', true]), 'Changes over 1M have exchange rates from two sources.')
+  assert.deepEqual([of(['1D', false]), of()], [null, null])
+})
+
+test('the funds that hold a coin say it once for all of them', () => {
+  const body = sent('crypto:qa-two-rates-funds/related', 'currency=EUR'), funds = (answer: Json) => readCoinFunds(answer, 'crypto:qa-two-rates-funds', 'EUR')!.funds
+  assert.equal(acrossWords(funds(body)), 'Changes over 1 year have exchange rates from two sources.')
+  assert.equal(acrossWords(funds(without(body))), null)
+  assert.ok(funds(body).every(({ change }) => change?.late === undefined), 'and not beside each')
 })
 
 test('a year of what the exchange rate did says it in its reading', () => {

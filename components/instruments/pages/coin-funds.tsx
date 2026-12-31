@@ -9,7 +9,7 @@ import { costFigure, sizeFigure, yearFigure } from '@/components/instruments/pag
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
 import { ONLY_REVIEWED, sizeBars, type CoinFunds } from '@/lib/instruments/coin-funds'
-import { lineScale, listedWords, SIZE_UNREAD, sizeWords, waivedWords } from '@/lib/instruments/held-funds'
+import { acrossWords, lineScale, listedWords, SIZE_UNREAD, sizeWords, waivedWords } from '@/lib/instruments/held-funds'
 import { moneyWords } from '@/lib/instruments/money-words'
 import styles from './CoinFunds.module.css'
 
@@ -18,7 +18,7 @@ const OPENS_WITH = 12
 
 /** Each fund with its size beside that of the largest. One alone has nothing to be drawn beside. */
 function Funds({ title, money, funds }: CoinFunds & { title: string }) {
-  const bars = sizeBars(funds), notes = [ONLY_REVIEWED, listedWords(funds.length), sizeWords(funds.flatMap(({ size }) => size ?? [])), waivedWords(funds)].filter(Boolean).join(' ')
+  const bars = sizeBars(funds), notes = [ONLY_REVIEWED, listedWords(funds.length), sizeWords(funds.flatMap(({ size }) => size ?? [])), waivedWords(funds), acrossWords(funds)].filter(Boolean).join(' ')
   return (
     <InstrumentPanel title={title} meta={`In ${moneyWords(money)}`} note={notes}>
       <FundRows

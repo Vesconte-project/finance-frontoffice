@@ -1,3 +1,4 @@
+import { listed } from './format'
 import { sinceWords } from './recounted'
 import type { InstrumentDate } from './view'
 
@@ -16,3 +17,13 @@ export const otherRateNote = (from: readonly InstrumentDate[]) => `${OTHER_RATE_
 export const ACROSS_RATES = 'with exchange rates from two sources'
 /** The same as a sentence, under a chart of one period. */
 export const ACROSS_RATES_ALONE = 'Exchange rates from two sources.'
+
+/**
+ * Of a table whose columns are periods, said once under it: "Some changes over 1M and 1Y have exchange rates from two sources." `changes`: of each
+ * one that is there, its period and whether its two ends have such rates.
+ */
+export function acrossNote(changes: readonly { period: string; across: boolean }[]): string | null {
+  const over = [...new Set(changes.flatMap(({ period, across }) => (across ? [period] : [])))]
+  if (!over.length) return null
+  return `${changes.every(({ period, across }) => across || !over.includes(period)) ? 'Changes' : 'Some changes'} over ${listed(over)} have exchange rates from two sources.`
+}

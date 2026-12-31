@@ -81,6 +81,31 @@ test('a new way of counting and another rate stand in one list, each with its ow
   assert.equal(list({ lines: [{ key: 'one', from: [] }] }), '')
 })
 
+test('the day keeps its own point where the line is evened, so that it can be read', () => {
+  const day = (at) => new Date(Date.UTC(2026, 0, 1 + at)).toISOString().slice(0, 10)
+  // By the week, then by the day: most of those days are left out, and the highest is not among them.
+  const points = [...Array.from({ length: 30 }, (_, at) => ({ date: day(at * 7), value: 10 + at })), ...Array.from({ length: 12 }, (_, at) => ({ date: day(204 + at), value: 20 + at / 10 }))]
+  const drawn = (rateBreaks) => lineOf(html(Hero, { id: 'study', label: 'Price', level: true, view: { unit: { kind: 'percent', decimals: 1 }, measures: [], ranges: [{ key: 'All', from: day(0), changes: [] }], series: [{ key: 'one', label: 'One', points, ...(rateBreaks ? { rateBreaks } : {}) }] } }))[0].split('L').length
+  assert.equal(drawn([day(206)]), drawn() + 1)
+})
+
+test('where a return came from says it once, under the parts', () => {
+  const { ReturnPartsBlock } = load('components/instruments/pages/return-parts.tsx'), { partsOfCountry } = load('lib/instruments/return-parts.ts'), { readCountryMarket } = load('lib/instruments/country-market-reader.ts')
+  const drawn = (body) => { const here = partsOfCountry({ state: 'ready', data: readCountryMarket(body, 'country:qa-two-rates', 'USD') }); return textOf(html(ReturnPartsBlock, { title: 'Return by source', name: 'Qa', page: '/', first: here, answer: here, here, rate: true, waiting: null })) }
+  const body = sent('country:qa-two-rates/study', 'line=market&currency=USD')
+  assert.equal(drawn(body).split('Exchange rates from two sources.').length, 2)
+  assert.doesNotMatch(drawn(without(body)), /two sources/)
+})
+
+test('a country on the map keeps the name of its colour, and says the rest after it', () => {
+  const CountryMap = load('components/instruments/country/CountryMap.tsx').default
+  const bubble = (key, more) => ({ key, name: key, code: 'QQQ', region: 'Europe', longitude: 0, latitude: 50, sizes: { size: [1] }, shades: { '1Y': [4] }, ...more })
+  const view = { years: ['2026-12-24'], regions: ['Europe'], sizes: [{ key: 'size', label: 'Size', unit: { kind: 'count' }, most: 1, totals: [2] }], shades: [{ key: '1Y', label: '1Y', name: 'Change in 1 year', unit: { kind: 'percent' }, signed: true, steps: [[0, 'down', 'Below 0'], [Infinity, 'up', 'Above 0']], note: 'Colour' }], bubbles: [bubble('One', { acrossRates: ['1M', '1Y'] }), bubble('Other', { acrossRates: ['1M'] })] }
+  const said = [...html(CountryMap, { view }).matchAll(/data-country="[^"]*"[^>]*aria-label="([^"]*)"/g)].map(([, words]) => words)
+  assert.deepEqual(said, ['One: Size 1, Change in 1 year +4.0%, with exchange rates from two sources', 'Other: Size 1, Change in 1 year +4.0%'])
+  assert.deepEqual([...table.map(({ cells }) => cells[2])], ['+4.0%, with exchange rates from two sources', '+4.0%'])
+})
+
 test('a year over two sources says so in its reading and in the table', () => {
   const Columns = load('components/charts/Columns.tsx').default, items = [2024, 2025, 2026].map((year) => ({ key: `${year}`, label: `${year}`, values: [4, 2], total: 6, ...(year === 2026 ? { said: 'with exchange rates from two sources', open: 'to Dec 18' } : {}) }))
   const drawn = html(Columns, { ariaLabel: 'Years', unit: { kind: 'percent', decimals: 1 }, series: ['Own', 'Exchange rate'], items, totalLabel: 'Return' })

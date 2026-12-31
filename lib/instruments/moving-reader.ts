@@ -127,7 +127,7 @@ export const outlinesOf = (windows: readonly LevelBins[], now: number) => window
 
 /** The periods a change is measured over, by the backend's name of each. */
 export const PERIODS = { change_1d: '1D', change_1w: '1W', change_1m: '1M', change_1y: '1Y', change_5y: '5Y' } as const
-export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null; /** "since Apr 12, 2001", where it does not start when its period does, and what else has to be known of its two ends. */ late: string | null }
+export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null; /** "since Apr 12, 2001", where it does not start when its period does. */ late: string | null; /** Its two ends have exchange rates of different sources. */ acrossRates: boolean }
 
 /** A company's id is its symbol, and has no kind before it. */
 export const hrefOf = (kind: InstrumentKind, id: string) => (kind === 'company' ? companyHref(id) : instrumentHref(kind, id.split(':')[1] ?? refuse('instrument')))
@@ -138,7 +138,7 @@ export function changesIn(raw: Raw, kind: InstrumentKind) {
   const rows = each((item, where) => {
     const one = object(item, where), figure = oneOf(...Object.keys(PERIODS) as (keyof typeof PERIODS)[])(one.figure, `${where}.figure`)
     oneOf('percent')(object(one.unit, `${where}.unit`).kind, `${where}.unit.kind`)
-    return { id: words(one.instrument, `${where}.instrument`), figure, raw: one, where, newest: orNull((sent, at): Newest => { const read = object(sent, at), date = day(read.date, `${at}.date`), from = maybe(day)(read.from, `${at}.from`); return { date, value: number(read.value, `${at}.value`), by: both(read.sources, `${at}.sources`), late: [from && lateStart(PERIODS[figure], from, date), acrossRates(read, at) && ACROSS_RATES].filter(Boolean).join(', ') || null } })(one.newest, `${where}.newest`) }
+    return { id: words(one.instrument, `${where}.instrument`), figure, raw: one, where, newest: orNull((sent, at): Newest => { const read = object(sent, at), date = day(read.date, `${at}.date`), from = maybe(day)(read.from, `${at}.from`); return { date, value: number(read.value, `${at}.value`), by: both(read.sources, `${at}.sources`), late: from && lateStart(PERIODS[figure], from, date), acrossRates: acrossRates(read, at) } })(one.newest, `${where}.newest`) }
   })(raw.rows, 'rows')
   if (!names.length || !rows.length) refuse('rows')
   const dates = rows.flatMap(({ newest }) => (newest ? [newest.date] : [])), often = (date: string) => dates.filter((other) => other === date).length
@@ -146,7 +146,7 @@ export function changesIn(raw: Raw, kind: InstrumentKind) {
 }
 
 /** The row of an instrument with one more of its changes. */
-export const withChange = (row: WorldRow, period: string, newest: Newest | null): WorldRow => ({ ...row, changes: { ...row.changes, [period]: newest?.value ?? null }, ...(newest?.late ? { late: { ...row.late, [period]: newest.late } } : {}) })
+export const withChange = (row: WorldRow, period: string, newest: Newest | null): WorldRow => ({ ...row, changes: { ...row.changes, [period]: newest?.value ?? null }, ...(newest?.late ? { late: { ...row.late, [period]: newest.late } } : {}), ...(newest?.acrossRates ? { acrossRates: [...row.acrossRates ?? [], period] } : {}) })
 
 /* ---------- /related ---------- */
 

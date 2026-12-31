@@ -224,7 +224,7 @@ export type CoinPortfolio = { money: string; sources: IndicatorSources } & ({ mi
 export type CoinLinks = { found: Links | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }
 export type CoinBeside = { links: CoinLinks; portfolio: CoinPortfolio }
 
-export type WorldRow = { key: string; id: string; name: string; href: string; /** By period. Null where it is not that old. */ changes: Readonly<Record<string, number | null>>; /** By period, "since Apr 12, 2001", where a change does not start when the period does. */ late?: Readonly<Record<string, string>>; /** Its last day, where that is not the table's. */ date?: InstrumentDate; /** What its line is, where the name alone does not say it: "DAX, with dividends". */ says?: string; /** Why it has no change at all. */ why?: string }
+export type WorldRow = { key: string; id: string; name: string; href: string; /** By period. Null where it is not that old. */ changes: Readonly<Record<string, number | null>>; /** By period, "since Apr 12, 2001", where a change does not start when the period does. */ late?: Readonly<Record<string, string>>; /** The periods whose change has exchange rates of two sources (`rate-sources.ts`). */ acrossRates?: readonly string[]; /** Its last day, where that is not the table's. */ date?: InstrumentDate; /** What its line is, where the name alone does not say it: "DAX, with dividends". */ says?: string; /** Why it has no change at all. */ why?: string }
 /** Every index of shares, those that count dividends apart from those that do not: a row is only beside its own sort. */
 export type WorldMarkets = { date: InstrumentDate; periods: readonly string[]; groups: readonly { basis: Dividends; rows: readonly WorldRow[] }[]; sources: IndicatorSources }
 

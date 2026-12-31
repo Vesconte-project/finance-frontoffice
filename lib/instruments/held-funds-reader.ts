@@ -22,10 +22,10 @@ function noMoney(raw: Raw, where: string, kind: InstrumentKind): NoMoney | undef
 }
 
 /** Its figures, each missing on its own. `unread`: a size that the answer does not have may exist; one that it has and cannot count says why itself. */
-export function figuresOf(raw: Raw, where: string, kind: InstrumentKind, unread: boolean): Pick<HeldFund, 'cost' | 'size' | 'change' | 'line' | 'without'> {
-  const { cost, size } = costAndSizeOf(raw, where), change = orNull((sent, at) => { const { change: made, whose } = yearOf(sent, at, COUNTING); return whose ? { ...made, late: [made.late, whose].filter(Boolean).join(', ') } : made })(raw.change, `${where}.change`)
+export function figuresOf(raw: Raw, where: string, kind: InstrumentKind, unread: boolean): Pick<HeldFund, 'cost' | 'size' | 'change' | 'acrossRates' | 'line' | 'without'> {
+  const { cost, size } = costAndSizeOf(raw, where), year = orNull((sent, at) => yearOf(sent, at, COUNTING))(raw.change, `${where}.change`), change = year?.change ?? null
   const known = size?.value != null && size.currency ? { value: size.value, currency: size.currency, date: size.date, source: size.source } : null
   const whyNot = !known && size ? noMoney(object(raw.netAssets, `${where}.netAssets`), `${where}.netAssets`, kind) : undefined
   const noSize = known ? undefined : whyNot ?? (unread ? 'unread' as const : undefined), noChange = change ? undefined : noMoney(raw, where, kind)
-  return { cost, size: known, change, line: lineOf(raw.line, `${where}.line`), without: { ...(noSize ? { size: noSize } : {}), ...(noChange ? { change: noChange } : {}) } }
+  return { cost, size: known, change, ...(year?.whose ? { acrossRates: true } : {}), line: lineOf(raw.line, `${where}.line`), without: { ...(noSize ? { size: noSize } : {}), ...(noChange ? { change: noChange } : {}) } }
 }

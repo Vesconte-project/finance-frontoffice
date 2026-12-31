@@ -64,8 +64,49 @@ test('the first day at the other rate is read with the keyboard, the pointer and
     const mark = (await study.locator('svg line[data-apart]').boundingBox())!
     await read(mark.x, mark.y + mark.height / 2)
     await expect(days).toHaveAttribute('aria-valuetext', /Sep 16, 2026.*another source/)
+    // The sentence of the reading, and not the note under the chart.
+    await expect(study.getByText('Exchange rate from another source', { exact: true })).toBeVisible()
   }
 })
+})
+
+test('where a return came from says it under its parts', async ({ page }) => {
+  await page.goto('/countries/qa-two-rates?currency=USD')
+  await expect(page.locator('[data-research-chapter="sources"]').filter({ visible: true })).toContainText('Exchange rates from two sources.')
+})
+
+for (const width of [1440, 390]) {
+  test(`the markets of all countries say it once under the table, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/countries?columns=market&currency=SEK')
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    const said = 'Some changes over 1M, 1Y and 5Y have exchange rates from two sources.', main = page.getByRole('main')
+    await expect(main.getByText(said)).toHaveCount(1)
+    const rows = main.getByRole('table', { name: /^Stock markets/ }).filter({ visible: true }).getByRole('row')
+    await expect(rows.filter({ hasText: 'Qa Hungary' })).toHaveCount(1)
+    await expect(rows.filter({ hasText: /two sources/ })).toHaveCount(0)
+    // A name is as tall as in a money without the words.
+    const tall = async () => (await rows.filter({ hasText: 'Qa Hungary' }).boundingBox())!.height, height = await tall()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // On the map the change keeps its period.
+    const country = page.locator('[data-country="hungary"]').filter({ visible: true })
+    await expect(country).toHaveAttribute('aria-label', /1 year.*, with exchange rates from two sources/)
+    await expect(page.locator('[data-country="iceland"]').filter({ visible: true })).not.toHaveAttribute('aria-label', /two sources/)
+    await country.focus()
+    await expect(page.getByText('From two sources', { exact: true })).toBeVisible()
+    await page.goto('/countries?columns=market&currency=EUR')
+    await expect(main.getByText(/^Changes in euros/)).toBeVisible()
+    await expect(main).not.toContainText(/two sources/)
+    expect(await tall()).toBe(height)
+  })
+}
+
+test('the funds that hold a coin say it once under them', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto('/crypto/qa-two-rates-funds/funds-companies?currency=EUR')
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+  await expect(page.getByRole('main').getByText(/two sources/).filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByRole('main')).toContainText('Changes over 1 year have exchange rates from two sources.')
 })
 
 test('a shorter range that starts after the day has neither the mark nor the note', async ({ page }) => {
