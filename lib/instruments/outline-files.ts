@@ -12,6 +12,7 @@ const FILES: Readonly<Record<string, () => Promise<{ default: unknown }>>> = {
   ES: () => import('./outlines/es.json'),
   FI: () => import('./outlines/fi.json'),
   FR: () => import('./outlines/fr.json'),
+  GB: () => import('./outlines/gb.json'),
   IE: () => import('./outlines/ie.json'),
   IT: () => import('./outlines/it.json'),
   NL: () => import('./outlines/nl.json'),

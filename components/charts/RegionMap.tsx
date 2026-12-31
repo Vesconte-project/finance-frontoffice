@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Reading, useDismiss } from '@/components/charts/chartKit'
 import shades from '@/components/charts/PartShades.module.css'
 import Button from '@/components/ui/Button'
@@ -29,7 +29,7 @@ export type MapPlace = { key: string; name: string; says: string; shade?: Shade 
  * Usage: `<RegionMap country="PT" level="nuts3" outlines={outlines} places={places} limits={shadeLimits(view, shades)} ariaLabel="Net arrivals by region" selected={id} onSelect={choose} />`
  */
 export default function RegionMap({ country, level, outlines, places, limits, without, ariaLabel, selected, onSelect }: {
-  /** The first two letters of the codes. */
+  /** Whose file of outlines it is. */
   country: string
   level: PlaceLevel
   outlines: Outlines
@@ -99,9 +99,9 @@ function Drawn({ file, level, places, ariaLabel, selected, onSelect }: { file: O
         onKeyDown={press} onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) go(selected) }} onBlur={clear} onPointerLeave={() => setLit(null)}
       >
         <defs>{below.map((shade) => <pattern key={shade} id={`${id}-${shade}`} width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" className={cn(shades.shade, styles.belowGround)} data-shade={shade} /><rect width="12" height="2.5" className={styles.belowLine} /></pattern>)}<pattern id={`${id}-empty`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="12" height="12" className={styles.emptyGround} /><rect width="12" height="3" className={styles.emptyLine} /></pattern></defs>
-        {file.insets.map(({ box: [x, y, wide, tall], only }) => {
+        {file.insets.map(({ box: [x, y, wide, tall], name, only }) => {
           const key = only[level]
-          return <rect key={`${x} ${y}`} className={styles.inset} x={x} y={y} width={wide} height={tall} {...(key ? { onClick: () => choose(key), onPointerMove: point(key), 'data-only': key } : {})} />
+          return <Fragment key={`${x} ${y}`}><rect className={styles.inset} x={x} y={y} width={wide} height={tall} {...(key ? { onClick: () => choose(key), onPointerMove: point(key), 'data-only': key } : {})} />{name ? <text className={styles.insetName} x={x + 12} y={y + 34} aria-hidden="true">{name}</text> : null}</Fragment>
         })}
         {drawn.map(({ key, name, says, shade }) => (
           <path
