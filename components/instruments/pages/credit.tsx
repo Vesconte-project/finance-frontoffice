@@ -2,7 +2,7 @@ import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
-import { MonthsBlock } from '@/components/instruments/pages/credit-tabs'
+import { BreakdownBlock, MonthsBlock } from '@/components/instruments/pages/credit-tabs'
 import { DebtProfitBlock, MaturitiesBlock, type DebtAhead } from '@/components/instruments/pages/company-debt'
 import { LendingBlock } from '@/components/instruments/pages/lending'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
@@ -11,6 +11,7 @@ import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { bondFunds } from '@/lib/instruments/bond-funds-source'
 import { companyDebt } from '@/lib/instruments/company-debt-source'
 import type { CompanyDebt } from '@/lib/instruments/company-debt'
+import { lacksPremium, PREMIUM, withPremium } from '@/lib/instruments/extra-yield'
 import { inHand } from '@/lib/instruments/events-source'
 import { lendingStandards } from '@/lib/instruments/lending-source'
 import { findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
@@ -32,13 +33,24 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     choices: [],
     read: () => marketStudy({ id: found.id, kind: 'credit', money: OWN_MONEY }),
     tabs: BEING_BUILT.credit,
-    overview: ({ name, page, study }) => ({
-      real: {
-        study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} range="10Y" waiting={waiting} /> },
-        earned: { blocks: { 'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} /> } },
-      },
-      foot: <SourceLines answers={[study]} />,
-    }),
+    overview: async ({ name, id, page, study }) => {
+      const parted = study.then(async (came) => {
+        if (came.state !== 'ready' || !lacksPremium(came.data)) return came
+        const line = await marketStudy({ id, kind: 'credit', money: OWN_MONEY, line: PREMIUM })
+        return line.state === 'ready' ? ready(withPremium(came.data, line.data)) : line
+      }), here = await inHand(parted)
+      return {
+        real: {
+          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} range="10Y" waiting={waiting} /> },
+          earned: { blocks: {
+            'Extra yield breakdown': (waiting) => <BreakdownBlock name={name} page={page} first={study} answer={parted} here={here} waiting={waiting} />,
+            'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} />,
+          } },
+        },
+        // Without that line the page still says who published the rest.
+        foot: <SourceLines answers={[study, parted]} />,
+      }
+    },
     others: {
       refinancing: async ({ name, id, page }): Promise<DrawnTab> => {
         // Neither waits for the other. A late one has its room, and the lending its place across the page, whatever it says.
@@ -46,7 +58,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         return {
           ...(hasNone(lendingHere) ? {} : { tab: ACROSS }),
           real: {
-            ...(hasNone(debtHere) ? {} : { lead: { blocks: { 'Debt maturities': (waiting) => <MaturitiesBlock name={name} page={page} debt={ahead} here={debtHere} waiting={waiting} /> } } }),
+            ...(hasNone(debtHere) ? {} : { lead: { blocks: { 'Debt maturities': (waiting) => <MaturitiesBlock name={name} page={page} answer={ahead} here={debtHere} waiting={waiting} /> } } }),
             ...(hasNone(lendingHere) ? {} : { door: { blocks: { 'Bank lending standards': (waiting) => <LendingBlock name={name} page={page} first={owed} lending={lending} here={lendingHere} waiting={waiting} /> } } }),
           },
           foot: <SourceLines answers={[owed.then((came) => (came.state === 'ready' && came.data ? ready({ sources: came.data.sources.slice(0, 1) }) : ready(null))), lending]} />,
@@ -56,7 +68,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         const owed = companyDebt(id), funds = bondFunds('credit', id), [debtHere, here] = await Promise.all([inHand(owed), inHand(funds)])
         return {
           real: {
-            ...(hasNone(debtHere) ? {} : { carry: { blocks: { 'Debt and profit': (waiting) => <DebtProfitBlock id={id} name={name} page={page} debt={owed} here={debtHere} waiting={waiting} /> } } }),
+            ...(hasNone(debtHere) ? {} : { carry: { blocks: { 'Debt and profit': (waiting) => <DebtProfitBlock id={id} name={name} page={page} answer={owed} here={debtHere} waiting={waiting} /> } } }),
             funds: { blocks: { 'Bond funds': (waiting) => <BondFundsBlock name={name} page={page} first={owed} funds={funds} here={here} waiting={waiting} /> } },
           },
           foot: <SourceLines answers={[owed]} />,

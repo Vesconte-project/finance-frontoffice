@@ -162,7 +162,8 @@ export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
     return rows && { status: 200, body: rows === OTHERS ? othersAnswer(rows, { quarter: LAST, on: query.get('dates'), attribution: HOMES }) : listAnswer(figure, rows, { on: query.get('dates'), attribution: COSTS }) }
   }
   const [, sent = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/([\w-]+)$/) ?? [], id = decodeURIComponent(sent), slug = id.replace('country:', ''), key = query.get('line') ?? ''
-  if (!Object.hasOwn(NAMES, slug)) return null
+  // Their companies are with those of the other countries.
+  if (!Object.hasOwn(NAMES, slug) || end === 'market-companies') return null
   const name = NAMES[slug], regions = instrumentRegionsFixture(slug, name, end, query)
   if (regions) return regions
   if (end !== 'study' || !Object.hasOwn(ANSWERS, key)) return restOf(id, name, end, query)

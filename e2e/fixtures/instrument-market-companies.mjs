@@ -13,6 +13,7 @@ import { yieldOn } from './instrument-rates.mjs'
  * - `country:qa-place-3`, `country:qa-place-4`   no such answer, and a failure, one second late
  * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, one second late
  * - `country:qa-bent`     not what the contract says
+ * - `country:qa-homes`      as Qa North, for its property companies; `-few` four, one of them of property; `-none` none; `-late` and `-none-late` the same after the page; `-down` a failure
  * - every other country   a backend without the answer
  * Beside government bonds the list has only those with a dividend yield above the bond's (`over`), and the profits over the price are counted (`profitYields`):
  * - `yields:qa-land`, `yields:euro-area`, `yields:qa-under`   260, the last beside a yield under zero
@@ -93,9 +94,9 @@ function answerOf(id, name, rows, query) {
   }
 }
 
-const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5' }
-const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP') }
-const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5'])
+const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5', 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-late': 'Qa Late Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
+const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP'), 'qa-homes': NORTH, 'qa-homes-few': many(4, 'QF'), 'qa-homes-none': [], 'qa-homes-late': NORTH, 'qa-homes-none-late': [] }
+const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5', 'qa-homes-late', 'qa-homes-none-late'])
 
 const BESIDE = { 'qa-land': NORTH, 'euro-area': NORTH, 'qa-under': NORTH, 'qa-turned': NORTH, 'united-states': MOST, 'qa-few': THREE, 'qa-old': NORTH, 'qa-long': MOST, 'qa-long-few': THREE, 'qa-long-none': [] }
 /** The profits of `rows` over their price, beside `value`. A loss is the lowest, and in no bar. */
@@ -144,6 +145,7 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (!slug) return null
   const id = `country:${slug}`
   if (slug === 'qa-place-3') return { ...NONE, delayMs: SOON_MS }
+  if (slug === 'qa-homes-down') return { status: 500, body: { detail: 'fixture failure' } }
   if (slug === 'qa-place-4') return { status: 500, body: { detail: 'fixture failure' }, delayMs: SOON_MS }
   if (slug === 'egypt') return { ...UNREADY, delayMs: SOON_MS }
   if (slug === 'romania') return { ...LIMIT, delayMs: SOON_MS }
@@ -152,11 +154,12 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (!ROWS[slug]) return NONE
   if (slug === 'qa-north' && ((query.get('sector') === 'Energy' && query.get('page') === '1') || query.get('sort') === 'priceToEarnings')) return UNREADY
   const every = query.get('set') === 'listed' && ROWS[slug].length > 100 ? [...ROWS[slug], ...ELSEWHERE] : ROWS[slug]
-  // Only the first answer is late: what a reader asks for after it is not.
+  // Only the first answer is late: what a reader asks for after it is not. That of the property companies is of their sector.
+  const opening = !query.has('sort') || (slug.startsWith('qa-homes') && query.get('sector') === 'Real Estate' && query.get('sort') === 'value' && query.get('page') === '0')
   const code = query.get('currency') ?? 'USD'
   if (RATES[code] === undefined) return { status: 422, body: { detail: 'No such currency.' } }
   const answer = answerOf(id, NAMES[slug], every, query)
   // Parts of an amount and the days are the same in any money.
   if (RATES[code] === null) return { status: 200, body: { ...answerOf(id, NAMES[slug], every.map(unrated), query), currency: code, asOf: answer.asOf, priceToProfit: answer.priceToProfit, dividendYield: answer.dividendYield } }
-  return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && !query.has('sort') ? LATE_MS : 0 }
+  return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && opening ? LATE_MS : 0 }
 }

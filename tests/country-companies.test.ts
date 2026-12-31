@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/market-companies/route'
 import { AnswerError } from '../lib/instruments/contract'
-import { countedWords, countryMap, daysWords, leftWords, listWords, NO_SECTOR, whyFew, whyNone, withPage, type CompanyAsk, type CompanyPage } from '../lib/instruments/country-companies'
-import { readCompanyPage, readCountryCompanies } from '../lib/instruments/country-companies-reader'
-import { countryCompanies } from '../lib/instruments/country-source'
+import { countedWords, countryMap, daysWords, leftWords, listWords, NO_SECTOR, sectorKey, sectorOf, whyFew, whyNone, withPage, type CompanyAsk, type CompanyPage } from '../lib/instruments/country-companies'
+import { readCompaniesIn, readCompanyPage, readCountryCompanies } from '../lib/instruments/country-companies-reader'
+import { countryCompanies, countryCompaniesIn } from '../lib/instruments/country-source'
 import { hueOf } from '../lib/instruments/hues'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { propertyNote, propertyOf, PROPERTY_SECTOR, whyNoProperty } from '../lib/instruments/property-companies'
 // The answers of the stub backend.
 const { instrumentMarketCompaniesFixture } = require('../../e2e/fixtures/instrument-market-companies.mjs') as { instrumentMarketCompaniesFixture: (path: string, search: URLSearchParams) => { status: number; body: unknown; headers?: Record<string, string> } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -281,6 +282,44 @@ test('each way a backend can answer', async () => {
   assert.deepEqual(moneys, ['EUR', 'USD'])
   // There is no past of it yet: today is never said for another day.
   assert.deepEqual(await against(async () => { assert.deepEqual(await countryCompanies('country:qa-north', '2025-01-02', null), { state: 'unkept', day: '2025-01-02' }) }), [])
+})
+
+test('the list of one sector is one request, which counts the country too, and is empty where the country has none', async () => {
+  const PATH = '/v1/instruments/country:', seen: unknown[] = []
+  const read = async (slug: string, sector: string, money: string | null = null, on: string | null = null) => { const came = await countryCompaniesIn(`country:${slug}`, on, money, sector); seen.push(came.state !== 'ready' ? came.state : came.data && [came.data.opens, came.data.list.count, came.data.companies]); return came }
+  const asked = await against(async () => {
+    const came = await read('qa-homes', PROPERTY_SECTOR, 'EUR')
+    assert.ok(came.state === 'ready' && came.data!.list.rows.every(({ sector }) => sector === PROPERTY_SECTOR))
+    for (const [slug, sector] of [['qa-north', ''], ['qa-north', 'Moon'], ['iceland', PROPERTY_SECTOR], ['romania', PROPERTY_SECTOR], ['qa-nobody', PROPERTY_SECTOR]]) await read(slug, sector)
+    await read('qa-homes', PROPERTY_SECTOR, null, '2025-01-02')
+    const listed = await countryCompaniesIn('country:qa-north', null, null, 'Energy', 'listed'), every = await countryCompaniesIn('country:qa-north', null, null, null, 'listed')
+    assert.deepEqual([listed, every].map((came) => came.state === 'ready' && [came.data!.opens.set, came.data!.opens.sector, came.data!.companies]), [['listed', 'Energy', 330], ['listed', null, 330]])
+  })
+  const opens = { set: 'based', sector: PROPERTY_SECTOR, sort: 'value', page: 0, currency: 'EUR' }, first = 'market-companies?set=based&sort=value&page=0&sector='
+  assert.deepEqual(seen, [[opens, 23, 260], [{ ...opens, sector: '', currency: null }, 9, 260], [{ ...opens, sector: 'Moon', currency: null }, 0, 260], [{ ...opens, currency: null }, 0, 0], 'limit', null, 'unkept'])
+  assert.deepEqual(asked.map(decodeURIComponent), [`qa-homes/${first}Real Estate&currency=EUR`, `qa-north/${first}`, `qa-north/${first}Moon`, `iceland/${first}Real Estate`, `romania/${first}Real Estate`, `qa-nobody/${first}Real Estate`, `qa-north/${first.replace('based', 'listed')}Energy`, 'qa-north/market-companies?set=listed&sort=value&page=0'].map((path) => PATH + path))
+})
+
+test('property companies are those of the real estate sector, and a country without one says what is known', () => {
+  const read = (slug: string) => propertyOf(readCompaniesIn(sent(slug, 'set=based&sort=value&page=0&sector=Real Estate'), `country:${slug}`, { ...FIRST, sector: PROPERTY_SECTOR })), some = read('qa-homes')!
+  assert.deepEqual([some.opened!.list.count, some.opened!.ask, some.companies, some.unplaced], [23, { ...FIRST, sector: PROPERTY_SECTOR }, 260, 9])
+  assert.equal(propertyNote(some, true), 'Owners, developers, agents and property funds, some of which lend. Home builders and banks are in other sectors. Returns include dividends. 9 other companies based here have no known sector.')
+  // The note speaks of no column that is not there, and of no day that is of the whole country.
+  assert.doesNotMatch(propertyNote({ unplaced: 0 }, false), /[Rr]eturns|no known sector|9 in 10/)
+  assert.match(propertyNote({ unplaced: 1 }, true), /1 other company based here has no known sector\./)
+  assert.deepEqual([read('qa-south')!.opened, read('qa-south')!.companies, read('iceland')!.opened, read('iceland')!.companies], [null, 3, null, 0])
+  // Of a backend without the answer it is not known whether there are any.
+  assert.equal(propertyOf(null), null)
+  assert.equal(whyNoProperty({ companies: 260, unplaced: 9 }), 'None of the 260 listed companies based here is known to be in real estate. 9 have no known sector.')
+  assert.equal(whyNoProperty({ companies: 1, unplaced: 0 }), 'The one listed company based here is in another sector.')
+  assert.equal(whyNoProperty({ companies: 1, unplaced: 1 }), 'The one listed company based here has no known sector.')
+  assert.equal(whyNoProperty({ companies: 3, unplaced: 0 }), 'All 3 listed companies based here are in other sectors.')
+  assert.equal(whyNoProperty({ companies: 0, unplaced: 0 }), 'No listed company based here is known.')
+})
+
+test('a sector is the same word in the address and in the choice', () => {
+  for (const sector of [null, '', 'Real Estate']) assert.equal(sectorOf(sectorKey(sector)), sector)
+  assert.deepEqual([sectorOf(undefined), sectorOf('')], [null, null])
 })
 
 test('the site reads the next rows by its own address, and refuses what is no question', async () => {

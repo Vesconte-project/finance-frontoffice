@@ -402,7 +402,9 @@ test('the funds of a coin that fail or reach a limit say so in their place, and 
 
 test('company credit has its extra yield by month and how many months were lower, and the only market has no wheel', async () => {
   const { html } = await draw('credit', 'qa-bonds'), text = textOf(html), { below } = sent('credit:qa-bonds/study').levels.at(-1)
-  assert.deepEqual(waiting(html), ['Yield breakdown', '-', 'Closest'])
+  assert.deepEqual(waiting(html), ['-', 'Closest'])
+  assert.match(text, /Extra yield breakdown.*Explained by defaults.*Not explained by defaults/)
+  assert.match(text, /“excess bond premium”/)
   assert.match(text, /pts over US government bonds, Nov 2026 (Up|Down) [\d.]+ pts in 10 years/)
   assert.match(text, /Not explained by defaults , \w+ its usual range of/)
   assert.ok(text.includes(`${below}% of months since 1973 were lower than Nov 2026`))
@@ -563,10 +565,32 @@ test('an early estimate of a month is said once in each block that shows it, whi
   for (const prices of [undefined, 'real']) for (const more of [month, {}]) assert.doesNotMatch((await blocks(prices, more)).text, /early|estimate|\bfinal\b/i)
 })
 
+test('the two parts of the extra yield wait where the backend has no such part or leaves months out unsaid, and fail or reach a limit in their place', async () => {
+  const study = (change) => () => { const body = sent('credit:qa-bonds/study'); change(body); return onward(ready(read.readMarketStudy(body, 'credit:qa-bonds', { kind: 'credit', money: 'USD' })).settled) }
+  const htmlOf = async (given) => (await draw('credit', 'qa-bonds', { study: given })).html
+  const unsaid = (body) => { body.series[0].points = body.series[0].points.filter((_, at) => at === 0 || at % 5 !== 0 || at > 640) }
+  for (const change of [(body) => { body.measures = []; body.lines = [{ key: 'spread' }] }, unsaid]) {
+    const html = await htmlOf(study(change))
+    assert.deepEqual(waiting(html), ['Extra yield breakdown', '-', 'Closest'])
+    assert.doesNotMatch(textOf(html), /Explained by defaults/)
+    assert.match(textOf(html), /of months since 1973 were lower than Nov 2026/, 'the months beside it stand')
+  }
+  // The premium has not the newest month: it comes as a line of its own, and stands with its months. Where that line fails, the block says it.
+  const bodyOf = (query) => ready(read.readMarketStudy(sent('credit:qa-bonds-behind/study', query), 'credit:qa-bonds-behind', { kind: 'credit', money: 'USD' })).settled
+  const behind = (line) => (asked) => onward(asked.line ? line() : bodyOf())
+  const drawn = await htmlOf(behind(() => bodyOf('line=excess_premium')))
+  assert.deepEqual(waiting(drawn), ['-', 'Closest'])
+  assert.match(textOf(drawn), /Explained by defaults/)
+  assert.match(textOf(await htmlOf(behind(() => FAILED))), /Extra yield breakdown didn.t load/)
+  assert.match(textOf(await htmlOf(() => FAILED)), /Extra yield breakdown didn.t load/)
+  const limited = textOf(await htmlOf(() => LIMIT))
+  assert.equal(limited.match(/in about 4 minutes/g).length, 1)
+})
+
 test('company credit whose newest month is an early estimate says so over its line and under its months', async () => {
   const study = (early) => () => { const body = sent('credit:qa-bonds/study'); if (early) body.value.early = true; return onward({ state: 'ready', data: read.readMarketStudy(body, 'credit:qa-bonds', { kind: 'credit', money: 'USD' }) }) }
   const of = async (early) => textOf((await draw('credit', 'qa-bonds', { study: study(early) })).html), SAID = /The extra yield in \w{3} 2026 is an early estimate\./g
-  assert.equal((await of(true)).match(SAID)?.length, 2)
+  assert.equal((await of(true)).match(SAID)?.length, 3)
   assert.doesNotMatch(await of(false), /early estimate/)
 })
 

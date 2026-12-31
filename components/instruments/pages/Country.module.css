@@ -70,23 +70,6 @@
   --country-room: 32.3rem;
 }
 
-.room[data-of='sectors'] {
-  --country-room: 22.1rem;
-}
-
-@container research-chapter (width < 44rem) {
-  .room[data-of='sectors'] {
-    --country-room: 24.3rem;
-  }
-}
-
-/* In a narrower column the names of the sectors and the note take a line more, and so do some figures of the list beside a chart. */
-@container research-chapter (width < 32.5rem) {
-  .room[data-of='sectors'] {
-    --country-room: 26.4rem;
-  }
-}
-
 @container research-chapter (width < 56rem) {
   .room[data-of='study'] {
     --country-room: calc(clamp(16rem, 100svh - 27rem, 30rem) + 6.8rem);
@@ -106,10 +89,6 @@
 @media (max-width: 767.98px) {
   .room[data-of='study'] {
     --country-room: 23.2rem;
-  }
-
-  .room[data-of='sectors'] {
-    --country-room: 19.2rem;
   }
 
   /* What a figure is counted in goes over more lines. */

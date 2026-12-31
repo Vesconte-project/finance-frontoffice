@@ -162,7 +162,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           chapter('taxes', 'Property taxes', 210, 160, 'What yearly taxes on land and buildings bring in.'),
         ],
         chapter('others', 'Other countries', 230, 200, 'House prices, public investment and property taxes of each country.'),
-        chapter('companies', 'Property companies', 180, 150, 'The listed companies and funds that own, build or lend on property in the country.'),
+        chapter('companies', 'Property companies', 180, 150, 'The listed property companies and property funds based in the country.'),
       ],
     },
     'cost-of-living': {
@@ -372,7 +372,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Extra yield', 'What companies pay to borrow over what the government pays, over the years you choose.', 'Defaults, debt and lending standards, each beside its usual range.'),
       chapters: [
         group('earned', 'Extra yield history', [
-          panel('Yield breakdown', 220, 150, 'The part of the yield that is the government’s and the part that is extra.'),
+          panel('Extra yield breakdown', 220, 150, 'The part of the extra yield that expected defaults explain, and the part they do not.'),
           panel('Months by extra yield', 220, 160, 'How often the extra yield was at each level, and where it stands now.'),
         ]),
         related('Related credit markets', 'Other markets for company debt, nearer when they move more like this one.', 'The markets that move most like this one, with the change of each.'),

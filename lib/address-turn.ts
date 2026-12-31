@@ -33,7 +33,7 @@ export function nextAddress(change: (query: string) => string): string {
 }
 
 /** Writes now, or once no page is on its way. The last write of a name is the one that counts; `drop` is called for one that has no place any more. */
-export function writeInTurn(name: string, write: () => void, drop: () => void): void {
+export function writeInTurn(name: string, write: () => void, drop: () => void = () => undefined): void {
   if (coming) waiting.set(name, { from: window.location.href, write, drop })
   else write()
 }

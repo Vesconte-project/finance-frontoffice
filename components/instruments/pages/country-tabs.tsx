@@ -8,12 +8,13 @@ import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Placed, { type PlacedAt } from '@/components/instruments/Placed'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import { WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { FIGURES, WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Country.module.css'
@@ -28,7 +29,7 @@ type MaybeHere<T> = Promise<Answer<T>> | Answer<T>
 
 const ROOM = 'var(--country-room, 30rem)'
 /** What keeps the place of a block that is late or did not come, as tall as the block (`Country.module.css`). */
-const inRoom = (of: 'study' | 'latest' | 'sectors', inside: ReactNode) => <div className={styles.room} data-of={of}>{inside}</div>
+const inRoom = (of: 'study' | 'latest', inside: ReactNode) => <div className={styles.room} data-of={of}>{inside}</div>
 
 /** The figure of the address over the years, with the newest of every other beside it. */
 export function StudyChapter({ name, page, first, study, title, latest, none }: At & { study: MaybeHere<CountryStudy>; title: string; latest: MaybeHere<CountryLatest>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
@@ -79,17 +80,14 @@ function LatestCard({ name, page, first, latest, chosen }: At & { latest: MaybeH
   )
 }
 
-export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: MaybeHere<CountrySectors | null>; waiting: ReactNode }) {
-  return (
-    <Answered answer={sectors} ticker={at.name} {...at} name="Output by sector" limit="instrument" minHeight={ROOM} around={(inside) => inRoom('sectors', inside)}>
-      {(came) => (came ? (
-        <InstrumentPanel note="Shares of output as published. Farming, building, mining and energy are not in either.">
-          <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={came.series} gaps={came.gaps} />
-        </InstrumentPanel>
-      ) : waiting)}
-    </Answered>
-  )
-}
+const Sectors = ({ series, gaps }: Pick<CountrySectors, 'series' | 'gaps'>) => (
+  <InstrumentPanel note="Shares of output as published. Farming, building, mining and energy are not in either.">
+    <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={series} gaps={gaps} />
+  </InstrumentPanel>
+)
+/** Two sectors of no country. */
+const ROOM_SECTORS = (['manufacturing', 'services'] as const).map((key) => ({ key, label: FIGURES[key].label, points: [{ date: '2000', value: 10 }, { date: '2025', value: 60 }] }))
+export const SectorsBlock = (at: PlacedAt<CountrySectors>) => <Placed {...at} title="Output by sector" room={<Sectors series={ROOM_SECTORS} gaps={[]} />}>{(came) => <Sectors {...came} />}</Placed>
 
 /** The market's best and worst days, each with what is known to have come out on it. The last block of its tab: one that comes late pushes nothing that is being read. */
 export function DaysBlock({ days, waiting, ...at }: At & { days: Promise<MarketDaysAnswer>; waiting: ReactNode }) {
