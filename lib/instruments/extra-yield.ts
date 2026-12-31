@@ -18,6 +18,7 @@ export type YieldBreakdown = {
   early?: InstrumentDate
 }
 
+export const EXPLAINED = 'Explained by defaults', NOT_EXPLAINED = 'Not explained by defaults'
 const monthAfter = (month: InstrumentDate) => { const [year, number] = month.split('-').map(Number); return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}` }
 
 /**
@@ -42,8 +43,8 @@ export function breakdownOf({ chapter, value, early }: Pick<MarketStudy, 'chapte
   const starts = view.ranges.map(({ key, from }) => ({ key, from: from < first ? first : from, changes: [] }))
   return {
     series: [
-      { key: 'explained', label: 'Explained by defaults', points: months.map((date) => ({ date, value: Number((ofWhole.at.get(date)! - ofRest.at.get(date)!).toFixed(6)) })) },
-      { key: 'rest', label: 'Not explained by defaults', points: months.map((date) => ({ date, value: ofRest.at.get(date)! })) },
+      { key: 'explained', label: EXPLAINED, points: months.map((date) => ({ date, value: Number((ofWhole.at.get(date)! - ofRest.at.get(date)!).toFixed(6)) })) },
+      { key: 'rest', label: NOT_EXPLAINED, points: months.map((date) => ({ date, value: ofRest.at.get(date)! })) },
     ],
     // Of the ranges that begin with the lines, the last is all of them.
     unit: view.unit, gaps, month: last, ranges: starts.filter(({ from }, index) => from < last && (from !== first || index === starts.length - 1)),

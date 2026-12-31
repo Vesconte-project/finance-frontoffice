@@ -1,42 +1,43 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Histogram from '@/components/charts/Histogram'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Answered from '@/components/instruments/Answered'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Placed, { type PlacedAt } from '@/components/instruments/Placed'
 import MissingValue from '@/components/ui/MissingValue'
-import { breakdownNote, breakdownOf } from '@/lib/instruments/extra-yield'
+import { breakdownNote, breakdownOf, EXPLAINED, NOT_EXPLAINED, type YieldBreakdown } from '@/lib/instruments/extra-yield'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { earlyWords } from '@/lib/instruments/indicator'
 import type { BlockAt, MarketStudy, StudyAnswer } from '@/lib/instruments/markets'
 import styles from './Market.module.css'
 
-/** As high as it is at each width, with the most lines its words take; beside the months it is narrower, and higher. A panel that waits has its edges around the height it is given. */
-const ROOM = 'clamp(34.5rem, 72vw - 10.5rem, 39rem)'
+const BREAKDOWN = 'Extra yield breakdown'
+function Breakdown(parts: YieldBreakdown) {
+  const { series, unit, ranges, gaps } = parts
+  return (
+    <InstrumentPanel title={BREAKDOWN} note={breakdownNote(parts)}>
+      <SeriesChart ariaLabel="Extra yield in two parts" unit={unit} headline="level" fill="none" series={series} ranges={ranges} defaultRange={ranges.find(({ key }) => key === '10Y')?.key} gaps={gaps} />
+    </InstrumentPanel>
+  )
+}
+/** Figures that are nobody's, for the room they take: with every range, and an early estimate to say. */
+const NOBODYS = [{ date: '2000-01', value: 1 }, { date: '2000-12', value: 1 }]
+const ROOM: YieldBreakdown = {
+  series: [{ key: 'explained', label: EXPLAINED, points: NOBODYS }, { key: 'rest', label: NOT_EXPLAINED, points: NOBODYS }], unit: { kind: 'points' }, gaps: [],
+  ranges: ['6M', '1Y', '5Y', '10Y', 'All'].map((key) => ({ key, from: NOBODYS[0].date, changes: [] })), month: NOBODYS[1].date, early: NOBODYS[1].date,
+}
 /**
  * The part of the extra yield that expected defaults explain, and the part they do not. Its place waits while the backend has
  * no such parts, or sends its lines with months left out: they are then not the months of both.
  */
-export function BreakdownBlock({ name, page, first, study, here, waiting }: BlockAt & { study: StudyAnswer; /** The same, when it was here as the page was laid out. */ here: Awaited<StudyAnswer> | null; waiting: ReactNode }) {
-  // One that comes later keeps the room it was given, whatever it turns out to be: nothing under it moves.
-  const title = 'Extra yield breakdown', kept = (inside: ReactNode) => (here ? inside : <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minHeight: ROOM }}>{inside}</div>)
-  return (
-    <Answered answer={here ?? study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight={`calc(${ROOM} - 3.75rem)`} around={kept}>
-      {(came) => {
-        const parts = breakdownOf(came)
-        if (!parts) return kept(waiting)
-        const { series, unit, ranges, gaps } = parts
-        return kept(
-          <InstrumentPanel title={title} note={breakdownNote(parts)}>
-            <SeriesChart ariaLabel="Extra yield in two parts" unit={unit} headline="level" fill="none" series={series} ranges={ranges} defaultRange={ranges.find(({ key }) => key === '10Y')?.key} gaps={gaps} />
-          </InstrumentPanel>,
-        )
-      }}
-    </Answered>
-  )
-}
+export const BreakdownBlock = (at: PlacedAt<MarketStudy>) => (
+  <Placed {...at} title={BREAKDOWN} room={<Breakdown {...ROOM} />}>
+    {(came) => { const parts = breakdownOf(came); return parts ? <Breakdown {...parts} /> : at.waiting }}
+  </Placed>
+)
 
 /** How many months company credit stood at each extra yield, and the share of them lower than the last one. */
 export function MonthsBlock({ name, page, first, study }: BlockAt & { study: StudyAnswer }) {

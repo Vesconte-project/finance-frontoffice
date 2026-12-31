@@ -92,13 +92,15 @@ const EVERY = 'every', WITHOUT = 'none'
 export const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector || WITHOUT)
 export const sectorOf = (key: string | undefined) => (!key || key === EVERY ? null : key === WITHOUT ? '' : key)
 
+/** A list of companies that comes a page at a time. */
+export type PagedList = { version: string | null; count: number; rows: readonly { key: string }[] }
 /** What is drawn of the list, and what was asked for it. */
-export type DrawnList = { ask: CompanyAsk; list: CompanyPage }
+export type DrawnList<Ask = CompanyAsk, List = CompanyPage> = { ask: Ask; list: List }
 /**
  * The list with the page `ask`, which came after what is drawn. Pages of two copies are never joined: the list starts
  * again from its first page or, where that one still comes from another copy, has this page alone.
  */
-export async function withPage(drawn: DrawnList, ask: CompanyAsk, came: CompanyPage, read: (ask: CompanyAsk) => Promise<CompanyPage>): Promise<DrawnList & { again: boolean }> {
+export async function withPage<Ask extends { page: number }, List extends PagedList>(drawn: DrawnList<Ask, List>, ask: Ask, came: List, read: (ask: Ask) => Promise<List>): Promise<DrawnList<Ask, List> & { again: boolean }> {
   if (ask.page === 0) return { ask, list: came, again: false }
   if (came.version === drawn.list.version) {
     const here = new Set(drawn.list.rows.map(({ key }) => key))
@@ -110,7 +112,7 @@ export async function withPage(drawn: DrawnList, ask: CompanyAsk, came: CompanyP
 
 export const NO_SECTOR = 'No sector'
 /** The least companies that a figure of a country is worked out from. */
-const LEAST_OF = 5
+export const LEAST_OF = 5
 const all = (without: Lacking) => Object.values(without).reduce((sum, some) => sum + some, 0)
 /** How many are without a figure, whatever the reason. */
 export const lackingOf = ({ without }: CompanyCount) => all(without)

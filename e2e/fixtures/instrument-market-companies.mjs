@@ -15,7 +15,7 @@ import { yieldOn } from './instrument-rates.mjs'
  * - `country:qa-bent`     not what the contract says
  * - `country:qa-homes`      as Qa North, for its property companies; `-few` four, one of them of property; `-none` none; `-late` and `-none-late` the same after the page; `-down` a failure
  * - every other country   a backend without the answer
- * Beside government bonds the list has only those with a dividend yield above the bond's (`over`):
+ * Beside government bonds the list has only those with a dividend yield above the bond's (`over`), and the profits over the price are counted (`profitYields`):
  * - `yields:qa-land`, `yields:euro-area`, `yields:qa-under`   260, the last beside a yield under zero
  * - `yields:united-states`   5,700
  * - `yields:qa-turned`   the same 260 at first, and another copy with fewer of them for every page of the list
@@ -99,6 +99,15 @@ const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, niger
 const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5', 'qa-homes-late', 'qa-homes-none-late'])
 
 const BESIDE = { 'qa-land': NORTH, 'euro-area': NORTH, 'qa-under': NORTH, 'qa-turned': NORTH, 'united-states': MOST, 'qa-few': THREE, 'qa-old': NORTH, 'qa-long': MOST, 'qa-long-few': THREE, 'qa-long-none': [] }
+/** The profits of `rows` over their price, beside `value`. A loss is the lowest, and in no bar. */
+function profitsOf(rows, value) {
+  const all = rows.flatMap((row) => (row.priceToEarnings === null ? [] : [Number((100 / row.priceToEarnings).toPrecision(5))])).sort((a, b) => a - b), losses = rows.filter((row) => row.without.priceToEarnings === 'loss').length
+  const ranked = [...Array(losses).fill(-Infinity), ...all], few = ranked.length < 5, last = Math.floor(Math.max(10, value ?? 0)) + 1, middle = few ? -Infinity : (ranked[Math.floor((ranked.length - 1) / 2)] + ranked[Math.floor(ranked.length / 2)]) / 2
+  return {
+    companies: value === null || few ? null : all.filter((one) => one > value).length, of: all.length, losses, middle: middle === -Infinity ? null : six(middle), without: without(reasons(rows, 'priceToEarnings'), 'loss'),
+    bins: few ? [] : Array.from({ length: last + 1 }, (_, step) => ({ from: step, to: step === last ? null : step + 1, companies: all.filter((one) => Math.min(Math.floor(one), last) === step).length })), missing: value === null ? 'no_yield' : few ? 'few_companies' : null,
+  }
+}
 const STEP = 0.5, YIELD_DAY = '2026-12-22', LINES = ['1m', '3m', '6m', '1y', '2y', '3y', '5y', '7y', '10y', '20y', '30y']
 /** Beside one line of a curve. Only the list is of the companies above it. */
 function besideOf(id, name, rows, query) {
@@ -107,7 +116,7 @@ function besideOf(id, name, rows, query) {
   if (!asked.has('sort')) asked.set('sort', 'dividendYield')
   const whole = answerOf(id, name, rows, asked), { list } = answerOf(id, name, value === null ? rows : above, asked)
   return {
-    ...whole, instrument: { id, kind: 'yields', name }, version: `copy-1-${line}`, list,
+    ...whole, instrument: { id, kind: 'yields', name }, version: `copy-1-${line}`, list, profitYields: profitsOf(rows, value),
     over: {
       line, value, date: value === null ? null : YIELD_DAY, companies: value === null || few ? null : above.length, of: paid.length, paidNothing: paid.filter((row) => row.dividendYield === 0).length, without: reasons(rows, 'dividendYield'),
       bins: few ? [] : Array.from({ length: last + 1 }, (_, step) => ({ from: step * STEP, to: step === last ? null : (step + 1) * STEP, companies: paid.filter((row) => Math.min(Math.floor(percent(row) / STEP), last) === step).length })),
