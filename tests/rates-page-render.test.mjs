@@ -594,7 +594,7 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   // What stood in for a fund is named, and who published it.
   assert.match(part, /US bonds AGG; Qa government bonds before 2007/)
   assert.match(part, /Long US government bonds TLT/)
-  assert.match(part, /Exact figures Qa Reserve · our calculation/)
+  assert.match(part, /Through time Exact figures Qa Reserve · our calculation/)
   assert.ok(!part.includes('IWM'), 'only funds of its bonds')
   assert.match(part, /Weekly moves, with payouts, in US dollars/)
   const waits = waiting(html).length

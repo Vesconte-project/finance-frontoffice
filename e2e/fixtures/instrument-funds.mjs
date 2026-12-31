@@ -1,4 +1,4 @@
-import { GOVERNMENT_BONDS, linkAll, linkOf, withMoves } from './links.mjs'
+import { GOVERNMENT_BONDS, linkAll, linkOf, throughTime, withMoves } from './links.mjs'
 /**
  * Synthetic answers on invented funds, used ONLY by the Playwright backend stub and the unit tests of the
  * fund page. This is not production data and must never be imported by application code.
@@ -217,10 +217,11 @@ function exposure(id, currency) {
   const effect = (code, turn) => ({ currency: code, years: Array.from({ length: 10 }, (_, index) => { const own = round(8 + Math.sin(index) * 14, 1), rate = round(Math.cos(index + turn) * 5, 1); return { year: 2017 + index, own, effect: rate, total: round(own + rate, 1), to: index === 9 ? LAST : null } }) })
   return { status: 200, body: {
     instrument: instrument(id), traded: 'USD', currency, missing: null,
-    ...withMoves(others.map(([other, name, link, count]) => {
+    ...withMoves(others.map(([other, name, link, count], place) => {
       return {
         instrument: { id: other, kind: 'fund', name },
         windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, link: linkOf(round(link - index * 0.05, 3), weeks, others.filter(([, , , held]) => weeks <= held).length) })),
+        ...throughTime(link, count, place, LAST),
       }
     }), { earlier: { SPY: [[2007, 0.93], [1997, 0.88]], TLT: [[2007, -0.42]] } }),
     effects: [effect('EUR', 0), effect('GBP', 1), effect('JPY', 2)].sort((a, b) => Number(b.currency === currency) - Number(a.currency === currency)),

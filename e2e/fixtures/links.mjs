@@ -19,6 +19,15 @@ export const linkOf = (value, rows, compared) => (rows < 3 ? { value, low: null,
 /** The rows of a list, each with `rows` and the `link` it was given as a number: null for one that was not compared. */
 export const linkAll = (list, rows) => { const compared = list.filter(({ link }) => link !== null).length; return list.map((one) => ({ ...one, link: one.link === null ? null : linkOf(one.link, typeof rows === 'function' ? rows(one) : rows, compared) })) }
 
+/** The link over the year before each fourth date, and the moves of both in each week to `last`, of a row whose link over the last year is `link`. */
+export function throughTime(link, count, place = 0, last = LAST_WEEK) {
+  const dates = Array.from({ length: count }, (_, week) => new Date(Date.parse(last) - (count - 1 - week) * 7 * 86_400_000).toISOString().slice(0, 10)), own = dates.map((_, week) => round(Math.sin(week * 1.7) * 3, 2))
+  return {
+    through: dates.filter((_, week) => week >= 51 && (count - 1 - week) % 4 === 0).map((date, week, all) => ({ date, link: linkAt(round(link * (0.7 + 0.3 * Math.cos((all.length - 1 - week) / 7)), 3)) })),
+    weeks: { dates, own, other: own.map((move, week) => round(move * link / 2 + Math.cos(week * 2.3 + place), 2)) },
+  }
+}
+
 /* ---------- What each did in the worst and the best weeks, and the earlier stretches ---------- */
 
 const LAST_WEEK = '2026-12-18', WEEKS = { '1Y': 52, '3Y': 156, '10Y': 520 }

@@ -1,14 +1,18 @@
 'use client'
 
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type SyntheticEvent, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import ChartTable from '@/components/charts/ChartTable'
+import fold from '@/components/charts/ChartTable.module.css'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
+import LoadingPulse from '@/components/ui/LoadingPulse'
 import { gapName } from '@/lib/instruments/format'
-import { directionWords, endLabels, halfWords, joinedStretches, linkValue, listWords, luckOf, luckShare, moveWords, rangePlace, rangeWords, stepsApart, yearsOf, type Factor, type Fifth, type Fifths, type Links, type OwnMoves, type RangedLink, type Stretch } from '@/lib/instruments/links'
+import { absentWords, directionWords, endLabels, halfWords, joinedStretches, linkValue, listWords, luckOf, luckShare, moveWords, rangePlace, rangeWords, stepsApart, yearsOf, type Factor, type Fifth, type Fifths, type Links, type OwnMoves, type RangedLink, type Stretch } from '@/lib/instruments/links'
 import styles from './Correlation.module.css'
 
+/** Fetched when a reader first opens it. */
+const CorrelationThrough = lazy(() => import('@/components/instruments/CorrelationThrough'))
 const SHORT: Readonly<Record<string, string>> = { '1Y': '1y', '3Y': '3y', '10Y': '10y' }
 const SCALE = [[-1, 'Always opposite'], [-0.5, null], [0, 'No link'], [0.5, null], [1, 'Always together']] as const
 const UNMEASURED = 'Not measured'
@@ -32,9 +36,11 @@ const pxPerPercent = (own: Reach, others: Reach) => Math.min(13, 130 / Math.max(
  * asset, the link with its range over 1, 3 and 10 years and over each earlier ten years, and how often luck does as much.
  * Hollow and dashed: the range is on both sides of 0. Bars have one scale, whatever the period.
  *
- * Usage: `<Correlation {...links} />` in an `InstrumentPanel` whose title or note says what the weekly moves count.
+ * Under it, closed: the link of one row through time or its weeks (`CorrelationThrough`), and every number.
+ *
+ * Usage: `<Correlation {...links} page={page} />` in an `InstrumentPanel` whose title or note says what the weekly moves count.
  */
-export default function Correlation({ own, windows, moves, factors }: Links) {
+export default function Correlation({ own, windows, moves, factors, address, page, limit }: Links & { /** The address the reader is at. */ page: string; /** What the reader's limit counts. */ limit?: 'company' | 'instrument' }) {
   const [span, setSpan] = useState((windows[1] ?? windows[0]).key)
   const period = windows.find(({ key }) => key === span)!, main = moves[span]
   const size = (one: Factor) => Math.abs(one.windows[span]?.link.value ?? -1)
@@ -63,8 +69,24 @@ export default function Correlation({ own, windows, moves, factors }: Links) {
         <div className={styles.linkKeys}><LinkKeys /></div>
         {said ? <p className={styles.words}><span><Either wide="By luck alone" narrow="Luck" />: {said.luck}</span> <span>{said.ranges}</span></p> : null}
       </div>
-      <ChartTable caption={`Correlation of ${own}`} label="Exact figures" head={HEAD(own)} rows={() => figures({ own, windows, moves, factors: rows })} />
+      <Through {...{ own, windows, factors: rows, address, span, page, limit }} />
+      <ChartTable caption={`Correlation of ${own}`} label="Exact figures" head={HEAD(own)} rows={() => figures({ own, windows, moves, factors: rows, address })} />
     </div>
+  )
+}
+
+/** Closed until it is asked for, and then kept with what was chosen in it. Closing it leaves the focus on its name. */
+function Through(props: Parameters<typeof CorrelationThrough>[0]) {
+  const [asked, setAsked] = useState(false)
+  const turned = ({ currentTarget: root }: SyntheticEvent<HTMLDetailsElement>) => {
+    if (root.open) setAsked(true)
+    else if (root.contains(document.activeElement) || document.activeElement === document.body) root.querySelector('summary')?.focus({ preventScroll: true })
+  }
+  return (
+    <details className={fold.root} onToggle={turned}>
+      <summary className={fold.summary} data-analytics-id="fund_link_through">Through time</summary>
+      {asked ? <Suspense fallback={<div className={styles.coming}><LoadingPulse label="Loading the link through time" /></div>}><CorrelationThrough {...props} /></Suspense> : null}
+    </details>
   )
 }
 
@@ -124,7 +146,7 @@ function Bars({ own, main, moves, reach: { up, down } }: { own: string; main: Ow
 const said = (one: RangedLink) => [linkValue(one.link.value), directionWords(one)?.toLowerCase(), rangeWords(one.link) ? `range ${rangeWords(one.link)}` : null].filter(Boolean).join(', ')
 /** The link in each period, and in each earlier ten years, on one line from always opposite to always together. */
 function Lanes({ factor, windows, span }: { factor: Factor; windows: Links['windows']; span: string }) {
-  const { earlier } = factor, absent = UNMEASURED
+  const { earlier } = factor, absent = absentWords(factor)
   const read = [...windows.map(({ key, label }) => `${label}: ${factor.windows[key] ? said(factor.windows[key]) : absent}`), `Earlier 10 years: ${earlier.length ? earlier.map((one) => `${one.firstYear} to ${one.lastYear} ${said(one)}`).join('; ') : absent}`]
   return (
     <div className={styles.lanes} role="img" aria-label={read.join('. ')}>
@@ -146,7 +168,7 @@ function Lanes({ factor, windows, span }: { factor: Factor; windows: Links['wind
           </div>
         )
       })}
-      <Earlier earlier={earlier} />
+      <Earlier earlier={earlier} absent={absent} />
     </div>
   )
 }
@@ -154,13 +176,13 @@ function Lanes({ factor, windows, span }: { factor: Factor; windows: Links['wind
 /** Of the line, which is 2 long: a dot and the space round it, on a wide block and on a narrow one. */
 const APART = { wide: 0.062, narrow: 0.125 } as const
 const Dated = ({ stretch }: { stretch: Stretch }) => <><b>{linkValue(stretch.link.value)}</b> <span className={styles.wide}>in </span>{yearsOf(stretch)}</>
-function Earlier({ earlier }: { earlier: readonly Stretch[] }) {
+function Earlier({ earlier, absent }: { earlier: readonly Stretch[]; absent: string }) {
   const values = earlier.map(({ link }) => link.value), wide = stepsApart(values, APART.wide), narrow = stepsApart(values, APART.narrow), ends = endLabels(earlier), tall = (steps: readonly number[]) => Math.max(0, ...steps.map(Math.abs))
   return (
     <div className={styles.lane} data-earlier="" style={css({ '--steps': tall(wide), '--steps-narrow': tall(narrow) })}>
       <span className={styles.lead}><Either wide={'Earlier 10\u00a0years'} narrow="Past" /></span>
       <span className={styles.line}>
-        {earlier.length ? null : <span className={styles.absent}>{UNMEASURED}</span>}
+        {earlier.length ? null : <span className={styles.absent}>{absent}</span>}
         {joinedStretches(earlier).map(({ key, from, to }) => <i key={key} className={styles.join} style={css({ '--from': at(from), '--to': at(to) })} />)}
         {earlier.map((one, index) => <i key={one.firstYear} className={styles.past} data-open={one.acrossZero || undefined} style={css({ '--at': at(one.link.value), '--step': wide[index], '--step-narrow': narrow[index] })} />)}
         {ends.map(({ stretch, end, under }) => (under ? null : <span key={end} className={styles.end} data-side={end} data-dated="" style={css({ '--at': at(stretch.link.value) })}><Dated stretch={stretch} /></span>))}
@@ -179,7 +201,7 @@ function figures({ own, windows, moves, factors }: Links) {
   return [
     ...windows.flatMap(({ key, label }) => { const one = moves[key]; return one ? [{ key: `own-${key}`, cells: [own, label, ...none(5), one.weeks, null, ...moved(one.moves), dates(one), null] }] : [] }),
     ...factors.flatMap((factor) => [
-      ...windows.map(({ key, label }) => { const one = factor.windows[key]; return { key: `${factor.key}-${key}`, cells: [factor.name, label, ...(one ? [...linked(one), ...moved(one.moves), null] : [UNMEASURED, ...none(12)]), factor.code] } }),
+      ...windows.map(({ key, label }) => { const one = factor.windows[key]; return { key: `${factor.key}-${key}`, cells: [factor.name, label, ...(one ? [...linked(one), ...moved(one.moves), null] : [absentWords(factor), ...none(12)]), factor.code] } }),
       ...factor.earlier.map((one) => ({ key: `${factor.key}-${one.firstYear}`, cells: [factor.name, yearsOf(one), ...linked(one), ...none(5), dates(one), one.standIn && factor.standIn ? `${factor.standIn.name} before ${factor.standIn.before}, ${factor.standIn.basis}` : factor.code] })),
     ]),
   ]

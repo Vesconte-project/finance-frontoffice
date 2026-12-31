@@ -1,4 +1,4 @@
-import { formatSignedInstrumentValue } from './format'
+import { formatInstrumentDate, formatSignedInstrumentValue } from './format'
 import type { IndicatorSources } from './indicator'
 import type { InstrumentDate } from './view'
 
@@ -67,11 +67,22 @@ export type Factor = {
   earlier: readonly Stretch[]
   /** What stands in for the fund before its first year, and how it is counted. */
   standIn: { name: string; before: number; basis: string } | null
+  /** The first month both have, when that is after the start of the longest window. */
+  since: InstrumentDate | null
 }
 /** The main asset in a window: the weeks that every line has, and its own moves in the worst and the best of them. */
 export type OwnMoves = { weeks: number; from: InstrumentDate | null; to: InstrumentDate | null; moves: Fifths | null }
 /** What an instrument moved with, by the weekly moves of both. */
-export type Links = { own: string; windows: readonly { key: string; label: string }[]; moves: Readonly<Record<string, OwnMoves>>; factors: readonly Factor[] }
+export type Links = { own: string; windows: readonly { key: string; label: string }[]; moves: Readonly<Record<string, OwnMoves>>; factors: readonly Factor[]; /** Where the site answers with `LinksThrough` of them. */ address: string }
+/** One of them through time: its link over the year before each date, with the range, which holds it in `right` of 100, and the moves of both in every week. */
+export type LinkThrough = {
+  points: readonly { date: InstrumentDate; value: number }[]
+  range: readonly { date: InstrumentDate; low: number; high: number }[]
+  right: number | null
+  weeks: { dates: readonly InstrumentDate[]; own: readonly number[]; other: readonly number[] }
+}
+/** By the key of each. */
+export type LinksThrough = Readonly<Record<string, LinkThrough>>
 /** The same on the page of an index or a coin. `money`: what the moves are counted in, null when each is in its own. */
 export type MarketLinks = { found: Links | null; money: string | null; missing: 'no_rate' | null; sources: IndicatorSources }
 
@@ -85,6 +96,13 @@ export const directionWords = ({ link, acrossZero }: RangedLink) => (acrossZero 
 export const luckShare = ({ luck }: Link) => (luck === null ? 'Not measured' : luck < 1 ? 'Under 1%' : luck > 99 ? 'Over 99%' : `${luckOf(luck)}%`)
 /** "1987–96", "1997–2006". */
 export const yearsOf = ({ firstYear, lastYear }: Pick<Stretch, 'firstYear' | 'lastYear'>) => (firstYear === lastYear ? String(firstYear) : `${firstYear}\u2013${Math.floor(firstYear / 100) === Math.floor(lastYear / 100) ? String(lastYear).slice(2) : lastYear}`)
+/** In place of what was not measured: since when it could be, where that is known. */
+export const absentWords = ({ since }: Pick<Factor, 'since'>) => (since ? `Both since ${formatInstrumentDate(since)}` : 'Not measured')
+/** The last `count` weeks as dots. Ten years of them are one ink blot: every third is drawn. */
+export function weeksDrawn(line: LinkThrough | undefined, count: number): { items: { date: InstrumentDate; own: number; other: number }[]; every: number } {
+  const every = count > 200 ? 3 : 1, dates = line?.weeks.dates ?? [], first = Math.max(0, dates.length - count)
+  return { every, items: line && count ? dates.slice(first).flatMap((date, index, all) => ((all.length - 1 - index) % every ? [] : [{ date, own: line.weeks.own[first + index], other: line.weeks.other[first + index] }])) : [] }
+}
 /** The earlier stretches on one line each, oldest to newest: broken where one is missing between two, and where what was measured changes. */
 export function joinedStretches(earlier: readonly Stretch[]): { key: string; from: number; to: number }[] {
   return earlier.slice(1).flatMap((older, index) => {

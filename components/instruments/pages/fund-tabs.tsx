@@ -128,7 +128,7 @@ export function Exposure({ code, page, river, moves }: From & { /** Null for a f
         <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight={CORRELATION_ROOM.minHeight} around={(inside) => chapter(link)(CORRELATION_ROOM.around(inside))}>
           {(data) => (
             <>
-              {data.link ? <ResearchChapter {...link}><InstrumentPanel meta={`Weekly moves, ${data.link.basis}`} note={data.link.sources.length ? <SourceWords sources={data.link.sources} /> : undefined}><Correlation {...data.link} /></InstrumentPanel></ResearchChapter> : null}
+              {data.link ? <ResearchChapter {...link}><InstrumentPanel meta={`Weekly moves, ${data.link.basis}`} note={data.link.sources.length ? <SourceWords sources={data.link.sources} /> : undefined}><Correlation {...data.link} page={page} limit="company" /></InstrumentPanel></ResearchChapter> : null}
               {data.currency ? <ResearchChapter {...effect}><CurrencyEffect {...data.currency} /></ResearchChapter> : null}
             </>
           )}

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { GET } from '../app/api/instruments/[id]/moved-with/route'
 import { readIndexBeside } from '../lib/instruments/beside-reader'
 import { AnswerError } from '../lib/instruments/contract'
-import { directionWords, endLabels, joinedStretches, listWords, luckShare, rangePlace, stepsApart, yearsOf, type Link, type Stretch } from '../lib/instruments/links'
+import { throughIn } from '../lib/instruments/links-reader'
+import { absentWords, directionWords, endLabels, joinedStretches, listWords, luckShare, rangePlace, stepsApart, weeksDrawn, yearsOf, type Link, type Stretch } from '../lib/instruments/links'
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports -- a plain module of the stub, and answers broken on purpose */
 const { instrumentMarketsFixture } = require('../../e2e/fixtures/instrument-markets.mjs') as { instrumentMarketsFixture: (path: string) => { body: unknown } | null }
@@ -21,8 +23,54 @@ test('the answer is read as it was sent: the weeks, each side of 0, the earlier 
   assert.deepEqual(bonds.standIn, { name: 'Qa government bonds', before: 2007, basis: '10-year, worked out from its yield' })
 })
 
-test('neither the weeks nor the link through the years is asked for, and each way of counting what stands in has words', () => {
-  assert.ok(!JSON.stringify(read().answer).includes('"through"') && read().answer.others.every((one: any) => !('weeks' in one)))
+test('the page does not carry the weeks nor the line through time, and says where they are and since when both exist', () => {
+  const { found } = read().came, bare = read((a) => { for (const other of a.others) { delete other.through; delete other.weeks } }).came.found!
+  assert.ok(JSON.stringify(found).length < JSON.stringify(read().answer).length / 5)
+  assert.equal(found!.address, '/api/instruments/index%3Aqa-prices/moved-with')
+  assert.equal(read((a) => { a.currency = 'EUR' }).came.found!.address, '/api/instruments/index%3Aqa-prices/moved-with?currency=EUR')
+  assert.deepEqual(found!.factors.map(absentWords), ['Not measured', 'Not measured', 'Not measured', 'Not measured', 'Both since Aug 2025'])
+  assert.equal(absentWords(bare.factors[4]), 'Not measured')
+})
+
+test('each row through time has its line, its range and its weeks, and what is not so is refused', () => {
+  const { answer } = read(), all = throughIn(answer, ID), bonds = all.AGG, sent = answer.others[0], last = sent.through.at(-1)
+  assert.deepEqual(Object.keys(all), ['AGG', 'DBC', 'GLD', 'currency:qa-dollar', 'QANEW'])
+  assert.deepEqual([bonds.points.length, bonds.points.at(-1), bonds.range.at(-1), bonds.right], [sent.through.length, { date: last.date, value: last.link.value }, { date: last.date, low: last.link.low, high: last.link.high }, 95])
+  assert.deepEqual([bonds.weeks, all.QANEW.points], [sent.weeks, []])
+  const wrong: ((a: any) => void)[] = [(a) => { a.others[0].weeks.own.pop() }, (a) => { delete a.others[0].through[0].link }, (a) => { a.others[0].through[0].link.low = 0.99 }, (a) => { delete a.others[0].weeks }, (a) => { a.instrument.id = 'SPY' }]
+  for (const change of wrong) { const { answer: broken } = read(); change(broken); assert.throws(() => throughIn(broken, ID), AnswerError, String(change)) }
+})
+
+test('the weeks drawn are the last of the period, one in three of ten years', () => {
+  const line = throughIn(read().answer, ID).AGG, { dates } = line.weeks, year = weeksDrawn(line, 52), ten = weeksDrawn(line, 520)
+  assert.deepEqual([year.every, year.items.length, year.items[0].date, year.items.at(-1)!.date], [1, 52, dates.at(-52), dates.at(-1)])
+  assert.deepEqual([ten.every, ten.items.length, ten.items.at(-1)], [3, 174, { date: dates.at(-1), own: line.weeks.own.at(-1), other: line.weeks.other.at(-1) }])
+  assert.deepEqual([weeksDrawn(line, 0).items, weeksDrawn(undefined, 52).items], [[], []])
+})
+
+test('the site’s own address for them asks in the money of the page, and says what went wrong', async (t) => {
+  const asked: string[] = [], before = { BACKEND_BASE_URL: process.env.BACKEND_BASE_URL }
+  process.env.BACKEND_BASE_URL = 'https://backend.test'
+  let status = 200
+  t.mock.method(console, 'error', () => {})
+  t.mock.method(globalThis, 'fetch', async (input: any) => { asked.push(String(input?.url ?? input)); return Response.json(status === 200 ? read().answer : {}, { status, headers: status === 429 ? { 'retry-after': '240' } : {} }) })
+  const get = (id: string, search = '') => GET(new Request(`https://x.test/api/instruments/${encodeURIComponent(id)}/moved-with${search}`), { params: Promise.resolve({ id }) })
+  try {
+    const came = await get(ID, '?currency=EUR')
+    assert.deepEqual([came.status, came.headers.get('cache-control'), Object.keys(await came.json()).length], [200, 'private, no-store', 5])
+    assert.match(asked[0], /qa-prices\/exposure\?currency=EUR$/)
+    const count = asked.length
+    for (const [id, search] of [['country:qa-north', ''], ['index:../x', ''], [ID, '?currency=euro'], ['', '']]) assert.equal((await get(id, search)).status, 400, `${id} ${search}`)
+    assert.equal(asked.length, count, 'nothing is asked')
+    status = 429
+    const limit = await get(ID)
+    assert.deepEqual([limit.status, limit.headers.get('retry-after')], [429, '240'])
+    status = 500
+    assert.equal((await get(ID)).status, 502)
+  } finally { if (before.BACKEND_BASE_URL === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = before.BACKEND_BASE_URL }
+})
+
+test('each way of counting what stands in has words', () => {
   const basisOf = (basis: string, line: string | null) => read((a) => { Object.assign(a.others[0].standIn, { basis, line }) }).came.found!.factors[0].standIn!.basis
   assert.deepEqual([basisOf('without_dividends', null), basisOf('with_dividends', null), basisOf('from_yield', '20y')], ['without dividends', 'with dividends', '20-year, worked out from its yield'])
 })

@@ -21,7 +21,7 @@ export function LinksBlock({ name, page, first, links, titled = false, waiting }
     <Answered answer={links} name={TITLE} ticker={name} page={page} first={first} limit="instrument" {...CORRELATION_ROOM}>
       {(data) => (data && (data.found || data.missing) ? (
         <InstrumentPanel title={titled ? TITLE : undefined} meta={data.money ? `Weekly moves, in ${moneyWords(data.money)}` : 'Weekly moves, each in its own currency'}>
-          {data.found ? <Correlation {...data.found} /> : <MissingValue variant="label" subject={TITLE} reason="No rate" />}
+          {data.found ? <Correlation {...data.found} page={page} /> : <MissingValue variant="label" subject={TITLE} reason="No rate" />}
         </InstrumentPanel>
       ) : waiting)}
     </Answered>

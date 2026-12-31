@@ -134,7 +134,7 @@ export function CorrelationBlock({ name, page, moves, shares, of, bonds, waiting
       {({ link }) => {
         const factors = link?.factors.filter(({ code }) => bonds.includes(code)) ?? []
         const windows = link?.windows.filter(({ key }) => factors.some((factor) => factor.windows[key])) ?? []
-        return link && windows.length ? <InstrumentPanel meta={`${shares}, a fund of ${of}. Weekly moves, ${link.basis}`} note={link.sources.length ? <SourceWords sources={link.sources} /> : undefined}><Correlation {...link} windows={windows} factors={factors} /></InstrumentPanel> : waiting
+        return link && windows.length ? <InstrumentPanel meta={`${shares}, a fund of ${of}. Weekly moves, ${link.basis}`} note={link.sources.length ? <SourceWords sources={link.sources} /> : undefined}><Correlation {...link} windows={windows} factors={factors} page={page} /></InstrumentPanel> : waiting
       }}
     </Answered>
   )

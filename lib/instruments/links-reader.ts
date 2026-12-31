@@ -1,7 +1,7 @@
 import 'server-only'
 import { count, day, each, flag, maybe, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
-import type { Factor, Fifth, Fifths, Link, LinkRange, Links, OwnMoves, RangedLink, Stretch } from './links'
+import type { Factor, Fifth, Fifths, Link, LinkRange, Links, LinksThrough, OwnMoves, RangedLink, Stretch } from './links'
 
 const within: Read<number> = (value, where) => { const read = number(value, where); return Math.abs(read) <= 1 ? read : refuse(where) }
 /** A link and where it lies. Both ends or neither, with the link between them. */
@@ -26,6 +26,8 @@ const STANDS_FOR: Readonly<Record<string, string>> = {
 }
 const WINDOW = { '1Y': '1 year', '3Y': '3 years', '10Y': '10 years' } as const
 const windowKey = oneOf('1Y', '3Y', '10Y')
+/** Fewer weeks than these are not all of ten years: both have been there since the first of them. */
+const TEN_YEARS = 515
 const BASIS = { from_yield: 'worked out from its yield', without_dividends: 'without dividends', with_dividends: 'with dividends' } as const
 
 const headIn: Read<Pick<Factor, 'key' | 'code' | 'name' | 'href'>> = (value, where) => {
@@ -54,6 +56,28 @@ const standInIn: Read<NonNullable<Factor['standIn']>> = (sent, where) => {
   return { name: words(raw.name, `${where}.name`), before: count(raw.before, `${where}.before`), basis: [line?.replace(/^(\d+)Y$/i, '$1-year'), BASIS[oneOf('from_yield', 'without_dividends', 'with_dividends')(raw.basis, `${where}.basis`)]].filter(Boolean).join(', ') }
 }
 
+/** Of the same question, in the money this answer was counted in. */
+const addressOf = (answer: Raw) => {
+  const id = words(object(answer.instrument, 'instrument').id, 'instrument.id'), currency = maybe(words)(answer.currency, 'currency')
+  return `/api/instruments/${encodeURIComponent(id)}/moved-with${currency ? `?currency=${encodeURIComponent(currency)}` : ''}`
+}
+
+/** `through` and `weeks` of each of `others`. */
+export function throughIn(payload: unknown, id: string): LinksThrough {
+  const answer = object(payload, 'answer')
+  if (object(answer.instrument, 'instrument').id !== id) refuse('instrument.id')
+  return Object.fromEntries(each((value, where) => {
+    const one = object(value, where), weeks = object(one.weeks, `${where}.weeks`), dates = each(day)(weeks.dates, `${where}.weeks.dates`)
+    const moves: Read<number[]> = (sent, at) => { const read = each(number)(sent, at); return read.length === dates.length ? read : refuse(at) }
+    const line = each((item, at) => { const point = object(item, at), link = orNull(rangeIn)(point.link, `${at}.link`), date = day(point.date, `${at}.date`); return link && { date, ...link } })(one.through, `${where}.through`).flatMap((point) => point ?? [])
+    const rights = line.flatMap(({ right }) => right ?? [])
+    return [headIn(one.instrument, `${where}.instrument`).key, {
+      points: line.map(({ date, value }) => ({ date, value })), range: line.flatMap(({ date, low, high }) => (low === null || high === null ? [] : [{ date, low, high }])), right: rights.length ? Math.min(...rights) : null,
+      weeks: { dates, own: moves(weeks.own, `${where}.weeks.own`), other: moves(weeks.other, `${where}.weeks.other`) },
+    }] as const
+  })(answer.others, 'others'))
+}
+
 /** Null when it was measured against nothing. */
 export function linksIn(answer: Raw, own: string): Links | null {
   const factors = each((value, where): Factor => {
@@ -65,12 +89,13 @@ export function linksIn(answer: Raw, own: string): Links | null {
     })(one.windows, `${where}.windows`).flatMap(([key, found]) => (found ? [[key, found] as const] : []))
     const earlier = maybe(each(stretchIn))(one.earlier, `${where}.earlier`) ?? [], standIn = maybe(standInIn)(one.standIn, `${where}.standIn`)
     if (earlier.some((stretch) => stretch.standIn) !== Boolean(standIn)) refuse(`${where}.standIn`)
-    return { ...headIn(one.instrument, `${where}.instrument`), windows: Object.fromEntries(windows), earlier, standIn }
+    const dates = maybe((sent, at) => each(day)(object(sent, at).dates, `${at}.dates`))(one.weeks, `${where}.weeks`) ?? []
+    return { ...headIn(one.instrument, `${where}.instrument`), windows: Object.fromEntries(windows), earlier, standIn, since: dates.length && dates.length < TEN_YEARS ? dates[0].slice(0, 7) : null }
   })(answer.others, 'others').filter(({ windows }) => Object.keys(windows).length)
   if (!factors.length) return null
   const moves = (maybe(each((value, where) => {
     const raw = object(value, where)
     return [windowKey(raw.key, `${where}.key`), { weeks: count(raw.weeks, `${where}.weeks`), from: orNull(day)(raw.from, `${where}.from`), to: orNull(day)(raw.to, `${where}.to`), moves: fifthsIn(raw, where) } satisfies OwnMoves] as const
   }))(answer.moves, 'moves') ?? [])
-  return { own, windows: Object.entries(WINDOW).map(([key, label]) => ({ key, label })).filter(({ key }) => factors.some(({ windows }) => windows[key])), moves: Object.fromEntries(moves), factors }
+  return { own, windows: Object.entries(WINDOW).map(([key, label]) => ({ key, label })).filter(({ key }) => factors.some(({ windows }) => windows[key])), moves: Object.fromEntries(moves), factors, address: addressOf(answer) }
 }

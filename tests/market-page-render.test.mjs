@@ -156,16 +156,16 @@ test('an index has what each other did in its worst weeks, its links, and its ea
   assert.doesNotMatch(bonds.text, /1977/)
   // What stands in for the fund is another line: the fund's one stretch is joined to none of them.
   assert.equal(bonds.html.match(/Correlation\.join/g).length, 3)
-  // Without an earlier stretch it says so; one of a year has nothing over three.
+  // Without an earlier stretch it says so; one of a year says from when both have been there.
   assert.match(gold.read[1], /Earlier 10 years: Not measured/)
-  assert.match(young.read[0], /^1 year: \+0\.55, together, range .*3 years: Not measured\. 10 years: Not measured\. Earlier 10 years: Not measured$/)
+  assert.match(young.read[0], /^1 year: \+0\.55, together, range .*3 years: Both since Aug 2025\. 10 years: Both since Aug 2025\. Earlier 10 years: Both since Aug 2025$/)
   assert.doesNotMatch(young.text, /Being built/)
   assert.equal(answer.others.length, rows.length)
 })
 test('a backend that does not send what each did in the worst weeks leaves the links, and says that the rest is being built', async () => {
   const old = structuredClone(sent('index:qa-prices/exposure'))
   delete old.moves
-  for (const other of old.others) { delete other.earlier; delete other.standIn; for (const window of other.windows) for (const field of ['acrossZero', 'worst', 'best']) delete window[field] }
+  for (const other of old.others) { delete other.earlier; delete other.standIn; delete other.weeks; delete other.through; for (const window of other.windows) for (const field of ['acrossZero', 'worst', 'best']) delete window[field] }
   const { html } = await draw('index', 'qa-prices', { indexLinks: (one) => ready(readIndexBeside(old, one)) }), rows = rowsOf(html)
   assert.equal(rows.length, 5)
   assert.match(rows[0].text, /Being built.*−0\.45/)
@@ -314,7 +314,7 @@ test('what a coin moved with has no headline, and each link has its range and it
   const { html } = await draw('crypto', 'qa-bit'), others = chapterOf(html, 'others')
   assert.match(others, /Correlation Weekly moves, in US dollars/)
   for (const said of ['Large US companies', 'US bonds', 'Gold', 'Qa Dollar', 'against other currencies']) assert.ok(others.includes(said), said)
-  assert.match(others, /By luck alone Luck : share of lists of 4 unrelated others with a link at least this far from 0\. All 4 ranges hold their links in 95% of lists like this one\. Exact figures/)
+  assert.match(others, /By luck alone Luck : share of lists of 4 unrelated others with a link at least this far from 0\. All 4 ranges hold their links in 95% of lists like this one\. Through time Exact figures/)
   assert.doesNotMatch(others, /clear link|confidence|significant|by chance/i)
   // One too new to be measured waits, and does not say why.
   const fresh = chapterOf((await draw('crypto', 'qa-fresh')).html, 'others')

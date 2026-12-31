@@ -1,7 +1,7 @@
 import { coinFunds, NO_COIN_FUNDS } from './instrument-coin-funds.mjs'
 import { coinCompanies, NO_COIN_COMPANIES } from './instrument-coin-companies.mjs'
 import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round, six, weekday } from './instrument-currencies.mjs'
-import { GOVERNMENT_BONDS, linkAll, linkOf, withMoves } from './links.mjs'
+import { GOVERNMENT_BONDS, linkAll, linkOf, throughTime, withMoves } from './links.mjs'
 
 /**
  * Invented indexes, coins and company credit, as the backend sends them (`/v1/instruments/<id>/study`, `/related`, `/exposure` and
@@ -164,9 +164,10 @@ const SHARES = [0, 1, 2, 5, 10], LAST_WEEK = '2026-12-18'
 /** What a coin moved with by week, and a fund with a part of it. `noPortfolio`: why there is no such fund. */
 function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 'crypto:qa-fresh': 'few_years', 'crypto:qa-ether': 'price_gap' }[id] ?? null) {
   const { name, first } = MARKETS[id], turn = currency === 'EUR' ? 0.05 : 0, weeks = Math.floor((Date.parse(LAST_WEEK) - Date.parse(first)) / DAY / 7), fund = (code, called) => ({ id: code, kind: 'fund', name: called })
-  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, link], _, all) => {
+  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, link], place, all) => {
     return {
       instrument, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, long]) => long <= weeks).map(([key, long], index) => { return { key, link: linkOf(round(link + turn - index * 0.04, 3), long, all.length) } }),
+      ...throughTime(round(link + turn, 3), Math.min(weeks, 520), place),
     }
   })
   const starts = Array.from({ length: 2023 - Number(first.slice(0, 4)) }, (_, index) => Number(first.slice(0, 4)) + 1 + index).map((year) => ({
@@ -188,8 +189,10 @@ function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 
 function besideIndex(id) {
   const fund = (code, called) => ({ id: code, kind: 'fund', name: called })
   const rows = [[fund('AGG', 'Qa Tracker of Bonds'), [0.42, 0.13, -0.07]], [fund('DBC', 'Qa Tracker of Goods'), [0.21, 0.28, 0.34]], [fund('GLD', 'Qa Tracker of Gold'), [-0.03, 0.06, 0.04]], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, [-0.51, -0.45, -0.26]], [fund('QANEW', 'Qa New Fund'), [0.55]]]
-  const others = rows.map(([instrument, links]) => ({
+  // The new one has weeks, and no date yet with a year before it.
+  const others = rows.map(([instrument, links], place) => ({
     instrument, windows: links.map((link, at) => ({ key: ['1Y', '3Y', '10Y'][at], link: linkOf(link, [52, 156, 520][at], rows.filter(([, all]) => all.length > at).length) })),
+    ...throughTime(links[0], links.length > 1 ? 520 : 70, place), ...(links.length > 1 ? {} : { through: [] }),
   }))
   return {
     instrument: { id, kind: 'index', name: MARKETS[id].name }, traded: 'USD', currency: null, missing: null, effects: [],
