@@ -1,16 +1,16 @@
 import 'server-only'
 import { day, each, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, startOf, unitOf, NOT_PUBLISHED } from './contract'
 import { creditsOf, drawnOf, lineIn, lineOf, measureOf, ownLine, rangesOf, since } from './country-line-reader'
-import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, PERCENT, type CommercialKind, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed } from './property'
+import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, LOAN_TYPES, PERCENT, restOf, type CommercialKind, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
 import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentDate, SeriesRange } from './view'
 
 /**
- * The one file that knows how the backend speaks of property: five lines of `/study` of a country. An answer of
+ * The one file that knows how the backend speaks of property: six lines of `/study` of a country. An answer of
  * another shape is refused whole. A country without a line is null.
  */
-const REAL = 'house_price_index_real', NOMINAL = 'house_price_index', NEW_RATE = 'new_home_loan_rate', ALL_RATE = 'home_loan_rate', AREA = 'euro_area', RATIO = 'price_to_income', FROM_AVERAGE = 'from_own_average', LENT = 'new_home_loans', QUARTERS = 'quarter_sum', COMMERCIAL = 'commercial_property_prices'
-export const PROPERTY_LINES = { prices: REAL, rates: NEW_RATE, incomes: RATIO, loans: LENT, commercial: COMMERCIAL } as const
+const REAL = 'house_price_index_real', NOMINAL = 'house_price_index', NEW_RATE = 'new_home_loan_rate', ALL_RATE = 'home_loan_rate', AREA = 'euro_area', RATIO = 'price_to_income', FROM_AVERAGE = 'from_own_average', LENT = 'new_home_loans', SHORT = 'new_home_loans_variable', QUARTERS = 'quarter_sum', COMMERCIAL = 'commercial_property_prices'
+export const PROPERTY_LINES = { prices: REAL, rates: NEW_RATE, incomes: RATIO, loans: LENT, types: SHORT, commercial: COMMERCIAL } as const
 
 /* ---------- House prices ---------- */
 
@@ -89,6 +89,27 @@ export function readLoanRates(payload: unknown, id: string): LoanRates | null {
   if (lines[0]?.key !== id) refuse('series')
   const drawn = lines.filter(({ key }) => Object.hasOwn(names, key)), ranges = rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key)))
   return { series: drawn.map((line) => drawnOf(line, names[line.key])), gaps: drawn.flatMap(({ gaps }) => gaps), ranges, sources: creditsOf(raw, { [NEW_RATE]: 'new loans', [ALL_RATE]: 'all loans', [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0)) }
+}
+
+export function readLoanTypes(payload: unknown, id: string): LoanTypes | null {
+  const came = lineIn(payload, id, SHORT, 'month')
+  if (!came) return null
+  const { raw, name } = came, lines = each((item, where) => lineOf(item, where, 'month'))(raw.series, 'series'), [own] = lines, area = lines.find(({ key }) => key === AREA)
+  oneOf('percent')(object(raw.unit, 'unit').kind, 'unit.kind')
+  if (own ? own.key !== id : lines.length) refuse('series')
+  // One month alone is no line, and the backend then sends its figure without one.
+  const only = own ? null : object(raw.value, 'value')
+  if (only) oneOf(SHORT)(only.says, 'value.says')
+  const last = only ? { date: periodOf(day(only.date, 'value.date'), 'month', 'value.date'), value: number(only.value, 'value.value') } : own.points[own.points.length - 1]
+  // A part of a whole: another number is no share, and nothing would be left of it.
+  if ([last, ...lines.flatMap(({ points }) => points)].some(({ value }) => value < 0 || value > 100)) refuse('series.points')
+  const drawn = own && own.points.length > 1 ? [own, ...(area ? [area] : [])] : [], rest = LOAN_TYPES.long.toLowerCase()
+  const ranges = drawn.length ? rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key))).map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, decimals: 1 })) })) : []
+  const sources = creditsOf(raw, { [SHORT]: LOAN_TYPES.short.toLowerCase(), ...(drawn.length > 1 ? { [AREA]: 'euro area' } : {}) }, ranges.some(({ changes }) => changes.length > 0))
+  return {
+    id, name, month: last.date, share: last.value, rest: restOf(last.value), series: drawn.map((line) => drawnOf(line, line === own ? name : 'Euro area')), gaps: drawn.flatMap(({ gaps }) => gaps), ranges,
+    sources: sources.map((source) => (source.figures.includes(LOAN_TYPES.short.toLowerCase()) ? { ...source, figures: [...source.figures, rest], ours: [...source.ours, rest] } : source)),
+  }
 }
 
 /** Every quarter from one to another, both with them. */

@@ -12,7 +12,7 @@ import { placeReading } from '@/lib/chart-measure'
 import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
-import { gapAt, gapsOf, heldFrom, lastTime, logTicks, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
+import { gapAt, gapsOf, heldFrom, lastTime, logTicks, manyGaps, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
 import { RECOUNTED, RECOUNTED_ALONE } from '@/lib/instruments/recounted'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
@@ -40,6 +40,8 @@ const QUARTER = /Q\d$/, HALF_QUARTER = 45.7 * 86_400_000
  * let another block follow the same dates; `cursor` and `onCursor` make two aligned charts read
  * the same day. `marks` names what happened on a date, on the line and in its reading.
  * A line stops where its figures begin to be counted in another way (`breaks` of a series), and a sentence says since when.
+ * A line with more than a few missing stretches has no box and no name for each: its figures are drawn as points and short
+ * pieces, and one line under the chart counts what is missing (`manyGaps`).
  * `expectedFrom` draws the lines dashed from the date on which they become a forecast.
  *
  * `sides` says what it means to stand above and under the `reference`, over and under the plot.
@@ -110,7 +112,7 @@ export default function SeriesChart({
   onCursor?: (date: InstrumentDate | null) => void
   /** The first and the last date of two charts that stand together, for the one whose own line begins later or ends sooner. */
   dates?: { from: InstrumentDate; to: InstrumentDate }
-  /** Stretches with no value: the line stops, the stretch is marked and its reason written. One that names a series stops only that line. */
+  /** Stretches with no value: the line stops, the stretch is marked and its reason written, or many are counted together. One that names a series stops only that line. */
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
   reference?: { value: number; label: string }
@@ -201,13 +203,20 @@ export default function SeriesChart({
     const gap = stops[index]?.gap
     return gap && (gap.series === undefined || series.length === 1) ? gap : null
   }
+  const ownerOf = (key: string | undefined) => (key === undefined || series.length < 2 ? undefined : series.find((item) => item.key === key)?.label)
+  /** The lines with too many missing stretches to mark, each with its count. */
+  const counted = new Map([...new Set(shownGaps.map((gap) => gap.series))].flatMap((key) => {
+    const said = manyGaps(shownGaps.filter((gap) => gap.series === key), lines[Math.max(0, series.findIndex((item) => item.key === key))] ?? [], from, to)
+    return said ? [[key, said] as const] : []
+  }))
+  const markedGaps = shownGaps.filter((gap) => !counted.has(gap.series))
   /** "Lisbon, 2020, 2022": those of one line for one reason. A day has a comma of its own. */
   const gapLabel = (gaps: readonly SeriesGap[]) => {
     const [gap] = gaps, names = gaps.map(gapName), dates = names.join(names.some((name) => name.includes(',')) ? '; ' : ', ')
-    const owner = gap.series === undefined ? undefined : series.find((item) => item.key === gap.series)
-    return owner && series.length > 1 ? `${owner.label}, ${dates}` : dates
+    const owner = ownerOf(gap.series)
+    return owner ? `${owner}, ${dates}` : dates
   }
-  const reasons = [...new Set(shownGaps.map(({ series: key, reason }) => JSON.stringify([key, reason])))].map((of) => shownGaps.filter(({ series: key, reason }) => JSON.stringify([key, reason]) === of))
+  const reasons = [...new Set(markedGaps.map(({ series: key, reason }) => JSON.stringify([key, reason])))].map((of) => markedGaps.filter(({ series: key, reason }) => JSON.stringify([key, reason]) === of))
 
   /** What each line says at a stop: its value, or why it has none. A value from another date carries that date. */
   const rowsAt = (index: number) => {
@@ -342,14 +351,17 @@ export default function SeriesChart({
             const baseline = shading === 'zero' || crossesZero ? yOf(0) : box.top + box.height
             const cut = expectedFrom ? timeOf(expectedFrom.date) : Infinity
             const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key), recounts[line], series[line].draw === 'steps').map((run) => {
+              const many = counted.has(series[line].key) || counted.has(undefined)
               const stepped = series[line].draw === 'steps'
               const kept = thin(run, (time) => Math.round(xOf(time)))
               const place = (some: typeof kept) => pathOf(some.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })), stepped)
               const drawing = place(kept)
               const known = kept.filter((point) => point.time <= cut)
+              const wide = Math.abs(xOf(kept[kept.length - 1].time) - xOf(kept[0].time)), tall = Math.max(...kept.map(({ value }) => yOf(value))) - Math.min(...kept.map(({ value }) => yOf(value)))
+              const short = kept.length === 1 || (many && Math.max(wide, tall) < 6)
               return {
-                // A line of one date has no length: it is drawn as a mark.
-                alone: kept.length === 1 && known.length === 1 ? { x: xOf(kept[0].time), y: yOf(kept[0].value) } : null,
+                // A line of one date has no length: it is drawn as a mark, and so is the start of a piece no longer than the mark, among many.
+                alone: short && known.length === kept.length ? { x: xOf(kept[0].time), y: yOf(kept[0].value) } : null,
                 line: place(known),
                 expected: known.length < kept.length ? place(kept.slice(Math.max(0, known.length - 1))) : null,
                 area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z`,
@@ -417,7 +429,7 @@ export default function SeriesChart({
                     </g>
                   ))}
                   {band ? <rect x={box.left} y={yOf(band.high)} width={box.width} height={Math.max(1, yOf(band.low) - yOf(band.high))} className={styles.band} /> : null}
-                  {shownGaps.map((gap) => {
+                  {markedGaps.map((gap) => {
                     // As wide as the stretch, and never too thin to see in a history of decades.
                     const left = xOf(Math.max(from, timeOf(gap.from))), end = xOf(Math.min(to, timeOf(gap.until ?? gap.to)))
                     const wide = Math.max(6, end - left)
@@ -520,6 +532,7 @@ export default function SeriesChart({
           {reasons.map((gaps) => (
             <li key={`${gaps[0].series}:${gaps[0].from}`}><i className={styles.gapSwatch} aria-hidden="true" />{gapLabel(gaps)}: {gaps[0].reason.toLowerCase()}</li>
           ))}
+          {[...counted].map(([key, said]) => <li key={key ?? ''} data-gaps-counted="">{ownerOf(key) ? `${ownerOf(key)}: ${said}` : said}</li>)}
         </ul>
       ) : null}
     </div>
