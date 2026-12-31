@@ -65,10 +65,19 @@ for (const [width, height, letters] of [[1440, 900, 0], [1024, 900, 0], [768, 90
     sheet.replaceSync(`* { letter-spacing: ${wider}px !important }`)
     document.adoptedStyleSheets = [sheet]
   }, letters)
-  await page.goto(homes('qa-homes-late'), { waitUntil: 'commit' })
+  await page.goto(homes('portugal'), { waitUntil: 'commit' })
   const ids = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
   const before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
   for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(8)
+})
+
+test('a late country without regions keeps no place of a map for them', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto(homes('qa-homes-late'), { waitUntil: 'commit' })
+  const ids = ['regions', 'incomes'], before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
+  await expect(chapter(page, 'regions').locator('[data-being-built="true"]')).toHaveCount(1)
+  expect(before[1] - before[0]).toBeLessThan(400)
+  expect(Math.abs((after[1] - after[0]) - (before[1] - before[0]))).toBeLessThanOrEqual(8)
 })
 
 test('the property companies open in the order asked for, and the full list on their sector', async ({ page }) => {

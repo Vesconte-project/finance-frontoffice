@@ -41,7 +41,7 @@ const { overview: OVERVIEW } = BEING_BUILT.country
 /** What the readings that are no chart's say while they are still to come. */
 const OVERVIEW_READINGS = OVERVIEW.chapters.flat().find(({ id }) => id === 'stock-market')!.aside!.says
 const COSTS = BEING_BUILT.country['cost-of-living']
-/** The room of a chart while its figures are on their way: the tall one of a tab, one without a title of its own, and one with it. */
+/** The first block of its tab, as it waits and as it is drawn. */
 const LEVEL = { figure: 'price_level', height: 'clamp(16rem, 12rem + 14vw, 24rem)' } as const
 /** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
 const OF_ECONOMY = ['sectors', 'market-economy']
