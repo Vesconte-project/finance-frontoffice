@@ -63,7 +63,7 @@ export function LinksBlock({ name, page, first, links, waiting }: BlockAt & { li
   return (
     <Answered answer={links} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="26rem">
       {(data) => (data ? (
-        <InstrumentPanel title={title} meta={`Weekly moves, in ${moneyWords(data.money)}`}>
+        <InstrumentPanel title={title} meta={data.money ? `Weekly moves, in ${moneyWords(data.money)}` : 'Weekly moves, each in its own currency'}>
           {data.found ? <MovedWith {...data.found} /> : <MissingValue variant="label" subject={title} reason={data.missing ? 'No rate' : MISSING_REASON.notAvailableNow} />}
         </InstrumentPanel>
       ) : waiting)}

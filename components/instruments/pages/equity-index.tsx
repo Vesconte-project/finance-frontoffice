@@ -5,6 +5,7 @@ import { marketPage, type DrawnTab, type OtherTab } from '@/components/instrumen
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { AllBlock, ChangesBlock, ConcentrationBlock, PastBlock, SizeBlock } from '@/components/instruments/pages/index-holdings'
 import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
+import { LinksBlock } from '@/components/instruments/pages/crypto-tabs'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
@@ -13,7 +14,7 @@ import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments
 import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { fundChanges, fundMembers, fundThrough } from '@/lib/instruments/fund-source'
-import { findMarket, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
+import { findMarket, indexLinks, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
 import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
@@ -68,7 +69,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         foot: <SourceLines answers={[answer]} />,
       }
       // An index offers no past day to be read on.
-      const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
+      const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id), links = indexLinks(id)
       // No report is followed where it is from: none will ever be due.
       const parts = answer.then(partsOfIndex), [dated, partsHere, mapHere] = await Promise.all([inHand(events), inHand(parts), inHand(map)]), undated = isUndated(dated), partless = isPartless(partsHere)
       return {
@@ -80,6 +81,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
           ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated} waiting={waiting} /></OfShares> } } }),
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
+          others: { blocks: { Correlation: (waiting) => <LinksBlock {...here} links={links} waiting={waiting} /> } },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
         },
         foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), ...(undated ? [] : [events]), held, related]} /></>,

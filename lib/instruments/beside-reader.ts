@@ -2,7 +2,7 @@ import 'server-only'
 import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { linkIn, linksIn } from './links-reader'
 import { missingIn } from './market-reader'
-import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, NotBeside, QuartersBeside } from './markets'
+import type { CoinBeside, CoinLinks, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, NotBeside, QuartersBeside } from './markets'
 import { hrefOf } from './moving-reader'
 import type { InstrumentDate } from './view'
 
@@ -114,4 +114,13 @@ export function readCoinBeside(payload: unknown, id: string, money: string): Coi
     links: { found: linksIn(raw.others, name), money, missing: null, sources: creditsOf(raw, 'others', 'Correlation') },
     portfolio: { ...(mixes ? { mixes, why: null } : { mixes: null, why: why! }), money, sources: creditsOf(raw, 'portfolio', `Portfolio with ${name}`) },
   }
+}
+
+/* ---------- Indexes ---------- */
+
+/** What an index moved with by week, each in its own money. Null when there is nothing beside it, as for one of no shares. */
+export function readIndexLinks(payload: unknown, id: string): CoinLinks | null {
+  const { raw, name } = headOf(payload, id, 'index'), found = missingIn(raw) ? null : linksIn(raw.others, name)
+  if (raw.currency !== null) refuse('currency')
+  return found && { found, money: null, missing: null, sources: creditsOf(raw, 'others', 'Correlation') }
 }

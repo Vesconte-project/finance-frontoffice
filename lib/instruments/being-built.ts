@@ -92,6 +92,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The reports and meetings due where the index is from, each on its day.'),
         positions('the index'),
+        group('others', '{name} and other assets', [panel('Correlation', 200, 140, 'How closely the index has moved with bonds, gold, commodities and the dollar.')]),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
     },

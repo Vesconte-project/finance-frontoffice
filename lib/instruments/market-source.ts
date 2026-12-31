@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
-import { readCoinBeside, readCommodityBeside } from './beside-reader'
+import { readCoinBeside, readCommodityBeside, readIndexLinks } from './beside-reader'
 import { answered, ask, askAt, foundBy, inTime, notFound, unlessUnknown, unsupportedMoney, withPending, type Found } from './ask'
 import type { CoinCompanies } from './coin-companies'
 import { HOLDERS, readCoinCompanies } from './coin-companies-reader'
@@ -108,6 +108,7 @@ export const companiesMoved = cache((id: string): Promise<Answer<CompaniesMoved 
 const coinBeside = cache((id: string, money: string): Promise<Answer<CoinBeside | null>> => answered('crypto', () => known(inMoney(money, async (counted) =>
   readCoinBeside(await ask(id, `exposure${asking('crypto', counted, undefined)}`, 'backend.crypto.exposure'), id, counted)))))
 export const coinLinks = (id: string, money: string): Promise<Answer<CoinLinks | null>> => partOf(coinBeside(id, money), 'links')
+export const indexLinks = (id: string): Promise<Answer<CoinLinks | null>> => answered('index', () => known((async () => readIndexLinks(await ask(id, 'exposure', 'backend.index.exposure'), id))()))
 export const coinPortfolio = (id: string, money: string): Promise<Answer<CoinPortfolio | null>> => partOf(coinBeside(id, money), 'portfolio')
 
 /** What a coin's usual day is read beside: the two largest coins, the shares of large US companies, and a currency. Each is there only when the search list has it. */

@@ -161,10 +161,12 @@ function usualDays(ids, dates) {
 }
 
 const SHARES = [0, 1, 2, 5, 10], LAST_WEEK = '2026-12-18'
-/** What a coin moved with by week, and a fund with a part of it. `noPortfolio`: why there is no such fund. */
-function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 'crypto:qa-fresh': 'few_years', 'crypto:qa-ether': 'price_gap' }[id] ?? null) {
-  const { name, first } = MARKETS[id], turn = currency === 'EUR' ? 0.05 : 0, weeks = Math.floor((Date.parse(LAST_WEEK) - Date.parse(first)) / DAY / 7), fund = (code, called) => ({ id: code, kind: 'fund', name: called })
-  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, link], place, all) => {
+const CALLED = { SPY: 'Qa Tracker of 500', AGG: 'Qa Tracker of Bonds', GLD: 'Qa Tracker of Gold', DBC: 'Qa Tracker of Commodities', 'currency:qa-dollar': 'Qa Dollar' }
+/** `others` of `/exposure`, each with its link over a year. */
+function besideOf(id, currency, links) {
+  const turn = currency === 'EUR' ? 0.05 : 0, weeks = Math.floor((Date.parse(LAST_WEEK) - Date.parse(MARKETS[id].first)) / DAY / 7)
+  return weeks < 52 ? [] : links.map(([code, link], place, all) => {
+    const instrument = { id: code, kind: code.includes(':') ? 'currency' : 'fund', name: CALLED[code] }
     const count = Math.min(weeks, 520), dates = Array.from({ length: count }, (_, week) => plus(LAST_WEEK, (week + 1 - count) * 7)), own = dates.map((_, week) => round(Math.sin(week * 1.7) * 6, 2))
     return {
       instrument, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, long]) => long <= count).map(([key, long], index) => { return { key, link: linkOf(round(link + turn - index * 0.04, 3), long, all.length) } }),
@@ -172,6 +174,10 @@ function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 
       weeks: { dates, own, other: own.map((move, week) => round(move * link / 4 + Math.cos(week * 2.3 + place), 2)) },
     }
   })
+}
+/** What a coin moved with by week, and a fund with a part of it. `noPortfolio`: why there is no such fund. */
+function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 'crypto:qa-fresh': 'few_years', 'crypto:qa-ether': 'price_gap' }[id] ?? null) {
+  const { name, first } = MARKETS[id], turn = currency === 'EUR' ? 0.05 : 0, fund = (code, called) => ({ id: code, kind: 'fund', name: called }), others = besideOf(id, currency, [['SPY', 0.42], ['AGG', 0.31], ['GLD', 0.12], ['currency:qa-dollar', -0.35]])
   const starts = Array.from({ length: 2023 - Number(first.slice(0, 4)) }, (_, index) => Number(first.slice(0, 4)) + 1 + index).map((year) => ({
     year, from: `${year - 1}-12-30`, mixes: SHARES.map((share) => ({
       share, yearly: round(7 + turn * 10 + (2026 - year) * 0.2 + share * 0.31, 2), worst: { value: round(-24 - share * (2024 - year) * 0.11, 2), from: '2022-01-07', to: '2022-10-14' },
@@ -186,6 +192,9 @@ function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 
     sources: parts.length ? [credit('yfinance', PUBLISHED.yfinance, parts, parts)] : [],
   }
 }
+
+/** What an index moved with, each in its own money: invented, as everything here. */
+const indexLinks = (id) => ({ instrument: { id, kind: 'index', name: MARKETS[id].name }, traded: 'USD', currency: null, missing: null, effects: [], others: besideOf(id, 'USD', [['AGG', 0.21], ['GLD', 0.09], ['DBC', 0.33], ['currency:qa-dollar', -0.41]]), sources: [credit('yfinance', PUBLISHED.yfinance, ['others'], ['others'])] })
 
 const TIES = [0.94, 0.71, -0.22, 0.48]
 function related(id, currency) {
@@ -287,6 +296,7 @@ export function instrumentMarketsFixture(path, query = new URLSearchParams()) {
   }
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = decodeURIComponent(name)
   if (FAILS[id]) return FAILS[id](end, { line, currency })
+  if (id === 'index:qa-prices' && end === 'exposure') return ok(indexLinks(id))
   if (!MARKETS[id] || (end === 'exposure' && !isCoin(id))) return null
   if (id === 'index:qa-partial' && end === 'related') return { status: 500, body: { detail: 'fixture failure' } }
   const none = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], levels: undefined }
