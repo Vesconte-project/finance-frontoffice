@@ -305,7 +305,7 @@ test('the tabs nobody answers wait whole, without a figure', async () => {
 test('the funds of a coin stand first on their tab, each with its size and day, its cost and its year, and the rest waits', async () => {
   const all = { tab: 'funds-companies' }, { html } = await draw('crypto', 'qa-funds', all), text = textOf(html)
   assert.deepEqual(headings(html).slice(0, 2), ['Qa Funds funds', 'Qa Funds companies'])
-  assert.equal(waiting(html).length, 7)
+  assert.equal(waiting(html).length, 6)
   assert.match(text, /Qa Funds funds In US dollars Fund Size beside the largest Size Yearly cost 1 year, with payouts/)
   assert.match(text, /Whole Market Two Size \$33\.8\d*B Yahoo, Dec 23, 2026 Yearly cost .*?1 year, with payouts −12\.3%/)
   assert.match(text, /Qa Bit Trust Size \$12\.64B Yahoo, Dec 22, 2026 Yearly cost 0\.25% after waiver/)
@@ -351,7 +351,7 @@ test('while sizes cannot be read, a missing one is not available now, never not 
 test('the companies that hold a coin stand under its funds, each number with its day, and each row says what its report leaves unsaid', async () => {
   const { html } = await draw('crypto', 'qa-held', { tab: 'funds-companies' }), all = textOf(html), text = between(all, 'Qa Held companies From')
   assert.deepEqual(headings(html).slice(0, 2), ['Qa Held funds', 'Qa Held companies'])
-  assert.equal(waiting(html).length, 6)
+  assert.equal(waiting(html).length, 5)
   assert.match(text, /^Qa Held companies From each company’s own report Company Coins beside the largest Coins held Value that day Report/)
   assert.match(text, /International, Inc\. Includes coins loaned or pledged as collateral Coins held 41,250 Sep 30, 2026 Value that day \$3\.4B Sep 30, 2026 Report 10-Q filed Nov 5, 2026/)
   assert.match(text, /Qa Treasury Corp A later report, filed on Nov 12, 2026, could not be read\s?\. Coins held 12,034\.57 Jun 30, 2026 Value that day \$992\.4M Jun 30, 2026 Report 10-K filed Aug 14, 2026/)
@@ -397,7 +397,7 @@ test('the funds of a coin that fail or reach a limit say so in their place, and 
   const tab = 'funds-companies'
   assert.match(textOf((await draw('crypto', 'qa-funds', { tab, funds: () => FAILED })).html), /Qa Funds funds didn.t load/)
   assert.match(textOf((await draw('crypto', 'qa-funds', { tab, funds: () => LIMIT })).html), /in about 4 minutes/)
-  for (const slug of ['qa-bit', 'qa-ether']) assert.deepEqual(waiting((await draw('crypto', slug, { tab })).html).slice(0, 2), [`${slug === 'qa-bit' ? 'Qa Bit' : 'Qa Ether'} funds`, `${slug === 'qa-bit' ? 'Qa Bit' : 'Qa Ether'} companies`])
+  for (const [slug, name] of [['qa-bit', 'Qa Bit'], ['qa-ether', 'Qa Ether']]) assert.deepEqual(headings((await draw('crypto', slug, { tab })).html), [`${name} funds`, `${name} companies`, 'Price of coins held', 'Coins per share', `Fund return minus ${name}`, 'Price gap to holdings'])
 })
 
 test('company credit has its extra yield by month and how many months were lower, and the only market has no wheel', async () => {
@@ -917,15 +917,15 @@ test('every currency that was compared is drawn, with its range and its luck, an
 })
 
 test('the companies that sell a commodity lead their tab, those that buy it wait, and nothing else of the tab changes', async () => {
-  const REST = ['Production cost', 'Qa oil sensitivity', 'Output sold ahead', 'Margins and price', 'Share price reaction'], asked = []
+  const REST = ['Qa oil sensitivity', 'Margins and price', 'Share price reaction'], asked = []
   const { html } = await draw('commodity', 'qa-oil', { tab: 'companies', companies: (id) => { asked.push(id); return companies(id) } })
   assert.deepEqual(asked, ['commodity:qa-oil'])
   assert.deepEqual(headings(html), ['Qa oil sellers', 'Qa oil buyers', ...REST])
-  assert.equal(waiting(html).length, 6)
+  assert.equal(waiting(html).length, 4)
   assert.match(textOf(html), /Companies that buy the commodity, by the share of their costs that goes to it\./)
   assert.match(html, /<table[^>]*aria-label="Qa oil sellers"/)
   const few = (await draw('commodity', 'qa-corn', { tab: 'companies' })).html
-  assert.deepEqual([headings(few).slice(0, 2), waiting(few).length, /\d/.test(textOf(few)), few.includes('data-mixed')], [['Qa corn sellers', 'Qa corn buyers'], 7, false, false])
+  assert.deepEqual([headings(few).slice(0, 2), waiting(few).length, /\d/.test(textOf(few)), few.includes('data-mixed')], [['Qa corn sellers', 'Qa corn buyers'], 5, false, false])
   assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'companies', companies: async () => ({ state: 'failed' }) })).html), /Qa oil sellers didn’t load/)
   // One on its way holds the whole body, and nothing else.
   const late = (await draw('commodity', 'qa-oil', { tab: 'companies', companies: () => new Promise(() => {}) })).html
@@ -1212,14 +1212,14 @@ test('debt keeps its places without an answer, says too few and unread, and a li
   try { assert.equal(textOf((await draw('credit', 'qa-debt', { tab: 'refinancing' })).html).split('in about 4 minutes').length - 1, 1) } finally { debt = lending = null }
 })
 
-test('the supply of a crop fills three blocks of its tab, with one crop year on each, and the rest wait', async () => {
+test('the supply of a crop fills three blocks of its tab, with one crop year on each, and the last waits', async () => {
   const { html } = await draw('commodity', 'qa-maize', { tab: 'supply-demand' }), text = textOf(html)
-  assert.deepEqual(headings(html), ['Stocks at year end', 'Producing countries', 'Supply and use', 'Demand forecasts', 'Future supply'])
+  assert.deepEqual(headings(html), ['Stocks at year end', 'Producing countries', 'Supply and use', 'Demand forecasts'])
   assert.match(html, /<h3>Change in stocks<\/h3>/)
   const said = sent('commodity:qa-maize/supply'), { readSupply } = load('lib/instruments/commodity-supply-reader.ts')
   for (const source of said.sources) source.updatedOn = '2026-12-09'
   assert.match(textOf((await draw('commodity', 'qa-maize', { tab: 'supply-demand', supply: () => readSupply(said, 'commodity:qa-maize') })).html), /our calculation\. Updated on Dec 9, 2026\./)
-  assert.equal(waiting(html).length, 2)
+  assert.equal(waiting(html).length, 1)
   assert.equal(text.match(/rop year 2026\/27, projection/g).length, 3)
   assert.match(text, /World without China/)
   assert.match(text, /China is projected to hold 59\.6% of the world’s stocks at the end of 2026\/27\./)
@@ -1245,11 +1245,11 @@ test('one that has both companies and a supply shows each in its own tab, and wa
 })
 
 test('without supply, for whatever reason, the four blocks say what they will show', async () => {
-  const PLACES = ['Producing countries', 'Supply and use', 'Demand forecasts', 'Future supply']
+  const PLACES = ['Producing countries', 'Supply and use', 'Demand forecasts']
   for (const slug of ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks']) {
     const { html } = await draw('commodity', slug, { tab: 'supply-demand' }), name = `Qa ${slug.slice(3)}`
     assert.deepEqual(headings(html), [`${name} in storage`, ...PLACES], slug)
-    assert.deepEqual([waiting(html).length, /\d/.test(textOf(html)), html.includes('data-mixed')], [5, false, false], slug)
+    assert.deepEqual([waiting(html).length, /\d/.test(textOf(html)), html.includes('data-mixed')], [4, false, false], slug)
     const { html: economy } = await draw('commodity', slug, { tab: 'economy' })
     assert.match(textOf(economy), /Which countries sell more than they buy, and what part of world trade that is\./, slug)
     assert.doesNotMatch(economy, /Farm Office/, slug)

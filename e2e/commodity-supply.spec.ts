@@ -126,7 +126,7 @@ test('the four blocks have the figures of one crop year, and the rest of both ta
   await page.goto(supplyTab('qa-maize'))
   await expect(stocks(page)).toContainText('World20.3%usual 24.1%')
   await expect(stocks(page)).toContainText('World without China10.9%')
-  await expect(page.locator('[data-being-built]')).toHaveCount(2)
+  await expect(page.locator('[data-being-built]')).toHaveCount(1)
   for (const block of [stocks(page), chapter(page, 'producers'), chapter(page, 'balance')]) await expect(block).toContainText('rop year 2026/27, projection')
   const list = chapter(page, 'producers').getByRole('list', { name: 'Countries that produce the most Qa maize' })
   await expect(list.getByRole('listitem')).toHaveCount(8)
@@ -193,7 +193,7 @@ test('a year with stocks under zero has no column, stops the line and says why',
 test('without supply, whatever the reason, both tabs are as they were', async ({ page }) => {
   for (const slug of WITHOUT) {
     await page.goto(supplyTab(slug))
-    await expect(page.locator('[data-being-built]'), slug).toHaveCount(5)
+    await expect(page.locator('[data-being-built]'), slug).toHaveCount(4)
     await expect(page.getByText(/Farm Office|didn’t load/), slug).toHaveCount(0)
     await page.goto(economyTab(slug))
     await expect(chapter(page, 'net-exports').locator('[data-being-built]'), slug).toHaveCount(1)
