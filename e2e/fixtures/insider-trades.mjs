@@ -12,7 +12,7 @@ const VOSS = insider('Voss Anneliese', ['director']), HARBOUR = insider('Qa Harb
 const OKAFOR = insider('Okafor Chidi', ['officer'], 'EVP, General Counsel and Secretary')
 
 const sum = (insiders, trades, shares, value) => ({ insiders, trades, shares, value })
-const side = (...byPerson) => ({ people: byPerson.length, trades: byPerson.reduce((all, row) => all + row.trades, 0), more: false, byPerson })
+const side = (...byFiler) => ({ filers: byFiler.length, trades: byFiler.reduce((all, row) => all + row.trades, 0), more: false, byFiler })
 const trade = (line, insiders, days, code, kind, direction, shares, price, more = {}) => ({
   id: `0000000000-26-00000${line}:1`, insiders, tradedOn: back(days), code, kind, direction, derivative: false, security: 'Common Stock', shares, price,
   value: shares === null || price === null ? null : shares * price, sharesAfter: 10_000, ownership: 'direct', form: '4', filedOn: back(days - 2), amended: false, doubted: false,

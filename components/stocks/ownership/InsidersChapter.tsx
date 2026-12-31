@@ -14,8 +14,8 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import styles from './Insiders.module.css'
 
 /**
- * What insiders bought and sold: how many people did, who and for how much, and the newest trades with their form.
- * No colour tells the two sides apart, because neither is good or bad news, and no amount is added up over people.
+ * What insiders bought and sold: how many filed, who and for how much, and the newest trades with their form.
+ * No colour tells the two sides apart, because neither is good or bad news, and no amount is added up over filers.
  */
 export default function InsidersChapter({ ticker, trades }: { ticker: string; trades: InsiderTradesRead }) {
   return (
@@ -53,7 +53,7 @@ const AMENDED = 'A later amendment may change this.'
 
 /** Both sides on one scale. */
 function Sides({ period: { bought, sold } }: { period: InsiderPeriod }) {
-  const max = Math.max(0, ...[...bought.byPerson, ...sold.byPerson].map(({ value }) => value ?? 0))
+  const max = Math.max(0, ...[...bought.byFiler, ...sold.byFiler].map(({ value }) => value ?? 0))
   return (
     <div className={styles.sides} data-insider-sides="">
       <Side name="Bought" side={bought} max={max} />
@@ -62,26 +62,26 @@ function Sides({ period: { bought, sold } }: { period: InsiderPeriod }) {
   )
 }
 
-function Side({ name, side: { people, trades, more, byPerson }, max }: { name: string; side: InsiderSide; max: number }) {
+function Side({ name, side: { filers, trades, more, byFiler }, max }: { name: string; side: InsiderSide; max: number }) {
   return (
     <section className={styles.side} aria-label={name} data-insider-side={name.toLowerCase()}>
       <h3 className={styles.name}>{name}</h3>
-      <p className={styles.people}>{people.toLocaleString('en-US')} {people === 1 ? 'person' : 'people'}</p>
-      {people ? <p className={styles.trades}>{trades.toLocaleString('en-US')} {trades === 1 ? 'trade' : 'trades'}</p> : null}
-      {byPerson.length ? (
+      <p className={styles.filers}>{filers.toLocaleString('en-US')} {filers === 1 ? 'filer' : 'filers'}</p>
+      {filers ? <p className={styles.trades}>{trades.toLocaleString('en-US')} {trades === 1 ? 'trade' : 'trades'}</p> : null}
+      {byFiler.length ? (
         <RankedBars
           even
           wide={5}
-          ariaLabel={`${name}, by person`}
+          ariaLabel={`${name}, by filer`}
           unit={{ kind: 'money-compact', currency: 'USD' }}
           max={max}
-          rows={byPerson.map(({ insiders, shares, value }, index) => ({
+          rows={byFiler.map(({ insiders, shares, value }, index) => ({
             key: String(index), name: insiderNames(insiders), value, missing: MISSING_REASON.notReported,
             basis: [insiderRole(insiders[0]), shares === null ? null : shareWords(shares)].filter(Boolean).join(' · ') || undefined,
           }))}
         />
       ) : null}
-      {more ? <p className={styles.trades}>{(people - byPerson.length).toLocaleString('en-US')} more</p> : null}
+      {more ? <p className={styles.trades}>{(filers - byFiler.length).toLocaleString('en-US')} more</p> : null}
     </section>
   )
 }

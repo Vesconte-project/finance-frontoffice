@@ -3,7 +3,7 @@ import test from 'node:test'
 import { insiderRole, parseInsiderTrades, tradeWords, type Insider, type InsiderTrade, type InsiderTrades } from '../lib/insider-trades'
 
 const voss: Insider = { name: 'Voss Anneliese', roles: ['director'], title: null }
-const side = (people = 0, byPerson: unknown[] = [], more = false) => ({ people, trades: people * 2, more, byPerson })
+const side = (filers = 0, byFiler: unknown[] = [], more = false) => ({ filers, trades: filers * 2, more, byFiler })
 const person = (value: number | null = 371_000) => ({ insiders: [voss], trades: 2, shares: 2_000, value })
 const row = { id: 'a:1', insiders: [voss], tradedOn: '2026-12-10', code: 'P', kind: 'purchase', direction: 'acquired', derivative: false, security: 'Common Stock', shares: 2_000, price: 185.5,
   value: 371_000, sharesAfter: 10_000, ownership: 'direct', form: '4', filedOn: '2026-12-12', amended: false, doubted: false, documentUrl: 'https://www.sec.gov/a.htm', kindName: 'SEC filing', when: null }
@@ -18,7 +18,7 @@ const trades = (over: Record<string, unknown> = {}) => { const came = read(over)
 test('an answer gives its two periods and its newest trades', () => {
   const came = trades()
   assert.deepEqual(came.periods.map(({ key, label, from }) => [key, label, from]), [['3', '3 months', '2026-09-30'], ['12', '12 months', '2025-12-31']])
-  assert.deepEqual([came.periods[1].bought.people, came.periods[1].sold.people], [1, 2])
+  assert.deepEqual([came.periods[1].bought.filers, came.periods[1].sold.filers], [1, 2])
   assert.equal(came.latest[0].insiders[0].name, 'Voss Anneliese')
   assert.deepEqual([came.periods[0].until, came.unread, came.sourceName], ['2026-12-30', false, 'US Securities and Exchange Commission (SEC)'])
 })
@@ -36,7 +36,7 @@ test('what is not there yet, a company that is not at the SEC and one without tr
   assert.deepEqual(read({ ...nothing, reason: 'no_insider_trades_collected_yet', since: null, readUntil: null }), { state: 'being_built' })
   assert.deepEqual(read({ ...nothing, reason: 'company_not_with_the_sec', since: null, readUntil: null }), { state: 'not_there' })
   const none = trades({ count: 0, rows: [], reason: 'no_insider_trades', totals: answer.totals.map((total) => ({ ...total, purchases: side(), sales: side() })) })
-  assert.deepEqual([none.periods[0].bought.people, none.latest.length], [0, 0])
+  assert.deepEqual([none.periods[0].bought.filers, none.latest.length], [0, 0])
   assert.equal(trades({ count: 0, rows: [], reason: 'some_forms_not_read' }).unread, true)
   // The days that were read ended before both periods begin.
   assert.deepEqual(read({ totals: [], readUntil: '2025-06-01' }), { state: 'being_built' })
@@ -46,7 +46,7 @@ test('what is not there yet, a company that is not at the SEC and one without tr
 
 test('an answer of another company or of another shape is no answer', () => {
   for (const bad of [null, [], 'x', { ...answer, symbol: 'QAM' }, { ...answer, available: 'yes' }, { ...answer, totals: null }, { ...answer, rows: {} }, { ...answer, source: '' }, { ...answer, totals: [{ ...answer.totals[0], until: 'soon' }] }, { ...answer, totals: [{ ...answer.totals[0], doubted: undefined }] }, { ...answer, rows: [{ ...row, doubted: null }] },
-    { ...answer, totals: [{ ...answer.totals[0], purchases: { ...side(), people: -1 } }] }, { ...answer, totals: [{ ...answer.totals[0], sales: null }] }, { ...answer, totals: [{ ...answer.totals[0], from: '3 months ago' }] },
+    { ...answer, totals: [{ ...answer.totals[0], purchases: { ...side(), filers: -1 } }] }, { ...answer, totals: [{ ...answer.totals[0], sales: null }] }, { ...answer, totals: [{ ...answer.totals[0], from: '3 months ago' }] },
     { ...answer, rows: [{ ...row, tradedOn: null }] }, { ...answer, rows: [{ ...row, insiders: [] }] }, { ...answer, rows: [{ ...row, shares: '2000' }] },
     { ...answer, rows: [{ ...row, documentUrl: 'javascript:alert(1)' }] }, { ...answer, reason: 'a_new_reason', totals: [] }]) {
     assert.equal(parseInsiderTrades(bad, 'QAS'), null, JSON.stringify(bad)?.slice(0, 80))

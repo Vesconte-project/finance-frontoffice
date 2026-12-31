@@ -46,11 +46,11 @@ const draw = async (ticker, status = 200) => {
 }
 const textOf = (html) => html.replace(/<[^>]+>/g, '|').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\|+/g, '|')
 
-test('the block says how many people bought and sold, who, and the newest trades with their form', async () => {
+test('the block says how many filers bought and sold, who, and the newest trades with their form', async () => {
   const html = await draw('QAS'), text = textOf(html)
   assert.match(text, /\|What insiders bought and sold\|/)
-  assert.match(text, /\|Bought\|2 people\|5 trades\|/)
-  assert.match(text, /\|Sold\|3 people\|10 trades\|/)
+  assert.match(text, /\|Bought\|2 filers\|5 trades\|/)
+  assert.match(text, /\|Sold\|3 filers\|10 trades\|/)
   assert.match(text, /\|Lind Erik\|President and CEO · 180,000 shares\|.*?\$32\.1M\|/)
   // Those who filed together are one, and an amount that the form leaves out is not zero.
   assert.match(text, /\|Qa Harbour Fund LP and 1 other\|Owner of over 10% · 150,000 shares\|/)
@@ -68,8 +68,8 @@ test('the block says how many people bought and sold, who, and the newest trades
 
 test('no trade: zero is said as a figure, and until which day it was read', async () => {
   const text = textOf(await draw('QAM'))
-  assert.match(text, /\|Bought\|0 people\|/)
-  assert.match(text, /\|Sold\|0 people\|/)
+  assert.match(text, /\|Bought\|0 filers\|/)
+  assert.match(text, /\|Sold\|0 filers\|/)
   assert.match(text, /\|[A-Z][a-z]{2} \d+[^|]* – [^|]*\d+, \d{4}\|/)
   assert.doesNotMatch(text, /amendment|could not be read/)
   assert.doesNotMatch(text, /Being built|Latest trades/)
@@ -77,7 +77,7 @@ test('no trade: zero is said as a figure, and until which day it was read', asyn
 
 test('none is not said alone of a company with a form that could not be read', async () => {
   const text = textOf(await draw('QAF'))
-  assert.match(text, /\|Sold\|0 people\|/)
+  assert.match(text, /\|Sold\|0 filers\|/)
   assert.match(text, /A form could not be read\./)
 })
 
@@ -90,7 +90,7 @@ test('while the history is being read there is one period, named by its first da
 test('not there yet is being built, also from a backend that does not have it; a failure and a company outside the SEC are not', async () => {
   for (const text of [textOf(await draw('QAE')), textOf(await draw('QAS', 404))]) {
     assert.match(text, /Being built/)
-    assert.doesNotMatch(text, /Bought|people/)
+    assert.doesNotMatch(text, /Bought|filers/)
   }
   for (const status of [500, 503, 429]) assert.match(textOf(await draw('QAS', status)), /Insider trades didn’t load.*Try again/)
   const outside = textOf(await draw('QAK'))

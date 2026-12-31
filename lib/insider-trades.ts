@@ -4,7 +4,7 @@ import { figureSourceName } from './research-provenance'
 
 /**
  * What the insiders of a company bought and sold, as `/v1/tickers/{ticker}/insider-trades` answers it. Only reading and words are
- * here: what counts, and who counts as one, is the backend's. Nothing is added up over persons, because two of them can each
+ * here: what counts, and who counts as one, is the backend's. Nothing is added up over those who filed, because two of them can each
  * file a form about one trade, and nothing is compared with the percentage held by insiders, which is another measure.
  */
 
@@ -14,8 +14,8 @@ const KINDS = ['purchase', 'sale', 'grant', 'exercise', 'tax', 'gift', 'conversi
 export type Insider = { name: string; roles: (keyof typeof ROLES)[]; title: string | null }
 /** `shares` and `value` are null where a form leaves them out, never zero. Amounts are dollars. */
 export type InsiderSum = { insiders: Insider[]; trades: number; shares: number | null; value: number | null }
-/** `more`: persons beyond those of `byPerson`. */
-export type InsiderSide = { people: number; trades: number; more: boolean; byPerson: InsiderSum[] }
+/** `filers`: those who filed, alone or together, and not persons. `more`: others than those of `byFiler`. */
+export type InsiderSide = { filers: number; trades: number; more: boolean; byFiler: InsiderSum[] }
 /** `doubted`: a later amendment may change a trade of it, and the forms do not say how. */
 export type InsiderPeriod = { key: string; label: string; from: string; until: string; doubted: boolean; bought: InsiderSide; sold: InsiderSide }
 export type InsiderTrade = {
@@ -70,10 +70,10 @@ function insiders(value: unknown): Insider[] {
 }
 
 const side = (value: unknown): InsiderSide => {
-  const { people, trades, more, byPerson } = row(value)
+  const { filers, trades, more, byFiler } = row(value)
   return {
-    people: count(people), trades: count(trades), more: flag(more),
-    byPerson: list(byPerson, (one) => ({ insiders: insiders(one.insiders), trades: count(one.trades), shares: amount(one.shares), value: amount(one.value) })),
+    filers: count(filers), trades: count(trades), more: flag(more),
+    byFiler: list(byFiler, (one) => ({ insiders: insiders(one.insiders), trades: count(one.trades), shares: amount(one.shares), value: amount(one.value) })),
   }
 }
 
