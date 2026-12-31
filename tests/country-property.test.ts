@@ -64,10 +64,10 @@ test('loan rates change by points, and each line stops where it has no month', (
 test('the types of loans are two parts that make a whole, by the month of the country’s own figure', () => {
   const { series, ranges, gaps, month, rest, sources } = types('qa-homes')!
   assert.deepEqual(series.map(({ key, label }) => [key, label]), [['country:qa-homes', 'Qa Homes'], ['euro_area', 'Euro area']])
-  assert.deepEqual([month, rest, restOf(12.3456), restOf(0), restOf(100)], ['2026-10', 87.7, 87.7, 100, 0])
+  assert.deepEqual([month, rest, restOf(12.3456), restOf(0), restOf(100), restOf(12.25)], ['2026-10', 87.7, 87.7, 100, 0, 87.7])
   assert.ok(ranges.length === 3 && ranges.every(({ changes }) => changes.length === 2 && changes.every(({ unit, decimals }) => unit === 'points' && decimals === 1)))
   assert.deepEqual(gaps, [])
-  assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['variable or fixed up to 1 year', 'euro area', 'changes', 'fixed first for longer than 1 year'], ['changes', 'fixed first for longer than 1 year']]])
+  assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['variable or fixed up to 1 year', 'euro area', 'changes', 'fixed for more than 1 year at first'], ['changes', 'fixed for more than 1 year at first']]])
   assert.deepEqual(types('qa-homes', (body) => { body.series.pop() })!.series.length, 1)
 })
 
@@ -75,15 +75,24 @@ test('a country whose months are kept back is beside the euro area in its own ne
   const { series, ranges, gaps, month, rest } = types('denmark')!, now = headlineOf({ headline: 'level', series, range: ranges.at(-1), unit: { kind: 'percent' } })!
   assert.deepEqual([month, now.date, now.rows.map(({ label, otherDate }) => [label, otherDate])], ['2026-07', '2026-07', [['Qa Behind Homes', null], ['Euro area', null]]])
   assert.equal(rest, restOf(series[0].points.at(-1)!.value))
-  assert.deepEqual(gaps.map(({ from, to, series: of }) => [from, to, of]), [['2024-02', '2024-12', 'country:denmark']])
+  assert.deepEqual(gaps.filter(({ from }) => from >= '2024').map(({ from, to, series: of }) => [from, to, of]), [['2024-02', '2024-12'], ['2025-02', '2025-05'], ['2025-07', '2025-12'], ['2026-02', '2026-05']].map((months) => [...months, 'country:denmark']))
   // Were the two ever of two months, each would have its own.
   const apart = headlineOf({ headline: 'level', series: [series[0], types('qa-homes')!.series[1]], unit: { kind: 'percent' } })!
   assert.deepEqual([apart.date, apart.rows.map(({ otherDate }) => otherDate)], [null, ['2026-07', '2026-10']])
 })
 
+test('one month alone of the types of loans is said without a line, and is no failure', () => {
+  const one = types('qa-homes-one')!
+  assert.deepEqual([one.name, one.month, one.share, one.rest, one.series, one.ranges, one.gaps], ['Qa One Month Homes', '2026-10', 12.3456, 87.7, [], [], []])
+  assert.deepEqual(one.sources.map(({ figures }) => figures), [['variable or fixed up to 1 year', 'fixed for more than 1 year at first']])
+  refused((change) => types('qa-homes-one', change), [(body) => { body.value = null }, (body) => { body.value.says = 'another' }, (body) => { body.value.value = 101 }, (body) => { body.value.date = 'soon' }])
+})
+
 test('the note says what the share is of, and only four countries count loans in their own money', () => {
-  assert.equal(loanTypesNote({ id: 'country:portugal' }), 'Share of the amount agreed each month, for loans in euros. Renegotiated loans count. A rate fixed first can turn variable later. The newest month is provisional.')
-  for (const slug of ['czechia', 'denmark', 'poland', 'sweden']) assert.match(loanTypesNote({ id: `country:${slug}` }), /for loans in euros and in the country’s own money\./)
+  const said = (id: string, lines = 2) => loanTypesNote({ id: `country:${id}`, series: types('qa-homes')!.series.slice(0, lines) })
+  assert.equal(said('portugal'), 'Share of the amount of new home loans agreed each month. They are in euros, and renegotiated loans count. A rate fixed at first can turn variable later. The euro area is of loans in euros, in the countries that were in it each month.')
+  assert.doesNotMatch(said('portugal', 1), /euro area/)
+  for (const slug of ['czechia', 'denmark', 'poland', 'sweden']) assert.match(said(slug), /They are in euros and in the country’s own money, and/)
 })
 
 test('prices over incomes are said against their own average, on the side they stand', () => {

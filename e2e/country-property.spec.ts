@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { topsOf } from './fixtures/late-room'
+import { heightOf, topsOf } from './fixtures/late-room'
 
 /** The Property tab of a country: its figures, what is still to come and what no source here has (e2e/fixtures/instrument-property.mjs). */
 
@@ -37,7 +37,7 @@ test('the tab is reached from the page of the country, and each block is real or
   // The two parts of the new loans, with their month, and the euro area beside the country.
   const types = chapter(page, 'types')
   await expect(types).toContainText(/Variable or fixed up to 1 year.*Qa Homes.*12\.3%.*Euro area.*17\.2%.*Oct 2026/)
-  await expect(types).toContainText('Fixed first for longer than 1 year, Qa Homes: 87.7% in Oct 2026')
+  await expect(types).toContainText('Fixed for more than 1 year at first, Qa Homes: 87.7% in Oct 2026')
   // A quarter without all of its months is no zero, and says why.
   await chapter(page, 'loans').getByText('Table', { exact: true }).click()
   await expect(chapter(page, 'loans')).toContainText('Not all months published')
@@ -48,10 +48,17 @@ test('types of loans that end months before the euro area’s are set beside it 
   await page.goto(homes('denmark'))
   const types = chapter(page, 'types')
   await expect(types.locator('[data-chart-headline]')).toContainText(/Qa Behind Homes.*Euro area.*Jul 2026/)
-  await expect(types).toContainText('Feb 2024 to Dec 2024')
-  await expect(types).toContainText(/Fixed first for longer than 1 year, Qa Behind Homes: [\d.]+% in Jul 2026/)
-  await expect(types).toContainText('for loans in euros and in the country’s own money')
+  await expect(types).toContainText('Qa Behind Homes: 77 of 121 months not published')
+  await expect(types.locator('[data-series-gap]')).toHaveCount(0)
+  await expect(types).toContainText(/Fixed for more than 1 year at first, Qa Behind Homes: [\d.]+% in Jul 2026/)
+  await expect(types).toContainText('They are in euros and in the country’s own money')
   await expect(types).not.toContainText('Oct 2026')
+})
+
+test('one month alone of the types of loans is said without a chart', async ({ page }) => {
+  await page.goto(homes('qa-homes-one'))
+  await expect(chapter(page, 'types')).toContainText('Variable or fixed up to 1 year, Qa One Month Homes: 12.3% in Oct 2026')
+  await expect(chapter(page, 'types').locator('[data-series-chart]')).toHaveCount(0)
 })
 
 test('what no source here has is said, a backend without the lines did not load, and the page stands', async ({ page }) => {
@@ -83,6 +90,14 @@ for (const [width, height, letters] of [[1440, 900, 0], [1024, 900, 0], [768, 90
   const ids = ['prices', 'regions', 'rates', 'incomes', 'types', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
   const before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
   for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(8)
+})
+
+for (const width of [1440, 1024, 390]) test(`types of loans with many months missing keep the place of the line that counts them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(homes('czechia'), { waitUntil: 'commit' })
+  const before = await heightOf(page, 'types', true), after = await heightOf(page, 'types', false)
+  await expect(chapter(page, 'types')).toContainText('Qa Late Behind Homes: 77 of 121 months not published')
+  expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
 })
 
 test('a late country without regions keeps no place of a map for them', async ({ page }) => {

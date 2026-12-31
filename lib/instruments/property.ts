@@ -1,5 +1,5 @@
 import type { ColumnItem } from './charts-rows'
-import { formatInstrumentDate, formatInstrumentValue } from './format'
+import { asWritten, formatInstrumentDate, formatInstrumentValue } from './format'
 import type { IndicatorSources } from './indicator'
 import { RECOUNTED, recountedOf, sinceWords } from './recounted'
 import type { StudyView } from './study'
@@ -32,8 +32,8 @@ export type HomePrices = Read & {
   falls: { since: InstrumentDate; to: InstrumentDate; largest: PriceFall | null } | null
 }
 export type LoanRates = Read & { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }
-/** How much of the new home loans has a rate that is variable or fixed for up to a year at first, in the country and in the euro area. `rest`: what is left of the country's newest month. */
-export type LoanTypes = LoanRates & { /** The country: whose money its loans are in. */ id: string; month: InstrumentDate; rest: number }
+/** How much of the new home loans has a rate that is variable or fixed for up to a year at first, in the country and in the euro area. `rest`: what is left of the country's newest month. No line at all where that month is the only one. */
+export type LoanTypes = LoanRates & { /** The country: whose money its loans are in. */ id: string; name: string; month: InstrumentDate; /** Of the country in that month. */ share: number; rest: number }
 /** Prices over incomes. `compared`: how far they stand from their own average of all the years, in percent. Else the index itself, as years counted in two ways have no average. */
 export type HomesAndIncomes = Read & { compared: boolean; points: readonly SeriesPoint[]; breaks?: readonly InstrumentDate[]; gaps: readonly SeriesGap[] }
 /** What was lent in each whole quarter. One without a sum says why. None at all where no recent quarter has one. */
@@ -65,12 +65,15 @@ export const AFTER_INFLATION = 'After inflation', BEFORE_INFLATION = 'Before inf
 export const LOANS = { own: 'New loans', all: 'All loans', area: 'New loans, euro area' } as const
 export const ratesNote = ({ series }: Pick<LoanRates, 'series'>) => `New loans include renegotiated ones.${series.some(({ label }) => label === LOANS.area) ? ' The euro area is of the countries that were in it each month.' : ''}`
 /** The two parts. The second is not all fixed: most of it can be loans that turn variable later. */
-export const LOAN_TYPES = { short: 'Variable or fixed up to 1 year', long: 'Fixed first for longer than 1 year' } as const
+export const LOAN_TYPES = { short: 'Variable or fixed up to 1 year', long: 'Fixed for more than 1 year at first' } as const
 /** The countries whose figures count loans in their own money too. */
 const OWN_MONEY: ReadonlySet<string> = new Set(['country:czechia', 'country:denmark', 'country:poland', 'country:sweden'])
-export const loanTypesNote = ({ id }: Pick<LoanTypes, 'id'>) => `Share of the amount agreed each month, for loans in euros${OWN_MONEY.has(id) ? ' and in the country’s own money' : ''}. Renegotiated loans count. A rate fixed first can turn variable later. The newest month is provisional.`
+export const loanTypesNote = ({ id, series }: Pick<LoanTypes, 'id' | 'series'>) => [
+  'Share of the amount of new home loans agreed each month.', `They are in euros${OWN_MONEY.has(id) ? ' and in the country’s own money' : ''}, and renegotiated loans count.`, 'A rate fixed at first can turn variable later.',
+  ...(series.length > 1 ? ['The euro area is of loans in euros, in the countries that were in it each month.'] : []),
+].join(' ')
 /** What is left of a share as it is written, so that the two parts make 100%. */
-export const restOf = (share: number) => 100 - Number(share.toFixed(1))
+export const restOf = (share: number) => asWritten(100 - asWritten(share, 1), 1)
 export const LOANS_NOTE = 'New and renegotiated loans to buy homes.'
 export const NO_QUARTER = 'No recent quarter', NO_QUARTER_WHY = 'The newest quarters are not whole, or are counted in two ways.'
 export const INCOMES_NOTE = 'House prices over income per person'

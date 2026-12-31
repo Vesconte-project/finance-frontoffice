@@ -972,7 +972,7 @@ test('homes: what the backend answers is drawn with its source under it, and the
   assert.match(text, /Source: Qa Settlements, home prices, from national sources · our calculation: changes and largest fall/)
   assert.match(text, /New loans +[\d.]+% .*All loans +[\d.]+% .*New loans, euro area +[\d.]+% .*Oct 2026, change in 10 years/)
   assert.match(text, /Variable or fixed up to 1 year +Qa Homes +12\.3% .*Euro area +17\.2% .*Oct 2026, change in 10 years/)
-  assert.match(text, /Fixed first for longer than 1 year *, *Qa Homes *: +87\.7% +in +Oct 2026 +Share of the amount agreed each month, for loans in euros\. Renegotiated loans count\./)
+  assert.match(text, /Fixed for more than 1 year at first *, *Qa Homes *: +87\.7% +in +Oct 2026 +Share of the amount of new home loans agreed each month\. They are in euros, and renegotiated loans count\./)
   assert.match(text, /37% +above its average since 2000, in 2025/)
   assert.match(text, /New and renegotiated loans to buy homes\. +Source: Qa Bank, bank interest rates · our calculation/)
   assert.match(text, /of the 41 countries with that quarter\. Without it: Qa Place Behind and Qa Place Stopped\./)
@@ -983,11 +983,23 @@ test('homes: what the backend answers is drawn with its source under it, and the
 })
 
 test('homes: a country whose loans come months later says the month of each figure, and the line stops where there is none', async () => {
-  const text = textOf(chapter((await country('qa-north', '', { types: property('denmark').types }, 'property')).html, 'types'))
+  const part = chapter((await country('qa-north', '', { types: property('denmark').types }, 'property')).html, 'types'), text = textOf(part)
   assert.match(text, /Qa Behind Homes +[\d.]+% .*Euro area +[\d.]+% .*Jul 2026, change in 10 years/)
-  assert.match(text, /Feb 2024 to Dec 2024/)
-  assert.match(text, /Fixed first for longer than 1 year *, *Qa Behind Homes *: +[\d.]+% +in +Jul 2026/)
+  // So many stretches are counted in one line, without a box or a name for each, and each figure stands: a month alone is a point.
+  assert.match(text, /Qa Behind Homes: 77 of 121 months not published/)
+  assert.doesNotMatch(text, /Feb 2024/)
+  assert.doesNotMatch(part, /data-series-gap/)
+  assert.ok(part.split('data-alone=""').length > 13)
+  assert.doesNotMatch(text, /provisional/)
+  assert.match(text, /Fixed for more than 1 year at first *, *Qa Behind Homes *: +[\d.]+% +in +Jul 2026/)
   assert.doesNotMatch(text, /Oct 2026/)
+})
+
+test('homes: one month alone of the types of loans is said with its month, and the block did load', async () => {
+  const part = chapter((await country('qa-north', '', { types: property('qa-homes-one').types }, 'property')).html, 'types'), text = textOf(part)
+  assert.match(text, /Variable or fixed up to 1 year *, *Qa One Month Homes *: +12\.3% +in +Oct 2026 +Fixed for more than 1 year at first *, *Qa One Month Homes *: +87\.7% +in +Oct 2026/)
+  assert.doesNotMatch(part, /data-series-chart/)
+  assert.doesNotMatch(text, /didn’t load|euro area/i)
 })
 
 test('homes: what no source here has for the country says so, and is neither announced nor a zero', async () => {

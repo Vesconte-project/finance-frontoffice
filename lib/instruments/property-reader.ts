@@ -96,14 +96,18 @@ export function readLoanTypes(payload: unknown, id: string): LoanTypes | null {
   if (!came) return null
   const { raw, name } = came, lines = each((item, where) => lineOf(item, where, 'month'))(raw.series, 'series'), [own] = lines, area = lines.find(({ key }) => key === AREA)
   oneOf('percent')(object(raw.unit, 'unit').kind, 'unit.kind')
-  if (own?.key !== id) refuse('series')
+  if (own ? own.key !== id : lines.length) refuse('series')
+  // One month alone is no line, and the backend then sends its figure without one.
+  const only = own ? null : object(raw.value, 'value')
+  if (only) oneOf(SHORT)(only.says, 'value.says')
+  const last = only ? { date: periodOf(day(only.date, 'value.date'), 'month', 'value.date'), value: number(only.value, 'value.value') } : own.points[own.points.length - 1]
   // A part of a whole: another number is no share, and nothing would be left of it.
-  if (lines.some(({ points }) => points.some(({ value }) => value < 0 || value > 100))) refuse('series.points')
-  const drawn = [own, ...(area ? [area] : [])], last = own.points[own.points.length - 1], rest = LOAN_TYPES.long.toLowerCase()
-  const ranges = rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key))).map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, decimals: 1 })) }))
-  const sources = creditsOf(raw, { [SHORT]: LOAN_TYPES.short.toLowerCase(), [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0))
+  if ([last, ...lines.flatMap(({ points }) => points)].some(({ value }) => value < 0 || value > 100)) refuse('series.points')
+  const drawn = own && own.points.length > 1 ? [own, ...(area ? [area] : [])] : [], rest = LOAN_TYPES.long.toLowerCase()
+  const ranges = drawn.length ? rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key))).map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, decimals: 1 })) })) : []
+  const sources = creditsOf(raw, { [SHORT]: LOAN_TYPES.short.toLowerCase(), ...(drawn.length > 1 ? { [AREA]: 'euro area' } : {}) }, ranges.some(({ changes }) => changes.length > 0))
   return {
-    id, month: last.date, rest: restOf(last.value), series: drawn.map((line) => drawnOf(line, line === own ? name : 'Euro area')), gaps: drawn.flatMap(({ gaps }) => gaps), ranges,
+    id, name, month: last.date, share: last.value, rest: restOf(last.value), series: drawn.map((line) => drawnOf(line, line === own ? name : 'Euro area')), gaps: drawn.flatMap(({ gaps }) => gaps), ranges,
     sources: sources.map((source) => (source.figures.includes(LOAN_TYPES.short.toLowerCase()) ? { ...source, figures: [...source.figures, rest], ours: [...source.ours, rest] } : source)),
   }
 }

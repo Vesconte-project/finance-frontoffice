@@ -52,11 +52,13 @@ const Rates = ({ series, ranges, gaps, sources }: LoanRates) => (
 )
 export const LoanRatesBlock = ({ rates, ...at }: At & { rates: Came<LoanRates> }) => <Block answer={rates} title="Loan rates" room={<Rates {...ROOM_RATES} />} {...at}>{(came) => <Rates {...came} />}</Block>
 
-/** The chart is of the first part alone, as the two always make a whole. The second is said with its month. */
+const Part = ({ words, value, name, month }: Pick<LoanTypes, 'name' | 'month'> & { words: string; value: number }) => <p className={styles.said}>{words}, {name}: <strong>{formatInstrumentValue(value, PERCENT)}</strong> in {formatInstrumentDate(month)}</p>
+/** The chart is of the first part alone, as the two always make a whole. The second is said with its month, and so is the first where that month is the only one. */
 const Types = (came: LoanTypes) => (
-  <InstrumentPanel meta={LOAN_TYPES.short} note={<Foot note={loanTypesNote(came)} sources={came.sources} />}>
-    <SeriesChart ariaLabel={`New home loans: ${LOAN_TYPES.short.toLowerCase()}`} unit={PERCENT} headline="level" named fill="none" series={came.series} ranges={came.ranges} defaultRange={opensOn(came.ranges)} gaps={came.gaps} />
-    <p className={styles.said}>{LOAN_TYPES.long}, {came.series[0].label}: <strong>{formatInstrumentValue(came.rest, PERCENT)}</strong> in {formatInstrumentDate(came.month)}</p>
+  <InstrumentPanel meta={came.series.length ? LOAN_TYPES.short : undefined} note={<Foot note={loanTypesNote(came)} sources={came.sources} />}>
+    {came.series.length ? <SeriesChart ariaLabel={`New home loans: ${LOAN_TYPES.short.toLowerCase()}`} unit={PERCENT} headline="level" named fill="none" series={came.series} ranges={came.ranges} defaultRange={opensOn(came.ranges)} gaps={came.gaps} />
+      : <Part {...came} words={LOAN_TYPES.short} value={came.share} />}
+    <Part {...came} words={LOAN_TYPES.long} value={came.rest} />
   </InstrumentPanel>
 )
 export const LoanTypesBlock = ({ types, id, ...at }: At & { /** The country. */ id: string; types: Came<LoanTypes>; waiting: ReactNode }) => <Block answer={types} title="Loan types" room={<Types {...roomTypes(id, at.name)} />} {...at}>{(came) => <Types {...came} />}</Block>

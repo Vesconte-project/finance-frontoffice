@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
 import { formatInstrumentDate } from '../lib/instruments/format'
-import { gapAt, gapsOf, heightAt, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '../lib/instruments/series'
+import { gapAt, gapsOf, heightAt, manyGaps, NAMED_GAPS, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '../lib/instruments/series'
 
 test('a line of two figures of a year has the two years under it, and no month', () => {
   const [from, to] = ['2024', '2025'].map(timeOf)
@@ -27,6 +27,29 @@ test('a gap that names a series breaks only that line', () => {
   assert.equal(runsOf(points, gapsOf(gaps, 'headline')).length, 1)
   assert.equal(gapAt(gaps, timeOf('2025-10-31')), gaps[0])
   assert.equal(gapAt(gaps, timeOf('2025-11-01')), null)
+})
+
+test('many stretches without a figure are counted by the period, and a few are not', () => {
+  const month = (at: number) => `${2016 + Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}`
+  const of = (missing: readonly number[], reason = 'Not published') => missing.map((at) => ({ from: month(at), to: month(at), reason }))
+  const line = (missing: readonly number[]) => timed(Array.from({ length: 24 }, (_, at) => at).filter((at) => !missing.includes(at)).map((at) => ({ date: month(at), value: at })), 0)
+  const said = (missing: readonly number[], gaps: Parameters<typeof manyGaps>[0] = of(missing), from = timeOf('2016-01')) => manyGaps(gaps, line(missing), from, timeOf('2017-12'))
+  const many = [2, 4, 6, 8, 10]
+  assert.equal(many.length, NAMED_GAPS + 1)
+  assert.equal(said(many), '5 of 24 months not published')
+  assert.equal(said(many.slice(1)), null)
+  // Seven months in a row, each sent by itself, are one stretch.
+  assert.equal(said([2, 3, 4, 5, 6, 7, 8]), null)
+  assert.equal(said([...many, 11, 12]), '7 of 24 months not published')
+  assert.equal(said(many, of(many, 'No prices')), '5 of 24 months: no prices')
+  assert.equal(said(many, [...of(many.slice(1)), ...of([2], 'No prices')]), '5 of 24 months without a figure')
+  // Only what is drawn counts: a stretch that began before is cut there.
+  const long = [{ from: '2015-01', to: '2016-03', reason: 'Not published' }, ...of([4, 6, 8, 10])]
+  assert.equal(said([0, 1, 2, 4, 6, 8, 10], long), '7 of 24 months not published')
+  const years = [2001, 2003, 2005, 2007, 2009].map((year) => ({ from: `${year}`, to: `${year}`, reason: 'Not published' }))
+  assert.equal(manyGaps(years, timed(['2000', '2010'].map((date) => ({ date, value: 1 })), 0), 0, timeOf('2010')), '5 of 11 years not published')
+  const days = [3, 6, 10, 14, 20].map((at) => ({ from: `2026-01-${String(at).padStart(2, '0')}`, to: `2026-01-${String(at + 1).padStart(2, '0')}`, reason: 'No prices' }))
+  assert.equal(manyGaps(days, timed([{ date: '2026-01-01', value: 1 }, { date: '2026-01-30', value: 1 }], 0), 0, timeOf('2026-01-30')), '5 stretches of days: no prices')
 })
 
 test('thinning keeps the one day below zero', () => {
