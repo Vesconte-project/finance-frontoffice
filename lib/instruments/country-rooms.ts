@@ -2,7 +2,7 @@ import type { CompanyAsk, CompanyPage } from './country-companies'
 import { countryFigure, lineFigure, type ByCountry, type CountryFigure, type CountryLine, type LineFigure } from './country-figures'
 import type { IndicatorSources } from './indicator'
 import { OUTLINES } from './outlines'
-import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, LOAN_TYPES, PERCENT, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
+import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, HOMES_PRICED, LOANS, LOAN_TYPES, PERCENT, type AveragePrice, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
 import { PROPERTY_SECTOR, type PropertyCompanies } from './property-companies'
 import { PLACE_FIGURES, type Place, type PlacesView, type RegionsOpening } from './regions'
 import { NAMED_GAPS } from './series'
@@ -34,7 +34,21 @@ export const ROOM_PRICES: HomePrices = {
   sources: credit(BANKS, ['prices after inflation', 'prices before inflation', 'largest fall', 'changes'], ['changes', 'largest fall']),
 }
 const RATES = [line('own', LOANS.own, '2016-12', '2026-12', 3.33), line('all', LOANS.all, '2016-12', '2026-12', 3.33), line('area', LOANS.area, '2016-12', '2026-12', 3.33)]
-export const ROOM_RATES: LoanRates = { series: RATES, ranges: ranges(['6M', '1Y', '5Y', '10Y', 'All'], RATES, 'points'), gaps: GAPS('2020-04', '2020-06'), sources: credit('Source: Central banks, bank interest rates (ABC).', ['new loans', 'all loans', 'euro area', 'changes'], ['changes']) }
+export const ROOM_RATES: LoanRates = { id: '', series: RATES, ranges: ranges(['6M', '1Y', '5Y', '10Y', 'All'], RATES, 'points'), gaps: GAPS('2020-04', '2020-06'), sources: credit('Source: Central banks, bank interest rates (ABC).', ['new loans', 'all loans', 'euro area', 'changes'], ['changes']) }
+/** What the average price is of in the countries that have one, and who counted: on a phone each takes other lines. Only the place is by this list. */
+const PRICED_HOMES: Readonly<Record<string, Pick<AveragePrice, 'homes' | 'price' | 'per' | 'every' | 'gaps'> & { currency: string; value: number; by: string }>> = {
+  'country:netherlands': { homes: 'existing', price: 'sold', per: 'home', every: 'month', gaps: GAPS('2020-04', '2020-04'), currency: 'EUR', value: 500_000, by: 'Statistics Netherlands (CBS)' },
+  'country:poland': { homes: 'flats', price: 'sold', per: 'square metre', every: 'year', gaps: [], currency: 'PLN', value: 9_000, by: 'Statistics Poland' },
+  'country:spain': { homes: 'open_market', price: 'appraised', per: 'square metre', every: 'quarter', gaps: [], currency: 'EUR', value: 2_000, by: 'the ministry of Spain in charge of housing' },
+}
+export function roomAverage(country: string): AveragePrice {
+  const { currency, value, by, ...of } = PRICED_HOMES[country] ?? PRICED_HOMES['country:netherlands']
+  const [from, to] = ({ month: ['2016-12', '2026-12'], quarter: ['2016-Q4', '2026-Q4'], year: ['2016', '2026'] } as const)[of.every], series = [line('own', HOMES_PRICED[of.homes].label, from, to, value)]
+  return {
+    ...of, unit: { kind: 'money', currency, decimals: 0 }, series, ranges: ranges(['5Y', '10Y', 'All'], series, 'percent'),
+    sources: credit(`Source: BIS, Detailed residential property prices (WS_DPP), from: ${by}.`, ['average price', 'changes'], ['changes']),
+  }
+}
 /** The countries with many months that the source keeps back: a line under their chart counts them. Only the place is by this list. */
 const KEPT_BACK: ReadonlySet<string> = new Set(['cyprus', 'czechia', 'denmark', 'greece', 'luxembourg', 'poland'].map((slug) => `country:${slug}`))
 /** Of the country by its name, which is written in a sentence too: a longer one can take a second line. */

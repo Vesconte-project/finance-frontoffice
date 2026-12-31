@@ -1,16 +1,16 @@
 import 'server-only'
-import { day, each, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, startOf, unitOf, NOT_PUBLISHED } from './contract'
+import { day, each, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, startOf, unitOf, words, NOT_PUBLISHED } from './contract'
 import { creditsOf, drawnOf, lineIn, lineOf, measureOf, ownLine, rangesOf, since } from './country-line-reader'
-import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, LOANS, LOAN_TYPES, PERCENT, restOf, type CommercialKind, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
+import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, HOMES_PRICED, LOANS, LOAN_TYPES, PERCENT, restOf, type AveragePrice, type CommercialKind, type CommercialPrices, type HomePrices, type HomesAndIncomes, type HomesPriced, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
 import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentDate, SeriesRange } from './view'
 
 /**
- * The one file that knows how the backend speaks of property: six lines of `/study` of a country. An answer of
+ * The one file that knows how the backend speaks of property: seven lines of `/study` of a country. An answer of
  * another shape is refused whole. A country without a line is null.
  */
-const REAL = 'house_price_index_real', NOMINAL = 'house_price_index', NEW_RATE = 'new_home_loan_rate', ALL_RATE = 'home_loan_rate', AREA = 'euro_area', RATIO = 'price_to_income', FROM_AVERAGE = 'from_own_average', LENT = 'new_home_loans', SHORT = 'new_home_loans_variable', QUARTERS = 'quarter_sum', COMMERCIAL = 'commercial_property_prices'
-export const PROPERTY_LINES = { prices: REAL, rates: NEW_RATE, incomes: RATIO, loans: LENT, types: SHORT, commercial: COMMERCIAL } as const
+const REAL = 'house_price_index_real', NOMINAL = 'house_price_index', NEW_RATE = 'new_home_loan_rate', ALL_RATE = 'home_loan_rate', AREA = 'euro_area', RATIO = 'price_to_income', FROM_AVERAGE = 'from_own_average', LENT = 'new_home_loans', SHORT = 'new_home_loans_variable', QUARTERS = 'quarter_sum', COMMERCIAL = 'commercial_property_prices', AVERAGE = 'average_home_price'
+export const PROPERTY_LINES = { prices: REAL, rates: NEW_RATE, incomes: RATIO, loans: LENT, types: SHORT, commercial: COMMERCIAL, average: AVERAGE } as const
 
 /* ---------- House prices ---------- */
 
@@ -41,6 +41,23 @@ export function readHomePrices(payload: unknown, id: string): HomePrices | null 
     counts: whole ? null : `Index${typeof base === 'string' ? `, ${base} = 100` : ''}`,
     anew, falls: sent && began ? { since: began, to, largest: sent.length ? { ...sent[0], atStart: sent[0].from === began } : null } : null,
     sources: creditsOf(raw, { [REAL]: 'prices after inflation', [NOMINAL]: 'prices before inflation', ...(sent ? { falls: 'largest fall' } : {}) }, Boolean(whole)),
+  }
+}
+
+/* ---------- The average price ---------- */
+
+/** In the money of the source, whatever the reader's is. What it is of has to be known: an average of other homes, or priced in another way, is refused whole. */
+export function readAveragePrice(payload: unknown, id: string): AveragePrice | null {
+  const raw = lineIn(payload, id, AVERAGE, 'month', 'quarter', 'year')?.raw
+  if (!raw) return null
+  const every = raw.every as AveragePrice['every'], of = object(raw.homePrice, 'homePrice'), sent = object(raw.unit, 'unit'), line = ownLine(raw, id, every)
+  const homes = oneOf(...(Object.keys(HOMES_PRICED) as HomesPriced[]))(of.homes, 'homePrice.homes'), price = oneOf('sold', 'appraised')(of.price, 'homePrice.price')
+  oneOf('money')(sent.kind, 'unit.kind')
+  oneOf('current_prices')(raw.basis, 'basis')
+  const ranges = rangesOf(raw, every, 'percent', new Set([id]))
+  return {
+    homes, price, per: oneOf('square metre', 'home')(sent.per, 'unit.per'), every, unit: { kind: 'money', currency: words(sent.currency, 'unit.currency'), decimals: 0 }, series: [drawnOf(line, HOMES_PRICED[homes].label)], ranges, gaps: line.gaps,
+    sources: creditsOf(raw, { [AVERAGE]: 'average price' }, ranges.some(({ changes }) => changes.length > 0)),
   }
 }
 
@@ -88,7 +105,7 @@ export function readLoanRates(payload: unknown, id: string): LoanRates | null {
   const basis = maybe(oneOf('commissions_included'))(raw.basis, 'basis'), names: Readonly<Record<string, string>> = { [id]: LOANS.own, [ALL_RATE]: LOANS.all, [AREA]: LOANS.area }, lines = each((item, where) => lineOf(item, where, 'month'))(raw.series, 'series')
   if (lines[0]?.key !== id) refuse('series')
   const drawn = lines.filter(({ key }) => Object.hasOwn(names, key)), ranges = rangesOf(raw, 'month', 'points', new Set(drawn.map(({ key }) => key)))
-  return { ...(basis ? { withCommissions: true } : {}), series: drawn.map((line) => drawnOf(line, names[line.key])), gaps: drawn.flatMap(({ gaps }) => gaps), ranges, sources: creditsOf(raw, { [NEW_RATE]: 'new loans', [ALL_RATE]: 'all loans', [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0)) }
+  return { id, ...(basis ? { withCommissions: true } : {}), series: drawn.map((line) => drawnOf(line, names[line.key])), gaps: drawn.flatMap(({ gaps }) => gaps), ranges, sources: creditsOf(raw, { [NEW_RATE]: 'new loans', [ALL_RATE]: 'all loans', [AREA]: 'euro area' }, ranges.some(({ changes }) => changes.length > 0)) }
 }
 
 export function readLoanTypes(payload: unknown, id: string): LoanTypes | null {
