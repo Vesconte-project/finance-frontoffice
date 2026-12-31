@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { countryPoints } from './fixtures/instrument-countries.mjs'
+import { topsOf } from './fixtures/late-room'
 
 /** The pages of countries on a backend's answers (e2e/fixtures/instrument-countries.mjs). */
 
@@ -62,6 +63,21 @@ test('a figure of the list is drawn, and the band and the address say it', async
   await expect(latest(page).getByRole('link', { name: /^Inflation/ })).toHaveAttribute('aria-current', 'true')
   await page.goto('/countries/qa-north?figure=government_debt')
   await expect(band(page).locator('time').first()).toHaveText('Q2 2026')
+})
+
+for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [700, 900], [390, 700], [320, 700]] as const) test(`figures that come late move no chapter under them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await page.goto('/countries/qa-tardy-figures?figure=inflation', { waitUntil: 'commit' })
+  // From the top of the first chapter: the band over it has words of its own to wait for.
+  const ids = ['study', 'sectors', 'stock-market', 'market-map'], before = await topsOf(page, ids, true, 'study'), after = await topsOf(page, ids, false)
+  for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(12)
+})
+
+test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
+  const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
+  expect(body).toContain('data-research-chapter="sectors"')
+  // A place that waits is a template with the block sent after the page: a slow browser draws it, and then moves.
+  for (const id of ['study', 'sectors']) expect(body.slice(body.lastIndexOf(`data-research-chapter="${id}"`)), id).not.toMatch(/<template id="B:|aria-busy="true"/)
 })
 
 test('the picture behind the page waits while the page has something to do', async ({ page }) => {

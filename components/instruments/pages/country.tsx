@@ -83,20 +83,23 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     const { figure, other, answer } = from(view), money = moneyIn(view)
     const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = companiesInBrief(id, view.known ?? null, money), at = { name, page, first: answer }
     // Nothing of it is dated, and nothing will be: there is no place for it.
-    const [{ events, here }, firmsHere, marketHere] = await Promise.all([asked, inHand(firms), inHand(market)]), undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
+    const [{ events, here }, firmsHere, marketHere] = await Promise.all([asked, inHand(firms), inHand(market)])
+    // One that is here is in the page from the start: sent as a promise, a slow browser draws its waiting room first, and the page moves.
+    const [studyHere, latestHere, sectorsHere, relatedHere] = await Promise.all([inHand(answer), inHand(latest), inHand(sectors), inHand(related)])
+    const undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
     const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />
     const partsHere = marketHere && partsOfCountry(marketHere), partless = isPartless(partsHere)
     return {
       tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
       real: {
-        study: { whole: () => <StudyChapter name={name} page={page} study={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
-        ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
+        study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latestHere ?? latest} /> },
+        ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectorsHere ?? sectors} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
         'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },
         'market-map': { whole: (_: React.ReactNode, waiting: React.ReactNode) => <MarketMapChapter {...ofFirms} waiting={waiting} /> },
         ...(partless ? {} : { sources: { blocks: { 'Return by source': (waiting: React.ReactNode) => <ReturnPartsBlock {...at} title="Return by source" answer={market.then(partsOfCountry)} here={partsHere} rate waiting={waiting} /> } } }),
         ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={here} waiting={waiting} /> } } }),
-        related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={waiting} /> },
+        related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={relatedHere ?? related} waiting={waiting} /> },
       },
       foot: <SourceLines answers={[answer, latest, sectors, market, firms, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
     }

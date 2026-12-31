@@ -23,22 +23,26 @@ import styles from './Country.module.css'
  * draws the place that waits (`waiting`) where the answer has nothing for it.
  */
 type At = { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first: Promise<Answer<unknown>> }
+/** What was here as the page was laid out is given as it is, and is in it from the start. */
+type MaybeHere<T> = Promise<Answer<T>> | Answer<T>
 
-const STUDY_ROOM = '30rem'
+const ROOM = 'var(--country-room, 30rem)'
+/** What keeps the place of a block that is late or did not come, as tall as the block (`Country.module.css`). */
+const inRoom = (of: 'study' | 'latest' | 'sectors', inside: ReactNode) => <div className={styles.room} data-of={of}>{inside}</div>
 
 /** The figure of the address over the years, with the newest of every other beside it. */
-export function StudyChapter({ name, page, study, title, latest, none }: Omit<At, 'first'> & { study: Promise<Answer<CountryStudy>>; title: string; latest: Promise<Answer<CountryLatest>>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
+export function StudyChapter({ name, page, first, study, title, latest, none }: At & { study: MaybeHere<CountryStudy>; title: string; latest: MaybeHere<CountryLatest>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
   const around = (label: string, inside: ReactNode, aside?: ReactNode) => <ResearchChapter id="study" label={label} aside={aside}>{inside}</ResearchChapter>
-  const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={study} latest={latest} chosen={chosen} />
+  const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={first} latest={latest} chosen={chosen} />
   if (none) return around(title, <NoFigure name={name} page={page} some={false} />)
   return (
-    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight={STUDY_ROOM} around={(inside) => around(title, inside, card(null))}>
+    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight={ROOM} around={(inside) => around(title, inRoom('study', inside), card(null))}>
       {({ view, figure, lines, title: label, value, counts, note }) => {
         const readings = lines.length ? card(figure) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
           ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />
-          : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} room={STUDY_ROOM} />, readings)
+          : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} room={ROOM} />, readings)
       }}
     </Answered>
   )
@@ -54,10 +58,10 @@ function NoFigure({ name, page, some, room }: { name: string; page: string; some
 }
 
 /** The newest of each figure, with its period and how it is counted. Pressing one draws its years in the chart beside it. */
-function LatestCard({ name, page, first, latest, chosen }: At & { latest: Promise<Answer<CountryLatest>>; chosen: FigureKey | null }) {
+function LatestCard({ name, page, first, latest, chosen }: At & { latest: MaybeHere<CountryLatest>; chosen: FigureKey | null }) {
   const around = (inside: ReactNode) => <ChapterCard title="Latest figures">{inside}</ChapterCard>
   return (
-    <Answered answer={latest} name="Latest figures" ticker={name} page={page} first={first} limit="instrument" minHeight="24rem" around={around}>
+    <Answered answer={latest} name="Latest figures" ticker={name} page={page} first={first} limit="instrument" minHeight={ROOM} around={(inside) => around(inRoom('latest', inside))}>
       {({ rows }) => (rows.length ? around(
         <ul className={styles.latest} aria-label="Latest figures">
           {rows.map(({ key, label, value, unit, of, counts }) => (
@@ -75,9 +79,9 @@ function LatestCard({ name, page, first, latest, chosen }: At & { latest: Promis
   )
 }
 
-export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promise<Answer<CountrySectors | null>>; waiting: ReactNode }) {
+export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: MaybeHere<CountrySectors | null>; waiting: ReactNode }) {
   return (
-    <Answered answer={sectors} ticker={at.name} {...at} name="Output by sector" limit="instrument" minHeight="24rem">
+    <Answered answer={sectors} ticker={at.name} {...at} name="Output by sector" limit="instrument" minHeight={ROOM} around={(inside) => inRoom('sectors', inside)}>
       {(came) => (came ? (
         <InstrumentPanel note="Shares of output as published. Farming, building, mining and energy are not in either.">
           <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={came.series} gaps={came.gaps} />
