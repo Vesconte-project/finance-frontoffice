@@ -1,15 +1,16 @@
 import 'server-only'
 import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { linkIn, linksIn } from './links-reader'
+import type { MarketLinks } from './links'
 import { missingIn } from './market-reader'
 import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, NotBeside, QuartersBeside } from './markets'
 import { hrefOf } from './moving-reader'
 import type { InstrumentDate } from './view'
 
 /**
- * The one file that knows how the backend speaks of what a commodity or a coin moved beside (`/exposure`). Of a commodity: the quarters of shares
+ * The one file that knows how the backend speaks of what a commodity, a coin or an index moved beside (`/exposure`). Of a commodity: the quarters of shares
  * and bonds, and the currencies, both from the average of each month in its own money. Of a coin: what it moved with by week, and what a small
- * part of it did to a fund, in the reader's money. Two that moved together are said to have done so, and no more.
+ * part of it did to a fund, in the reader's money. Of an index: what it moved with by week. Two that moved together are said to have done so, and no more.
  */
 
 const creditsOf = (raw: Raw, part: string, name: string) => sourcesIn(raw.sources ?? [], { [part]: name })
@@ -102,6 +103,12 @@ function mixesIn(value: unknown, money: string): CoinMixes {
   return { fund: words(object(raw.fund, 'portfolio.fund').name, 'portfolio.fund.name'), money, to: day(raw.to, 'portfolio.to'), starts }
 }
 
+/** What an index moved with: its own moves and those of each other in its own currency. */
+export function readIndexBeside(payload: unknown, id: string): MarketLinks {
+  const { raw, name } = headOf(payload, id, 'index')
+  return { found: linksIn(raw, name), money: null, missing: null, sources: creditsOf(raw, 'others', 'Correlation') }
+}
+
 /** Null for a coin without a price. `links` says whether what is missing is a rate. */
 export function readCoinBeside(payload: unknown, id: string, money: string): CoinBeside | null {
   const { raw, name } = headOf(payload, id, 'crypto'), missing = missingIn(raw)
@@ -111,7 +118,7 @@ export function readCoinBeside(payload: unknown, id: string, money: string): Coi
   const mixes = maybe((value) => mixesIn(value, money))(raw.portfolio, 'portfolio'), why = maybe(whyIn)(raw.noPortfolio, 'noPortfolio')
   if (Boolean(mixes) === Boolean(why)) refuse('portfolio')
   return {
-    links: { found: linksIn(raw.others, name), money, missing: null, sources: creditsOf(raw, 'others', 'Correlation') },
+    links: { found: linksIn(raw, name), money, missing: null, sources: creditsOf(raw, 'others', 'Correlation') },
     portfolio: { ...(mixes ? { mixes, why: null } : { mixes: null, why: why! }), money, sources: creditsOf(raw, 'portfolio', `Portfolio with ${name}`) },
   }
 }

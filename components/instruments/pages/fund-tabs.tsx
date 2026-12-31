@@ -14,7 +14,9 @@ import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines
 import CostAndSize from '@/components/instruments/fund/CostAndSize'
 import HoldingsMap from '@/components/instruments/fund/HoldingsMap'
 import ListNote from '@/components/instruments/fund/ListNote'
-import MovedWith from '@/components/instruments/MovedWith'
+import Correlation from '@/components/instruments/Correlation'
+import { CORRELATION_ROOM } from '@/components/instruments/pages/correlation'
+import { SourceWords } from '@/components/instruments/SourceLines'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
 import StatePrompt from '@/components/ui/StatePrompt'
@@ -123,10 +125,10 @@ export function Exposure({ code, page, river, moves }: From & { /** Null for a f
       )}
     >
       {moves && (
-        <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight="26rem" around={chapter(link)}>
+        <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight={CORRELATION_ROOM.minHeight} around={(inside) => chapter(link)(CORRELATION_ROOM.around(inside))}>
           {(data) => (
             <>
-              {data.link ? <ResearchChapter {...link}><InstrumentPanel note={`Weekly moves, ${data.link.basis}`}><MovedWith {...data.link} /></InstrumentPanel></ResearchChapter> : null}
+              {data.link ? <ResearchChapter {...link}><InstrumentPanel meta={`Weekly moves, ${data.link.basis}`} note={data.link.sources.length ? <SourceWords sources={data.link.sources} /> : undefined}><Correlation {...data.link} /></InstrumentPanel></ResearchChapter> : null}
               {data.currency ? <ResearchChapter {...effect}><CurrencyEffect {...data.currency} /></ResearchChapter> : null}
             </>
           )}

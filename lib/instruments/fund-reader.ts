@@ -3,7 +3,7 @@ import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapM
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
 import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, ListChanges, ListedShare, RelatedFunds, SizedFund } from './fund'
-import { acrossRates, count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, rateBreaksOf, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { acrossRates, count, day, each, flag, holesOf, isPending, lateIn, maybe, number, object, oneOf, orNull, overPeriod, points, rateBreaksOf, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { SIZE_UNREAD } from './held-funds'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
@@ -702,7 +702,7 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
   const traded = orNull(words)(raw.traded, 'traded'), counted = orNull(words)(raw.currency, 'currency') ?? traded
-  const link = linksIn(raw.others, symbol.toUpperCase())
+  const link = linksIn(raw, symbol.toUpperCase())
   const effects = each((value, where) => {
     const one = object(value, where), code = words(one.currency, `${where}.currency`)
     let open: { year: number; to: string } | null = null
@@ -715,7 +715,7 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
   })(raw.effects, 'effects')
   return {
     missing: orNull(words)(raw.missing, 'missing') !== null,
-    link: link && { ...link, basis: basisIn(counted) },
+    link: link && { ...link, basis: basisIn(counted), sources: sourcesIn(raw.sources ?? [], { others: 'Correlation' }) },
     currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects.find((effect) => effect.open)?.open ?? null, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
   }
 }

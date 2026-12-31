@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
-import { readCoinBeside, readCommodityBeside } from './beside-reader'
+import { readCoinBeside, readCommodityBeside, readIndexBeside } from './beside-reader'
 import { answered, ask, askAt, foundBy, inTime, notFound, unlessUnknown, unsupportedMoney, withPending, type Found } from './ask'
 import type { CoinCompanies } from './coin-companies'
 import { HOLDERS, readCoinCompanies } from './coin-companies-reader'
@@ -12,8 +12,9 @@ import type { CompaniesMoved } from './commodity-companies'
 import { readCompaniesAround, readCompaniesMoved } from './commodity-companies-reader'
 import { isPending } from './contract'
 import { listedInstrument } from './listed-funds'
+import type { MarketLinks } from './links'
 import { readCoinYears, readDailyMoves, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
-import type { CoinBeside, CoinLinks, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
+import type { CoinBeside, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
 import { PERIODS } from './moving-reader'
 
 /** Reads what the pages of indexes, coins, commodities and company credit draw: one request for each answer, however many blocks use it. */
@@ -107,7 +108,9 @@ export const companiesAround = cache((id: string): Promise<Answer<MarketRelated 
 export const companiesMoved = cache((id: string): Promise<Answer<CompaniesMoved | null>> => companiesFrom(id, () => exposure(id), () => ask(id, 'exposure', 'backend.commodity.exposure'), readCompaniesMoved))
 const coinBeside = cache((id: string, money: string): Promise<Answer<CoinBeside | null>> => answered('crypto', () => known(inMoney(money, async (counted) =>
   readCoinBeside(await ask(id, `exposure${asking('crypto', counted, undefined)}`, 'backend.crypto.exposure'), id, counted)))))
-export const coinLinks = (id: string, money: string): Promise<Answer<CoinLinks | null>> => partOf(coinBeside(id, money), 'links')
+export const coinLinks = (id: string, money: string): Promise<Answer<MarketLinks | null>> => partOf(coinBeside(id, money), 'links')
+/** What an index moved with by week. Ready with null from a backend that does not know the question. */
+export const indexLinks = cache((id: string): Promise<Answer<MarketLinks | null>> => answered('index', () => known((async () => readIndexBeside(await ask(id, 'exposure', 'backend.index.exposure'), id))())))
 export const coinPortfolio = (id: string, money: string): Promise<Answer<CoinPortfolio | null>> => partOf(coinBeside(id, money), 'portfolio')
 
 /** What a coin's usual day is read beside: the two largest coins, the shares of large US companies, and a currency. Each is there only when the search list has it. */

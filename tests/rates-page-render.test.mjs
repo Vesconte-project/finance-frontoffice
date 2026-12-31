@@ -591,7 +591,10 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   const asked = [], at = async (slug, fund) => (await curve(slug, 'stocks', '', { fund: (...of) => { asked.push(of.join()); return fund } })).html
   const html = await at('united-states', moves()), text = textOf(html), part = text.slice(text.indexOf('Correlation'), text.indexOf('Large yield moves'))
   assert.match(part, /SPY, a fund of large US companies/)
-  assert.match(part, /Long US government bonds TLT .*US bonds AGG/)
+  // What stood in for a fund is named, and who published it.
+  assert.match(part, /US bonds AGG; Qa government bonds before 2007/)
+  assert.match(part, /Long US government bonds TLT/)
+  assert.match(part, /Exact figures Qa Reserve · our calculation/)
   assert.ok(!part.includes('IWM'), 'only funds of its bonds')
   assert.match(part, /Weekly moves, with payouts, in US dollars/)
   const waits = waiting(html).length

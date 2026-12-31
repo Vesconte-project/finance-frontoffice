@@ -5,7 +5,8 @@ import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import MovedWith from '@/components/instruments/MovedWith'
+import Correlation from '@/components/instruments/Correlation'
+import { SourceWords } from '@/components/instruments/SourceLines'
 import { BreakEven, Implied, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
 import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldRanking } from '@/components/instruments/bonds/YieldBlocks'
 import { useWhenHere } from '@/hooks/useWhenHere'
@@ -132,8 +133,8 @@ export function CorrelationBlock({ name, page, moves, shares, of, bonds, waiting
     <Answered answer={moves} name="Correlation" ticker={name} page={page} limit="instrument">
       {({ link }) => {
         const factors = link?.factors.filter(({ code }) => bonds.includes(code)) ?? []
-        const windows = link?.windows.filter(({ key }) => factors.some((factor) => factor.link[key])) ?? []
-        return link && windows.length ? <InstrumentPanel meta={`${shares}, a fund of ${of}`} note={`Weekly moves, ${link.basis}`}><MovedWith ownAxis={link.ownAxis} windows={windows} factors={factors} /></InstrumentPanel> : waiting
+        const windows = link?.windows.filter(({ key }) => factors.some((factor) => factor.windows[key])) ?? []
+        return link && windows.length ? <InstrumentPanel meta={`${shares}, a fund of ${of}. Weekly moves, ${link.basis}`} note={link.sources.length ? <SourceWords sources={link.sources} /> : undefined}><Correlation {...link} windows={windows} factors={factors} /></InstrumentPanel> : waiting
       }}
     </Answered>
   )

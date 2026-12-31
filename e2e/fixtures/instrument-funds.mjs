@@ -1,4 +1,4 @@
-import { linkAll, linkAt, linkOf } from './links.mjs'
+import { GOVERNMENT_BONDS, linkAll, linkOf, withMoves } from './links.mjs'
 /**
  * Synthetic answers on invented funds, used ONLY by the Playwright backend stub and the unit tests of the
  * fund page. This is not production data and must never be imported by application code.
@@ -211,23 +211,18 @@ function study(id, currency) {
   } }
 }
 
-/** Weeks to the last day, oldest first. */
-const weeksOf = (count) => Array.from({ length: count }, (_, index) => dayBefore(LAST, (count - 1 - index) * 7))
 /** How it moved with others and what the exchange rate did. QAFXC's prices are of two years, so it has no longer window. */
 function exposure(id, currency) {
   const others = [['SPY', 'Qa Tracker of 500', 0.9, 520], ['TLT', 'Qa Tracker of Bonds', -0.4, 520], ['QAFXC', nameOf('QAFXC'), 0.2, 104]].filter(([other]) => other !== id)
   const effect = (code, turn) => ({ currency: code, years: Array.from({ length: 10 }, (_, index) => { const own = round(8 + Math.sin(index) * 14, 1), rate = round(Math.cos(index + turn) * 5, 1); return { year: 2017 + index, own, effect: rate, total: round(own + rate, 1), to: index === 9 ? LAST : null } }) })
   return { status: 200, body: {
     instrument: instrument(id), traded: 'USD', currency, missing: null,
-    others: others.map(([other, name, link, count]) => {
-      const dates = weeksOf(count), own = dates.map((_, index) => round(Math.sin(index * 1.7) * 2, 2))
+    ...withMoves(others.map(([other, name, link, count]) => {
       return {
         instrument: { id: other, kind: 'fund', name },
         windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, link: linkOf(round(link - index * 0.05, 3), weeks, others.filter(([, , , held]) => weeks <= held).length) })),
-        through: dates.filter((_, index) => index >= 51 && (count - 1 - index) % 4 === 0).map((date, index) => { return { date, link: linkAt(round(link * (0.8 + 0.2 * Math.sin(index / 9)), 3)) } }),
-        weeks: { dates, own, other: own.map((move, index) => round(move * link + Math.cos(index * 2.3), 2)) },
       }
-    }),
+    }), { earlier: { SPY: [[2007, 0.93], [1997, 0.88]], TLT: [[2007, -0.42]] } }),
     effects: [effect('EUR', 0), effect('GBP', 1), effect('JPY', 2)].sort((a, b) => Number(b.currency === currency) - Number(a.currency === currency)),
   } }
 }
@@ -239,7 +234,8 @@ function tracker(currency) {
   const as = (id, name, turn) => ({ ...bonds, instrument: { id, kind: 'fund', name }, windows: bonds.windows.map(({ key, link }) => ({ key, link: linkOf(round(link.value * turn, 3), link.rows, 3) })) })
   const codes = [...new Set([currency, ...POLICY])].filter((code) => code !== 'USD')
   return { status: 200, delayMs: currency === 'CHF' ? 3000 : 0, body: {
-    ...body, instrument: { id: 'SPY', kind: 'fund', name: 'Qa Tracker of 500' }, others: [as('IWM', 'Qa Tracker of 2000', -2), as('TLT', 'Qa Tracker of Bonds', 1), as('AGG', 'Qa Tracker of All Bonds', -0.6)],
+    ...body, instrument: { id: 'SPY', kind: 'fund', name: 'Qa Tracker of 500' }, ...withMoves([as('IWM', 'Qa Tracker of 2000', -2), as('TLT', 'Qa Tracker of Bonds', 1), as('AGG', 'Qa Tracker of All Bonds', -0.6)], { earlier: { AGG: [[2007, -0.36], [1997, -0.19, true]] }, standIn: { AGG: GOVERNMENT_BONDS } }),
+    sources: [{ provider: 'federal_reserve', name: 'Qa Reserve', url: 'https://example.com/reserve', attribution: 'Qa Reserve', figures: ['others'], ours: ['others'] }],
     effects: codes.map((code) => ({ currency: code, years: years.map((year, index) => { const effect = round(Math.cos(index * 1.3 + code.charCodeAt(0) + code.charCodeAt(1)) * 7, 1); return { ...year, effect, total: round(year.own + effect, 1) } }) })),
   } }
 }

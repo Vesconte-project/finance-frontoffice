@@ -1,7 +1,7 @@
 import { coinFunds, NO_COIN_FUNDS } from './instrument-coin-funds.mjs'
 import { coinCompanies, NO_COIN_COMPANIES } from './instrument-coin-companies.mjs'
 import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round, six, weekday } from './instrument-currencies.mjs'
-import { linkAll, linkAt, linkOf } from './links.mjs'
+import { GOVERNMENT_BONDS, linkAll, linkOf, withMoves } from './links.mjs'
 
 /**
  * Invented indexes, coins and company credit, as the backend sends them (`/v1/instruments/<id>/study`, `/related`, `/exposure` and
@@ -164,12 +164,9 @@ const SHARES = [0, 1, 2, 5, 10], LAST_WEEK = '2026-12-18'
 /** What a coin moved with by week, and a fund with a part of it. `noPortfolio`: why there is no such fund. */
 function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 'crypto:qa-fresh': 'few_years', 'crypto:qa-ether': 'price_gap' }[id] ?? null) {
   const { name, first } = MARKETS[id], turn = currency === 'EUR' ? 0.05 : 0, weeks = Math.floor((Date.parse(LAST_WEEK) - Date.parse(first)) / DAY / 7), fund = (code, called) => ({ id: code, kind: 'fund', name: called })
-  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, link], place, all) => {
-    const count = Math.min(weeks, 520), dates = Array.from({ length: count }, (_, week) => plus(LAST_WEEK, (week + 1 - count) * 7)), own = dates.map((_, week) => round(Math.sin(week * 1.7) * 6, 2))
+  const others = weeks < 52 ? [] : [[fund('SPY', 'Qa Tracker of 500'), 0.42], [fund('AGG', 'Qa Tracker of Bonds'), 0.31], [fund('GLD', 'Qa Tracker of Gold'), 0.12], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, -0.35]].map(([instrument, link], _, all) => {
     return {
-      instrument, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, long]) => long <= count).map(([key, long], index) => { return { key, link: linkOf(round(link + turn - index * 0.04, 3), long, all.length) } }),
-      through: dates.filter((_, week) => week >= 51 && (count - 1 - week) % 4 === 0).map((date, week) => { return { date, link: linkAt(round(link * (0.7 + 0.3 * Math.cos(week / 7)), 3)) } }),
-      weeks: { dates, own, other: own.map((move, week) => round(move * link / 4 + Math.cos(week * 2.3 + place), 2)) },
+      instrument, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, long]) => long <= weeks).map(([key, long], index) => { return { key, link: linkOf(round(link + turn - index * 0.04, 3), long, all.length) } }),
     }
   })
   const starts = Array.from({ length: 2023 - Number(first.slice(0, 4)) }, (_, index) => Number(first.slice(0, 4)) + 1 + index).map((year) => ({
@@ -181,9 +178,26 @@ function exposure(id, currency, noPortfolio = { 'crypto:qa-young': 'few_years', 
   }))
   const parts = [...(others.length ? ['others'] : []), ...(noPortfolio ? [] : ['portfolio'])]
   return {
-    instrument: { id, kind: 'crypto', name }, traded: 'USD', currency, missing: null, others, effects: [],
+    instrument: { id, kind: 'crypto', name }, traded: 'USD', currency, missing: null, ...withMoves(others, { swing: 5 }), effects: [],
     ...(noPortfolio ? { noPortfolio } : { portfolio: { fund: fund('VT', 'Qa World Shares ETF'), currency, shares: SHARES, reset: 'quarter', without: ['costs', 'taxes'], to: LAST_WEEK, starts } }),
     sources: parts.length ? [credit('yfinance', PUBLISHED.yfinance, parts, parts)] : [],
+  }
+}
+
+/** What an index moved with by week: bonds that something stood in for, goods with one earlier stretch, gold with none, a currency, and a fund that is not there for three years. */
+function besideIndex(id) {
+  const fund = (code, called) => ({ id: code, kind: 'fund', name: called })
+  const rows = [[fund('AGG', 'Qa Tracker of Bonds'), [0.42, 0.13, -0.07]], [fund('DBC', 'Qa Tracker of Goods'), [0.21, 0.28, 0.34]], [fund('GLD', 'Qa Tracker of Gold'), [-0.03, 0.06, 0.04]], [{ id: 'currency:qa-dollar', kind: 'currency', name: 'Qa Dollar' }, [-0.51, -0.45, -0.26]], [fund('QANEW', 'Qa New Fund'), [0.55]]]
+  const others = rows.map(([instrument, links]) => ({
+    instrument, windows: links.map((link, at) => ({ key: ['1Y', '3Y', '10Y'][at], link: linkOf(link, [52, 156, 520][at], rows.filter(([, all]) => all.length > at).length) })),
+  }))
+  return {
+    instrument: { id, kind: 'index', name: MARKETS[id].name }, traded: 'USD', currency: null, missing: null, effects: [],
+    ...withMoves(others, {
+      earlier: { AGG: [[2007, -0.36], [1997, -0.19, true], [1987, 0.38, true], [1977, 0.31, true], [1967, 0.32, true]], DBC: [[2007, 0.71]], 'currency:qa-dollar': [[2007, -0.31], [1997, -0.03]] },
+      standIn: { AGG: GOVERNMENT_BONDS },
+    }),
+    sources: [credit('yfinance', PUBLISHED.yfinance, ['others'], ['others'])],
   }
 }
 
@@ -208,7 +222,7 @@ const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
 export const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
 const as = (id, body) => ({ ...body, instrument: { id, kind: kindOf(id), name: FAILING[id] } })
-const answer = (id, end, asked = {}) => (end === 'study' ? study(id, asked) : (end === 'exposure' ? exposure : related)(id, asked.currency ?? 'USD'))
+const answer = (id, end, asked = {}) => (end === 'study' ? study(id, asked) : (end === 'exposure' ? (isCoin(id) ? exposure : besideIndex) : related)(id, asked.currency ?? 'USD'))
 /** The first coin under another name, with its own answer of what it moved with. */
 const bitWith = (id, besides) => (end, asked) => (end === 'exposure' ? besides(asked) : ok(as(id, answer('crypto:qa-bit', end, asked))))
 /** The first coin under another name, with funds that hold it: `change` says what comes in place of the answer that has them. */
@@ -252,8 +266,8 @@ const FAILS = {
   'crypto:qa-held-many': heldBy('crypto:qa-held-many', 7, alsoBy(coinCompanies(70))), 'crypto:qa-held-none': heldBy('crypto:qa-held-none', 7, alsoBy(NO_COIN_COMPANIES('none_reviewed'))),
   'crypto:qa-held-unread': heldBy('crypto:qa-held-unread', 7, alsoBy({ ...NO_COIN_COMPANIES('unavailable'), pending: ['holders'] })),
   'crypto:qa-held-broken': heldBy('crypto:qa-held-broken', 7, alsoBy({ holders: { ...coinCompanies(7).holders, count: null } })),
-  'index:qa-crowd': (end) => ok(as('index:qa-crowd', end === 'study' ? study('index:qa-prices') : crowd())),
-  'index:qa-early': (end, asked) => (end === 'study' ? ok(as('index:qa-early', study('index:qa-prices', asked))) : ok(as('index:qa-early', early()), 2000)),
+  'index:qa-crowd': (end) => ok(as('index:qa-crowd', end === 'related' ? crowd() : answer('index:qa-prices', end))),
+  'index:qa-early': (end, asked) => (end !== 'related' ? ok(as('index:qa-early', answer('index:qa-prices', end, asked))) : ok(as('index:qa-early', early()), 2000)),
   'index:qa-limit': LIMIT, 'crypto:qa-limit-coin': LIMIT,
   'index:qa-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
   'index:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
@@ -287,7 +301,7 @@ export function instrumentMarketsFixture(path, query = new URLSearchParams()) {
   }
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = decodeURIComponent(name)
   if (FAILS[id]) return FAILS[id](end, { line, currency })
-  if (!MARKETS[id] || (end === 'exposure' && !isCoin(id))) return null
+  if (!MARKETS[id] || (end === 'exposure' && !['crypto', 'index'].includes(kindOf(id)))) return null
   if (id === 'index:qa-partial' && end === 'related') return { status: 500, body: { detail: 'fixture failure' } }
   const none = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], levels: undefined }
   if (line && !Object.hasOwn(MARKETS[id].lines ?? {}, line)) return ok({ ...study(id), ...none, missing: 'no_source', line, basis: undefined, sources: undefined })
