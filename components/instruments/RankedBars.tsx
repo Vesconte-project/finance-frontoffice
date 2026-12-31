@@ -123,7 +123,7 @@ export default function RankedBars({
               <span className={styles.value}>
                 {row.value === null
                   ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} />
-                  : signed ? formatSignedInstrumentValue(row.value, unit) : formatInstrumentValue(row.value, unit)}
+                  : row.written ?? (signed ? formatSignedInstrumentValue(row.value, unit) : formatInstrumentValue(row.value, unit))}
               </span>
               {row.under ? <span className={styles.under}>{row.under}</span> : null}
             </>

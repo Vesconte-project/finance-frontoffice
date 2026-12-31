@@ -54,7 +54,7 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
     case 'points':
       return `${decimals(value, unit.decimals ?? 2, unit.most)}${short ? '' : ' pts'}`
     case 'index':
-      return `${decimals(value, Math.min(unit.decimals ?? 1, roomIn(value, unit.sent)))}${unit.after ?? ''}`
+      return `${decimals(value, Math.min(unit.decimals ?? 1, roomIn(value, unit.sent)), unit.most)}${unit.after ?? ''}`
     case 'count':
       return short && value >= 10_000
         ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: unit.decimals ?? 1 })

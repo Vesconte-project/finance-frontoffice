@@ -9,6 +9,7 @@ import { normalizeTickerIndexPayload } from '../lib/ticker-search'
 import { openFeatures } from './fixtures/features'
 import { FRAME } from './fixtures/frame'
 import { KEY, connectAI, openRouter, type Turn } from './fixtures/openrouter'
+import { quiet } from './fixtures/quiet'
 import { signIn, signInAs } from './fixtures/signed-in'
 
 /*
@@ -81,7 +82,7 @@ async function choiceIsInView(page: Page, covered: number) {
 
 async function openPanel(page: Page, path = '/stocks/QAS') {
   await page.goto(path)
-  await page.waitForLoadState('networkidle')
+  await quiet(page)
   await launch(page).click()
   await expect(field(page)).toBeFocused()
 }
@@ -90,7 +91,7 @@ for (const path of ['/stocks/QAS', '/calendar']) test(`closed, ${path} carries n
   const scripts: Promise<string>[] = []
   page.on('response', (response) => { if (/\.(js|css)(\?|$)/.test(response.url())) scripts.push(response.text().catch(() => '')) })
   const response = await page.goto(path)
-  await page.waitForLoadState('networkidle')
+  await quiet(page)
   const sent = [await response!.text(), ...(await Promise.all(scripts))].join('\n')
   expect(sent.length).toBeGreaterThan(100_000)
   for (const mark of ['data-assistant-panel', 'assistant-frame', FRAME, 'assistant-parts', 'Questions need your own AI']) expect(sent).not.toContain(mark)
@@ -234,7 +235,7 @@ test.describe('finding a part', () => {
 
   test('the keyboard alone moves through the list; Esc clears, then closes', async ({ page }) => {
     await page.goto('/stocks/QAS')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await launch(page).focus()
     await page.keyboard.press('Enter')
     await expect(field(page)).toBeFocused()
@@ -538,7 +539,7 @@ test.describe('finding a part', () => {
   test('pressing the star or Close moves the page and the panel together', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/QAS/fundamentals')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     const moving = () => page.evaluate(() => {
       const names = document.getAnimations().map(({ effect }) => (effect as KeyframeEffect | null)?.pseudoElement ?? '')
       return { panel: names.some((name) => name.includes('(page-room-column)')), page: names.filter((name) => /-group\(page-room-\d/.test(name)).length > 4,
@@ -636,7 +637,7 @@ test.describe('finding a part', () => {
   test('opening and closing leave the header as it was, and the next scroll starts from the place kept', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/QAS/fundamentals')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await scrollOnPage(page, 2600)
     await page.waitForTimeout(800)
     await scrollOnPage(page, -300)
@@ -760,7 +761,7 @@ test.describe('finding a part', () => {
     const moving = () => page.evaluate(() => document.getAnimations().filter(({ effect }) => (effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition')).length)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/QAS/ownership')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }))
     const star = page.locator('[data-assistant] > button')
     for (const press of [star, panel(page).getByRole('button', { name: 'Close' })]) {
@@ -788,7 +789,7 @@ test.describe('finding a part', () => {
 
   test('it leaves the page to the search, the menu and the end of the page', async ({ page }) => {
     await page.goto('/stocks/QAS')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await expect(launch(page)).toBeVisible()
     await page.locator('[data-site-header-row] input').first().click()
     await expect(page.locator('html')).toHaveClass(/has-header-menu/)
@@ -838,7 +839,7 @@ test.describe('finding a part', () => {
     for (const href of ['/stocks/QAFLC', '/indices/sp-500']) {
       await page.goto(href)
       await expect(page.locator('[data-instrument-page]')).toBeVisible()
-      await page.waitForLoadState('networkidle')
+      await quiet(page)
       await expect(page.locator('[data-assistant], [data-assistant-panel]'), href).toHaveCount(0)
     }
   })
@@ -872,10 +873,10 @@ test.describe('finding a part', () => {
     const push = (href: string) => page.evaluate((to) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(to), href)
     await page.goto('/stocks/QAS')
     await expect(launch(page)).toBeVisible()
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await push('/stocks/QAM/valuation')
     await expect(page).toHaveURL(/QAM\/valuation$/)
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     expect(await stars()).toEqual([true])
     await openFeatures(context, baseURL, 'closed')
     await push('/stocks/QAL')
@@ -894,7 +895,7 @@ test.describe('finding a part', () => {
     await expect(panel(page).locator('iframe')).toHaveCount(0)
     expect(reads).toEqual([])
     await page.goto('/stocks/QAS?currency=EUR')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await launch(page).click()
     await field(page).fill('multiples')
     await field(page).press('Enter')
@@ -1181,7 +1182,7 @@ test.describe('asking', () => {
     context.on('request', (request) => { if (request.url().startsWith(FRAME) || request.url().includes('openrouter')) elsewhere.push(request.url()) })
     reads.length = 0
     await page.goto('/stocks/QAM')
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     // The connection is not looked at until the panel opens.
     expect([...elsewhere, ...reads]).toEqual([])
     const second = await context.newPage()
@@ -1540,7 +1541,7 @@ test.describe('asking', () => {
     await ask(page, 'And now?')
     await expect(frameOf(page).getByText('OpenRouter did not say')).toBeVisible()
     await page.reload()
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     const inPage = await page.evaluate(() => [location.href, document.cookie, JSON.stringify(localStorage), JSON.stringify(sessionStorage), document.documentElement.outerHTML])
     for (const text of [...written, ...inPage]) expect(text).not.toContain(KEY)
     // The cookies are in assistant-chat.spec.ts.
@@ -1589,7 +1590,7 @@ test.describe('asking', () => {
     await expect.poll(() => page.evaluate(() => document.body.clientWidth === window.innerWidth)).toBe(true)
     await context.clearCookies({ name: 'model_lab_preview' })
     await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh())
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     await expect(page.locator('[data-assistant], iframe')).toHaveCount(0)
   })
 
@@ -1617,7 +1618,7 @@ test.describe('asking', () => {
     await expect(stop(page)).toHaveCount(0)
     await page.locator('.site-header').getByRole('button', { name: 'Today' }).click()
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
-    await page.waitForLoadState('networkidle')
+    await quiet(page)
     expect(sent).toEqual([])
   })
 

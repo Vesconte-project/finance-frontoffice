@@ -1240,6 +1240,22 @@ test('the supply of a crop fills three blocks of its tab, with one crop year on 
   assert.match(html, /<a href="https:\/\/example\.test\/licence"[^>]*>Licence<\/a>/)
 })
 
+test('the supply of a metal fills the block of its countries alone, and what its source does not have waits as before', async () => {
+  for (const slug of ['qa-nuggets', 'qa-flakes', 'qa-ingots']) {
+    const { html } = await draw('commodity', slug, { tab: 'supply-demand' }), text = textOf(html), name = `Qa ${slug.slice(3)}`
+    assert.deepEqual(headings(html), [`${name} in storage`, 'Producing countries', 'Supply and use', 'Demand forecasts'], slug)
+    assert.equal(waiting(html).length, 3, slug)
+    assert.doesNotMatch(text, /Not known|stocks as|\d\.0 (million )?(tonnes|kilograms)|years left|\bwe\b|\?/i, slug)
+    assert.match(text, /Source: Qa Mine Office, Metals of the World\. ?Shares(?: and the rest of the world)?: our calculation\. Last change/, slug)
+    assert.equal(text.match(/rounded by the source/g).length, 1, slug)
+    // One measure is no choice.
+    assert.equal(/role="radiogroup" aria-label="Measure"/.test(html), slug !== 'qa-ingots', slug)
+    const { html: economy } = await draw('commodity', slug, { tab: 'economy' })
+    assert.match(textOf(economy), /Which countries sell more than they buy, and what part of world trade that is\./, slug)
+    assert.doesNotMatch(economy, /Mine Office|No figures by country/, slug)
+  }
+})
+
 test('one that has both companies and a supply shows each in its own tab, and waits for neither', async () => {
   const both = { supply: () => supply('commodity:qa-maize') }, tab = async (tab) => (await draw('commodity', 'qa-metal', { tab, ...both })).html
   assert.match(textOf(await tab('supply-demand')), /World without China.*Rest of the world.*Change in stocks/)
@@ -1281,10 +1297,10 @@ test('net exports on their way keep the room of a full list, and nothing in it i
   assert.match(late, /^<div class="Market\.awaited">/)
 })
 
-test('a world without countries says so in both places, and what adds up to more than the world says that its shares are not worked out', async () => {
+test('a world without countries says so, and has no net exports to show, and what adds up to more than the world says that its shares are not worked out', async () => {
   const husks = textOf((await draw('commodity', 'qa-husks', { tab: 'supply-demand' })).html)
   assert.match(husks, /Producing countries: No figures by country/)
-  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Net exports by country: No figures by country/)
+  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Which countries sell more than they buy, and what part of world trade that is\./)
   assert.match(textOf((await draw('commodity', 'qa-chaff', { tab: 'supply-demand' })).html), /410\.0 million tonnes ?Not calculated/)
 })
 
