@@ -110,9 +110,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     const { events, here } = await eventsOf(view), page = instrumentHref('country', slug, 'calendar')
     // The market is asked for on every tab: its days cost no request more. What came out on them can fail, and they stay.
     const days = own.then((came): MarketDaysAnswer | Promise<MarketDaysAnswer> => (came.state !== 'ready' ? came : events.then((out) => marketDays(came.data, out.state === 'ready' ? out.data : null))))
-    const moves = own.then((came) => (came.state === 'ready' ? decisionMoves(came.data) : came))
+    const moves = own.then((came) => (came.state === 'ready' ? decisionMoves(came.data) : came)), movesHere = await inHand(moves)
     return {
-      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, moves: { blocks: { 'Moves on rate decisions': (waiting: React.ReactNode) => <DecisionsBlock name={name} page={page} first={events} moves={moves} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} waiting={waiting} /> } } },
+      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, moves: { blocks: { 'Moves on rate decisions': (waiting: React.ReactNode) => <DecisionsBlock name={name} page={page} first={events} answer={moves} here={movesHere} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} waiting={waiting} /> } } },
       foot: <SourceLines answers={[events, moves, days]} />,
     }
   }

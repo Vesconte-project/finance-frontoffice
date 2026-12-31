@@ -427,6 +427,43 @@ for (const width of [1440, 390, 360]) test(`the calendar has the usual move on r
   await expect(moves.locator('[data-being-built]')).toHaveCount(1)
 })
 
+for (const [width, height] of [[1440, 900], [768, 900], [390, 700], [360, 700]] as const) test(`moves on rate decisions that come late, or that there are none of, move nothing under them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  for (const [slug, has] of [['qa-tardy', true], ['qa-tardy-old', false]] as const) {
+    await page.goto(`/countries/${slug}/calendar`, { waitUntil: 'commit' })
+    const ids = ['moves', 'past', 'days'], before = await topsOf(page, ids, true, 'moves'), after = await topsOf(page, ids, false, 'moves')
+    for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${slug} ${id}: ${before} ${after}`).toBeLessThanOrEqual(12)
+    await expect(chapter(page, 'moves').getByText(has ? 'Usual move in a day' : 'Being built').filter({ visible: true })).toHaveCount(1)
+  }
+})
+
+test('moves on rate decisions that did not load say so alone, and the keyboard reaches their button and nothing else', async ({ page }) => {
+  await page.goto('/countries/qa-bent/calendar')
+  const moves = chapter(page, 'moves'), retry = moves.getByRole('button')
+  await expect(moves.getByText(/didn.t load/)).toBeVisible()
+  await expect(retry).toHaveCount(1)
+  /** Every stop of the Tab key inside the block, from the last one before it to the first one after it. */
+  const stops = async () => {
+    await page.evaluate(() => { const spot = document.querySelector('[data-research-chapter="moves"]')!; spot.setAttribute('tabindex', '-1'); (spot as HTMLElement).focus() })
+    const found: string[] = []
+    for (;;) {
+      await page.keyboard.press('Tab')
+      const at = await page.evaluate(() => (document.activeElement?.closest('[data-research-chapter="moves"]') ? document.activeElement.textContent!.trim() : null))
+      if (at === null || found.length > 5) return found
+      found.push(at)
+    }
+  }
+  expect(await stops()).toEqual([await retry.innerText()])
+  await retry.focus()
+  const asked = page.waitForRequest((request) => request.url().includes('/countries/qa-bent/calendar'))
+  await page.keyboard.press('Enter')
+  await asked
+  // What came has nothing to press: the keyboard goes past it.
+  await page.goto('/countries/qa-north/calendar')
+  await expect(moves.getByText('Usual move in a day')).toBeVisible()
+  expect(await stops()).toEqual([])
+})
+
 test('the calendar has the best and worst days of the market, and each lights its place on the line', async ({ page }) => {
   await page.goto('/countries/qa-north/calendar')
   const days = chapter(page, 'days')

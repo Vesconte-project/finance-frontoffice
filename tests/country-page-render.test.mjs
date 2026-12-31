@@ -557,7 +557,7 @@ test('the calendar says how far the market moves on rate decisions, or keeps the
   assert.match(moves(html), /Moves on rate decisions .*Qa Prices Since Jan 27, 2021, without dividends, in euros Usual move in a day .*Decision days 48 days .*0\.94% .*Other days 1,494 days .*1\.01% .*Largest on decision days May 29, 2024 .*\+1\.42% Dec 29, 2021 .*−1\.38%/)
   assert.match(textOf(html), /Moves on rate decisions and Largest daily moves · Source: Yahoo Finance · our calculation Rate decision dates · Source: Qa Reserve, calendar of its meetings\./)
   assert.ok(!waiting(html).includes('Moves on rate decisions'))
-  assert.match(moves((await country('iceland', '', {}, 'calendar')).html), /Left out without a price: 1 decision day and 12 other days\./)
+  assert.match(moves((await country('iceland', '', {}, 'calendar')).html), /Left out without a price: 1 decision day and 12 other changes\./)
   for (const slug of ['hungary', 'qa-isle', 'qa-harbor']) assert.match(moves((await country(slug, '', {}, 'calendar')).html), /Being built/, slug)
   assert.match(moves((await country('qa-north', '', { market: FAILED }, 'calendar')).html), /didn’t load/)
   // The events of the calendar are another answer.

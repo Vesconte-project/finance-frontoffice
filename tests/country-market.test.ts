@@ -340,13 +340,13 @@ test('the moves on rate decisions are drawn as sent, beside those of the other d
   const moves = movesOf(body)
   assert.deepEqual(moves.rows, [{ key: 'decisions', name: 'Decision days', basis: '48 days', value: 1.234 }, { key: 'others', name: 'Other days', basis: '1,494 days', value: 0.71 }])
   assert.deepEqual(moves.largest, [{ key: '2022-06-16', name: 'Jun 16, 2022', value: -3.3 }, { key: '2024-06-03', name: 'May 31 – Jun 3, 2024', value: 2.1 }])
-  assert.deepEqual([moves.market, moves.counts, moves.note], ['Qa Prices', 'Since Jan 27, 2021, without dividends, in euros', 'The usual move is the middle one at the close, up or down, whether or not the rate changed.'])
+  assert.deepEqual([moves.market, moves.counts, moves.note], ['Qa Prices', 'Since Jan 27, 2021, without dividends, in euros', 'The usual move is the middle one at the close, up or down, whether or not the rate changed. A small difference can be chance.'])
   assert.deepEqual(moves.sources.map(({ words, figures, ours }: Json) => [words, figures, ours]), [['Source: Yahoo Finance.', ['Moves on rate decisions'], ['Moves on rate decisions']], ['Source: Qa Reserve, calendar of its meetings.', ['Rate decision dates'], []]])
 })
 
 test('days left out for want of a price are counted, one in its own words', () => {
-  const left = (decisions: number, others: number) => { const body = sent(`${NORTH}/study`, 'line=market'); body.decisionDays.decisions.without = decisions; body.decisionDays.others.without = others; return movesOf(body).note.split('changed.')[1].trim() }
-  assert.deepEqual([left(0, 0), left(1, 0), left(0, 1), left(2, 1200)], ['', 'Left out without a price: 1 decision day.', 'Left out without a price: 1 other day.', 'Left out without a price: 2 decision days and 1,200 other days.'])
+  const left = (decisions: number, others: number) => { const body = sent(`${NORTH}/study`, 'line=market'); body.decisionDays.decisions.without = decisions; body.decisionDays.others.without = others; return movesOf(body).note.split('chance.')[1].trim() }
+  assert.deepEqual([left(0, 0), left(1, 0), left(0, 1), left(2, 1200)], ['', 'Left out without a price: 1 decision day.', 'Left out without a price: 1 other change.', 'Left out without a price: 2 decision days and 1,200 other changes.'])
 })
 
 test('a market without them has no moves, and those that are not what the contract says fail alone', () => {

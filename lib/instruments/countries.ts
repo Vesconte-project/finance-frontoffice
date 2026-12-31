@@ -130,18 +130,20 @@ function leftOut(holes: LargestDays['holes']): string[] {
 const marketName = ({ follows }: CountryMarket) => (follows ? `${follows.fund ? 'Fund ' : ''}${follows.name}` : 'Stock market')
 const inWords = (money: string | null) => (money ? `, in ${moneyWords(money)}` : '')
 const counted = (count: number, of: string) => `${count.toLocaleString('en-US')} ${count === 1 ? of : `${of}s`}`
+/** With some 50 decisions, chance alone moves the middle one by about 30%. */
+export const DECISIONS_NOTE = 'The usual move is the middle one at the close, up or down, whether or not the rate changed. A small difference can be chance.'
 /** Null where nothing is said of them: the place then waits. */
 export function decisionMoves(market: CountryMarket | null): Answer<DecisionMoves | null> {
   if (!market) return ready(null)
   if (market.decisions.state !== 'ready') return market.decisions
   const { decisions: { data: found }, context, money } = market
   if (!found) return ready(null)
-  const { decisions, others } = found, left = [...(decisions.without ? [counted(decisions.without, 'decision day')] : []), ...(others.without ? [counted(others.without, 'other day')] : [])]
+  const { decisions, others } = found, left = [...(decisions.without ? [counted(decisions.without, 'decision day')] : []), ...(others.without ? [counted(others.without, 'other change')] : [])]
   return ready({
     market: marketName(market), counts: `Since ${formatInstrumentDate(found.since)}, ${context}${inWords(money)}`,
     rows: [{ key: 'decisions', name: 'Decision days', basis: counted(decisions.days, 'day'), value: decisions.usual }, { key: 'others', name: 'Other days', basis: counted(others.days, 'day'), value: others.usual }],
     largest: found.largest.map(({ from, to, value }) => ({ key: to, name: markDate({ date: to, ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }), value })),
-    note: ['The usual move is the middle one at the close, up or down, whether or not the rate changed.', ...(left.length ? [`Left out without a price: ${left.join(' and ')}.`] : [])].join(' '), sources: found.sources,
+    note: [DECISIONS_NOTE, ...(left.length ? [`Left out without a price: ${left.join(' and ')}.`] : [])].join(' '), sources: found.sources,
   })
 }
 /** Null where the backend says no such days. An event is of a day when it came after the price before it, and a figure that is not the one of that day is not said. */
