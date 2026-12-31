@@ -185,6 +185,25 @@ test('which side of zero is harder stands over and under the line, and the range
   await expect(block).toContainText('Q4 2026: More banks tightened, every quarter since Q4 2025')
 })
 
+test('all of a stretch without a figure reads as one, also where the next figure is nearer', async ({ page }) => {
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${LENDING}-one/refinancing`)
+    const chart = door(page).getByRole('slider'), blank = door(page).locator('[data-series-gap]')
+    await chart.scrollIntoViewIfNeeded()
+    await expect(blank).toHaveCount(1)
+    const plot = (await door(page).locator('[data-series-chart] [data-chart-variant] svg > rect').last().boundingBox())!
+    // From the first quarter drawn to the last one.
+    const [first, last] = ['2025-01-01', '2026-10-01'].map((day) => Date.parse(day)), over = (day: string) => page.mouse.move(plot.x + plot.width * (Date.parse(day) - first) / (last - first), plot.y + plot.height / 2)
+    for (const day of ['2026-01-05', '2026-02-20', '2026-03-28']) {
+      await over(day)
+      await expect(chart, `${width} wide, ${day}`).toHaveAttribute('aria-valuetext', 'Q1 2026: Not published')
+    }
+    await over('2026-04-06')
+    await expect(chart).toHaveAttribute('aria-valuetext', /^Q2 2026: /)
+  }
+})
+
 test('each way of having no lending figures leaves the place as it was', async ({ page }) => {
   for (const way of ['none', 'old', 'down', 'broken']) {
     await page.goto(`${LENDING}-${way}/refinancing`)

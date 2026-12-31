@@ -12,7 +12,7 @@ import { placeReading } from '@/lib/chart-measure'
 import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
-import { gapAt, gapsOf, heldFrom, lastTime, logTicks, manyGaps, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
+import { gapAt, gapsOf, heldFrom, lastTime, logTicks, manyGaps, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
 import { RECOUNTED, RECOUNTED_ALONE } from '@/lib/instruments/recounted'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
@@ -415,7 +415,8 @@ export default function SeriesChart({
             const read = (event: PointerEvent<SVGRectElement>) => {
               const rect = event.currentTarget.getBoundingClientRect()
               const share = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
-              setStopIndex(nearestStop(stops, from + share * (to - from)))
+              // Only where no line has a value is it the blank that is read: another line has its own there.
+              setStopIndex(stopAt(stops, shownGaps.filter(({ series: key }) => key === undefined || series.length === 1), from, from + share * (to - from)))
             }
             const readMark = stopIndex === null ? null : markAt(stopIndex, ((to - from) / box.width) * 9)
             const key = `${range?.key}:${stops.length}`

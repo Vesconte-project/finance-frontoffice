@@ -404,6 +404,39 @@ test('a path is joined to what followed only right before it', () => {
   assert.deepEqual([alone([at('2025', 3)]), alone([at('2024', 2), at('2025', 3)])], [true, false])
 })
 
+test('the last known rate holds to the first meeting after it whose rate is not known, and stops there', () => {
+  const at = (date, value) => ({ date, value }), known = [at('2026-09-16', 3.625), at('2026-10-28', 3.875)], unknown = ['2026-12-09', '2027-01-27'], newest = (...points) => ({ key: 'n', label: 'Newest edition', asOf: '2026-10', after: '2026-10-28', points })
+  const drawn = (width, points, more) => {
+    size = width
+    try {
+      const html = renderToStaticMarkup(React.createElement(ExpectedPath, { ariaLabel: 'Qa', unit: UNIT, stepped: true, data: { actual: { label: 'What followed', points, ...more }, expected: more.expected ?? [] } }))
+      const lines = [...html.matchAll(/<path d="([^"]*)" class="ExpectedPath\.actual"/g)].map((match) => match[1]), divide = Number(/<line x1="([\d.]+)"[^>]*class="ExpectedPath\.divide"/.exec(html)[1])
+      const ahead = /<rect x="([\d.]+)"[^>]*? width="([\d.]+)"[^>]*class="ExpectedPath\.ahead"/.exec(html), dated = />([^<]+)<\/text>/.exec(html.slice(html.indexOf('ExpectedPath.label')))[1]
+      return { html, lines, end: Number(lines.at(-1).match(/H([\d.]+)V[\d.]+$/)?.[1]), divide, ahead: ahead.slice(1).map(Number), dated }
+    } finally { size = 900 }
+  }
+  for (const width of [900, 300]) for (const expected of [undefined, [newest(at('2026-12-09', 4))], [newest(at('2026-12-09', 4), at('2027-01-27', 4), at('2027-03-17', 4.25))]]) {
+    const { html, lines, end, divide, ahead, dated } = drawn(width, known, { unknown, expected }), why = `${width}, ${expected?.[0].points.length ?? 0}`
+    assert.equal(lines.length, 1, why)
+    // The rate of October is a line up to December, and what is expected begins there.
+    assert.ok(Math.abs(end - divide) < 0.1 && Math.abs(ahead[0] - divide) < 0.1 && end > Number(lines[0].match(/H([\d.]+)V/)[1]) + 5, `${why}: ${lines[0]}, ${divide}`)
+    assert.ok(end <= width - 40, why)
+    assert.equal(dated, 'Dec 9, 2026', why)
+    // At rest the chart is read where the last rate is known.
+    assert.match(html, /aria-valuetext="Oct 28, 2026: What followed 3\.875%/, why)
+    assert.ok(!html.includes('data-only'), why)
+  }
+  // Its table has a row for each meeting whose rate is not known, in its place, and never the rate from before it.
+  opened = true
+  try {
+    const rows = tableOf(drawn(900, [...known, at('2027-03-17', 4)], { unknown: ['2026-12-09', '2027-01-27'] }).html, 'Qa').filter((row) => row.Source === 'What followed')
+    assert.deepEqual(rows.map((row) => [row.Date, row.Value]), [['Mar 17, 2027', '4.0%'], ['Jan 27, 2027', 'Not known'], ['Dec 9, 2026', 'Not known'], ['Oct 28, 2026', '3.875%'], ['Sep 16, 2026', '3.625%']])
+  } finally { opened = false }
+  // One rate alone is a line too. With none unknown after it, it ends on its own day.
+  assert.match(drawn(300, known.slice(1), { unknown }).lines[0], /^M[\d. ]+H/)
+  assert.equal(drawn(900, known, { unknown: ['2026-10-01'], expected: [newest(at('2026-12-09', 4))] }).dated, 'Oct 28, 2026')
+})
+
 test('a survey that begins two years after the last figure has no line to it, on the page too', async () => {
   const came = answer('central-bank:qa-reserve').settled.data, [rate] = came.forecasts, before = await bank('qa-reserve', ready(came))
   // The newest edition says nothing of this year.
