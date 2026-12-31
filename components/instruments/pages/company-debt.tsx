@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
 import Answered from '@/components/instruments/Answered'
+import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { usePagedList } from '@/components/instruments/pages/paged-list'
 import RankedBars from '@/components/instruments/RankedBars'
@@ -12,7 +13,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { writeFigure } from '@/lib/companies/format'
 import type { Answer } from '@/lib/instruments/answer'
 import { capital } from '@/lib/companies/figures'
-import { besideDue, datesWords, DEBT_WORD, debtAskWords, dueName, FIRST_DEBTS, LEASES, leftOutWords, NOT_THE_BONDS, outsideWords, stepWords, TWICE, whoseWords, whyFewDebts, type CompanyDebt, type DebtDue, type DebtFigure, type DebtPage, type DebtRow, type DebtScope, type DebtSort } from '@/lib/instruments/company-debt'
+import { besideDue, datesWords, DEBT_WORD, debtAskWords, dueName, FIRST_DEBTS, LEASES, leftOutWords, NOT_THE_BONDS, outsideWords, paleWords, stepWords, TWICE, whoseWords, whyFewDebts, type CompanyDebt, type DebtDue, type DebtFigure, type DebtPage, type DebtRow, type DebtScope, type DebtSort } from '@/lib/instruments/company-debt'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import list from './CountryCompanies.module.css'
@@ -24,7 +25,11 @@ type At<Came> = {
   name: string
   /** The address the reader is at. */
   page: string
-  debt: Answer<Came | null>
+  /** The tab's first answer, which says for all of them that a limit is reached. */
+  first?: Promise<Answer<unknown>>
+  debt: Promise<Answer<Came | null>>
+  /** The same, when it was here as the page was laid out: the block then takes the height it has. */
+  here: Answer<Came | null> | null
   /** The place that waits, where there are none. */
   waiting: ReactNode
 }
@@ -32,6 +37,18 @@ const moneyIn = (currency: string) => ({ kind: 'money-compact', currency }) as c
 const many = (count: number) => count.toLocaleString('en-US')
 const PART = { kind: 'percent', part: true } as const, COUNT = { kind: 'count' } as const
 const sentences = (...all: readonly (string | false | null | undefined)[]) => all.filter(Boolean).join(' ')
+
+/** One of them, when its own answer is here. Late, it keeps the room of a full one (`room`, laid out unseen) whatever comes, so that nothing under it moves. */
+function Placed<Came>({ title, room, debt, here, waiting, children, ...at }: At<Came> & { title: string; room: ReactNode; children: (came: Came) => ReactNode }) {
+  const inRoom = (inside: ReactNode) => (here ? inside : <InPlaceOf place={room}>{inside}</InPlaceOf>)
+  return <Answered answer={here ?? debt} ticker={at.name} {...at} name={title} limit="instrument" around={inRoom}>{(came) => inRoom(came ? children(came) : waiting)}</Answered>
+}
+
+/** Figures that are nobody's, for the room they take: every reason and long names, so that no real block is taller. */
+const LEFT_OUT = { unavailable: 1000, incomplete: 100, checking: 100, 'out-of-date': 100, currency: 100, 'not-collected': 100, 'with-leases': 100, 'no-interest': 100 }
+const PART_DUE = { value: 1e12, companies: 1000, notSaid: 0 }, DAY = '2000-12-31'
+const ROOM_SCOPE: DebtScope = { country: 'US', currency: 'USD', companies: 1000, financial: 1000, sectorUnknown: 100, countryUnknown: 100 }
+const ROOM_DUE: DebtDue = { few: false, of: 1000, without: { ...LEFT_OUT, 'with-leases': 0, 'no-interest': 0 }, known: 1e13, share: 50, years: [2001, 2002, 2003, 2004, 2005].map((year) => ({ ...PART_DUE, year })), now: 2001, after: { ...PART_DUE, year: 2005 }, undated: { ...PART_DUE, year: 2004 }, passed: { ...PART_DUE, year: 2000 }, from: DAY, to: DAY, moved: 100 }
 
 /* ---------- What is due in each year ---------- */
 
@@ -57,15 +74,13 @@ function Due({ scope, due }: { scope: DebtScope; due: DebtDue }) {
             />
           </>
         )}
-      <p className={styles.said}>{sentences(datesWords(due), leftOutWords(due, 'with no repayment table'), NOT_THE_BONDS)}</p>
+      <p className={styles.said}>{sentences(!due.few && paleWords(due), datesWords(due), leftOutWords(due, 'with no repayment table'), NOT_THE_BONDS)}</p>
     </InstrumentPanel>
   )
 }
 
 /** How much they have to repay in each year ahead. */
-export function MaturitiesBlock({ debt, waiting, ...at }: At<DebtAhead>) {
-  return <Answered answer={debt} ticker={at.name} {...at} name={MATURITIES} limit="instrument">{(came) => (came ? <Due {...came} /> : waiting)}</Answered>
-}
+export const MaturitiesBlock = (at: At<DebtAhead>) => <Placed {...at} title={MATURITIES} room={<Due scope={ROOM_SCOPE} due={ROOM_DUE} />}>{(came) => <Due {...came} />}</Placed>
 
 /* ---------- Debt beside profit ---------- */
 
@@ -124,11 +139,13 @@ function DebtList({ id, page, first, scope }: { id: string; page: string; first:
   )
 }
 
-/** How easily their profit covers the interest, and which they are. */
-export function DebtProfitBlock({ id, debt, waiting, ...at }: At<CompanyDebt> & { id: string }) {
-  return (
-    <Answered answer={debt} ticker={at.name} {...at} name="Debt and profit" limit="instrument">
-      {(came) => (came ? <div className={styles.stack}><Cover scope={came.scope} cover={came.cover} /><DebtList id={id} page={at.page} first={came.list} scope={came.scope} /></div> : waiting)}
-    </Answered>
-  )
+const Both = ({ id, page, came: { scope, cover, list: first } }: { id: string; page: string; came: Pick<CompanyDebt, 'scope' | 'cover' | 'list'> }) => <div className={styles.stack}><Cover scope={scope} cover={cover} /><DebtList id={id} page={page} first={first} scope={scope} /></div>
+const ROOM_ROW = { name: 'A company with a long name and more', href: '/stocks', sector: 'Communication Services', end: DAY, debt: 1.11e11, profit: 1.11e11, interest: 1.11e11, debtToProfit: 11.1, interestCover: 11.1, leases: false, without: {} }
+const ROOM_BOTH = {
+  scope: ROOM_SCOPE,
+  cover: { few: false, of: 1000, without: LEFT_OUT, steps: [[null, null], [0, 1], [1, 2], [2, 4], [4, 8], [8, null]].map(([from, to]) => ({ from, to, companies: 100, debt: 1.11e11, share: 11.1 })) },
+  list: { version: '', count: 1000, rows: Array.from({ length: 100 }, (_, at) => ({ ...ROOM_ROW, key: String(at) })) },
 }
+
+/** How easily their profit covers the interest, and which they are. */
+export const DebtProfitBlock = ({ id, ...at }: At<CompanyDebt> & { id: string }) => <Placed {...at} title="Debt and profit" room={<Both id={id} page={at.page} came={ROOM_BOTH} />}>{(came) => <Both id={id} page={at.page} came={came} />}</Placed>

@@ -89,23 +89,28 @@ export function whyFewDebts({ of, without }: DebtCount, companies: number): stri
 
 /** Who they are. */
 export const whoseWords = ({ country }: DebtScope) => `companies on this site based in ${/^[A-Z]+$/.test(country) ? 'the ' : ''}${country}`
-export const NOT_THE_BONDS = 'These companies are not the ones whose bonds are in the yield of this page.'
-export const datesWords = ({ from, to }: DebtDue) => (from && to ? `Accounts from ${formatInstrumentDate(from)} to ${formatInstrumentDate(to)}. Debt repaid or borrowed since is not in them.` : null)
+export const NOT_THE_BONDS = 'These are not the companies whose bonds are in this page’s yield.'
+export const datesWords = ({ from, to }: DebtDue) => (from && to ? `Accounts from ${formatInstrumentDate(from)} to ${formatInstrumentDate(to)}.` : null)
+/** Why one column is pale. */
+export const paleWords = ({ years, now }: DebtDue) => (years.some(({ year }) => year === now) ? `${now} is pale: some may be repaid by now.` : null)
 /** Who is not asked at all. */
 export function outsideWords({ financial, sectorUnknown, countryUnknown }: DebtScope): string {
   const out = [...(financial ? [`${many(financial)} banks, insurers and mortgage owners`] : []), ...(sectorUnknown ? [`${many(sectorUnknown)} with no known sector`] : [])]
   return [...(out.length ? [`Not counted: ${out.join(', and ')}.`] : []), ...(countryUnknown ? [`${many(countryUnknown)} ${countryUnknown === 1 ? 'other on this site has' : 'others on this site have'} no known country.`] : [])].join(' ')
 }
-export const TWICE = 'The debt of a maker of cars or machines can include that of its own bank. A company controlled by another listed one is in the accounts of both, so its debt counts twice.'
-export const LEASES = 'Debt from Yahoo includes leases: it is listed after the others and is in no sum.'
+export const TWICE = 'Debt of a maker of cars or machines can include its own bank’s. A company controlled by another listed one counts twice.'
+export const LEASES = 'Debt from Yahoo includes leases: it is in no sum, and by debt it is listed after that of the filings.'
+/** What the known debt has that no column can, and what it does not have. */
+export const KNOWN = 'Known debt has commercial paper, due in weeks and in no column, but not debt that only Yahoo gives.'
 
 /** What the columns do not have: what is over, what has no year, and fiscal years moved to calendar ones. */
-export function besideDue({ undated, passed, moved }: DebtDue, unit: InstrumentUnit): string {
+export function besideDue({ undated, passed, moved, share }: DebtDue, unit: InstrumentUnit): string {
   const worth = ({ value }: DueYear) => (value === null ? 'an amount not known' : formatInstrumentValue(value, unit))
-  const out = [...(undated ? [`${worth(undated)} due after ${undated.year} with no year given`] : []), ...(passed ? [`${worth(passed)} that was due by the end of ${passed.year}`] : [])]
+  const out = [...(undated ? [`${worth(undated)} due after ${undated.year} with no year given`] : []), ...(passed ? [`${worth(passed)} due by the end of ${passed.year}`] : [])]
   return [
     ...(out.length ? [`Not in a column: ${out.join(', and ')}.`] : []),
-    ...(moved ? [`${many(moved)} ${moved === 1 ? 'company has a fiscal year that does' : 'companies have fiscal years that do'} not end in December: each is in the calendar year with most of its months.`] : []),
+    ...(share === null ? [] : [KNOWN]),
+    ...(moved ? [`The fiscal year of ${many(moved)} ${moved === 1 ? 'company' : 'companies'} is in the calendar year with most of its months.`] : []),
   ].join(' ')
 }
 /** "Due in 2027, 1,012 companies". */

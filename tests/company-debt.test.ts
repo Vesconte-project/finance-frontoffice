@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { besideDue, DEBT_SORTS, leftOutWords, outsideWords, stepWords, whoseWords, whyFewDebts, type CompanyDebt, type DebtAsk } from '../lib/instruments/company-debt'
+import { besideDue, DEBT_SORTS, KNOWN, leftOutWords, outsideWords, paleWords, stepWords, whoseWords, whyFewDebts, type CompanyDebt, type DebtAsk } from '../lib/instruments/company-debt'
 import { readCompanyDebt, readDebtPage } from '../lib/instruments/company-debt-reader'
 import { AnswerError } from '../lib/instruments/contract'
 // The answers of the stub backend.
@@ -30,8 +30,14 @@ test('those left out are said with the reason of each, the most common first, an
   assert.equal(outsideWords(read().scope), 'Not counted: 27 banks, insurers and mortgage owners, and 4 with no known sector. 12 others on this site have no known country.')
 })
 
-test('what stands in no column is said with its amount', () => {
-  assert.equal(besideDue(read().due, { kind: 'money-compact', currency: 'USD' }), 'Not in a column: $45.02B due after 2029 with no year given, and $8.4B that was due by the end of 2025. 20 companies have fiscal years that do not end in December: each is in the calendar year with most of its months.')
+test('what stands in no column is said with its amount, and what the known debt has and leaves out', () => {
+  const { due } = read(), unit = { kind: 'money-compact', currency: 'USD' } as const
+  assert.equal(besideDue(due, unit), `Not in a column: $45.02B due after 2029 with no year given, and $8.4B due by the end of 2025. ${KNOWN} The fiscal year of 20 companies is in the calendar year with most of its months.`)
+  assert.match(KNOWN, /commercial paper, due in weeks and in no column, but not debt that only Yahoo gives/)
+  // Without the known debt nothing is said of it.
+  assert.ok(!besideDue({ ...due, share: null }, unit).includes(KNOWN))
+  assert.equal(paleWords(due), '2026 is pale: some may be repaid by now.')
+  assert.equal(paleWords({ ...due, now: 2025 }), null)
 })
 
 test('a number that is not there has a reason and is never zero, and a debt with leases is marked', () => {

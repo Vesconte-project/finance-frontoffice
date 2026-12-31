@@ -77,3 +77,39 @@ test('a market without the answer keeps both places, and one that failed can be 
   await page.goto(`${DEBT}-down/companies`)
   await expect(carry(page).getByRole('button', { name: 'Try again' })).toBeVisible()
 })
+
+/** Each late answer with the blocks that do not wait for it. */
+const lending = (page: Page) => page.locator('[data-research-chapter="door"]').filter({ visible: true }), funds = (page: Page) => page.locator('[data-research-chapter="funds"]').filter({ visible: true })
+const LATE = [...['', '-none', '-down'].flatMap((way) => [[`${DEBT}-late${way}/refinancing`, lending], [`${DEBT}-late${way}/companies`, funds]] as const), ['/credit/qa-lending-late/refinancing', (page: Page) => page.locator('[data-being-built]').filter({ hasText: 'Debt maturities', visible: true })]] as const
+
+for (const width of [1440, 768, 390, 320]) test(`a late answer holds back no other block and moves no chapter, whatever it says, ${width} wide`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width, height: 900 })
+  // The top of every chapter each time it changes, once the fonts are here.
+  await page.addInitScript(() => {
+    const kept = window as unknown as { tops: Record<string, number[]> }
+    kept.tops = {}
+    const look = () => {
+      if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
+        if (!node.offsetParent) continue
+        const top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[node.dataset.researchChapter!] ??= [])
+        if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  const moved: Record<string, unknown> = {}
+  for (const [path, other] of LATE) {
+    await page.goto(path, { waitUntil: 'commit' })
+    const busy = page.locator('[aria-busy="true"]')
+    await expect(busy, path).toHaveCount(1)
+    await expect(other(page), path).toBeVisible()
+    expect(await busy.count(), `${path}: the other block came first`).toBe(1)
+    await expect(busy, path).toHaveCount(0, { timeout: 20_000 })
+    await page.waitForTimeout(300)
+    const away = Object.entries(await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops)).filter(([, seen]) => seen.length > 1)
+    if (away.length) moved[path] = away
+  }
+  expect(moved).toEqual({})
+})

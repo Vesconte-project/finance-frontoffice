@@ -1155,17 +1155,18 @@ test('what companies have to repay: the columns are the years sent, with how muc
   assert.deepEqual(waiting(html), ['Old and new rates', 'Added interest by company', 'New bonds', 'Bank lending standards'])
   assert.match(text, /Debt maturities Companies on this site based in the US 86\.9% of \$1\.39T of known debt is owed by the 98 companies counted, of 140/)
   assert.match(html, /aria-valuetext="Due after 2030, \d+ companies, every later year together: To repay \$[\d.]+B"/)
-  assert.match(text, /Accounts from Jan 31, 2025 to Jun 30, 2026\. .*Left out: 21 with no repayment table, .*These companies are not the ones whose bonds are in the yield/)
+  assert.match(text, /2026 is pale: some may be repaid by now\. Accounts from Jan 31, 2025 to Jun 30, 2026\. Left out: 21 with no repayment table, .*These are not the companies whose bonds are in this page’s yield\./)
   assert.match(text, /\$45\.02B due after 2029 with no year given/)
   assert.match(text, /Source: company filings/)
-  assert.doesNotMatch(text, /Yahoo|NaN|undefined/)
+  assert.match(text, /Known debt has commercial paper, due in weeks and in no column, but not debt that only Yahoo gives\./)
+  assert.doesNotMatch(text, /Yahoo Finance|NaN|undefined/)
 })
 
 test('debt beside profit: companies by times covered with their debt, and the list with a reason for every number that is not there', async () => {
   const { html } = await draw('credit', 'qa-debt', { tab: 'companies' }), text = textOf(html), { steps, of } = sent('credit:qa-debt/debt').cover
   assert.deepEqual(waiting(html).slice(0, 2), ['Shares and bonds', '-'])
   assert.match(text, new RegExp(`No profit \\$[\\d.]+B of debt, [\\d.]+% ${steps[0].companies} Less than once .* 8 times or more .*${of} of 140 companies on this site based in the US are counted\\. Left out: `))
-  assert.match(text, /Debt from Yahoo includes leases: it is listed after the others and is in no sum\./)
+  assert.match(text, /Debt from Yahoo includes leases: it is in no sum, and by debt it is listed after that of the filings\./)
   assert.match(html, /href="\/stocks\/QD001"/)
   assert.doesNotMatch(text, /NaN|undefined|null/)
 })
@@ -1182,7 +1183,7 @@ test('debt keeps its places without an answer, says too few and unread, and a li
     assert.match(text, /Companies \d+ companies, in US dollars/)
   }
   debt = FAILED
-  try { assert.match(textOf((await draw('credit', 'qa-debt', { tab: 'refinancing' })).html), /Debt maturities didn.t load|Debt maturities/) } finally { debt = null }
+  try { const { html } = await draw('credit', 'qa-debt', { tab: 'refinancing' }); assert.match(html, /data-instrument-panel="notice"/); assert.ok(!waiting(html).includes('Debt maturities')) } finally { debt = null }
   debt = lending = LIMIT
   try { assert.equal(textOf((await draw('credit', 'qa-debt', { tab: 'refinancing' })).html).split('in about 4 minutes').length - 1, 1) } finally { debt = lending = null }
 })
