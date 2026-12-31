@@ -57,12 +57,18 @@ test('what no source here has is said, a backend without the lines did not load,
   await expect(chapter(page, 'others')).toContainText('Ten years to Q2 2026')
 })
 
-test('an answer that comes late keeps the page where it is', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+// Letters are a little wider or narrower on another machine, and a line then takes a second row.
+for (const [width, height, letters] of [[1440, 900, 0], [1024, 900, 0], [768, 900, 0], [768, 900, 0.1], [390, 700, 0], [320, 700, 0]] as const) test(`an answer that comes late keeps the page where it is, ${width} wide${letters ? `, letters ${letters} px wider` : ''}`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  if (letters) await page.addInitScript((wider) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(`* { letter-spacing: ${wider}px !important }`)
+    document.adoptedStyleSheets = [sheet]
+  }, letters)
   await page.goto(homes('qa-homes-late'), { waitUntil: 'commit' })
-  const ids = ['regions', 'commercial', 'taxes', 'others', 'companies']
+  const ids = ['prices', 'regions', 'rates', 'incomes', 'loans', 'commercial', 'investment', 'taxes', 'others', 'companies']
   const before = await topsOf(page, ids, true, 'prices'), after = await topsOf(page, ids, false)
-  for (const [at, id] of ids.entries()) expect(Math.abs(after[at] - before[at]), id).toBeLessThanOrEqual(8)
+  for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(8)
 })
 
 test('the property companies open in the order asked for, and the full list on their sector', async ({ page }) => {

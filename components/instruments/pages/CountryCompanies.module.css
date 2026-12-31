@@ -54,26 +54,13 @@
   --lines: 6;
 }
 
-/* Five rows on a phone and ten from 768px, with its note. */
-.propertyRoom {
-  --room: 60.5rem;
-}
-
 @media (min-width: 360px) {
-  .propertyRoom {
-    --room: 51.8rem;
-  }
-
   .listRoom {
     --room: 101rem;
   }
 }
 
 @media (min-width: 430px) {
-  .propertyRoom {
-    --room: 46rem;
-  }
-
   .marketRoom {
     --room: 72.5rem;
   }
@@ -90,10 +77,6 @@
 }
 
 @media (min-width: 600px) {
-  .propertyRoom {
-    --room: 43rem;
-  }
-
   .mapRoom {
     --room: calc(40rem + 69vw);
     --around: 15rem;
@@ -112,10 +95,6 @@
 
 /* From here the list opens on more rows, on two lines each until the table has the width for its columns. */
 @media (min-width: 768px) {
-  .propertyRoom {
-    --room: 66rem;
-  }
-
   .marketRoom {
     --room: 84.5rem;
     --around: 15rem;
@@ -132,10 +111,6 @@
 }
 
 @media (min-width: 840px) {
-  .propertyRoom {
-    --room: 44.7rem;
-  }
-
   .listRoom {
     --room: 66rem;
   }

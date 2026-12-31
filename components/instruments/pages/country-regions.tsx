@@ -16,8 +16,9 @@ import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { dataOf, heldOf, limitOf, useKeyedReads, type Held } from '@/hooks/useKeyedReads'
 import { NO_FIGURES, NO_FIGURES_HERE } from '@/lib/instruments/country-figures'
+import { roomRegions } from '@/lib/instruments/country-rooms'
 import { outlinesOf, type Outlines } from '@/lib/instruments/outlines'
-import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, ROOMS, rentWords, FEW_PLACES, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
+import { calledOf, foundIn, leftOut, lineWords, MARKS, missingOf, placeFigure, placeIn, placeWords, ranked, rentWords, FEW_PLACES, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type NoPlaces, type Place, type PlaceFigure, type PlaceLine, type PlacesView, type RegionsOpening } from '@/lib/instruments/regions'
 import styles from './CountryRegions.module.css'
 
 /**
@@ -26,13 +27,17 @@ import styles from './CountryRegions.module.css'
  * has the width; a country of one region has its line alone. A long list has a box to find a place by its name.
  */
 const REGIONS = 'Regions'
-/** Under that of the map, the list and the line, which is another at each width: `.late` keeps it, and stretches a panel to it. */
-const ROOM = 'calc(var(--regions-room) - 4rem)'
 type Open = RegionsOpening & { /** The country, as the backend names it. */ id: string; known: string | null; page: string }
 
 export function RegionsChapter({ id, known, regions, waiting, ...at }: At & { id: string; known: string | null; regions: Came<RegionsOpening>; /** The chapter as it waits. */ waiting: ReactNode }) {
-  const chapter = (inside: ReactNode) => <ResearchChapter id="regions" label={REGIONS}><div className={'then' in regions ? styles.late : undefined}>{inside}</div></ResearchChapter>
-  return <div className={styles.rooms} data-room={ROOMS[id]}><Block answer={regions} title={REGIONS} room={ROOM} waiting={waiting} around={chapter} {...at}>{(came) => chapter(<Regions {...came} id={id} known={known} page={at.page} />)}</Block></div>
+  const chapter = (inside: ReactNode, unseen?: true) => <ResearchChapter id={unseen ? 'regions-place' : 'regions'} label={REGIONS}>{inside}</ResearchChapter>
+  return <Block answer={regions} title={REGIONS} room={<Room id={id} page={at.page} />} waiting={waiting} chapter={chapter} {...at}>{(came) => <Regions {...came} id={id} known={known} page={at.page} />}</Block>
+}
+
+/** As many places as the country has, none of them real. It is drawn from what is in hand, so it asks for nothing but the outlines, which the map will need. */
+function Room({ id, page }: Pick<Open, 'id' | 'page'>) {
+  const [opening] = useState(() => roomRegions(id))
+  return <Regions {...opening} id={id} known={null} page={page} />
 }
 
 /** In the place of figures that did not come, with the room of the ones before. */

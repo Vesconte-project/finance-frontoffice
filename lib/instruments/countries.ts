@@ -107,7 +107,7 @@ export type CountryMarket = {
 export type LargestDays = { since: InstrumentDate; /** The last day with a price before each long stretch without one, and the first after it. The change over it is in neither list. */ holes: readonly { from: InstrumentDate; to: InstrumentDate }[]; best: readonly DayStep[]; worst: readonly DayStep[]; sources: IndicatorSources }
 export type DayStep = { from: InstrumentDate; to: InstrumentDate; value: number }
 
-/** The size in the middle of some changes, up or down, how many they are, and how many were left out for want of a price. */
+/** The size in the middle of some changes, up or down, how many they are, and how many were left out: a price is missing, or the market was closed for more than 14 days. */
 export type UsualMove = { usual: number; days: number; without: number }
 export type DecisionDays = { since: InstrumentDate; decisions: UsualMove; others: UsualMove; /** The largest of them, up or down. */ largest: readonly DayStep[]; sources: IndicatorSources }
 /** The same as it is drawn. */
@@ -143,7 +143,7 @@ export function decisionMoves(market: CountryMarket | null): Answer<DecisionMove
     market: marketName(market), counts: `Since ${formatInstrumentDate(found.since)}, ${context}${inWords(money)}`,
     rows: [{ key: 'decisions', name: 'Decision days', basis: counted(decisions.days, 'day'), value: decisions.usual }, { key: 'others', name: 'Other days', basis: counted(others.days, 'day'), value: others.usual }],
     largest: found.largest.map(({ from, to, value }) => ({ key: to, name: markDate({ date: to, ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }), value })),
-    note: [DECISIONS_NOTE, ...(left.length ? [`Left out without a price: ${left.join(' and ')}.`] : [])].join(' '), sources: found.sources,
+    note: [DECISIONS_NOTE, ...(left.length ? [`Left out for a missing price or a long closure: ${left.join(' and ')}.`] : [])].join(' '), sources: found.sources,
   })
 }
 /** Null where the backend says no such days. An event is of a day when it came after the price before it, and a figure that is not the one of that day is not said. */

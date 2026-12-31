@@ -89,6 +89,17 @@
   }
 }
 
+/* A country's figures differ in length by more than what is left of the line up to here. */
+@media (1024px <= width < 1200px) {
+  [data-instrument-band='country'] div:has(> .meta > .control) {
+    display: contents;
+  }
+
+  [data-instrument-band='country'] .meta:has(> .control) {
+    flex-basis: 100%;
+  }
+}
+
 @media (max-width: 767.98px) {
   /* Said again further down the page. */
   .wide {

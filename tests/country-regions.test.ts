@@ -5,9 +5,10 @@ import { GET as getLine } from '../app/api/instruments/[id]/place-line/route'
 import { GET as getPlaces } from '../app/api/instruments/[id]/places/route'
 import { AnswerError } from '../lib/instruments/contract'
 import { NOT_YET } from '../lib/instruments/country-figures'
+import { PLACES, roomRegions } from '../lib/instruments/country-rooms'
 import { centreOf, nextPlace } from '../lib/instruments/outline-geometry'
 import { OUTLINES, outlinesOf } from '../lib/instruments/outlines'
-import { calledOf, foundIn, lineWords, leftOut, missingOf, placeIn, ranked, rentWords, ROOMS, rowsOf, SEARCHED, shadeLimits, shadesOf, viewWords, withoutWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
+import { calledOf, foundIn, lineWords, leftOut, missingOf, placeIn, ranked, rentWords, rowsOf, shadeLimits, shadesOf, viewWords, withoutWords, type Place, type PlaceLevel, type PlacesView } from '../lib/instruments/regions'
 import { readOpening, readPlaceLine, readPlaces } from '../lib/instruments/regions-reader'
 import { countryRegions } from '../lib/instruments/regions-source'
 // The answers of the stub backend.
@@ -53,9 +54,14 @@ test('every outline names its source with a link, and none is of Eurostat', () =
   assert.deepEqual(OUTLINES.PT.credit.slice(0, 2).map(({ words }) => words), ['Direção-Geral do Território', 'CC BY 4.0'])
 })
 
-test('each country with a box to find a place has its room kept', () => {
-  const slugs: Record<string, string> = { DE: 'germany', FR: 'france', GB: 'united-kingdom', IT: 'italy' }, long = Object.keys(codes).filter((country) => Object.values(codes[country]).some((all) => all.length >= SEARCHED))
-  assert.deepEqual(long.map((country) => `country:${slugs[country]}`).sort(), Object.keys(ROOMS).sort())
+test('the place of late regions is drawn with as many of them as the country has, and with its map', () => {
+  const sizes = Object.entries(codes).map(([country, levels]) => [country, (levels.nuts3 ?? levels.municipality).length])
+  assert.deepEqual(Object.values(PLACES).map(([...one]) => one).sort(), sizes.sort())
+  for (const [id, [country, many]] of Object.entries(PLACES)) {
+    const { view } = roomRegions(id), [level] = Object.keys(codes[country]).slice(-1) as PlaceLevel[]
+    assert.equal(view.places.length, many)
+    assert.equal(outlinesOf(view)?.country ?? null, OUTLINES[country]?.levels.includes(level) ? country : null, id)
+  }
 })
 
 test('a level without outlines has no map', () => {

@@ -78,6 +78,17 @@ for (const [width, height, letters] of [[1440, 900, 0], [1440, 900, 0.1], [1024,
   for (const [at, id] of ids.entries()) expect(Math.abs((after[at] - after[0]) - (before[at] - before[0])), `${id}: ${before} ${after}`).toBeLessThanOrEqual(12)
 })
 
+for (const width of [1024, 1110, 1200]) test(`a chosen figure that comes late gives the band no second line, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries/qa-tardy-figures?figure=inflation', { waitUntil: 'commit' })
+  const band = page.locator('[data-instrument-band]').filter({ visible: true }), high = async () => (await band.boundingBox())!.height
+  await topsOf(page, ['study'], true, 'study')
+  await expect(band.locator('[data-instrument-value]')).toHaveCount(0)
+  const waits = await high()
+  await expect(band.locator('[data-instrument-value]')).toBeVisible({ timeout: 15_000 })
+  expect(Math.abs((await high()) - waits)).toBeLessThanOrEqual(1)
+})
+
 test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
   const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
   expect(body).toContain('data-research-chapter="sectors"')

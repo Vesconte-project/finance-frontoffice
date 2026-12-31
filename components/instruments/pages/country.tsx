@@ -1,6 +1,5 @@
 import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import SourceLines from '@/components/instruments/SourceLines'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
@@ -9,7 +8,7 @@ import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
 import { DaysBlock, DecisionsBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { RegionsChapter } from '@/components/instruments/pages/country-regions'
 import { HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
-import { CountryLineBlock, OtherCountriesChapter } from '@/components/instruments/pages/country-figures'
+import { CountryLineBlock, CountryLineRoom, OtherCountriesChapter } from '@/components/instruments/pages/country-figures'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
 import { OwnersBlock } from '@/components/instruments/pages/owners'
@@ -43,7 +42,7 @@ const { overview: OVERVIEW } = BEING_BUILT.country
 const OVERVIEW_READINGS = OVERVIEW.chapters.flat().find(({ id }) => id === 'stock-market')!.aside!.says
 const COSTS = BEING_BUILT.country['cost-of-living']
 /** The room of a chart while its figures are on their way: the tall one of a tab, one without a title of its own, and one with it. */
-const LEVEL_ROOM = 'clamp(29rem, 24.5rem + 10vw, 33.6rem)', LINE_ROOM = 'clamp(22.7rem, 19.7rem + 12vw, 27.6rem)', TITLED_ROOM = 'clamp(24.2rem, 18.2rem + 17vw, 29.4rem)'
+const LEVEL = { figure: 'price_level', height: 'clamp(16rem, 12rem + 14vw, 24rem)' } as const
 /** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
 const OF_ECONOMY = ['sectors', 'market-economy']
 /** The page of a country that only its market has figures of opens on it, and its economy says after it that nobody has any. */
@@ -149,8 +148,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         loans: { blocks: { 'New home loans': () => <LoansAgreedBlock {...after} loans={loansHere ?? loans} /> } },
         regions: { whole: (_, waiting) => <RegionsChapter {...after} id={id} known={known} regions={regionsHere ?? regions} waiting={waiting} /> },
         commercial: { blocks: { 'Offices, shops and industry': (waiting) => <CommercialPricesBlock {...after} prices={commercialHere ?? commercial} waiting={waiting} /> } },
-        investment: { blocks: { 'Public investment': (waiting) => <CountryLineBlock {...after} figure="public_investment" line={investmentHere ?? investment} waiting={waiting} room={LINE_ROOM} /> } },
-        taxes: { blocks: { 'Property taxes': (waiting) => <CountryLineBlock {...after} figure="property_taxes" line={taxesHere ?? taxes} waiting={waiting} room={LINE_ROOM} /> } },
+        investment: { blocks: { 'Public investment': (waiting) => <CountryLineBlock {...after} figure="public_investment" line={investmentHere ?? investment} waiting={waiting} /> } },
+        taxes: { blocks: { 'Property taxes': (waiting) => <CountryLineBlock {...after} figure="property_taxes" line={taxesHere ?? taxes} waiting={waiting} /> } },
         others: { whole: (_, waiting) => <OtherCountriesChapter {...after} id={id} tab="property" measures={PROPERTY_MEASURES} compared={countriesHere ?? countries} waiting={waiting} /> },
         companies: { blocks: { 'Property companies': () => <PropertyCompaniesBlock {...after} id={id} full={full} companies={firms} here={firmsHere} /> } },
       },
@@ -166,19 +165,19 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const [levelHere, homesHere, firmsHere, gasHere] = await Promise.all([inHand(level), inHand(homes), inHand(firms), inHand(gas)])
       return (
         <BeingBuiltTab tab={COSTS} name={name} real={{
-          level: { blocks: { 'Price level': (waiting) => <CountryLineBlock {...at} figure="price_level" line={levelHere ?? level} waiting={waiting} room={LEVEL_ROOM} height="clamp(16rem, 12rem + 14vw, 24rem)" /> } },
+          level: { blocks: { 'Price level': (waiting) => <CountryLineBlock {...at} {...LEVEL} line={levelHere ?? level} waiting={waiting} /> } },
           electricity: { blocks: {
-            Homes: (waiting) => <CountryLineBlock {...after} title="Homes" figure="electricity_homes" line={homesHere ?? homes} waiting={waiting} room={TITLED_ROOM} />,
-            Companies: (waiting) => <CountryLineBlock {...after} title="Companies" figure="electricity_companies" line={firmsHere ?? firms} waiting={waiting} room={TITLED_ROOM} />,
+            Homes: (waiting) => <CountryLineBlock {...after} title="Homes" figure="electricity_homes" line={homesHere ?? homes} waiting={waiting} />,
+            Companies: (waiting) => <CountryLineBlock {...after} title="Companies" figure="electricity_companies" line={firmsHere ?? firms} waiting={waiting} />,
           } },
-          gas: { blocks: { 'Gas for homes': (waiting) => <CountryLineBlock {...after} figure="gas_homes" line={gasHere ?? gas} waiting={waiting} room={LINE_ROOM} /> } },
+          gas: { blocks: { 'Gas for homes': (waiting) => <CountryLineBlock {...after} figure="gas_homes" line={gasHere ?? gas} waiting={waiting} /> } },
           ...(await others()),
         }} />
       )
     }
     if ((await inHand(has)) !== null) return drawn()
     const Late = drawn
-    return <Suspense fallback={<BeingBuiltTab tab={{ lead: COSTS.lead, chapters: [] }} name={name} real={{ level: { blocks: { 'Price level': () => <InstrumentPanel state="loading" minHeight={LEVEL_ROOM} /> } } }} />}><Late /></Suspense>
+    return <Suspense fallback={<BeingBuiltTab tab={{ lead: COSTS.lead, chapters: [] }} name={name} real={{ level: { blocks: { 'Price level': () => <CountryLineRoom {...LEVEL} /> } } }} />}><Late /></Suspense>
   }
   /** `gone`: the chapters that are known to have nothing. */
   const shown = (tab: BuiltTab, gone: readonly string[]) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), gone) }
