@@ -8,14 +8,14 @@ import type { InstrumentDate, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint 
  * of `PLACE_FIGURES`, with every word about it; `regions-reader.ts` reads them and `components/instruments/pages/country-regions.tsx`
  * draws them. Nothing is worked out here: no average of the regions, no score, and no figure of another year or of a larger region.
  *
- * A measure is of one year of the whole map or, with `rent`, of the last month of each place, which then says its own.
+ * A measure is of one year of the whole map, of one quarter with `quarterly` or, with `rent`, of the last month of each place, which then says its own.
  */
 
 /** The backend's names of the sizes of place: `nuts2` is made of `nuts3`, and a `municipality` has a council of its own. Not every measure comes for the small ones. */
-export type PlaceLevel = 'nuts2' | 'nuts3' | 'municipality'
+export type PlaceLevel = 'nuts2' | 'nuts3' | 'census_region' | 'municipality'
 /** What the places of a map are called: one of them, and all of them. */
 type Called = { one: string; all: string }
-const LEVELS: Readonly<Record<PlaceLevel, Called>> = { nuts3: { one: 'region', all: 'Smaller regions' }, nuts2: { one: 'region', all: 'Larger regions' }, municipality: { one: 'municipality', all: 'Municipalities' } }
+const LEVELS: Readonly<Record<PlaceLevel, Called>> = { nuts3: { one: 'region', all: 'Smaller regions' }, nuts2: { one: 'region', all: 'Larger regions' }, census_region: { one: 'region', all: 'Census regions' }, municipality: { one: 'municipality', all: 'Municipalities' } }
 /** Where the office that lists them has a name of its own for them, by its list without the year. */
 const LISTS: Readonly<Record<string, Called>> = { 'Local authorities': { one: 'local authority', all: 'Local authorities of England and Wales' } }
 export const calledOf = ({ level, codes }: Pick<PlacesView, 'level' | 'codes'>): Called => LISTS[codes.replace(/ \d{4}$/, '')] ?? LEVELS[level]
@@ -26,8 +26,10 @@ type Kept = {
   /** What is counted, before the year. */
   counts: string
   /** As the backend says it. */
-  sent: 'per_thousand' | 'money' | 'percent' | 'count'
-  basis: 'current_prices' | null
+  sent: 'per_thousand' | 'money' | 'money-compact' | 'percent' | 'count'
+  /** What an amount is of, where the backend says it. */
+  of?: 'person' | 'month'
+  basis: 'current_prices' | 'asked_for_vacant_homes' | null
   /** A change, written with its sign. */
   signed?: true
   /** Right after a figure that stands alone, where the figure does not say it. */
@@ -38,6 +40,8 @@ type Kept = {
   note?: string
   /** A year of rent in the price, each place in its own last month. */
   rent?: true
+  /** It comes by quarter, and not by year. */
+  quarterly?: true
 }
 const yearOfRent = (homes: string) => ({
   label: `Year of rent, ${homes}`, counts: `Twelve months of rent as a share of the price of ${homes}, before costs`, sent: 'percent', basis: null, rent: true,
@@ -46,11 +50,13 @@ const yearOfRent = (homes: string) => ({
 export const PLACE_FIGURES = {
   net_arrivals: { label: 'Net arrivals', counts: 'People who moved in less those who moved out, per 1,000 residents', sent: 'per_thousand', basis: null, signed: true, per: 'per 1,000 residents', note: 'Moves inside the country count too, and so do corrections of the count.' },
   population_change: { label: 'Population change', counts: 'People gained or lost in the year, per 1,000 residents', sent: 'per_thousand', basis: null, signed: true, per: 'per 1,000 residents', note: 'Counts births, deaths and moves.' },
-  home_income: { label: 'Income', counts: 'After taxes, per person a year', sent: 'money', basis: 'current_prices', per: 'per person a year', note: 'Before inflation.' },
+  home_income: { label: 'Income', counts: 'After taxes, per person a year', sent: 'money', of: 'person', basis: 'current_prices', per: 'per person a year', note: 'Before inflation.' },
   unemployment_15_to_74: { label: 'Unemployment', counts: 'Without a job, of people aged 15 to 74 who work or look for work', sent: 'percent', basis: null, note: 'From a survey, so small regions move more from year to year.' },
   short_let_nights: { label: 'Short lets', counts: 'Nights that guests stayed in the year', sent: 'count', basis: null, per: 'nights', adds: true, note: 'Booked on the large platforms. A big region has more nights because it is big.' },
   year_of_rent_flats: yearOfRent('flats'),
   year_of_rent_terraced_houses: yearOfRent('terraced houses'),
+  asking_price: { label: 'Asking price, vacant homes', counts: 'Median price asked for vacant homes for sale', sent: 'money-compact', basis: 'asked_for_vacant_homes', quarterly: true, note: 'What owners ask, not what buyers pay. Before inflation.' },
+  asking_rent: { label: 'Asking rent, vacant homes', counts: 'Median rent asked for vacant homes to let, per month', sent: 'money', of: 'month', basis: 'asked_for_vacant_homes', per: 'a month', quarterly: true, note: 'What owners ask, not what tenants pay. Before inflation.' },
 } as const satisfies Record<string, Kept>
 export type PlaceFigure = keyof typeof PLACE_FIGURES
 export const placeFigure = (figure: PlaceFigure): Kept => PLACE_FIGURES[figure]
@@ -71,7 +77,7 @@ export type Place = {
   parent: string | null
   value: number | null
   marks: readonly PlaceMark[]
-  /** The year of its last figure, for one without a figure in the year of the map. */
+  /** The year, or the quarter, of its last figure, for one without a figure in that of the map. */
   last?: InstrumentDate
   /** Of a past day: it has a figure now, which had not been read by then. */
   later?: true
@@ -144,13 +150,13 @@ export function rentWords({ unit, money }: Pick<PlacesView, 'unit' | 'money'>, {
   ]
 }
 
-export const missingOf = ({ last, later }: Place) => (later ? 'Not known then' : last ? `Last in ${last}` : 'No figures')
+export const missingOf = ({ last, later }: Place) => (later ? 'Not known then' : last ? `Last in ${formatInstrumentDate(last)}` : 'No figures')
 /** What the places without a figure are, for the legend, in the words of their rows where those are of no year. Undefined where each has one. */
 export function withoutWords({ figure, period, places }: Pick<PlacesView, 'figure' | 'period' | 'places'>): string | undefined {
   const without = places.filter(({ value }) => value === null)
   if (!without.length) return undefined
   if (placeFigure(figure).rent) return [...new Set(without.map(missingOf))].sort().join(' or ').replace(' or Not', ' or not')
-  return period ? `No figure for ${formatInstrumentDate(period)}` : 'No shared year'
+  return period ? `No figure for ${formatInstrumentDate(period)}` : placeFigure(figure).quarterly ? 'No shared quarter' : 'No shared year'
 }
 /** What a row says under its name: a month that is not that of the map or is late, and what the source marked. */
 const basisOf = ({ rent, marks }: Place, period?: InstrumentDate | null) => [...(rent && (rent.late || rent.month !== period) ? [monthOf(rent)] : []), ...marks.map((mark) => MARKS[mark])].join(', ')
@@ -218,14 +224,14 @@ export function shadeLimits(view: Parameters<typeof shadesOf>[0], shades: Readon
 /** "After taxes, per person a year, 2023 · Larger regions". A country of one region has no size of them. */
 export const viewWords = ({ figure, period, level, codes, places }: Pick<PlacesView, 'figure' | 'period' | 'level' | 'codes' | 'places'>) => `${placeFigure(figure).counts}${period ? `, ${formatInstrumentDate(period)}` : ''}${places.length > 1 ? ` · ${calledOf({ level, codes }).all}` : ''}`
 
-/** In the place of the year, where there is none. */
-export const FEW_PLACES = 'No single year has figures for most of these regions. Each one has its own line.'
+/** In the place of the year or the quarter, where there is none. */
+export const fewPlaces = (figure: PlaceFigure) => `No single ${placeFigure(figure).quarterly ? 'quarter' : 'year'} has figures for most of these regions. Each one has its own line.`
 
 /** "2020, 2022: the regions do not add up to the country.", of the years after that of the map: why it is not newer. The earlier ones are said under the line. */
 export function leftOut({ period, empty }: Pick<PlacesView, 'period' | 'empty'>): string | null {
   const years = new Map<LeftOut, string[]>()
   for (const { date, reason } of empty) if (period && date > period) years.set(reason, [...(years.get(reason) ?? []), date])
-  return years.size ? [...years].map(([reason, dates]) => `${dates.join(', ')}: ${LEFT_OUT[reason].toLowerCase()}.`).join(' ') : null
+  return years.size ? [...years].map(([reason, dates]) => `${dates.map(formatInstrumentDate).join(', ')}: ${LEFT_OUT[reason].toLowerCase()}.`).join(' ') : null
 }
 
 /** More years, or months, than these are said by how many there are. */
@@ -236,6 +242,6 @@ export function lineWords({ marks, redrawn }: Pick<PlaceLine, 'marks' | 'redrawn
   for (const { date, marks: said } of marks) for (const mark of said) years.set(mark, [...(years.get(mark) ?? []), date])
   return [
     redrawn ? `This region was drawn in ${redrawn.since}, in place of ${listed(redrawn.was)}. Earlier years are worked out by the source.` : null,
-    ...[...years].map(([mark, dates]) => `${MARKS[mark]}: ${dates.length > NAMED ? `${dates.length} ${dates[0].length > 4 ? 'months' : 'years'} from ${formatInstrumentDate(dates[0])} to ${formatInstrumentDate(dates[dates.length - 1])}` : listed(dates.map(formatInstrumentDate))}.`),
+    ...[...years].map(([mark, dates]) => `${MARKS[mark]}: ${dates.length > NAMED ? `${dates.length} ${dates[0].includes('Q') ? 'quarters' : dates[0].length > 4 ? 'months' : 'years'} from ${formatInstrumentDate(dates[0])} to ${formatInstrumentDate(dates[dates.length - 1])}` : listed(dates.map(formatInstrumentDate))}.`),
   ].filter(Boolean).join(' ')
 }

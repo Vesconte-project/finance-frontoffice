@@ -45,8 +45,8 @@ function Prices({ id = 'prices', view, counts, anew, falls, sources, instead }: 
 const opensOn = (ranges: readonly SeriesRange[]) => (ranges.find(({ key }) => key === '10Y') ?? ranges[ranges.length - 1])?.key
 
 /** Plain lines: a filled one that does not stand on zero looks like more than it is. */
-const Rates = ({ id, series, ranges, gaps, sources }: LoanRates) => (
-  <InstrumentPanel note={<Foot note={ratesNote({ id, series })} sources={sources} />}>
+const Rates = ({ id, series, ranges, gaps, sources, withCommissions }: LoanRates) => (
+  <InstrumentPanel note={<Foot note={ratesNote({ id, series, withCommissions })} sources={sources} />}>
     <SeriesChart ariaLabel="Interest rates of home loans" unit={RATE} headline="level" fill="none" series={series} ranges={ranges} defaultRange={opensOn(ranges)} gaps={gaps} />
   </InstrumentPanel>
 )
