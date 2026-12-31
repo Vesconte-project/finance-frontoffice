@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useRef, useState, type ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import Link from 'next/link'
 import Treemap from '@/components/charts/Treemap'
 import OwnFigure from '@/components/companies/OwnFigure'
@@ -10,22 +10,19 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MarketMap from '@/components/instruments/MarketMap'
 import RankedBars from '@/components/instruments/RankedBars'
 import Since from '@/components/instruments/Since'
+import { usePagedList } from '@/components/instruments/pages/paged-list'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
-import MarketLimit from '@/components/stocks/MarketLimit'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import BeingBuilt from '@/components/ui/BeingBuilt'
-import Button from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
-import StatePrompt from '@/components/ui/StatePrompt'
 import { writeFigure } from '@/lib/companies/format'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { dividendText } from '@/lib/dividend'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CountryLatest, FigureKey } from '@/lib/instruments/countries'
-import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, whyFew, whyNone, withPage, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type DrawnList, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
+import { askWords, countedWords, countryMap, daysWords, FIRST_PAGE, lackingOf, lackingWords, leftWords, listWords, NO_SECTOR, ROW_REASON, whyFew, whyNone, type CompanyAsk, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type ListSet, type ListSort, type MapRow } from '@/lib/instruments/country-companies'
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
-import { readMoreRows, stateAfter, type RowsState } from '@/lib/instruments/read-rows'
 import { SHARES_IN_A_YEAR } from '@/lib/instruments/parts'
 import { cn } from '@/lib/utils'
 import styles from './CountryCompanies.module.css'
@@ -182,35 +179,11 @@ const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector |
  */
 export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; /** Where the list is of another reading than `first`, which the block above it was drawn from. */ changed: string; note: (list: CompanyPage) => string } }) {
   const start: CompanyAsk = { ...opens, currency: first.currency === 'USD' ? null : first.currency }
-  const [drawn, setDrawn] = useState<DrawnList & { again?: boolean }>({ ask: start, list: first })
-  const [asked, setAsked] = useState<CompanyAsk>(start), [state, setState] = useState<RowsState>('idle')
-  /** The first page of each choice, and the last one asked for: an answer to an earlier one is not drawn. */
-  const held = useRef(new Map([[askWords(start), first]])), turn = useRef(0)
-  const { ask, list, again } = drawn, has = { change: isIn(first, 'change') || isIn(list, 'change'), nextResults: isIn(first, 'nextResults') || isIn(list, 'nextResults') }
-  const busy = state === 'busy', shown = busy ? asked : ask
+  const { ask, list, again, shown, busy, read, failed, more, limit } = usePagedList({ start, first, words: askWords, address: `/api/instruments/${encodeURIComponent(id)}/market-companies`, page, analytics: 'country_companies' })
+  const has = { change: isIn(first, 'change') || isIn(list, 'change'), nextResults: isIn(first, 'nextResults') || isIn(list, 'nextResults') }
   const news = [...(again ? [`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`] : []), ...(beside && list.version !== first.version ? [beside.changed] : [])]
 
-  async function read(next: CompanyAsk) {
-    const words = askWords(next), own = ++turn.current, known = held.current.get(words)
-    setAsked(next)
-    if (known) { setDrawn({ ask: next, list: known }); setState('idle'); return }
-    setState('busy')
-    try {
-      const readPage = (one: CompanyAsk) => readMoreRows<CompanyPage>(`/api/instruments/${encodeURIComponent(id)}/market-companies?${askWords(one)}`)
-      const came = await withPage(drawn, next, await readPage(next), readPage)
-      // The first pages of the other choices were read from the copy that is gone.
-      if (came.again) held.current.clear()
-      if (came.ask.page === 0) held.current.set(askWords(came.ask), came.list)
-      if (own !== turn.current) return
-      setDrawn(came)
-      setState('idle')
-    } catch (error) {
-      if (own === turn.current) setState(stateAfter(error))
-    }
-  }
   const choose = (change: Partial<CompanyAsk>) => read({ ...shown, page: 0, ...change })
-  const left = list.count - (ask.page + 1) * PAGE, turning = busy && asked.page > 0
-  const failed = state === 'failed' ? <StatePrompt compact id="company.failed" params={{ ticker: asked.page ? 'The next rows' : 'That list' }} actions={(copy) => <Button size="sm" onClick={() => read(asked)} data-analytics-id="country_companies_retry">{copy.primary}</Button>} /> : null
   return (
     <InstrumentPanel title={beside?.title} meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={[beside ? beside.note(list) : listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key]))].filter(Boolean).join(' ') || undefined} actions={(
       <ChoiceRow>
@@ -219,23 +192,17 @@ export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside 
       </ChoiceRow>
     )}>
       <div className={styles.list} aria-busy={busy || undefined} data-company-list="">
-        {asked.page === 0 ? failed : null}
+        {failed}
         {news.length ? <p className={styles.none} role="status">{news.join(' ')}</p> : null}
         {list.rows.length ? (
           <SortTable
             ariaLabel={beside?.label ?? `Companies ${ask.set} in ${name}`} columns={columnsOf(ask.set, list.rows, list.currency, has)} rows={list.rows} rowKey={(row) => row.key} oneWay
             order={{ key: ask.sort, down: ask.sort !== 'name' }} asked={shown.sort} onOrder={({ key }) => choose({ sort: key as ListSort })}
-            more={left > 0 ? (
-              <div className={styles.more} aria-live="polite">
-                {asked.page > 0 && failed ? failed : <Button variant="secondary" size="sm" aria-disabled={busy} onClick={() => { if (!busy) read({ ...ask, page: ask.page + 1 }) }} data-analytics-id="country_companies_more">{turning ? 'Loading' : `Show ${many(Math.min(PAGE, left))} more`}</Button>}
-              </div>
-            ) : null}
+            more={more}
           />
         ) : <p className={styles.none}>{beside?.none ?? 'No listed company is known here.'}</p>}
-        {typeof state === 'object' ? <MarketLimit {...state} page={page} of="instrument" compact /> : null}
+        {limit}
       </div>
     </InstrumentPanel>
   )
 }
-/** Rows of a page, the backend's own number. */
-const PAGE = 100

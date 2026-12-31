@@ -13,6 +13,7 @@ import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentStudyLinesFixture } from '../e2e/fixtures/instrument-study-lines.mjs'
+import { instrumentCompanyDebtFixture } from '../e2e/fixtures/instrument-company-debt.mjs'
 import { instrumentLendingFixture } from '../e2e/fixtures/instrument-lending.mjs'
 import { instrumentCommoditySupplyFixture } from '../e2e/fixtures/instrument-commodity-supply.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
@@ -30,6 +31,8 @@ const chart = ({ children }) => children({ width: size, height: 320 })
 let address = '', found = null
 /** What came of the lending of a page, in place of what the stub has. */
 let lending = null
+/** The same of the debt of companies. */
+let debt = null
 /** What the reader chose in the panels that hold their own choice. */
 let chosen = {}
 const answers = {}
@@ -42,8 +45,9 @@ const STANDINS = {
   '@/lib/instruments/study-lines-source': { consumerPricesOf: answer('shops'), inflationPartOf: answer('part') },
   '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
-  '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
+  '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(came && load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinFunds: async (...asked) => answers.funds(...asked).settled, coinCompanies: async (...asked) => answers.holders(...asked).settled, coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies'), companiesAround: answer('around'), companiesMoved: answer('moved') },
+  '@/lib/instruments/company-debt-source': { companyDebt: (id) => { const came = instrumentCompanyDebtFixture(`/v1/instruments/${id}/debt`); return onward((debt ?? ready(came?.status === 200 ? load('lib/instruments/company-debt-reader.ts').readCompanyDebt(structuredClone(came.body), id, 2026) : null)).settled) } },
   '@/lib/instruments/lending-source': { lendingStandards: (id) => { const came = instrumentLendingFixture(`/v1/instruments/${id}/study`, new URLSearchParams('line=lending_standards')); return onward((lending ?? ready(came?.status === 200 ? load('lib/instruments/lending-reader.ts').readLending(structuredClone(came.body), id) : null)).settled) } },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -73,7 +77,7 @@ const read = load('lib/instruments/market-reader.ts')
 const positions = load('lib/instruments/positions-reader.ts')
 const { readCoinBeside, readCommodityBeside } = load('lib/instruments/beside-reader.ts')
 const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
-const sent = (path, query = '') => structuredClone((instrumentLendingFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommodityCompaniesFixture(`/v1/instruments/${path}`) ?? instrumentCommoditySupplyFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
+const sent = (path, query = '') => structuredClone((instrumentCompanyDebtFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentLendingFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommodityCompaniesFixture(`/v1/instruments/${path}`) ?? instrumentCommoditySupplyFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -1144,6 +1148,44 @@ test('lending waits in its place without figures, and says a limit in it', async
   for (const slug of ['qa-bonds', 'qa-lending-none', 'qa-lending-old', 'qa-lending-down']) assert.deepEqual(waiting((await draw('credit', slug, { tab: 'refinancing' })).html), names, slug)
   lending = LIMIT
   try { assert.match(textOf(door((await draw('credit', 'qa-lending', { tab: 'refinancing' })).html)), /in about 4 minutes/) } finally { lending = null }
+})
+
+test('what companies have to repay: the columns are the years sent, with how much of the known debt they are and who is left out', async () => {
+  const { html } = await draw('credit', 'qa-debt', { tab: 'refinancing' }), text = textOf(html)
+  assert.deepEqual(waiting(html), ['Old and new rates', 'Added interest by company', 'New bonds', 'Bank lending standards'])
+  assert.match(text, /Debt maturities Companies on this site based in the US 86\.9% of \$1\.39T of known debt is owed by the 98 companies counted, of 140/)
+  assert.match(html, /aria-valuetext="Due after 2030, \d+ companies, every later year together: To repay \$[\d.]+B"/)
+  assert.match(text, /2026 is pale: some may be repaid by now\. Accounts from Jan 31, 2025 to Jun 30, 2026\. Left out: 21 with no repayment table, .*These are not the companies whose bonds are in this page’s yield\./)
+  assert.match(text, /\$45\.02B due after 2029 with no year given/)
+  assert.match(text, /Source: company filings/)
+  assert.match(text, /Known debt has commercial paper, due in weeks and in no column, but not debt that only Yahoo gives\./)
+  assert.doesNotMatch(text, /Yahoo Finance|NaN|undefined/)
+})
+
+test('debt beside profit: companies by times covered with their debt, and the list with a reason for every number that is not there', async () => {
+  const { html } = await draw('credit', 'qa-debt', { tab: 'companies' }), text = textOf(html), { steps, of } = sent('credit:qa-debt/debt').cover
+  assert.deepEqual(waiting(html).slice(0, 2), ['Shares and bonds', '-'])
+  assert.match(text, new RegExp(`No profit \\$[\\d.]+B of debt, [\\d.]+% ${steps[0].companies} Less than once .* 8 times or more .*${of} of 140 companies on this site based in the US are counted\\. Left out: `))
+  assert.match(text, /Debt from Yahoo includes leases: it is in no sum, and by debt it is listed after that of the filings\./)
+  assert.match(html, /href="\/stocks\/QD001"/)
+  assert.doesNotMatch(text, /NaN|undefined|null/)
+})
+
+test('debt keeps its places without an answer, says too few and unread, and a limit once', async () => {
+  for (const slug of ['qa-bonds', 'qa-debt-none', 'qa-debt-old']) {
+    assert.ok(waiting((await draw('credit', slug, { tab: 'refinancing' })).html).includes('Debt maturities'), slug)
+    assert.match(textOf((await draw('credit', slug, { tab: 'companies' })).html), /US companies by how many times profit covers the interest/, slug)
+  }
+  for (const [slug, why] of [['qa-debt-few', 'Fewer than 5 companies'], ['qa-debt-unread', 'Could not be read']]) {
+    assert.match(textOf((await draw('credit', slug, { tab: 'refinancing' })).html), new RegExp(`Debt maturities: ${why}`))
+    const text = textOf((await draw('credit', slug, { tab: 'companies' })).html)
+    assert.match(text, new RegExp(`Interest cover: ${why}`))
+    assert.match(text, /Companies \d+ companies, in US dollars/)
+  }
+  debt = FAILED
+  try { const { html } = await draw('credit', 'qa-debt', { tab: 'refinancing' }); assert.match(html, /data-instrument-panel="notice"/); assert.ok(!waiting(html).includes('Debt maturities')) } finally { debt = null }
+  debt = lending = LIMIT
+  try { assert.equal(textOf((await draw('credit', 'qa-debt', { tab: 'refinancing' })).html).split('in about 4 minutes').length - 1, 1) } finally { debt = lending = null }
 })
 
 test('the supply of a crop fills three blocks of its tab, with one crop year on each, and the rest wait', async () => {

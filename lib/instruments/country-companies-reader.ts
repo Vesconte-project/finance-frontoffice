@@ -1,16 +1,17 @@
 import 'server-only'
 import { MISSING_CODES, type MissingCode } from '../companies/contract'
 import { count, day, each, headOf, lateIn, maybe, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
-import { firstAbove, type AboveBonds, type CompaniesAbove } from './above-bonds'
-import { FIRST_PAGE, lackingOf, LIST_SETS, type CompanyAsk, type CompanyCount, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
+import { firstAbove, type AboveBonds, type CompaniesAbove, type YieldStep } from './above-bonds'
+import { FIRST_PAGE, lackingOf, LEAST_OF, LIST_SETS, type CompanyAsk, type CompanyCount, type CompanyFigure, type CompanyPage, type CompanyRow, type CountryCompanies, type RowReason } from './country-companies'
 import { countryNamed } from './dependence-reader'
 import type { IndicatorSources } from './indicator'
+import type { ProfitYields } from './profit-yields'
 
 /** The one file that knows how the backend speaks of the companies of a country, and of those beside the yield of its bonds: `/market-companies`. An answer of another shape is refused whole. */
 
 const LARGEST = [1, 5, 10], VALUES = ['value', 'dividendYield', 'priceToEarnings'] as const
 const ADDRESS = /^[A-Z0-9][A-Z0-9.^=-]*$/
-const PUBLISHERS = { filings: 'Source: company filings.', yahoo: 'Source: Yahoo Finance.' }
+export const PUBLISHERS = { filings: 'Source: company filings.', yahoo: 'Source: Yahoo Finance.' }
 /** Of a fraction, with the digits that were sent. */
 const percent = (share: number) => Number((share * 100).toPrecision(6))
 const part: Read<number> = (value, where) => { const share = number(value, where); return share >= 0 && share <= 1 ? percent(share) : refuse(where) }
@@ -65,21 +66,35 @@ function wholeOf(payload: unknown, id: string, { set, currency }: Pick<CompanyAs
   return { raw, money, companies, value, sectors, unknown: count(raw.countryUnknown, 'countryUnknown'), version: maybe(words)(raw.version, 'version') }
 }
 
+/** The bars of all `of` that have a figure, and none where they are too few. `above` is how many of them are above `value`: those of the bars above it, and at most all of the bar it falls in. */
+function barsOf(value: unknown, where: string, of: number, few: boolean, line: number | null, above: number | null): readonly YieldStep[] {
+  const steps = each((item, at) => { const one = object(item, at); return { from: number(one.from, `${at}.from`), to: orNull(number)(one.to, `${at}.to`), companies: count(one.companies, `${at}.companies`) } })(value, where)
+  const sum = (held: readonly YieldStep[]) => held.reduce((total, { companies }) => total + companies, 0)
+  if (few ? steps.length : steps.length < 2) refuse(where)
+  if (steps.some(({ from, to }, index) => (index === steps.length - 1 ? to !== null : to === null || to <= from || to !== steps[index + 1].from))) refuse(where)
+  if (steps.length && sum(steps) !== of) refuse(where)
+  if (line !== null && above !== null && (above < sum(steps.filter(({ from }) => from > line)) || above > sum(steps.filter(({ to }) => to === null || to > line)))) refuse(where)
+  return steps
+}
+
 /** What the companies stand beside: one yield of the bonds. The bars hold all that have a dividend yield. */
 function overOf(value: unknown, all: number, line: string): AboveBonds {
   const raw = object(value, 'over'), counted = countOf(raw, 'over', all), missing = orNull(oneOf('few_companies', 'no_yield'))(raw.missing, 'over.missing'), paidNothing = count(raw.paidNothing, 'over.paidNothing')
   const over = { line: oneOf(line)(raw.line, 'over.line'), value: orNull(number)(raw.value, 'over.value'), date: orNull(day)(raw.date, 'over.date'), companies: orNull(count)(raw.companies, 'over.companies') }
-  const steps = each((item, where) => { const one = object(item, where); return { from: number(one.from, `${where}.from`), to: orNull(number)(one.to, `${where}.to`), companies: count(one.companies, `${where}.companies`) } })(raw.bins, 'over.bins')
   if ((over.value === null) !== (missing === 'no_yield') || (over.date === null) !== (over.value === null) || (over.companies === null) !== (missing !== null) || (over.companies ?? 0) > counted.of || paidNothing > counted.of) refuse('over')
-  if (missing ? steps.length === 1 : steps.length < 2) refuse('over.bins')
-  if (steps.some(({ from, to }, index) => (index === steps.length - 1 ? to !== null : to === null || to <= from || to !== steps[index + 1].from))) refuse('over.bins')
-  if (steps.length) {
-    const sum = (held: (typeof steps)) => held.reduce((total, { companies }) => total + companies, 0)
-    if (sum(steps) !== counted.of || steps[0].companies < paidNothing) refuse('over.bins')
-    // Those of the bars above the yield, and at most all of the bar it falls in.
-    if (over.value !== null && over.companies !== null) { const { value } = over, least = sum(steps.filter(({ from }) => from > value)), most = sum(steps.filter(({ to }) => to === null || to > value)); if (over.companies < least || over.companies > most) refuse('over.companies') }
-  }
+  // Without a yield to compare with nobody says whether they are also too few.
+  const steps = barsOf(raw.bins, 'over.bins', counted.of, missing === 'few_companies' || (missing === 'no_yield' && counted.of < LEAST_OF), over.value, over.companies)
+  if (steps.length && steps[0].companies < paidNothing) refuse('over.bins')
   return { ...over, ...counted, missing, paidNothing, steps }
+}
+
+/** Their profits over the price, beside the same yield. The losses are known, so they are among those counted and never among the reasons. */
+function profitsOf(value: unknown, all: number, over: AboveBonds): ProfitYields {
+  const raw = object(value, 'profitYields'), losses = count(raw.losses, 'profitYields.losses'), counted = countOf(raw, 'profitYields', all - losses), known = counted.of + losses, few = known < LEAST_OF
+  const missing = orNull(oneOf('few_companies', 'no_yield'))(raw.missing, 'profitYields.missing'), companies = orNull(count)(raw.companies, 'profitYields.companies'), middle = orNull(positive)(raw.middle, 'profitYields.middle')
+  if (counted.without.loss !== undefined || missing !== (over.value === null ? 'no_yield' : few ? 'few_companies' : null) || (companies === null) !== (missing !== null) || (companies ?? 0) > counted.of) refuse('profitYields')
+  if ((middle === null) !== (few || losses * 2 >= known)) refuse('profitYields.middle')
+  return { ...counted, losses, middle, companies, missing, steps: barsOf(raw.bins, 'profitYields.bins', counted.of, few, over.value, companies) }
 }
 
 function pageOf({ raw, money, companies, value, sectors, unknown, version }: NonNullable<ReturnType<typeof wholeOf>>, asked: CompanyAsk): CompanyPage {
@@ -122,5 +137,6 @@ export function readCompaniesAbove(payload: unknown, id: string, line: string): 
   const asked = firstAbove(line), whole = wholeOf(payload, id, asked)
   if (!whole?.companies) return null
   const { raw, companies } = whole
-  return { on: orNull(day)(raw.asOf, 'asOf'), companies, over: overOf(raw.over, companies, line), list: pageOf(whole, asked), sources: sourcesOf(raw) }
+  const over = overOf(raw.over, companies, line)
+  return { on: orNull(day)(raw.asOf, 'asOf'), companies, over, profits: maybe((value) => profitsOf(value, companies, over))(raw.profitYields, 'profitYields'), list: pageOf(whole, asked), sources: sourcesOf(raw) }
 }

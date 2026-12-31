@@ -1,6 +1,7 @@
 import type { HistogramBin } from './charts-rows'
 import { FIRST_PAGE, lackingOf, listWords, whyFew, type CompanyAsk, type CompanyCount, type CompanyPage, type CountryCompanies } from './country-companies'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
+import type { ProfitYields } from './profit-yields'
 import { maturityName } from './rates'
 import type { InstrumentDate } from './view'
 
@@ -21,21 +22,21 @@ export type AboveBonds = CompanyCount & {
   steps: readonly YieldStep[]
   missing: 'few_companies' | 'no_yield' | null
 }
-/** `list` has those above, and all of them where there is no yield to compare with. */
-export type CompaniesAbove = Pick<CountryCompanies, 'on' | 'companies' | 'list' | 'sources'> & { over: AboveBonds }
+/** `list` has those above, and all of them where there is no yield to compare with. `profits` is null from a backend that counts the dividends alone. */
+export type CompaniesAbove = Pick<CountryCompanies, 'on' | 'companies' | 'list' | 'sources'> & { over: AboveBonds; profits: ProfitYields | null }
 
 /** What the list opens on. */
 export const firstAbove = (line: string): CompanyAsk => ({ ...FIRST_PAGE, sort: 'dividendYield', over: line })
 
 /** The one page whose yield is of governments that its companies are not all from. */
-const EURO_AREA = 'yields:euro-area'
+export const EURO_AREA = 'yields:euro-area'
 const many = (count: number) => count.toLocaleString('en-US')
 
 /**
  * The bars of the chart. Those that paid nothing stand apart (`none`), unless the bond's yield is under zero: they are then above it too. The bar where
  * the yield falls says how many of it are above, from the count of all of them, and the last one has no end.
  */
-export function stepsOf({ value, companies, paidNothing, steps }: AboveBonds): { bins: readonly HistogramBin[]; none: number } {
+export function stepsOf({ value, companies, paidNothing, steps }: Pick<AboveBonds, 'value' | 'companies' | 'paidNothing' | 'steps'> & Partial<AboveBonds>): { bins: readonly HistogramBin[]; none: number } {
   const none = value !== null && value < 0 ? 0 : paidNothing, size = steps.length ? steps[0].to! - steps[0].from : 0
   const higher = value === null ? 0 : steps.reduce((sum, step) => sum + (step.from > value ? step.companies : 0), 0)
   return {
