@@ -8,11 +8,21 @@ const doc = { symbol: 'QAS', source: 'yahoo_finance', unit: 'fraction', provider
 
 test('ownership keeps independent reported fractions, valid zero and missing values', () => {
   assert.deepEqual(parseOwnershipSnapshot(doc, 'QAS', now), {
-    observedAt: doc.observedAt, institutionsFraction: .9, insidersFraction: .2,
+    observedAt: doc.observedAt, sourceName: 'Yahoo Finance', institutionsFraction: .9, insidersFraction: .2,
   })
   const partial = parseOwnershipSnapshot({ ...doc, institutionsFraction: null, insidersFraction: 0 }, 'QAS', now)
   assert.equal(partial?.institutionsFraction, null)
   assert.equal(partial?.insidersFraction, 0)
+})
+
+test('ownership names any source that the backend names, and refuses one without a name', () => {
+  const sec = { source: 'sec_edgar', sourceName: 'US Securities and Exchange Commission (SEC)' }
+  const today = parseOwnershipSnapshot(doc, 'QAS', now)
+  assert.deepEqual(parseOwnershipSnapshot({ ...doc, ...sec }, 'QAS', now), { ...today, sourceName: sec.sourceName })
+  assert.deepEqual(parseOwnershipSnapshot({ ...doc, sourceName: 'Yahoo Finance' }, 'QAS', now), today)
+  for (const bad of [{ source: 'sec_edgar' }, { source: 'other', sourceName: null }, { ...sec, sourceName: ' ' }, { ...sec, source: null }, { sourceName: null }]) {
+    assert.equal(parseOwnershipSnapshot({ ...doc, ...bad }, 'QAS', now), null)
+  }
 })
 
 test('ownership rejects stale/future/naive/untrusted snapshots without older-field fallback', () => {
@@ -30,6 +40,6 @@ test('ownership never coerces percent strings, clamps excess or adds a remainder
     const out = parseOwnershipSnapshot({ ...doc, institutionsFraction: value }, 'QAS', now)
     assert.equal(out?.institutionsFraction, null)
     assert.equal(out?.insidersFraction, .2)
-    assert.equal(Object.keys(out!).length, 3)
+    assert.equal(Object.keys(out!).length, 4)
   }
 })

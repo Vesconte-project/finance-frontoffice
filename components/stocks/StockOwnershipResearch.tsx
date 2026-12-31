@@ -127,7 +127,7 @@ function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurr
                 <dd>{ownership.insidersFraction === null ? <BeingBuiltBadge /> : percent.format(ownership.insidersFraction)}</dd>
               </div>
             </dl>
-            <p className={styles.note}>Yahoo Finance · Captured {formatDay(ownership.observedAt)}</p>
+            <p className={styles.note}>{ownership.sourceName} · Captured {formatDay(ownership.observedAt)}</p>
           </div>
         ) : <BeingBuilt size="chart">How the shares split between funds, pensions, insiders and individual investors is being added.</BeingBuilt>}
       </ResearchChapter>
