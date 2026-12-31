@@ -478,7 +478,7 @@ test('a fund is drawn and styled before any script file arrives', async ({ page 
   // The chapters come into the page a few at a time: one still on its way is in neither list.
   await streamed(page)
   const whole = await styled()
-  // What draws a fund is fetched on its own (components/instruments/pages/fund-lazy.tsx): its styles must come with the page.
+  // What draws a fund is fetched on its own (components/instruments/tabs/fund.tsx): its styles must come with the page.
   await page.route('**/*.js', (route) => route.abort())
   await page.goto('/stocks/QAFLB', { waitUntil: 'domcontentloaded' })
   await expect(chapter(page, 'Holdings')).toBeVisible()

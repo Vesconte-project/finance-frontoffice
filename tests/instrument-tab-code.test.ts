@@ -79,3 +79,26 @@ test('nothing of an instrument page brings an animation library', () => {
   assert.ok(packages.has('lenis') || packages.has('lucide-react'), 'the packages were not read')
   assert.deepEqual([...packages].filter((name) => /^(framer-motion|motion|gsap)(\/|$)/.test(name)), [])
 })
+
+test('the tab a page is opened on is fetched with the first scripts, and no other', async () => {
+  const site = globalThis as unknown as { window?: unknown }, fetched: string[] = []
+  const { ofTab, fetchTab } = await import('../components/instruments/tabs/fetch-tab')
+  const know = (path: string, kind: InstrumentKind, keys: readonly string[]) => {
+    site.window = { location: { pathname: path } }
+    fetched.length = 0
+    // Two blocks of one tab are one file.
+    for (const key of keys) for (const block of ['A', 'B']) ofTab(kind, key, async () => { fetched.push(`${kind}/${key}/${block}`) })
+    return [...fetched]
+  }
+  try {
+    assert.deepEqual(know('/countries/portugal', 'country', ['overview', 'companies']), ['country/overview/A'])
+    assert.deepEqual(know('/yields/italy/curve', 'yields', ['overview', 'curve']), ['yields/curve/A'])
+    // Another kind's page, a drawn page of the gallery and a company, which shares its address with the funds.
+    assert.deepEqual(know('/yields/italy', 'credit', ['overview']), [])
+    assert.deepEqual(know('/qa/instruments/crypto', 'crypto', ['overview']), [])
+    assert.deepEqual(know('/stocks/AAPL', 'fund', ['overview', 'holdings']), [])
+    fetchTab('fund', 'holdings')
+    fetchTab('fund', 'nothing')
+    assert.deepEqual(fetched, ['fund/holdings/B'])
+  } finally { delete site.window }
+})
