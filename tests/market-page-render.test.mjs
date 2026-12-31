@@ -897,6 +897,15 @@ test('each quarter stands beside shares or bonds, says what each axis counts, an
   assert.match(textOf(html), /in 5 years, front contract/)
 })
 
+test('an early estimate is said beside the newest quarter and the newest month of a price, and nowhere without the mark', async () => {
+  const parts = async (slug) => { const quarters = (await draw('commodity', slug, { deliveries: FAILED, positions: FAILED })).html, currencies = (await draw('commodity', slug, { tab: 'economy' })).html, from = (html, id) => textOf(html.slice(html.indexOf(`data-research-chapter="${id}"`))); return [between(from(quarters, 'when-others-fall'), 'and other assets', 'Shares'), between(from(currencies, 'currencies'), 'Currencies and the price', 'Luck alone')] }
+  const [quarters, currencies] = await parts('qa-many-early'), plain = await parts('qa-many')
+  assert.match(quarters, /One dot for each quarter, the last with an early estimate\. Qa/)
+  assert.match(currencies, /by month, to Nov 2026, early estimate\. Qa/)
+  for (const text of [quarters, currencies]) assert.equal(text.match(/early estimate/g).length, 1)
+  assert.doesNotMatch(plain.join(), /early|estimate/i)
+})
+
 test('every currency that was compared is drawn, with its range and its luck, and no block of the tab is lost', async () => {
   const { html } = await draw('commodity', 'qa-oil', { tab: 'economy' }), text = textOf(html), raw = sent('commodity:qa-oil/exposure').currencies[1].currencies
   const block = html.slice(html.indexOf('data-research-chapter="currencies"'), html.indexOf('data-research-chapter="inflation"'))

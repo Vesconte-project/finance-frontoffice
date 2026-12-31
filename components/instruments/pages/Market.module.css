@@ -171,7 +171,7 @@
 .quartersRoom,
 .currenciesRoom {
   --mixes-room: 76.5rem;
-  --quarters-room: 33rem;
+  --quarters-room: 34.25rem;
   --currencies-room: 47rem;
   display: grid;
   min-width: 0;
@@ -189,7 +189,7 @@
   }
 
   .quartersRoom {
-    --quarters-room: 31.5rem;
+    --quarters-room: 32.75rem;
   }
 
   .currenciesRoom {
@@ -208,12 +208,30 @@
   }
 }
 
+/* The line that says what the dots are takes three rows here. */
+@container research-chapter (40rem <= width < 56rem) {
+  .quartersRoom {
+    --quarters-room: calc(clamp(20rem, 16rem + 10vw, 27rem) + 15rem);
+  }
+}
+
 @media (min-width: 768px) {
   @container research-chapter (width >= 32.5rem) {
     .currenciesRoom {
-      --currencies-room: 45.75rem;
+      --currencies-room: 46.75rem;
     }
   }
+}
+
+/* The room stays when the figures come: they can take a row less, as without an early estimate. It is that of the panel inside its own border. */
+.quartersHeld > *,
+.currenciesHeld > * {
+  box-sizing: content-box;
+  min-height: var(--quarters-room);
+}
+
+.currenciesHeld > * {
+  min-height: var(--currencies-room);
 }
 
 /* The place of the card beside a wheel, while the wheel is read. */
