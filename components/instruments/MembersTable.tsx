@@ -25,7 +25,7 @@ const total = (items: readonly { weight: number }[]) => items.reduce((sum, item)
  *
  * Usage: `<MembersTable ariaLabel="All holdings" columns={columns} rows={rows} others={others} itemName="Company" />`
  */
-export default function MembersTable({ columns, rows, others, itemName, ariaLabel, phone, more }: {
+export default function MembersTable({ columns, rows, others, itemName, ariaLabel, counted = { what: '', whole: 'the weight' }, phone, more }: {
   columns: readonly MemberColumn[]
   /** Largest first. */
   rows: readonly MemberRow[]
@@ -34,6 +34,8 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
   /** "Company", "Bond". */
   itemName: string
   ariaLabel: string
+  /** What the count is of, and what the weights are parts of: "shares", "the fund". */
+  counted?: { what: string; whole: string }
   /** Rows a phone opens with. */
   phone?: number
   /** For a list that comes in parts: `read` brings rows until `enough` of them are here, or all. */
@@ -112,7 +114,7 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
             {values[column.key].map((value) => <option key={value} value={value}>{value}</option>)}
           </Select>
         ))}
-        <p ref={count} tabIndex={-1} className={styles.count} aria-live="polite">{(found.length + smaller).toLocaleString('en-US')}{words ? (all ? ` found in the largest ${rows.length.toLocaleString('en-US')}` : ' found') : ' in all'} · {formatInstrumentValue(total(found) + total(small), { kind: 'percent', part: true })} of the weight</p>
+        <p ref={count} tabIndex={-1} className={styles.count} aria-live="polite">{(found.length + smaller).toLocaleString('en-US')}{counted.what && ` ${counted.what}`}{words ? (all ? ` found in the largest ${rows.length.toLocaleString('en-US')}` : ' found') : ' in all'} · {formatInstrumentValue(total(found) + total(small), { kind: 'percent', part: true })} of {counted.whole}</p>
       </div>
       {found.length === 0 ? (
         <>

@@ -36,7 +36,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   index: {
     label: 'Index', basePath: '/indices',
-    tabs: tabs(['members', 'Members'], ['value', 'Earnings & value'], ['breadth', 'Breadth & mood'], ['history', 'History'], ['funds', 'Funds']),
+    tabs: tabs(['members', 'Fund holdings'], ['value', 'Earnings & value'], ['breadth', 'Breadth & mood'], ['history', 'History'], ['funds', 'Funds']),
   },
   country: {
     label: 'Country', basePath: '/countries',

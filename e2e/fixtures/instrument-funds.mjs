@@ -24,8 +24,8 @@ import { linkAll, linkAt, linkOf } from './links.mjs'
  */
 
 const LAST = '2026-12-18'
-const round = (value, digits = 12) => Number(value.toFixed(digits))
-const add = (values) => values.reduce((all, value) => all + value, 0)
+export const round = (value, digits = 12) => Number(value.toFixed(digits))
+export const add = (values) => values.reduce((all, value) => all + value, 0)
 const dayBefore = (date, days) => new Date(Date.parse(date) - days * 86_400_000).toISOString().slice(0, 10)
 
 export const FUNDS = [
@@ -85,7 +85,7 @@ const CONTRACTS = [
 ]
 const derivatives = (id) => (['QAFLC', 'QAFNP', 'QAFLM', 'QAFMI'].includes(id) ? { count: 2, weight: 0.0004, amountShare: null, amountCount: 1 } : { count: 0, weight: 0, amountShare: null, amountCount: 0 })
 
-function groupsOf(rows) {
+export function groupsOf(rows) {
   const groups = new Map()
   for (const { kind, country, sector, weight } of rows) {
     const key = `${kind}|${country}|${sector}`, group = groups.get(key) ?? { kind, country, ...(sector ? { sector } : {}), count: 0, weight: 0 }
@@ -106,7 +106,7 @@ const ISSUERS = Object.fromEntries(Object.entries(HELD).map(([id, rows]) => [id,
 const sentRow = (row) => ({ ...row, issuer: undefined })
 
 let newLists = 0
-function members(id, page) {
+export function members(id, page) {
   const rows = HELD[id], pages = Math.ceil(rows.length / PAGE_ROWS)
   if (page >= pages) return { status: 404, body: { detail: 'no_such_page' } }
   const pending = id === 'QAFIP' && page === 0 && (newLists += 1) % 2 === 1
@@ -118,7 +118,7 @@ function members(id, page) {
 }
 
 /** What it held before: the same names, some of them not there yet or since gone. */
-function history(id) {
+export function history(id) {
   const now = HELD[id], gone = { key: 'qa-gone', name: 'Qa Former Company', country: 'US', kind: 'Shares', weight: 0.02 }
   const rows = id === 'QAFLB' ? now : [...now, gone]
   const at = DATES.map((_, index) => rows.map((row, order) => (row === gone ? (index < 2 ? row.weight : null) : index === 0 && order === 2 ? null : round(row.weight * (1 - (DATES.length - 1 - index) * 0.02 * ((order % 3) - 1))))))

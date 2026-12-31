@@ -88,7 +88,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Growth', 'How the index grew over the years you choose, and whether that counts dividends.', 'Price against profit, dividends and size, each beside its usual range.'),
       chapters: [
         chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from the price and how much from dividends.'),
-        chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
+        chapter('map', 'Fund holdings by size', 280, 200, 'The shares of a fund that follows the index, each sized by its weight in the fund.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The reports and meetings due where the index is from, each on its day.'),
         positions('the index'),
@@ -96,11 +96,11 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     members: {
-      lead: [panel('Members over time', 280, 220, 'The largest companies of the index on any past date, and what became of them.')],
+      lead: [panel('Fund holdings over time', 280, 220, 'The largest shares in a fund that follows the index, on the day of each of its lists.')],
       chapters: [
-        chapter('concentration', 'Concentration', 200, 130, 'How much of the index its largest companies make up, year by year.'),
-        chapter('all', 'All members', 280, 220, 'Every company in the index with its weight, its return and its part of the gain.'),
-        chapter('changes', 'Member changes', 220, 220, 'Which companies joined and left, when, and how each did afterwards.'),
+        chapter('concentration', 'Fund concentration', 200, 130, 'How much of a fund that follows the index its largest shares make up, quarter by quarter.'),
+        chapter('all', 'All fund holdings', 280, 220, 'Every share in a fund that follows the index, with its weight and its sector.'),
+        chapter('changes', 'Fund holding changes', 220, 220, 'Which shares are in one list of a fund that follows the index and not in the next.'),
         chapter('unchanged', 'Index without changes', 200, 130, 'The index against a copy of it that kept its old members.'),
       ],
     },
