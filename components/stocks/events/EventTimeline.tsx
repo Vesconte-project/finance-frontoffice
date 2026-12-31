@@ -213,7 +213,7 @@ function Reading({ event, detail, now }: { event: PlacedEvent; detail?: EventDet
       {detail?.facts.length ? (
         <dl className={styles.facts} data-timeline-facts="">
           {detail.facts.map((fact) => (
-            <div key={fact.label}>
+            <div key={fact.label} data-wide={fact.wide}>
               <dt>{fact.label}</dt>
               <dd>{fact.value}</dd>
             </div>

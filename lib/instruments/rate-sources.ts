@@ -15,7 +15,7 @@ export const otherRateNote = (from: readonly InstrumentDate[]) => `${OTHER_RATE_
 
 /** Said of a change whose two ends have such rates, after its period: "in 1 year, with exchange rates from two sources". */
 export const ACROSS_RATES = 'with exchange rates from two sources'
-/** The same as a sentence, under a chart of one period. */
+/** The same as a sentence, under a chart. */
 export const ACROSS_RATES_ALONE = 'Exchange rates from two sources.'
 
 /**
@@ -27,3 +27,7 @@ export function acrossNote(changes: readonly { period: string; across: boolean }
   if (!over.length) return null
   return `${changes.every(({ period, across }) => across || !over.includes(period)) ? 'Changes' : 'Some changes'} over ${listed(over)} have exchange rates from two sources.`
 }
+
+/** The same of the rows of a table, by the names of its columns and in their order. A change that is missing counts as none. */
+export const acrossRows = (periods: readonly string[], rows: readonly { changes: Readonly<Record<string, number | null>>; acrossRates?: readonly string[] }[]): string | null =>
+  acrossNote(periods.flatMap((period) => rows.flatMap(({ changes, acrossRates }) => (changes[period] === null ? [] : [{ period, across: acrossRates?.includes(period) ?? false }]))))

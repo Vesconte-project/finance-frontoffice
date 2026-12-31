@@ -110,6 +110,9 @@ export type NextEarningsRow = {
 export type EarningsHistoryRow = {
   ticker: string
   earningsDate: string | null
+  /** Who gave the day, and who the figures, by the names that the backend sends. */
+  daySourceName?: string | null
+  figuresSourceName?: string | null
   resultId?: string | null
   when?: unknown
   fiscalPeriod: string | null
