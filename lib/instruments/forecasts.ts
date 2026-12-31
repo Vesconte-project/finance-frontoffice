@@ -164,7 +164,7 @@ export function followedWords({ period, followed, missing }: Target, { unit, eve
     const [had, has] = every === 'day' ? ['had not come', 'is still to come'] : ['had not ended', 'has not ended']
     return on ? `${target} ${had} on ${formatInstrumentDate(on)}.` : `${target} ${has}.`
   }
-  if (every === 'day' && (missing === 'not_complete' || missing === 'not_counted')) return `The rate after the meeting of ${target} is not set beside it.`
+  if (every === 'day' && (missing === 'not_complete' || missing === 'not_counted')) return `The rate after the meeting of ${target} is not known.`
   if (missing === 'not_complete') return `The published figures do not cover all of ${target}.`
   if (missing === 'not_known_then') return `What followed was not known on ${formatInstrumentDate(on ?? '')}.`
   return missing === 'not_counted' ? 'The published figures cannot be counted in this way.' : 'We hold no figure of this measure to set beside it.'
@@ -229,6 +229,9 @@ export const pathsOf = ({ editions, targets }: Forecast): readonly { edition: In
   const points = targets.flatMap(({ period, said }) => { const middle = said.find((one) => one.edition === edition)?.middle; return middle === undefined || middle === null ? [] : [{ date: period, value: middle }] })
   return points.length ? [{ edition, points }] : []
 })
+
+/** The meetings that were held, or whose day passed, with no rate known after them: until the next one that has it, nobody knows the rate. */
+export const unknownIn = ({ every, targets }: Forecast): readonly InstrumentDate[] => (every === 'day' ? targets.flatMap(({ period, followed, missing }) => (followed || missing === 'not_ended' ? [] : [period])) : [])
 
 /** The past edition its paths open on: the last whose targets have all ended, else the one before the newest. */
 export function openPath(forecast: Forecast): InstrumentDate | undefined {
