@@ -667,7 +667,7 @@ export const STATE_COPY = {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
-    title: 'No SEC number found for {ticker}',
+    title: 'No insider trades available for {ticker}',
     primary: 'Open events',
     where: 'Company page: what insiders bought and sold, for a company whose number at the SEC we do not know',
   },

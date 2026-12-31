@@ -43,7 +43,7 @@ function Periods({ periods, sourceName }: Extract<InsiderTrades, { state: 'read'
       choices={[{ key: 'period', label: 'Period', options: periods.map(({ key, label }) => ({ key, label })), defaultValue: periods.at(-1)!.key }]}
       metas={by(({ from, until }) => formatDayRange(from, until))}
       views={by((period) => <Sides period={period} />)}
-      notes={by(({ unread, doubted }) => ['Shares only, without options, grants or gifts.', unread && 'Some trades may be missing: a form could not be read.', doubted && AMENDED, sourceName].filter(Boolean).join(' '))}
+      notes={by(({ unread, doubted }) => ['Shares only, without options, grants or gifts.', unread && 'A form could not be read.', doubted && AMENDED, sourceName].filter(Boolean).join(' '))}
     />
   )
 }
