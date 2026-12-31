@@ -972,7 +972,7 @@ test('homes: what the backend answers is drawn with its source under it, and the
   assert.match(text, /Source: Qa Settlements, home prices, from national sources · our calculation: changes and largest fall/)
   assert.match(text, /New loans +[\d.]+% .*All loans +[\d.]+% .*New loans, euro area +[\d.]+% .*Oct 2026, change in 10 years/)
   assert.match(text, /Variable or fixed up to 1 year +Qa Homes +12\.3% .*Euro area +17\.2% .*Oct 2026, change in 10 years/)
-  assert.match(text, /Fixed for more than 1 year at first *, *Qa Homes *: +87\.7% +in +Oct 2026 +Share of the amount of new home loans agreed each month\. They are in euros, and renegotiated loans count\./)
+  assert.match(text, /Fixed for more than 1 year at first *, *Qa Homes *: +87\.7% +in +Oct 2026 +Share of the amount of new home loans in euros, renegotiated ones included\./)
   assert.match(text, /37% +above its average since 2000, in 2025/)
   assert.match(text, /New and renegotiated loans to buy homes\. +Source: Qa Bank, bank interest rates · our calculation/)
   assert.match(text, /of the 41 countries with that quarter\. Without it: Qa Place Behind and Qa Place Stopped\./)

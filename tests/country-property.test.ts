@@ -90,9 +90,9 @@ test('one month alone of the types of loans is said without a line, and is no fa
 
 test('the note says what the share is of, and only four countries count loans in their own money', () => {
   const said = (id: string, lines = 2) => loanTypesNote({ id: `country:${id}`, series: types('qa-homes')!.series.slice(0, lines) })
-  assert.equal(said('portugal'), 'Share of the amount of new home loans agreed each month. They are in euros, and renegotiated loans count. A rate fixed at first can turn variable later. The euro area is of loans in euros, in the countries that were in it each month.')
+  assert.equal(said('portugal'), 'Share of the amount of new home loans in euros, renegotiated ones included. A rate fixed at first can turn variable later.')
   assert.doesNotMatch(said('portugal', 1), /euro area/)
-  for (const slug of ['czechia', 'denmark', 'poland', 'sweden']) assert.match(said(slug), /They are in euros and in the country’s own money, and/)
+  for (const slug of ['czechia', 'denmark', 'poland', 'sweden']) assert.match(said(slug), /in euros and in the country’s own money, renegotiated ones included.*The euro area counts loans in euros only\./)
 })
 
 test('prices over incomes are said against their own average, on the side they stand', () => {

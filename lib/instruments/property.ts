@@ -68,10 +68,10 @@ export const ratesNote = ({ series }: Pick<LoanRates, 'series'>) => `New loans i
 export const LOAN_TYPES = { short: 'Variable or fixed up to 1 year', long: 'Fixed for more than 1 year at first' } as const
 /** The countries whose figures count loans in their own money too. */
 const OWN_MONEY: ReadonlySet<string> = new Set(['country:czechia', 'country:denmark', 'country:poland', 'country:sweden'])
-export const loanTypesNote = ({ id, series }: Pick<LoanTypes, 'id' | 'series'>) => [
-  'Share of the amount of new home loans agreed each month.', `They are in euros${OWN_MONEY.has(id) ? ' and in the country’s own money' : ''}, and renegotiated loans count.`, 'A rate fixed at first can turn variable later.',
-  ...(series.length > 1 ? ['The euro area is of loans in euros, in the countries that were in it each month.'] : []),
-].join(' ')
+export const loanTypesNote = ({ id, series }: Pick<LoanTypes, 'id' | 'series'>) => {
+  const own = OWN_MONEY.has(id)
+  return `Share of the amount of new home loans in euros${own ? ' and in the country’s own money' : ''}, renegotiated ones included. A rate fixed at first can turn variable later.${own && series.length > 1 ? ' The euro area counts loans in euros only.' : ''}`
+}
 /** What is left of a share as it is written, so that the two parts make 100%. */
 export const restOf = (share: number) => asWritten(100 - asWritten(share, 1), 1)
 export const LOANS_NOTE = 'New and renegotiated loans to buy homes.'
