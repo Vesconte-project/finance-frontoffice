@@ -1,11 +1,23 @@
 import { expect, type Page } from '@playwright/test'
 
-/** How tall the first panel of a chapter is, once it stands: the room kept while it is read (`waits`), or what came. */
+/**
+ * How tall the first panel of a chapter is, once it stands: the room kept while it is read (`waits`), or what came. A place that
+ * is kept unseen (`InPlaceOf`) stays under what came, with a panel of its own, and stretches it: neither is measured.
+ */
 export async function heightOf(page: Page, id: string, waits: boolean): Promise<number> {
   let height = 0
   await expect.poll(async () => {
     // One step, because what is waited for can come between two. The styles are here before the fonts.
-    height = await page.evaluate(([chapter, state]) => document.fonts.status === 'loaded' ? document.querySelector(`[data-research-chapter="${chapter}"] ${state}`)?.getBoundingClientRect().height ?? 0 : 0, [id, waits ? '[data-instrument-panel][aria-busy="true"]' : '[data-instrument-panel]:not([aria-busy])']).catch(() => 0)
+    height = await page.evaluate(({ id, waits }) => {
+      const panel = [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"] [data-instrument-panel]`)].find((one) => one.getClientRects().length > 0 && !one.closest('[aria-hidden="true"]'))
+      if (document.fonts.status !== 'loaded' || !panel || panel.hasAttribute('aria-busy') !== waits) return 0
+      if (waits) return panel.getBoundingClientRect().height
+      const { alignSelf } = panel.style
+      panel.style.alignSelf = 'start'
+      const { height } = panel.getBoundingClientRect()
+      panel.style.alignSelf = alignSelf
+      return height
+    }, { id, waits }).catch(() => 0)
     return height
   }, { intervals: [50] }).toBeGreaterThan(100)
   return height
