@@ -14,7 +14,7 @@ import styles from './Figure.module.css'
 
 /** The companies of the countries whose bonds a page is of, beside the yield of those bonds: how many are above it, and which. Both blocks are drawn from one answer. */
 type Companies = Answer<CompaniesAbove | null>
-type Place = {
+export type BesideBonds = {
   id: string
   name: string
   /** The address the reader is at. */
@@ -48,7 +48,7 @@ const ROOM: Pick<CompaniesAbove, 'on' | 'companies' | 'over'> = {
 }
 
 /** How many of them are above, and how all their dividend yields are spread around the bond's. */
-export function AboveBondsBlock({ id, companies, here, waiting, ...at }: Place) {
+export function AboveBondsBlock({ id, companies, here, waiting, ...at }: BesideBonds) {
   const inRoom = (inside: ReactNode) => (here ? inside : <InPlaceOf place={<Above id={id} {...ROOM} />}>{inside}</InPlaceOf>)
   return (
     <Answered answer={here ?? companies} ticker={at.name} {...at} name={TITLE} limit="instrument" around={inRoom}>
@@ -58,7 +58,7 @@ export function AboveBondsBlock({ id, companies, here, waiting, ...at }: Place) 
 }
 
 /** Which they are: the list of the companies of a country, with those above the bond alone, or all of them where there is no yield to compare with. */
-export function HigherYieldsBlock({ id, ...at }: Place) {
+export function HigherYieldsBlock({ id, ...at }: BesideBonds) {
   return (
     <Block {...at} title="Dividend yield" room="list">
       {({ list, over }) => (

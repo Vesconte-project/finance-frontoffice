@@ -7,6 +7,7 @@ import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter, type Ranking } from '@/components/instruments/pages/yield-tabs'
 import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
 import { AboveBondsBlock, HigherYieldsBlock } from '@/components/instruments/pages/above-bonds'
+import { ProfitYieldsBlock } from '@/components/instruments/pages/profit-yields'
 import { GapBlock, RelatedBonds } from '@/components/instruments/pages/yield-gap'
 import { BEING_BUILT, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
@@ -123,9 +124,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       return {
         ...(fundless ? { tab: withoutChapters(BEING_BUILT.yields.stocks, ['funds']) } : {}),
         real: {
+          lead: { blocks: { 'Profit and bond yields': (waiting) => <ProfitYieldsBlock {...beside} waiting={waiting} /> } },
           ...(moves ? { link: { measure: RATE, blocks: { Correlation: (waiting: React.ReactNode) => <CorrelationBlock {...at} moves={moves} {...funds} waiting={waiting} /> } } } : {}),
           paying: { measure: GAP, blocks: {
-            'Companies above bonds': (waiting) => <AboveBondsBlock {...beside} waiting={waiting} />,
+            'Companies above bonds': (waiting) => <AboveBondsBlock {...beside} first={companies} waiting={waiting} />,
             'Dividend yield': (waiting) => <HigherYieldsBlock {...beside} first={companies} waiting={waiting} />,
           } },
           ...(fundless ? {} : { funds: { blocks: { 'Bond funds': (waiting: React.ReactNode) => <BondFundsBlock {...at} first={companies} funds={held} here={holders} beside="At least 80% of each fund is in these bonds." waiting={waiting} /> } } }),
