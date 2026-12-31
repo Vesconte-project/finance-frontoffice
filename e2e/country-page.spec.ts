@@ -98,6 +98,22 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`a list with a figure
   await expect(latest(page).getByRole('listitem')).toHaveCount(12)
 })
 
+for (const width of [1440, 1024, 768, 390, 360]) test(`a country with few figures whose chart comes late too has no blank in its list, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/countries/qa-tardy-few', { waitUntil: 'commit' })
+  const ids = ['study', 'sectors'], card = chapter(page, 'study').locator('[data-chapter-aside]'), chart = chapter(page, 'study').getByRole('slider')
+  const waits = await topsOf(page, ids, true, 'study')
+  await expect(chart).toBeVisible({ timeout: 15_000 })
+  await expect(card.locator('[aria-busy="true"]').filter({ visible: true }), 'the list comes after the chart').toHaveCount(1)
+  const drawn = await topsOf(page, ids, true, 'study'), came = await topsOf(page, ids, false, 'study')
+  expect(Math.abs((came[1] - came[0]) - (drawn[1] - drawn[0])), `${drawn} ${came}`).toBeLessThanOrEqual(8)
+  // Beside the chart nothing under them moves at all.
+  if (width >= 1024) expect(Math.abs((came[1] - came[0]) - (waits[1] - waits[0])), `${waits} ${came}`).toBeLessThanOrEqual(8)
+  const rows = latest(page).filter({ visible: true }).getByRole('listitem')
+  await expect(rows).toHaveCount(4)
+  for (const blank of await rows.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height - row.firstElementChild!.getBoundingClientRect().height))) expect(blank).toBeLessThanOrEqual(3)
+})
+
 test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
   const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
   expect(body).toContain('data-research-chapter="sectors"')
