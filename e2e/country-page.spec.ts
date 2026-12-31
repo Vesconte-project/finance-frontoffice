@@ -54,13 +54,33 @@ test('a figure of the list is drawn, and the band and the address say it', async
   await expect(page.getByRole('heading', { name: 'Economic output' })).toBeVisible()
   await expect(band(page).locator('time').first()).toHaveText('2025')
   await latest(page).getByRole('link', { name: /^Inflation/ }).click()
-  await expect(page).toHaveURL(/\/countries\/qa-north\?figure=inflation$/)
+  // The address changes with the view, once that is drawn.
+  await page.waitForURL(/\/countries\/qa-north\?figure=inflation$/, { waitUntil: 'commit' })
   await expect(chapter(page, 'study').getByRole('heading', { name: 'Inflation' })).toBeVisible()
   await expect(band(page).locator('[data-instrument-value]')).toContainText(percent('qa-north', 'inflation'))
   await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
   await expect(latest(page).getByRole('link', { name: /^Inflation/ })).toHaveAttribute('aria-current', 'true')
   await page.goto('/countries/qa-north?figure=government_debt')
   await expect(band(page).locator('time').first()).toHaveText('Q2 2026')
+})
+
+test('the picture behind the page waits while the page has something to do', async ({ page }) => {
+  // A view that is chosen is drawn between frames: a picture that takes every frame holds it back for seconds on a slow machine.
+  await page.addInitScript(() => {
+    const kept = window as unknown as { drawn: number; idle: IdleRequestCallback[]; free: boolean }, asked = window.requestIdleCallback.bind(window), clear = CanvasRenderingContext2D.prototype.clearRect
+    Object.assign(kept, { drawn: 0, idle: [], free: false })
+    window.requestIdleCallback = (callback, options) => (kept.free ? asked(callback, options) : kept.idle.push(callback))
+    CanvasRenderingContext2D.prototype.clearRect = function (...place) { if (this.canvas instanceof HTMLCanvasElement && this.canvas.matches('[data-ticker-universe]')) kept.drawn += 1; clear.apply(this, place) }
+  })
+  await page.goto('/countries/qa-north')
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: number }).drawn)
+  await expect.poll(drawn).toBeGreaterThan(0)
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+  const before = await drawn()
+  await page.waitForTimeout(500)
+  expect(await drawn() - before).toBeLessThanOrEqual(1)
+  await page.evaluate(() => { const kept = window as unknown as { idle: IdleRequestCallback[]; free: boolean }; kept.free = true; for (const callback of kept.idle.splice(0)) callback({ didTimeout: false, timeRemaining: () => 10 }) })
+  await expect.poll(async () => await drawn() - before).toBeGreaterThan(5)
 })
 
 test('a tab opened on a figure has it in the band, and one whose figure did not come keeps no empty place', async ({ page }) => {

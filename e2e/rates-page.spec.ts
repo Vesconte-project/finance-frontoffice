@@ -51,12 +51,13 @@ test('the maturity in the address changes the band and every block, on each tab'
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('10y', '2026-12-22'))
   await band(page).getByRole('button', { name: 'Maturity: 10-year' }).click()
   await page.getByRole('link', { name: '2-year', exact: true }).click()
-  await expect(page).toHaveURL(/\/yields\/qa-land\?maturity=2y$/)
+  // The address changes with the view, once that is drawn.
+  await page.waitForURL(/\/yields\/qa-land\?maturity=2y$/, { waitUntil: 'commit' })
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
   await expect(page.getByRole('heading', { name: '2-year yield', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '2-year yield, daily change' })).toBeVisible()
   await page.getByRole('link', { name: 'Curve', exact: true }).first().click()
-  await expect(page).toHaveURL(/\/yields\/qa-land\/curve\?maturity=2y$/)
+  await page.waitForURL(/\/yields\/qa-land\/curve\?maturity=2y$/, { waitUntil: 'commit' })
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
 })
 
