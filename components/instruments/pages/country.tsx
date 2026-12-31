@@ -93,7 +93,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return {
       tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
       real: {
-        study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} none={without} asked={figure} latest={latestHere ?? latest} /> },
+        study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} lines={study?.lines ?? null} asked={figure} latest={latestHere ?? latest} /> },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} answer={sectors} here={sectorsHere} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
         'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },

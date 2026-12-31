@@ -97,8 +97,8 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
   const lead = view.series.length > 1 && !firstLeads
     ? <div className={styles.lines}><ChartHeadline view={head} named />{about ? <span className={styles.about}>{about}</span> : null}</div>
     : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{counts ? <span className={styles.moved}>{counts}</span> : null}{about ? <span className={styles.about}>{about}</span> : null}</>} />
-    : !change ? head && <LeadStat inLine={inLine} value={head.rows[0].level} context={<>{[head.date && formatInstrumentDate(head.date), counts].filter(Boolean).join(', ')}{about ? <span className={styles.about} data-in-line={inLine || undefined}>{about}</span> : null}</>} />
-    : <LeadStat inLine={inLine} value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, counts].filter(Boolean).join(', ')}{about ? <span className={styles.about} data-in-line={inLine || undefined}>{about}</span> : null}</>} />
+    : !change ? head && <MovedLead inLine={inLine} value={head.rows[0].level} says={[head.date && formatInstrumentDate(head.date), counts]} about={about} />
+    : <MovedLead inLine={inLine} value={head?.rows[0]?.level ?? formatInstrumentChange(change)} says={[change.period, counts]} about={about} />
   const chart = (
     <div ref={root} className={styles.root} data-instrument-hero="">
       {firstLeads && view.series.length > 1 ? <ChartLegend items={view.series.map(({ key, label: of }, line) => ({ key, label: of, look: LOOKS[line] }))} /> : null}
@@ -162,6 +162,11 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
     </ResearchChapter>
   )
 }
+
+/** The figure over the chart of a subject that is read by its change, with its period, what it counts and `about`. By itself, for the place of one that is on its way. */
+export const MovedLead = ({ inLine, value, says, about }: Pick<InstrumentHeroProps, 'inLine' | 'about'> & { value: string | null; says: readonly (string | null | undefined)[] }) => (
+  <LeadStat inLine={inLine} value={value} context={<>{says.filter(Boolean).join(', ')}{about ? <span className={styles.about} data-in-line={inLine || undefined}>{about}</span> : null}</>} />
+)
 
 /** How the first three lines are drawn. */
 const LOOKS = ['measure', 'ink', 'quiet'] as const

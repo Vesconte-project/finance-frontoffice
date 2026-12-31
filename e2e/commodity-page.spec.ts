@@ -530,6 +530,17 @@ for (const height of [900, 700]) test(`a first chart that comes late has the roo
   }
 })
 
+test('a price by month that comes late has room for the goods it is of, once the page knows them', async ({ page }) => {
+  test.setTimeout(90_000)
+  for (const width of [...WIDTHS, 600, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/commodities/qa-late-goods?grade=monthly', { waitUntil: 'commit' })
+    const [from, to] = await topsOf(page, ['study', 'returns'], true, 'study'), [start, end] = await topsOf(page, ['study', 'returns'], false, 'study')
+    expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
+    await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toContainText('Hogs in live weight, sold by US producers, cash price')
+  }
+})
+
 test('a price by month of other goods than the page says which', async ({ page }) => {
   await open(page, '/commodities/lean-hogs?grade=monthly')
   await expect(chapter(page, 'study').locator('[data-lead-stat]')).toContainText('Hogs in live weight, sold by US producers, cash price')

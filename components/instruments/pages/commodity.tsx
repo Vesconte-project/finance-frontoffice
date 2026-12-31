@@ -92,10 +92,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const fallen = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
       // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
       const months = study ? fallen(study.lines) : answer.then((came) => (came.state === 'ready' ? fallen(came.data.lines) ?? ready(null) : came))
-      const line = monthOf(grade)
+      const line = monthOf(grade), shown = study && (study.lines.find(({ key }) => key === grade) ?? study.lines[0] ?? null)
       return {
         real: {
-          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} range="5Y" money={money} monthly={grade?.startsWith('monthly')} waiting={waiting} /> },
+          study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} range="5Y" money={money} line={shown} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
           returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} line={line} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
           ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={line} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },

@@ -78,8 +78,8 @@ export function roomCountries(figure: CountryFigure): ByCountry {
 
 /* ---------- Its companies ---------- */
 
-/** One company in a list can have a name of several lines. */
-const LONG_NAME = 'A property company with a name that is as long as the longest of them are, public limited company'
+/** One company in a list can have a name of several lines, in words so long that a narrow line holds only one. */
+const LONG_NAME = 'International Commercial Properties Development, Construction and Administration Company Limited'
 const OPENS: CompanyAsk = { set: 'based', sector: PROPERTY_SECTOR, sort: 'value', page: 0, currency: null }, COMPANIES = 23
 export const ROOM_COMPANIES: PropertyCompanies = {
   companies: 200, unplaced: 10, sources: ['Source: company filings.', 'Source: an exchange.'].map((words) => ({ words, figures: ['Companies'], ours: ['Companies'] })),
