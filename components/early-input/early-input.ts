@@ -1,4 +1,4 @@
-import { ONE_OF, PRESSED, SIGN, WORTH, type EarlyEvent } from '@/lib/early-input'
+import { nameOf, ONE_OF, PRESSED, SIGN, WORTH, type EarlyEvent } from '@/lib/early-input'
 
 /**
  * What the reader presses or chooses before React holds that part of the page. The server's page shows the controls at once, and the
@@ -14,8 +14,9 @@ import { ONE_OF, PRESSED, SIGN, WORTH, type EarlyEvent } from '@/lib/early-input
  * Neither React's listener on the page nor its mark on a control says that a press was heard: both are there while the page is not
  * React's yet, and a press is then dropped. Only React's own handlers say it, on the body of every page (`SiteBody`).
  *
- * React can also take a part over within the reader's own event: it then puts the old value back and sees no change. So a value is kept
- * as it was chosen, and is heard only when React says that it changed to it. A list keeps its own choice (`BareSelect`), so none is heard here.
+ * React can also take a part over within the reader's own event, and then sees no change of a value: that one is heard only when React says
+ * that it changed to it. A part that was React's before the event heard all there was to hear: nothing of it is kept, whatever the event.
+ * What is written in a field is never changed here: React is only told to look at it. A list keeps its own choice (`BareSelect`).
  */
 type Told = { type: string; target: EventTarget | null }
 type Early = {
@@ -24,6 +25,8 @@ type Early = {
   /** What was chosen: nothing of a button. */
   value: string | boolean | null
   event: EarlyEvent
+  /** It was React's already, and nothing from before that waited: if React hears the event, it has heard all. */
+  known: boolean
   /** React has said once that it holds the part. */
   held: boolean
   /** A press before this one was passed on since: that can have changed the query, which is then the reader's own doing. */
@@ -41,12 +44,19 @@ let early: Early[] = [], passing = false, answered = false, timer: ReturnType<ty
 const isTicked = (part: Element): part is HTMLInputElement => part instanceof HTMLInputElement && TICKED.includes(part.type)
 const isTyped = (part: Element): part is HTMLInputElement | HTMLTextAreaElement => part instanceof HTMLTextAreaElement || (part instanceof HTMLInputElement && ![...TICKED, 'password'].includes(part.type))
 const valueOf = (part: Element) => (isTicked(part) ? part.checked : isTyped(part) ? part.value : null)
+/** React has made it, or is about to take it over: not so a field that another script puts on the page, as that of the sign-in. */
+const isReacts = (part: Element) => Object.keys(part).some((key) => key.startsWith('__reactProps$'))
+/** A key is of where the reader is: what it does can take the focus and the page there. In a row the key before it has moved the focus on. */
+function isAt(part: Element): boolean {
+  const { top, bottom } = part.getBoundingClientRect()
+  return (part.closest(ONE_OF) ?? part).contains(document.activeElement) && bottom > 0 && top < window.innerHeight
+}
 /** A button that sends its form does so by itself, scripts or not. */
 const sends = (part: HTMLButtonElement) => part.form !== null && part.type === 'submit'
 
 /** What of the page an event is of, if it is one to keep. */
 function partOf({ type, target }: Told): Pick<Early, 'part' | 'kind'> | null {
-  if (!(target instanceof Element)) return null
+  if (!(target instanceof Element) || target.closest('[data-in-person]')) return null
   if (type === 'keydown') return target.matches('button, [tabindex]:not(input, textarea, select, a)') ? { part: target as HTMLElement | SVGElement, kind: 'key' } : null
   if (isTicked(target)) return type === 'input' ? null : { part: target, kind: 'value' }
   if (isTyped(target)) return type === 'click' ? null : { part: target, kind: 'value' }
@@ -67,11 +77,14 @@ function drop(which: (one: Early) => boolean) {
   early = early.filter((one) => !which(one))
 }
 
-/** React has a press or a key: nothing of that control, or of its row, is left to pass on. */
+/**
+ * React has the event: nothing of that control, or of its row, is left to pass on. Only a value can be unheard still, when the event itself
+ * had React take the part over: React then finds it already changed (`changed`).
+ */
 export function heard(event: Told) {
   const of = passing ? null : partOf(event)
   if (!of) return
-  drop((one) => one.kind === of.kind && (of.kind === 'key' ? one.part === of.part : isOneOf(one.part, of.part)))
+  drop((one) => one.kind === of.kind && (of.kind === 'press' ? isOneOf(one.part, of.part) : one.part === of.part && (of.kind === 'key' || one.known)))
   unsign(of.part)
 }
 /** React has a change, of the value that was chosen or of the old one. */
@@ -92,18 +105,18 @@ function pass({ part, kind, value, event }: Early) {
       // Put back to what the page was drawn with, it was not chosen.
       if (value === part.defaultChecked) part.checked = value
       else { part.checked = part.defaultChecked; part.click() }
-    } else if (isTyped(part)) {
-      // React passes over a value that it has seen: it sees another, and then the reader's written past it.
-      const type = part instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement
-      part.value = part.defaultValue
-      Object.getOwnPropertyDescriptor(type.prototype, 'value')!.set!.call(part, value)
+    } else if (isTyped(part) && part.value === value && value !== part.defaultValue) {
+      // React passes over a value that it has seen: it is told that it saw the first one. The field is not written in.
+      const seen = (part as { _valueTracker?: { setValue: (value: string) => void } })._valueTracker
+      seen?.setValue(part.defaultValue)
       part.dispatchEvent(new Event('input', { bubbles: true }))
     }
   } finally { passing = false }
 }
 
-/** Too late, gone, taken by something of the site for itself (as a press that closes a menu), or of a page that the reader has left. */
-const isOver = ({ part, event, follows }: Early) => performance.now() - event.timeStamp > WORTH || !part.isConnected || event.defaultPrevented
+/** Too late, gone, changed, left, taken by something of the site for itself (as a press that closes a menu), or of a page that the reader has left. */
+const isOver = ({ part, kind, event, follows }: Early) => performance.now() - event.timeStamp > WORTH || !part.isConnected || event.defaultPrevented
+  || (kind === 'press' && (!part.matches(PRESSED) || nameOf(part) !== event.name)) || (kind === 'key' && !isAt(part))
   || (follows ? event.from?.split('?')[0] !== window.location.pathname : event.from !== window.location.pathname + window.location.search)
 
 function tryAgain() {
@@ -114,8 +127,10 @@ function tryAgain() {
   answered = false
   // No control of the site does anything with this one: it only asks React whether it holds the part.
   first.part.dispatchEvent(new MouseEvent('auxclick', { bubbles: true }))
+  // React speaks for the page around a part that is not its own: that one is left alone.
+  if (answered && !isReacts(first.part)) drop((one) => one === first)
   // A part that React has only just taken over has not run what it does on its start, as finding its way to the address: it answers twice.
-  const ready = answered && first.held
+  const ready = answered && first.held && early[0] === first
   first.held = answered
   // One at a time: the next press counts from what this one did.
   if (ready) {
@@ -131,8 +146,9 @@ function note(event: EarlyEvent) {
   const of = passing || (event.type === 'click' && !event.isTrusted) ? null : partOf(event)
   if (!of || (of.kind === 'key' && !KEYS.test((event as KeyboardEvent).key))) return
   if (of.kind === 'press' && early.some((one) => one.kind === 'press' && one.part === of.part)) return
+  const known = isReacts(of.part) && !early.some((one) => one.part === of.part && !one.known)
   if (of.kind !== 'key') drop((one) => one.kind === of.kind && isOneOf(one.part, of.part))
-  early.push({ ...of, value: valueOf(of.part), event, held: false, follows: false })
+  early.push({ ...of, value: valueOf(of.part), event, known, held: false, follows: false })
   timer ??= setTimeout(tryAgain)
 }
 

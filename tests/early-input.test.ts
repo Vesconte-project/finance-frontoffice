@@ -7,7 +7,7 @@ import { earlyInputScript, WORTH } from '../lib/early-input'
 // Compiled into .test-build/tests, so the sources are two levels up.
 const ROOT = join(__dirname, '..', '..')
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8')
-const files = readdirSync(join(ROOT, 'components'), { recursive: true, encoding: 'utf8' }).map((name) => `components/${name}`).filter((file) => file.endsWith('.tsx'))
+const files = ['app', 'components'].flatMap((folder) => readdirSync(join(ROOT, folder), { recursive: true, encoding: 'utf8' }).map((name) => `${folder}/${name}`)).filter((file) => file.endsWith('.tsx')).sort()
 const marks = (file: string) => source(file).match(/data-in-person=/g)?.length ?? 0
 
 /**
@@ -28,15 +28,25 @@ const IN_PERSON: Readonly<Record<string, [marks: number, what: string]>> = {
   'components/research/NativeComparison.tsx': [4, 'subscribes, opens the subscription, cancels a comparison, downloads'],
   'components/watched/OpenCompany.tsx': [1, 'takes the company out of the watchlist'],
 }
-/** These act too, and carry no mark: why a press can wait for them. */
-const CAN_WAIT: Readonly<Record<string, string>> = {
-  'components/account/AccountContainer.tsx': 'has no button of its own: those of the account are the marked ones of Trigger',
-  'components/model-lab/AlertsInbox.tsx': 'says that alerts were read',
-  'components/model-lab/LinkArrival.tsx': 'opens the prepared test of a link, and starts nothing',
-  'components/model-lab/RemovalNotice.tsx': 'brings back what was deleted; what deletes is in a dialog',
-  'components/model-lab/run/AskHoldOut.tsx': 'its button opens a dialog, which asks',
-  'components/model-lab/run/OpenHoldOut.tsx': 'its button opens a dialog, which asks',
-  'components/stocks/StockDataExportButton.tsx': 'its button opens a dialog, whose form downloads',
+/**
+ * Every other button, by file: how many there are that a press can wait for, as they open, choose, show, move or try again. Nothing here
+ * guesses what a button does from its words. Whoever adds one says it: the mark if it acts for good, otherwise one more in this list.
+ * These do send something, and can wait all the same: the star of a company that is not in the watchlist, alerts that were read
+ * (AlertsInbox), what brings a deleted thing back (RemovalNotice), and what opens a dialog, which asks (AskHoldOut, OpenHoldOut, DeleteAction).
+ */
+const CAN_WAIT = JSON.parse(source('tests/buttons-that-can-wait.json')) as Readonly<Record<string, number>>
+/** A button, or a component that is called one. */
+const BUTTON = /<(?:button|(?:[A-Z]\w*)?(?:Button|Trigger))\b/g
+const canWait = (file: string) => (source(file).match(BUTTON)?.length ?? 0) - marks(file)
+/** What no button without the mark does in its own file, whoever counted it. */
+const FOR_GOOD = /\bsignOut\(|location\.(?:assign|replace|href = )|navigator\.clipboard|window\.open\(|['"`]DELETE['"`]|\.takeOut\(/
+
+/** Files that act for good and have no marked button of their own. */
+const ACTS_ELSEWHERE: Readonly<Record<string, string>> = {
+  'app/(app)/qa/account/AccountStage.tsx': 'the account of the tests, with the buttons of Trigger',
+  'components/account/AccountContainer.tsx': 'has no button: those of the account are of Trigger',
+  'components/account/parts/DeviceActions.tsx': 'its buttons are of Trigger',
+  'components/assistant/AssistantPanel.tsx': 'goes to a test that was prepared, from a panel that React has opened',
 }
 
 test('every button that acts at once for good carries the mark, and only those', () => {
@@ -46,9 +56,13 @@ test('every button that acts at once for good carries the mark, and only those',
   assert.match(source('components/WatchlistButton.tsx'), /data-in-person=\{inWatchlist \? '' : undefined\}/, 'the star of a company that is not in the list can wait')
 })
 
-test('a file that sends, copies, downloads or opens a window says whether its button can be pressed early', () => {
-  const ACTS = /method: '(POST|PUT|PATCH|DELETE)'|navigator\.clipboard|window\.open\(|\.download = |actions\.takeOut\(|\b(changeWatchlist|deleteThing|bringBack|keepAccount)\(/
-  assert.deepEqual(files.filter((file) => !file.startsWith('components/assistant/frame/') && ACTS.test(source(file)) && !IN_PERSON[file]).sort(), Object.keys(CAN_WAIT).sort())
+test('every other button is counted, so that a new one is not forgotten', () => {
+  const counted = Object.fromEntries(files.filter((file) => canWait(file) > 0).map((file) => [file, canWait(file)]))
+  assert.deepEqual(counted, CAN_WAIT, 'a button came or went: one that deletes, pays, spends, signs out, sends, stops, copies or downloads takes data-in-person, any other is counted in tests/buttons-that-can-wait.json')
+})
+
+test('a file that acts for good has a marked button', () => {
+  assert.deepEqual(files.filter((file) => FOR_GOOD.test(source(file)) && !IN_PERSON[file]), Object.keys(ACTS_ELSEWHERE))
 })
 
 test('the script of the head is small, holds no end of a script, and keeps the one length of time', () => {

@@ -1,10 +1,13 @@
 /** What the reader pressed or chose: first a list of it, then whoever passes it on (`components/early-input/early-input.ts`). */
-export type EarlyEvent = Event & { /** The address it was made on, after the host. */ from?: string }
+export type EarlyEvent = Event & { /** The address it was made on, after the host. */ from?: string; /** What the button that was pressed was called. */ name?: string }
 type EarlyInput = Iterable<EarlyEvent> & { push: (event: EarlyEvent) => unknown }
 
 declare global {
   interface Window { __early?: EarlyInput }
 }
+
+/** What a button is called. One that is called otherwise by then does something else. Written out in the script of the head too. */
+export const nameOf = (part: Element) => part.getAttribute('aria-label') + part.textContent!
 
 /** How long a press is worth keeping, in milliseconds from the press: later, it would surprise. */
 export const WORTH = 5_000
@@ -23,4 +26,4 @@ export const SIGN = 'early'
  * the button that is pressed until React has the press. It moves nothing, writes nothing into the page, and says nothing to a screen
  * reader: what the button does has not happened yet.
  */
-export const earlyInputScript = () => `(function(){var w=window;w.__early=[];function hear(e){var t=e.target,b,g;if(!t.closest)return;if(e.isTrusted&&e.type=='click'&&(b=t.closest('${PRESSED}'))&&!(b.form&&b.type=='submit')&&b.animate){g=b.closest('${ONE_OF}')||b;g.getAnimations({subtree:true}).forEach(function(a){if(a.id=='${SIGN}')a.cancel()});b.animate([{opacity:.7},{opacity:.7}],{duration:${WORTH},id:'${SIGN}'})}e.from=location.pathname+location.search;w.__early.push(e)}['click','input','keydown'].forEach(function(k){w.addEventListener(k,hear,true)})})()`
+export const earlyInputScript = () => `(function(){var w=window;w.__early=[];function hear(e){var t=e.target,b,g;if(!t.closest)return;if(e.isTrusted&&e.type=='click'&&(b=t.closest('${PRESSED}'))&&!(b.form&&b.type=='submit')&&b.animate){g=b.closest('${ONE_OF}')||b;g.getAnimations({subtree:true}).forEach(function(a){if(a.id=='${SIGN}')a.cancel()});e.name=b.getAttribute('aria-label')+b.textContent;b.animate([{opacity:.7},{opacity:.7}],{duration:${WORTH},id:'${SIGN}'})}e.from=location.pathname+location.search;w.__early.push(e)}['click','input','keydown'].forEach(function(k){w.addEventListener(k,hear,true)})})()`
