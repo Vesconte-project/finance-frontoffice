@@ -135,10 +135,35 @@ test('one that comes late is drawn in the room that was kept for it', () => {
   assert.doesNotMatch(draw(FallsBlock, came), /InPlaceOf/)
 })
 
-test('a level has where it ended and the highest it was, each under its own name', () => {
-  const html = draw(ReturnsBlock, answer('yields:qa-land', ({ periods }) => { Object.assign(periods.today[0], { level: 4.12, highest: 15.76 }) }), { title: 'Change by period' }), row = rowsOf(html).find((one) => one.startsWith('1 year'))
+test('a level has where it ended and the highest it was, each under its own name and of its own row', () => {
+  const html = draw(ReturnsBlock, answer('yields:qa-land'), { title: 'Change by period' }), rows = rowsOf(html), of = (name) => rows.find((row) => row.startsWith(name)) ?? assert.fail(name)
   assert.match(textOf(html), /At the end Highest/)
-  assert.match(row, /At the end 4\.12% Highest 15\.76%/)
+  assert.match(of('1 year'), /At the end 4\.12% Highest 4\.61%/)
+  assert.match(of('10 years'), /At the end 4\.12% Highest 5\.02%/)
+  assert.match(of('2022'), /At the end 3\.88% Highest 4\.25%/)
+  assert.match(of('1973–82'), /At the end 10\.36% Highest 15\.32%/)
+})
+
+test('a rise and a fall go to the two sides of one line of zero, each as long as its figure says', () => {
+  const barsOf = (html) => [...html.matchAll(/<span role="cell"([^>]*)><i><\/i><b>([^<]+)</g)].map(([, at, figure]) => ({ column: at.includes('data-bar="shares"') ? 'shares' : 'own', figure: Number(figure.replace('−', '-').replace(/[^\d.-]/g, '')), from: Number(at.match(/--from:([\d.]+)/)[1]), long: Number(at.match(/--long:([\d.]+)/)[1]), side: at.match(/data-side="(\w+)"/)?.[1] ?? 'right', sided: at.includes('data-two-sided') }))
+  for (const [id, oneScale] of [['central-bank:qa-reserve', false], ['yields:qa-land', false], ['commodity:qa-oil', true]]) {
+    const html = draw(FallsBlock, answer(id)), zero = Number(html.match(/--zero:([\d.]+)/)[1]), bars = barsOf(html), own = bars.filter(({ column }) => column === 'own'), shares = bars.filter(({ column }) => column === 'shares')
+    assert.ok(own.some(({ figure }) => figure > 0) && own.some(({ figure }) => figure < 0), id)
+    assert.ok(zero > 0 && zero < 1, `${id} ${zero}`)
+    for (const { figure, from, long, side, sided } of own) {
+      assert.ok(sided, id)
+      assert.equal(side, figure < 0 ? 'left' : 'right', `${id} ${figure}`)
+      assert.ok(Math.abs((figure < 0 ? from + long : from) - zero) < 1e-6 && from >= -1e-6 && from + long <= 1 + 1e-6, `${id} ${figure} ${from} ${long}`)
+    }
+    // One point, or one percent, has one length in its column, and in percent the same in the column of shares.
+    const each = (of) => of.filter(({ figure }) => Math.abs(figure) >= (oneScale ? 3 : 0.5)).map(({ figure, long }) => long / Math.abs(figure)), near = (all) => Math.max(...all) / Math.min(...all)
+    assert.ok(near(each(own)) < 1.2, `${id} ${each(own)}`)
+    for (const { sided, from } of shares) assert.ok(!sided && from === 0, id)
+    assert.equal(html.includes('data-one-scale'), oneScale, id)
+    if (oneScale) assert.ok(near(each(bars)) < 1.2, `${id} ${each(bars)}`)
+  }
+  // Nothing but falls needs no other side.
+  assert.doesNotMatch(draw(FallsBlock, answer('crypto:qa-bit')), /data-two-sided|data-one-scale/)
 })
 
 test('a fall before inflation says so beside a return after it, in the heading and on a phone', () => {

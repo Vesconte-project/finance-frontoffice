@@ -350,6 +350,9 @@ test('what long means is said on each kind, and bonds follow the maturity of the
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {
   await open(page, '/commodities/qa-limit')
   await expect(page.getByText(/More pages like this open in about 4 minutes/)).toHaveCount(1)
+  // Nor is a heading left over nothing.
+  await expect(page.getByRole('heading', { name: 'Falls of 20% or more' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Change by period' })).toHaveCount(0)
   for (const [slug, name] of [['qa-down', 'Qa down ore'], ['qa-broken', 'Qa broken ore'], ['qa-refused', 'Qa refused ore']]) {
     await open(page, `/commodities/${slug}`)
     await expect(page.getByRole('heading', { level: 1 }), slug).toHaveText(name)
@@ -682,6 +685,36 @@ for (const width of [1440, 768, 360]) test(`a price by month that is late holds 
   await own(falls)
   await expect(falls).toContainText('its falls have no percentage')
   expect(await tall(falls)).toBeLessThan(420)
+})
+
+for (const width of [1440, 1024, 768, 390, 320]) test(`the falls and the changes that come after the page push it down by less than a line, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  for (const address of ['/commodities/qa-many', '/central-banks/qa-calm']) {
+    await page.goto(address, { waitUntil: 'commit' })
+    const blocks = [chapter(page, 'falls'), chapter(page, 'returns')], tall = async (block: Locator) => (await block.boundingBox())!.height
+    await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(1)
+    await page.evaluate(() => document.fonts.ready)
+    const before = [await tall(blocks[0]), await tall(blocks[1])]
+    await expect(blocks[0].getByRole('table'), address).toBeVisible({ timeout: 10_000 })
+    await streamed(page)
+    for (const [at, block] of blocks.entries()) expect(Math.abs(await tall(block) - before[at]), `${address} ${at}`).toBeLessThan(15)
+  }
+})
+
+test('a late price without a line by month stops offering it, and says so to a reader who chose it', async ({ page }) => {
+  await page.goto('/commodities/qa-tardy-ore', { waitUntil: 'commit' })
+  const periods = chapter(page, 'returns'), falls = chapter(page, 'falls'), monthly = (block: Locator) => block.getByRole('radio', { name: 'After inflation' })
+  await expect(async () => { await monthly(periods).click({ timeout: 500 }); await expect(monthly(periods)).toBeChecked({ timeout: 300 }) }).toPass({ timeout: 4_000 })
+  await expect(periods.getByText('This price has no monthly figures.')).toBeVisible({ timeout: 10_000 })
+  await expect(periods.getByText('Being built')).toHaveCount(0)
+  await own(falls)
+  // One kind of price is no choice: the falls as traded stand alone.
+  await expect(falls.getByRole('radio', { name: 'Falls of the price' })).toBeChecked()
+  await expect(monthly(falls)).toHaveCount(0)
+  // Left, it is not offered again.
+  await periods.getByRole('radio', { name: 'Yearly' }).click()
+  await expect(monthly(periods)).toHaveCount(0)
 })
 
 test('a view that fails is said where it is asked for, and costs the others nothing', async ({ page }) => {

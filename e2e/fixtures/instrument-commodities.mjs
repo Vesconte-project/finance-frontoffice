@@ -26,7 +26,7 @@ import { linkOf } from './links.mjs'
  * - `qa-many-early`      the same, and its newest month is an early estimate of its source
  * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
  * - `qa-recounted`       the oil, with the prices that its inflation is measured by counted in another way since Jan 2008
- * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same
+ * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same; `qa-tardy-ore` one without a line by month
  * - `qa-tardy-month`     the palladium, with its price by month and what it moved beside sent late; `qa-late-month` with its price late too; `qa-halved-month` with neither of the first two
  * - `qa-late-hogs`       the hogs, with its prices late; `qa-late-metal` the same, with a price by month whose title is its own name; `qa-late-goods` the hogs, with its price by month alone late
  * - `qa-month`           one month so far of a price that took the place of another, `qa-word` an exposure that says why it has nothing in a word nobody knows
@@ -61,7 +61,7 @@ const COMMODITIES = {
 const NOTHING = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
 /** Those that the backend answered itself. */
 const REAL = [...new Set(Object.keys(ANSWERS).map((path) => path.match(/commodity:[a-z-]+/)[0]))]
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-early': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore', 'commodity:qa-late-hogs': 'Qa late hogs', 'commodity:qa-late-metal': 'Qa late metal', 'commodity:qa-late-goods': 'Qa late goods' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-early': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-tardy-ore': 'Qa tardy ore', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore', 'commodity:qa-late-hogs': 'Qa late hogs', 'commodity:qa-late-metal': 'Qa late metal', 'commodity:qa-late-goods': 'Qa late goods' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -289,6 +289,7 @@ const FAILS = {
     return { status, body: end === 'study' && key === 'monthly' ? { ...body, afterInflation: recounted(body.afterInflation, ['2008-01-01']) } : body }
   },
   ...Object.fromEntries([['commodity:qa-tardy', 'commodity:qa-oil'], ['commodity:qa-tardy-gas', 'commodity:qa-gas']].map(([id, own]) => [id, (end, key) => ok(as(id, end === 'exposure' ? exposure(own) : key?.startsWith('positions') ? positions(own, key) : study(own, key ? { key } : {})), end === 'study' && !key ? 4000 : 0)])),
+  'commodity:qa-tardy-ore': (end, key) => (end === 'study' && !key ? ok(as('commodity:qa-tardy-ore', study('commodity:qa-partial')), 4000) : { status: 500, body: { detail: 'fixture failure' } }),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }

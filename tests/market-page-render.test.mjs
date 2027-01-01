@@ -1479,7 +1479,7 @@ test('a price by month that is late holds back its own blocks only', () => secon
   assert.match(falls, /class="InPlaceOf\.place" aria-hidden="true">.*Low in Jan 1967.*Low in Jan 2007.*aria-busy="true"/, 'as tall as five falls')
 }))
 
-test('a price that did not load is no sign that there is none by month, and one that has none waits for it to be built', () => second(undefined, async () => {
+test('a price that did not load is no sign that there is none by month, and one that has none says so', () => second(undefined, async () => {
   const { html } = await draw('commodity', 'qa-oil', { late: true, study: () => onward({ state: 'failed' }) }), text = textOf(html)
   for (const title of ['Change by period', 'Deepest falls']) assert.match(text, new RegExp(`${title} didn.t load`))
   // The limit of the reader is said once, where the price is, and both blocks leave the page.
@@ -1491,9 +1491,11 @@ test('a price that did not load is no sign that there is none by month, and one 
   const none = await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED }), falls = between(textOf(none.html), 'Falls of 20% or more', 'Change by period')
   assert.match(falls, /Being built The largest drops from a peak/)
   assert.doesNotMatch(falls, /load/)
-  // Nobody knew the lines when its choices were drawn: after inflation it is being built too, and did not fail.
+  // Nobody knew the lines when its choices were drawn: it has no line by month, and nobody is building one.
   chosen = other('real')
-  assert.match(between(textOf((await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED })).html), 'Change by period', 'Price by delivery month'), /Being built How far the price moved over each period once inflation is taken out\./)
+  assert.match(between(textOf((await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED })).html), 'Change by period', 'Price by delivery month'), /This price has no monthly figures\./)
+  chosen = { ...other('real'), falls: 'own' }
+  assert.match(between(textOf((await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED })).html), 'Falls of 20% or more', 'Change by period'), /This price has no monthly figures\./)
 }))
 
 test('a price that is late keeps the room of every view that is made of it, each in a place of its own height', () => second(undefined, async () => {

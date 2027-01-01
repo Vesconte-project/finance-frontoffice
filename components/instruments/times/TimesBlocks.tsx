@@ -89,10 +89,10 @@ const joinedNote = (rows: readonly (LineOf | null)[]) => (rows.some((row) => row
 const notes = (...all: readonly (string | null | undefined)[]) => all.filter(Boolean).join(' ') || undefined
 const without = (title: string, reason: string): Said => ({ body: <MissingValue variant="label" subject={title} reason={reason} /> })
 
-/** Every fall of shares of 20% or more: an index's own, or the home or the world's with what the instrument did over the same dates. `own`: known to be of the first kind, for its room. */
-export function FallsBlock({ own = false, ...block }: Block & { own?: boolean; beside?: Beside }) {
+/** Every fall of shares of 20% or more: an index's own, or the home or the world's with what the instrument did over the same dates. `own`: known to be of the first kind, and `few`: of an instrument that has lived through few of them, for their room. */
+export function FallsBlock({ own = false, few = false, ...block }: Block & { own?: boolean; few?: boolean; beside?: Beside }) {
   return (
-    <Of {...block} title={FALLS_TITLE} room={own ? styles.ownRoom : styles.besideRoom}>
+    <Of {...block} title={FALLS_TITLE} room={own ? styles.ownRoom : few ? `${styles.besideRoom} ${styles.fewRoom}` : styles.besideRoom}>
       {({ id, kind, currency, falls }) => {
         const { missing, list, of } = falls
         if (missing || !list) return without(FALLS_TITLE, fallsNone(falls, kind))

@@ -17,6 +17,8 @@ export type PanelChoice = {
   listed?: boolean
   /** Offered only while another choice is at this option of it: `['falls', 'own']`. It has no key in a combination it is not offered in. */
   under?: readonly [choice: string, option: string]
+  /** Options found to have nothing once the page was drawn: one is offered only while the reader is on it. */
+  gone?: readonly string[]
 }
 
 /**
@@ -46,6 +48,7 @@ export default function SwitchPanel({ title, meta, metas, note, notes, measure, 
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({})
   const valueOf = (choice: PanelChoice) => chosen[choice.key] ?? choice.defaultValue ?? choice.options[0]?.key ?? ''
   const choices = all.filter(({ under }) => !under || all.some((choice) => choice.key === under[0] && valueOf(choice) === under[1]))
+    .map((choice) => (choice.gone?.length ? { ...choice, options: choice.options.filter(({ key }) => !choice.gone!.includes(key) || key === valueOf(choice)) } : choice))
   const at = choices.map(valueOf).join('/')
   const shown = choices.filter((choice) => offersChoice(choice.options))
   const controls = (place?: 'head' | 'foot') => (shown.length ? (

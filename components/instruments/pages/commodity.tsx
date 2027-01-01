@@ -95,12 +95,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const byMonthIn = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
       // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
       const months = study ? byMonthIn(study.lines) : answer.then((came) => (came.state === 'ready' ? byMonthIn(came.data.lines) ?? ready(null) : came))
+      const periods = answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))
       const timesHere = await inHand(times), shown = study && (study.lines.find(({ key }) => key === grade) ?? study.lines[0] ?? null)
       return {
         real: {
           study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} money={money} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
-          falls: { blocks: { [FALLS_TITLE]: (waiting) => <PriceFallsBlock {...at} chosen={Boolean(grade)} times={times} here={timesHere} months={months} line={monthOf(grade)} waiting={waiting} /> } },
-          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <PriceReturnsBlock {...at} chosen={Boolean(grade)} times={times} here={timesHere} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} months={months} line={monthOf(grade)} daily={traded && !grade?.startsWith('monthly')} converted={money !== OWN_MONEY} waiting={waiting} /> } },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <PriceFallsBlock {...at} periods={periods} chosen={Boolean(grade)} times={times} here={timesHere} months={months} line={monthOf(grade)} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <PriceReturnsBlock {...at} chosen={Boolean(grade)} times={times} here={timesHere} periods={periods} months={months} line={monthOf(grade)} daily={traded && !grade?.startsWith('monthly')} converted={money !== OWN_MONEY} waiting={waiting} /> } },
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
           ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} line={monthOf()} quarters={quarters} waiting={waiting} /> } } } : {}),
           positions: { whole: () => <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },

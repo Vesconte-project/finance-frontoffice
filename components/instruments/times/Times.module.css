@@ -109,6 +109,16 @@
   --zero-at: calc(var(--left) + var(--zero) * var(--free));
 }
 
+/* Its figures are shorter, and the bars have the room that they leave. */
+.table[data-table='falls'] .track {
+  --figure: calc(var(--chars) * 0.54rem + 0.6rem);
+}
+
+/* As long for one percent as in the column beside it, whose bars go to both sides. */
+.track[data-one-scale] {
+  --long-at: calc(var(--long) * (100% - (var(--room-left) + var(--room-right)) * var(--figure)));
+}
+
 .track::before {
   position: absolute;
   inset-block: 0;
@@ -260,6 +270,10 @@
     --figure: 3.75rem;
   }
 
+  .table[data-table='falls'] .track {
+    --figure: calc(var(--chars) * 0.49rem + 0.55rem);
+  }
+
   .track i {
     height: 14px;
     top: calc(50% - 7px);
@@ -309,26 +323,67 @@
   }
 }
 
-/* The room of a usual one, for an answer that comes after the page. */
+/* The room of a usual one, for an answer that comes after the page: six falls and two times of high inflation.
+   Below the last width each takes two lines. */
 .ownRoom {
   min-height: 48rem;
 }
 
 .besideRoom {
-  min-height: 27rem;
+  min-height: var(--falls-room, 54.25rem);
 }
 
 .returnsRoom {
-  min-height: 38rem;
+  min-height: var(--returns-room, 44rem);
 }
 
-@media (max-width: 767.98px) {
+/* A coin has lived through two or three. */
+.fewRoom {
+  --falls-room: 32.5rem;
+}
+
+/* A commodity has seven, and a note under both. */
+.whole {
+  --falls-room: 60.25rem;
+  --returns-room: 48.25rem;
+}
+
+@media (min-width: 768px) {
   .besideRoom {
-    min-height: 40rem;
+    min-height: var(--falls-room, 50.5rem);
   }
 
   .returnsRoom {
-    min-height: 44rem;
+    min-height: var(--returns-room, 42rem);
+  }
+
+  .fewRoom {
+    --falls-room: 27.5rem;
+  }
+
+  .whole {
+    --falls-room: 55.75rem;
+    --returns-room: 46.375rem;
+  }
+}
+
+/* Where the table has its columns side by side: 48rem of its own, in a page with its margins. */
+@container instrument-page (width > 51.1875rem) {
+  .besideRoom {
+    min-height: var(--falls-room, 34.25rem);
+  }
+
+  .returnsRoom {
+    min-height: var(--returns-room, 38rem);
+  }
+
+  .fewRoom {
+    --falls-room: 21rem;
+  }
+
+  .whole {
+    --falls-room: 37.125rem;
+    --returns-room: 38.75rem;
   }
 }
 

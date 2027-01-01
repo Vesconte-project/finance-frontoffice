@@ -14,7 +14,7 @@ import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBl
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import BeingBuilt from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
-import { Suspense, use, type ReactNode } from 'react'
+import { Suspense, use, useEffect, useState, type ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -75,6 +75,22 @@ function Once<T>({ of, children }: { of: Promise<Answer<T>>; children: (data: T)
   return came.state === 'ready' ? children(came.data) ?? null : null
 }
 
+/** What is by month, for a price that came with no line by month. It is found out after the page is drawn when the price is late. */
+function useGone(periods: Promise<Answer<Periods>>): readonly string[] {
+  const [none, setNone] = useState(false)
+  useEffect(() => {
+    let here = true
+    void periods.then((came) => { if (here && came.state === 'ready') setNone(!came.data.monthly) })
+    return () => { here = false }
+  }, [periods])
+  return none ? [REAL] : []
+}
+/** No figure by month came: it has no such line and will have none, or has one and its figures are not sent yet, which `children` says. */
+function NoMonths({ periods, children }: { periods: Promise<Answer<Periods>>; children: ReactNode }) {
+  const came = use(periods)
+  return came.state === 'ready' && !came.data.monthly ? <p className={styles.none}>This price has no monthly figures.</p> : children
+}
+
 const YEARLY = 'yearly'
 /** The line by month, or null without one. Undefined while it is not known. */
 type Placed = { line: MarketLine | null | undefined }
@@ -90,7 +106,7 @@ const PeriodsPlace = ({ daily }: { daily: boolean }) => <Bars changes={Object.ke
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it.
  */
 export function PriceReturnsBlock({ periods, months, daily, converted, line, ...block }: TimesOf & Placed & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ months: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean; /** It is read in a money that was chosen: its exchange rates can be from two sources. */ converted: boolean }) {
-  const at = { ticker: block.name, page: block.page, limit: 'instrument', compact: true } as const, place = <PeriodsPlace daily={daily} />, kept = converted || (!daily && line === undefined)
+  const at = { ticker: block.name, page: block.page, limit: 'instrument', compact: true } as const, place = <PeriodsPlace daily={daily} />, gone = useGone(periods), kept = converted || (!daily && line === undefined)
   const over = daily ? `${block.name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${titleOf(block.name, line)}, to ${formatInstrumentDate('2026-12')}`
   const under = together(daily ? LONGER : line === undefined || line?.month?.front ? canStep('These changes') : null, converted ? ACROSS_RATES_ALONE : null)
   const stepped = ({ month }: Pick<Periods, 'month'>) => (month?.front ? canStep('These changes') : undefined)
@@ -98,7 +114,7 @@ export function PriceReturnsBlock({ periods, months, daily, converted, line, ...
     <ReturnsBlock
       {...block} title={CHANGES_TITLE}
       beside={{
-        choices: [{ key: 'changes', label: 'Changes', options: [{ key: YEARLY, label: 'Yearly' }, ...PRICES.options.slice(0, months ? 2 : 1)] }],
+        choices: [{ key: 'changes', label: 'Changes', options: [{ key: YEARLY, label: 'Yearly' }, ...PRICES.options.slice(0, months ? 2 : 1)], gone }],
         metas: {
           [TRADED]: <Beside of={periods} words={over} kept={kept}>{({ title, traded }) => (traded ? `${title}, to ${formatInstrumentDate(traded.to)}` : null)}</Beside>,
           ...(months ? { [REAL]: <Beside of={months}>{(data) => (data?.real?.to ? afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without) : null)}</Beside> } : {}),
@@ -116,7 +132,7 @@ export function PriceReturnsBlock({ periods, months, daily, converted, line, ...
           ),
           ...(months ? { [REAL]: (
             <Answered key={REAL} answer={months} name="Change after inflation" {...at} around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
-              {(data) => (!data ? <BeingBuilt size="inline">How far the price moved over each period once inflation is taken out.</BeingBuilt> : data.real ? <Bars changes={data.real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>)}
+              {(data) => (!data ? <NoMonths periods={periods}><BeingBuilt size="inline">How far the price moved over each period once inflation is taken out.</BeingBuilt></NoMonths> : data.real ? <Bars changes={data.real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>)}
             </Answered>
           ) } : {}),
         },
@@ -145,11 +161,12 @@ function PriceFalls({ falls, of = 'Below the last high' }: { falls: Falls; /** W
 const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}, falls of any size`
 const SHARES = 'shares', OWN = 'own', OWN_FALLS = 'Deepest falls'
 /** The falls of shares beside the price, and as another view the deepest falls of the price itself by month, before and after inflation. The two lines begin in different months, and each says its own. */
-export function PriceFallsBlock({ months, line, ...block }: TimesOf & Placed & { months: Promise<Answer<ByMonth | null>> | null }) {
+export function PriceFallsBlock({ periods, months, line, ...block }: TimesOf & Placed & { periods: Promise<Answer<Periods>>; months: Promise<Answer<ByMonth | null>> | null }) {
   const none = <BeingBuilt size="inline">The largest drops from a peak, how long each lasted and how long recovery took.</BeingBuilt>
+  const gone = useGone(periods)
   const own = (key: string, draw: (data: ByMonth) => ReactNode) => months && (
     <Answered key={key} answer={months} name={OWN_FALLS} ticker={block.name} page={block.page} limit="instrument" compact around={(inside) => <InPlaceOf place={<FivePlace />}>{inside}</InPlaceOf>}>
-      {(data) => (data ? draw(data) : none)}
+      {(data) => (data ? draw(data) : key === REAL ? <NoMonths periods={periods}>{none}</NoMonths> : none)}
     </Answered>
   )
   const stepped = ({ month }: ByMonth) => (month?.front ? canStep('Falls') : undefined)
@@ -160,7 +177,7 @@ export function PriceFallsBlock({ months, line, ...block }: TimesOf & Placed & {
     <FallsBlock
       {...block}
       beside={{
-        choices: [{ key: 'falls', label: 'Falls', options: [{ key: SHARES, label: 'Falls of shares' }, { key: OWN, label: 'Falls of the price' }] }, ...(months ? [{ ...PRICES, under: ['falls', OWN] } as const] : [])],
+        choices: [{ key: 'falls', label: 'Falls', options: [{ key: SHARES, label: 'Falls of shares' }, { key: OWN, label: 'Falls of the price' }] }, ...(months ? [{ ...PRICES, under: ['falls', OWN], gone } as const] : [])],
         metas: {
           [traded]: said(({ title, falls, to }) => (falls ? `${title}, ${spanOf(falls, to)}` : title), `${titleOf(block.name, line)}, ${spanOf(FIVE, '2026-11')}`),
           [real]: said((data) => (data.real?.falls ? afterWords(data, data.real.index, spanOf(data.real.falls, data.real.to ?? data.to), data.real.without) : null)),
