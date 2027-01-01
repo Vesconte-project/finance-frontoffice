@@ -4,6 +4,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
@@ -18,7 +19,7 @@ import { streamed } from './fixtures/streaming'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 // Read only: never opened, so every scenario reads the same.
 const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
-// Opened once by the test below; the set of the same thesis is the later run of the family.
+// Opened once by each test that needs it opened, in its own world; the set of the same thesis is the later run of the family.
 const WINNERS = `/lab/runs/${fixtureId('test:one-1')}`
 const WINNERS_SET_KEPT = `/lab/runs/${fixtureId('results:set-1')}?variant=v014`
 // Read only: a set of three, its middle variant kept.
@@ -33,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 
 async function cookies(page: Page, state: string) {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
@@ -237,10 +238,15 @@ test('contact sheet: the hold-out, sealed and opened, light and dark', async ({ 
   test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 writes the contact sheet')
   mkdirSync(out, { recursive: true })
   await page.setViewportSize({ width: 1440, height: 1000 })
+  await open(page, WINNERS, 'role=investor;plan=internal;detail=v2;holdout=kept')
+  await part(page).locator('[data-open-holdout]').click()
+  await page.locator('[data-holdout-confirm-open]').click()
+  await expect(part(page)).toHaveAttribute('data-holdout', 'opened')
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     for (const [name, path, state] of [['sealed', QUIET, 'role=investor;plan=internal;detail=v2;holdout=kept'], ['seen', QUIET, 'role=investor;plan=internal;detail=v2;holdout=seen'], ['opened', WINNERS, 'role=investor;plan=internal;detail=v2;holdout=kept']] as const) {
       await open(page, path, state)
+      await expect(part(page)).toHaveAttribute('data-holdout', name === 'opened' ? 'opened' : 'sealed')
       await openRecord(page)
       await page.evaluate(() => document.fonts.ready)
       await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *), header.sticky, [data-site-header] { opacity: 0 !important; }' })

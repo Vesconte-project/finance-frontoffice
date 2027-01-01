@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures/test'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
+import { inOwnWorld } from './fixtures/own-world'
 import { runTitle } from './fixtures/run-day'
 import { streamed } from './fixtures/streaming'
 
@@ -28,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 async function preview(page: Page, state: string) {
   await page.context().addCookies([
     // A cookie value cannot hold ';': a state with several axes is encoded, as the States switcher writes it.
-    { name: 'model_lab_preview', value: state.includes(';') ? encodeURIComponent(state) : state, url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
