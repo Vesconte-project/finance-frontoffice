@@ -192,11 +192,11 @@ test('the first coin of the stub fell as its line falls', () => {
 })
 
 test('the source line calls each block what it is called on its page', () => {
-  const figures = (id: string, kind: InstrumentKind, title?: string) => readTimes(instrumentTimesFixture(`/v1/instruments/${id}/times`)!.body, id, kind, title).sources[0]!.figures
+  const figures = (id: string, kind: InstrumentKind) => readTimes(instrumentTimesFixture(`/v1/instruments/${id}/times`)!.body, id, kind).sources[0]!.figures
   assert.deepEqual(figures(MARK, 'currency'), ['Falls of 20% or more', 'Change by period'])
   // An index in points has no return, whatever the others of its kind have.
   assert.deepEqual(figures(INDEX, 'index'), ['Falls of 20% or more', 'Returns by period'])
-  assert.deepEqual(figures(INDEX, 'index', CHANGES_TITLE), ['Falls of 20% or more', 'Change by period'])
+  assert.deepEqual(figures('index:qa-swings', 'index'), ['Falls of 20% or more', 'Change by period'])
   // By kind, the title is the one of the block that waits on that page.
   for (const [kind, tabs] of Object.entries(BEING_BUILT)) {
     const said = JSON.stringify(tabs), titles = [RETURNS_TITLE, CHANGES_TITLE].filter((title) => said.includes(`"${title}"`))

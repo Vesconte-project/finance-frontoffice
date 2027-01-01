@@ -369,12 +369,6 @@
   min-height: var(--returns-phone);
 }
 
-@media (max-width: 379.98px) {
-  .fallsRoom {
-    min-height: var(--falls-narrow, var(--falls-phone));
-  }
-}
-
 @media (min-width: 768px) {
   .fallsRoom {
     min-height: var(--falls-lines);
@@ -398,11 +392,11 @@
 
 /* Six falls, and two times of high inflation. */
 .six {
-  --falls-phone: 55.75rem;
+  --falls-phone: 56.5rem;
   --falls-lines: 50.5rem;
   --falls-wide: 34.25rem;
-  --returns-phone: 44.5rem;
-  --returns-lines: 42.625rem;
+  --returns-phone: 43.75rem;
+  --returns-lines: 42rem;
   --returns-wide: 35rem;
 }
 
@@ -418,41 +412,38 @@
 
 /* A commodity has two views and a note, and some have four times of high inflation. */
 .commodity {
-  --falls-phone: 61.25rem;
-  --falls-narrow: 62.25rem;
+  --falls-phone: 62rem;
   --falls-lines: 55.75rem;
   --falls-wide: 37.125rem;
-  --returns-phone: 57.5rem;
-  --returns-lines: 53.75rem;
-  --returns-wide: 44rem;
+  --returns-phone: 58rem;
+  --returns-lines: 54.25rem;
+  --returns-wide: 45rem;
 }
 
 /* A currency and a country’s yields have longer histories. */
 .long {
-  --falls-phone: 54.5rem;
+  --falls-phone: 55.25rem;
   --falls-lines: 61rem;
   --falls-wide: 40rem;
   --returns-phone: 49.5rem;
-  --returns-lines: 47.5rem;
+  --returns-lines: 48rem;
   --returns-wide: 38.5rem;
 }
 
 /* The shares of an index, twelve falls and a chart of them. */
 .index {
-  --falls-phone: 51.5rem;
-  --falls-narrow: 57rem;
-  --falls-lines: 63.25rem;
-  --falls-wide: 67.5rem;
-  --returns-phone: 55.25rem;
-  --returns-lines: 52.5rem;
-  --returns-wide: 42.25rem;
+  --falls-phone: 65rem;
+  --falls-lines: 64.5rem;
+  --falls-wide: 68rem;
+  --returns-phone: 55.75rem;
+  --returns-lines: 53.25rem;
+  --returns-wide: 43.5rem;
 }
 
 /* Those of a country, seven. */
 .country {
-  --falls-phone: 57.5rem;
-  --falls-narrow: 65rem;
-  --falls-lines: 47.5rem;
+  --falls-phone: 71.75rem;
+  --falls-lines: 48.75rem;
   --falls-wide: 52rem;
   --returns-phone: 49.5rem;
   --returns-lines: 47.5rem;

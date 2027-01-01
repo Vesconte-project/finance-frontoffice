@@ -11,8 +11,8 @@ import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './v
 
 export const FALLS_TITLE = 'Falls of 20% or more', RETURNS_TITLE = 'Returns by period', CHANGES_TITLE = 'Change by period'
 const WITH_RETURNS: readonly InstrumentKind[] = ['company', 'fund', 'index', 'country', 'crypto']
-/** What the block of periods is called on the page of a kind. An index in points is the exception, and its page says so. */
-export const periodsTitle = (kind: InstrumentKind) => (WITH_RETURNS.includes(kind) ? RETURNS_TITLE : CHANGES_TITLE)
+/** What the block of periods is called on the page of a kind. What is in points, as some indexes are, has no return. */
+export const periodsTitle = (kind: InstrumentKind, measure: Measure | null = null) => (WITH_RETURNS.includes(kind) && measure !== 'points' ? RETURNS_TITLE : CHANGES_TITLE)
 
 export type Basis = 'with_dividends' | 'without_dividends' | 'front_contract' | 'month_average' | 'after_inflation' | null
 /** Which line a row is of. */

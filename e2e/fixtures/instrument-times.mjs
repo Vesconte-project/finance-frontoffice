@@ -12,7 +12,11 @@ const FALLS = [
   ['1968-12-03', '1970-06-01', -33.1, '1972-02-07'], ['1961-11-20', '1962-06-11', -26.7, '1963-08-19'], ['1946-06-03', '1949-05-23', -28.4, '1950-06-05'], ['1937-02-15', '1942-04-20', -57.9, '1945-10-08'], ['1929-09-09', '1932-06-06', -83.2, '1936-12-07'],
 ]
 const WORLD = 7
-const LATE = { QAL: 'QAS', QAFILED: 'QAFNL', 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'index:qa-small': 'index:qa-prices', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
+/** Long enough to look at the page at every width before it comes, on a slow machine too. */
+const LATE_MS = 6000
+const LATE = { QAL: 'QAS', QAFILED: 'QAFNL', 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'commodity:qa-late-corn': 'commodity:qa-corn', 'index:qa-small': 'index:qa-prices', 'index:qa-late-paid': 'index:qa-paid', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
+/** An index in points under a name whose level is late: its times at once, and later than that. */
+const SWINGS = { 'index:qa-slow-swings': 0, 'index:qa-late-swings': 7500 }
 const HIGH = [[2022, 2022, 7.6], [1990, 1990, 5.9], [1973, 1982, 8.4], [1969, 1970, 5.6], [1946, 1948, 9.1], [1941, 1943, 6.7]]
 
 const US = { key: 'US', name: 'United States' }, NORTH = { key: 'QN', name: 'Qa North' }, LAND = { key: 'QL', name: 'Qa Land' }
@@ -68,8 +72,8 @@ export function instrumentTimesFixture(path, asked = new URLSearchParams()) {
   if (id === undefined) return null
   if (decodeURIComponent(id) === 'commodity:qa-halved') return { status: 500, body: { detail: 'fixture failure' } }
   if (decodeURIComponent(id) === 'commodity:qa-limit') return { status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }
-  const late = LATE[decodeURIComponent(id)]
-  if (late) { const own = instrumentTimesFixture(`/v1/instruments/${late}/times`); return { ...own, body: { ...own.body, instrument: { ...own.body.instrument, id: decodeURIComponent(id) } }, delayMs: 4000 } }
+  const named = decodeURIComponent(id), late = LATE[named] ?? (named in SWINGS ? 'index:qa-swings' : undefined)
+  if (late) { const own = instrumentTimesFixture(`/v1/instruments/${late}/times`); return { ...own, body: { ...own.body, instrument: { ...own.body.instrument, id: named } }, delayMs: SWINGS[named] ?? LATE_MS } }
   const page = PAGES[decodeURIComponent(id)]
   if (!page) return UNKNOWN
   const key = decodeURIComponent(id), kind = key.includes(':') ? key.split(':')[0] : PAGES[key].kind ?? 'fund', { own = false, open = false, points = false, since, currency = null, basis = null, place = US, shares = null, every = 'day', until = TO } = page, called = asked.get('line')

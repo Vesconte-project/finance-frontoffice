@@ -20,6 +20,15 @@ function Shares({ study, children }: { study: StudyAnswer; children: ReactNode }
   return came.state === 'ready' && !came.data.shares ? null : children
 }
 
+/** What an index in points has in place of the same of an index of shares. `known`: whether it is one, for a page laid out before anyone knew. */
+export function InPoints({ known, shares, points }: { known: Promise<boolean> | boolean; shares: ReactNode; points: ReactNode }) {
+  if (typeof known === 'boolean') return known ? points : shares
+  return <Suspense fallback={shares}><Which known={known} shares={shares} points={points} /></Suspense>
+}
+function Which({ known, shares, points }: { known: Promise<boolean>; shares: ReactNode; points: ReactNode }) {
+  return use(known) ? points : shares
+}
+
 /** Every index of shares, one table for those that count dividends and one for those that do not. The page's own row is always there; the other line of the same index is a link. */
 export function WorldBlock({ name, page, first, id, line, world }: BlockAt & { id: string; /** Which line of it the address asks for. */ line: string; world: Promise<Answer<WorldMarkets>> }) {
   const title = 'World markets'
