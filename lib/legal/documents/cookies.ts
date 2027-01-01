@@ -81,7 +81,7 @@ export const cookies: LegalDocument = {
                 items: [
                   'Quando abres, comparas ou testas um grupo ou uma vista que guardaste na página Correlation (correlação entre empresas), o site envia as empresas e as definições de que precisa. Os nomes e as notas não são enviados.',
                   'Quando voltas à página Companies (empresas), o site pede o preço da empresa que tinhas aberta. Quando voltas à tua Watchlist, pede os preços das empresas da lista. Os números que escolheste e quanto conta cada um não são enviados.',
-                  'Quando usas a pesquisa, o site pode enviar a versão da lista que já tens, para saber se há outra mais recente. O que escreves não é enviado.',
+                  'Quando usas a pesquisa, o site envia ao nosso servidor o que escreves e os últimos seis resultados que abriste, para ordenar a resposta. O nosso servidor não guarda nem regista isto.',
                 ],
               },
               {
@@ -97,7 +97,6 @@ export const cookies: LegalDocument = {
                   ['`atlas_groups_v1`', 'Armazenamento local. Os grupos que crias na página Correlation.', 'Até os apagares'],
                   ['`atlas_notebook_v1`', 'Armazenamento local. As vistas e as notas que guardas na página Correlation.', 'Até as apagares'],
                   ['`spy_recent_tickers_v1`, `spy_recent_tickers_saved_v1`', 'Armazenamento local. Os últimos seis resultados que abriste na pesquisa e a data do último.', 'Até passarem 90 dias desde que abriste o último resultado da pesquisa. Depois, são apagados na tua visita seguinte'],
-                  ['`spy_ticker_index_v2`', 'Armazenamento de sessão. Uma cópia da lista pública do que podes pesquisar: empresas, fundos, países, moedas e mais. Serve para a pesquisa responder logo.', 'Até fechares o separador'],
                   ['`vesconte:retry-feedback`', 'Armazenamento de sessão. Regista que carregaste num botão como «Try again» (tentar de novo), em que página e quando, para a página poder dizer se nada mudou.', 'Até fechares o separador, ou antes'],
                   ['`vesconte:header-backdrop`, `vesconte:header-backdrop-slow`', 'Armazenamento de sessão. Desliga um efeito visual em dispositivos mais lentos.', 'Até fechares o separador'],
                   ['`vesconte.ticker-identity-node-2`', 'Armazenamento de sessão. A posição de um pequeno desenho no topo das páginas das empresas, para uma animação acabar no sítio certo.', 'Até fechares o separador'],
@@ -211,7 +210,7 @@ export const cookies: LegalDocument = {
               items: [
                 'When you open, compare or test a group or view you saved on the Correlation page, the site sends the companies and settings it needs. Names and notes are not sent.',
                 'When you return to the Companies page, the site asks for the price of the company you had open. When you return to your watchlist, it asks for the prices of the companies on the list. The figures you chose and how much each one counts are not sent.',
-                'When you use search, the site may send the version of the list you already have, to learn whether there is a newer one. What you type is not sent.',
+                'When you use search, the site sends our server what you type and the last six results you opened, to put the answer in order. Our server does not store or log either of them.',
               ],
             },
             {
@@ -227,7 +226,6 @@ export const cookies: LegalDocument = {
                 ['`atlas_groups_v1`', 'Local storage. The groups you create on the Correlation page.', 'Until you delete them'],
                 ['`atlas_notebook_v1`', 'Local storage. The views and notes you save on the Correlation page.', 'Until you delete them'],
                 ['`spy_recent_tickers_v1`, `spy_recent_tickers_saved_v1`', 'Local storage. The last six results you opened from search, and the date of the last one.', 'Until 90 days have passed since you last opened a result from search. They are then deleted on your next visit'],
-                ['`spy_ticker_index_v2`', 'Session storage. A copy of the public list of what you can search for: companies, funds, countries, currencies and more. It lets search answer at once.', 'Until you close the tab'],
                 ['`vesconte:retry-feedback`', 'Session storage. Records that you pressed a button such as “Try again”, on which page and when, so that the page can say if nothing changed.', 'Until you close the tab, or sooner'],
                 ['`vesconte:header-backdrop`, `vesconte:header-backdrop-slow`', 'Session storage. Turns off a visual effect on slower devices.', 'Until you close the tab'],
                 ['`vesconte.ticker-identity-node-2`', 'Session storage. The position of a small drawing at the top of company pages, so that an animation ends in the right place.', 'Until you close the tab'],

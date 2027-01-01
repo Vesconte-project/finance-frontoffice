@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { runTitle } from './fixtures/run-day'
 import { streamed } from './fixtures/streaming'
@@ -19,7 +20,7 @@ const SET = `/lab/runs/${fixtureId('results:set-1')}`
 const LINES = ['holdup', 'stress', 'luck', 'holdout', 'guards'] as const
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 

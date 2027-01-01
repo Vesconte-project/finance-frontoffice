@@ -30,7 +30,7 @@
 
 // Relative, not the `@/` alias: `npm test` compiles this module with a bare tsc
 // invocation that carries no path mapping, the same reason lib/backend.ts and
-// lib/ticker-index-proxy.ts import their neighbours relatively.
+// lib/search/list.ts import their neighbours relatively.
 import { CONTACT_EMAIL } from '../components/marketing/site-config'
 
 export type FaqInlineLink = {

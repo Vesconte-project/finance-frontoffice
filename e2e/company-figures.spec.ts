@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { companyFiguresFixture, companyTickersFixture } from './fixtures/companies.mjs'
 import { ANSWER, button, count, DESK, PHONE, sideways, type Company } from './fixtures/companies-page'
 
@@ -352,7 +353,7 @@ for (const offered of [8, 5]) {
 }
 
 test('the pages of a visit share one read, and /companies the same one', async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: companyTickersFixture() } }))
+  await serveSearch(page, companyTickersFixture())
   const asked = reads(page)
   await open(page, FULL.symbol)
   await ready(page)

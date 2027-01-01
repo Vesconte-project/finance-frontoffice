@@ -714,7 +714,7 @@ test('what it moved beside is one answer for two blocks, and one the backend has
 })
 
 test('a commodity the backend lists has its page, and one it does not list yet keeps the page that waits', async () => {
-  const rows = async (items: unknown[]) => ((await (await withPagesBeingBuilt(new Request('https://x.test/index'), async () => Response.json({ items }))).json()) as { items: Json[] }).items
+  const rows = async (items: unknown[]) => withPagesBeingBuilt(items) as Json[]
   assert.deepEqual((await rows(instrumentCommoditiesRows())).filter(({ id, beingBuilt }) => id.includes(':qa-') && beingBuilt), [])
   assert.equal((await rows([])).find(({ id }) => id === 'commodity:crude-oil')?.beingBuilt, true)
 })

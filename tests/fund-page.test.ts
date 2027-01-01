@@ -7,7 +7,8 @@ import type { TreemapGroup } from '../lib/instruments/charts'
 import { AROUND, CLOSE_FROM, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough as readHistory, ROWS_FIRST } from '../lib/instruments/fund-reader'
 import { findFund, fundChanges, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, fundThrough, moneyAsked } from '../lib/instruments/fund-source'
 import { AnswerError } from '../lib/instruments/contract'
-import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
+import { forgetListedFunds, listedFund } from '../lib/instruments/listed-funds'
+import { fundsOf } from '../lib/instruments/listed-rows'
 import { runsOf, timed } from '../lib/instruments/series'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */

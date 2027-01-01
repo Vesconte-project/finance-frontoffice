@@ -59,7 +59,7 @@ client, credentials, direct queries, or source fallback at runtime.
 The site fetches screener, ticker summary, watchlist, alerts, AI research, and
 analytics data through `finance-backend`.
 
-See `DATA_SOURCE_POLICY.md` before changing ticker autocomplete, stock-page data loading, or backend proxy routes. Ticker autocomplete is index-only: it loads `/api/tickers/index` and filters locally. The old Yahoo-backed `/api/search` autocomplete and its enrichment path were removed and must not be reintroduced.
+See `DATA_SOURCE_POLICY.md` before changing ticker autocomplete, stock-page data loading, or backend proxy routes. Search asks `POST /api/tickers/search`: the site's server ranks the one search list and the browser never downloads it. The old Yahoo-backed `/api/search` autocomplete and its enrichment path were removed and must not be reintroduced.
 
 ### Required runtime env vars
 

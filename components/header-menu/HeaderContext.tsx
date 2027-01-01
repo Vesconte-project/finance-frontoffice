@@ -11,7 +11,7 @@ import {
 } from '@/components/header-menu/header-menus'
 import { headerPlace, subscribeHeaderPlace } from '@/components/header-menu/header-place'
 import { isListing, readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
-import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
+import { useListing } from '@/lib/search/use-listing'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
@@ -114,9 +114,13 @@ export default function HeaderContext() {
   const pathname = usePathname()
   const named = useSyncExternalStore(subscribeHeaderPlace, headerPlace, () => null)
   const place = useMemo(() => placeFor(pathname, named), [pathname, named])
-  const entry = useIndexedTicker(place?.kind === 'company' ? place.symbol : null)
   const { runtime, reducedMotion } = useScrollRuntime()
   const away = useHeadingAway(pathname)
+  // Asked for when the page's own heading has gone, never on every page opened. What was found stays on the way back up.
+  const symbol = place?.kind === 'company' ? place.symbol : null
+  const [wanted, setWanted] = useState<string | null>(null)
+  if (away && symbol && wanted !== symbol) setWanted(symbol)
+  const entry = useListing(symbol && wanted === symbol ? symbol : null)
   const backToTop = () => {
     runtime.scrollTo(0, { smooth: !reducedMotion })
     focusPageTop()

@@ -1,10 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useState, type Ref } from 'react'
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import PromptPanel from '@/components/ui/PromptPanel'
-import { filterTickerIndexItems, prepareSearchSoon, type TickerIndexItem } from '@/lib/ticker-search'
-import { loadListings } from '@/lib/model-lab/ticker-index-client'
+import { isListing } from '@/lib/ticker-search'
+import { askListings } from '@/lib/search/ask'
+import { useSearch } from '@/lib/search/use-search'
+import { MOST, type SearchAnswer } from '@/lib/search/question'
 import { stateCopy, type StateId } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
@@ -28,13 +30,13 @@ type StockPickerProps = {
   emptyCopy?: StateId | null
 }
 
+const listingsIn = (answer: SearchAnswer | null) => (answer?.matches ?? []).flatMap(({ item }) => (isListing(item) ? [item] : []))
+
 /**
- * Choose the stocks a thesis is about. Suggestions come from the ticker index,
- * loaded once and filtered here; nothing is looked up per keystroke.
+ * Choose the stocks a thesis is about. Suggestions come from the search of the
+ * site, over companies and funds alone: a model runs on nothing else.
  */
 export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS, label, emptyCopy }: StockPickerProps) {
-  const [index, setIndex] = useState<TickerIndexItem[] | null>(null)
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
   const [pasted, setPasted] = useState('')
   /** Pasted symbols the index does not list: kept in view, never added (Composer2 "Pasted, not added"). */
@@ -44,61 +46,60 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
   const listId = useId()
   const countId = useId()
 
-  const [attempt, setAttempt] = useState(0)
+  const { answer, shown, loading, failed, pausedFor, retry, settle } = useSearch({ words: query, among: 'listings', on: true })
+  // How many there are, from the first answer on.
+  const [count, setCount] = useState<number | null>(null)
+  if (answer && answer.count !== count) setCount(answer.count)
+  const submission = useRef(0)
 
-  useEffect(() => {
-    let live = true
-    void loadListings().then((loaded) => {
-      if (!live) return
-      setIndex(loaded)
-      setState(loaded ? 'ready' : 'failed')
-    })
-    return () => {
-      live = false
-    }
-  }, [attempt])
-
-  // Made ready in short slices, so the first key does not pay for it.
-  useEffect(() => (index ? prepareSearchSoon(index) : undefined), [index])
-
-  const retry = useCallback(() => {
-    setState('loading')
-    setAttempt((n) => n + 1)
-  }, [])
-
-  const results = useMemo(
-    () => (index ? filterTickerIndexItems(index, query, 6).filter((r) => !value.includes(r.symbol)) : []),
-    [index, query, value]
-  )
+  const results = query.trim() ? listingsIn(shown).filter((r) => !value.includes(r.symbol)) : []
 
   const full = value.length >= max
+  // An answer can arrive after the reader has taken a stock out.
+  const chosen = useRef(value)
+  useEffect(() => { chosen.current = value }, [value])
 
   function add(symbol: string) {
-    if (value.includes(symbol) || full) return
-    onChange([...value, symbol])
+    if (chosen.current.includes(symbol) || chosen.current.length >= max) return
+    onChange([...chosen.current, symbol])
     setQuery('')
+    submission.current += 1
   }
 
-  /** Paste tickers: matched against the local index only (no lookup per symbol); unknown ones stay listed, not added. */
-  function addPasted() {
-    if (!index) return
-    const known = new Set(index.map((i) => i.symbol))
-    const words = [...new Set(pasted.toUpperCase().split(/[\s,;]+/).filter(Boolean))]
-    const room = Math.max(0, max - value.length)
-    const fresh = words.filter((w) => known.has(w) && !value.includes(w)).slice(0, room)
-    if (fresh.length > 0) onChange([...value, ...fresh])
-    setNotAdded(words.filter((w) => !known.has(w)))
-    setPasted('')
+  const [adding, setAdding] = useState<'asking' | 'failed' | null>(null)
+
+  /** Paste tickers: all asked for at once, and matched by their own symbol; unknown ones stay listed, not added. */
+  async function addPasted() {
+    const words = [...new Set(pasted.toUpperCase().split(/[\s,;]+/).filter(Boolean))].slice(0, MOST.symbols)
+    if (words.length === 0 || adding === 'asking') return
+    setAdding('asking')
+    try {
+      const rows = await askListings(words.filter((w) => w.length <= 15)), known = (w: string) => rows[w]?.symbol === w
+      const now = chosen.current, room = Math.max(0, max - now.length)
+      const fresh = words.filter((w) => known(w) && !now.includes(w)).slice(0, room)
+      if (fresh.length > 0) onChange([...now, ...fresh])
+      setNotAdded(words.filter((w) => !known(w)))
+      setPasted('')
+      setAdding(null)
+    } catch {
+      setAdding('failed')
+    }
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter') return
     event.preventDefault()
-    const first = results[0]
-    if (first) add(first.symbol)
+    void addFirst()
   }
 
-  if (state === 'failed') {
+  async function addFirst() {
+    if (!query.trim()) return
+    const turn = ++submission.current
+    const first = listingsIn(answer ?? await settle()).find((r) => !value.includes(r.symbol))
+    if (first && turn === submission.current) add(first.symbol)
+  }
+
+  if (failed && count === null) {
     const copy = stateCopy('lab.composer.stocks.failed')
     return (
       <div className="space-y-3">
@@ -129,13 +130,13 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
         id={inputId}
         type="search"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => { submission.current += 1; setQuery(event.target.value) }}
         onKeyDown={onKeyDown}
-        disabled={state === 'loading' || full}
-        aria-busy={state === 'loading'}
+        disabled={count === null || full}
+        aria-busy={loading}
         aria-describedby={countId}
         autoComplete="off"
-        placeholder={index ? `Search ${index.length} symbols` : 'Ticker or company'}
+        placeholder={count !== null ? `Search ${count} symbols` : 'Ticker or company'}
         aria-label={label ? `Search ${label.toLowerCase()}` : 'Add a stock'}
         aria-controls={listId}
         className="h-11 w-full rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
@@ -145,7 +146,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
           className="flex min-w-0 gap-2"
           onSubmit={(event) => {
             event.preventDefault()
-            addPasted()
+            void addPasted()
           }}
         >
           <label htmlFor={pasteId} className="sr-only">Paste tickers</label>
@@ -159,7 +160,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
               event.preventDefault()
               setPasted(text)
             }}
-            disabled={state === 'loading' || full}
+            disabled={count === null || full || adding === 'asking'}
             autoComplete="off"
             placeholder="Paste tickers"
             className="h-11 min-w-0 flex-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 font-mono text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
@@ -169,6 +170,12 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
         </form>
       ) : null}
       </div>
+      {failed || pausedFor !== null || adding === 'failed' ? (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-content-primary" data-stock-search-problem="">
+          <span>{pausedFor !== null ? `That was a lot of searches in a short time. Search continues by itself in ${pausedFor === 1 ? '1 second' : `${pausedFor} seconds`}.` : 'Search isn’t working right now.'}</span>
+          {pausedFor === null ? <button type="button" onClick={failed ? retry : () => void addPasted()} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try again</button> : null}
+        </p>
+      ) : null}
       {notAdded.length > 0 ? (
         <p className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-dashed border-[var(--line-strong)] px-3 py-2 font-mono text-caption text-content-primary" data-pasted-not-added="">
           <span>{notAdded.join(' ')}</span>

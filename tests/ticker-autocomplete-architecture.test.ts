@@ -30,24 +30,22 @@ function walkFiles(relativeDir: string): string[] {
   return files
 }
 
-test('autocomplete has no network search request for typed queries', () => {
-  const source = readRepoFile('components/search/TickerSearchCombobox.tsx')
+test('the search has one way: a question to the site, in the body, and never the whole list', () => {
+  const sources = ['app', 'components', 'lib', 'hooks'].flatMap(walkFiles).map((file) => [file, readRepoFile(file)] as const)
+  const naming = (what: RegExp) => sources.filter(([, source]) => what.test(source)).map(([file]) => file).sort()
+  assert.deepEqual(naming(/\/api\/tickers\/index|spy_ticker_index|TICKER_INDEX_STORAGE_KEY/), [])
+  assert.deepEqual(naming(/fetch\(\s*['"`]\/api\/tickers\/search/), ['lib/search/ask.ts'])
+  const ask = readRepoFile('lib/search/ask.ts')
+  assert.match(ask, /method: 'POST'/)
+  assert.doesNotMatch(ask, /\/api\/tickers\/search[?$]|sessionStorage|localStorage|console\./)
+  // Who asks the backend for the list: the search, and the map of the site for robots.
+  assert.deepEqual(naming(/\(\s*'\/v1\/instruments\/index'/), ['app/sitemap.ts', 'lib/search/list.ts'])
+})
 
-  assert.match(source, /\/api\/tickers\/index/)
-  assert.doesNotMatch(source, /\/api\/search/)
-  assert.doesNotMatch(source, /\/api\/tickers\/enrich/)
-  assert.doesNotMatch(source, /fetch\([^)]*[?&]q=/s)
-  assert.doesNotMatch(source, /scorecard/)
-  assert.doesNotMatch(source, /\/api\/tickers\/\$\{/)
-  assert.doesNotMatch(source, /displaySource: 'manual'/)
-  assert.doesNotMatch(source, /Open this ticker/)
-  assert.doesNotMatch(source, /request onboarding/)
-  assert.doesNotMatch(source, /ensureTickerOnboarding/)
-  assert.doesNotMatch(source, /fetchTickerEnrichments/)
-  assert.doesNotMatch(source, /tickerEnrichment/)
-  assert.doesNotMatch(source, /AbortController/)
-  assert.doesNotMatch(source, /OrbitMini/)
-  assert.doesNotMatch(source, /Sparkles/)
+test('suggesting reads no company by itself, and no event carries the words typed', () => {
+  const source = readRepoFile('components/search/TickerSearchCombobox.tsx')
+  assert.doesNotMatch(source, /fetch\(|\/api\/|scorecard|displaySource: 'manual'/)
+  for (const [, sent] of source.matchAll(/trackEvent\('[a-z_]+', \{([^}]*)\}/g)) assert.doesNotMatch(sent, /\bsearch,|: search\s*(?:,|$)|query:|words/)
 })
 
 test('autocomplete runtime path contains no Yahoo or external discovery code', () => {
