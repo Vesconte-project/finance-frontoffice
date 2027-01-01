@@ -199,3 +199,30 @@ test('the country of its money is the one whose inflation it is read beside', ()
     assert.match(text, /Years of inflation above 5%, Qa North/); assert.doesNotMatch(text, /US inflation/)
   }
 })
+
+test('a share stands beside the falls of the home of its company, in its own money, and says since when it has prices', () => {
+  const listing = (id, change = () => {}) => { const { body } = structuredClone(instrumentTimesFixture(`/v1/instruments/${id}/times`)); change(body); return { state: 'ready', data: readTimes(body, id, 'listing') } }
+  const own = textOf(draw(FallsBlock, listing('QAS'), { name: 'QAS' }))
+  assert.match(own, /^Qa Prices, high to low, and QAS, with dividends, over the same dates, in US dollars Prices in 5 of 7 falls since 1970/)
+  assert.match(own, /2 earlier falls 1973 to 1987 No price before Jun 1988: not through 1973–74 or 1987/)
+  const abroad = textOf(draw(FallsBlock, listing('QAK'), { name: 'QAK' }))
+  assert.match(abroad, /^Qa Paid, in euros, high to low, and QAK, with dividends, in South Korean won,/)
+  assert.match(abroad, /6 earlier falls 1973 to 2020 No price before Mar 2021/)
+  const back = textOf(draw(ReturnsBlock, listing('QAS')))
+  assert.match(back, /^With dividends, in US dollars/); assert.match(back, /Return a year, after inflation/); assert.match(back, /Since 1988/)
+  // Nobody has said what it is: its page is a company's all the same. What is no listing is another answer.
+  for (const kind of ['unclassified', 'fund']) assert.equal(listing('QAS', ({ instrument }) => { instrument.kind = kind }).data.kind, 'company')
+  assert.throws(() => listing('QAS', ({ instrument }) => { instrument.kind = 'index' }))
+  // A page that is a fund's own does not take it.
+  assert.throws(() => readTimes({ ...instrumentTimesFixture('/v1/instruments/QAS/times').body, instrument: { id: 'QAS', kind: 'unclassified', name: 'Qa' } }, 'QAS', 'fund'))
+})
+
+test('on a page of chapters each block has its own, with the background that the page alternates, and what stops both is said once', () => {
+  const came = answer('QAS')
+  assert.match(draw(ReturnsBlock, came, { chapter: 'returns', band: true }), /id="returns"[^>]*data-band="true"/)
+  assert.doesNotMatch(draw(FallsBlock, came, { chapter: 'falls' }), /data-band/)
+  for (const state of [{ state: 'refused' }, { state: 'limit', wait: 'in about 5 minutes', signedIn: true }]) {
+    assert.match(draw(FallsBlock, state, { chapter: 'falls' }), /id="falls"/)
+    assert.equal(draw(ReturnsBlock, state, { chapter: 'returns', first: settled(state) }), '')
+  }
+})

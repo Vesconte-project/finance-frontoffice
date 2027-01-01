@@ -2,6 +2,8 @@
    estimates and the filed documents, each a research chapter (Spec PRD-78). */
 
 .page {
+  /* The falls and the returns keep the room of a late answer by the width of the page they stand on, as on every other page. */
+  container: instrument-page / inline-size;
   display: grid;
   min-width: 0;
 }

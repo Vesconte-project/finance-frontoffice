@@ -330,7 +330,7 @@ Object.assign(FAILS, {
   'commodity:qa-word': (end, key) => ok({ ...alike('commodity:qa-word', 'commodity:palladium', end, key), ...(end === 'exposure' ? { missing: 'a_word_nobody_knows' } : {}) }),
 })
 /** One of another kind that fails: its own invented answers say how. */
-const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|late-swings|late-paid|many|halved|tardy)$/
+const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|soon-swings|late-swings|late-paid|many|halved|tardy)$/
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {

@@ -14,14 +14,15 @@ const FALLS = [
 const WORLD = 7
 /** Long enough to look at the page at every width before it comes, on a slow machine too. */
 const LATE_MS = 6000
-const LATE = { 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'commodity:qa-late-corn': 'commodity:qa-corn', 'index:qa-small': 'index:qa-prices', 'index:qa-late-paid': 'index:qa-paid', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
-/** An index in points under a name whose level is late: its times at once, and later than that. */
-const SWINGS = { 'index:qa-slow-swings': 0, 'index:qa-late-swings': 7500 }
+const LATE = { QAL: 'QAS', QAFILED: 'QAFNL', 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'commodity:qa-late-corn': 'commodity:qa-corn', 'index:qa-small': 'index:qa-prices', 'index:qa-late-paid': 'index:qa-paid', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
+/** An index in points under a name whose level is late: its times at once, after the page is laid out but well before the level, and later than that. */
+const SWINGS = { 'index:qa-slow-swings': 0, 'index:qa-soon-swings': 1500, 'index:qa-late-swings': 7500 }
 const HIGH = [[2022, 2022, 7.6], [1990, 1990, 5.9], [1973, 1982, 8.4], [1969, 1970, 5.6], [1946, 1948, 9.1], [1941, 1943, 6.7]]
 
 const US = { key: 'US', name: 'United States' }, NORTH = { key: 'QN', name: 'Qa North' }, LAND = { key: 'QL', name: 'Qa Land' }
 /** What the lines that a reader can choose are called. */
 const TITLES = { front_brent: 'Qa sea oil (QBX), front futures contract, daily close', monthly_brent: 'Qa sea oil, average of the month', monthly: 'Qa light oil, average of the month', '2y': 'Qa Land 2-year government bond yield' }
+const ABROAD = { key: 'country:qa-north', index: { id: 'index:qa-paid', kind: 'index', name: 'Qa Paid' }, currency: 'EUR' }
 const HOME = { key: 'country:qa-land', index: { id: 'index:qa-prices', kind: 'index', name: 'Qa Prices' } }
 
 /** By page: its kind of answer, its money and its `place`, whose inflation it has (the dollar's unless named; null for none), its first day, what it did in each fall of the world's and over each period, newest first. In points each period has its level at the end and its highest one: those of today, then the years of high inflation. */
@@ -44,6 +45,11 @@ const PAGES = {
   'macro:qa-jobs': { place: LAND, shares: HOME, points: true, every: 'month', until: '2026-10-31', since: '1984-01-31', beside: [-0.3, 1.1, 4.6, 1.7, 0.9, 0.6], periods: [0.2, -0.4, -1.1, -2.6], levels: [[3, 3.3], [3, 3.9], [3, 9.1], [3, 10.3], [3.5, 4.1], [6.3, 6.4]], runs: [-0.5, 0.9] },
   // Its own line is the series that the inflation of its place is read from.
   'macro:qa-prices': { place: LAND, shares: HOME, title: 'Qa prices', points: true, every: 'month', since: '1984-01-31', beside: [1.9, -1.4, -3.2, -1.6, 1.3, 0.2], periods: [-0.4, -1.8, 1.1, -1.5], levels: [[2.6, 3.1], [2.6, 4.6], [2.6, 8.7], [2.6, 8.9], [6.5, 8.8], [6.1, 6.3]], runs: [0.6, 1.5] },
+  // Companies: one of the place whose money it trades in, and a young one from elsewhere.
+  QAS: { kind: 'company', shares: HOME, currency: 'USD', since: '1988-06-15', beside: [-31.4, -22.7, -58.2, 14.6, -27.3], open: true, periods: [11.3, 15.8, 13.1, 9.4], falls: [-13, -27, -38, -71], runs: [-29.8, -12.4], basis: 'with_dividends' },
+  QAK: { kind: 'company', place: NORTH, shares: ABROAD, currency: 'KRW', since: '2021-03-01', beside: [-46.1], periods: [-6.9, 8.3, null, 3.7], falls: [-21, -34, null, -49], runs: [-37.2], basis: 'with_dividends' },
+  // A fund without a page of its own, which has the tabs of a company.
+  QAFNL: { shares: HOME, currency: 'USD', since: '1988-06-15', beside: [-24.1, -30.6, -51.8, -44.2, -20.9], periods: [9.8, 12.4, 10.7, 7.9], falls: [-11, -24, -34, -55], runs: [-24.3, -8.8], basis: 'with_dividends' },
   QAFLC: { currency: 'USD', since: '2001-05-17', beside: [-25.1, -31.9, -51.7], periods: [9.1, 12.2, 9.5, 7.2], falls: [-9, -19, -32, -54], runs: [-23.9], basis: 'with_dividends' },
 }
 
@@ -70,7 +76,7 @@ export function instrumentTimesFixture(path, asked = new URLSearchParams()) {
   if (late) { const own = instrumentTimesFixture(`/v1/instruments/${late}/times`); return { ...own, body: { ...own.body, instrument: { ...own.body.instrument, id: named } }, delayMs: SWINGS[named] ?? LATE_MS } }
   const page = PAGES[decodeURIComponent(id)]
   if (!page) return UNKNOWN
-  const key = decodeURIComponent(id), kind = key.includes(':') ? key.split(':')[0] : 'fund', { own = false, open = false, points = false, since, currency = null, basis = null, place = US, shares = null, every = 'day', until = TO } = page, called = asked.get('line')
+  const key = decodeURIComponent(id), kind = key.includes(':') ? key.split(':')[0] : PAGES[key].kind ?? 'fund', { own = false, open = false, points = false, since, currency = null, basis = null, place = US, shares = null, every = 'day', until = TO } = page, called = asked.get('line')
   const line = { line: called, basis: called?.startsWith('monthly') ? 'month_average' : basis, every: called?.startsWith('monthly') ? 'month' : every, title: TITLES[called] ?? page.title ?? null }, all = own ? FALLS.filter(([from]) => from >= since) : FALLS.slice(0, page.beside.length > WORLD ? page.beside.length : WORLD), measure = points ? 'points' : page.measure ?? 'after_inflation'
   const listed = open && own ? [[...all[0].slice(0, 3), null], ...all.slice(1)] : all, lived = listed.filter(([from]) => from >= since), missed = listed.filter(([from]) => from < since)
   const back = (change, low, recovered, at) => (change >= 0 ? { back: null, monthsBack: null, why: 'not_below' } : open && at === 0 ? { back: null, monthsBack: null, why: 'not_back' } : { back: recovered, monthsBack: monthsIn(low, recovered), why: null })
@@ -84,7 +90,7 @@ export function instrumentTimesFixture(path, asked = new URLSearchParams()) {
       instrument: { id: key, kind, name: 'Qa' }, currency,
       falls: {
         of: own ? 'own' : 'beside', missing: null,
-        list: { key: own ? 'own' : shares?.key ?? 'world', country: null, index: shares ? shares.index : own ? { id: kind === 'country' ? 'index:qa-paid' : key, kind: 'index', name: kind === 'country' ? 'Qa Paid' : 'Qa Prices' } : { id: 'index:qa-world', kind: 'index', name: 'Qa World' }, title: 'Qa, daily close', basis: 'without_dividends', currency: own ? currency : 'USD', every: 'day', since: own ? since : listed.length > WORLD ? '1960-01-04' : '1970-01-05', to: '2026-12-24', least: 20, count: listed.length, version: 'qa' },
+        list: { key: own ? 'own' : shares?.key ?? 'world', country: null, index: shares ? shares.index : own ? { id: kind === 'country' ? 'index:qa-paid' : key, kind: 'index', name: kind === 'country' ? 'Qa Paid' : 'Qa Prices' } : { id: 'index:qa-world', kind: 'index', name: 'Qa World' }, title: 'Qa, daily close', basis: 'without_dividends', currency: own ? currency : shares?.currency ?? 'USD', every: 'day', since: own ? since : listed.length > WORLD ? '1960-01-04' : '1970-01-05', to: '2026-12-24', least: 20, count: listed.length, version: 'qa' },
         rows: lived.map(([from, low, change, recovered], at) => ({
           from, low, fromFirstDay: false, change, monthsDown: monthsIn(from, low), recovered, monthsBack: recovered && monthsIn(low, recovered),
           own: own ? null : { ...line, from, to: low, change: page.beside[at], unit: points ? 'points' : 'percent', ...back(page.beside[at], low, recovered, at) },

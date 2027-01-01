@@ -28,6 +28,8 @@ type Block = {
   chosen?: boolean
   /** The id of its chapter, where the page draws none around it: what has nothing to say is then not on the page. */
   chapter?: string
+  /** That chapter has the other background, where the page alternates them. */
+  band?: boolean
   /** Whose usual number of falls and of years of high inflation gives the room of one that comes late: six falls and two times otherwise. */
   usual?: 'coin' | 'commodity' | 'long' | 'index' | 'country'
   /** What says what the block will show, while the backend does not know the question. */
@@ -46,8 +48,8 @@ export type Beside = {
 type Said = { meta?: ReactNode; note?: ReactNode; body: ReactNode }
 
 /** One of the two blocks: both are of one answer. */
-function Of({ title, room, times, here, waiting, name, page, first, limit = 'instrument', chapter, beside, children }: Block & { title: string; room: string; beside?: Beside; children: (times: Times) => Said }) {
-  const within = (inside: ReactNode) => (chapter ? <ResearchChapter id={chapter} label={title}>{inside}</ResearchChapter> : inside)
+function Of({ title, room, times, here, waiting, name, page, first, limit = 'instrument', chapter, band, beside, children }: Block & { title: string; room: string; beside?: Beside; children: (times: Times) => Said }) {
+  const within = (inside: ReactNode) => (chapter ? <ResearchChapter id={chapter} label={title} band={band}>{inside}</ResearchChapter> : inside)
   const kept = (inside: ReactNode) => (here ? inside : <InPlaceOf place={<div className={room} />}><div>{inside}</div></InPlaceOf>)
   const at = { answer: here ?? times, name: title, ticker: name, page, first, limit, compact: true }
   if (!beside) return (
