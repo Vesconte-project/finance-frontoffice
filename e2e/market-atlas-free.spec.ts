@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 // A free (signed-in) reader, served by the fixture backend started with E2E_STUB_SIGNED_IN=1:
 // themes and map accuracy are open; history, movement, the Pro layers and the tools are locked and carry no data.

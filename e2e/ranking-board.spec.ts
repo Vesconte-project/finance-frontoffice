@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /*
  * The open ranking board as a Pro reader sees it, on made-up companies (/qa/rankings): browser

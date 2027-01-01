@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /** What the page of an index has of the fund that follows it (e2e/fixtures/instrument-index-funds.mjs). */

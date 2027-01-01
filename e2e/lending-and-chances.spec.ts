@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /**
  * How likely a survey holds each range of a bank's rate, and what banks said of their loans to companies

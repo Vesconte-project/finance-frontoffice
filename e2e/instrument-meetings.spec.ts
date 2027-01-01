@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /** What central banks decided, who voted how and the next meeting, on invented answers (e2e/fixtures/instrument-meetings.mjs). */

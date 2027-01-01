@@ -1,5 +1,5 @@
 import { build, type Plugin } from 'esbuild'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 import { connectPage, framePage } from '../components/assistant/frame/document'
 import { aiToolAnswer, aiToolsFixture } from './fixtures/ai-access.mjs'
 import { FRAME } from './fixtures/frame'

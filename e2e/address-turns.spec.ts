@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
 
 /** The choices of a page that are asked of the server take turns (`lib/address-turn.ts`): whatever becomes of a request, the next choice is taken. */

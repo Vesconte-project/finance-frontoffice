@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { companyTickersFixture } from './fixtures/companies.mjs'
 import {
   ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, crowded,

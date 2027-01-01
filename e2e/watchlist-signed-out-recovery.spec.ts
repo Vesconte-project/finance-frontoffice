@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /**
  * Watchlist Save — Signed-out Recovery V1 (revised 2026-10-03), checked in the

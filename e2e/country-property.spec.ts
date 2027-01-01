@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { heightOf, topsOf } from './fixtures/late-room'
 
 /** The Property tab of a country: its figures, what is still to come and what no source here has (e2e/fixtures/instrument-property.mjs). */

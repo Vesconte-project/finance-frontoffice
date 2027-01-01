@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { openReviewFolds } from './setup/review-folds'
+import { inOwnWorld } from './fixtures/own-world'
 import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/source'
 import { streamed } from './fixtures/streaming'
 
@@ -258,8 +259,11 @@ for (const { qa, steps } of PREPARED_TESTS) for (const step of steps) {
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 
 async function preview(page: Page, state: string) {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE }])
 }
+
+// A run that one test starts, and what it costs, is in that test's own world.
+test.beforeEach(({ page }) => preview(page, ''))
 
 /** Priced: the total stands over Run test in This run (Run test alone shows before the quote). */
 async function priced(page: Page) {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 const routes = [
   '/', '/about', '/faq', '/how-it-works', '/legal', '/legal/cookies', '/legal/terms', '/method', '/methodology',

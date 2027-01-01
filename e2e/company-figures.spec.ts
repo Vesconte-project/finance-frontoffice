@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page } from './fixtures/test'
 import { companyFiguresFixture, companyTickersFixture } from './fixtures/companies.mjs'
 import { ANSWER, button, count, DESK, PHONE, sideways, type Company } from './fixtures/companies-page'
 

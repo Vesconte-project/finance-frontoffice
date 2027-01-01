@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request, type Route } from '@playwright/test'
+import { expect, test, type Page, type Request, type Route } from './fixtures/test'
 import { PREPARED_LINK } from '../lib/model-lab/fixtures/prepared'
 
 /*

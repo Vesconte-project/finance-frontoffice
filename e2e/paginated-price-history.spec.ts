@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { tickerPricePageFixture } from './fixtures/ticker-page.mjs'
 
 const dateLabel = (date: string) => new Intl.DateTimeFormat('en-US', {

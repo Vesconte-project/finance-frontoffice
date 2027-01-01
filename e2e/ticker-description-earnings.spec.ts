@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 test('description provenance and reported earnings render from published summary fields', async ({ page }, testInfo) => {
   for (const width of [1440, 390]) {

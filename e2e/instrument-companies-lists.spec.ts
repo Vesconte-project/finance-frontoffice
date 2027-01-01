@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /** The companies that sell a commodity, and what companies owe in a currency, on invented answers (e2e/fixtures/instrument-companies.mjs). */

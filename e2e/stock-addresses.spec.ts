@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './fixtures/test'
 
 /**
  * What the server answers at every address under a ticker: of a company, of a fund with a page of its own and of one without, of a

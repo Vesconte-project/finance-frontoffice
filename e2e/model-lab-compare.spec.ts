@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { runTitle } from './fixtures/run-day'
@@ -291,10 +291,14 @@ test('the picker searches its runs with the board’s box, and says when nothing
   await box.fill('nothing like this')
   await box.press('Enter')
   await expect(page).toHaveURL(/[?&]q=nothing/)
+  // The form opens a page of its own, which comes whole before it is read.
+  await streamed(page)
   await expect(page).toHaveURL(/[?&]runs=/)
   await expect(picker.getByRole('heading', { name: 'No runs match' })).toBeVisible()
   await picker.getByLabel('Search runs').fill('2026-02-30')
   await picker.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/[?&]q=2026-02-30/)
+  await streamed(page)
   await expect(picker.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
   await expect(picker.locator('[data-picker-run]').first()).toBeVisible()
 })

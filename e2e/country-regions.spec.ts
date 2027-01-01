@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { topsOf } from './fixtures/late-room'
 
 /** The regions of a country: one choice held by a map, a list and a line (e2e/fixtures/instrument-regions.mjs). */

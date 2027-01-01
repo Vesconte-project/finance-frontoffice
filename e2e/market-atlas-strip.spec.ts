@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 // The region strip at real counts: the fixture backend started with E2E_STUB_REGIONS=40 serves a week
 // of 40 regions (e2e/fixtures/atlas-many-regions.mjs), in any tier.

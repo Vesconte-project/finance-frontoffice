@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /** Foreign companies of a country, and what a company depends on, on invented answers (e2e/fixtures/instrument-companies.mjs). */
