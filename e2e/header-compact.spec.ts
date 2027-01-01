@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { hydrated } from './fixtures/hydrated'
 
 /* The compact (scrolled) header: where the reader is, a readable search with
@@ -22,9 +23,7 @@ const INDEX = {
 }
 
 async function withIndex(page: Page, index: typeof INDEX = INDEX) {
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(index) }),
-  )
+  await serveSearch(page, index.items)
 }
 
 /* Synthetic marks drawn for QA (e2e/fixtures/logos), served as if from our

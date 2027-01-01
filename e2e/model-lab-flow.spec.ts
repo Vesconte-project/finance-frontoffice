@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 import { inOwnWorld } from './fixtures/own-world'
@@ -10,18 +11,10 @@ import { streamed } from './fixtures/streaming'
  */
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        items: [
+  await serveSearch(page, [
           { id: 'AAPL', kind: 'company', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true },
           { id: 'MSFT', kind: 'company', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true },
-        ],
-      }),
-    })
-  )
+        ])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 

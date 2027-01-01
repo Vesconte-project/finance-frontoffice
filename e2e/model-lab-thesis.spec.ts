@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 import { inOwnWorld } from './fixtures/own-world'
 import { runTitle } from './fixtures/run-day'
@@ -16,13 +17,7 @@ const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [{ id: 'AAPL', kind: 'company', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { id: 'MSFT', kind: 'company', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }] }),
-    })
-  )
+  await serveSearch(page, [{ id: 'AAPL', kind: 'company', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { id: 'MSFT', kind: 'company', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 

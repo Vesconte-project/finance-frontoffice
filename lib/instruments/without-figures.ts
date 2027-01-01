@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { PageKind } from './href'
 import { INSTRUMENT_KINDS } from './kinds'
 import { BEING_BUILT, type BeingBuiltKind } from './being-built'
@@ -55,52 +54,14 @@ const WAITING = Object.keys(BEING_BUILT).filter((kind) => !KINDS_READ.includes(k
 
 const idOf = (item: unknown) => (item as { id?: unknown } | null)?.id
 
-/** Marks the index's etag with the rows of ours it was sent with, so a change to them alone is read again. */
-const MARK = `+${createHash('sha256').update(JSON.stringify([WITHOUT_FIGURES, WAITING])).digest('hex').slice(0, 8)}`
-const marked = (etag: string) => etag.replace(/"$/, `${MARK}"`)
-
-/** The reader's question as the backend knows it: its own etag, or none when the reader holds other rows of ours. */
-function toBackend(request: Request): Request {
-  const held = request.headers.get('if-none-match')
-  if (held === null) return request
-  const headers = new Headers(request.headers)
-  if (held.endsWith(`${MARK}"`)) headers.set('if-none-match', `${held.slice(0, -MARK.length - 1)}"`)
-  else headers.delete('if-none-match')
-  return new Request(request, { headers })
-}
-
-const PIECE_BYTES = 64 * 1024
-
-/** A body sent as a stream: Vercel refuses an answer of more than 4.5 MB that is not one. */
-function streamed(text: string): ReadableStream<Uint8Array> {
-  const bytes = new TextEncoder().encode(text)
-  let sent = 0
-  return new ReadableStream({
-    pull(controller) {
-      if (sent < bytes.length) controller.enqueue(bytes.subarray(sent, sent + PIECE_BYTES))
-      sent += PIECE_BYTES
-      if (sent >= bytes.length) controller.close()
-    },
-  })
-}
-
 /**
- * The index the backend sends, with a row for each page being built that it does not list yet, and the mark of one on
- * each row of a kind without figures. The row of a currency gets its code, which its page and a pair of codes are found by. The backend's own row always wins, so an instrument it starts to list needs no change here. An error goes through as it came.
- * The list is read whole before its first byte leaves, so a connection that breaks on the way here is an error and never a part of a list.
+ * The rows the backend sends, with one for each page being built that it does not list yet, and the mark of one on
+ * each row of a kind without figures. The row of a currency gets its code, which its page and a pair of codes are found by. The backend's own row always wins, so an instrument it starts to list needs no change here.
  */
-export async function withPagesBeingBuilt(request: Request, read: (request: Request) => Promise<Response>): Promise<Response> {
-  const response = await read(toBackend(request))
-  if (response.status !== 200 && response.status !== 304) return response
-  const text = response.status === 200 ? await response.text() : null, headers = new Headers(response.headers), etag = headers.get('etag')
-  if (etag) headers.set('etag', marked(etag))
-  if (text === null) return new Response(null, { status: 304, headers })
-  let sent: { items?: unknown } | null = null
-  try { sent = JSON.parse(text) } catch { /* Not JSON: the reader of the index says so. */ }
-  if (!sent || !Array.isArray(sent.items)) return new Response(streamed(text), { status: 200, headers })
-  const listed = new Set(sent.items.map(idOf)), rows = sent.items.map((item) => {
+export function withPagesBeingBuilt(items: readonly unknown[]): unknown[] {
+  const listed = new Set(items.map(idOf)), rows = (items as (Record<string, unknown> | null)[]).map((item) => {
     const code = item?.kind === 'currency' ? currencyCode(item) : null
-    return WAITING.includes(item?.kind) ? { ...item, beingBuilt: true } : code ? { ...item, code } : item
+    return WAITING.includes(item?.kind as string) ? { ...item, beingBuilt: true } : code ? { ...item, code } : item
   })
-  return new Response(streamed(JSON.stringify({ ...sent, items: [...rows, ...WITHOUT_FIGURES.filter(({ id }) => !listed.has(id))] })), { status: 200, headers })
+  return [...rows, ...WITHOUT_FIGURES.filter(({ id }) => !listed.has(id))]
 }

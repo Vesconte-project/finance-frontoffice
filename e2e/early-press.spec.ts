@@ -107,6 +107,36 @@ test('a tick box is as it was left: pressed once it changes, pressed twice nothi
   await expect(tick).toBeChecked()
 })
 
+for (const [what, path, early, later] of [
+  ['a tick box', '/lab/features/sets', ['checkbox', 'Compare Liquidity'], ['checkbox', 'Compare Liquidity']],
+  ['one of a few', '/', ['radio', 'Random forest'], ['radio', 'Nearest neighbours']],
+] as const) test(`what is chosen once React holds the page is not undone by what was chosen before: ${what}`, async ({ page, baseURL }) => {
+  await lab(page, baseURL!, 'plan=internal;featureStats=none')
+  const first = page.getByRole(early[0], { name: early[1] }), last = page.getByRole(later[0], { name: later[1] })
+  const come = await withoutScripts(page, path), isOn = await last.isChecked()
+  await first.locator('..').click()
+  await expect(first).toBeChecked()
+  // At once when React holds it, which the end of a press has it do: before the early choice is passed on.
+  const chosen = last.evaluate((one: HTMLInputElement) => new Promise<void>((resolve) => {
+    const look = setInterval(() => {
+      if (Array.isArray(window.__early)) return
+      one.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+      if (!Object.keys(one).some((key) => key.startsWith('__reactProps$'))) return
+      clearInterval(look)
+      one.click()
+      resolve()
+    })
+  }))
+  come()
+  await chosen
+  await hydrated(page)
+  await page.waitForTimeout(500)
+  // The box is out again; of the few the later one is chosen.
+  await expect(last).toBeChecked({ checked: early[1] === later[1] ? isOn : true })
+  if (early[1] !== later[1]) await expect(first).not.toBeChecked()
+  else await expect(page).not.toHaveURL(/[?&]b=Liquidity/)
+})
+
 /**
  * A click that comes alone, as from assistive technology: no press before it has React take the part over, so the click itself does, with
  * the box already changed, and React then hears the click and sees no change. React's own turn is held back until the click has been.

@@ -7,7 +7,7 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Família | Backend | Origem / autenticação |
 |---|---|---|
 | Preços e empresa | `/v1/tickers/{ticker}/*` | SSR/BFF, sessão opcional + Access no servidor |
-| Lista da pesquisa: uma linha por instrumento de qualquer tipo | `/v1/instruments/index` | BFF `/api/tickers/index`, sitemap e nomes do calendário; sessão opcional + Access no servidor |
+| Lista da pesquisa: uma linha por instrumento de qualquer tipo | `/v1/instruments/index` | BFF `POST /api/tickers/search`, endereços dos fundos, sitemap e nomes do calendário; sessão opcional + Access no servidor |
 | Fundos: posições, histórico, sobreposição, fundos próximos, estudo do preço, o que os faz mexer e o que pagaram | `/v1/instruments/{id}/members` (`/history`), `/overlap`, `/related`, `/study`, `/exposure`, `/income` | SSR, um só leitor (`lib/instruments/fund-reader.ts`); um 404 de `/exposure` ou `/income` quer dizer que o backend ainda não os tem, e a aba não aparece; num índice (`index:…`), `/members` e `/members/history` dão a lista do fundo que o segue (`through`), e sem esse nome nada se mostra; as posições seguintes pelo BFF `/api/instruments/{id}/members`; sessão opcional + Access no servidor |
 | Indicadores (`macro:<slug>`): a taxa ao longo do tempo e as publicações, também como se sabiam num dia passado, e o país de que são | `/v1/instruments/{id}/study`, `/releases` (`known_on`), `/links`; os países lado a lado, `/v1/instruments/values?instrument=…&every=month` | SSR, um só leitor (`lib/instruments/indicator-reader.ts`); um 404 de `/study`, ou um estudo sem valores, é um indicador sem página; `next` nulo só quer dizer «sem data marcada» a partir de `calendarFrom` |
 | Fundos que detêm uma moeda digital, bloco «{name} funds» da aba Funds & companies | `/v1/instruments/{id}/related` de `crypto:` (`funds`, ou `noFunds` com a razão), na moeda do leitor | SSR, um só leitor (`lib/instruments/coin-funds-reader.ts`), um pedido por página; uma resposta sem `funds` é um backend que ainda não os tem, e o bloco diz «Being built» |
@@ -28,6 +28,7 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Empresas de fora de um país, empresas que vendem uma matéria-prima ou devem numa moeda, e aquilo de que uma empresa depende, segundo os relatórios anuais entregues nos EUA | `/v1/instruments/{id}/companies` (`home`, `known_on`), `/v1/instruments/{id}/dependencies` | SSR, um só leitor (`lib/instruments/dependence-reader.ts`), um pedido por página; cada valor fica na sua unidade, `amounts` nunca se soma e só `share` ordena; `note` é sempre escrita na linha; `home` só se envia para um país; com menos de cinco empresas, ou com um 404 sem `known_on`, o bloco do país e da matéria-prima fica «Being built» e o da moeda não existe; o link do documento é do leitor, o servidor não o pede |
 | O que os insiders de uma empresa compraram e venderam: quantos declarantes em 3 e 12 meses, quem, e as operações mais recentes | `/v1/tickers/{ticker}/insider-trades` (`limit`) | SSR, um só leitor (`lib/insider-trades.ts`), um pedido por página, só na aba Ownership de uma empresa; os totais são por declarante (`filers`, que não são pessoas) e nunca se somam; um período que não está completo (`whole: false`) chama-se pelo seu primeiro dia, e mostram-se sempre `from` e `until`; `unread` (um formulário que não se conseguiu ler) diz-se só no período a que falta, com ou sem operações, e sem nenhuma escreve-se «None found», nunca zero; a leitura tem 3 s; `doubted` diz-se na operação e no período, sem explicar o método; um 404 ou nenhum dia completo deixam o bloco em «Being built»; `available: false` e outro erro dizem-se no bloco |
 | Moeda de apresentação e cotações que acompanhamos | `/v1/currencies`, `?currency=` nas leituras de ticker, `listings` no summary | SSR/BFF (`/api/currencies`, `/api/stocks/{ticker}/quote`, `/api/stocks/{ticker}/history?currency=`); ver `display-currency.md` |
+| País da sede de uma empresa e país onde a cotação negoceia, cada um com a sua página | `homeCountry` e `listedCountry` no `/v1/tickers/{ticker}/summary` | SSR, um só leitor (`lib/company-countries.ts`), sem pedido próprio, nos factos da aba Business; sem sede conhecida não há linha, e um backend que não os envia deixa os factos como estavam |
 | Calendário: datas de empresas, publicações dos indicadores e reuniões dos bancos centrais (`centralBankMeetings`) | `/v1/calendar` | SSR, público, mesmos tetos nos três níveis; o dia e a hora de cada acontecimento vêm no bloco `when` e escrevem-se só em `lib/when.ts`, como nas páginas de empresa e de instrumento; uma resposta sem esse bloco mostra só o dia |
 | Rankings reduzidos | `/v1/screener/rankings` | SSR, top 10: posição/ticker/score |
 | Ranking semanal gratuito | `/v1/screener/rankings/weekly` | SSR, público e sem parâmetros: a data escolhe leitura e setor, e a resposta diz quais (`weekStart`, `reading`, `sector`, `asOf`) |
@@ -46,13 +47,12 @@ As rotas antigas dão 404, incluindo cron/CSV/direcionais/synthetic legado.
 As páginas de sinais apresentam indisponibilidade sem fallback; watchlist continua.
 Nenhuma chamada de browser recebe Access, chave IP ou credencial de serviço.
 
-A pesquisa carrega `/api/tickers/index` e filtra o catálogo completo no browser;
-as sugestões visíveis não são uma página a completar por novas chamadas enquanto
-se escreve. O BFF devolve `private, no-store`, inclusive em `304` e erros, para
-não saltar admissão/quotas através de cache pública. Memória e sessionStorage
-continuam a reutilizar o catálogo na sessão. O BFF preserva recusas de aplicação
-`401`, `403`, `429`, `503` e `Retry-After`; recusas do transporte Cloudflare Access
-continuam a ser indisponibilidade da origem, sem lhes conferir identidade de
-utilizador. O prazo total do BFF é 5 s; o carregamento no browser tem prazo de 6 s,
-incluindo corpo e esperas de retry. A preparação/atualização do catálogo pertence
-ao backend e não é desencadeada por um pedido de pesquisa.
+A pesquisa pergunta a `POST /api/tickers/search`, e é o servidor do site que ordena a
+lista inteira (`lib/search/rank.ts`); o browser nunca a descarrega. O que se escreve e os
+últimos seis resultados abertos vão no corpo do pedido e não ficam guardados nem registados.
+Antes de qualquer trabalho, cada pergunta vai ao backend com a marca da lista que o servidor
+já tem: é aí que se aplicam os limites de cada leitor, e a resposta normal é `304`, sem corpo.
+Por isso um backend que recusa ou não responde é um erro, mesmo que o servidor tenha uma lista.
+O BFF devolve sempre `private, no-store` e preserva as recusas `401`, `403`, `429`, `503` e
+`Retry-After`; uma recusa do Cloudflare Access é `502`, uma falha nossa. O prazo da leitura é
+9 s no servidor e 12 s no browser. A preparação da lista pertence ao backend.

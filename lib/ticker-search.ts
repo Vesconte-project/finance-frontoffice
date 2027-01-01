@@ -1,7 +1,7 @@
 import type { ScreenerSignal } from './signals'
 import type { Scorecard } from './scorecard-types'
 import { INSTRUMENT_KINDS, type InstrumentKind } from './instruments/kinds'
-import { prepareSteps, rankRows, explainRanking, type PreparedIndex, type RankOptions } from './search/rank'
+import { prepare, rankRows, explainRanking, type PreparedIndex, type RankOptions } from './search/rank'
 import { tickerMark } from './ticker-mark'
 import { tickerReadinessBadge, type TickerReadinessBadge } from './ticker-readiness'
 
@@ -69,13 +69,6 @@ export type TickerIndexPayload = {
 export type CachedTickerIndex = TickerIndexPayload & {
   etag: string | null
 }
-
-/**
- * Where the browser tab keeps a `CachedTickerIndex` between pages. Raise the number when the
- * rows change: a page of the previous version still open saves what it understood of the new
- * rows with their tag, and the server would answer that this copy is up to date.
- */
-export const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v2'
 
 export type TickerSearchResult = TickerEntityFields & {
   symbol: string
@@ -410,43 +403,18 @@ type RankedItem = {
   item: SearchIndexItem
 }
 
-/* Each loaded list being made ready, or ready. */
-type Preparation = { steps: ReturnType<typeof prepareSteps<RankedItem>>; ready: PreparedIndex<RankedItem> | null }
-const preparations = new WeakMap<readonly SearchIndexItem[], Preparation>()
+const ready = new WeakMap<readonly SearchIndexItem[], PreparedIndex<RankedItem>>()
 
-/* Well under a frame, so the panel opens and the reader types while the list is made ready. */
-const SLICE_MS = 6
-
-/** Works on a list until it is ready or the time is up; carries on from where the last call stopped. */
-function advance(items: readonly SearchIndexItem[], until: number): PreparedIndex<RankedItem> | null {
-  let preparation = preparations.get(items)
-  if (!preparation) {
-    const rows = items.map((item): RankedItem => isListing(item)
-      ? { ...item, kind: item.kind === 'fund' ? 'fund' : 'company', code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
-      : { ...item, item })
-    preparations.set(items, (preparation = { steps: prepareSteps(rows), ready: null }))
-  }
-  while (!preparation.ready) {
-    const step = preparation.steps.next()
-    if (step.done) preparation.ready = step.value
-    else if (performance.now() >= until) return null
-  }
-  return preparation.ready
-}
-
-/** The index made ready to rank, once per loaded list. Finishes at once whatever `prepareSearchSoon` has left. */
+/** The index made ready to rank, once per loaded list. */
 export function prepareSearch(items: readonly SearchIndexItem[]): PreparedIndex<RankedItem> {
-  return advance(items, Infinity)!
-}
-
-/** The same work in short slices, for when the field opens. Returns how to stop. */
-export function prepareSearchSoon(items: readonly SearchIndexItem[]): () => void {
-  let timer: ReturnType<typeof setTimeout>
-  const slice = () => {
-    if (!advance(items, performance.now() + SLICE_MS)) timer = setTimeout(slice, 0)
+  let index = ready.get(items)
+  if (!index) {
+    index = prepare(items.map((item): RankedItem => isListing(item)
+      ? { ...item, kind: item.kind === 'fund' ? 'fund' : 'company', code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
+      : { ...item, item }))
+    ready.set(items, index)
   }
-  timer = setTimeout(slice, 0)
-  return () => clearTimeout(timer)
+  return index
 }
 
 export type SearchMatch = {
