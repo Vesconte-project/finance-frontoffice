@@ -12,7 +12,7 @@ const FALLS = [
   ['1968-12-03', '1970-06-01', -33.1, '1972-02-07'], ['1961-11-20', '1962-06-11', -26.7, '1963-08-19'], ['1946-06-03', '1949-05-23', -28.4, '1950-06-05'], ['1937-02-15', '1942-04-20', -57.9, '1945-10-08'], ['1929-09-09', '1932-06-06', -83.2, '1936-12-07'],
 ]
 const WORLD = 7
-const LATE = { QAL: 'QAS', 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'index:qa-small': 'index:qa-prices', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
+const LATE = { QAL: 'QAS', QAFILED: 'QAFNL', 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'index:qa-small': 'index:qa-prices', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
 const HIGH = [[2022, 2022, 7.6], [1990, 1990, 5.9], [1973, 1982, 8.4], [1969, 1970, 5.6], [1946, 1948, 9.1], [1941, 1943, 6.7]]
 
 const US = { key: 'US', name: 'United States' }, NORTH = { key: 'QN', name: 'Qa North' }, LAND = { key: 'QL', name: 'Qa Land' }
@@ -44,6 +44,8 @@ const PAGES = {
   // Companies: one of the place whose money it trades in, and a young one from elsewhere.
   QAS: { kind: 'company', shares: HOME, currency: 'USD', since: '1988-06-15', beside: [-31.4, -22.7, -58.2, 14.6, -27.3], open: true, periods: [11.3, 15.8, 13.1, 9.4], falls: [-13, -27, -38, -71], runs: [-29.8, -12.4], basis: 'with_dividends' },
   QAK: { kind: 'company', place: NORTH, shares: ABROAD, currency: 'KRW', since: '2021-03-01', beside: [-46.1], periods: [-6.9, 8.3, null, 3.7], falls: [-21, -34, null, -49], runs: [-37.2], basis: 'with_dividends' },
+  // A fund without a page of its own, which has the tabs of a company.
+  QAFNL: { shares: HOME, currency: 'USD', since: '1988-06-15', beside: [-24.1, -30.6, -51.8, -44.2, -20.9], periods: [9.8, 12.4, 10.7, 7.9], falls: [-11, -24, -34, -55], runs: [-24.3, -8.8], basis: 'with_dividends' },
   QAFLC: { currency: 'USD', since: '2001-05-17', beside: [-25.1, -31.9, -51.7], periods: [9.1, 12.2, 9.5, 7.2], falls: [-9, -19, -32, -54], runs: [-23.9], basis: 'with_dividends' },
 }
 

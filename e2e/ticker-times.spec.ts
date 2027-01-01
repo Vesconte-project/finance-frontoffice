@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 /**
  * The falls of shares and the returns by period on the Events tab of a company (made-up answers of the stub):
  * QAS has both, QAK is young and of another country, QAL's come seconds late and QAM has none.
+ * QAFNL and QAFILED are funds without a page of their own, the second one late.
  */
 
 const falls = (page: Page) => page.locator('#falls'), returns = (page: Page) => page.locator('#returns')
@@ -42,6 +43,23 @@ test('late figures come into the room that was kept for them', async ({ page }) 
   const top = () => returns(page).evaluate((node) => Math.round(node.getBoundingClientRect().top + window.scrollY)), before = await top()
   await expect(falls(page).getByRole('table')).toBeVisible({ timeout: 15_000 })
   expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1)
+})
+
+// The same figures late and in hand: a company, and a fund that has no page of its own. The room is that of six falls, and these have five.
+for (const [width, falling] of [[1440, 72], [768, 96], [390, 96]] as const) test(`late figures leave no hole under them (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  for (const [late, soon] of [['QAL', 'QAS'], ['QAFILED', 'QAFNL']] as const) {
+    const tall: number[][] = []
+    for (const ticker of [late, soon]) {
+      await page.goto(`/stocks/${ticker}/events`)
+      await expect(falls(page).getByRole('table')).toBeVisible({ timeout: 15_000 })
+      await expect(returns(page).getByRole('table')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      tall.push(await page.evaluate(() => ['falls', 'returns'].map((id) => document.getElementById(id)!.getBoundingClientRect().height)))
+    }
+    expect(tall[0]![0]! - tall[1]![0]!, `${late} under its falls`).toBeLessThanOrEqual(falling)
+    expect(tall[0]![1]! - tall[1]![1]!, `${late} under its returns`).toBeLessThanOrEqual(8)
+  }
 })
 
 test('a place without figures is being built, and keeps its heading', async ({ page }) => {
