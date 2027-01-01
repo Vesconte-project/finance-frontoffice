@@ -17,17 +17,31 @@ const isOpened = (kind: InstrumentKind, key: string) => {
   return kind !== 'fund' && tab === key && `/${place}` === INSTRUMENT_KINDS[kind].basePath
 }
 
-const address = () => (typeof window === 'undefined' ? '' : window.location.href)
+/** The page and its choices, without the place on it. */
+const address = () => (typeof window === 'undefined' ? '' : `${window.location.pathname}${window.location.search}`)
+
+/** Ends the wait of each block that waits for its code now. */
+const WAITING = new Set<() => void>()
+/** What the server sent of the tab is no longer on view: from here on code that does not come is said not to. */
+let gone = false
+export function serverTabGone(): void {
+  gone = true
+  for (const end of WAITING) end()
+}
 
 /**
  * The code of a block, asked for twice before it is said not to come. That of the tab the page was `opened` on is asked for as
- * long as the reader stays at that address: what the server sent is there to read, and a failure would take it away.
+ * long as the reader stays at that address and what the server sent is there to read: a failure would take it away. A change
+ * above the tab makes React draw it again, and it then has only its loading to show (`InstrumentLoading` calls `serverTabGone`).
  */
 async function fetched<Block>(fetch: () => Promise<Block>, opened: string | null): Promise<Block> {
   for (let wait = AGAIN, asked = 1; ; wait = Math.min(wait * 2, LONGEST), asked += 1) {
     try { return await fetch() } catch (error) {
-      if (asked > 1 && address() !== opened) throw error
-      await new Promise((next) => setTimeout(next, wait))
+      if (asked > 1 && (gone || address() !== opened)) throw error
+      await new Promise<void>((next) => {
+        const end = () => { WAITING.delete(end); clearTimeout(timer); next() }, timer = setTimeout(end, wait)
+        WAITING.add(end)
+      })
     }
   }
 }

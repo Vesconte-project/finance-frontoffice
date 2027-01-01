@@ -132,6 +132,9 @@ test('a page that is being read asks for no frame, and nothing in a drawing move
   }
 })
 
+// A file can still be asked for as a test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+
 /** Keeps the file of the Curve tab from coming while `blocked`, and counts how often it is asked for. */
 async function withoutCurve(page: Page) {
   const file = { blocked: true, asked: 0 }
@@ -179,6 +182,20 @@ test('a page opened on a tab whose code does not come keeps what the server sent
     expect(await slider.getAttribute('aria-valuetext')).not.toBe(day)
   }).toPass({ timeout: 20_000 })
   await expect(failed(page)).toHaveCount(0)
+})
+
+test('a page opened on a tab whose code does not come says so once a change above it takes away what the server sent', async ({ page }) => {
+  test.setTimeout(90_000)
+  // The sign-in has an answer only after a while when its script does not come, and everything under it is then drawn again.
+  await page.route(/clerk\.browser\.js/, (route) => route.abort())
+  const file = await withoutCurve(page), drawn = page.getByText(CURVE).filter({ visible: true }).first()
+  await page.goto('/yields/qa-land/curve')
+  await expect.poll(() => file.asked, { message: 'asked for again', timeout: 15_000 }).toBeGreaterThan(3)
+  await expect(drawn).toBeVisible()
+  await expect(failed(page)).toBeVisible({ timeout: 45_000 })
+  file.blocked = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(drawn).toBeVisible(DRAWN)
 })
 
 test('a page opened on a tab whose code does not come still opens its other tabs', async ({ page }) => {

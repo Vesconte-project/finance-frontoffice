@@ -86,7 +86,7 @@ test('the tab a page is opened on is fetched with the first scripts, and no othe
   const site = globalThis as unknown as { window?: unknown }, fetched: string[] = []
   const { ofTab, fetchTab } = await import('../components/instruments/tabs/fetch-tab')
   const know = (path: string, kind: InstrumentKind, keys: readonly string[]) => {
-    site.window = { location: { pathname: path, href: path } }
+    site.window = { location: { pathname: path, search: '' } }
     fetched.length = 0
     for (const key of keys) ofTab(kind, key, async () => { fetched.push(`${kind}/${key}`) })
     return [...fetched]
@@ -144,16 +144,36 @@ test('code that does not come twice has failed, and the next who asks begins aga
 test('the tab a page was opened on is asked for while the reader is there, and has failed once they are elsewhere', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { ofTab } = await import('../components/instruments/tabs/fetch-tab')
-  const site = globalThis as unknown as { window?: { location: { pathname: string; href: string } } }
-  site.window = { location: { pathname: '/yields/italy/curve', href: 'https://site/yields/italy/curve' } }
+  const site = globalThis as unknown as { window?: { location: { pathname: string; search: string; hash: string } } }
+  site.window = { location: { pathname: '/yields/italy/curve', search: '', hash: '' } }
   try {
     let asked = 0, ended = ''
     ofTab('yields', 'curve', async () => { asked += 1; throw new Error('offline') })().catch(() => { ended = 'failed' })
     await pass(t.mock.timers, 20)
     assert.equal(ended, '')
     assert.ok(asked > 3 && asked < 8, `${asked} times`)
-    site.window.location.href = 'https://site/yields/italy'
+    // A place on the same page is no other page.
+    site.window.location.hash = '#history'
+    await pass(t.mock.timers, 20)
+    assert.equal(ended, '')
+    site.window.location.search = '?maturity=2y'
     await pass(t.mock.timers, 9)
+    assert.equal(ended, 'failed')
+  } finally { delete site.window }
+})
+
+test('once what the server sent is gone, code that does not come has failed without more waiting', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { ofTab, serverTabGone } = await import('../components/instruments/tabs/fetch-tab')
+  const site = globalThis as unknown as { window?: { location: { pathname: string; search: string } } }
+  site.window = { location: { pathname: '/yields/spain/curve', search: '' } }
+  try {
+    let ended = ''
+    ofTab('yields', 'curve', async () => { throw new Error('offline') })().catch(() => { ended = 'failed' })
+    await pass(t.mock.timers, 20)
+    assert.equal(ended, '')
+    serverTabGone()
+    await pass(t.mock.timers, 0)
     assert.equal(ended, 'failed')
   } finally { delete site.window }
 })

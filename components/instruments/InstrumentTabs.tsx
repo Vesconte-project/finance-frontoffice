@@ -1,8 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useMayHaveRow, useShownTabs } from '@/components/instruments/OfferedChoices'
-import { fetchTab } from '@/components/instruments/tabs/fetch-tab'
+import { fetchTab, serverTabGone } from '@/components/instruments/tabs/fetch-tab'
 import { ResearchTabBar } from '@/components/stocks/StockResearchNav'
 import { ResearchTabSwipe } from '@/components/stocks/TickerTabSwipe'
 import { ResearchLoading } from '@/components/stocks/TickerResearchLoading'
@@ -32,6 +33,8 @@ export function InstrumentTabSwipe({ basePath }: { basePath: string }) {
  */
 export function InstrumentLoading() {
   const pathname = usePathname()
+  // That of the server is never mounted: this one is in the place of what was there.
+  useEffect(serverTabGone, [])
   const last = pathname.split('/').at(-1)
   const tab = Object.values(INSTRUMENT_KINDS).flatMap((kind) => kind.tabs).find((item) => item.key === last)
   return <ResearchLoading announce={tab?.label ?? 'Overview'} />
