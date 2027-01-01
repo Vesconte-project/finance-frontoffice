@@ -26,7 +26,7 @@ const packages = createRequire(import.meta.url)
 const loaded = new Map()
 const settled = (value) => ({ settled: value })
 /** One that is already here, and that a page can go on from. */
-const onward = (value) => ({ settled: value, then: (next) => { const came = next(value); return came?.settled ? onward(came.settled) : onward(came) } })
+const onward = (value) => ({ settled: value, then: (next) => { const came = next(value); return came && typeof came === 'object' && 'settled' in came ? onward(came.settled) : onward(came) } })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
@@ -270,6 +270,18 @@ test('when the figures of an index in points come late, what is only of shares l
   const shares = await draw('index', 'qa-prices', { late: true })
   assert.deepEqual([waiting(shares.html).length, shares.content.unsure.members.settled, shares.content.later.settled.overview.length], [1, true, 1])
   assert.ok(!headings(shares.html).includes('Days at each level'))
+})
+
+test('a level that does not come says nothing of what the index is: its falls and changes do, or nobody', async () => {
+  // A chapter whose blocks all left is hidden by the style of the page.
+  const LEFT = ['Fund holdings by size', 'World markets', 'Events, next four weeks', 'Correlation', 'Return breakdown'], shown = (html) => headings(html).filter((title) => !LEFT.includes(title))
+  for (const state of [{ state: 'failed' }, { state: 'refused' }, { state: 'limit', wait: 'in about 4 minutes', signedIn: false }]) {
+    const study = () => onward(state), { html, content } = await draw('index', 'qa-swings', { late: true, study })
+    assert.deepEqual([shown(html), content.unsure.members.settled], [['Level', 'Falls of 20% or more', 'Change by period'], false], state.state)
+    assert.match(textOf(html), /Falls of 20% or more and Change by period · Source: /)
+    const unsaid = await draw('index', 'qa-swings', { late: true, study, times: () => onward({ state: 'failed' }) })
+    assert.deepEqual([shown(unsaid.html).slice(0, 2), headings(unsaid.html).includes('Returns by period'), unsaid.content.unsure.members.settled], [['Growth', 'Falls of 20% or more'], true, true], state.state)
+  }
 })
 
 test('the line of the address is the one that is read, on every tab, also when the figures come late', async () => {

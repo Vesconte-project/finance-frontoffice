@@ -142,6 +142,43 @@ test('figures that come after the band are said in it when they come, with the c
   await expect(band(page)).toContainText('without dividends', { timeout: 15_000 })
 })
 
+// The level comes while the falls are still out, or have just not come: what says which index it is then comes a moment after the chart.
+for (const [slug, name] of [['qa-late-swings', 'Level'], ['qa-slow', 'Growth']] as const) test(`the main chart is put on the page once, also when its level comes first (${slug})`, async ({ context }) => {
+  test.setTimeout(60_000)
+  await context.addInitScript(() => {
+    const charts: Element[] = []
+    Object.assign(window, { charts })
+    new MutationObserver(() => {
+      for (const one of document.querySelectorAll('[data-research-chapter="study"] [role="slider"][aria-label="Level"], [data-research-chapter="study"] [role="slider"][aria-label="Growth"]')) if (one.getClientRects().length && !charts.includes(one)) charts.push(one)
+    }).observe(document, { childList: true, subtree: true, attributes: true })
+  })
+  const counted = await Promise.all(Array.from({ length: 6 }, async () => {
+    const page = await context.newPage()
+    await page.goto(`/indices/${slug}`, { waitUntil: 'commit' })
+    await expect(chapter(page, 'study').getByRole('slider', { name, exact: true })).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('[data-research-chapter] [aria-busy="true"]').filter({ visible: true })).toHaveCount(0, { timeout: 15_000 })
+    await streamed(page)
+    await page.waitForTimeout(1000)
+    return page.evaluate(() => (window as unknown as { charts: Element[] }).charts.length)
+  }))
+  expect(counted).toEqual([1, 1, 1, 1, 1, 1])
+})
+
+test('when the level of an index in points does not come, its falls and changes say what it is', async ({ page }) => {
+  await open(page, '/indices/qa-lost-swings')
+  await expect(chapter(page, 'study').getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('heading', { level: 2 })).toHaveText('Level')
+  await expect(chapter(page, 'returns').getByRole('heading', { level: 2 })).toHaveText('Change by period')
+  await expect(chapter(page, 'returns').getByRole('table', { name: 'Change by period' })).toHaveCount(1)
+  for (const id of ['related', 'beside', 'map', 'due', 'moved', 'moved-with', 'positions']) await expect(anywhere(page, id).filter({ visible: true })).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Fund holdings', exact: true })).toHaveCount(0)
+  await expect(page.getByText(/^Falls of 20% or more and Change by period · Source: /)).toHaveCount(1)
+  // Nothing says what this one is: it stays as an index of shares.
+  await open(page, '/indices/qa-down')
+  await expect(chapter(page, 'study').getByRole('heading', { level: 2 })).toHaveText('Growth')
+  await expect(chapter(page, 'returns').getByRole('heading', { level: 2 })).toHaveText('Returns by period')
+})
+
 for (const tab of ['', '/members']) test(`the line of the address is the one said and drawn when the figures come late, on ${tab || 'the overview'}`, async ({ page }) => {
   await page.goto(`/indices/qa-slow${tab}?figure=total_return`, { waitUntil: 'commit' })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow')
