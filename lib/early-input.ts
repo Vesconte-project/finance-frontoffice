@@ -9,4 +9,4 @@ declare global {
  * For the head of the page, beside the theme's: hears the reader from the first moment, before any file of the site has
  * come. Of a page without tabs it keeps nothing.
  */
-export const earlyInputScript = () => `(function(){var w=window;w.__early=[];function hear(e){var t=e.target;if(t&&t.closest&&t.closest('[data-tab-place]'))w.__early.push(e)}w.addEventListener('click',hear,true);w.addEventListener('input',hear,true)})()`
+export const earlyInputScript = () => `(function(){var w=window;w.__early=[];function hear(e){var t=e.target;if(t&&t.closest&&t.closest('[data-tab-place]'))w.__early.push(e)}['click','input','keydown'].forEach(function(k){w.addEventListener(k,hear,true)})})()`

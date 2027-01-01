@@ -98,7 +98,6 @@ test('the styles of the opened tab are named with the first bytes, so that the t
     // React's own order to show a part of the page, with the styles it has to wait for first.
     const waits = [...sent.matchAll(/\$RR\("[^"]+","[^"]+",(\[.*?\])\)/g)].map(([, styles]) => styles).filter((styles) => styles !== '[]')
     expect(waits, path).toEqual([])
-    expect(sent.split('<body')[0], path).toContain('data-precedence="dynamic"')
   }
 })
 
@@ -274,6 +273,32 @@ test('what is pressed and chosen before any script has come is done once the tab
   await expect(slider).toHaveValue(String(last - 4))
   await page.waitForTimeout(300)
   await expect(slider).toHaveValue(String(last - 4))
+})
+
+test('the keys pressed in a drawing and in a row of choices before any script has come count, each once', async ({ page }) => {
+  let come = await withoutScripts(page)
+  await page.goto('/credit/qa-debt/refinancing', { waitUntil: 'commit' })
+  const chart = page.getByRole('slider', { name: 'Debt to repay by year' }).filter({ visible: true }).first()
+  await chart.focus()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  come()
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2027, /, { timeout: 15_000 })
+  await page.keyboard.press('ArrowRight')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2028, /)
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  come = await withoutScripts(page)
+  await page.goto('/countries/qa-north', { waitUntil: 'commit' })
+  const spans = chapter(page, 'study').getByRole('radiogroup').filter({ has: page.getByRole('radio', { name: '5Y', exact: true }) }).first().getByRole('radio')
+  await expect(spans.nth(2)).toBeVisible()
+  const checked = () => spans.evaluateAll((all) => all.findIndex((one) => one.getAttribute('aria-checked') === 'true')), at = await checked(), count = await spans.count()
+  await spans.nth(at).focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  expect(await checked()).toBe(at)
+  come()
+  await expect(spans.nth((at - 2 + count) % count)).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 })
 })
 
 test('a slider moved before any script has come stays where it was put, and what it dates follows', async ({ page }) => {

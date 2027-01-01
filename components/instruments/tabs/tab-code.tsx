@@ -15,7 +15,9 @@ const Quiet = catchError(() => null)
  */
 export function tabCode(kind: Parameters<typeof openedTab>[0], tabs: Readonly<Record<string, ComponentType>>) {
   return function TabCode() {
-    const pathname = usePathname(), [opened] = useState(() => openedTab(kind, pathname)), Opened = opened === null ? undefined : tabs[opened]
-    return Opened ? <Quiet><Suspense><Opened /></Suspense></Quiet> : null
+    const pathname = usePathname()
+    // Drawn once: drawn anew on the way to another tab, it would hold the reader until the code of this one has come.
+    const [opened] = useState(() => { const Opened = tabs[openedTab(kind, pathname) ?? '']; return Opened ? <Quiet><Suspense><Opened /></Suspense></Quiet> : null })
+    return opened
   }
 }

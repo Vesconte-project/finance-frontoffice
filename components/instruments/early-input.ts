@@ -13,44 +13,52 @@ import '@/lib/early-input'
  *
  * Usage: `TabPlace`, which is around every tab, gives `heard`, `changed` and `answers` to React; nothing else of a tab takes part.
  */
-type Heard = Pick<Event, 'type' | 'target' | 'defaultPrevented'>
-type Early = { part: HTMLElement; /** A press is passed on as often as it was made; of a value only the last counts. */ press: boolean; /** What was chosen: nothing of a button. */ value: string | boolean | null; at: number; event: Heard }
+type Heard = Pick<Event, 'type' | 'target' | 'defaultPrevented'> & Partial<Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>>
+type Early = { part: HTMLElement | SVGElement; /** A press is passed on as often as it was made; of a value only the last counts. */ press: boolean; /** What was chosen: nothing of a button. */ value: string | boolean | null; at: number; event: Heard }
 
 /** Milliseconds between two tries, and how long a press is worth keeping: later, it would surprise. */
 const AGAIN = 50, WORTH = 10_000
 const PARTS = '[data-tab-place] :is(button, select, input, textarea)'
+/** The keys that move within a drawing or a row of choices. What the others do, the browser says by a click or a new value. */
+const KEYS = /^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/
 const TICKED = ['checkbox', 'radio']
 
 let early: Early[] = [], passing = false, answered = false, timer: ReturnType<typeof setTimeout> | null = null
 
-const partOf = (event: { target: EventTarget | null }) => (event.target instanceof Element ? event.target.closest<HTMLElement>(PARTS) : null)
-const isTicked = (part: HTMLElement): part is HTMLInputElement => part instanceof HTMLInputElement && TICKED.includes(part.type)
+const partOf = ({ type, target }: { type: string; target: EventTarget | null }) => (!(target instanceof Element) ? null : type !== 'keydown' ? target.closest<HTMLElement>(PARTS) : target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || !target.closest('[data-tab-place]') ? null : target as HTMLElement | SVGElement)
+const isTicked = (part: Element): part is HTMLInputElement => part instanceof HTMLInputElement && TICKED.includes(part.type)
 
-const valueOf = (part: HTMLElement) => (isTicked(part) ? part.checked : part instanceof HTMLSelectElement || part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement ? part.value : null)
+const valueOf = (part: Element) => (isTicked(part) ? part.checked : part instanceof HTMLSelectElement || part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement ? part.value : null)
 
-function keep(part: HTMLElement, event: Heard) {
+function keep(part: Early['part'], event: Heard) {
   const value = valueOf(part), press = value === null
   if (!press) early = early.filter((one) => one.part !== part)
   early.push({ part, press, value, at: performance.now(), event })
   timer ??= setTimeout(tryAgain)
 }
 
-/** React has a press: nothing of that button is left to pass on. */
-export function heard(event: { target: EventTarget | null }) {
+/** React has a press, of a button or a key: nothing of that part is left to pass on. */
+export function heard(event: { type: string; target: EventTarget | null }) {
   const part = passing ? null : partOf(event)
   if (part) early = early.filter((one) => one.part !== part || !one.press)
 }
 /** React has a change, of the value that was chosen or of the old one. */
-export function changed(event: { target: EventTarget | null }) {
+export function changed(event: { type: string; target: EventTarget | null }) {
   const part = passing ? null : partOf(event)
   if (part) early = early.filter((one) => one.part !== part || one.value !== valueOf(part))
 }
 /** React holds the part that was asked. */
 export function answers() { answered = true }
 
-function pass({ part, value }: Early) {
+function pass({ part, value, event }: Early) {
   passing = true
-  if (isTicked(part)) { part.checked = value !== true; part.click() } else if (value === null) part.click()
+  if (event.type === 'keydown') {
+    const { key, code, shiftKey, altKey, ctrlKey, metaKey } = event, from = document.activeElement
+    part.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, altKey, ctrlKey, metaKey, bubbles: true, cancelable: true }))
+    // In a row of choices a key takes the focus along: the next one was meant for where it is by then.
+    const to = document.activeElement
+    if (from === part && to !== from && (to instanceof HTMLElement || to instanceof SVGElement)) early = early.map((one) => (one.part === part && one.event.type === 'keydown' ? { ...one, part: to } : one))
+  } else if (isTicked(part)) { part.checked = value !== true; part.click() } else if (value === null) (part as HTMLElement).click()
   else if (part instanceof HTMLSelectElement) { part.value = String(value); part.dispatchEvent(new Event('change', { bubbles: true })) } else if (part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement) {
     // React passes over a value that it has seen: it sees another, and then the reader's written past it.
     const kind = part instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement
@@ -80,7 +88,7 @@ function tryAgain() {
 function note(event: Heard) {
   const part = passing ? null : partOf(event)
   if (!part) return
-  if (event.type === 'input' ? !isTicked(part) : part instanceof HTMLButtonElement || isTicked(part)) keep(part, event)
+  if (event.type === 'keydown' ? KEYS.test(event.key ?? '') : event.type === 'input' ? !isTicked(part) : part instanceof HTMLButtonElement || isTicked(part)) keep(part, event)
 }
 
 if (typeof window !== 'undefined') {
