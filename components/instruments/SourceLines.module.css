@@ -13,6 +13,10 @@
   display: block;
 }
 
+.each::first-letter {
+  text-transform: uppercase;
+}
+
 .source a {
   color: inherit;
   text-decoration: underline;

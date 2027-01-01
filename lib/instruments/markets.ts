@@ -189,7 +189,7 @@ export type QuartersBeside = {
     /** The fund that stands for them. */
     name: string
     /** `high` is null where inflation was not published: neither above nor below. */
-    quarters: readonly { quarter: InstrumentDate; own: number; other: number; high: boolean | null }[]
+    quarters: readonly { quarter: InstrumentDate; own: number; other: number; high: boolean | null; /** Its price comes from a month that its source marks as an early estimate. */ early?: true }[]
     /** How many quarters have no inflation. */
     unknown: number
   }[]
@@ -198,7 +198,7 @@ export type QuartersBeside = {
 /** The currencies that moved with a commodity by month, each in US dollars: every one that was compared, the closest first. A link, never a cause. */
 export type LinkedCurrencies = {
   title: string
-  windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; /** Null for one that did not move. */ link: Link | null }[] }[]
+  windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** The price of that month is an early estimate. */ early?: true; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; /** Null for one that did not move. */ link: Link | null }[] }[]
   sources: IndicatorSources
 }
 /** The month is of the front contract, which also moves because the contract is another: it is set beside nothing. */

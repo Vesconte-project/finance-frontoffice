@@ -30,11 +30,13 @@ test('both blocks fit a computer and a phone, light and dark, without an error',
 test('the arrow keys read each year, and the last column has every later one', async ({ page }) => {
   await page.goto(`${DEBT}/refinancing`)
   const chart = ahead(page).getByRole('slider', { name: 'Debt to repay by year' })
+  // The fixture's years stay and today moves on: the year that it is says that a part may be repaid by now, and no other does.
+  const now = new Date().getUTCFullYear(), due = (year: number) => new RegExp(`^Due in ${year}, \\d+ companies${year === now ? ', some may be repaid by now' : ''}: To repay \\$`)
   await chart.focus()
   await page.keyboard.press('Home')
-  await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2026, \d+ companies/)
+  await expect(chart).toHaveAttribute('aria-valuetext', due(2026))
   await page.keyboard.press('ArrowRight')
-  await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2027, \d+ companies: To repay \$/)
+  await expect(chart).toHaveAttribute('aria-valuetext', due(2027))
   await page.keyboard.press('End')
   await expect(chart).toHaveAttribute('aria-valuetext', /^Due after 2030, .*every later year together/)
 })
