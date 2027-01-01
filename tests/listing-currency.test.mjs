@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { figures, fundDividend, pausedFigures } from './listing-pages.mjs'
+import { figures, fundClose, fundDividend, pausedFigures } from './listing-pages.mjs'
 
 /*
  * A price is in the unit its exchange quotes, by the label of the listing (London in pence, GBp). What
@@ -118,6 +118,12 @@ test('the yearly dividend of a fund is money, in the currency of its own row', a
   for (const [dividend, written] of [[[12.5, 'GBp'], '£0.125'], [[1.2, 'USD'], '$1.20'], [[250, 'ZAc'], '2.50 ZAR'], [[12.5, null], '12.50']]) {
     for (const units of [true, false]) assert.equal(await fundDividend(dividend, units), written, `${dividend[1]} ${units}`)
   }
+})
+
+test('the prices of a fund are in the unit its exchange quotes, and are read in whole units', async () => {
+  for (const [listing, written] of [['GBp', '£75.00'], ['GBX', '£75.00'], ['GBP', '£7,500.00'], ['ZAc', '75.00 ZAR'], ['ILA', '75.00 ILS'], ['KWF', '7.50 KWD'], ['USD', '$7,500.00']]) assert.equal(await fundClose({ listing }), written, listing)
+  // Without a label, London's pence are not taken for pounds.
+  assert.equal(await fundClose({ listing: null, ticker: 'QAP.L' }), '7,500.00')
 })
 
 test('a paused listing keeps its last close in whole units and names the currency', async () => {

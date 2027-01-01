@@ -6,6 +6,6 @@ import { usePriceInput } from '@/components/instruments/fund/FundBars'
 import type { FundBars } from '@/lib/instruments/fund-parts'
 
 /** The technicals of a fund, from its reported prices. Usage: through `Technicals`, once the bars are here. */
-export default function FundTechnicals({ code, bars, currency }: { code: string; bars: FundBars; currency: string | null }) {
-  return <ListingTechnicals ticker={code} technicals={useTechnicals(usePriceHistory(usePriceInput(code, bars, currency, null)))} />
+export default function FundTechnicals({ code, bars }: { code: string; bars: FundBars }) {
+  return <ListingTechnicals ticker={code} technicals={useTechnicals(usePriceHistory(usePriceInput(code, bars, null)))} />
 }

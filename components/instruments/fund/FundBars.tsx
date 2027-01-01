@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useKeyedReads, dataOf, type Held } from '@/hooks/useKeyedReads'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { currencyUnit } from '@/lib/currency'
 import type { FundBars } from '@/lib/instruments/fund-parts'
 
 type Bars = { held: Held<FundBars> | undefined; ask: () => void; again: () => void }
@@ -22,11 +23,12 @@ export default function FundBarsRead({ code, children }: { code: string; childre
 
 export const useFundBars = () => useContext(Read)
 
-/** What `usePriceHistory` takes, from an answer that is here whole. */
-export function usePriceInput(ticker: string, bars: FundBars, currency: string | null, displayCurrency: string | null) {
+/** What `usePriceHistory` takes, from an answer that is here whole. `asked`: the currency of the address, or null for the prices as they are. */
+export function usePriceInput(ticker: string, bars: FundBars, asked: string | null) {
+  const displayCurrency = asked && asked !== currencyUnit(bars.label)?.currency ? asked : null
   const promises = useMemo(() => ({ fullOhlc: Promise.resolve(bars.full), displayOhlc: displayCurrency ? Promise.resolve(bars.converted) : null }), [bars, displayCurrency])
   return {
-    ticker, currency, displayCurrency, ...promises, closes: false, dailyOhlcData: bars.daily.rows, dailyResolution: bars.daily.resolution ?? null,
+    ticker, currency: bars.label, displayCurrency, ...promises, closes: false, dailyOhlcData: bars.daily.rows, dailyResolution: bars.daily.resolution ?? null,
     firstState: bars.daily.status === 'loaded' ? 'loaded' as const : bars.daily.status === 'empty' ? 'empty' as const : 'error' as const,
   }
 }
