@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
 import Skeleton from '@/components/ui/Skeleton'
@@ -42,7 +43,7 @@ import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
 import { labHref } from '@/lib/model-lab/ia'
 import { ModelLabError } from '@/lib/model-lab/contract'
-import { REFUSED_STATE, blockMoney, blockNote, measureText, missingText, moneySentences, officialLine, plainSentences, runFigures, type RunViewAnswer, type RunViewChoice } from '@/lib/model-lab/run-view'
+import { REFUSED_STATE, VIEW_CHOICES, blockMoney, blockNote, measureText, missingText, moneySentences, officialLine, plainSentences, runFigures, type RunViewAnswer, type RunViewChoice } from '@/lib/model-lab/run-view'
 import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { keepMeanwhile } from '@/lib/model-lab/holdout-step'
@@ -287,7 +288,7 @@ function reportOf(props: Props, read: Loaded<RunViewAnswer> | null): Readonly<{ 
    */
   const problem = f.problem
   const missingRun = problem?.kind === 'missing' ? problem.why : problem?.kind === 'expired' ? { reason: 'test_purged', symbol: null, currency: null, day: null, knownTo: null, knownFrom: null } : null
-  const toOfficial = (label: string) => <Link href={officialHref} replace scroll={false} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-view-choice="official">{label}</Link>
+  const toOfficial = (label: string) => <ChoiceLink chooses={VIEW_CHOICES} href={officialHref} replace scroll={false} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-view-choice="official">{label}</ChoiceLink>
   const notTaken = !problem || noPositions ? null : (
     <div data-view-problem={problem.kind === 'refused' ? problem.reason : missingRun?.reason ?? (problem.kind === 'failed' ? problem.error.code : problem.kind)}>
       {problem.kind === 'refused' ? <StatePrompt compact id={REFUSED_STATE[problem.reason]} params={{ name: problem.official ?? benchName }} actions={(copy) => toOfficial(copy.primary!)} />
@@ -542,7 +543,7 @@ function reportOf(props: Props, read: Loaded<RunViewAnswer> | null): Readonly<{ 
   const rail = <RunRail items={props.runs} currentId={r.id} jobName={entry?.name ?? null} thesisId={r.thesisId} />
   const tabRow = (
     <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-[var(--line)]">
-      <LabTabs items={tabs} activeKey={tab === 'variants' ? 'overview' : tab} label="Run report" className="border-b-0" />
+      <LabTabs chooses={['tab', 'evidence']} items={tabs} activeKey={tab === 'variants' ? 'overview' : tab} label="Run report" className="border-b-0" />
       {/* On a phone a variant picked from the grid already links back in its header (Back to set): one link, one row less (FV-35). */}
       {isSet ? <Link href={reportHref(r.id, { tab: 'variants', view: choice })} className={cn('mb-2 shrink-0 text-body-sm text-content-primary underline-offset-2 hover:underline', chosen === 'asked' && 'hidden md:inline')} data-variants-link="">{`${n} variants`}</Link> : null}
     </div>

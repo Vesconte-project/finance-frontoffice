@@ -2,6 +2,7 @@
 
 import { Suspense, use, type ReactNode } from 'react'
 import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import DensityStrips from '@/components/charts/DensityStrips'
 import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
@@ -115,7 +116,7 @@ export function RelatedChapter({ name, money, page, first, related, code }: At &
   return (
     <Answered answer={related} name={label} ticker={name} page={page} first={first} limit="instrument" minHeight="40rem" around={around}>
       {({ connections, line, own, still }) => {
-        if (!own) return around(<InstrumentPanel><StatePrompt id="currency.related.tied" params={{ name: inMoney }} actions={(copy) => (code ? <Link prefetch={false} href={withViewParam(page, 'currency', code)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="currency_in_basket">{copy.primary}</Link> : null)} /></InstrumentPanel>)
+        if (!own) return around(<InstrumentPanel><StatePrompt id="currency.related.tied" params={{ name: inMoney }} actions={(copy) => (code ? <ChoiceLink chooses="currency" prefetch={false} href={withViewParam(page, 'currency', code)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="currency_in_basket">{copy.primary}</ChoiceLink> : null)} /></InstrumentPanel>)
         return <Related label={label} name={name} said={inSentence(name)} line={line ?? undefined} connections={connections} note={still.length ? `In ${inMoney}, ${listed(still)} ${still.length > 1 ? 'move' : 'moves'} less than 0.1% in a typical week, so ${still.length > 1 ? 'they are' : 'it is'} not drawn.` : undefined} />
       }}
     </Answered>
