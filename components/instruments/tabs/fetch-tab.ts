@@ -26,7 +26,7 @@ export function serverTabGone(): void {
   for (const end of WAITING) end()
 }
 // Another choice for the same tab: the page that answers it waits for the code too, and the reader would wait for it without a word.
-if (typeof window !== 'undefined') onNavigation((to) => { if (new URL(to, window.location.href).pathname === window.location.pathname) serverTabGone() })
+onNavigation((to) => { if (new URL(to, window.location.href).pathname === window.location.pathname) serverTabGone() })
 
 /**
  * The code of a block, asked for twice before it is said not to come. That of the tab the page was `opened` on is asked for as
