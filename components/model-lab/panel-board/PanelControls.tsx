@@ -1,30 +1,22 @@
 'use client'
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import SegmentedControl from '@/components/ui/SegmentedControl'
+import { useAskedParams } from '@/hooks/useAskedParams'
 import { cn } from '@/lib/utils'
 
 /** Build · Today: the panel's two views, as `?view=` (round-3 PanelToday). */
 export function PanelViewSwitch({ value }: { value: 'build' | 'today' }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
+  const [chosen, ask] = useAskedParams(), asked = chosen('view')
   return (
     <SegmentedControl
       options={['build', 'today'] as const}
       optionDetails={{ build: { label: 'Build' }, today: { label: 'Today' } }}
-      value={value}
-      onChange={(next) => {
-        const query = new URLSearchParams(params.toString())
-        if (next === 'today') query.set('view', 'today')
-        else query.delete('view')
-        // Each view has its own parts on a phone.
-        query.delete('part')
-        router.replace(`${pathname}?${query.toString()}`, { scroll: false })
-      }}
+      value={asked === undefined ? value : asked === 'today' ? 'today' : 'build'}
+      // Each view has its own parts on a phone.
+      onChange={(next) => ask({ view: next === 'today' ? next : null, part: null })}
       ariaLabel="Panel view"
       analyticsId="model-lab-panel-view"
     />

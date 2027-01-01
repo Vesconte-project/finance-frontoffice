@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
+import { BareSelect } from '@/components/ui/Select'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { labelPosition, plotUnits, stackLabels } from '@/lib/chart-labels'
 import { formatChartMoney, formatCompactMoney } from '@/lib/currency'
@@ -504,9 +505,9 @@ export default function SalesFlowChapter({
         <>
           {yearOptions.length > 5 ? (
             <label className={styles.yearChoice}>Fiscal year
-              <select aria-label="Fiscal year" value={String(year)} onChange={event=>setYear(Number(event.target.value))}>
+              <BareSelect aria-label="Fiscal year" value={String(year)} onChange={event=>setYear(Number(event.target.value))}>
                 {yearOptions.map(option=><option key={option} value={option}>{option}</option>)}
-              </select>
+              </BareSelect>
             </label>
           ) : <SegmentedControl
             options={yearOptions}

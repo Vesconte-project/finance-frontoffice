@@ -9,6 +9,7 @@ import LinkFigures from '@/components/instruments/LinkFigures'
 import { formatCap } from './atlas-format'
 import type { Remote } from './use-atlas-json'
 import styles from './AtlasPro.module.css'
+import { BareSelect } from '@/components/ui/Select'
 import MissingValue from '@/components/ui/MissingValue'
 
 export type DockKind = 'compare' | 'test'
@@ -100,9 +101,9 @@ export function AtlasDock({ kind, sources, a, b, onPick, onClose, compare, test,
   const id = useId()
   const title = kind === 'compare' ? 'Compare' : 'Test a link'
   const picker = (which: 'a' | 'b', value: string) => (
-    <select id={`${id}-${which}`} value={value} onChange={(event) => (which === 'a' ? onPick(event.target.value, b) : onPick(a, event.target.value))}>
+    <BareSelect id={`${id}-${which}`} value={value} onChange={(event) => (which === 'a' ? onPick(event.target.value, b) : onPick(a, event.target.value))}>
       {sources.map((source) => <option key={source.key} value={source.key}>{source.label}</option>)}
-    </select>
+    </BareSelect>
   )
   return (
     <section className={styles.dock} aria-labelledby={`${id}-title`} aria-live="polite" data-lenis-prevent="">
