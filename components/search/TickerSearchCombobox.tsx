@@ -402,8 +402,8 @@ export default function TickerSearchCombobox({
     const { item, tab } = match
     const symbol = isListing(item) ? item.symbol : null
     submission.current += 1
-    // Which row it was is not recorded.
     trackEvent('search_result_select', {
+      ticker: item.id,
       kind: item.kind,
       source,
       variant,

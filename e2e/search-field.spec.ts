@@ -100,10 +100,10 @@ test('nothing is asked before the field is used; recent picks lead the list, and
   expect(search.asked).toHaveLength(2)
   expect(addresses.filter((url) => /alpha|AMD/i.test(decodeURIComponent(url)))).toEqual([])
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toMatch(/alpha/i)
-  // What is measured is how long the words were and how many rows came, never which.
+  // What is measured is how long the words were and which row was opened, never the words.
   await input(page).press('Enter')
   await expect.poll(() => opened(page)).not.toBe(null)
-  expect(await page.evaluate(() => JSON.stringify((window as unknown as { measured?: unknown }).measured))).not.toMatch(/alpha|AAPL|AMZN|AMD/i)
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { measured?: unknown }).measured))).not.toMatch(/alpha/i)
   expect(errors).toEqual([])
 })
 

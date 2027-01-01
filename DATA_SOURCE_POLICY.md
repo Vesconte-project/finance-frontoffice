@@ -19,7 +19,7 @@ Ticker autocomplete is intentionally narrow:
 
 - Ask `POST /api/tickers/search`. The site's server ranks the one search list (`lib/search/rank.ts`); the browser never downloads it, and there is no second way.
 - Each question asks the backend whether the list changed (`lib/search/list.ts`) before anything else: the backend applies the reader's limits there. A refusal is shown, never worked around with the copy held.
-- What is typed and what was last opened go in the body of the question. The server never stores, logs, measures or caches them, and they never stand in an address. The browser keeps the last six opened, as before.
+- What is typed and what was last opened go in the body of the question. Answering never stores, logs or caches them, and they never stand in an address. No event carries what is typed. The browser keeps the last six opened, as before.
 - It is one list of everything the site can open; a row's `kind` is the backend registry's, never a guess. An `id` without a colon is a listing; `unclassified` is a listing the registry does not describe yet, and its row shows its venue alone.
 - Read it through `listings` or `bySymbol` (`lib/search/rows.ts`) wherever only symbols make sense (Model Lab, calendar, watchlist, sitemap).
 - Render names, codes, the quiet line, and coverage state directly from the index.

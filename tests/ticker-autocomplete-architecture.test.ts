@@ -42,10 +42,10 @@ test('the search has one way: a question to the site, in the body, and never the
   assert.deepEqual(naming(/\(\s*'\/v1\/instruments\/index'/), ['app/sitemap.ts', 'lib/search/list.ts'])
 })
 
-test('suggesting reads no company by itself, and measures neither the words nor the row opened', () => {
+test('suggesting reads no company by itself, and no event carries the words typed', () => {
   const source = readRepoFile('components/search/TickerSearchCombobox.tsx')
   assert.doesNotMatch(source, /fetch\(|\/api\/|scorecard|displaySource: 'manual'/)
-  for (const [, sent] of source.matchAll(/trackEvent\('[a-z_]+', \{([^}]*)\}/g)) assert.doesNotMatch(sent, /ticker|item\.id|\bsearch,|query:|words/)
+  for (const [, sent] of source.matchAll(/trackEvent\('[a-z_]+', \{([^}]*)\}/g)) assert.doesNotMatch(sent, /\bsearch,|: search\s*(?:,|$)|query:|words/)
 })
 
 test('autocomplete runtime path contains no Yahoo or external discovery code', () => {
