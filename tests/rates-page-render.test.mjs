@@ -591,14 +591,26 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   const asked = [], at = async (slug, fund) => (await curve(slug, 'stocks', '', { fund: (...of) => { asked.push(of.join()); return fund } })).html
   const html = await at('united-states', moves()), text = textOf(html), part = text.slice(text.indexOf('Correlation'), text.indexOf('Large yield moves'))
   assert.match(part, /SPY, a fund of large US companies/)
-  assert.match(part, /Long US government bonds TLT .*US bonds AGG/)
+  // What stood in for a fund is named, and who published it.
+  assert.match(part, /US bonds AGG; Qa government bonds before 2007/)
+  assert.match(part, /Long US government bonds TLT/)
+  assert.match(part, /Through time Exact figures Qa Reserve · our calculation/)
   assert.ok(!part.includes('IWM'), 'only funds of its bonds')
+  assert.match(part, /lists of 3 unrelated others .* The ranges and the luck count all 3 that were compared\. In 95% of lists like this one, every range holds its link\./)
   assert.match(part, /Weekly moves, with payouts, in US dollars/)
   const waits = waiting(html).length
   assert.equal(waiting(await at('qa-land', moves())).length, waits + 1)
   assert.equal(asked.length, 1, 'a page without funds asks for none')
   for (const none of [moves((answer) => { answer.others = answer.others.slice(0, 1) }), ready({ link: null, currency: null })]) assert.equal(waiting(await at('united-states', none)).length, waits + 1)
   assert.match(textOf(await at('united-states', FAILED)), /Correlation didn.t load/)
+  // What stood in for a fund that is not here is not credited.
+  const both = textOf(await at('united-states', moves((answer) => {
+    const [small] = answer.others
+    small.earlier = structuredClone(answer.others.find(({ earlier }) => earlier.some(({ standIn }) => standIn)).earlier); small.standIn = { id: 'index:qa-small', kind: 'index', name: 'Qa small', line: null, basis: 'without_dividends', before: 2001 }
+    answer.sources.push({ ...answer.sources[0], provider: 'yfinance', attribution: 'Qa Quotes' })
+  })))
+  assert.match(both, /Qa Reserve/)
+  assert.doesNotMatch(both, /Qa Quotes/)
   // One on its way holds the whole body: nothing is drawn that it would move.
   const late = await at('united-states', new Promise(() => {}))
   assert.match(late, /^<div class="Market\.awaited">/)
