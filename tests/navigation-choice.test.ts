@@ -60,6 +60,13 @@ test('a one-item tab row or segmented control renders nothing', () => {
   assert.doesNotMatch(layout, /<DepthSwitch|<Allowance|>New thesis</)
 })
 
+test('every list of the browser is the shared one, which keeps a choice made before the page answers', () => {
+  const root = join(__dirname, '..', '..')
+  const files = ['app', 'components'].flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map((name) => `${dir}/${name}`)).filter((file) => file.endsWith('.tsx'))
+  assert.ok(files.length > 400, `scanned ${files.length} files`)
+  assert.deepEqual(files.filter((file) => /<select\b/.test(source(file))), ['components/ui/Select.tsx'])
+})
+
 test('no depth modes anywhere in the Model Lab: no Guided / Advanced / Full switch, cookie or prop (FV-38)', () => {
   const root = join(__dirname, '..', '..')
   assert.equal(existsSync(join(root, 'components/model-lab/DepthSwitch.tsx')), false)

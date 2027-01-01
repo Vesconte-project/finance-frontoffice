@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronDown, Search } from 'lucide-react'
+import { BareSelect } from '@/components/ui/Select'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
 
@@ -34,7 +35,7 @@ function Select({ select, onChange }: { select: FilterSelect; onChange: (key: st
       */}
       <span className="relative block min-w-0 flex-1 sm:flex-none">
         <span aria-hidden="true" className="invisible block truncate whitespace-pre" data-filter-value="">{shown}</span>
-        <select
+        <BareSelect
           id={id}
           value={select.value ?? ''}
           disabled={select.disabled !== null}
@@ -45,7 +46,7 @@ function Select({ select, onChange }: { select: FilterSelect; onChange: (key: st
         >
           <option value="">All</option>
           {select.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        </BareSelect>
       </span>
       {select.disabled ? <span id={reason} className="sr-only">{select.disabled}</span> : null}
       <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 h-4 w-4 text-content-muted" />

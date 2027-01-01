@@ -241,6 +241,39 @@ test('two choices of different blocks are both kept while the first is on its wa
   }
 })
 
+test('a choice of a list made before the page answers is taken once it does', async ({ page }) => {
+  const vertical = page.getByRole('combobox', { name: 'Vertical' }).filter({ visible: true }), region = chapter(page, 'table').getByRole('combobox', { name: 'Region' })
+  const hungary = chapter(page, 'table').getByRole('link', { name: 'Qa Hungary' })
+  // The scripts of the page come only once both are chosen: one is kept in the address, the other by its block.
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve })
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await held; await route.continue().catch(() => undefined) })
+  await page.goto('/countries?columns=market', { waitUntil: 'commit' })
+  await vertical.selectOption({ label: 'Unemployment' })
+  await region.selectOption('Asia Pacific')
+  await expect(hungary, 'nothing answers yet').toBeVisible()
+  await expect(page).toHaveURL(/\?columns=market$/)
+  send()
+  await expect(page).toHaveURL(/\?columns=market&y=unemployment$/, { timeout: 15_000 })
+  await expect(hungary, 'of another region').toHaveCount(0)
+  await hydrated(page)
+  await expect(vertical).toHaveValue('unemployment')
+  await expect(region).toHaveValue('Asia Pacific')
+})
+
+test('a list of a page that the reader comes back to stands as its block, whatever was chosen in it before', async ({ page }) => {
+  const region = chapter(page, 'table').getByRole('combobox', { name: 'Region' }), hungary = chapter(page, 'table').getByRole('link', { name: 'Qa Hungary' })
+  await page.goto('/countries?columns=market')
+  await hydrated(page)
+  await region.selectOption('Asia Pacific')
+  await expect(hungary).toHaveCount(0)
+  await page.goto('/countries/qa-north')
+  await page.goBack()
+  await hydrated(page)
+  await expect(region).toHaveValue('All')
+  await expect(hungary).toBeVisible()
+})
+
 /** Requests for the page again, once it answers, as they are asked for. Each is held until the test lets it through or makes it fail; the page itself, asked for whole, always comes. */
 async function requests(page: Page) {
   await hydrated(page)

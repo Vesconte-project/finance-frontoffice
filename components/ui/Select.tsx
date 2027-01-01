@@ -1,18 +1,46 @@
-import * as React from 'react'
+'use client'
+
+import { useEffect, useLayoutEffect, useRef, useState, type SelectHTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
-type SelectProps = React.SelectHTMLAttributes<HTMLSelectElement>
+type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'multiple' | 'defaultValue' | 'autoComplete'> & { value: string | number }
 
-export default function Select({ className, children, ...props }: SelectProps) {
+/** What the reader chose in a list as the server sent it, before React had it; null when it stands as it was drawn. */
+function chosenBefore(list: HTMLSelectElement, value: string): string | null {
+  const options = [...list.options]
+  const drawn = options.find((option) => option.defaultSelected) ?? options.find((option) => option.value === value) ?? options.find((option) => !option.disabled)
+  return drawn && list.value !== drawn.value ? list.value : null
+}
+
+/**
+ * The browser's own list, without a look of its own. Every list of the site is this one: it opens and takes a choice as soon as the
+ * server has sent it, and React hears of no choice made before it has the list. It would write its own value over that one the next
+ * time it draws. Here such a choice stays in the list, and is told as any other once the whole part answers.
+ *
+ * `autoComplete` is off so that no browser puts back a choice of an earlier visit, which nobody made on this page.
+ */
+export function BareSelect({ value, onChange, ...props }: SelectProps) {
+  const list = useRef<HTMLSelectElement>(null), first = useRef(String(value))
+  const [early, setEarly] = useState<string | null>(null)
+  // Before anything is drawn again over the choice.
+  useLayoutEffect(() => { if (list.current) setEarly(chosenBefore(list.current, first.current)) }, [])
+  // After every effect of the part, so that a choice kept in the address has its way there. The browser may still tell of it first.
+  useEffect(() => {
+    if (early === null) return
+    const tell = window.setTimeout(() => list.current?.dispatchEvent(new Event('change', { bubbles: true })))
+    return () => window.clearTimeout(tell)
+  }, [early])
+  return <select {...props} ref={list} autoComplete="off" value={early ?? value} onChange={(event) => { setEarly(null); onChange?.(event) }} />
+}
+
+export default function Select({ className, ...props }: SelectProps) {
   return (
-    <select
+    <BareSelect
       className={cn(
         'state-interactive h-11 w-full rounded-[var(--radius-md)] border border-input bg-surface-card px-4 text-body-sm text-content-primary outline-none focus-visible:border-primary/55 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-1 focus-visible:ring-offset-page-bg',
         className
       )}
       {...props}
-    >
-      {children}
-    </select>
+    />
   )
 }
