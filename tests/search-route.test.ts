@@ -129,6 +129,13 @@ test('nothing typed or opened is logged, sent on, repeated in an error or kept',
   assert.deepEqual([prepareSearch(items).lookups.size, prepareSearch(listings).lookups.size], [0, 0])
 }))
 
+test('a page of another site cannot spend the searches of its reader', () => site(async ({ asked }) => {
+  const from = (origin: string) => POST(new Request('https://site.example.test/api/tickers/search', { method: 'POST', headers: { 'sec-fetch-site': origin }, body: JSON.stringify({ words: 'alpha', recent: [] }) }))
+  for (const origin of ['cross-site', 'same-site', 'none']) assert.equal((await from(origin)).status, 403, origin)
+  assert.equal(asked.length, 0)
+  assert.equal((await from('same-origin')).status, 200)
+}))
+
 test('a body that is no question is refused, and one too long to be typed is cut', () => site(async () => {
   for (const body of ['', 'nothing', null, [], {}, { words: 7, recent: [] }, { words: 'a' }, { symbols: 'QAA' }, { symbols: Array(MOST.symbols + 1).fill('A') }]) assert.equal((await post(body)).status, 400, JSON.stringify(body)?.slice(0, 40))
   assert.equal((await post({ words: 'alpha '.repeat(500), recent: [] })).status, 200)

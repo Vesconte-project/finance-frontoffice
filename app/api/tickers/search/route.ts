@@ -1,4 +1,5 @@
 import { BackendDataError } from '../../../../lib/backend'
+import { fromElsewhere } from '../../../../lib/own-page'
 import { answerSearch, readQuestion } from '../../../../lib/search/answer'
 import { readSearchList } from '../../../../lib/search/list'
 import { MOST } from '../../../../lib/search/question'
@@ -14,6 +15,8 @@ const send = (body: unknown, status = 200, retryAfter: string | null = null) =>
  * kept nowhere: not in an address, a log, an error or a cache. The reader's limits come first (`lib/search/list.ts`).
  */
 export async function POST(request: Request) {
+  // A page of another site would spend the reader's searches.
+  if (fromElsewhere(request)) return send({ error: 'search_forbidden' }, 403)
   try {
     const list = await readSearchList()
     const body = await request.text()
