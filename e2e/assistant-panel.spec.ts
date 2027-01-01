@@ -1433,23 +1433,27 @@ test.describe('asking', () => {
     await expect.poll(async () => (await at()).left).toBeLessThanOrEqual(1)
     const { x, y, width: wide, height } = (await log.boundingBox())!
     await page.mouse.move(x + wide / 2, y + height / 2)
-    if (growing) await log.evaluate((node) => {
-      const words = node.querySelector('article:last-child .answer')!.appendChild(document.createElement('span'))
-      setInterval(() => words.append('and '), 60)
-    })
+    // The answer grows with the steps and not by a clock: on a slow machine it would outrun them.
+    await log.evaluate((node) => { node.querySelector('article:last-child .answer')!.appendChild(document.createElement('span')).id = 'grown' })
+    const grow = async (words: number) => { if (growing) await log.evaluate((node, more) => { node.querySelector('#grown')!.append('and '.repeat(more)) }, words) }
+    // It is longer than the view from the start: the start of its question, where a reader is kept too, is not on the way.
+    if (growing) { await grow(400); await log.press('End') }
+    await expect.poll(async () => (await at()).left).toBeLessThanOrEqual(1)
     const steps = {
       keys: async (away: boolean) => { await log.press(away ? 'ArrowUp' : 'ArrowDown') },
       wheel: async (away: boolean) => { await page.mouse.wheel(0, away ? -10 : 10) },
     }
     for (const [way, count, least] of [['keys', 4, 100], ['wheel', 12, 80]] as const) {
       const { top } = await at()
-      for (let k = 0; k < count; k++) { await steps[way](true); await page.waitForTimeout(80) }
-      expect(top - (await at()).top, way).toBeGreaterThanOrEqual(least)
+      const step = async (away: boolean) => { await steps[way](away); await grow(1) }
+      for (let k = 0; k < count; k++) { await step(true); await page.waitForTimeout(80) }
+      await expect.poll(async () => top - (await at()).top, way).toBeGreaterThanOrEqual(least)
       await expect(log).not.toHaveAttribute('data-follows')
       // Back at the end, the conversation is followed again.
-      await expect(async () => { await steps[way](false); await expect(log).toHaveAttribute('data-follows', '', { timeout: 100 }) }).toPass({ intervals: [80] })
+      await expect(async () => { await step(false); await expect(log).toHaveAttribute('data-follows', '', { timeout: 100 }) }).toPass({ intervals: [80] })
+      await grow(24)
+      await expect.poll(async () => (await at()).left, `${way}: at the end, with what came since`).toBeLessThanOrEqual(1)
     }
-    if (!growing) await expect.poll(async () => (await at()).left).toBeLessThanOrEqual(1)
   })
 
   test('on a phone, a reader at the end of a long answer stays there as it grows, and one at its question after another width', async ({ page, context }) => {
