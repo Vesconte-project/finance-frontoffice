@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request, type Route } from './fixtures/test'
 import { PREPARED_LINK } from '../lib/model-lab/fixtures/prepared'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * A test prepared outside the page, in the composer (docs/features/model-lab-composer.md). While
@@ -12,7 +13,7 @@ const PREPARED = '/lab/new?from=link'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 
 async function preview(page: Page, state: string) {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE }])
 }
 
 /** Every run the page asks for, with its draft. */
@@ -342,8 +343,7 @@ test.describe('open to the reader', () => {
   })
 
   for (const when of ['before Run', 'before it is picked'] as const) test(`a thesis deleted elsewhere ${when} leaves the choice, and the test runs in another`, async ({ page }) => {
-    // The server keeps what a world lost: each run of this test has its own.
-    await preview(page, `qa=open;world=gone-${when === 'before Run' ? 'run' : 'pick'}-${test.info().repeatEachIndex}-${Date.now().toString(36)}`)
+    await preview(page, 'qa=open')
     const sent = runsSent(page)
     await open(page)
     await thesis(page, 'Add to').click()

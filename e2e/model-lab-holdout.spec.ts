@@ -4,6 +4,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
@@ -33,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 
 async function cookies(page: Page, state: string) {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
