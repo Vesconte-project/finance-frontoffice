@@ -164,6 +164,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         ],
         chapter('others', 'Other countries', 230, 200, 'House prices, public investment and property taxes of each country.'),
         chapter('companies', 'Property companies', 180, 150, 'The listed property companies and property funds based in the country.'),
+        chapter('buying', 'Buying and renting', 280, 220, 'What an owner and a renter each have left, year by year, at the figures you choose.'),
+        chapter('letting', 'Letting a home', 280, 220, 'What a home bought to let returns after costs, tax and the loan.'),
       ],
     },
     'cost-of-living': {

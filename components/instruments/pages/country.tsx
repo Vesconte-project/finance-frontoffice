@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { AllCompaniesBlock, AllEvents, AveragePriceBlock, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, ForeignCompaniesBlock, HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, SectorsBlock, StockMarketChapter, StudyChapter, TabCode } from '@/components/instruments/tabs/country'
+import { AllCompaniesBlock, AllEvents, AveragePriceBlock, BuyingChapter, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, ForeignCompaniesBlock, HomeChoices, HomePricesChapter, HomesAndIncomesBlock, LettingChapter, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, SectorsBlock, StockMarketChapter, StudyChapter, TabCode } from '@/components/instruments/tabs/country'
 import SourceLines from '@/components/instruments/SourceLines'
 import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
@@ -16,6 +16,7 @@ import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { countryRegions } from '@/lib/instruments/regions-source'
+import { homeCosts } from '@/lib/instruments/home-costs-source'
 import { averagePrice, commercialPrices, homePrices, homesAndIncomes, loanRates, loansAgreed, loanTypes } from '@/lib/instruments/property-source'
 import { PROPERTY_SECTOR, propertyOf } from '@/lib/instruments/property-companies'
 import { isPartless, partsOfCountry } from '@/lib/instruments/return-parts'
@@ -123,11 +124,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   /** Property: each block names its own source, so the tab has no line of them at its foot. */
   const property = async (view: TabView): Promise<{ real: RealBlocks }> => {
     const known = view.known ?? null, prices = homePrices(id, known), rates = loanRates(id, known), incomes = homesAndIncomes(id, known), loans = loansAgreed(id, known), types = loanTypes(id, known)
-    const average = averagePrice(id, known), commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known)
+    const average = averagePrice(id, known), commercial = commercialPrices(id, known), investment = countryLine('public_investment', id, known), taxes = countryLine('property_taxes', id, known), countries = comparedCountries(PROPERTY_MEASURES, known), regions = countryRegions(id, known), homes = homeCosts(id, known)
     const money = moneyIn(view), firms = countryCompaniesIn(id, known, money, PROPERTY_SECTOR).then((came) => mapAnswer(came, propertyOf)), full = `${withViewParam(carryViewParams(instrumentHref('country', slug, 'companies'), { get: (param) => view[param as ViewParam] ?? null }), 'sector', PROPERTY_SECTOR)}#list`
     const at = { name, page: instrumentHref('country', slug, 'property') }, after = { ...at, first: prices }
     const [pricesHere, ratesHere, incomesHere, loansHere, typesHere, averageHere] = await Promise.all([inHand(prices), inHand(rates), inHand(incomes), inHand(loans), inHand(types), inHand(average)])
-    const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere, firmsHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions), inHand(firms)])
+    const [commercialHere, investmentHere, taxesHere, countriesHere, regionsHere, firmsHere, homesHere] = await Promise.all([inHand(commercial), inHand(investment), inHand(taxes), inHand(countries), inHand(regions), inHand(firms), inHand(homes)])
     return {
       real: {
         prices: { whole: () => <HomePricesChapter {...at} prices={pricesHere ?? prices} /> },
@@ -142,6 +143,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         taxes: { blocks: { 'Property taxes': (waiting) => <CountryLineBlock {...after} figure="property_taxes" line={taxesHere ?? taxes} waiting={waiting} /> } },
         others: { whole: (_, waiting) => <OtherCountriesChapter {...after} id={id} tab="property" measures={PROPERTY_MEASURES} compared={countriesHere ?? countries} waiting={waiting} /> },
         companies: { blocks: { 'Property companies': () => <PropertyCompaniesBlock {...after} id={id} full={full} companies={firms} here={firmsHere} /> } },
+        buying: { whole: (_, waiting) => <BuyingChapter {...after} costs={homesHere ?? homes} waiting={waiting} /> },
+        letting: { whole: (_, waiting) => <LettingChapter {...after} costs={homesHere ?? homes} waiting={waiting} /> },
       },
     }
   }
@@ -180,7 +183,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       later: Promise.all([own, coinMoney()]).then(([came, offered]) => choicesOf(came, offered)),
       awaited: { overview: [moneyOf('USD', null)] },
     }),
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => key === 'cost-of-living' ? costOfLiving(view) : <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : key === 'property' ? await property(view) : {})} />])),
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, async (view: TabView) => key === 'cost-of-living' ? costOfLiving(view) : key === 'property' ? <HomeChoices key={id}><BeingBuiltTab tab={tab} name={name} {...await property(view)} /></HomeChoices> : <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview(view) : key === 'calendar' ? await calendar(view) : key === 'companies' ? await companies(view) : {})} />])),
     ...(bare ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
   }
 }

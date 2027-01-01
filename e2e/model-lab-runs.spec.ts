@@ -145,8 +145,10 @@ test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', asy
     expect(await overflow(page)).toBeLessThanOrEqual(0)
     // At 390 every phone column, Open included, is on the screen without scrolling the table.
     if (width === 390) {
-      const open = (await page.locator('[data-run-row]').first().getByRole('link', { name: /^Open/ }).boundingBox())!
-      expect(open.x + open.width).toBeLessThanOrEqual(width)
+      const edge = await page.locator('[data-run-row]').first().evaluate((row) => row.closest('table')!.parentElement!.getBoundingClientRect().right)
+      const ends = await page.locator('[data-run-row] a, [data-show-all]').evaluateAll((links) => links.filter((link) => link.checkVisibility()).map((link) => link.getBoundingClientRect().right))
+      expect(ends.length).toBeGreaterThan(3)
+      expect(Math.max(...ends)).toBeLessThanOrEqual(edge)
     }
   }
   expect(errors).toEqual([])

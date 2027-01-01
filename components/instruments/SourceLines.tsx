@@ -13,7 +13,7 @@ type Answers = readonly Promise<Answer<Said | null>>[]
 const oursOf = ({ figures, ours, ofDays }: IndicatorSources[number]) => (!ours.length ? null : ` · our calculation${ofDays ? ' from the daily prices' : ''}${ours.length < figures.length ? `: ${listed(ours)}` : ''}`)
 
 /** Who published some figures and which of them are worked out, a source to a line. For the foot of one block; a whole tab has `SourceLines`. */
-export const SourceWords = ({ sources }: { sources: IndicatorSources }) => sources.map((source) => <span key={source.words} className={styles.each}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.ours.length ? creditOf(source).replace(/\.$/, '') : creditOf(source)}{oursOf(source)}</span>)
+export const SourceWords = ({ sources }: { sources: IndicatorSources }) => sources.map((source) => <span key={source.words} className={styles.each}>{sources.length > 1 && source.figures.length ? `${listed(source.figures)} · ` : ''}{source.ours.length ? creditOf(source).replace(/\.$/, '') : creditOf(source)}{oursOf(source)}</span>)
 
 /**
  * The last line of a tab: who published its figures, each source once, whatever the blocks that use it, and which of them
