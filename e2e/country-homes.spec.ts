@@ -83,6 +83,41 @@ test('a figure is changed with its buttons, the arrows or by writing it, and put
   await expect(reset).toBeHidden()
 })
 
+test('a year without a loan rate has an empty place that is pressed or reached with the arrows, and says why', async ({ page }) => {
+  await open(page, 'qa-homes-anew')
+  await ready(page)
+  await writeRent(page, '867')
+  const past = panel(page, 'buying', /Bought in each year/), bought = past.getByRole('slider', { name: /by year of buying$/ }), empty = bought.locator('[data-empty]')
+  await expect(past).toContainText('No loan rate for 1995: not published for the whole year. No loan rate for 2005 and 2007: counted in another way from a month in each.')
+  await expect(empty).toHaveCount(3)
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    // As wide as the place of any other year, and between its neighbours.
+    const [own, before] = await empty.nth(1).evaluate((place) => [place, place.previousElementSibling!].map((one) => one.getBoundingClientRect()).map(({ left, right, width }) => ({ left, right, width })))
+    expect(own.width).toBeCloseTo(before.width, 1)
+    expect(own.left).toBeCloseTo(before.right, 1)
+    await noSideways(page)
+  }
+  await empty.nth(1).scrollIntoViewIfNeeded()
+  await empty.nth(1).click()
+  await expect(bought).toHaveAttribute('aria-valuenow', '2005')
+  await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 2005: no loan rate, counted in another way/)
+  await expect(past.getByRole('heading', { name: 'Bought in 2005' })).toBeVisible()
+  await expect(past).toContainText('Counted in another way from a month in 2005.')
+  await bought.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 2006: the (owner|renter) had/)
+  await page.keyboard.press('ArrowRight')
+  await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 2007: no loan rate, counted in another way/)
+
+  const let_ = panel(page, 'letting', /Bought to let in each year/), columns = let_.getByRole('slider', { name: /return on own money a year$/ })
+  await expect(let_).toContainText('No loan rate for 2005 and 2007: counted in another way from a month in each.')
+  await columns.focus()
+  await page.keyboard.press('Home')
+  for (let year = 1984; year < 2005; year++) await page.keyboard.press('ArrowRight')
+  await expect(columns).toHaveAttribute('aria-valuetext', /^Bought in 2005, loan rates counted in another way: .*No loan rate.*%/)
+})
+
 test('the year sold is dragged or moved with the arrows, and a past year is pressed', async ({ page }) => {
   await open(page, 'qa-homes')
   await ready(page)

@@ -71,7 +71,7 @@ function Past({ costs, home }: Homes & { home: HomeView }) {
   if (!view) return <Without costs={costs} home={home} />
   return (
     <InstrumentPanel title={view.title} meta={view.about} actions={control} note={<Foot note={view.note} sources={costs.sources.past} />}>
-      <Split side={<><h3 className={styles.sideTitle} aria-live="polite">{view.one.title}</h3><PastLines owner={view.one.owner} renter={view.one.renter} from={view.chosen} to={view.one.sold} /><Stats items={view.one.stats} /></>}>
+      <Split side={view.empty ? <><h3 className={styles.sideTitle} aria-live="polite">{view.empty.title}</h3><NoPast reason={view.empty.reason} also={view.empty.also} subject={view.empty.title} /></> : <><h3 className={styles.sideTitle} aria-live="polite">{view.one.title}</h3><PastLines owner={view.one.owner} renter={view.one.renter} from={view.chosen} to={view.one.sold} /><Stats items={view.one.stats} /></>}>
         <Headline>{view.headline}</Headline>
         <p className={styles.overlap}>{view.overlaps}</p>
         <PastChart view={view} onYear={choose} />
@@ -147,7 +147,7 @@ function LetPast({ costs, home }: Homes & { home: HomeView }) {
         <p className={styles.overlap}>{view.overlaps}</p>
         <Columns
           ariaLabel={`${view.title}: return on own money a year`} unit={PERCENT} series={withLoan ? WITH : ['Letting']} layout="grouped" written="never" height="20rem" itemName="Bought in" tickLabel="Same money in government bonds"
-          items={items.map(({ year, loan, without, bonds, none }) => ({ key: String(year), label: String(year), name: `Bought in ${year}`, values: withLoan ? [loan, without] : [without], missing: none, tick: bonds }))}
+          items={items.map(({ year, loan, without, bonds, none, said }) => ({ key: String(year), label: String(year), name: `Bought in ${year}`, said, values: withLoan ? [loan, without] : [without], missing: none, tick: bonds }))}
         />
       </Split>
     </InstrumentPanel>

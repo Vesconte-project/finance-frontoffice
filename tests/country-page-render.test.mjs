@@ -1106,6 +1106,17 @@ test('buying and letting: every block is there, with whose figure each value is'
   assert.doesNotMatch(buying + letting, /NaN|undefined|Infinity|null/)
 })
 
+test('buying and letting: years without a loan rate have an empty place, and why is said once', async () => {
+  const { html, buying, letting } = await homesPage('qa-homes-anew', withRent), { html: whole } = await homesPage('qa-homes', withRent)
+  const chart = (page) => between(page, 'data-chart="past"', 'aria-hidden="true"><span'), places = (page) => [...chart(page).matchAll(/left:([\d.]+)%;width:([\d.]+)%/g)].map(([, left, width]) => [left, width])
+  // Every place is where it was and as wide.
+  assert.deepEqual(places(html), places(whole))
+  assert.ok(places(html).length > 32)
+  for (const text of [buying, letting]) assert.equal(text.match(/No loan rate for 2005 and 2007: counted in another way from a month in each\./g)?.length, 1)
+  assert.doesNotMatch(whole, /No loan rate for/)
+  assert.doesNotMatch(buying + letting, /NaN|undefined|Infinity|null/)
+})
+
 test('buying and letting: without rents the past has its place and says why, and the rest is whole', async () => {
   const { html, buying, letting } = await homesPage('qa-homes-asked', withRent)
   for (const text of [buying, letting]) assert.match(text, /in each year, sold ten years later .*No rents for Qa Asked Homes Home prices from 1992/)

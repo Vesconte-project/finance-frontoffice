@@ -5,6 +5,7 @@
  * - `qa-homes`        an average price, a loan rate, and every past year from 1978, with loans from 1984
  * - `qa-homes-asked`  the same without rents: no past year
  * - `qa-homes-few`    no price of a home and no loan rate: all in percent of the price, and the past without a loan
+ * - `qa-homes-anew`   the first one with loan rates counted in another way from a month of four years, and not published for the whole of one
  * - `qa-homes-none`   no home prices at all; `-old` a backend that does not know the question; `-down` one that fails; `-late` answers after the page, as every other
  */
 const LAST = 2025, round = (value, digits = 4) => Number(value.toFixed(digits)), quarter = (at, from) => `${from + Math.floor(at / 4)}-${String((at % 4) * 3 + 1).padStart(2, '0')}-01`
@@ -52,11 +53,20 @@ function historyOf(points, first, loans) {
   return { missing: null, from: first, to: LAST, now: { price: 103.2, priceDate: '2026-07-01', priceEvery: 'quarter', rent: 101.4, rentDate: '2026-10-01', rentEvery: 'month' }, rentsOf: 'people_who_already_rent', withLoan: loans, loans: loans ? [{ figure: 'earlier_home_loan_rate', kind: 'existing', from: loansFrom, to: 2002 }, { figure: 'new_home_loan_rate', kind: 'new_and_renegotiated', from: 2003, to: LAST }] : [], holds, years }
 }
 const runsOf = ({ years }) => years.filter(({ highInflation }) => highInflation).reduce((runs, { year, inflation }) => { const last = runs.at(-1); if (last?.to === year - 1) { last.to = year; if (inflation > last.highest) Object.assign(last, { highest: inflation, highestIn: year }) } else runs.push({ from: year, to: year, highest: inflation, highestIn: year }); return runs }, [])
+/** The loan rates of a past, without those of some years: where they are counted in another way, and where nobody published the whole year. */
+const ANEW = ['2005-09-01', '2007-01-01', '2007-10-01', '2017-07-01', '2019-04-01'], UNPUBLISHED = 1995
+function withoutRates(history) {
+  const turned = ANEW.map((date) => Number(date.slice(0, 4))), gone = new Set([...turned, UNPUBLISHED])
+  const years = history.years.map((one) => (gone.has(one.year) ? { ...one, loanRate: null, noLoanRate: one.year === UNPUBLISHED ? 'not_published' : 'counted_anew' } : one))
+  const loans = history.loans.flatMap((one) => years.filter(({ year, loanRate }) => loanRate !== null && year >= one.from && year <= one.to).reduce((runs, { year }) => { const last = runs.at(-1); if (last?.to === year - 1) last.to = year; else runs.push({ ...one, from: year, to: year }); return runs }, []))
+  const holds = history.holds.map((one) => { const bought = one.bought.filter((year) => !gone.has(year)); return { ...one, bought, separate: apart(bought, one.years) } })
+  return { ...history, years, loans, holds, breaks: [{ figure: 'new_home_loan_rate', breaks: ANEW }] }
+}
 const NO_PAST = { missing: 'no_rents', from: null, to: null, now: null, rentsOf: null, withLoan: false, loans: [], holds: [], years: [] }
 
 /** `price`: of an average home. `loan`: the rate of new loans. `rents`: whether they are known, and so the past. */
-export function homeCostsAnswer(id, name, { price = null, loan = null, bonds = 3.1, first = 1978, swing = 0.09, rents = true, inflationApart = true }) {
-  const points = indexFrom(first, swing), history = rents ? historyOf(points, first, loan !== null) : NO_PAST, buying = starts(price, loan, bonds), source = (provider, attribution, figures, ours = null) => ({ provider, attribution, figures, ours, updatedOn: null })
+export function homeCostsAnswer(id, name, { price = null, loan = null, bonds = 3.1, first = 1978, swing = 0.09, rents = true, inflationApart = true, anew = false }) {
+  const points = indexFrom(first, swing), known = rents ? historyOf(points, first, loan !== null) : NO_PAST, history = anew ? withoutRates(known) : known, buying = starts(price, loan, bonds), source = (provider, attribution, figures, ours = null) => ({ provider, attribution, figures, ours, updatedOn: null })
   const past = rents ? ['home_history'] : []
   // The inflation of past years has a name of its own, or as before that of all that a past year rests on.
   const inflationOf = inflationApart ? 'home_inflation' : 'home_history'
@@ -78,6 +88,7 @@ export function homeCostsAnswer(id, name, { price = null, loan = null, bonds = 3
 
 const COUNTRIES = {
   'qa-homes-asked': { price: 412_000, loan: 3.9, bonds: 3.4, first: 1992, rents: false },
+  'qa-homes-anew': { price: 260_000, loan: 3.2, anew: true },
   'qa-homes-few': { inflationApart: false, first: 1996, swing: 0.12 },
 }
 /** What the backend answers, or null for another question. */

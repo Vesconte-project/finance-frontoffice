@@ -14,6 +14,7 @@ import { instrumentRegionsFixture } from './instrument-regions.mjs'
  * - `country:qa-homes-plain` as the first one, for its regions (`instrument-regions.mjs`, which has those of all of them)
  * - `country:qa-homes-asked` as the first one, with what is asked for vacant homes by region, and a rate of new loans with the commissions in it, alone
  * - `country:qa-homes-rents` as the first one, with a year of rent by place
+ * - `country:qa-homes-anew`  as the first one, with past loan rates counted in another way (`instrument-homes.mjs`)
  * - `country:qa-homes-old`   a backend that does not know the lines; `-down` one that fails; `-late` and `-none-late` answer after the page; `country:portugal` too, with regions, whose place the site keeps by its name; `country:spain` too, with the average price of `-few`
  */
 const PERCENT = { kind: 'percent', currency: null }, EUR = { kind: 'money-compact', currency: 'EUR' }, LATE_MS = 3_000
@@ -183,7 +184,7 @@ const OTHERS = [['country:qa-homes', NAMES['qa-homes'], 61.5], ['country:qa-home
 const FAILS = { 'qa-homes-old': { status: 422, body: { detail: 'No such line.' } }, 'qa-homes-down': { status: 500, body: { detail: 'fixture failure' } } }
 
 // Under a real name: only of some countries does the site say that loans in their own money count.
-Object.assign(NAMES, { denmark: 'Qa Behind Homes', czechia: 'Qa Late Behind Homes', spain: 'Qa Late Appraised Homes', 'qa-homes-one': 'Qa One Month Homes' })
+Object.assign(NAMES, { denmark: 'Qa Behind Homes', czechia: 'Qa Late Behind Homes', spain: 'Qa Late Appraised Homes', 'qa-homes-one': 'Qa One Month Homes', 'qa-homes-anew': 'Qa Recounted Homes' })
 
 /** The rest of a page is another country's, under its own name. */
 export function restOf(id, name, end, query) {
