@@ -12,6 +12,8 @@ const TICKER_SURFACES = [
   'components/atlas/CompanyAtlasPlace.tsx',
   'components/atlas/RelationshipOrbit.tsx',
   'components/charts/TemporalLineChart.tsx',
+  'components/charts/price/PriceChart.tsx',
+  'components/charts/price/usePriceHistory.ts',
   'components/ui/BeingBuilt.tsx',
 ]
 

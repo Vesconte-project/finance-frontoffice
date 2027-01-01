@@ -41,13 +41,13 @@ const STANDINS = {
   'next/dynamic': { default: () => () => null },
   'next/navigation': { usePathname: () => '/', useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
 }
-const PAGE = 'components/stocks/StockOverviewClient.tsx'
+const PAGE = 'components/stocks/StockOverviewClient.tsx', PAGE_HOOKS = new Set([PAGE, 'components/charts/price/usePriceHistory.ts'])
 /** The hooks of the company page while `companyPage` runs it, and React's own for the parts it draws. */
 let running = null
 const PAGE_STANDINS = {
   react: { ...React, ...Object.fromEntries(['useEffect', 'useMemo', 'useRef', 'useState'].map((hook) => [hook, (...args) => (running ?? React)[hook](...args)])) },
   // The price chart at the top of the page, which is not part of the readings.
-  '@/components/charts/TemporalLineChart': { default: () => null },
+  '@/components/charts/price/PriceChart': { default: () => null },
 }
 
 /** Runs a source file with its real imports; a class is written as `Stylesheet.name`. */
@@ -59,7 +59,7 @@ function load(file) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const require = (name) => {
-    const standin = (file === PAGE && PAGE_STANDINS[name]) || STANDINS[name]
+    const standin = (PAGE_HOOKS.has(file) && PAGE_STANDINS[name]) || STANDINS[name]
     if (standin) return { __esModule: true, ...standin }
     if (!/^(@|\.+)\//.test(name)) return packages(name)
     const base = name.startsWith('@/') ? name.slice(2) : path.join(path.dirname(file), name)

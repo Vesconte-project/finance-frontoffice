@@ -224,7 +224,8 @@ test('canonical research views use shared ticker-scoped backend contracts', () =
   // The timeline's prices wait for the identity alone, not for every other read (one backend round fewer).
   assert.match(eventsPage, /identity\.then\(\(data\) => data\s*\? getClosesIn\(/)
   assert.match(valuationPage, /getTickerMarketMetrics/)
-  assert.match(overview, /TemporalLineChart/)
+  assert.match(overview, /<PriceChart/)
+  assert.match(readRepoFile('components/charts/price/PriceChart.tsx'), /TemporalLineChart/)
   assert.match(valuation, /MultiplesChapter/)
   assert.doesNotMatch(valuation, /observationRow/)
   assert.match(temporalChart, /data-temporal-line-chart/)
@@ -277,7 +278,7 @@ test('the Overview follows the accepted ticker Spec (PRD-78): order, Being built
   const overviewStyles = readRepoFile('components/stocks/StockOverviewClient.module.css')
   assert.match(overviewStyles, /@container overview-lead \(min-width: 56rem\)[\s\S]*18\.75rem/)
   assert.match(overviewStyles, /@container overview-lead \(min-width: 72rem\)[\s\S]*21\.25rem/)
-  assert.match(overviewStyles, /@container hero-chart \(max-width: 519px\)/)
+  assert.match(readRepoFile('components/charts/price/PriceChart.module.css'), /@container hero-chart \(max-width: 519px\)/)
   assert.doesNotMatch(overviewStyles, /wrap-reverse/)
   // Fundamentals cards: reported revenue bars from the same series as the tab; display-face numbers.
   assert.match(page, /annualSeries\(income\.rows, 'revenue'\)/)
@@ -455,7 +456,7 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.match(overview, />OK</)
   assert.doesNotMatch(overview, /fetch\([^)]*take/i)
   // The hero chart opens on 1Y.
-  assert.match(overview, /useState<ChartTimeframe>\('1Y'\)/)
+  assert.match(readRepoFile('components/charts/price/usePriceHistory.ts'), /useState<ChartTimeframe>\('1Y'\)/)
   // Events layer: insiders being built; no guidance (ENG-121).
   assert.match(dialog, /Insider trades are being added/)
   assert.doesNotMatch(readRepoFile('lib/chart-events.ts'), /guidance|getTickerDisclosures/)
