@@ -40,7 +40,7 @@ The base palette above remains the only set of literal colours. `globals.css` de
 
 ## Type and logo
 
-`app/layout.tsx` loads the vendored official IBM Plex Sans and IBM Plex Mono files through `next/font/local`, each at 400 and 500. `--font-display` resolves to Plex Sans: page and section headings, FAQ questions and the company name at the top of a company page use it with slightly tight tracking (`-0.01em`). Interface copy and controls use Plex Sans. Tickers, prices, scores, and dates use Plex Mono. Numbers use tabular figures.
+`app/layout.tsx` loads the vendored official IBM Plex Sans and IBM Plex Mono files through `next/font/local`, each at 400 and 500. A page is sent IBM's Latin files at once; its symbols and the complete files come only for a character that needs them (`app/fonts/README.md`). `--font-display` resolves to Plex Sans: page and section headings, FAQ questions and the company name at the top of a company page use it with slightly tight tracking (`-0.01em`). Interface copy and controls use Plex Sans. Tickers, prices, scores, and dates use Plex Mono. Numbers use tabular figures.
 
 No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. The atlas headings use `--font-display` like every other page.
 
