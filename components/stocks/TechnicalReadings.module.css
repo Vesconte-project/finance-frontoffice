@@ -156,7 +156,7 @@
   text-align: inherit;
   cursor: pointer;
   /* Reached by the keyboard, a row stops clear of the page's bar and of the history. */
-  scroll-margin-block: 7.5rem calc(var(--chapter-dock, 0rem) + 1rem);
+  scroll-margin-block: max(var(--stop-under, 0px), 7.5rem) calc(var(--chapter-dock, 0rem) + 1rem);
 }
 
 .table button::after {
@@ -611,7 +611,7 @@
 
 button.reading {
   cursor: pointer;
-  scroll-margin-block: 7.5rem calc(var(--chapter-dock, 0rem) + 1rem);
+  scroll-margin-block: max(var(--stop-under, 0px), 7.5rem) calc(var(--chapter-dock, 0rem) + 1rem);
 }
 
 button.reading:hover {
