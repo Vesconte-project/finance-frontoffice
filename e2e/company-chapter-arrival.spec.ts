@@ -29,11 +29,12 @@ async function expectAt(page: Page, id: string) {
   }, id)
   await expect.poll(offBy, { timeout: 15_000 }).not.toBeNull()
   await expect.poll(offBy, { timeout: 15_000 }).toBeLessThanOrEqual(24)
-  expect(await page.evaluate((target) => {
+  // A phone's header that still folds covers it for a moment.
+  await expect.poll(() => page.evaluate((target) => {
     const heading = document.getElementById(`${target}-label`)!.getBoundingClientRect()
     const shown = document.elementFromPoint(heading.left + 4, heading.top + heading.height / 2)
     return Boolean(shown?.closest(`#${target}`))
-  }, id), 'nothing covers the heading').toBe(true)
+  }, id), { message: 'nothing covers the heading' }).toBe(true)
 }
 
 for (const [size, use] of Object.entries(SIZES)) {
