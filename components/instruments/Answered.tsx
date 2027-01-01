@@ -62,7 +62,7 @@ function Came<T>({ answer, name, ticker, page, first, limit, minHeight, compact,
   )
   if (came.state === 'unkept') return first && use(first).state === 'unkept' ? null : around(
     <InstrumentPanel state="notice" minHeight={minHeight}>
-      <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <ChoiceLink prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</ChoiceLink>} />
+      <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <ChoiceLink chooses="known" prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</ChoiceLink>} />
     </InstrumentPanel>,
   )
   // Prices that may not be shown are those of the whole page: the first block says it.

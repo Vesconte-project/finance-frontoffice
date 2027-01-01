@@ -23,7 +23,7 @@ function useRunsChoice(name: 'job' | 'kept' | 'group', options: readonly ChoiceO
     pending: shown !== value,
     choose: (next) => {
       const option = options.find((o) => o.value === next)
-      if (option && next !== shown) add(option.href, 'top')
+      if (option && next !== shown) add(name, option.href, 'top')
     },
   }
 }

@@ -143,12 +143,12 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
                 <p className="py-4 text-caption text-content-muted">No model here matches the search.</p>
               )}
               {!expanded && rows.length > NARROW_ROWS ? (
-                <ChoiceLink href={allHref(g.key)} scroll={false} className={cn('inline-flex min-h-10 items-center text-caption text-content-primary underline underline-offset-2', rows.length <= WIDE_ROWS && 'lg:hidden')} data-show-all={g.key}>
+                <ChoiceLink chooses="all" href={allHref(g.key)} scroll={false} className={cn('inline-flex min-h-10 items-center text-caption text-content-primary underline underline-offset-2', rows.length <= WIDE_ROWS && 'lg:hidden')} data-show-all={g.key}>
                   Show all {rows.length}
                 </ChoiceLink>
               ) : null}
               {params.all === g.key && query === '' && rows.length > NARROW_ROWS ? (
-                <ChoiceLink href={allHref(null)} scroll={false} className="inline-flex min-h-10 items-center text-caption text-content-primary underline underline-offset-2" data-show-fewer={g.key}>
+                <ChoiceLink chooses="all" href={allHref(null)} scroll={false} className="inline-flex min-h-10 items-center text-caption text-content-primary underline underline-offset-2" data-show-fewer={g.key}>
                   Show fewer
                 </ChoiceLink>
               ) : null}

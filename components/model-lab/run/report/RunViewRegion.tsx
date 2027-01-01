@@ -3,9 +3,10 @@
 import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useAddedChoice } from '@/hooks/useAddedChoice'
+import type { Chosen } from '@/lib/added-choice'
 import { cn } from '@/lib/utils'
 
-const Go = createContext<(href: string) => void>(() => {})
+const Go = createContext<(chooses: Chosen, href: string) => void>(() => {})
 /** Opens the same page with another choice in its address, and says that it is being worked out. */
 export const useChoose = () => useContext(Go)
 
@@ -22,20 +23,17 @@ export function useRunAddress(): string {
  * and the keyboard keeps its place.
  */
 export default function RunViewRegion({ children }: { children: ReactNode }) {
-  const address = useRunAddress(), [wanted, choose] = useAddedChoice()
-  // The address that was on screen when a choice was made: while it still is, the answer has not come.
-  const [left, setLeft] = useState<string | null>(null)
-  // One more can be on its way after it.
-  const waiting = left !== null && (left === address || wanted !== null)
-  const go = (href: string) => {
-    if (href === address) return
-    setLeft(address)
-    choose(href)
+  const [wanted, choose] = useAddedChoice()
+  // A choice of what the figures are read in is on its way, and not a tab alone. One that is put back to what is drawn asks for nothing.
+  const [asked, setAsked] = useState(false), waiting = asked && wanted !== null
+  if (asked && wanted === null) setAsked(false)
+  const go = (chooses: Chosen, href: string) => {
+    setAsked(true)
+    choose(chooses, href)
   }
   const watch = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    const link = (event.target as Element).closest?.<HTMLAnchorElement>('a[data-view-choice], a[data-currency-option]')
-    if (link && `${link.pathname}${link.search}` !== `${window.location.pathname}${window.location.search}`) setLeft(address)
+    if ((event.target as Element).closest?.('a[data-view-choice], a[data-currency-option]')) setAsked(true)
   }
   return (
     <Go.Provider value={go}>

@@ -31,12 +31,12 @@ export default function IdleMoney({ asked }: { asked: string | null }) {
     event.preventDefault()
     const rate = typedRate(typed ?? own)
     if (rate === null) return setRefused(true)
-    choose(withChoice(address, { idle: rate === 'none' ? null : rate }))
+    choose('idle', withChoice(address, { idle: rate === 'none' ? null : rate }))
     close()
   }
   const option = (choice: 'none' | 'central_bank', name: string, note: string) => (
     <li>
-      <ChoiceLink href={withChoice(address, { idle: choice === 'none' ? null : choice })} replace scroll={false} prefetch={false} className={styles.row} aria-current={current === choice ? 'true' : undefined} data-view-choice={choice} onClick={close}>
+      <ChoiceLink chooses="idle" href={withChoice(address, { idle: choice === 'none' ? null : choice })} replace scroll={false} prefetch={false} className={styles.row} aria-current={current === choice ? 'true' : undefined} data-view-choice={choice} onClick={close}>
         <span className={controls.option}>{name}</span>
         <span className={cn(styles.optionNote, 'ml-auto')}>{note}</span>
         {current === choice ? <Check className={styles.check} size={15} strokeWidth={1.5} aria-hidden="true" /> : null}

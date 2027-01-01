@@ -674,14 +674,15 @@ test('ENG-966: the Runs page splits one job\'s runs by served benchmark, each pa
 
 test('a choice is added to the address that stands, whatever was chosen since its page was drawn', () => {
   // The Runs page, open without a job in its address, makes its options from the address of the job it opened on.
-  const on = (standing: string, to: string, from = '?job=beat', drawn = '') => addedChoice(standing, { from, to, drawn })
-  assert.equal(on('?job=rise', '?job=beat&kept=true'), '?job=rise&kept=true', 'the job chosen meanwhile stays')
-  assert.equal(on('', '?job=beat&kept=true'), '?job=beat&kept=true', 'the job the page opened on is named')
-  assert.equal(on('?job=beat&kept=true&q=Apple', '?job=rise', '?job=beat', '?job=beat'), '?job=rise&kept=true&q=Apple')
-  assert.equal(on('?job=beat&kept=true', '?job=beat', '?job=beat&kept=true', '?job=beat&kept=true'), '?job=beat')
-  assert.equal(on('?job=beat&universe_kind=one', '?job=beat&q=Apple', '?job=beat&kept=true&q=Apple', '?job=beat&kept=true&q=Apple'), '?job=beat&universe_kind=one', 'a choice taken out meanwhile is not put back')
+  const on = (standing: string, chooses: string, to: string, from = '?job=beat', drawn = '') => addedChoice(standing, { chooses, from, to, drawn })
+  assert.equal(on('?job=rise', 'kept', '?job=beat&kept=true'), '?job=rise&kept=true', 'the job chosen meanwhile stays')
+  assert.equal(on('', 'kept', '?job=beat&kept=true'), '?kept=true&job=beat', 'the job the page opened on is named')
+  assert.equal(on('?job=beat&kept=true&q=Apple', 'job', '?job=rise', '?job=beat', '?job=beat'), '?job=rise&kept=true&q=Apple')
+  assert.equal(on('?job=beat&kept=true', 'kept', '?job=beat', '?job=beat', '?job=beat'), '?job=beat', 'put back to what was drawn')
+  assert.equal(on('?job=rise', 'job', '?job=beat'), '?job=beat', 'put back to the job the page opened on')
+  assert.equal(on('?job=beat&universe_kind=one', 'q', '?job=beat&kept=true', '?job=beat&kept=true&q=Apple', '?job=beat&kept=true&q=Apple'), '?job=beat&universe_kind=one', 'a choice taken out meanwhile is not put back')
   const second = '?job=beat&cursor=b&trail=a'
-  assert.equal(on(second, '?job=beat&kept=false', second, second), '?job=beat&kept=false', 'another filter is back on the first page')
-  assert.equal(on(second, `${second}&group=none`, second, second), `${second}&group=none`)
-  assert.equal(on('?job=rise', `${second}&group=none`, second, second), '?job=rise&group=none', 'the page of another job is not taken along')
+  assert.equal(on(second, 'kept', '?job=beat&kept=false', second, second), '?job=beat&kept=false', 'another filter is back on the first page')
+  assert.equal(on(second, 'group', `${second}&group=none`, second, second), `${second}&group=none`)
+  assert.equal(on('?job=rise', 'group', `${second}&group=none`, second, second), '?job=rise&group=none', 'the page of another job is not taken along')
 })

@@ -343,9 +343,9 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {view.thesisId ? (
-            <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active from={runsHref(view)} href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
+            <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active chooses="thesis" from={runsHref(view)} href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
           ) : null}
-          {searchChip ? <FilterChip label={searchChip} active from={runsHref(view)} href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
+          {searchChip ? <FilterChip label={searchChip} active chooses="q" from={runsHref(view)} href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
       </div>
     </div>
   )
@@ -367,11 +367,11 @@ function StocksMenu({ view, others }: { view: RunsView; others: readonly string[
       </summary>
       <ul className="absolute left-0 top-11 z-20 w-64 space-y-0.5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-1 shadow-none" role="list">
         <li>
-          <ChoiceLink from={runsHref(view)} href={runsHref(withFilters(view, { universeKind: null }))} aria-current={view.universeKind === null ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>Any</ChoiceLink>
+          <ChoiceLink chooses="universe_kind" from={runsHref(view)} href={runsHref(withFilters(view, { universeKind: null }))} aria-current={view.universeKind === null ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>Any</ChoiceLink>
         </li>
         {RUN_FILTER_KINDS.map((kind) => (
           <li key={kind}>
-            <ChoiceLink from={runsHref(view)} href={runsHref(withFilters(view, { universeKind: kind }))} aria-current={view.universeKind === kind ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>{KIND_WORD[kind]}</ChoiceLink>
+            <ChoiceLink chooses="universe_kind" from={runsHref(view)} href={runsHref(withFilters(view, { universeKind: kind }))} aria-current={view.universeKind === kind ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>{KIND_WORD[kind]}</ChoiceLink>
           </li>
         ))}
         {others.map((k) => (

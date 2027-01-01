@@ -227,7 +227,7 @@ export default function RunsTable({
                       </span>
                       <span className="ml-auto flex shrink-0 items-center gap-4">
                         {fact?.onlyHref ? (
-                          <ChoiceLink from={fact.from} href={fact.onlyHref} aria-label={`Show all runs of ${group.title}`} className="inline-flex min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2" data-show-all="">
+                          <ChoiceLink chooses="thesis" from={fact.from} href={fact.onlyHref} aria-label={`Show all runs of ${group.title}`} className="inline-flex min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2" data-show-all="">
                             Show all{total ? ` ${total.runs}` : ''}
                           </ChoiceLink>
                         ) : null}

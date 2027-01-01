@@ -59,7 +59,7 @@ export function StockMarketChapter({ name, page, first, market, here, readings, 
         return inRoom(around(
           <InstrumentPanel {...(missing === 'no_index' ? {} : { state: 'notice', minHeight: 'calc(var(--study-height) - var(--under))' })}>
             {missing === 'no_rate' && money
-              ? <StatePrompt id="country.market.rate" params={{ name: moneyWords(money) }} actions={(copy) => <ChoiceLink prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_market_own_money">{copy.primary}</ChoiceLink>} />
+              ? <StatePrompt id="country.market.rate" params={{ name: moneyWords(money) }} actions={(copy) => <ChoiceLink chooses="currency" prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_market_own_money">{copy.primary}</ChoiceLink>} />
               : <MissingValue variant="label" subject={label} reason={WITHOUT_MARKET[missing ?? 'no_figures']} />}
           </InstrumentPanel>,
           readings,

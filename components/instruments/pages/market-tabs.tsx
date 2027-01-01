@@ -36,7 +36,7 @@ export function StudyChapter({ name, page, label, study, money, waiting, points 
         : around(
           <InstrumentPanel minHeight="20rem">
             {missing === 'no_rate' && money
-              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <ChoiceLink prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</ChoiceLink>} />
+              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <ChoiceLink chooses="currency" prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</ChoiceLink>} />
               : <MissingValue variant="label" subject={own} reason={value ? 'Only one month' : 'Not published'} />}
           </InstrumentPanel>,
         ) }}
