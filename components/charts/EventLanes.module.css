@@ -159,7 +159,7 @@
 
 @container event-lanes (max-width: 43.99rem) {
   .wide,
-  .spans {
+  .spans.spans {
     display: none;
   }
 

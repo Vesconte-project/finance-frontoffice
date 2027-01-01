@@ -96,7 +96,7 @@
   visibility: hidden;
 }
 
-.control {
+.control.control {
   display: flex;
   width: 100%;
   --segmented-option-height: 36px;

@@ -122,7 +122,7 @@
   text-decoration-color: currentColor;
 }
 
-.request {
+.request.request {
   min-height: 52px;
   padding-block: 7px;
 }
