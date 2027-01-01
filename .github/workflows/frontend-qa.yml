@@ -99,7 +99,7 @@ jobs:
       fail-fast: false
       matrix:
         # Twenty shards of about 8 minutes of tests each, two at a time
-        # (playwright.config.ts): 155 minutes in all, one at a time, on three full runs of
+        # (playwright.config.ts): 149 minutes in all, one at a time, on three full runs of
         # 31 December 2026. Runners differ: one can take one and a half times as long, and
         # a shard has to stay under Playwright's global timeout of 15 minutes then too.
         # That timeout stops a run that hangs: do not raise it for one that is long.
@@ -212,7 +212,7 @@ jobs:
           # One weight per shard, in order. Without it the shards are equal in
           # number of tests, and every test still runs once. It is a variable internal
           # to Playwright: check that it still works when Playwright is upgraded.
-          PWTEST_SHARD_WEIGHTS: '162:86:141:58:75:73:108:136:213:73:135:134:180:121:183:95:120:153:185:154'
+          PWTEST_SHARD_WEIGHTS: '159:82:136:64:67:72:96:85:250:81:161:114:165:146:175:143:99:170:183:137'
         run: npm run qa:browser -- "--shard=${BROWSER_SHARD}/20"
 
       - name: Keep browser report and failure evidence for review
