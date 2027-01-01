@@ -19,17 +19,22 @@ export type NationalUsual = { date: string; low: number; high: number; years: nu
 export type NationalStocks = Line & { key: StocksKey; usual: readonly NationalUsual[]; weeks: readonly NationalWeek[] }
 export type NationalFlow = Line & { key: FlowKey }
 /** `place`: "US". */
-export type National = { place: string; stocks: readonly NationalStocks[]; flows: readonly NationalFlow[]; sources: IndicatorSources; links: readonly { label: string; href: string }[] }
+export type National = { place: string; stocks: readonly NationalStocks[]; flows: readonly NationalFlow[]; sources: IndicatorSources; links: readonly { label: string; href: string }[]; /** The day a change in them was last read. */ changedOn: string }
 
 export const STOCKS: Readonly<Record<StocksKey, string>> = { stocks: 'Commercial', strategicReserve: 'Strategic reserve' }
-export const FLOWS: Readonly<Record<FlowKey, string>> = { production: 'Produced', refineryUse: 'Used by refineries', imports: 'Imported', exports: 'Exported', supplied: 'Supplied to the market', use: 'Used' }
+export const FLOWS: Readonly<Record<FlowKey, string>> = { production: 'Produced', refineryUse: 'Refinery capacity in use', imports: 'Imported', exports: 'Exported', supplied: 'Products supplied', use: 'Used' }
 /** The most lines that one chart tells apart. */
 const MOST = 4
 export const USUAL_YEARS = 5
-const RHYTHM = { week: 'each week', month: 'each month' } as const
+/** What a flow is counted over: the average day of a week, or the sum of a month. */
+const OVER = { week: 'average of each week', month: 'total of each month' } as const
+export const PERCENT = 'percent'
 
-/** "US, million barrels, each week". */
-export const metaOf = (place: string, { unit, every }: Pick<Line, 'unit' | 'every'>) => `${place}, ${unit}, ${RHYTHM[every]}`
+/** "US, million barrels, end of each week". */
+export const stocksMeta = (place: string, { unit, every }: Pick<Line, 'unit' | 'every'>) => `${place}, ${unit}, end of each ${every}`
+/** "US, million barrels a day, average of each week", "US, share of refinery capacity, average of each week". */
+const flowMeta = (place: string, { unit, every }: Pick<Line, 'unit' | 'every'>) => `${place}, ${unit === PERCENT ? 'share of refinery capacity' : unit}, ${unit === PERCENT ? OVER.week : OVER[every]}`
+const said = (title: string) => `${title.replace(/\.$/, '')}.`
 
 /** How many years a range holds: of the newest week, and of those that have fewer. */
 function usualNote({ usual, series }: NationalStocks): string[] {
@@ -51,16 +56,22 @@ export function storageOf(stocks: NationalStocks): StocksView & { gaps: readonly
     weeks: weeks.map(({ date, change, usual: same }): ColumnItem => ({
       key: date, label: formatInstrumentDate(date).replace(/, \d+$/, ''), name: `Week to ${formatInstrumentDate(date)}`, values: [change], ...(change === null ? { missing: 'Not known' } : {}), ...(same ? { tick: same.change } : {}), ...(anew.includes(date) ? { apart: RECOUNTED } : {}),
     })),
-    note: [`${title.replace(/\.$/, '')}.`, ...usualNote(stocks), ...(anew.length ? [recountedNote(anew)] : [])].join(' '),
+    note: [said(title), ...usualNote(stocks), ...(anew.length ? [recountedNote(anew)] : [])].join(' '),
   }
 }
 
-export type FlowView = { key: string; label: string; meta: string; charts: readonly { key: string; unit: string; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }[] }
+export type FlowView = { key: string; label: string; meta: string; note: string; charts: readonly { key: string; unit: string; series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] }[] }
 /** Lines of one unit and one rhythm share a scale; the others are another choice. */
-export function flowsOf({ place, flows }: National): FlowView[] {
+export function flowsOf({ place, stocks, flows }: National): FlowView[] {
   const keyOf = ({ unit, every }: NationalFlow) => `${every}/${unit}`, keys = [...new Set(flows.map(keyOf))]
   return keys.map((key) => [key, flows.filter((one) => keyOf(one) === key)] as const).map(([key, lines]) => ({
-    key, label: lines[0].every === 'week' ? 'By week' : 'By month', meta: metaOf(place, lines[0]),
+    key, label: lines[0].unit === PERCENT ? 'Refineries' : lines[0].every === 'week' ? 'By week' : 'By month', meta: flowMeta(place, lines[0]),
+    note: [
+      // One line alone has no name on its chart but the one of its block.
+      ...(lines.length === 1 ? [said(lines[0].title)] : []),
+      ...(lines.some((line) => line.key === 'imports') && stocks.some((one) => one.key === 'strategicReserve') ? ['Imports include those for the strategic reserve.'] : []),
+      ...(lines.some((line) => line.key === 'supplied') ? ['Products supplied are what left refineries and stores. They stand in for demand, which is not measured.'] : []),
+    ].join(' '),
     charts: Array.from({ length: Math.ceil(lines.length / MOST) }, (_, at) => lines.slice(at * MOST, (at + 1) * MOST)).map((some) => ({
       key: some[0].key, unit: some[0].unit, series: some.map(({ series }) => series), gaps: some.flatMap(({ gaps }) => gaps), ranges: together(some),
     })),

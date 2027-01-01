@@ -148,7 +148,7 @@ test('the four blocks have the figures of one crop year, and the rest of both ta
 test('the weeks of the US are read by keyboard beside their usual range, and a week without a figure says so', async ({ page }) => {
   await page.goto(supplyTab('qa-crude'))
   const storage = page.getByRole('region', { name: 'Qa crude in storage' }), line = storage.getByRole('slider', { name: 'Qa crude in storage, US', exact: true }), weeks = storage.getByRole('slider', { name: /change by week/ })
-  await expect(storage).toContainText('US, million barrels, each week')
+  await expect(storage).toContainText('US, million barrels, end of each week')
   await expect(page.locator('[data-being-built]')).toHaveCount(2)
   await line.focus()
   await page.keyboard.press('End')
@@ -158,8 +158,8 @@ test('the weeks of the US are read by keyboard beside their usual range, and a w
   for (let back = 0; back < 6; back++) await page.keyboard.press('ArrowLeft')
   await expect(weeks).toHaveAttribute('aria-valuetext', /^Week to Nov 13, 2026: .*Not known/)
   await storage.getByRole('radio', { name: 'Strategic reserve' }).first().click()
-  await expect(storage).toContainText('US strategic reserve of crude oil.')
-  await expect(chapter(page, 'balance')).toContainText('US, million barrels a day, each week')
+  await expect(storage).toContainText('Qa crude in the strategic reserve of the United States, end of the week.')
+  await expect(chapter(page, 'balance')).toContainText('US, million barrels a day, average of each week')
 })
 
 test('a phone shows every row of both lists without a press', async ({ page }) => {

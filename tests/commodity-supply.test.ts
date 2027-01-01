@@ -347,13 +347,16 @@ test('nothing is shaded or read between two weeks with a range of their own', ()
   assert.deepEqual(runs([days[0], days[2]]), [])
 })
 
-test('lines of one unit and one rhythm share a chart of four at most, and none is left out', () => {
-  const [week] = flowsOf(weeksOf('qa-crude')), gas = flowsOf(weeksOf('qa-methane'))
-  assert.deepEqual([week.meta, week.charts.map(({ series }) => series.length)], ['US, million barrels a day, each week', [4]])
-  assert.deepEqual(gas.map(({ meta }) => meta), ['US, billion cubic feet, each month'])
-  const six = flowsOf(weeksOf('qa-crude', (own) => { own.flows.push({ ...own.flows[0], key: 'supplied' }, { ...own.flows[0], key: 'use', every: 'month', holes: undefined, breaks: undefined, points: own.flows[0].points.slice(0, 1).map((one: Json) => ({ ...one, date: '2026-10-01' })), ranges: [{ key: 'All', from: '2026-10-01', change: null }] }) }))
-  assert.deepEqual(six.map(({ label, charts }) => [label, charts.map(({ series }) => series.length)]), [['By week', [4, 1]], ['By month', [1]]])
-  assert.deepEqual(week.charts[0].ranges.at(-1)!.changes.map(({ series }) => series), ['production', 'refineryUse', 'imports', 'exports'])
+test('lines of one unit and one rhythm share a chart, and none is left out', () => {
+  const [week, refineries] = flowsOf(weeksOf('qa-crude')), gas = flowsOf(weeksOf('qa-methane'))
+  assert.deepEqual([week.meta, week.charts.map(({ series }) => series.length)], ['US, million barrels a day, average of each week', [4]])
+  assert.deepEqual(gas.map(({ meta }) => meta), ['US, billion cubic feet, total of each month'])
+  // A part of a capacity is on a scale of its own, and changes by points.
+  assert.deepEqual([refineries.label, refineries.meta, refineries.charts[0].ranges[0].changes[0].unit], ['Refineries', 'US, share of refinery capacity, average of each week', 'points'])
+  assert.equal(refineries.note, 'Part of the capacity of refineries in use in the United States, week.')
+  const six = flowsOf(weeksOf('qa-crude', (own) => { own.flows.push({ ...own.flows[0], key: 'use', every: 'month', holes: undefined, breaks: undefined, points: own.flows[0].points.slice(0, 1).map((one: Json) => ({ ...one, date: '2026-10-01' })), ranges: [{ key: 'All', from: '2026-10-01', change: null }] }) }))
+  assert.deepEqual(six.map(({ label, charts }) => [label, charts.map(({ series }) => series.length)]), [['By week', [4]], ['Refineries', [1]], ['By month', [1]]])
+  assert.deepEqual(week.charts[0].ranges.at(-1)!.changes.map(({ series }) => series), ['production', 'imports', 'exports', 'supplied'])
 })
 
 test('an answer that is not the contract’s is refused, and never half drawn', () => {

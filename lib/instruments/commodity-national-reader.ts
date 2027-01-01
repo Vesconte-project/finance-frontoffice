@@ -1,5 +1,5 @@
 import 'server-only'
-import { FLOWS, STOCKS, type FlowKey, type National, type NationalFlow, type NationalStocks, type StocksKey } from './commodity-national'
+import { FLOWS, PERCENT, STOCKS, type FlowKey, type National, type NationalFlow, type NationalStocks, type StocksKey } from './commodity-national'
 import { breaksOf, count, day, each, holesOf, inPeriods, linksIn, maybe, number, object, oneOf, orNull, overPeriod, periodOf, points, refuse, sourcesIn, words, type Raw } from './contract'
 import { countryNamed } from './dependence-reader'
 import type { SeriesRange } from './view'
@@ -11,14 +11,14 @@ const FIGURES = { national_stocks: 'stocks', national_flows: 'supply and use', u
 const SHORT: Readonly<Record<string, string>> = { US: 'US' }
 
 function lineOf<K extends string>(raw: Raw, where: string, names: Readonly<Record<K, string>>) {
-  const key = oneOf(...(Object.keys(names) as K[]))(raw.key, `${where}.key`), rhythm = oneOf('week', 'month')(raw.every, `${where}.every`), every = rhythm === 'week' ? 'day' : 'month'
+  const key = oneOf(...(Object.keys(names) as K[]))(raw.key, `${where}.key`), unit = words(raw.unit, `${where}.unit`), rhythm = oneOf('week', 'month')(raw.every, `${where}.every`), every = rhythm === 'week' ? 'day' : 'month'
   const line = inPeriods(points(raw.points, `${where}.points`), every, `${where}.points`), last = line[line.length - 1].date
   const ranges = each((item, at): SeriesRange => {
     const range = object(item, at), name = words(range.key, `${at}.key`), from = periodOf(day(range.from, `${at}.from`), every, `${at}.from`), change = orNull(number)(range.change, `${at}.change`)
-    return { key: name, from, changes: change === null ? [] : [{ series: key, value: change, unit: 'percent', tone: 'neutral', period: overPeriod(name, from, last) }] }
+    return { key: name, from, changes: change === null ? [] : [{ series: key, value: change, unit: unit === PERCENT ? 'points' : 'percent', ...(unit === PERCENT ? { decimals: 1 } : {}), tone: 'neutral', period: overPeriod(name, from, last) }] }
   })(raw.ranges, `${where}.ranges`)
   return {
-    key, title: words(raw.title, `${where}.title`), unit: words(raw.unit, `${where}.unit`), every: rhythm, ranges, gaps: holesOf(maybe(each(object))(raw.holes, `${where}.holes`) ?? [], `${where}.holes`, every === 'month' ? 'month' : 'day').map((gap) => ({ ...gap, series: key })),
+    key, title: words(raw.title, `${where}.title`), unit, every: rhythm, ranges, gaps: holesOf(maybe(each(object))(raw.holes, `${where}.holes`) ?? [], `${where}.holes`, every === 'month' ? 'month' : 'day').map((gap) => ({ ...gap, series: key })),
     series: { key, label: names[key], points: line, ...breaksOf(raw, where, every) },
   }
 }
@@ -42,6 +42,6 @@ export function readNational(payload: unknown): National | null {
   const area = words(raw.area, 'national.area')
   return {
     place: SHORT[area] ?? countryNamed(area) ?? area, stocks: each(stocksOf)(raw.stocks, 'national.stocks'),
-    flows: each((item, at): NationalFlow => lineOf<FlowKey>(object(item, at), at, FLOWS))(raw.flows, 'national.flows'), sources: sourcesIn(raw.sources, FIGURES), links: linksIn(raw.links),
+    flows: each((item, at): NationalFlow => lineOf<FlowKey>(object(item, at), at, FLOWS))(raw.flows, 'national.flows'), sources: sourcesIn(raw.sources, FIGURES), links: linksIn(raw.links), changedOn: day(raw.changedOn, 'national.changedOn'),
   }
 }

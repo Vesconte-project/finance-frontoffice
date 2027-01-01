@@ -125,14 +125,14 @@ const fridays = ({ first, level, swing, peak, gone = [] }) => {
   return points
 }
 const near = (values, date) => [0, 1, -1, 2, -2, 3, -3].map((away) => dayAfter(date, away)).find((day) => values.has(day))
-const rangesIn = (points) => {
-  const last = points.at(-1), values = new Map(points.map(({ date, value }) => [date, value]))
-  return [...[1, 5, 10].filter((years) => before(last.date, years) > points[0].date).map((years) => { const there = near(values, before(last.date, years)); return { key: `${years}Y`, from: there ?? points.find(({ date }) => date >= before(last.date, years)).date, change: there && values.get(there) > 0 ? Math.round((last.value / values.get(there) - 1) * 1000) / 10 : null } }),
-    { key: 'All', from: points[0].date, change: points[0].value > 0 ? Math.round((last.value / points[0].value - 1) * 1000) / 10 : null }]
+const rangesIn = (points, unit) => {
+  const last = points.at(-1), values = new Map(points.map(({ date, value }) => [date, value])), since = (value) => Math.round((unit === 'percent' ? last.value - value : (last.value / value - 1) * 100) * 10) / 10
+  return [...[1, 5, 10].filter((years) => before(last.date, years) > points[0].date).map((years) => { const there = near(values, before(last.date, years)); return { key: `${years}Y`, from: there ?? points.find(({ date }) => date >= before(last.date, years)).date, change: there && values.get(there) > 0 ? since(values.get(there)) : null } }),
+    { key: 'All', from: points[0].date, change: points[0].value > 0 ? since(points[0].value) : null }]
 }
 const lineIn = (key, title, unit, points, every = 'week') => {
   const holes = points.slice(1).flatMap(({ date }, at) => (Date.parse(date) - Date.parse(points[at].date) > (every === 'week' ? 7 : 31) * DAY_MS ? [{ from: points[at].date, to: date }] : []))
-  return { key, title, unit, every, points, ranges: rangesIn(points), ...(holes.length ? { holes } : {}) }
+  return { key, title, unit, every, points, ranges: rangesIn(points, unit), ...(holes.length ? { holes } : {}) }
 }
 const storedIn = (key, title, unit, points) => {
   const values = new Map(points.map(({ date, value }) => [date, value])), change = (date) => (values.has(date) && values.has(dayAfter(date, -7)) ? exact(values.get(date) - values.get(dayAfter(date, -7))) : null)
@@ -148,7 +148,7 @@ const monthsOf = ({ level, swing, peak }) => Array.from({ length: 300 }, (_, at)
 const national = (name, stocks, flows) => ({
   ...none(name, 'no_supply'), knownFrom: '2026-12-28',
   national: {
-    area: 'US', country: { id: 'country:united-states', kind: 'country', name: 'United States', hasPage: false }, stocks, flows,
+    area: 'US', country: { id: 'country:united-states', kind: 'country', name: 'United States', hasPage: false }, changedOn: '2026-12-28', stocks, flows,
     sources: [{ provider: 'qa_energy', attribution: 'Source: Qa Energy Office.', figures: ['national_stocks', 'national_flows', 'usual_stocks', 'week_change'], ours: ['usual_stocks', 'week_change'] }],
     links: [{ kind: 'source', url: 'https://example.test/energy' }],
   },
@@ -156,10 +156,10 @@ const national = (name, stocks, flows) => ({
 const BARRELS = 'million barrels', A_DAY = 'million barrels a day', CUBIC = 'billion cubic feet'
 const ANSWERS = {
   'qa-crude': () => national('Qa crude', [
-    storedIn('stocks', 'US crude oil in storage without the strategic reserve', BARRELS, fridays({ first: '1990-01-05', level: 420, swing: 17, peak: 120, gone: ['2026-11-13'] })),
-    storedIn('strategicReserve', 'US strategic reserve of crude oil', BARRELS, fridays({ first: '1990-01-05', level: 560, swing: 0, peak: 0 })),
-  ], [['production', 11.2, 0.2], ['refineryUse', 16, 0.6], ['imports', 6.4, 0.3], ['exports', 3.9, 0.2]].map(([key, level, swing], at) => lineIn(key, `US crude oil, ${key}`, A_DAY, fridays({ first: '1995-01-06', level, swing, peak: 180 + at * 20 })))),
-  'qa-methane': () => national('Qa methane', [storedIn('stocks', 'US natural gas in underground storage', CUBIC, fridays({ first: '2010-01-01', level: 2600, swing: 950, peak: 300 }))],
+    storedIn('stocks', 'Qa crude in stock in the United States without the strategic reserve, end of the week', BARRELS, fridays({ first: '1990-01-05', level: 420, swing: 17, peak: 120, gone: ['2026-11-13'] })),
+    storedIn('strategicReserve', 'Qa crude in the strategic reserve of the United States, end of the week', BARRELS, fridays({ first: '1990-01-05', level: 560, swing: 0, peak: 0 })),
+  ], [['production', 11.2, 0.2], ['refineryUse', 86, 4, 'Part of the capacity of refineries in use in the United States, week'], ['imports', 6.4, 0.3], ['exports', 3.9, 0.2], ['supplied', 19.8, 0.5]].map(([key, level, swing, title], at) => lineIn(key, title ?? `Qa crude, ${key}, United States`, key === 'refineryUse' ? 'percent' : A_DAY, fridays({ first: '1995-01-06', level, swing, peak: 180 + at * 20 })))),
+  'qa-methane': () => national('Qa methane', [storedIn('stocks', 'Qa methane in underground storage in the United States, end of the week', CUBIC, fridays({ first: '2010-01-01', level: 2600, swing: 950, peak: 300 }))],
     [['production', 3000, 40, 6], ['use', 2500, 500, 0]].map(([key, level, swing, peak]) => lineIn(key, `US natural gas, ${key}`, CUBIC, monthsOf({ level, swing, peak }), 'month'))),
   'qa-maize': () => supply({ name: 'Qa maize', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES }),
   'qa-berries': () => supply({ name: 'Qa berries', areas: BERRIES, rest: [24, 68, 32, 65, 1], unit: BAGS, seed: 2 }),
