@@ -270,9 +270,11 @@ test('on a slow processor a choice made just after the page shows is not lost', 
   await page.addInitScript(() => {
     const look = () => {
       const list = [...document.querySelectorAll<HTMLSelectElement>('[data-research-chapter="countries"] select')].find((one) => one.getClientRects().length)
-      if (!list) return void setTimeout(look, 10)
+      // The countries can come after the list itself.
+      const iceland = list && [...list.options].find(({ text }) => text === 'Qa Iceland')
+      if (!iceland) return void setTimeout(look, 10)
       setTimeout(() => {
-        list.value = [...list.options].find(({ text }) => text === 'Qa Iceland')!.value
+        list.value = iceland.value
         for (const type of ['input', 'change']) list.dispatchEvent(new Event(type, { bubbles: true }))
       }, 200)
     }

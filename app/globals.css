@@ -3857,7 +3857,8 @@ html.chrome-scrolled .dock-search {
 html, body { background: var(--bg); color: var(--text); font-family: var(--font-body), sans-serif; }
 body { font-weight: 400; font-variant-numeric: tabular-nums; }
 h1, h2, h3, .marketing-logo-type { font-family: var(--font-display), sans-serif; letter-spacing: -0.01em !important; }
-:is(h1, h2, h3, h4, h5, h6, b, strong, .font-semibold, .font-bold, .font-extrabold, .font-black) { font-weight: 500; }
+/* Weighs less than the weight a component gives its own title, in whatever order the files arrive. */
+:is(h1, h2, h3, h4, h5, h6, b, strong, :where(.font-semibold, .font-bold, .font-extrabold, .font-black)) { font-weight: 500; }
 .marketing-logo-type { font-size: 0.9375rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em !important; color: var(--text); }
 :is(button, input, select, textarea, nav, label) { font-family: var(--font-body), sans-serif; }
 :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }

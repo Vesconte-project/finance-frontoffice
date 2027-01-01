@@ -26,3 +26,20 @@ test('the ring a component draws for itself wins wherever its file comes, and a 
     expect(await ringWith(page, place, '.own { outline: none }'), `none, ${place}`).toBe('2px')
   }
 })
+
+test('the weight a component gives its own title wins wherever its file comes', async ({ page }) => {
+  await page.goto('/faq')
+  for (const place of ['first', 'last'] as const) {
+    const weights = await page.evaluate((place) => {
+      const title = document.querySelector<HTMLElement>('h1')!, style = document.createElement('style'), usual = getComputedStyle(title).fontWeight
+      title.classList.add('own')
+      style.textContent = '.own { font-weight: 400 }'
+      if (place === 'first') document.head.prepend(style)
+      else document.head.append(style)
+      const own = getComputedStyle(title).fontWeight
+      style.remove()
+      return [usual, own]
+    }, place)
+    expect(weights, place).toEqual(['500', '400'])
+  }
+})
