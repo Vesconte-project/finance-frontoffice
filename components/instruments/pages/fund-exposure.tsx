@@ -5,11 +5,14 @@ import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
 import ListNote from '@/components/instruments/fund/ListNote'
-import MovedWith from '@/components/instruments/MovedWith'
+import Correlation from '@/components/instruments/Correlation'
+import { correlationRoom } from '@/components/instruments/pages/correlation'
+import { SourceWords } from '@/components/instruments/SourceLines'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
+import { rowsBeside } from '@/lib/instruments/links'
 import type { FundMoves, FundRiver } from '@/lib/instruments/fund'
 import { PERCENT, BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/pages/fund-chapter'
 
@@ -21,7 +24,7 @@ const sectorNote = ({ share, drawn }: NonNullable<FundRiver['sectors']>) => {
 }
 
 export function Exposure({ code, page, river, moves }: From & { /** Null for a fund known to have none of it, as `moves`. */ river: Promise<Answer<FundRiver | null>> | null; moves: Promise<Answer<FundMoves>> | null }) {
-  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }
+  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }, room = correlationRoom({ rows: rowsBeside(code) })
   return (
     <InstrumentPage
       lead={river && (
@@ -35,10 +38,10 @@ export function Exposure({ code, page, river, moves }: From & { /** Null for a f
       )}
     >
       {moves && (
-        <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight="26rem" around={chapter(link)}>
+        <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight={room.minHeight} around={(inside) => chapter(link)(room.around(inside))}>
           {(data) => (
             <>
-              {data.link ? <ResearchChapter {...link}><InstrumentPanel note={`Weekly moves, ${data.link.basis}`}><MovedWith {...data.link} /></InstrumentPanel></ResearchChapter> : null}
+              {data.link ? <ResearchChapter {...link}><InstrumentPanel meta={`Weekly moves, ${data.link.basis}`} note={data.link.sources.length ? <SourceWords sources={data.link.sources} /> : undefined}><Correlation {...data.link} page={page} limit="company" /></InstrumentPanel></ResearchChapter> : null}
               {data.currency ? <ResearchChapter {...effect}><CurrencyEffect {...data.currency} /></ResearchChapter> : null}
             </>
           )}

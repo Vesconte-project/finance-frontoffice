@@ -323,23 +323,16 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
       await expect(river).toHaveAttribute('data-river', 'in:JP')
       await expect(river.getByRole('status')).toContainText('Japan$')
     })
-    test('a name opens how the link held, and its weeks', async ({ page }) => {
+    test('what each did in the worst weeks of the fund, with its links and its earlier ten years', async ({ page }) => {
       const seen = troubles(page)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/stocks/QAFLC/exposure')
-      const opened = main(page).getByRole('region', { name: 'Large US companies' })
-      await expect(async () => { if (!await opened.count()) await choose(page, /Large US companies/); await expect(opened).toBeVisible({ timeout: 500 }) }).toPass()
-      await expect(opened.getByText('Range', { exact: true })).toBeVisible()
-      await expect(opened.getByText('+0.85 over 3 years')).toBeVisible()
-      await expect(opened.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/stocks/SPY')
-      const week = opened.getByRole('radio', { name: 'By week' })
-      if (touch) await week.tap()
-      else { await week.focus(); await page.keyboard.press('Enter') }
-      await expect(opened.getByLabel('Weeks of QAFLC and of Large US companies').first()).toBeVisible()
-      // Two years of prices have no three: that fund is only in the shortest window.
-      await expect(main(page).getByText('Qa Neighbour 3 ETF')).toHaveCount(0)
-      await choose(page, '1 year', 'radio')
-      await expect(main(page).getByText('Qa Neighbour 3 ETF')).toBeVisible()
+      const row = main(page).getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Large US companies' }) })
+      await expect(row).toContainText('+0.85')
+      await expect(row.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/stocks/SPY')
+      await expect(row.getByRole('img', { name: /^QAFLC’s 31 worst weeks: −/ })).toBeVisible()
+      await expect(row.getByRole('img', { name: /Earlier 10 years: 2007 to 2016 \+0\.93, together/ })).toBeVisible()
+      await expect(async () => { await choose(page, '1 year', 'radio'); await expect(row).toContainText('+0.90', { timeout: 500 }) }).toPass()
       expect(seen).toEqual([])
     })
     test('a hundred shares are paid a hundred times one', async ({ page }) => {

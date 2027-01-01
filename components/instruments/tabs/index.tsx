@@ -9,6 +9,7 @@ export const LateLevels = dynamic(ofTab('index', 'overview', () => import('./ind
 export const LevelsBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.LevelsBlock)))
 export const OfShares = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.OfShares)))
 export const WorldBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.WorldBlock)))
+export const LinksBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.LinksBlock)))
 export const SizeBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.SizeBlock)))
 export const ReturnPartsBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.ReturnPartsBlock)))
 export const DueEvents = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.DueEvents)))

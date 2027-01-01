@@ -44,12 +44,12 @@ test('the title follows the reader from one company tab to the next', async ({ p
 
 test('a move to the same page with another query, once the page was read ahead, is titled as its heading', async ({ page, context, baseURL }) => {
   await openFeatures(context, baseURL)
-  // The development server reads nothing ahead: there the moves are plain ones.
-  const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === '/lab/new' && Boolean(response.request().headers()['next-router-prefetch']), { timeout: 5_000 }).then((response) => response.finished(), () => undefined)
   await page.goto('/lab')
   await expect(page.locator('a[href="/lab/new"]').first()).toBeVisible()
   await hydrated(page)
-  await ahead
+  // The page's own record of what it has read: the browser tool can miss the end of an answer that was read ahead, and then waits for ever.
+  // The development server reads nothing ahead: there the moves are plain ones.
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => new URL(name).pathname === '/lab/new'), undefined, { timeout: 5_000 }).catch(() => undefined)
   const go = (to: string) => page.evaluate((address) => (window as unknown as { next: { router: { push(address: string): void } } }).next.router.push(address), to)
   for (const [to, name] of [['/lab/new?from=link', 'Prepared test'], ['/lab/new', 'New thesis'], ['/lab/new?from=link', 'Prepared test']]) {
     await go(to)

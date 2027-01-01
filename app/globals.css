@@ -3846,6 +3846,8 @@ html.chrome-scrolled .dock-search {
   --signal-bearish: var(--down);
   --signal-neutral: var(--text-muted);
   --signal-warn: var(--text-muted);
+  --font-plex-sans: var(--font-plex-sans-latin), var(--font-plex-sans-symbols), var(--font-plex-sans-complete);
+  --font-plex-mono: var(--font-plex-mono-latin), var(--font-plex-mono-symbols), var(--font-plex-mono-complete);
   --font-display: var(--font-plex-sans);
   --font-body: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);

@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { AllBlock, ChangesBlock, ConcentrationBlock, DueEvents, LateLevels, LevelsBlock, OfShares, PastBlock, PositionsChapter, RelatedChapter, ReturnPartsBlock, SizeBlock, StudyChapter, TabCode, WorldBlock } from '@/components/instruments/tabs/index'
+import { AllBlock, ChangesBlock, ConcentrationBlock, DueEvents, LateLevels, LevelsBlock, LinksBlock, OfShares, PastBlock, PositionsChapter, RelatedChapter, ReturnPartsBlock, SizeBlock, StudyChapter, TabCode, WorldBlock } from '@/components/instruments/tabs/index'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type DrawnTab, type OtherTab } from '@/components/instruments/pages/market'
 import { mapAnswer, type Answer } from '@/lib/instruments/answer'
@@ -7,8 +7,8 @@ import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments
 import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { fundChanges, fundMembers, fundThrough } from '@/lib/instruments/fund-source'
-import { findMarket, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
-import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
+import { findMarket, indexLinks, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
+import { dividendsChoice } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
@@ -62,7 +62,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         foot: <SourceLines answers={[answer]} />,
       }
       // An index offers no past day to be read on.
-      const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
+      const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), links = indexLinks(id), held = positionsOf(id)
+      // Of an index that turns out to be in points none of it is on the page, nor who published it.
+      const ofShares = <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T | null>> => first.then((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : answer))
       // No report is followed where it is from: none will ever be due.
       const parts = answer.then(partsOfIndex), [dated, partsHere, mapHere] = await Promise.all([inHand(events), inHand(parts), inHand(map)]), undated = isUndated(dated), partless = isPartless(partsHere)
       return {
@@ -73,10 +75,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           map: { blocks: { 'Fund holdings by size': (waiting) => <OfShares study={first}><SizeBlock {...here} answer={map} here={mapHere} waiting={waiting} /></OfShares> } },
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
           ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated} waiting={waiting} /></OfShares> } } }),
+          'moved-with': { blocks: { Correlation: (waiting) => <OfShares study={first}><LinksBlock {...here} of="index" links={links} waiting={waiting} /></OfShares> } },
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
         },
-        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), ...(undated ? [] : [events]), held, related]} /></>,
+        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, ofShares(world), ...(undated ? [] : [events]), ofShares(links), held, related]} /></>,
       }
     },
   })

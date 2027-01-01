@@ -5,7 +5,7 @@ import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-time'
 import { listed } from './format'
 import { earlyWords, type IndicatorSources } from './indicator'
-import type { Link, Links } from './links'
+import type { Link, MarketLinks } from './links'
 import { ACROSS_RATES_ALONE } from './rate-sources'
 import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
@@ -223,8 +223,7 @@ export type CoinMixes = { fund: string; money: string; to: InstrumentDate; start
 export type NoMixes = 'few_years' | 'price_gap' | 'fund' | 'no_rate' | 'other'
 export type CoinPortfolio = { money: string; sources: IndicatorSources } & ({ mixes: CoinMixes; why: null } | { mixes: null; why: NoMixes })
 /** What a coin moved with. */
-export type CoinLinks = { found: Links | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }
-export type CoinBeside = { links: CoinLinks; portfolio: CoinPortfolio }
+export type CoinBeside = { links: MarketLinks; portfolio: CoinPortfolio }
 
 export type WorldRow = { key: string; id: string; name: string; href: string; /** By period. Null where it is not that old. */ changes: Readonly<Record<string, number | null>>; /** By period, "since Apr 12, 2001", where a change does not start when the period does. */ late?: Readonly<Record<string, string>>; /** The periods whose change has exchange rates of two sources (`rate-sources.ts`). */ acrossRates?: readonly string[]; /** Its last day, where that is not the table's. */ date?: InstrumentDate; /** What its line is, where the name alone does not say it: "DAX, with dividends". */ says?: string; /** Why it has no change at all. */ why?: string }
 /** Every index of shares, those that count dividends apart from those that do not: a row is only beside its own sort. */
