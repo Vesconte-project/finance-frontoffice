@@ -212,7 +212,7 @@ jobs:
           # One weight per shard, in order. Without it the shards are equal in
           # number of tests, and every test still runs once. It is a variable internal
           # to Playwright: check that it still works when Playwright is upgraded.
-          PWTEST_SHARD_WEIGHTS: '159:82:136:64:67:72:96:85:250:81:161:114:165:146:175:143:99:170:183:137'
+          PWTEST_SHARD_WEIGHTS: '159:82:136:64:67:72:96:85:250:81:161:116:165:146:175:143:99:170:183:137'
         run: npm run qa:browser -- "--shard=${BROWSER_SHARD}/20"
 
       - name: Keep browser report and failure evidence for review
