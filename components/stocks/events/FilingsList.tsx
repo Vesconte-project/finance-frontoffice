@@ -52,7 +52,7 @@ export default function FilingsList({ filings }: { filings: Filing[] }) {
   return (
     <div className={styles.filings} data-event-documents="">
       {counts.size > 1 ? (
-        <div className={styles.chips} role="group" aria-label="Kinds of filing shown">
+        <div className={styles.chips} role="group" data-one-of="" aria-label="Kinds of filing shown">
           <FilterChip label="All" active={group === 'all'} onClick={() => setGroup('all')} trailing={<span className={styles.count}>{filings.length}</span>} />
           {GROUPS.filter((key) => counts.get(key)).map((key) => (
             <FilterChip
