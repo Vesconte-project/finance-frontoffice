@@ -8,10 +8,13 @@ import '@/lib/early-input'
  * The listener is in the head of the page (`lib/early-input.ts`), before every other script: this file takes over what it
  * has heard so far, and hears the rest through it.
  *
- * Usage: `TabPlace`, which is around every tab, gives `heard` and `answers` to React; nothing else of a tab takes part.
+ * React can also take a part over within the reader's own event: it then puts the old value back and sees no change. So a
+ * value is kept as it was chosen, and is heard only when React says that it changed to it.
+ *
+ * Usage: `TabPlace`, which is around every tab, gives `heard`, `changed` and `answers` to React; nothing else of a tab takes part.
  */
 type Heard = Pick<Event, 'type' | 'target' | 'defaultPrevented'>
-type Early = { part: HTMLElement; /** A press is passed on as often as it was made; of a value only the last counts. */ press: boolean; at: number; event: Heard }
+type Early = { part: HTMLElement; /** A press is passed on as often as it was made; of a value only the last counts. */ press: boolean; /** What was chosen: nothing of a button. */ value: string | boolean | null; at: number; event: Heard }
 
 /** Milliseconds between two tries, and how long a press is worth keeping: later, it would surprise. */
 const AGAIN = 50, WORTH = 10_000
@@ -23,29 +26,34 @@ let early: Early[] = [], passing = false, answered = false, timer: ReturnType<ty
 const partOf = (event: { target: EventTarget | null }) => (event.target instanceof Element ? event.target.closest<HTMLElement>(PARTS) : null)
 const isTicked = (part: HTMLElement): part is HTMLInputElement => part instanceof HTMLInputElement && TICKED.includes(part.type)
 
-function keep(part: HTMLElement, press: boolean, event: Heard) {
+const valueOf = (part: HTMLElement) => (isTicked(part) ? part.checked : part instanceof HTMLSelectElement || part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement ? part.value : null)
+
+function keep(part: HTMLElement, event: Heard) {
+  const value = valueOf(part), press = value === null
   if (!press) early = early.filter((one) => one.part !== part)
-  early.push({ part, press, at: performance.now(), event })
+  early.push({ part, press, value, at: performance.now(), event })
   timer ??= setTimeout(tryAgain)
 }
 
-/** React has it: nothing of that part is left to pass on. */
+/** React has a press: nothing of that button is left to pass on. */
 export function heard(event: { target: EventTarget | null }) {
-  if (passing) return
-  const part = partOf(event)
-  early = early.filter((one) => one.part !== part)
+  const part = passing ? null : partOf(event)
+  if (part) early = early.filter((one) => one.part !== part || !one.press)
+}
+/** React has a change, of the value that was chosen or of the old one. */
+export function changed(event: { target: EventTarget | null }) {
+  const part = passing ? null : partOf(event)
+  if (part) early = early.filter((one) => one.part !== part || one.value !== valueOf(part))
 }
 /** React holds the part that was asked. */
 export function answers() { answered = true }
 
-function pass({ part, press }: Early) {
+function pass({ part, value }: Early) {
   passing = true
-  if (press && isTicked(part)) part.checked = !part.checked
-  if (press) part.click()
-  else if (part instanceof HTMLSelectElement) part.dispatchEvent(new Event('change', { bubbles: true }))
-  else if (part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement) {
+  if (isTicked(part)) { part.checked = value !== true; part.click() } else if (value === null) part.click()
+  else if (part instanceof HTMLSelectElement) { part.value = String(value); part.dispatchEvent(new Event('change', { bubbles: true })) } else if (part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement) {
     // React passes over a value that it has seen: it sees another, and then the reader's written past it.
-    const { value } = part, kind = part instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement
+    const kind = part instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement
     part.value = part.defaultValue
     Object.getOwnPropertyDescriptor(kind.prototype, 'value')!.set!.call(part, value)
     part.dispatchEvent(new Event('input', { bubbles: true }))
@@ -72,7 +80,7 @@ function tryAgain() {
 function note(event: Heard) {
   const part = passing ? null : partOf(event)
   if (!part) return
-  if (event.type === 'input' ? !isTicked(part) : part instanceof HTMLButtonElement || isTicked(part)) keep(part, event.type === 'click', event)
+  if (event.type === 'input' ? !isTicked(part) : part instanceof HTMLButtonElement || isTicked(part)) keep(part, event)
 }
 
 if (typeof window !== 'undefined') {

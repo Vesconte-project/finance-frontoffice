@@ -264,6 +264,16 @@ test('what is pressed and chosen before any script has come is done once the tab
   await expect(slider).toHaveValue(String(last - 4))
 })
 
+test('a slider moved before any script has come stays where it was put, and what it dates follows', async ({ page }) => {
+  const come = await withoutScripts(page)
+  await page.goto('/yields/qa-land/curve', { waitUntil: 'commit' })
+  const slider = page.locator('input[type="range"]').filter({ visible: true }).first(), said = await slider.getAttribute('aria-valuetext'), put = String(Number(await slider.inputValue()) - 24)
+  await slider.fill(put)
+  come()
+  await expect(slider).not.toHaveAttribute('aria-valuetext', said!, { timeout: 15_000 })
+  await expect(slider).toHaveValue(put)
+})
+
 test('on a slow processor a choice made just after the page shows is not lost', async ({ page }) => {
   await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 })
   // Made in the page: an order from outside waits until the page has time for it, and that is what is measured here.
