@@ -21,8 +21,8 @@ function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said:
 }
 
 /** How long a figure, its change and its day usually read, in digits, and the line of a kind that is only known with its figures, in letters. A bank's rate is short, and its change says since when; a fund's is a share price, and its change says what it counts. */
-type Usual = { value: number; change: number; dates: number; line?: number }
-const USUAL: Usual = { value: 14, change: 25, dates: 20 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], Usual>> = { 'central-bank': { ...USUAL, value: 5, change: 37 }, fund: { value: 7, change: 29, dates: 15 }, macro: { ...USUAL, line: 64 } }
+type Usual = { value: number; change: number; dates: number; line?: number; /** What a change that comes after the page reads like: the same words break into the same lines, whatever the width of a letter. */ words?: string }
+const USUAL: Usual = { value: 14, change: 25, dates: 20 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], Usual>> = { 'central-bank': { ...USUAL, value: 5, change: 37 }, fund: { value: 7, change: 29, dates: 15, words: '+0.00% in 1 day, with payouts' }, macro: { ...USUAL, line: 64 } }
 
 /** The room of a figure on its way, as wide as the default's, or as a usual one while that is not known either. It says nothing. */
 const Room = ({ className, like, usual }: { className?: string; like: number | null; usual: number }) =>
@@ -88,7 +88,7 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
         ) : null}
       </span> : null}
       {mark}
-      {change ? <Change change={change} /> : awaited && identity.soon ? <span className={cn(identityStyles.delta, styles.change)}><Words letters={usual.change + 2} /></span> : awaited ? <Room className={cn(identityStyles.delta, styles.change)} usual={usual.change} like={identity.change && `${formatInstrumentChange(identity.change)} ${identity.change.period}`.length} /> : null}
+      {change ? <Change change={change} /> : awaited && identity.soon && usual.words ? <span className={cn(identityStyles.delta, styles.change, styles.unsaid)} data-words={usual.words} aria-hidden="true" /> : awaited ? <Room className={cn(identityStyles.delta, styles.change)} usual={usual.change} like={identity.change && `${formatInstrumentChange(identity.change)} ${identity.change.period}`.length} /> : null}
       {/* The basis is said once, after the last one. */}
       {through?.changes.map((item, index) => <Change key={item.period} change={item} basis={index === through.changes.length - 1} />)}
     </>

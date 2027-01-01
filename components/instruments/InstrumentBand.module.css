@@ -54,6 +54,15 @@
   content: '\00a0';
 }
 
+/* The room of words on their way, by words like them that nobody sees. */
+.unsaid {
+  visibility: hidden;
+}
+
+.unsaid::before {
+  content: attr(data-words);
+}
+
 .words {
   display: grid;
   gap: 1px;
