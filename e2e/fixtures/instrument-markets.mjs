@@ -25,7 +25,7 @@ import { GOVERNMENT_BONDS, linkAll, linkOf, throughTime, withMoves } from './lin
  * - `index:qa-crowd`    23 others around it, most of them close and with long names
  * - `index:qa-early`    the first one, and what the others did in a year starts a month before it: they come after the page
  * - `qa-partial`        its first chapter comes, and nothing else
- * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-slow-swings`, `qa-soon-swings`, `qa-late-swings`, `qa-late-paid`, `qa-stuck`, `qa-new`: each way a page can fail or wait
+ * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-slow-swings`, `qa-soon-swings`, `qa-lost-swings`, `qa-late-swings`, `qa-late-paid`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  */
 const LAST = '2026-12-24', INDEX = { kind: 'index', currency: null }, DAY = 86_400_000
 const PAID = 'with_dividends', PRICES = 'without_dividends'
@@ -45,7 +45,7 @@ const MARKETS = {
 for (const way of ['', ' New', ' Soon', ' Stuck', ' Long']) MARKETS[`credit:qa-loans${way.toLowerCase().replace(' ', '-')}`] = { ...MARKETS['credit:qa-bonds'], name: `Qa${way} company loans` }
 const HOLDERS = { 'crypto:qa-funds': 'Qa Funds', 'crypto:qa-funds-late': 'Qa Funds Late', 'crypto:qa-funds-late-none': 'Qa Funds Late None', 'crypto:qa-funds-late-down': 'Qa Funds Late Down', 'crypto:qa-funds-one': 'Qa Funds One', 'crypto:qa-funds-unread': 'Qa Funds Unread', 'crypto:qa-funds-limit': 'Qa Funds Limit', 'crypto:qa-funds-down': 'Qa Funds Down', 'crypto:qa-funds-broken': 'Qa Funds Broken',
   'crypto:qa-held': 'Qa Held', 'crypto:qa-held-late': 'Qa Held Late', 'crypto:qa-held-one': 'Qa Held One', 'crypto:qa-held-alone': 'Qa Held Alone', 'crypto:qa-held-many': 'Qa Held Many', 'crypto:qa-held-none': 'Qa Held None', 'crypto:qa-held-unread': 'Qa Held Unread', 'crypto:qa-held-broken': 'Qa Held Broken' }
-const FAILING = { ...HOLDERS, 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-late-ties': 'Qa Late Ties Index', 'index:qa-early': 'Qa Early', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-soon-swings': 'Qa Soon Swings', 'index:qa-late-swings': 'Qa Late Swings', 'index:qa-late-paid': 'Qa Late Paid', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds',
+const FAILING = { ...HOLDERS, 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-late-ties': 'Qa Late Ties Index', 'index:qa-early': 'Qa Early', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-soon-swings': 'Qa Soon Swings', 'index:qa-lost-swings': 'Qa Lost Swings', 'index:qa-late-swings': 'Qa Late Swings', 'index:qa-late-paid': 'Qa Late Paid', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds',
   'credit:qa-bonds-thinned': 'Qa Bonds Thinned', 'credit:qa-bonds-thinned-late': 'Qa Bonds Thinned Late', 'credit:qa-bonds-late': 'Qa Bonds Late', 'credit:qa-bonds-whole': 'Qa Bonds Whole', 'credit:qa-bonds-down': 'Qa Bonds Down', 'credit:qa-bonds-behind': 'Qa Bonds Behind' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** An answer whose lines of months were thinned as lines of days are. */
@@ -296,6 +296,7 @@ const FAILS = {
   'index:qa-slow': (end, asked) => ok(as('index:qa-slow', answer('index:qa-prices', end, asked)), end === 'study' ? 4000 : 800),
   'index:qa-slow-swings': (end) => ok(as('index:qa-slow-swings', answer('index:qa-swings', end)), end === 'study' ? 6000 : 0),
   'index:qa-soon-swings': (end) => ok(as('index:qa-soon-swings', answer('index:qa-swings', end)), end === 'study' ? 6000 : 0),
+  'index:qa-lost-swings': (end) => (end === 'study' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('index:qa-lost-swings', answer('index:qa-swings', end)))),
   'index:qa-late-swings': (end) => ok(as('index:qa-late-swings', answer('index:qa-swings', end)), end === 'study' ? 6000 : 0),
   'index:qa-late-paid': (end, asked) => ok(as('index:qa-late-paid', answer('index:qa-paid', end, asked))),
   // Longer than the site waits for any answer.

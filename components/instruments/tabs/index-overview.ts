@@ -1,5 +1,5 @@
-export { StudyChapter } from '@/components/instruments/pages/market-tabs'
-export { InPoints, LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
+export { InPoints, StudyChapter } from '@/components/instruments/pages/market-tabs'
+export { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
 export { SizeBlock } from '@/components/instruments/pages/index-size'
 export { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
 export { DueEvents } from '@/components/instruments/pages/events'
