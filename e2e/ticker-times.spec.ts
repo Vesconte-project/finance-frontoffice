@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /**
  * The falls of shares and the returns by period on the Events tab of a company (made-up answers of the stub):
@@ -36,13 +37,30 @@ test('a young company of another country says since when it has prices, and each
   await expect(returns(page)).toContainText('in South Korean won')
 })
 
-test('late figures come into the room that was kept for them', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/stocks/QAL/events', { waitUntil: 'commit' })
-  await expect(returns(page)).toBeVisible()
-  const top = () => returns(page).evaluate((node) => Math.round(node.getBoundingClientRect().top + window.scrollY)), before = await top()
-  await expect(falls(page).getByRole('table')).toBeVisible({ timeout: 15_000 })
-  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1)
+for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room that was kept for them, at any width, in letters a little narrower or wider (${ticker})`, async ({ page }) => {
+  test.setTimeout(60_000)
+  const widths = [320, 344, 360, 375, 390, 412, 430, 768, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
+  const at = async (width: number) => { await page.setViewportSize({ width, height: 900 }); await page.waitForFunction((wide) => innerWidth === wide, width) }
+  const tall = (waits: boolean) => page.waitForFunction(({ ids, waits }) => {
+    const blocks = ids.map((id) => [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
+    return document.fonts.status === 'loaded' && blocks.every((one) => one && (one.querySelector('[aria-busy="true"]') !== null) === waits) && blocks.map((one) => one!.getBoundingClientRect().height)
+  }, { ids, waits }, { timeout: 15_000 }).then((seen) => seen.jsonValue() as Promise<number[]>)
+  await at(widths[0]!)
+  await page.goto(`/stocks/${ticker}/events`, { waitUntil: 'commit' })
+  await tall(true)
+  for (const width of widths) { await at(width); kept.push(await tall(true)) }
+  await tall(false)
+  await streamed(page)
+  const off: string[] = []
+  // Two browsers do not draw a line of text as wide as each other: no height may hang on one that only just fits.
+  for (const spacing of [-0.1, 0, 0.1]) {
+    await page.addStyleTag({ content: `[data-research-chapter] * { letter-spacing: ${spacing}px !important; }` })
+    for (const [index, width] of widths.entries()) {
+      await at(width)
+      for (const [which, height] of (await tall(false)).entries()) if (height - kept[index]![which]! > 2) off.push(`${ids[which]}, ${width} wide, letters ${spacing}px apart: ${Math.round(height - kept[index]![which]!)}px`)
+    }
+  }
+  expect(off).toEqual([])
 })
 
 // The same figures late and in hand: a company, and a fund that has no page of its own. The room is that of six falls, and these have five.
