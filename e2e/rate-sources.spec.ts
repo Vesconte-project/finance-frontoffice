@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** Lines read in another money whose exchange rates come from another source since a day, on every kind of page (e2e/fixtures/instrument-rate-breaks.mjs). One that comes late moves nothing: `parts-and-bonds.spec.ts`. */
 

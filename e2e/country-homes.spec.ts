@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { heightOf } from './fixtures/late-room'
 
 /** Buying, renting and letting a home, on the Property tab of a country (e2e/fixtures/instrument-homes.mjs). */

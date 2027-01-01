@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 // A Pro reader, served by the fixture backend started with E2E_STUB_TIER=pro (e2e/fixtures/market-atlas-pro.mjs):
 // 53 synthetic weeks in which FXA2 and FXA3 moved from Fixture Beta to Fixture Alpha.

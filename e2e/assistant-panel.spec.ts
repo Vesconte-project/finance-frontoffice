@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 import { readyMessage } from '../components/assistant/frame/protocol'
 import { ASSISTANT_COPY } from '../lib/assistant-copy'
 import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'

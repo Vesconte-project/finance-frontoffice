@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /** Who holds a country's listed shares, and what shops charge for a commodity's goods and what they add to inflation (e2e/fixtures/instrument-study-lines.mjs). */
 

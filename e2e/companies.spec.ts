@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import {
   ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, uncovered, fromAnother, sideways,
 } from './fixtures/companies-page'

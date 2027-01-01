@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { writeFigure } from '../lib/companies/format'
 import { ANSWER, PHONE, fromAnother, orderOf, sideways } from './fixtures/companies-page'
 import { KEPT, NAMES, RANKING, SAVED, columns, companyOf, list, names, openWatchlist, order, row, show, valueOf } from './fixtures/watchlist-page'

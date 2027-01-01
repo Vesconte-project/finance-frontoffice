@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 // ENG-272 review: the complete history streams after the page. While it is on its way, or when
 // it fails, the last year must never pose as the complete history, and ALL must not open over it.
@@ -42,7 +42,7 @@ test('a failed complete history is an error, never the complete history', async 
 test('the display currency streams: the page does not wait for the conversion', async ({ page }) => {
   await page.goto('/stocks/QASLOW?currency=EUR', { waitUntil: 'commit' })
   await expect(page.getByRole('radiogroup', { name: 'Chart timeframe' })).toBeVisible()
-  await expect(page.locator('[data-chart-currency-loading]')).toContainText('Converting the chart to EUR')
+  await expect(page.locator('[data-chart-currency-loading]').filter({ visible: true })).toContainText('Converting the chart to EUR')
   await expect(page.locator('[data-chart-currency-loading]')).toHaveCount(0, { timeout: 20_000 })
   await expect(page.locator('[data-chart-currency-error]')).toHaveCount(0)
 })

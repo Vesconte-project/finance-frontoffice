@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Page, type Request } from './fixtures/test'
 import { PREPARED_LINK } from '../lib/model-lab/fixtures/prepared'
 import { inOwnWorld } from './fixtures/own-world'
 

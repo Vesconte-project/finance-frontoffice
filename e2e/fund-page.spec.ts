@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /** A fund's page as a reader meets it, from the stub's invented funds (`e2e/fixtures/instrument-funds.mjs`). */

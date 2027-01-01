@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
 import { randomBytes } from 'node:crypto'

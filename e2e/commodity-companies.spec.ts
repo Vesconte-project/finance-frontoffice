@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The companies of a commodity's industry: around its price, and in the months when it moved a lot (e2e/fixtures/instrument-commodity-companies.mjs). */
 

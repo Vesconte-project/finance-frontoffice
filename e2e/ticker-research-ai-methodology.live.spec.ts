@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 
 const runLiveTickerQa = process.env.RUN_TICKER_LIVE_QA === '1'
 

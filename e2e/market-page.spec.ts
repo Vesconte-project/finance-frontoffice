@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { BEING_BUILT, blocksOf } from '../lib/instruments/being-built'
 import { levelOn } from './fixtures/instrument-markets.mjs'
 import { heightOf } from './fixtures/late-room'

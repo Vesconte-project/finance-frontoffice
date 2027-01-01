@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /*
  * The missing-value mark (founder decision FV-19, 2026-12-01): a dashed empty mark in the

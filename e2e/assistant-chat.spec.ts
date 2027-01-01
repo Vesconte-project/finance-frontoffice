@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type RequestListener, type Server }
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { rm } from 'node:fs/promises'
-import { expect, test, type BrowserContext, type Frame, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Frame, type Page } from './fixtures/test'
 import { build } from 'esbuild'
 import type { ChatBridge, ChatState } from '../components/assistant/chat-bridge'
 import { connectPage, framePage } from '../components/assistant/frame/document'

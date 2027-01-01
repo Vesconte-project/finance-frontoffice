@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** What the companies of a credit market owe: the years ahead, and the debt beside the profit (e2e/fixtures/instrument-company-debt.mjs). */
 

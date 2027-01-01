@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 test('home and internal pages align the header brand at rest', async ({ page }) => {
   await page.goto('/')

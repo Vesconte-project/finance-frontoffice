@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
 /**
- * Waits until React has moved every streamed Suspense segment into place.
+ * Waits until the page has come to its end and React has moved every streamed Suspense segment into place.
  *
  * A page with a `loading.tsx` streams its content into a hidden `<div id="S:n">` and reveals it
  * in batches, up to about 300 ms after the previous reveal. Hydration can draw the content in
@@ -11,5 +11,6 @@ import { expect, type Page } from '@playwright/test'
  * in the page still fails the strict locator that follows.
  */
 export async function streamed(page: Page) {
+  await page.waitForLoadState()
   await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0)
 }

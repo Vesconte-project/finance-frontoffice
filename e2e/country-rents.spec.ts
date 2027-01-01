@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** A year of rent by place, of an invented country with the codes of real local authorities: every name, rent and price is made up (e2e/fixtures/instrument-regions.mjs). */
 

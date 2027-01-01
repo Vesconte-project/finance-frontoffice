@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { mount, serveComponent } from './fixtures/mount'
 import { hydrated } from './fixtures/hydrated'
 

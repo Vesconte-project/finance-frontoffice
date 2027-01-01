@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { inOwnWorld } from './fixtures/own-world'
+import { streamed } from './fixtures/streaming'
 
 /*
  * FO-5: the Runs index on its synthetic fixtures (MODEL_LAB_FIXTURES=true). One job at a
@@ -173,7 +174,9 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   await expect(box).toHaveAttribute('placeholder', 'Search theses, tickers or dates')
   await box.fill('AAPL')
   await box.press('Enter')
+  // The form opens a page of its own, which comes whole before it is read.
   await expect(page).toHaveURL(/q=AAPL/)
+  await streamed(page)
   await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'ticker')
   await expect(page.getByRole('link', { name: 'Ticker AAPL' })).toBeVisible()
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
@@ -183,12 +186,16 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   // A range of days covering every run lists runs, under the day chip.
   await page.getByLabel('Search runs').fill('2000-01-01..2099-12-31')
   await page.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/q=2000/)
+  await streamed(page)
   await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'days')
   await expect(page.getByRole('link', { name: /^Made / })).toBeVisible()
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
   // Not a real day: the box keeps the words and says why; the list is not narrowed and nothing errors.
   await page.getByLabel('Search runs').fill('2026-13-01')
   await page.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/q=2026-13/)
+  await streamed(page)
   await expect(page.getByLabel('Search runs')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
   // The page reloaded: focus is back in the box, which names the reason as its description.

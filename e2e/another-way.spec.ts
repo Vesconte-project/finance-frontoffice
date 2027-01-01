@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** Figures that a source began to count in another way, on every kind of page (e2e/fixtures/instrument-breaks.mjs). */
 

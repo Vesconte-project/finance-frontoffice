@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The companies that hold a coin, under its funds on the tab "Funds and companies" (e2e/fixtures/instrument-coin-companies.mjs). */
 

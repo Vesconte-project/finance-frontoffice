@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { BEING_BUILT, blocksOf, builtTabs } from '../lib/instruments/being-built'
 import { examplePath, OPEN_PAGES } from '../lib/instruments/examples/open'
 import { instrumentHref } from '../lib/instruments/href'

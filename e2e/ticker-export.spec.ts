@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 for (const width of [320, 390, 1366, 1920]) {
   test(`CSV export sign-in recovery and focus at ${width}px`, async ({ page }) => {

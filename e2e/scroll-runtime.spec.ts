@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 async function expectRuntime(page: Page, profile: 'standard' | 'operational', mode = 'smooth') {
   const root = page.locator('html')

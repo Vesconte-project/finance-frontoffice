@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { testedDay } from './fixtures/run-day'
 import { inOwnWorld } from './fixtures/own-world'

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { rateOn } from './fixtures/instrument-currencies.mjs'
 import { streamed } from './fixtures/streaming'
 

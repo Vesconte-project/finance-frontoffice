@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from '@playwright/test'
+import { expect, test, type BrowserContext } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
 
 // QASUSP and QAPAUSE* are wholly synthetic listings; no production data or identity.

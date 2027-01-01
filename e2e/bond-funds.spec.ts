@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The funds that hold the bonds of a page, a government's and those of companies (e2e/fixtures/instrument-bond-funds.mjs). */
 
