@@ -231,6 +231,9 @@
 .remove svg {
   width: 11px;
   height: 11px;
+}
+
+.remove.remove svg {
   stroke-width: 2.4;
 }
 

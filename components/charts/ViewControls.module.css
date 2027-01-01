@@ -12,8 +12,10 @@
   font-size: 0.8125rem;
 }
 
+/* A class written twice outweighs the currency control's own, whichever of the two files the page has last. */
+
 /* Quiet while the page reads as usual; ink once the reader has changed it. */
-.pill {
+.pill.pill {
   background: var(--surface-soft);
   color: var(--text);
   font-family: inherit;
@@ -21,12 +23,12 @@
   letter-spacing: 0;
 }
 
-.pill[data-changed] {
+.pill.pill[data-changed] {
   background: var(--text);
   color: var(--surface);
 }
 
-.held {
+.held.held {
   display: block;
   overflow: hidden;
   max-width: 13rem;
@@ -46,7 +48,7 @@
   visibility: hidden;
 }
 
-.all {
+.all.all {
   display: none;
 }
 
@@ -103,15 +105,15 @@
     margin: -4px;
   }
 
-  .each {
+  .each.each {
     display: none;
   }
 
-  .all {
+  .all.all {
     display: inline-flex;
   }
 
-  .dialog {
+  .dialog.dialog {
     width: 100%;
     max-width: 100%;
     max-height: min(80dvh, 40rem);
