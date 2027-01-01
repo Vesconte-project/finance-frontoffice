@@ -23,8 +23,9 @@ type SceneRegistration = {
 
 class ScrollRuntimeController {
   private lenis: Lenis | null = null
-  /** Brought by the first scene. From then on its clock moves the page too, so that both move in one frame. */
+  /** Of the scenes that are on the page. While there are any their clock moves the page too, so that both move in one frame. */
   private tools: SceneTools | null = null
+  private registered = false
   private stopClock = () => {}
   /** Starts the clock again for a page that was still. */
   private wake = () => {}
@@ -65,7 +66,9 @@ class ScrollRuntimeController {
   registerScene(tools: SceneTools, setup: SceneSetup) {
     if (!this.tools) {
       this.tools = tools
-      tools.gsap.registerPlugin(tools.ScrollTrigger)
+      if (this.registered) tools.ScrollTrigger.enable()
+      else tools.gsap.registerPlugin(tools.ScrollTrigger)
+      this.registered = true
       this.startClock()
     }
     const id = this.nextId++
@@ -77,6 +80,11 @@ class ScrollRuntimeController {
       registration.cleanup?.()
       registration.cleanup = null
       this.scenes.delete(id)
+      if (this.scenes.size || !this.tools) return
+      // The last one has left: its library asks for a frame after another until it is told to stop.
+      this.tools.ScrollTrigger.disable(false)
+      this.tools = null
+      this.startClock()
     }
   }
 
