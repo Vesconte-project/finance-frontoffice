@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'multiple' | 'defaultValue' | 'autoComplete'> & { value: string | number }
 
-/** What the reader chose in a list as the server sent it, before React had it; null when it stands as it was drawn. */
+/** What the reader chose in a list as the server sent it, before React had it; null when it stands as it was drawn. No list of the site puts options in a closed group. */
 function chosenBefore(list: HTMLSelectElement, value: string): string | null {
   const options = [...list.options]
   const drawn = options.find((option) => option.defaultSelected) ?? options.find((option) => option.value === value) ?? options.find((option) => !option.disabled)
@@ -20,14 +20,21 @@ function chosenBefore(list: HTMLSelectElement, value: string): string | null {
  * `autoComplete` is off so that no browser puts back a choice of an earlier visit, which nobody made on this page.
  */
 export function BareSelect({ value, onChange, ...props }: SelectProps) {
-  const list = useRef<HTMLSelectElement>(null), first = useRef(String(value))
+  const list = useRef<HTMLSelectElement>(null), first = useRef(String(value)), looked = useRef(false)
   const [early, setEarly] = useState<string | null>(null)
-  // Before anything is drawn again over the choice.
-  useLayoutEffect(() => { if (list.current) setEarly(chosenBefore(list.current, first.current)) }, [])
-  // After every effect of the part, so that a choice kept in the address has its way there. The browser may still tell of it first.
+  // Before anything is drawn again over the choice, and once: React runs this again for a part that it hides and shows, whose list has had choices that it was told of.
+  useLayoutEffect(() => {
+    if (!list.current || looked.current) return
+    looked.current = true
+    setEarly(chosenBefore(list.current, first.current))
+  }, [])
+  // After every effect of the part, so that a choice kept in the address has its way there. The browser may still tell of it first. An option that went meanwhile takes the choice with it: what the browser moved to is nobody's.
   useEffect(() => {
     if (early === null) return
-    const tell = window.setTimeout(() => list.current?.dispatchEvent(new Event('change', { bubbles: true })))
+    const tell = window.setTimeout(() => {
+      if (list.current?.value === early) list.current.dispatchEvent(new Event('change', { bubbles: true }))
+      else setEarly(null)
+    })
     return () => window.clearTimeout(tell)
   }, [early])
   return <select {...props} ref={list} autoComplete="off" value={early ?? value} onChange={(event) => { setEarly(null); onChange?.(event) }} />

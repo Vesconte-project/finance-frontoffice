@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronDown, Search } from 'lucide-react'
 import { BareSelect } from '@/components/ui/Select'
 import SegmentedControl from '@/components/ui/SegmentedControl'
+import { useAskedParams } from '@/hooks/useAskedParams'
 import { cn } from '@/lib/utils'
 
 /*
@@ -55,36 +55,31 @@ function Select({ select, onChange }: { select: FilterSelect; onChange: (key: st
 }
 
 export default function CatalogueFilters({ selects, segments, order, scope, q }: { selects: readonly FilterSelect[]; segments: readonly Segment[]; order: Segment; scope: 'all' | 'runs'; q: string }) {
-  const router = useRouter()
-  const path = usePathname()
-  const params = useSearchParams()
+  const [chosen, ask] = useAskedParams()
   const [text, setText] = useState(q)
-  // The box keeps what is typed; only an address change it did not send (Clear filters, back) resets it.
-  const [sent, setSent] = useState(q)
+  // The box keeps what is typed; only an address change it did not send (Clear filters, back) resets it. One that it sent can come after the next was sent.
+  const [sent, setSent] = useState<readonly string[]>([q])
   const [seen, setSeen] = useState(q)
   if (q !== seen) {
     setSeen(q)
-    if (q !== sent.trim().toLowerCase()) {
-      setText(q)
-      setSent(q)
-    }
+    const own = sent.indexOf(q)
+    if (own < 0) setText(q)
+    setSent(own < 0 ? [q] : sent.slice(own))
   }
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const go = (key: string, value: string) => {
-    const next = new URLSearchParams(params.toString())
-    if (value) next.set(key, value)
-    else next.delete(key)
-    const s = next.toString()
-    router.replace(s ? `${path}?${s}` : path, { scroll: false })
+  const pick = (seg: Segment) => (v: string) => ask({ [seg.key]: v === seg.options[0]?.value ? null : v })
+  /** What is chosen shows at once; an address that leaves the name out is at the first option. */
+  const shown = <T extends string | null>(key: string, drawn: T, first: T): T => {
+    const value = chosen(key)
+    return value === undefined ? drawn : (value as T) ?? first
   }
-  const pick = (seg: Segment) => (v: string) => go(seg.key, v === seg.options[0]?.value ? '' : v)
   const control = (seg: Segment) => (
     <SegmentedControl
       key={seg.key}
       options={seg.options.map((o) => o.value)}
       optionDetails={Object.fromEntries(seg.options.map((o) => [o.value, { label: o.label }]))}
-      value={seg.value}
+      value={shown(seg.key, seg.value, seg.options[0]!.value)}
       onChange={pick(seg)}
       ariaLabel={seg.label}
       analyticsId={`feature-lab-${seg.key}`}
@@ -111,15 +106,15 @@ export default function CatalogueFilters({ selects, segments, order, scope, q }:
               setText(v)
               if (timer.current) clearTimeout(timer.current)
               timer.current = setTimeout(() => {
-                setSent(v)
-                go('q', v.trim())
+                setSent((before) => [...before, v.trim().toLowerCase()])
+                ask({ q: v.trim() })
               }, 250)
             }}
             className="h-9 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] pl-9 pr-3 text-sm text-content-primary placeholder:text-content-muted focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           />
         </span>
-        {selects.map((s) => <Select key={s.key} select={s} onChange={go} />)}
-        <span className="col-span-2"><SegmentedControl options={['all', 'runs'] as const} optionDetails={{ all: { label: 'All' }, runs: { label: 'In runs' } }} value={scope} onChange={(v) => go('scope', v === 'all' ? '' : v)} ariaLabel="Which groups" analyticsId="feature-lab-scope" /></span>
+        {selects.map((s) => <Select key={s.key} select={{ ...s, value: shown(s.key, s.value, null) }} onChange={(key, value) => ask({ [key]: value })} />)}
+        <span className="col-span-2"><SegmentedControl options={['all', 'runs'] as const} optionDetails={{ all: { label: 'All' }, runs: { label: 'In runs' } }} value={shown('scope', scope, 'all')} onChange={(v) => ask({ scope: v === 'all' ? null : v })} ariaLabel="Which groups" analyticsId="feature-lab-scope" /></span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {segments.map(control)}
