@@ -184,6 +184,32 @@ test.describe('phone', () => {
     await expect.poll(() => placesOf(page)).toEqual(upright)
   })
 
+  for (const path of ['/countries/qa-north', '/commodities/qa-oil']) {
+    for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+      test(`a phone that is turned and turned back is where it was, ${path}, motion ${reducedMotion}`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion })
+        await page.setViewportSize({ width: 360, height: 740 })
+        await page.goto(path)
+        await streamed(page)
+        const upright = await placesOf(page)
+        await scrollTo(page, 400)
+        await folded(page)
+        /** Where the page is, once two frames have passed: the browser corrects its place as it draws. */
+        const place = () => page.evaluate(async () => { for (let frame = 0; frame < 2; frame++) await new Promise((next) => requestAnimationFrame(next)); return Math.round(window.scrollY) })
+        for (let turn = 0; turn < 2; turn++) {
+          await page.setViewportSize({ width: 740, height: 360 })
+          await folded(page)
+          await expect.poll(async () => (await placesOf(page)).band).toBeLessThan(upright.band)
+          await place()
+          await page.setViewportSize({ width: 360, height: 740 })
+          await folded(page)
+          await expect.poll(() => placesOf(page)).toEqual(upright)
+          expect(await place()).toBe(400)
+        }
+      })
+    }
+  }
+
   for (const [path, tab, there] of [['/commodities/qa-oil', 'Economy', /\/economy$/], ['/stocks/QAQ', 'Fundamentals', /\/fundamentals$/]] as const) {
     test(`a folded band stays folded in every frame, on Back and as the phone turns, ${path}`, async ({ page }) => {
       /** Where the tabs end, in every frame from here on. */
