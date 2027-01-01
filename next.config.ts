@@ -17,7 +17,9 @@ const nextConfig: NextConfig = {
   typescript: { tsconfigPath: "tsconfig.typecheck.json" },
   // AGENTS.md is written by people: `next dev` must not add its own blocks to it.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // `graph`: a page gets its own styles in more, smaller files. By default the bundler packs styles of unrelated pages together, and
+  // which ones changes when a file moves. It does not keep the order of the files: e2e/style-order.spec.ts holds that no look needs it.
+  experimental: { agentUpgrade: false, cssChunking: 'graph' },
   allowedDevOrigins: [
     "127.0.0.1",
     "172.23.117.103",
