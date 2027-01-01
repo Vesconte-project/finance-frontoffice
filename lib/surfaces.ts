@@ -69,13 +69,6 @@ export const PAGE_SURFACES = {
   '/stocks/[ticker]/relationships': 'public',
   '/stocks/[ticker]/valuation': 'public',
 
-  // A fund, at its ticker: the tabs a company does not have.
-  '/stocks/[ticker]/cost': 'public',
-  '/stocks/[ticker]/exposure': 'public',
-  '/stocks/[ticker]/holdings': 'public',
-  '/stocks/[ticker]/income': 'public',
-  '/stocks/[ticker]/returns': 'public',
-
   // Everything else a reader can look up, one place for each kind (`lib/instruments/kinds.ts`).
   '/central-banks/[slug]/[[...tab]]': 'public',
   '/commodities/[slug]/[[...tab]]': 'public',
@@ -85,6 +78,7 @@ export const PAGE_SURFACES = {
   '/crypto/[slug]/[[...tab]]': 'public',
   '/currencies/[slug]/[[...tab]]': 'public',
   '/economy/[slug]/[[...tab]]': 'public',
+  '/funds/[slug]/[[...tab]]': 'public',
   '/indices/[slug]/[[...tab]]': 'public',
   '/yields/[slug]/[[...tab]]': 'public',
 
@@ -162,6 +156,7 @@ export const API_SURFACES = {
   // The menu entries that follow a feature, as they are for this account or for a visitor.
   '/api/navigation': 'public',
   '/api/platform/[...parts]': 'account',
+  '/api/funds/[ticker]/[part]': 'public',
   '/api/stocks/[ticker]/card': 'public',
   '/api/stocks/[ticker]/chart-events': 'public',
   '/api/stocks/[ticker]/export': 'account',

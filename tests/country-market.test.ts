@@ -66,7 +66,7 @@ test('in another money the change says whose change it holds, and the level stay
 
 test('a fund is named as a fund, with its own page and its price in the money it is read in', () => {
   const read = market(EGYPT, 'EUR')!
-  assert.deepEqual(read.follows, { name: 'Qa Egypt Shares Fund', href: '/stocks/QAEF', fund: true })
+  assert.deepEqual(read.follows, { name: 'Qa Egypt Shares Fund', href: '/funds/QAEF', fund: true })
   assert.deepEqual(read.value!.unit, { kind: 'money', currency: 'EUR' })
   assert.equal(read.apart, 'The price of a fund in US dollars, not the country’s own index. The change includes that of the US dollar against the euro.')
   // In its own dollars no rate was applied.
@@ -79,7 +79,7 @@ test('a fund is named as a fund, with its own page and its price in the money it
 
 test('the name of a fund is a link only when its answer says that it has a page', () => {
   const of = (change: (follows: Json) => void) => { const body = sent(`${EGYPT}/study`, 'line=market'); change(body.follows); return readCountryMarket(body, EGYPT, null)!.follows!.href }
-  assert.equal(of(() => {}), '/stocks/QAEF')
+  assert.equal(of(() => {}), '/funds/QAEF')
   assert.equal(of((follows) => { follows.hasPage = false }), null)
   assert.equal(of((follows) => { delete follows.hasPage }), null)
 })

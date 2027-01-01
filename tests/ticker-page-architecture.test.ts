@@ -57,7 +57,7 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   // The layout asks what kind of page the ticker has, then, briefly, which tabs there are, and waits
   // for nothing of the company: its band streams.
   assert.match(company, /band: <Band ticker=\{ticker\} \/>/)
-  assert.deepEqual(route.match(/export function instrumentLayout[\s\S]*?\n}/)?.[0].match(/await [\w.]+/g), ['await params', 'await findInstrument'])
+  assert.deepEqual(route.match(/export function instrumentLayout[\s\S]*?\n}/)?.[0].match(/await [\w.]+/g), ['await params', 'await livesAt', 'await findInstrument'])
   assert.deepEqual(company.match(/async find\([\s\S]*?\n    return \{/)?.[0].match(/await [\w.]+/g), ['await assistantReleased'])
   assert.doesNotMatch(frame, /\bawait\b|<Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
@@ -83,10 +83,12 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(technicals, /label="Technicals"/)
   assert.match(overview, /label="Fundamentals"/)
   assert.match(overview, /label="Relationships"/)
-  assert.match(overview, /<TechnicalsChapter\s+history=\{technicals\}\s+readings=\{readings\}/)
+  // The same block as on the page of a fund, from the prices of the page.
+  assert.match(overview, /<ListingTechnicals\s[^>]*technicals=\{technicals\}/)
+  assert.match(readRepoFile('components/instruments/fund/FundTechnicals.tsx'), /<ListingTechnicals\s/)
   assert.match(overview, /data-overview-grade/)
   assert.match(overview, /ScorecardDisc/)
-  assert.match(overview, /<RsiLine readings=\{readings\}/)
+  assert.match(overview, /<RsiLine readings=\{technicals\.readings\}/)
   // Relationships (Spec PRD-78): ticker, name, "Moves with it", strength as a bar, today's change; no confidence, no dashes.
   assert.match(overview, /Moves with it/)
   assert.match(overview, /data-strength-bar/)
@@ -185,8 +187,8 @@ test('Phase 2 research views preserve local state and do not simulate statement 
   assert.doesNotMatch(shell, /Research breadcrumb|assetContext/)
   assert.match(business, /label="How the business works"/)
   assert.match(readRepoFile('components/stocks/WhatItDependsOn.tsx'), /label="What it depends on"/)
-  assert.match(business, /label="What the fund holds"/)
-  assert.match(fundamentals, /FundChapters/)
+  // A fund has a page of its own: no tab of a company draws one.
+  for (const file of walkRuntimeFiles('components/stocks')) assert.doesNotMatch(readRepoFile(file), /isFund|kind === 'fund'|FundChapters/, file)
   assert.doesNotMatch(fundamentals, /Math\.random|mock|fake/i)
   assert.doesNotMatch(fundamentals, /Data pending|trendPlaceholder/)
   // The tab and the ticker chrome already name this page; a heading repeating
@@ -523,7 +525,7 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   inOrder(methodology, ['id="evidence"', 'id="relationships"', 'id="data"', 'id="coverage"', 'id="limits"', 'id="assets"', 'id="disclosures"'], 'Methodology')
   assert.doesNotMatch(methodology, /How to read Vesconte|The final geometry is reserved|sectionLabel|On this page/)
   // A fund is not scored, so its methodology does not define the score.
-  assert.match(methodology, /isFund \? null : <div><strong>Score<\/strong>/)
+  assert.match(methodology, /<div><strong>Score<\/strong>/)
 })
 
 test('the assistant takes the AI Research tab’s place, and its address, once every reader has it', () => {
@@ -547,7 +549,8 @@ test('the assistant is mounted once, beside the page, and its code comes only wh
   assert.match(host, /return open \? <AssistantPanel /)
   // Who has it is asked in a boundary of its own, so the company page waits for nothing.
   assert.match(readRepoFile('components/assistant/AssistantForReader.tsx'), /<Suspense fallback=\{null\}><Answer>/)
-  assert.match(readRepoFile('components/instruments/pages/company.tsx'), /<AssistantForReader><FundFilings /)
+  assert.match(readRepoFile('components/instruments/pages/company.tsx'), /<AssistantForReader \/>/)
+  assert.match(readRepoFile('components/instruments/pages/fund.tsx'), /<AssistantForReader><ForAssistant /)
 })
 
 test('the company Signals tab follows the one Signals publication switch', () => {
@@ -594,8 +597,8 @@ test('one place writes an address of a company or a fund, and reads it', () => {
   for (const { key } of INSTRUMENT_KINDS.company.tabs) assert.deepEqual(at(companyHref('QAS', key)), ['QAS', key])
   // An old end of an address is on the tab that took its place, and any other on the first.
   for (const [old, now] of [['profile', 'business'], ['signal-history', 'signals'], ['performance', 'signals'], ['indicators', 'signals'], ['holdings-dividends', 'fundamentals'], ['holdings', 'overview'], ['constructor', 'overview']]) assert.deepEqual(at(`/stocks/QAS/${old}`), ['QAS', now], old)
-  assert.deepEqual(readInstrumentPath(instrumentHref('fund', 'qaf', 'holdings')), { kinds: ['company', 'fund'], slug: 'QAF', tab: 'holdings' })
-  assert.deepEqual(readInstrumentPath('/currencies/euro/rates'), { kinds: ['currency'], slug: 'euro', tab: 'rates' })
+  assert.deepEqual(readInstrumentPath(instrumentHref('fund', 'qaf', 'holdings')), { kind: 'fund', slug: 'QAF', tab: 'holdings' })
+  assert.deepEqual(readInstrumentPath('/currencies/euro/rates'), { kind: 'currency', slug: 'euro', tab: 'rates' })
   for (const other of ['/', '/stocks', '/calendar/earnings', '/qa/instruments/country/north', '/stocks/']) assert.equal(readInstrumentPath(other), null, other)
   assert.equal(readInstrumentPath('/stocks/%E0%A4%A')?.slug, '%E0%A4%A', 'an address that cannot be decoded stays as it is')
 })

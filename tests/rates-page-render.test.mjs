@@ -904,7 +904,7 @@ test('the funds that hold the bonds have their years on one scale, the soonest r
   assert.deepEqual([longest.from, longest.width, longest.average].map((value) => Math.round(value * 10) / 10), [73.3, 24, 86.7])
   assert.match(longest.row, /Average years 26\.0 Aug 31, 2026 Yearly cost 0\.15% Size \$5\.25B/)
   assert.match(html, /aria-label="26\.0 years on average, the middle 80% from 22\.0 to 29\.2"/)
-  assert.match(html, /<a href="\/stocks\/QHXLG"/)
+  assert.match(html, /<a href="\/funds\/QHXLG"/)
   const plain = bars.slice(0, bars.findIndex(({ row }) => row.includes('Inflation-Linked'))).map(({ average }) => average)
   assert.deepEqual(plain, [...plain].sort((a, b) => a - b))
   assert.match(text, /At least 80% of each fund is in these bonds\. Size is the net assets of every share class, on each fund’s date: Aug 31, 2026 to Sep 30, 2026\. Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026\. A fee waiver can end\./)

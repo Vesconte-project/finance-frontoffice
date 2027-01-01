@@ -4,9 +4,8 @@ import { SIGNALS_PUBLISHED } from '../signals-publication'
  * The kinds of thing a reader can look up, and the tabs each one's page has.
  * One list for the page navigation, the page titles and the search.
  *
- * Funds keep their ticker address (/stocks/SPY) and get their own tabs there, so
- * links, the watchlist and the sitemap stay as they are. Every other kind has a
- * readable lower-case slug under its own path, which cannot collide with a ticker.
+ * Each kind has a place of its own. A company and a fund are named there by their
+ * ticker (/stocks/AAPL, /funds/SPY), every other kind by a readable lower-case slug.
  */
 export type InstrumentKind =
   | 'company' | 'fund' | 'index' | 'country' | 'currency' | 'commodity' | 'crypto'
@@ -50,7 +49,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
     moved: { profile: 'business', 'holdings-dividends': 'fundamentals', 'financials/:statement': 'financials', 'signal-history': 'signals', performance: 'signals', indicators: 'signals' },
   },
   fund: {
-    label: 'Fund', basePath: '/stocks',
+    label: 'Fund', basePath: '/funds',
     tabs: tabs(['holdings', 'Holdings'], ['exposure', 'Exposure'], ['returns', 'Returns'], ['income', 'Income'], ['cost', 'Cost & trading']),
   },
   index: {

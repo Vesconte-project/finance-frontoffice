@@ -79,6 +79,9 @@ export type InstrumentThrough = { name: string; changes: readonly InstrumentChan
 /** A main value under some choices: `{ for: { currency: 'EUR', known: '2024-12-31' }, value, change }`. */
 export type InstrumentView = { for: Partial<Record<ViewParam, string>> } & Pick<InstrumentIdentity, 'value' | 'change' | 'through'>
 
+/** Whether the reader keeps a listing on the watchlist. `unavailable`: that could not be read. */
+export type Saved = { signedIn: boolean; initialInWatchlist: boolean; unavailable?: boolean }
+
 export type InstrumentIdentity = {
   kind: InstrumentKind
   name: string

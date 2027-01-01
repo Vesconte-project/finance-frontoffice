@@ -97,6 +97,7 @@ test('the ticker in the address is read as written, and a broken address does no
 
 test('while a page loads, a company\'s tab says its ticker and any other tab the brand', () => {
   assert.equal(waitingTitle('/stocks/kbh'), 'KBH · Vesconte')
+  assert.equal(waitingTitle('/funds/spy/holdings'), 'SPY · Vesconte')
   assert.equal(waitingTitle('/stocks/QANV-B.CO/financials'), 'QANV-B.CO · Vesconte')
   assert.equal(waitingTitle('/stocks'), 'Vesconte')
   assert.equal(waitingTitle('/lab/runs/1'), 'Vesconte')

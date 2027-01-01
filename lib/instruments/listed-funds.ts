@@ -150,6 +150,15 @@ export async function surelyListed(id: string, options: { hold?: Hold } = {}): P
   return list.others.get(id) ?? null
 }
 
+/** The same of a fund, by its ticker. */
+export async function surelyFund(symbol: string, options: { hold?: Hold } = {}): Promise<ListedFund | null> {
+  const found = held && await listedFund(symbol, options)
+  if (found || (held && Date.now() - held.at <= NOTHING_MS)) return found
+  const shared = reading !== null
+  const list = await readOnce().catch((error) => { if (shared && ownRefusal(error)) return read(); throw error })
+  return list.funds.get(symbol.toUpperCase()) ?? null
+}
+
 /** What was seen, undefined when nobody has asked lately. */
 function lately(key: string, nothingMs: number): boolean | undefined {
   const last = seen.get(key)

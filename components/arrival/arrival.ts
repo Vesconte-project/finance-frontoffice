@@ -123,7 +123,7 @@ export const endLateArrival = () => stopLate?.()
  */
 export function arrive(path: string, target: ArrivalTarget, glide?: Glide): { outcome: Promise<JumpOutcome>; late: Promise<JumpOutcome>; cancel: () => void } {
   stopCurrent?.()
-  const from = currentPath()
+  const from = currentPath(), began = performance.now()
   let tell!: (outcome: JumpOutcome) => void
   let tellLate!: (outcome: JumpOutcome) => void
   const outcome = new Promise<JumpOutcome>((done) => { tell = done })
@@ -177,6 +177,9 @@ export function arrive(path: string, target: ArrivalTarget, glide?: Glide): { ou
 
   const announce = () => {
     const element = 'id' in target ? targetOnPage(target.id) : null
+    // A place that still waits for its block says nothing yet; one that had nothing to show is gone.
+    if (element?.hasAttribute('data-arrival-waits') && performance.now() - began < TIMEOUT_MS) return rest()
+    if ('id' in target && !element) return tell('not_on_this_page')
     tell(element && onlyBeingBuilt(element) ? 'empty' : 'done')
   }
 

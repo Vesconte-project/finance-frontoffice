@@ -12,9 +12,6 @@ import { readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '@/lib/instruments/kinds'
 import styles from './InstrumentBand.module.css'
 
-/** For a drawn page of the gallery, whose address has no place of a kind. */
-const KINDS = Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]
-
 /**
  * An instrument's tab row; a page with one tab has none. One whose other tabs are not sure yet keeps the place of the row,
  * whether or not they come, so that the page under it does not move. Usage: through `InstrumentFrame`.
@@ -41,5 +38,7 @@ export function InstrumentLoading() {
   // That of the server is never mounted: this one is in the place of what was there.
   useEffect(serverTabGone, [])
   const path = readInstrumentPath(pathname)
-  return <ResearchLoading announce={tabNameAt(path ?? { kinds: KINDS, slug: '', tab: pathname.split('/').at(-1)! })} />
+  // The gallery names the kind in its address: /qa/instruments/<kind>/<slug>/<tab>.
+  const [, , , kind = '', slug = '', tab = null] = pathname.split('/')
+  return <ResearchLoading announce={tabNameAt(path ?? { kind: Object.hasOwn(INSTRUMENT_KINDS, kind) ? kind as InstrumentKind : 'company', slug, tab })} />
 }

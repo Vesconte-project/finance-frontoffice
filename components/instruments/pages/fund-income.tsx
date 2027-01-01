@@ -2,18 +2,22 @@ import { Fragment } from 'react'
 import Answered from '@/components/instruments/Answered'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Columns from '@/components/charts/Columns'
+import { PayoutDays } from '@/components/instruments/fund/FundParts'
+import { FigureRows } from '@/components/instruments/fund/FundFacts'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
+import BeingBuilt from '@/components/ui/BeingBuilt'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundIncome } from '@/lib/instruments/fund'
-import { BY_YEAR, type From, OpenYear } from '@/components/instruments/pages/fund-chapter'
+import type { FundAbout } from '@/lib/instruments/fund-about'
+import { BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/pages/fund-chapter'
 
-export function Income({ code, page, income }: From & { income: Promise<Answer<FundIncome | null>> }) {
-  const value = { id: 'capital', label: 'Value and payouts', measure: MEASURE.revenue }
+export function Income({ code, page, income, about }: From & { about: Promise<Answer<FundAbout>>; income: Promise<Answer<FundIncome | null>> }) {
+  const paid = { id: 'distributions', label: 'Distributions' }, value = { id: 'capital', label: 'Value and payouts', measure: MEASURE.revenue }
   const capitalOf = ({ capital, currency }: FundIncome) => (capital ? (
     <SeriesChart ariaLabel="Value of one share, with and without payouts" headline="return" unit={{ kind: 'money', currency }} series={capital.series} ranges={capital.ranges} area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
   ) : null)
@@ -30,6 +34,10 @@ export function Income({ code, page, income }: From & { income: Promise<Answer<F
       <Answered answer={income} name={value.label} ticker={code} page={page} first={income} around={() => null}>
         {(data) => (data?.yearly && data.capital ? <ResearchChapter {...value}><InstrumentPanel>{capitalOf(data)}</InstrumentPanel></ResearchChapter> : null)}
       </Answered>
+      <Answered answer={about} name={paid.label} ticker={code} page={page} first={income} minHeight="8rem" around={chapter(paid)}>
+        {({ distributions }) => <ResearchChapter {...paid}>{distributions.length ? <FigureRows figures={distributions} /> : <BeingBuilt>The fund’s distribution figures are being added.</BeingBuilt>}</ResearchChapter>}
+      </Answered>
+      <PayoutDays code={code} page={page} />
     </InstrumentPage>
   )
 }

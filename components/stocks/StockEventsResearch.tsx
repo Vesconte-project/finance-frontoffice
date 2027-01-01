@@ -52,16 +52,13 @@ export default function StockEventsResearch({
   /** The same, when it was here as the page was laid out. */
   timesHere: Answer<Times | null> | null
 }) {
-  const isFund = data.kind === 'fund'
   const read = new Date(), now = read.getTime(), today = read.toISOString().slice(0, 10)
   // Results, dividends and splits, one for each event.
   const happenings = companyEvents(events?.rows ?? [])
 
   const earnings = data.summary.nextEarnings
-  const nextWhen = isFund ? null : nextResults(earnings)
-  // A fund's next event is its next dividend.
-  const next = isFund ? happenings.find((event) => event.category === 'dividends' && event.state === 'to_come') ?? null
-    : nextWhen && eventMarker('next-results', 'earnings', resultsTitle(earnings?.fiscalPeriod), nextWhen, { resultId: earnings?.resultId })
+  const nextWhen = nextResults(earnings)
+  const next = nextWhen && eventMarker('next-results', 'earnings', resultsTitle(earnings?.fiscalPeriod), nextWhen, { resultId: earnings?.resultId })
   const facts = [
     earnings?.fiscalPeriod ? { label: 'Period', value: earnings.fiscalPeriod } : null,
     earnings?.epsEstimate === null || earnings?.epsEstimate === undefined ? null : { label: 'EPS estimate', value: formatNumber(earnings.epsEstimate) },
@@ -99,10 +96,10 @@ export default function StockEventsResearch({
     compactMoney: (value) => formatCompactMoney(value, data.revenueCurrency),
   })
 
-  // The next results, small, at the top of the timeline's side column. A fund shows it only when a dividend is to come.
-  const nextCard = isFund && !next ? null : (
+  // The next results, small, at the top of the timeline's side column.
+  const nextCard = (
     <section id="next-event" className={styles.next} aria-labelledby="next-event-label" data-next-event={next ? '' : undefined}>
-      <h3 id="next-event-label" className={styles.nextLabel}>{isFund ? 'Next dividend' : 'Next earnings'}</h3>
+      <h3 id="next-event-label" className={styles.nextLabel}>Next earnings</h3>
       {next ? (
         <>
           <div className={styles.nextWhen}>
@@ -120,7 +117,7 @@ export default function StockEventsResearch({
                 </div>
               ))}
             </dl>
-          ) : isFund ? <p className={styles.weekday}>{next.title}</p> : null}
+          ) : null}
         </>
       ) : lifecycle.state === 'ended' ? (
         <p className={styles.weekday}><MissingValue reason={MISSING_REASON.notTracked} subject="Next earnings" variant="label" /></p>
@@ -132,7 +129,7 @@ export default function StockEventsResearch({
 
   return (
     // No page header: the tab above already says Events.
-    <ResearchViewShell title={isFund ? 'Fund Events' : 'Earnings & Events'} showHeader={false}>
+    <ResearchViewShell title="Earnings & Events" showHeader={false}>
       {showsLastSession(lifecycle) ? <LastReported date={lastReported} /> : null}
       <div className={styles.page} data-events-research="">
         <ResearchChapter
@@ -145,23 +142,21 @@ export default function StockEventsResearch({
           ) : (
             <div className={styles.withoutTimeline}>
               {nextCard}
-              <BeingBuilt size="chart">{isFund ? `${data.ticker}’s dividends are being added.` : `${data.ticker}’s results, dividends and splits are being added.`}</BeingBuilt>
+              <BeingBuilt size="chart">{data.ticker}’s results, dividends and splits are being added.</BeingBuilt>
             </div>
           )}
         </ResearchChapter>
 
-        {!isFund ? (
-          <ResearchChapter id="reported-against-estimate" label="Reported against estimate" band>
-            <EarningsAgainstEstimate rows={history} currency={data.revenueCurrency} />
-          </ResearchChapter>
-        ) : null}
+        <ResearchChapter id="reported-against-estimate" label="Reported against estimate" band>
+          <EarningsAgainstEstimate rows={history} currency={data.revenueCurrency} />
+        </ResearchChapter>
 
-        <FallsBlock {...both} chapter="falls" band={isFund} waiting={<BeingBuilt height={240}>{`Each large fall of shares, and what ${data.ticker} did from the same high to the same low.`}</BeingBuilt>} />
+        <FallsBlock {...both} chapter="falls" waiting={<BeingBuilt height={240}>{`Each large fall of shares, and what ${data.ticker} did from the same high to the same low.`}</BeingBuilt>} />
         {/* What stops both, as the reader's limit, is said by the first alone. */}
-        <ReturnsBlock {...both} chapter="returns" band={!isFund} first={times} waiting={<BeingBuilt height={280}>{`The return of ${data.ticker} after inflation: in recent years, since the first one and in years of high inflation.`}</BeingBuilt>} />
+        <ReturnsBlock {...both} chapter="returns" band first={times} waiting={<BeingBuilt height={280}>{`The return of ${data.ticker} after inflation: in recent years, since the first one and in years of high inflation.`}</BeingBuilt>} />
 
         {filings.length > 0 ? (
-          <ResearchChapter id="documents" label="Filings and documents" band={isFund}>
+          <ResearchChapter id="documents" label="Filings and documents">
             <FilingsList filings={filings} />
           </ResearchChapter>
         ) : null}

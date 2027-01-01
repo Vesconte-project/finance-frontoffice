@@ -23,18 +23,18 @@ const find = (page: Page, name: string) => expect(async () => {
 }).toPass()
 
 for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
-  for (const path of ['/stocks/QAFLC', '/stocks/QAFLC/holdings', '/stocks/QAFLB', '/stocks/QAFLB/holdings', '/stocks/QAFLC/exposure', '/stocks/QAFLC/income', '/stocks/QAFLB/exposure', '/stocks/QAFLB/income']) {
+  for (const path of ['/funds/QAFLC', '/funds/QAFLC/holdings', '/funds/QAFLB', '/funds/QAFLB/holdings', '/funds/QAFLC/exposure', '/funds/QAFLC/income', '/funds/QAFLB/exposure', '/funds/QAFLB/income', '/funds/QAFLC/returns', '/funds/QAFNL', '/funds/QAFNL/holdings', '/funds/QAFNL/exposure']) {
     test(`${path} opens and fits ${width} px`, async ({ page }) => {
       const seen = troubles(page)
       await page.setViewportSize({ width, height })
       expect((await page.goto(path))!.status()).toBe(200)
-      await expect(chapter(page, { holdings: 'Fund overlap', exposure: 'Currency effect', income: 'Value and payouts' }[path.split('/')[3]] ?? 'Growth')).toBeVisible()
+      await expect(chapter(page, { holdings: 'Fund overlap', exposure: path.includes('QAFNL') ? 'Exposure figures' : 'Currency effect', income: 'Value and payouts', returns: 'Risk' }[path.split('/')[3]] ?? 'Growth')).toBeVisible()
       // The bonds are all of one country: nothing on their Exposure comes from the list.
-      if (!path.endsWith('income') && path !== '/stocks/QAFLB/exposure') await expect(main(page).getByText('from the fund’s filing').first()).toBeAttached()
+      if (!/income|returns|QAFNL|QAFLB\/exposure/.test(path)) await expect(main(page).getByText('from the fund’s filing').first()).toBeAttached()
       await expect(page.locator('[data-example]')).toHaveCount(0)
       // Only the tabs that have figures.
-      await expect(page.getByRole('navigation').getByRole('link', { name: /^(Returns|Cost.*)$/ })).toHaveCount(0)
-      await expect(page.getByRole('navigation').getByRole('link', { name: /^(Exposure|Income)$/ })).toHaveCount(2)
+      await expect(page.getByRole('navigation').getByRole('link', { name: /^Cost/ })).toHaveCount(0)
+      await expect(page.getByRole('navigation').getByRole('link', { name: /^(Exposure|Returns|Income)$/ })).toHaveCount(3)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
       expect(seen).toEqual([])
     })
@@ -44,7 +44,7 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]
 test('the price of a fund that comes after its page moves nothing under it', async ({ page }) => {
   for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [360, 780], [320, 568]]) {
     await page.setViewportSize({ width, height })
-    await page.goto('/stocks/QAFEO/income', { waitUntil: 'commit' })
+    await page.goto('/funds/QAFEO/income', { waitUntil: 'commit' })
     const band = page.locator('main section').filter({ has: page.getByRole('navigation', { name: 'Qa Eight Others ETF pages' }) }).first(), content = page.locator('[data-arrival-part="content"]').first()
     await expect(band.getByText('Qa Eight Others ETF').first()).toBeVisible()
     await expect(content).toBeVisible()
@@ -57,10 +57,10 @@ test('the price of a fund that comes after its page moves nothing under it', asy
 
 test('a fund reads the same with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/stocks/QAFLC')
+  await page.goto('/funds/QAFLC')
   await expect(chapter(page, 'Growth')).toBeVisible()
   await expect(chapter(page, 'Holdings')).toBeVisible()
-  await page.goto('/stocks/QAFLB/holdings')
+  await page.goto('/funds/QAFLB/holdings')
   await expect(chapter(page, 'Bond maturities')).toBeVisible()
   // 2044 has no bond: its year stands there without a figure.
   await expect(page.locator('svg text', { hasText: /^2044$/ })).toBeVisible()
@@ -72,7 +72,7 @@ for (const touch of [false, true]) {
   test.describe(touch ? 'by touch' : 'by mouse and keyboard', () => {
     test.use({ hasTouch: touch, viewport: { width: 1024, height: 900 } })
     test('a strip too thin for a name says what it is', async ({ page }) => {
-      await page.goto('/stocks/QAFLB')
+      await page.goto('/funds/QAFLB')
       const map = page.getByRole('group', { name: 'Bonds by kind' }), strip = map.getByRole('img', { name: /^Qa Cash Fund, Cash funds, 1\.2%$/ })
       await strip.scrollIntoViewIfNeeded()
       const box = (await strip.boundingBox())!, said = map.getByText('Qa Cash Fund', { exact: true })
@@ -97,7 +97,7 @@ for (const touch of [false, true]) {
 test('the holdings past the first ones come when asked for, and the total never changes', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/instruments/')) asked.push(new URL(request.url()).search) })
-  await page.goto('/stocks/QAFLC/holdings')
+  await page.goto('/funds/QAFLC/holdings')
   await expect(main(page).getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
   await find(page, 'Qa Company 1230')
   expect(asked).toEqual([])
@@ -117,7 +117,7 @@ test('the holdings past the first ones come when asked for, and the total never 
 })
 
 test('with a filter, more rows are rows it keeps, and the button keeps its focus', async ({ page }) => {
-  await page.goto('/stocks/QAFLC/holdings')
+  await page.goto('/funds/QAFLC/holdings')
   const rows = page.getByRole('table', { name: 'All holdings' }).locator('tbody tr')
   await expect(async () => {
     await page.getByRole('combobox', { name: 'Sector' }).selectOption('')
@@ -145,7 +145,7 @@ test('rows of a newer list never stand under this one', async ({ page }) => {
     const answer = await route.fetch(), body = await answer.json()
     await route.fulfill({ response: answer, json: { ...body, reference: 'qa-newer', rows: body.rows.map((row: { name: string }) => ({ ...row, name: `Newer ${row.name}` })) } })
   })
-  await page.goto('/stocks/QAFLC/holdings')
+  await page.goto('/funds/QAFLC/holdings')
   await find(page, 'Qa Company 1230')
   const asked = page.waitForResponse('**/api/instruments/**')
   await page.getByRole('button', { name: 'Search all 1,230' }).click()
@@ -159,7 +159,7 @@ test('rows of a newer list never stand under this one', async ({ page }) => {
 for (const width of [390, 1440]) {
   test(`what a fund owes hides none of what it holds at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/stocks/QAFOW')
+    await page.goto('/funds/QAFOW')
     const map = page.getByLabel('Holdings by country in the filing').filter({ visible: true })
     for (const words of ['Japan', '40.0%', '90.0%', '5.0%']) await expect(map.getByText(words).filter({ visible: true }).first()).toBeVisible()
     await expect(map.getByText(/[-−]\d/)).toHaveCount(0)
@@ -172,7 +172,7 @@ for (const width of [390, 1440]) {
   test(`bonds of many issuers have a tile for each at ${width} px`, async ({ page }) => {
     const seen = troubles(page)
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/stocks/QAFIS')
+    await page.goto('/funds/QAFIS')
     const map = page.getByLabel('Issuers by kind of bond').filter({ visible: true })
     for (const words of ['Qa Treasury', 'Qa Homes', 'Mortgage bonds']) await expect(map.getByText(words, { exact: true }).filter({ visible: true }).first()).toBeVisible()
     await expect(main(page).getByText(/ smaller issuers are drawn with the others\./)).toBeVisible()
@@ -181,23 +181,23 @@ for (const width of [390, 1440]) {
 }
 
 test('a map whose issuers are still being added up is drawn, then drawn by issuer', async ({ page }) => {
-  await page.goto('/stocks/QAFIP', { waitUntil: 'commit' })
+  await page.goto('/funds/QAFIP', { waitUntil: 'commit' })
   await expect(page.getByRole('group', { name: 'Bonds by kind' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Issuers by kind of bond' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Bonds by kind' })).toHaveCount(0)
 })
 
 test('a fund whose holdings do not come keeps its own page and title', async ({ page }) => {
-  await page.goto('/stocks/QAFUN/holdings')
-  await expect(page).toHaveURL(/\/stocks\/QAFUN\/holdings$/)
+  await page.goto('/funds/QAFUN/holdings')
+  await expect(page).toHaveURL(/\/funds\/QAFUN\/holdings$/)
   await expect(page).toHaveTitle(/^QAFUN Holdings/)
   await expect(main(page).getByText('All holdings didn’t load')).toBeVisible()
-  await page.goto('/stocks/QAFUN')
+  await page.goto('/funds/QAFUN')
   await expect(main(page).getByText('Holdings didn’t load')).toBeVisible()
 })
 
 test('a currency the prices are not known in is not said to be shown', async ({ page }) => {
-  await page.goto('/stocks/QAFOW?currency=EUR')
+  await page.goto('/funds/QAFOW?currency=EUR')
   await expect(main(page).getByText(/with payouts, in US dollars/).first()).toBeVisible()
   await expect(main(page).getByText(/in euros/)).toHaveCount(0)
   await expect(chapter(page, 'Related funds')).toBeVisible()
@@ -205,12 +205,12 @@ test('a currency the prices are not known in is not said to be shown', async ({ 
 })
 
 test('a fund without prices says so', async ({ page }) => {
-  await page.goto('/stocks/QAFMI')
+  await page.goto('/funds/QAFMI')
   await expect(main(page).getByText('No prices for QAFMI')).toBeVisible()
 })
 
 test('a filter counts the holdings that are not listed yet', async ({ page }) => {
-  await page.goto('/stocks/QAFLC/holdings')
+  await page.goto('/funds/QAFLC/holdings')
   // The table is drawn before its script arrives: what is chosen before that is chosen again.
   await expect(async () => {
     await page.getByRole('combobox', { name: 'Sector' }).selectOption('')
@@ -222,7 +222,7 @@ test('a filter counts the holdings that are not listed yet', async ({ page }) =>
 test('rows that do not come say so, and can be asked for again', async ({ page }) => {
   let broken = true
   await page.route('**/api/instruments/**', (route) => (broken ? route.fulfill({ status: 502, json: { error: 'backend_unavailable' } }) : route.continue()))
-  await page.goto('/stocks/QAFLC/holdings')
+  await page.goto('/funds/QAFLC/holdings')
   await find(page, 'Qa Company 1230')
   await page.getByRole('button', { name: 'Search all 1,230' }).click()
   await expect(main(page).getByText('The next rows didn’t load')).toBeVisible()
@@ -232,7 +232,7 @@ test('rows that do not come say so, and can be asked for again', async ({ page }
 })
 
 test('the price study reads in the reader’s currency, the holdings do not change', async ({ page }) => {
-  await page.goto('/stocks/QAFLC?currency=EUR')
+  await page.goto('/funds/QAFLC?currency=EUR')
   await expect(main(page).getByText(/with payouts, in euros/).first()).toBeVisible()
   await expect(page.getByRole('list', { name: 'Key readings' }).getByText(/€/).first()).toBeVisible()
   // The invented list keeps its day, so in time the page calls it old: either word stands before the same day.
@@ -240,26 +240,33 @@ test('the price study reads in the reader’s currency, the holdings do not chan
 })
 
 test('a fund whose prices are being checked still shows its holdings', async ({ page }) => {
-  await page.goto('/stocks/QAFNP')
+  await page.goto('/funds/QAFNP')
   await expect(main(page).getByText('QAFNP prices didn’t load')).toBeVisible()
   await expect(main(page).getByText('Qa Company 1', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1)
 })
 
 test('a reader over the limit is told once', async ({ page }) => {
-  await page.goto('/stocks/QAFLM/holdings')
+  await page.goto('/funds/QAFLM/holdings')
   await expect(main(page).getByText(/in about 4 minutes/)).toHaveCount(1)
 })
 
-test('a fund without a list of holdings keeps the company page', async ({ page }) => {
-  await page.goto('/stocks/QAFNL')
+test('a fund without a list of holdings has the page of a fund, and what its source says of it', async ({ page }) => {
+  await page.goto('/funds/QAFNL')
+  await expect(chapter(page, 'Growth')).toBeVisible()
+  await expect(chapter(page, 'About the fund')).toBeVisible()
+  const tabs = page.locator('[data-stock-research-nav]').getByRole('link')
+  await expect(tabs).toHaveText(['Overview', 'Holdings', 'Exposure', 'Returns', 'Income'])
   await expect(main(page).getByText('from the fund’s filing')).toHaveCount(0)
-  await expect(chapter(page, 'Growth')).toHaveCount(0)
+  await expect(main(page).getByText(/didn’t load/)).toHaveCount(0)
+  await page.goto('/funds/QAFNL/holdings')
+  for (const id of ['concentration', 'all', 'overlap']) await expect(page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })).toContainText('Being built')
+  await expect(main(page).getByText(/didn’t load/)).toHaveCount(0)
 })
 
 test("a company's tab asked of a fund opens the fund", async ({ page }) => {
-  await page.goto('/stocks/QAFLC/valuation')
-  await expect(page).toHaveURL(/\/stocks\/QAFLC$/)
+  await page.goto('/stocks/QAFLC/valuation?currency=EUR')
+  await expect(page).toHaveURL(/\/funds\/QAFLC\?currency=EUR$/)
 })
 
 test('the search opens the tab a fund has', async ({ page }) => {
@@ -267,20 +274,20 @@ test('the search opens the tab a fund has', async ({ page }) => {
   await page.getByRole('combobox').first().fill('QAFLC holdings')
   await expect(page.getByRole('option').first()).toContainText('Qa Large Companies ETF')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/stocks\/QAFLC\/holdings$/)
+  await expect(page).toHaveURL(/\/funds\/QAFLC\/holdings$/)
   await page.goto('/')
   await page.getByRole('combobox').first().fill('QAFLC dividends')
   await expect(page.getByRole('option').first()).toContainText('Qa Large Companies ETF')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/stocks\/QAFLC\/income$/)
+  await expect(page).toHaveURL(/\/funds\/QAFLC\/income$/)
 })
 
 test('a fund that never paid has no Income, and its address opens the fund', async ({ page }) => {
-  await page.goto('/stocks/QAFOW')
+  await page.goto('/funds/QAFOW')
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Exposure', exact: true })).toBeVisible()
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Income', exact: true })).toHaveCount(0)
-  await page.goto('/stocks/QAFOW/income')
-  await expect(page).toHaveURL(/\/stocks\/QAFOW$/)
+  await page.goto('/funds/QAFOW/income')
+  await expect(page).toHaveURL(/\/funds\/QAFOW$/)
 })
 
 test('the row of tabs only ever grows at its end', async ({ page }) => {
@@ -288,12 +295,12 @@ test('the row of tabs only ever grows at its end', async ({ page }) => {
     const rows: string[] = []
     Object.assign(window, { rows })
     new MutationObserver(() => {
-      const now = [...document.querySelectorAll('main nav a, nav a')].map((link) => link.getAttribute('href') ?? '').filter((href) => /^\/stocks\/QAF/.test(href)).join(' ')
+      const now = [...document.querySelectorAll('main nav a, nav a')].map((link) => link.getAttribute('href') ?? '').filter((href) => /^\/funds\/QAF/.test(href)).join(' ')
       if (now && now !== rows.at(-1)) rows.push(now)
     }).observe(document, { childList: true, subtree: true })
   })
   for (const [code, last] of [['QAFNB', 'Income'], ['QAFIS', 'Income'], ['QAFOW', 'Exposure']]) {
-    await page.goto(`/stocks/${code}`)
+    await page.goto(`/funds/${code}`)
     await expect(page.getByRole('navigation').getByRole('link', { name: last, exact: true })).toBeVisible()
     await page.waitForLoadState('load')
     const rows = await page.evaluate(() => (window as unknown as { rows: string[] }).rows)
@@ -303,7 +310,7 @@ test('the row of tabs only ever grows at its end', async ({ page }) => {
 })
 
 test('the line under the reader’s tab follows it when another joins before it', async ({ page }) => {
-  await page.goto('/stocks/QAFNB/income')
+  await page.goto('/funds/QAFNB/income')
   const row = page.locator('[data-stock-research-nav]'), here = row.locator('[data-active="true"]'), line = row.locator('[data-ready="true"]')
   await expect(row.getByRole('link', { name: 'Exposure', exact: true })).toBeVisible()
   await expect(here).toHaveText('Income')
@@ -311,7 +318,7 @@ test('the line under the reader’s tab follows it when another joins before it'
 })
 
 test('figures that end before a payout still to come say so', async ({ page }) => {
-  await page.goto('/stocks/QAFIS/income')
+  await page.goto('/funds/QAFIS/income')
   await expect(main(page).getByText(/These figures end on Dec 16, 2026, before a payout that is not confirmed yet\./)).toHaveCount(1)
 })
 
@@ -327,7 +334,7 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
     }
     test('a country lights what of each $100 goes there', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await page.goto('/stocks/QAFLC/exposure')
+      await page.goto('/funds/QAFLC/exposure')
       const river = page.locator('main [data-river]')
       await expect(river).toHaveAttribute('data-river', /^of:/)
       await expect(async () => {
@@ -341,17 +348,17 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
     test('what each did in the worst weeks of the fund, with its links and its earlier ten years', async ({ page }) => {
       const seen = troubles(page)
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await page.goto('/stocks/QAFLC/exposure')
+      await page.goto('/funds/QAFLC/exposure')
       const row = main(page).getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Large US companies' }) })
       await expect(row).toContainText('+0.85')
-      await expect(row.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/stocks/SPY')
+      await expect(row.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/funds/SPY')
       await expect(row.getByRole('img', { name: /^QAFLC’s 31 worst weeks: −/ })).toBeVisible()
       await expect(row.getByRole('img', { name: /Earlier 10 years: 2007 to 2016 \+0\.93, together/ })).toBeVisible()
       await expect(async () => { await choose(page, '1 year', 'radio'); await expect(row).toContainText('+0.90', { timeout: 500 }) }).toPass()
       expect(seen).toEqual([])
     })
     test('a hundred shares are paid a hundred times one', async ({ page }) => {
-      await page.goto('/stocks/QAFLC/income')
+      await page.goto('/funds/QAFLC/income')
       const table = main(page).getByRole('table').first()
       await expect(async () => { if (!await table.isVisible()) await main(page).getByText('Table', { exact: true }).first().click(); await expect(table).toBeVisible({ timeout: 500 }) }).toPass()
       await expect(table).toContainText('$2.62')
@@ -376,7 +383,7 @@ for (const [touch, width] of [[false, 1440], [true, 390], [true, 320]] as const)
     }
     test('the funds like it stand there first, and go out and come back', async ({ page }) => {
       const seen = troubles(page)
-      await page.goto('/stocks/QAFLC')
+      await page.goto('/funds/QAFLC')
       await expect(beside(page)).toHaveCount(4)
       await expect(beside(page).first()).toContainText('0.09%')
       await expect(beside(page).first()).toContainText('$41B')
@@ -391,7 +398,7 @@ for (const [touch, width] of [[false, 1440], [true, 390], [true, 320]] as const)
       expect(seen).toEqual([])
     })
     test('with none like it the fund stands alone, and any other is found by name', async ({ page }) => {
-      await page.goto('/stocks/QAFLB')
+      await page.goto('/funds/QAFLB')
       await expect(beside(page)).toHaveCount(1)
       await expect(beside(page)).toContainText('0.15%')
       await expect(costs(page).getByRole('button')).toHaveCount(0)
@@ -417,7 +424,7 @@ for (const [touch, width] of [[false, 1440], [true, 390], [true, 320]] as const)
 }
 
 test('no more than six stand beside a fund: the least like it gives way', async ({ page }) => {
-  await page.goto('/stocks/QAFLC')
+  await page.goto('/funds/QAFLC')
   const search = costs(page).getByRole('searchbox')
   await expect(async () => { await search.fill(''); await search.fill('neighbour'); await expect(costs(page).getByRole('status')).toHaveText('6 of 11', { timeout: 500 }) }).toPass()
   for (const code of ['QAFXE', 'QAFXF', 'QAFXG']) await costs(page).getByRole('button', { name: new RegExp(`^${code} `) }).click()
@@ -432,7 +439,7 @@ test('no more than six stand beside a fund: the least like it gives way', async 
 })
 
 test('a fund without a cost has its size alone, and one without either has no block', async ({ page }) => {
-  await page.goto('/stocks/QAFIS')
+  await page.goto('/funds/QAFIS')
   await expect(beside(page)).toHaveCount(2)
   await expect(costs(page).getByRole('heading', { name: 'Size', exact: true })).toBeVisible()
   await expect(costs(page).getByRole('columnheader', { name: 'Size', exact: true })).toBeAttached()
@@ -440,7 +447,7 @@ test('a fund without a cost has its size alone, and one without either has no bl
   // Neither figure, and a backend that does not send them yet: the rest of the page is as it was.
   for (const code of ['QAFIR', 'QAFOW']) {
     const seen = troubles(page)
-    await page.goto(`/stocks/${code}`)
+    await page.goto(`/funds/${code}`)
     await expect(chapter(page, 'Related funds')).toBeVisible()
     await expect(costs(page)).toHaveCount(0)
     await expect(main(page).getByText('Cost and size')).toHaveCount(0)
@@ -449,32 +456,32 @@ test('a fund without a cost has its size alone, and one without either has no bl
 })
 
 test('the reader’s currency changes the size and not the cost', async ({ page }) => {
-  await page.goto('/stocks/QAFLC?currency=EUR')
+  await page.goto('/funds/QAFLC?currency=EUR')
   await expect(beside(page).first()).toContainText('€36.9B')
   await expect(beside(page).first()).toContainText('0.09%')
 })
 
 test('the reader’s currency changes the money and never the weights', async ({ page }) => {
-  await page.goto('/stocks/QAFLC/exposure')
+  await page.goto('/funds/QAFLC/exposure')
   // The drawing comes after the page has its width.
   const drawn = page.locator('main [data-river] [role=group] button')
   await expect(drawn.first()).toBeVisible()
   const before = await drawn.allTextContents()
-  await page.goto('/stocks/QAFLC/exposure?currency=EUR')
+  await page.goto('/funds/QAFLC/exposure?currency=EUR')
   await expect(main(page).getByText('Weekly moves, with payouts, in euros')).toBeVisible()
   await expect(main(page).getByText('Return in euros, with payouts').first()).toBeVisible()
   expect(before.length).toBeGreaterThan(5)
   await expect(drawn.first()).toBeVisible()
   expect(await drawn.allTextContents()).toEqual(before)
-  await page.goto('/stocks/QAFLC/income?currency=EUR')
+  await page.goto('/funds/QAFLC/income?currency=EUR')
   await expect(main(page).getByText(/^€2\.36$/).first()).toBeVisible()
 })
 
 test('prices being checked leave where the money goes on the page', async ({ page }) => {
-  await page.goto('/stocks/QAFNP/exposure')
+  await page.goto('/funds/QAFNP/exposure')
   await expect(chapter(page, 'Exposure per $100')).toBeVisible()
   await expect(main(page).getByText('QAFNP prices didn’t load')).toBeVisible()
-  await page.goto('/stocks/QAFNP/income')
+  await page.goto('/funds/QAFNP/income')
   await expect(main(page).getByText('QAFNP prices didn’t load')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1)
 })
@@ -502,7 +509,7 @@ for (const [tab, blocks] of [['', 5], ['/holdings', 2], ['/exposure', 2], ['/inc
   const sent = await page.context().newPage()
   await sent.route(/\/_next\/static\/.*\.js/, (route) => route.abort())
   for (const code of ['QAFLC', 'QAFLB']) {
-    for (const on of [sent, page]) { await on.goto(`/stocks/${code}${tab}`); await streamed(on) }
+    for (const on of [sent, page]) { await on.goto(`/funds/${code}${tab}`); await streamed(on) }
     await hydrated(page)
     const before = await tall(sent)
     expect(Object.keys(Object.values(before)[0]).length, `${code}: its blocks`).toBeGreaterThanOrEqual(blocks)

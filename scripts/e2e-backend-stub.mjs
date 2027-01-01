@@ -721,6 +721,13 @@ const server = createServer((request, response) => {
     return
   }
 
+  // Nothing is said of most funds of the list but their lists and prices.
+  const silent = path.match(/^\/v1\/tickers\/([^/]+)\//)?.[1]
+  if (silent && !isFixtureTicker(decodeURIComponent(silent)) && searchRows().some(({ id, kind }) => kind === 'fund' && id === decodeURIComponent(silent))) {
+    send(response, 404, { detail: 'not_found' })
+    return
+  }
+
   const tickerRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|ohlc|history|technical-series)$/)
   if (tickerRoute && isFixtureTicker(decodeURIComponent(tickerRoute[1]))) {
     const ticker = decodeURIComponent(tickerRoute[1])

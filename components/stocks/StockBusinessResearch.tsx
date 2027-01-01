@@ -7,7 +7,6 @@ import type { StockResearchData } from '@/lib/stock-research'
 import { descriptionSourceLabel } from '@/lib/research-provenance'
 import { assetMetadataParts } from '@/lib/asset-metadata'
 import { investorPageOf } from '@/lib/investor-pages'
-import { resolveStockAsset } from '@/lib/stock-asset-kind'
 import styles from './ResearchViews.module.css'
 import business from './StockBusinessResearch.module.css'
 import { formatFullDay } from '@/lib/format-date'
@@ -36,12 +35,7 @@ function FactValue({ label, value }: { label: string; value: string }) {
 function listingFacts(data: StockResearchData): TickerFinancialRow[] {
   const asset = data.summary.asset
   const { kind, exchange } = assetMetadataParts(
-    resolveStockAsset({
-      assetType: asset?.assetType,
-      ticker: data.ticker,
-      name: data.name,
-      latestFundamentals: data.summary.latestFundamentals ?? [],
-    }).badge,
+    'Equity',
     asset?.exchange ?? null,
     '',
   )
@@ -138,70 +132,11 @@ function CompanyBusiness({ data, dependsOn }: { data: StockResearchData; depends
 }
 
 /** A fund's business is what it holds; these are the fund fields the backend reports. */
-function FundBusiness({ data }: { data: StockResearchData }) {
-  const holdings = data.fundamentals.holdings
-  const sectors = data.fundamentals.sectorWeights
-  const terms = [...data.fundamentals.distributions, ...data.fundamentals.risk]
-  const facts = [...listingFacts(data), ...data.profileFacts, ...data.identifiers]
-  return (
-    <>
-      <ResearchChapter
-        id="what-it-holds"
-        label="What the fund holds"
-        lead={data.description ? (
-          <BusinessDescription data={data} />
-        ) : (
-          <BeingBuilt size="inline">What the fund invests in, and why, is being added.</BeingBuilt>
-        )}
-        aside={facts.length > 0 ? (
-          <ChapterCard title="Fund facts"><Facts rows={facts} /></ChapterCard>
-        ) : (
-          <BeingBuilt label="Fund facts">Issuer, category, structure and identifiers are being added.</BeingBuilt>
-        )}
-      >
-        {holdings.length > 0 ? (
-          <ol className={styles.holdingsList} aria-label="Largest holdings">
-            {holdings.slice(0, 10).map((holding) => (
-              <li className={styles.holding} key={`${holding.symbol}-${holding.name}`}>
-                <strong>{holding.symbol} · {holding.name}</strong>
-                {holding.weightPercent === null ? null : <span>{`${holding.weightPercent.toFixed(2)}%`}</span>}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <BeingBuilt size="chart">The fund’s holdings and their weights are being added.</BeingBuilt>
-        )}
-      </ResearchChapter>
-      <ResearchChapter id="exposure" label="Sector exposure" band>
-        {sectors.length > 0 ? (
-          <ul className={styles.sectorList}>
-            {sectors.slice(0, 10).map((sector) => {
-              const width = Math.max(0, Math.min(100, sector.weightPercent ?? 0))
-              return (
-                <li className={styles.sector} key={sector.sector}>
-                  <strong>{sector.sector}</strong>
-                  {sector.weightPercent === null ? null : <span>{`${sector.weightPercent.toFixed(2)}%`}</span>}
-                  <div className={styles.sectorTrack} aria-hidden="true"><i style={{ width: `${width}%` }} /></div>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <BeingBuilt>The fund’s sector and industry exposure is being added.</BeingBuilt>
-        )}
-      </ResearchChapter>
-      <ResearchChapter id="distributions-risk" label="Distributions and risk">
-        {terms.length > 0 ? <Facts rows={terms} /> : <BeingBuilt>Distribution history and the fund’s risk detail are being added.</BeingBuilt>}
-      </ResearchChapter>
-    </>
-  )
-}
-
 export default function StockBusinessResearch({ data, dependsOn }: { data: StockResearchData; /** What a company says it depends on. Not asked of a fund. */ dependsOn?: DependsOn }) {
   return (
     <ResearchViewShell data={data} title="Business" showHeader={false}>
       <div className={business.chapters} data-business="">
-        {data.kind === 'fund' ? <FundBusiness data={data} /> : <CompanyBusiness data={data} dependsOn={dependsOn} />}
+        <CompanyBusiness data={data} dependsOn={dependsOn} />
       </div>
       <ResearchAdPlacement />
     </ResearchViewShell>

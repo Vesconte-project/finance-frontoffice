@@ -10,8 +10,10 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import styles from './StockDataExportButton.module.css'
 import { companyHref } from '@/lib/instruments/href'
 
-export default function StockDataExportButton({ ticker, signedIn, appearance = 'icon' }: {
+export default function StockDataExportButton({ ticker, page = companyHref(ticker), signedIn, appearance = 'icon' }: {
   ticker: string
+  /** Where signing in leads back to, when it is no company's page. */
+  page?: string
   signedIn: boolean
   /** `row` is the full-width line in the phone menu (PRD-84). */
   appearance?: 'icon' | 'row'
@@ -73,7 +75,7 @@ export default function StockDataExportButton({ ticker, signedIn, appearance = '
       if (!attempt.signal.aborted) setMessage(error instanceof Error ? error.message : 'Export failed. Try again.')
     } finally { if (!attempt.signal.aborted) setPending(false) }
   }
-  const signInHref = `/sign-in?redirect_url=${encodeURIComponent(companyHref(ticker))}`
+  const signInHref = `/sign-in?redirect_url=${encodeURIComponent(page)}`
   // Signed out, or refused for the plan: the Pro prompt. An empty file: the empty prompt.
   const state = !signedIn || recovery === 'upgrade' ? 'pro-only' : recovery === 'no-rows' ? 'no-rows' : null
   return <>

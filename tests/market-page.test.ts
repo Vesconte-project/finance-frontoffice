@@ -266,7 +266,7 @@ test('what a coin moved with has its window, its range and its page, in the mone
   const { found, money, sources } = besides(BIT, 'EUR')!.links, raw = sent(`${BIT}/exposure`, 'currency=EUR').others
   assert.deepEqual([money, found!.windows.map(({ key }) => key), found!.own], ['EUR', ['1Y', '3Y', '10Y'], 'Qa Bit'])
   assert.deepEqual(found!.factors.map(({ name, code, href }) => [name, code, href]), [
-    ['Large US companies', 'SPY', '/stocks/SPY'], ['US bonds', 'AGG', '/stocks/AGG'], ['Gold', 'GLD', '/stocks/GLD'], ['Qa Dollar', 'against other currencies', '/currencies/qa-dollar'],
+    ['Large US companies', 'SPY', '/funds/SPY'], ['US bonds', 'AGG', '/funds/AGG'], ['Gold', 'GLD', '/funds/GLD'], ['Qa Dollar', 'against other currencies', '/currencies/qa-dollar'],
   ])
   // The range and the luck come as they were sent, with how many were compared.
   const { key, link } = raw[0].windows[0]

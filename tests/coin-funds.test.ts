@@ -29,7 +29,7 @@ test('a fund has its size with its day, its cost and its year, in the order it c
   const funds = fundsOf(), { line, ...first } = funds[0], [row] = sent().funds
   assert.deepEqual(funds.map(({ key }) => key), sent().funds.map((one: Json) => one.instrument.id))
   assert.deepEqual(first, {
-    key: 'QCLNG', name: 'Qa Bit Genuine Exchange-Traded Trust of the Whole Market Two', href: '/stocks/QCLNG', cost: null, size: { value: 33_800_000_000, currency: 'USD', date: '2026-12-23', source: 'yahoo' },
+    key: 'QCLNG', name: 'Qa Bit Genuine Exchange-Traded Trust of the Whole Market Two', href: '/funds/QCLNG', cost: null, size: { value: 33_800_000_000, currency: 'USD', date: '2026-12-23', source: 'yahoo' },
     change: { value: -12.3456, unit: 'percent', tone: 'price', period: 'in 12 months', basis: 'with payouts' }, without: {},
   })
   assert.equal(first.name.length, 60)

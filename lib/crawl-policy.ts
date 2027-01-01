@@ -1,10 +1,13 @@
 import type { MetadataRoute } from 'next'
-import { companyHref } from './instruments/href'
+import { instrumentHref } from './instruments/href'
 import { INSTRUMENT_KINDS } from './instruments/kinds'
 import { searchableLegalPaths } from './legal'
 
 /** Where companies and funds have their pages. */
-const TICKERS = INSTRUMENT_KINDS.company.basePath
+const PLACES = [INSTRUMENT_KINDS.company.basePath, INSTRUMENT_KINDS.fund.basePath]
+const PAGES = PLACES.map((place) => `${place}/`)
+/** Only the overview of each; no subpages, filters or dated URL spaces. */
+const UNDER_PAGES = PLACES.flatMap((place) => [`${place}/*/`, `${place}/*?`])
 
 /**
  * Public, canonical pages with useful anonymous content. Redirects are excluded. The legal pages
@@ -59,35 +62,36 @@ export function crawlRules(): MetadataRoute.Robots['rules'] {
       allow: [
         ...INDEXABLE_PAGES.map(({ path }) => `${path}$`),
         ...searchableLegalPaths().map((path) => `${path}$`),
-        `${TICKERS}/`, '/_next/', '/marketing/', '/favicon.ico$',
+        ...PAGES, '/_next/', '/marketing/', '/favicon.ico$',
         '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$', '/.well-known/tdmrep.json$',
       ],
-      // Only the ticker overview; no subpages, filters or dated URL spaces.
-      disallow: ['/', `${TICKERS}/*/`, `${TICKERS}/*?`],
+      disallow: ['/', ...UNDER_PAGES],
     },
     {
       userAgent: [...AI_SEARCH_ROBOTS],
       // Specific groups replace *, so repeat all relevant exclusions here.
       allow: [
         ...AI_SEARCH_INSTITUTIONAL_PATHS.map(path => `${path}$`),
-        `${TICKERS}/`, '/_next/', '/marketing/', '/favicon.ico$',
+        ...PAGES, '/_next/', '/marketing/', '/favicon.ico$',
         '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$', '/.well-known/tdmrep.json$',
       ],
-      disallow: ['/', `${TICKERS}/*/`, `${TICKERS}/*?`],
+      disallow: ['/', ...UNDER_PAGES],
     },
     { userAgent: [...BLOCKED_AI_ROBOTS], disallow: '/' },
   ]
 }
 
-export function publicSitemap(baseUrl: string, tickers: string[]): MetadataRoute.Sitemap {
-  const symbols = [...new Set(tickers.map(ticker => ticker.trim().toUpperCase()))]
-    .filter(ticker => /^(?=.*[A-Z0-9])[A-Z0-9.^=-]{1,32}$/.test(ticker))
-    .sort()
+/** A listing, and what the search list says it is. One it does not say is at the companies' place. */
+export type Listed = { ticker: string; fund: boolean }
+
+export function publicSitemap(baseUrl: string, listings: readonly Listed[]): MetadataRoute.Sitemap {
+  const kinds = new Map(listings.map(({ ticker, fund }) => [ticker.trim().toUpperCase(), fund] as const))
+  const pages = [...kinds].filter(([ticker]) => /^(?=.*[A-Z0-9])[A-Z0-9.^=-]{1,32}$/.test(ticker)).sort(([one], [other]) => (one < other ? -1 : 1))
   return [
     ...INDEXABLE_PAGES.map(({ path, ...metadata }) => ({ url: `${baseUrl}${path === '/' ? '/' : path}`, ...metadata })),
     ...searchableLegalPaths().map((path) => ({ url: `${baseUrl}${path}`, changeFrequency: 'monthly' as const, priority: 0.3 })),
-    ...symbols.map(ticker => ({
-      url: `${baseUrl}${companyHref(ticker)}`,
+    ...pages.map(([ticker, fund]) => ({
+      url: `${baseUrl}${instrumentHref(fund ? 'fund' : 'company', ticker)}`,
       changeFrequency: 'daily' as const,
       priority: 0.8,
     })),

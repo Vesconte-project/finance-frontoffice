@@ -40,7 +40,10 @@ const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fro
 const FAR = { id: 'QAFZZ', name: 'Qa Far Away ETF' }
 /** One with every other that a fund is measured against, which come late, and so do its prices. */
 const BROAD = { id: 'QAFEO', name: 'Qa Eight Others ETF', line: 'ETF' }
-const nameOf = (id) => [...FUNDS, BROAD, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
+/** Funds that the list has and no filing says the holdings of. `ticker-page.mjs` has what their source says of them. */
+const UNLISTED = [{ id: 'QAFUND', name: 'Qa World Shares', line: 'ETF' }, { id: 'QAYIELD', name: 'Qa High Income Fund', line: 'ETF' }, { id: 'QAFILED', name: 'Qa Filing Fund ETF', line: 'ETF' }, { id: 'QAFND', name: 'Qa Kept Fund ETF', line: 'ETF' }]
+const isUnlisted = (id) => id === 'QAFNL' || UNLISTED.some((fund) => fund.id === id)
+const nameOf = (id) => [...FUNDS, ...UNLISTED, BROAD, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
 const instrument = (id) => ({ id, kind: 'fund', name: nameOf(id) })
 
 const SECTORS = ['Technology', 'Health Care', 'Financials', 'Energy', null], COUNTRIES = ['US', 'US', 'US', 'IE', 'GB', 'JP']
@@ -273,7 +276,7 @@ function income(id, currency) {
 }
 
 /** The rows of the search list for these funds, in the registry's shape. */
-export const instrumentFundRows = () => [...FUNDS, BROAD].map(({ id, name, line }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency: 'USD', hasSignals: false }))
+export const instrumentFundRows = () => [...FUNDS, ...UNLISTED, BROAD].map(({ id, name, line }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency: 'USD', hasSignals: false }))
 
 let busyReads = 0
 /** The answer to `/v1/instruments/{id}/…`, or null for a path that is not one of a fund's. */
@@ -282,9 +285,10 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   if (!asked) return null
   const id = decodeURIComponent(asked).toUpperCase(), currency = search.get('currency') ?? 'USD'
   if (id === 'SPY' && end === 'exposure') return MONEYS.includes(currency) ? tracker(currency) : { status: 422, body: { detail: 'unsupported_currency' } }
-  if (id === 'QAFNL' && end === 'members') return { status: 200, body: { instrument: instrument(id), dates: [], list: null } }
+  if (isUnlisted(id) && end === 'members') return { status: 200, body: { instrument: instrument(id), dates: [], list: null } }
   if (id === 'QAFUN') return { status: 500, body: { detail: 'broken' } }
-  if (!HELD[id]) return { status: 404, body: { detail: 'not_found' } }
+  // Every listing has prices, also one whose list of holdings is not held.
+  if (!HELD[id] && !(isUnlisted(id) && !['members/history', 'overlap'].includes(end))) return { status: 404, body: { detail: 'not_found' } }
   if (id === 'QAFLM' && (end !== 'members' || (busyReads += 1) > 1)) return { status: 429, body: { detail: 'rate_limited' }, headers: { 'retry-after': '240' } }
   if (end === 'members') return members(id, Number(search.get('page') ?? 0))
   if (end === 'members/history') return history(id)

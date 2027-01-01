@@ -20,8 +20,10 @@ function allowed(path: string, agent = '*'): boolean {
   return candidates[0]?.allow ?? true
 }
 
+const companies = (...tickers: string[]) => tickers.map((ticker) => ({ ticker, fund: false }))
+
 test('search engines can crawl every sitemap URL, and rendering assets', () => {
-  for (const entry of publicSitemap('https://www.vesconte.com', ['AAPL', 'BRK.B', '^GSPC'])) {
+  for (const entry of publicSitemap('https://www.vesconte.com', [...companies('AAPL', 'BRK.B', '^GSPC'), { ticker: 'SPY', fund: true }])) {
     for (const agent of ['Googlebot', 'bingbot']) assert.equal(allowed(new URL(entry.url).pathname, agent), true, entry.url)
   }
   for (const path of ['/_next/static/chunks/app.js', '/marketing/hero-background-dark.png']) assert.equal(allowed(path), true)
@@ -30,7 +32,8 @@ test('search engines can crawl every sitemap URL, and rendering assets', () => {
 test('APIs, personal routes, placeholders, all ticker subpages and filters are excluded', () => {
   for (const path of ['/api', '/api/tickers/index', '/dashboard', '/dashboard/watchlist', '/sign-in', '/sign-up',
     '/models/new', '/lab', '/lab/new', '/alerts', '/calendar?month=2026-10', '/stocks/AAPL?month=2026-10',
-    ...['events', 'ownership', 'relationships', 'signals', 'financials', 'profile', 'financials/income-statement'].map(tab => `/stocks/AAPL/${tab}`)]) {
+    ...['events', 'ownership', 'relationships', 'signals', 'financials', 'profile', 'financials/income-statement'].map(tab => `/stocks/AAPL/${tab}`),
+    '/funds/SPY/holdings', '/funds/SPY?currency=EUR']) {
     assert.equal(allowed(path, 'Googlebot'), false, path)
   }
 })
@@ -84,10 +87,12 @@ test('AI search and blocked groups never overlap or inherit the broader wildcard
 })
 
 test('sitemap deduplicates tickers, rejects paths, and invents no modification dates', () => {
-  const entries = publicSitemap('https://www.vesconte.com', ['aapl', ' AAPL ', '../events', '.', '..', 'BAD/NAME', '', 'BRK.B', '^GSPC'])
+  const entries = publicSitemap('https://www.vesconte.com', [...companies('aapl', ' AAPL ', '../events', '.', '..', 'BAD/NAME', '', 'BRK.B', '^GSPC'), { ticker: 'spy', fund: true }])
   assert.equal(entries.filter(entry => entry.url.endsWith('/stocks/AAPL')).length, 1)
   assert.equal(entries.filter(entry => entry.url.includes('/stocks/')).length, 3)
   assert.ok(entries.some(entry => entry.url.endsWith('/stocks/%5EGSPC')))
+  // A fund is announced at its own place.
+  assert.deepEqual(entries.filter(entry => entry.url.includes('/funds/')).map(entry => entry.url), ['https://www.vesconte.com/funds/SPY'])
   for (const entry of entries) {
     assert.equal(entry.lastModified, undefined)
     assert.equal(allowed(new URL(entry.url).pathname), true)
@@ -108,7 +113,7 @@ function opensPagesToSearch() {
 }
 
 function refusesTraining() {
-  const pages = publicSitemap('https://www.vesconte.com', ['AAPL']).map(({ url }) => new URL(url).pathname)
+  const pages = publicSitemap('https://www.vesconte.com', companies('AAPL')).map(({ url }) => new URL(url).pathname)
   for (const agent of TRAINING_ROBOTS) {
     for (const path of [...pages, '/legal/terms', '/api/tickers/index', '/_next/static/app.js', '/.well-known/tdmrep.json']) assert.equal(allowed(path, agent), false, `${agent} may open ${path}`)
   }

@@ -423,15 +423,13 @@ test('figures that are not offered leave no hole', async ({ page }) => {
   }
 })
 
-test('a fund has no figures and no score, and its chart takes the width', async ({ page }) => {
+test('a fund has no figures of a company and no score', async ({ page }) => {
   const asked = reads(page)
-  await open(page, 'QAFUND')
-  await expect(chart(page).locator('svg')).toBeVisible()
+  await page.goto('/funds/QAFUND')
+  await expect(page.getByRole('heading', { level: 2, name: 'Growth', exact: true })).toBeVisible()
   await expect(block(page)).toHaveCount(0)
   await expect(oldScore(page)).toHaveCount(0)
-  await expect(page.locator('main')).not.toContainText(/not scored/i)
-  await expect(facts(page)).toContainText('Market cap')
-  expect((await box(chart(page))).width).toBeGreaterThan(1200)
+  await expect(page.locator('main')).not.toContainText(/not scored|research score/i)
   expect(asked()).toBe(0)
 })
 

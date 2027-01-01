@@ -201,18 +201,16 @@ test('until figures come, and when they do not, a block is laid out over the pla
 
 /* ---- The page of a company asks ---- */
 
-test('a company page asks at once for what the company depends on, and a fund draws none of it', async () => {
+test('a company page asks at once for what the company depends on', async () => {
   const steps = [], answer = Promise.resolve({ state: 'ready', data: null })
   const { default: Page } = load('components/instruments/pages/company-business.tsx')
-  for (const [kind, has] of [['company', true], ['fund', false]]) {
-    steps.length = 0
-    Object.assign(ASKED, {
-      depends: (ticker) => { steps.push(`depends ${ticker}`); return answer },
-      research: async () => { steps.push('research'); await 0; steps.push('research came'); return { kind } },
-    })
-    const element = await Page({ ticker: 'QAQ', searchParams: Promise.resolve({}) })
-    assert.deepEqual(steps, ['depends QAQ', 'research', 'research came'], kind)
-    assert.equal(element.props.data.kind, kind)
-    assert.equal(element.props.dependsOn?.answer, has ? answer : undefined, kind)
-  }
+  const research = { kind: 'company' }
+  Object.assign(ASKED, {
+    depends: (ticker) => { steps.push(`depends ${ticker}`); return answer },
+    research: async () => { steps.push('research'); await 0; steps.push('research came'); return research },
+  })
+  const element = await Page({ ticker: 'QAQ', searchParams: Promise.resolve({}) })
+  assert.deepEqual(steps, ['depends QAQ', 'research', 'research came'])
+  assert.equal(element.props.data, research)
+  assert.equal(element.props.dependsOn.answer, answer)
 })

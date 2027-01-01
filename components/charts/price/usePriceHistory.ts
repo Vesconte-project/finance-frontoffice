@@ -60,13 +60,15 @@ export type PriceHistoryInput = {
   dailyResolution: MarketResolution
   /** The bars in the display currency: null without one; resolves to null when the conversion failed. */
   displayOhlc: Promise<{ full: OhlcPoint[]; daily: OhlcPoint[] } | null> | null
+  /** False where nothing beside the chart needs each day's close in both currencies (`convertedRange`): it is then not asked for. */
+  closes?: boolean
 }
 
 /**
  * The prices of a listing as its chart draws them: the last year and then the whole history, the range that is chosen, and the
  * currency of the address. Usage: `const history = usePriceHistory(…)`, for `PriceChart` and for what else reads the same bars.
  */
-export function usePriceHistory({ ticker, currency, displayCurrency, firstState, fullOhlc, dailyOhlcData, dailyResolution, displayOhlc }: PriceHistoryInput) {
+export function usePriceHistory({ ticker, currency, displayCurrency, firstState, fullOhlc, dailyOhlcData, dailyResolution, displayOhlc, closes = true }: PriceHistoryInput) {
   // Until the complete history arrives, the chart draws the last year and says so on long ranges;
   // a failed or pending history is never presented as loaded (ENG-272 review).
   type FullHistory = Pick<OhlcLoadResult, 'rows' | 'status' | 'resolution'>
@@ -136,7 +138,7 @@ export function usePriceHistory({ ticker, currency, displayCurrency, firstState,
   const [convertedSeries, setConvertedSeries] = useState<ConvertedClose[] | null>(null)
   const [convertedState, setConvertedState] = useState<'loading' | 'loaded' | 'error'>('loading')
   useEffect(() => {
-    if (!displayCurrency) return
+    if (!displayCurrency || !closes) return
     let active = true
     void browserRead(`/api/stocks/${encodeURIComponent(ticker)}/history?${DISPLAY_CURRENCY_PARAM}=${encodeURIComponent(displayCurrency)}&price_basis=${ADJUSTED_CHART_VERSION}`, { cache: 'no-store' })
       .then(async (response) => {
@@ -148,7 +150,7 @@ export function usePriceHistory({ ticker, currency, displayCurrency, firstState,
       })
       .catch(() => { if (active) setConvertedState('error') })
     return () => { active = false }
-  }, [ticker, displayCurrency])
+  }, [ticker, displayCurrency, closes])
   const showConverted = Boolean(displayCurrency) && convertedSeries !== null
   // Every day of the visible range, with or without a conversion; days without one are left out of the line.
   const convertedRange = useMemo(
@@ -178,7 +180,7 @@ export function usePriceHistory({ ticker, currency, displayCurrency, firstState,
   const historyNotice = historicalChartState === 'loaded' && !dailyIsWholeHistory ? longRangeNotice(fullState, heroRange) : null
 
   return {
-    state: historicalChartState, fullState, fullLoaded, fullResolution, completeOhlcData, dailyOhlcData, dailyResolution, dailyIsWholeHistory,
+    currency, firstState, state: historicalChartState, fullState, fullLoaded, fullResolution, completeOhlcData, dailyOhlcData, dailyResolution, dailyIsWholeHistory,
     ranges: heroRanges, range: heroRange, chooseRange: setHeroTimeframe, since: historySince,
     canExpand, chartBars, fullChartBars, recentChartBars, barsConverted, chartCurrency, listingName, displayCurrency,
     convertedRange, convertedState, decomposition, chartConversion, currencyNotice, historyNotice,

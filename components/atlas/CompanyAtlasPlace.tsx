@@ -28,15 +28,18 @@ const SILHOUETTE = [0.82, 0.64, 0.71]
 export default function CompanyAtlasPlace({
   panel,
   hues,
+  page,
 }: {
   panel: AtlasCompanyPanel
   /** Atlas colour per region id, the same the market atlas gives it. */
   hues: Record<string, number>
+  /** The page it is on, to come back to, when that is not the company's Relationships. */
+  page?: string
 }) {
   const region = readable(panel.zoneLabel ?? panel.zoneId)
   const ties = [...panel.neighbours].sort((a, b) => b.correlation - a.correlation || a.symbol.localeCompare(b.symbol))
   const hidden = Math.max(0, panel.neighbourCount - ties.length)
-  const back = companyHref(panel.symbol, 'relationships')
+  const back = page ?? companyHref(panel.symbol, 'relationships')
   const signUpHref = `/sign-up?redirect_url=${encodeURIComponent(back)}`
   const signInHref = `/sign-in?redirect_url=${encodeURIComponent(back)}`
 

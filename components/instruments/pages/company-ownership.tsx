@@ -20,7 +20,7 @@ export default async function CompanyOwnership({ ticker, searchParams }: TickerT
   if (!data) return <ResearchFailed ticker={ticker} />
   // Prices follow the page: in the display currency only when the page's amounts are.
   const { points: prices, currency: pricesConverted } = await getClosesIn(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX, data.displayCurrency).catch(() => ({ points: [], currency: null }))
-  const [balance,cashflow,insiderTrades] = data.kind === 'fund' ? [null,null,undefined] : await Promise.all([
+  const [balance,cashflow,insiderTrades] = await Promise.all([
     getTickerFinancialStatements(ticker, { statementType: 'balance_sheet', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getTickerFinancialStatements(ticker, { statementType: 'cash_flow', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getInsiderTrades(ticker),

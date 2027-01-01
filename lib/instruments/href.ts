@@ -5,7 +5,7 @@ import { INSTRUMENT_KINDS, type InstrumentKind, type InstrumentTab } from './kin
 export type PageKind = Exclude<InstrumentKind, 'company'>
 
 /** Companies and funds are found by their ticker, which their address writes in capitals. */
-const isListing = (kind: InstrumentKind) => kind === 'company' || kind === 'fund'
+export const isListing = (kind: InstrumentKind) => kind === 'company' || kind === 'fund'
 
 /**
  * The address of an instrument's page, on one of its tabs when named: the one place that writes it,
@@ -28,10 +28,12 @@ export const companyHref = (symbol: string, tab?: string): string => instrumentH
 export const movedAddresses = () =>
   Object.values(INSTRUMENT_KINDS).flatMap(({ basePath, tabs, moved = {} }) => {
     const page = `${basePath}/:slug`, hidden = tabs.filter((tab) => tab.hidden).map(({ key }) => key)
-    return [...Object.entries(moved), ...hidden.map((key) => [key, key] as const)].map(([old, now]) => {
+    // A tab that only funds have was asked for beside the companies'.
+    const funds = basePath === INSTRUMENT_KINDS.company.basePath ? INSTRUMENT_KINDS.fund.tabs.filter(({ key }) => !tabs.some((tab) => tab.key === key)).map(({ key }) => ({ source: `${page}/${key}`, destination: `${INSTRUMENT_KINDS.fund.basePath}/:slug/${key}`, permanent: true })) : []
+    return [...funds, ...[...Object.entries(moved), ...hidden.map((key) => [key, key] as const)].map(([old, now]) => {
       const gone = hidden.includes(now)
       return { source: `${page}/${old}`, destination: gone ? page : tabHref(tabs, page, now), permanent: !gone }
-    })
+    })]
   })
 
 /** The ticker in a company address, as the company pages write it. */
@@ -44,26 +46,22 @@ export function tickerFromParam(param: string): string {
 }
 
 /** An address of an instrument, read. `tab` is the end of the address, by its new name where it has one; null at the page itself. */
-export type InstrumentPath = { kinds: readonly InstrumentKind[]; slug: string; tab: string | null }
+export type InstrumentPath = { kind: InstrumentKind; slug: string; tab: string | null }
 
-/**
- * Reads an address that `instrumentHref` writes, or null for any other: the one place that does. A company and a fund share
- * theirs, so the address alone does not say which of the two it is.
- */
+/** Reads an address that `instrumentHref` writes, or null for any other: the one place that does. */
 export function readInstrumentPath(pathname: string): InstrumentPath | null {
   const [, place, slug, tab] = pathname.split('/')
-  const kinds = (Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => INSTRUMENT_KINDS[kind].basePath === `/${place}`)
-  if (!kinds.length || !slug) return null
-  const moved = tab ? kinds.map((kind) => INSTRUMENT_KINDS[kind].moved ?? {}).find((names) => Object.hasOwn(names, tab))?.[tab] : undefined
-  return { kinds, slug: isListing(kinds[0]!) ? tickerFromParam(slug) : slug, tab: moved ?? (tab || null) }
+  const kind = (Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).find((kind) => INSTRUMENT_KINDS[kind].basePath === `/${place}`)
+  if (!kind || !slug) return null
+  const names = INSTRUMENT_KINDS[kind].moved ?? {}, moved = tab && Object.hasOwn(names, tab) ? names[tab] : undefined
+  return { kind, slug: isListing(kind) ? tickerFromParam(slug) : slug, tab: moved ?? (tab || null) }
 }
 
-/** What the tab at an address is called. The kinds that share a place have no two tabs of one key with two names, so it takes no kind. */
-export const tabNameAt = ({ kinds, tab }: InstrumentPath): string =>
-  kinds.flatMap((kind) => INSTRUMENT_KINDS[kind].tabs).find(({ key }) => key === tab)?.label ?? INSTRUMENT_KINDS[kinds[0]!].tabs[0]!.label
-
 /** The tab of a kind that an address is on. One that names none of them is on the first. */
-export function tabAt(kind: InstrumentKind, path: InstrumentPath | null): InstrumentTab {
+export function tabAt(kind: InstrumentKind, path: Pick<InstrumentPath, 'tab'> | null): InstrumentTab {
   const { tabs } = INSTRUMENT_KINDS[kind]
   return tabs.find(({ key }) => key === path?.tab) ?? tabs[0]!
 }
+
+/** What the tab at an address is called. */
+export const tabNameAt = (path: InstrumentPath): string => tabAt(path.kind, path).label

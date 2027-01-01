@@ -8,6 +8,7 @@ import TickerMobileControls from '@/components/stocks/TickerMobileControls'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
 import { BandChoices } from '@/components/instruments/OfferedChoices'
 import { BandDates, BandLine, BandQuote } from '@/components/instruments/BandReading'
+import type { BandActions } from '@/lib/instruments/page'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
 import styles from './InstrumentBand.module.css'
 
@@ -17,7 +18,7 @@ import styles from './InstrumentBand.module.css'
  * company band's drawing (BandShell, StockTickerIdentity) and folds with it: on a
  * phone the name and the identity line leave as the page scrolls, and the line keeps only what
  * the page below does not say (`lineEnd` and `releasedOn` are left out). `mark` stands where
- * the value does, which stays. The band carries no watchlist, export or display currency, which take tickers.
+ * the value does, which stays. `actions` are what a reader can do with it, as the star and the export of a fund.
  *
  * An instrument whose level may not be shown says what one that follows it did (`identity.through`).
  *
@@ -28,11 +29,13 @@ export default function InstrumentBand({
   identity,
   basePath,
   mark,
+  actions,
 }: {
   identity: InstrumentIdentity
   basePath: string
   /** What it says in the place of figures (`InstrumentContent.mark`). */
   mark?: ReactNode
+  actions?: BandActions
 }) {
   const { name, code, lineEnd, value, through, follows } = identity
   return (
@@ -63,13 +66,14 @@ export default function InstrumentBand({
                     <BandDates identity={identity} />
                   </p>
                   <BandChoices />
+                  {actions?.wide}
                 </div>
               </div>
             </div>
           </div>
         </div>
       )}
-      controls={<TickerMobileControls ticker={name} />}
+      controls={<>{actions?.phone}<TickerMobileControls ticker={name} tickerActions={actions?.row} /></>}
       tabs={<InstrumentTabs kind={identity.kind} name={name} basePath={basePath} />}
     />
   )

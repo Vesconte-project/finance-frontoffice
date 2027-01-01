@@ -24,7 +24,7 @@ async function holdChanges(page: Page) {
   })
   return { sent, end: (answer?: string) => held.shift()!(answer) }
 }
-const star = (page: Page, act: 'Add to' | 'Remove from') => page.locator('[data-ticker-chrome="ready"]').getByRole('button', { name: `${act} watchlist`, exact: true })
+const star = (page: Page, act: 'Add to' | 'Remove from') => page.locator('[data-ticker-hero]').getByRole('button', { name: `${act} watchlist`, exact: true })
 /** The star of a reader who has saved these: a session needs Clerk, so what the page says of the reader is changed on its way. */
 async function withStar(page: Page, saved: Set<string>) {
   await page.route('**/api/watchlist', async (route) => {
@@ -33,7 +33,7 @@ async function withStar(page: Page, saved: Set<string>) {
     else saved.delete(ticker)
     await route.fulfill({ json: { ok: true } })
   })
-  await page.route(/\/stocks\/[^/?]+\?_rsc/, async (route) => {
+  await page.route(/\/(stocks|funds)\/[^/?]+\?_rsc/, async (route) => {
     const response = await route.fetch()
     const isSaved = saved.has(new URL(route.request().url()).pathname.split('/')[2]!)
     const body = (await response.text()).replace('"signedIn":false,"initialInWatchlist":false', `"signedIn":true,"initialInWatchlist":${isSaved}`)
@@ -405,7 +405,7 @@ test('a star pressed just before the reader came back changes the list once it i
   // One the site has no figures for goes by the name the list has.
   saved.add('QAFND')
   await openWatchlist(page, { sample: 'unusual' })
-  await goTo(page, '/stocks/QAFND')
+  await goTo(page, '/funds/QAFND')
   await star(page, 'Remove from').click()
   await page.goBack()
   await expect(row(page, 'QAFND')).toBeVisible()

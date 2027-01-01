@@ -66,7 +66,7 @@ test('every menu, footer, ticker tab and sitemap entry opens a classified page',
   for (const href of entries) assert.notEqual(surfaceOf(href), null, href)
   // The sitemap and the ticker tabs are what an anonymous reader is sent to: always a public page.
   for (const { path } of INDEXABLE_PAGES) assert.equal(surfaceOf(path), 'public', path)
-  for (const { url } of publicSitemap('https://example.invalid', ['AAPL', 'BRK.B'])) assert.equal(surfaceOf(new URL(url).pathname), 'public', url)
+  for (const { url } of publicSitemap('https://example.invalid', [{ ticker: 'AAPL', fund: false }, { ticker: 'BRK.B', fund: false }, { ticker: 'SPY', fund: true }])) assert.equal(surfaceOf(new URL(url).pathname), 'public', url)
   for (const { key } of companyTabs(false)) assert.equal(surfaceOf(companyHref('AAPL', key)), 'public', key)
 })
 

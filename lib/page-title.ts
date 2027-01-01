@@ -1,4 +1,4 @@
-import { readInstrumentPath } from './instruments/href'
+import { isListing, readInstrumentPath } from './instruments/href'
 
 /**
  * What a browser tab says. A tab shows a title's first few characters, so the page comes
@@ -19,10 +19,10 @@ export function brandedTitle(page: string): string {
   return `${page} · Vesconte`
 }
 
-/** What the tab says until a page's own title arrives: the ticker on a company's pages, the brand elsewhere. */
+/** What the tab says until a page's own title arrives: the ticker on the pages of a company or a fund, the brand elsewhere. */
 export function waitingTitle(pathname: string): string {
   const path = readInstrumentPath(pathname)
-  return path?.kinds.includes('company') ? brandedTitle(path.slug) : HOME_TITLE
+  return path && isListing(path.kind) ? brandedTitle(path.slug) : HOME_TITLE
 }
 
 /** A company's tabs: "AMZN Financials · Vesconte". The page's title is only the tab's name. */

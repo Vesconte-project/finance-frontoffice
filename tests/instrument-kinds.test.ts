@@ -32,7 +32,7 @@ test('one function writes every address', () => {
   assert.equal(instrumentHref('currency', 'euro', 'rates'), '/currencies/euro/rates')
   assert.equal(instrumentHref('currency', 'euro', 'overview'), '/currencies/euro')
   assert.equal(instrumentHref('currency', 'euro', 'nothing'), '/currencies/euro')
-  assert.equal(instrumentHref('fund', 'qaf', 'holdings'), '/stocks/QAF/holdings')
+  assert.equal(instrumentHref('fund', 'qaf', 'holdings'), '/funds/QAF/holdings')
   const places = Object.entries(INSTRUMENT_KINDS).filter(([kind]) => kind !== 'company')
   for (const [kind, { basePath, tabs }] of places) for (const { key } of tabs) assert.equal(surfaceOf(instrumentHref(kind as PageKind, 'x', key)), 'public', `${basePath} ${key}`)
 })
@@ -53,7 +53,7 @@ test('a tab that may have nothing joins the end of the row, and none that is the
 
 test('a tab is called by its name wherever the address alone says where the reader is', () => {
   const name = (pathname: string) => tabNameAt(readInstrumentPath(pathname)!)
-  assert.equal(name('/stocks/QAF/holdings'), 'Holdings')
+  assert.equal(name('/funds/QAF/holdings'), 'Holdings')
   assert.equal(name('/stocks/QAS/ownership'), 'Ownership & Capital')
   assert.equal(name('/stocks/QAS'), 'Overview')
   assert.equal(name('/stocks/QAS/profile'), 'Business')
@@ -86,27 +86,28 @@ test('a page of an instrument is made in one way: its route files only name its 
   const loading = "export { InstrumentLoading as default } from '@/components/instruments/InstrumentTabs'\n"
   const filesOf = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((name) => name.replaceAll('\\', '/')).filter((name) => /\.\w+$/.test(name)).sort()
   const sourceIn = (text: string) => { const name = text.match(/^import source from '@\/components\/instruments\/pages\/([\w-]+)'$/m)?.[1]; assert.ok(name && existsSync(`components/instruments/pages/${name}.tsx`), text); return name }
-  const all = Object.keys(INSTRUMENT_KINDS) as InstrumentKind[], places = new Map(all.map((kind) => [INSTRUMENT_KINDS[kind].basePath, all.filter((other) => INSTRUMENT_KINDS[other].basePath === INSTRUMENT_KINDS[kind].basePath)]))
+  const all = Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]
+  assert.equal(new Set(all.map((kind) => INSTRUMENT_KINDS[kind].basePath)).size, all.length, 'two kinds at one place')
   const folders: string[] = []
-  for (const [place, kinds] of places) {
-    const shared = kinds.length > 1, folder = `${app}${place}/${shared ? '[ticker]' : '[slug]'}`, read = (file: string) => readFileSync(`${folder}/${file}`, 'utf8')
+  for (const kind of all) {
+    const { basePath: place, tabs } = INSTRUMENT_KINDS[kind], own = kind === 'company', folder = `${app}${place}/${own ? '[ticker]' : '[slug]'}`, read = (file: string) => readFileSync(`${folder}/${file}`, 'utf8')
     folders.push(`${folder}/`)
     const layout = read('layout.tsx'), source = sourceIn(layout)
     assert.equal(read('loading.tsx'), loading, folder)
-    if (!shared) {
+    if (!own) {
       assert.deepEqual(filesOf(folder), ['[[...tab]]/page.tsx', 'layout.tsx', 'loading.tsx'], folder)
       assert.equal(layout, `import { instrumentLayout } from '${route}'\nimport source from '${pages}/${source}'\n\nexport default instrumentLayout(source)\n`, folder)
       assert.equal(read('[[...tab]]/page.tsx'), `import type { Metadata } from 'next'\nimport { instrumentMetadata, instrumentPage, type InstrumentPageProps } from '${route}'\nimport source from '${pages}/${source}'\n\nexport async function generateMetadata({ params }: InstrumentPageProps): Promise<Metadata> {\n  const { title, ...rest } = await instrumentMetadata(source, params)\n  return { title, ...rest }\n}\n\nexport default instrumentPage(source)\n`, folder)
       continue
     }
-    // Two kinds at one place: a file for each tab that either has, and none for a tab that is hidden.
-    const first = INSTRUMENT_KINDS[kinds[0]!].tabs[0]!.key, keys = [...new Set(kinds.flatMap((kind) => INSTRUMENT_KINDS[kind].tabs.filter(({ hidden }) => !hidden).map(({ key }) => key)))]
+    // A company's tabs are drawn on the server, each from a file of its own, and none from that of a tab that is hidden.
+    const first = tabs[0]!.key, keys = tabs.filter(({ hidden }) => !hidden).map(({ key }) => key)
     assert.deepEqual(filesOf(folder), ['layout.tsx', 'loading.tsx', ...keys.map((key) => (key === first ? 'page.tsx' : `${key}/page.tsx`))].sort(), folder)
     assert.equal(layout, `import { instrumentLayout, tickerMetadata } from '${route}'\nimport source from '${pages}/${source}'\n\nexport const generateMetadata = tickerMetadata\nexport default instrumentLayout(source)\n`, folder)
     for (const key of keys) {
-      const own = INSTRUMENT_KINDS.company.tabs.some((tab) => tab.key === key), name = `Company${key.split('-').map((word) => word[0]!.toUpperCase() + word.slice(1)).join('')}`
+      const name = `Company${key.split('-').map((word) => word[0]!.toUpperCase() + word.slice(1)).join('')}`
       const file = key === first ? 'page.tsx' : `${key}/page.tsx`, text = read(file)
-      assert.equal(text.replace("export const dynamic = 'force-dynamic'\n", ''), `${own ? `import ${name} from '${pages}/company-${key}'\n` : ''}import source from '${pages}/${source}'\nimport { tickerTab } from '${route}'\n\nconst tab = tickerTab(source, '${key}'${own ? `, ${name}` : ''})\nexport const generateMetadata = tab.metadata\nexport default tab.Page\n`, `${folder}/${file}`)
+      assert.equal(text.replace("export const dynamic = 'force-dynamic'\n", ''), `import ${name} from '${pages}/company-${key}'\nimport source from '${pages}/${source}'\nimport { tickerTab } from '${route}'\n\nconst tab = tickerTab(source, '${key}', ${name})\nexport const generateMetadata = tab.metadata\nexport default tab.Page\n`, `${folder}/${file}`)
     }
   }
   // Nothing else under `app/` draws one, but the gallery, which is never on production.

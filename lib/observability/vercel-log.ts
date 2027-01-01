@@ -75,7 +75,7 @@ export function routePattern(pathname: string): string {
 
   const patterned = segments.map((segment, index) => {
     const previous = segments[index - 1]
-    if (`/${previous}` === INSTRUMENT_KINDS.company.basePath && index === 1) return '[ticker]'
+    if ([INSTRUMENT_KINDS.company.basePath, INSTRUMENT_KINDS.fund.basePath].includes(`/${previous}`) && index === 1) return '[ticker]'
     if (previous === 'models' && /^[0-9a-f-]{6,}$/i.test(segment)) return '[id]'
     if (previous === 'research' || previous === 'ai-research') return '[id]'
     // Anything that is mostly digits, or a long opaque id, is a parameter.

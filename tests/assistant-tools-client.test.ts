@@ -170,6 +170,7 @@ test('only a Vesconte company page opens inside the site', () => {
   assert.equal(vesconteLinkPath('https://vesconte.com/stocks/BRK-B/valuation#multiples'), '/stocks/BRK-B/valuation#multiples')
   assert.equal(vesconteLinkPath('https://www.vesconte.com/stocks/AAPL#price'), '/stocks/AAPL#price')
   assert.equal(vesconteLinkPath('https://vesconte.com/stocks/%5EGSPC'), '/stocks/%5EGSPC')
+  assert.equal(vesconteLinkPath('https://vesconte.com/funds/SPY/holdings#all'), '/funds/SPY/holdings#all')
   for (const url of ['https://vesconte.com.example.com/stocks/AAPL', 'https://vesconte.com@example.com/stocks/AAPL', 'https://vesconte.com/account', 'https://vesconte.com/stocks/..', '//vesconte.com/stocks/AAPL', 'https://vesconte.com/stocks/AAPL?next=x', '/stocks/AAPL'])
     assert.equal(vesconteLinkPath(url), null, url)
 })

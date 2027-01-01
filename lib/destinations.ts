@@ -1,5 +1,5 @@
-import { companyHref } from './instruments/href'
-import { DESTINATIONS, type CompanyKind, type Destination } from './page-map'
+import { instrumentHref } from './instruments/href'
+import { DESTINATIONS, placeOn, type CompanyKind, type Destination } from './page-map'
 import { fold, letterMask, typingDistance } from './search/text'
 
 export type { CompanyKind, Destination } from './page-map'
@@ -8,9 +8,10 @@ export function destinationById(id: string): Destination | null {
   return DESTINATIONS.find((destination) => destination.id === id) ?? null
 }
 
-/** The address of a destination. */
-export function destinationHref(ticker: string, { tab, chapter }: Pick<Destination, 'tab' | 'chapter'>): string {
-  return `${companyHref(ticker, tab)}#${chapter}`
+/** The address of a destination, on the page of a kind. */
+export function destinationHref(ticker: string, destination: Destination, kind: CompanyKind = 'equity'): string {
+  const { tab, chapter } = placeOn(destination, kind)
+  return `${instrumentHref(kind === 'fund' ? 'fund' : 'company', ticker, tab)}#${chapter}`
 }
 
 /** Words that carry no subject: "is it expensive" is about "expensive". */

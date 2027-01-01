@@ -17,7 +17,7 @@ const PAGES = [
   '/crypto/qa-bit', '/crypto/qa-bit/funds-companies',
   '/credit/qa-bonds', '/credit/qa-bonds/refinancing',
   '/economy/qa-prices', '/economy/qa-year/releases', '/economy/qa-jobs/expected',
-  '/stocks/QAFLC', '/stocks/QAFLC/holdings', '/stocks/QAFLC/exposure', '/stocks/QAFLC/income',
+  '/funds/QAFLC', '/funds/QAFLC/holdings', '/funds/QAFLC/exposure', '/funds/QAFLC/income',
 ]
 const row = (page: Page, name: string) => page.getByRole('navigation', { name: `${name} pages` })
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })

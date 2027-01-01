@@ -78,8 +78,8 @@ function useConvertedPrice(ticker: string, currency: string | null): ConvertedPr
 
 function CompanyBandReady({ data, basePath, isOverview }: { data: Promise<StockTickerChromeData>; basePath: string; isOverview: boolean }) {
   const resolved = use(data)
-  const { ticker, kind, displayName } = resolved
-  useEffect(() => setJumpState({ company: { ticker, kind, name: displayName } }), [ticker, kind, displayName])
+  const { ticker, loaded, displayName } = resolved
+  useEffect(() => setJumpState({ company: { ticker, known: loaded, name: displayName } }), [ticker, loaded, displayName])
   const requestedCurrency = useDisplayCurrencyParam()
   // The listing's own currency is no conversion.
   const displayCurrency = resolved.price !== null && requestedCurrency && requestedCurrency !== currencyUnit(resolved.currency)?.currency ? requestedCurrency : null
@@ -163,7 +163,7 @@ export default function CompanyBand({ ticker, basePath, data }: { ticker: string
   const isOverview = readInstrumentPath(usePathname())?.tab === null
   // The company on the page, for what sits outside its layout; its kind follows with its data.
   useEffect(() => {
-    if (readJumpState().company?.ticker !== ticker) setJumpState({ company: { ticker, kind: null, name: ticker } })
+    if (readJumpState().company?.ticker !== ticker) setJumpState({ company: { ticker, known: false, name: ticker } })
     return () => setJumpState({ company: null })
   }, [ticker])
   return (
