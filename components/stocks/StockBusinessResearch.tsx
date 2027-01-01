@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import WhatItDependsOn, { type DependsOn } from '@/components/stocks/WhatItDependsOn'
 import ResearchViewShell, { ResearchAdPlacement } from '@/components/stocks/ResearchViewShell'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
@@ -6,6 +7,7 @@ import type { TickerFinancialRow } from '@/lib/finance'
 import type { StockResearchData } from '@/lib/stock-research'
 import { descriptionSourceLabel } from '@/lib/research-provenance'
 import { assetMetadataParts } from '@/lib/asset-metadata'
+import { companyCountry } from '@/lib/company-countries'
 import { investorPageOf } from '@/lib/investor-pages'
 import styles from './ResearchViews.module.css'
 import business from './StockBusinessResearch.module.css'
@@ -21,7 +23,11 @@ function safeWebsite(value: string): string | null {
   }
 }
 
-function FactValue({ label, value }: { label: string; value: string }) {
+/** `href`: the page of this site that the value opens. */
+type Fact = TickerFinancialRow & { href?: string | null }
+
+function FactValue({ label, value, href }: Fact) {
+  if (href) return <Link prefetch={false} href={href}>{value}</Link>
   const website = /website|homepage|url/i.test(label) ? safeWebsite(value) : null
   if (!website) return value
   return <a href={website} target="_blank" rel="noreferrer">{value}</a>
@@ -46,14 +52,30 @@ function listingFacts(data: StockResearchData): TickerFinancialRow[] {
   return rows
 }
 
+/**
+ * Where the company is from, and the reported facts after it. The reported "Country" is that of the exchange, so it is
+ * written as where the company is listed, and opens the page of that country when its home is another one.
+ */
+function withCountries(data: StockResearchData): Fact[] {
+  const home = companyCountry(data.summary.homeCountry), listed = companyCountry(data.summary.listedCountry)
+  return [
+    ...(home ? [{ label: 'Based in', value: home.name, href: home.href }] : []),
+    ...data.profileFacts.map((row): Fact => (
+      listed && row.label.trim().toLowerCase() === 'country'
+        ? { label: 'Listed in', value: listed.name, href: home && home.code !== listed.code ? listed.href : null }
+        : row
+    )),
+  ]
+}
+
 /** `investorPage`: the front page of the company's own investor section, always the last row. */
-function Facts({ rows, investorPage = null }: { rows: TickerFinancialRow[]; investorPage?: string | null }) {
+function Facts({ rows, investorPage = null }: { rows: Fact[]; investorPage?: string | null }) {
   return (
     <dl className={styles.facts}>
       {rows.map((row) => (
         <div key={`${row.label}-${row.value}`}>
           <dt>{row.label}</dt>
-          <dd><FactValue label={row.label} value={row.value} /></dd>
+          <dd><FactValue {...row} /></dd>
         </div>
       ))}
       {investorPage ? (
@@ -93,7 +115,7 @@ function BusinessDescription({ data }: { data: StockResearchData }) {
 }
 
 function CompanyBusiness({ data, dependsOn }: { data: StockResearchData; dependsOn?: DependsOn }) {
-  const facts = [...listingFacts(data), ...data.profileFacts, ...data.identifiers]
+  const facts = [...listingFacts(data), ...withCountries(data), ...data.identifiers]
   const investorPage = investorPageOf(data.ticker)
   return (
     <>
