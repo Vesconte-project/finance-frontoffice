@@ -16,10 +16,10 @@ import { GOVERNMENT_BONDS, linkAll, linkOf, throughTime, withMoves } from './lin
  * QAFUN  a fund of the search list whose holdings do not come (500).
  * QAFMI  its holdings are here and its prices are missing.
  * QAFIS  its newest payout has not come: what it paid ends the day before. Bonds of 60 issuers in three kinds, two issuers with one name, and a cash fund.
- * QAFIP  QAFIS's holdings; its issuers are still being added up in every other answer.
+ * QAFIP  QAFIS's holdings; its issuers are still being added up in every other answer, so one test alone reads it. QAFIR: the same, all added up.
  *
  * Cost and size in `/related`: QAFLC has both, a cost that changed and three funds like it, one of them without a cost. QAFLB has both and none
- * like it. QAFIS has a size and no cost. QAFIP has neither. QAFOW's answer is of a backend that does not send them yet.
+ * like it. QAFIS has a size and no cost. QAFIP and QAFIR have neither. QAFOW's answer is of a backend that does not send them yet.
  * `compared` has every other fund with a figure, QAFZZ too, which is in nobody's `peers`.
  */
 
@@ -32,7 +32,7 @@ export const FUNDS = [
   { id: 'QAFLC', name: 'Qa Large Companies ETF', line: 'ETF' }, { id: 'QAFLB', name: 'Qa Long Bonds ETF', line: 'Bond ETF' },
   { id: 'QAFNP', name: 'Qa Checked Prices ETF', line: 'ETF' }, { id: 'QAFNB', name: 'Qa Checked Bonds ETF', line: 'Bond ETF' }, { id: 'QAFNL', name: 'Qa Unlisted Holdings ETF', line: 'ETF' }, { id: 'QAFLM', name: 'Qa Busy Hours ETF', line: 'ETF' },
   { id: 'QAFOW', name: 'Qa Long and Short ETF', line: 'ETF' }, { id: 'QAFUN', name: 'Qa Silent Holdings ETF', line: 'ETF' }, { id: 'QAFMI', name: 'Qa Missing Prices ETF', line: 'ETF' },
-  { id: 'QAFIS', name: 'Qa Whole Bond Market ETF', line: 'Bond ETF' }, { id: 'QAFIP', name: 'Qa New Bond List ETF', line: 'Bond ETF' },
+  { id: 'QAFIS', name: 'Qa Whole Bond Market ETF', line: 'Bond ETF' }, { id: 'QAFIP', name: 'Qa New Bond List ETF', line: 'Bond ETF' }, { id: 'QAFIR', name: 'Qa Read Bond List ETF', line: 'Bond ETF' },
 ]
 /** Funds around them, known by their prices only. */
 const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fromCharCode(65 + index)}`, name: `Qa Neighbour ${index + 1} ETF` }))
@@ -73,7 +73,7 @@ const MARKET = [
   { key: 'qa-market-cars', name: 'Qa Car Loans', issuer: 'cars', country: 'US', kind: 'Asset-backed bond', maturity: '2029-01-15', coupon: 5, couponKind: 'Fixed', weight: 0.002 },
   { key: 'qa-market-cash', name: 'Qa Cash Fund', issuer: 'cash', country: 'US', kind: 'Cash fund', weight: 0.03 },
 ].sort((a, b) => b.weight - a.weight)
-const HELD = { QAFIS: MARKET, QAFIP: MARKET, QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFNB: BONDS, QAFOW: OWING, QAFMI: SHARES, QAFEO: SHARES }
+const HELD = { QAFIS: MARKET, QAFIP: MARKET, QAFIR: MARKET, QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFNB: BONDS, QAFOW: OWING, QAFMI: SHARES, QAFEO: SHARES }
 const DATES = ['2025-12-31', '2026-03-31', '2026-06-30', '2026-09-30']
 
 const listOf = (id, date) => ({
@@ -164,7 +164,7 @@ const ownFigures = (id, currency) => ({
   QAFLC: { ...costing(0.0009, true), ...sized(4.1e10, currency), costs: [['2012-05-11', 0.002, false], ['2016-05-12', 0.0014, false], ['2021-05-14', 0.0009, true]].map(([since, value, waived]) => ({ since, ...costing(value, waived).cost })), alike: ['QAFXB', 'QAFXA', 'QAFXC'] },
   QAFLB: { ...costing(0.0015), ...sized(9e9, currency), costs: [{ since: '2012-05-11', ...costing(0.0015).cost }], alike: [] },
   QAFIS: { ...sized(9e10, currency), alike: ['QAFXC'] },
-  QAFIP: { alike: [] },
+  QAFIP: { alike: [] }, QAFIR: { alike: [] },
 }[id])
 /** The third around them has no cost, the fourth neither. */
 const peerFigures = (index, currency) => (index === 3 ? {} : { ...(index === 2 ? {} : costing(round(0.0004 + index * 0.0008, 6), index === 1)), ...sized(8e10 / (index + 1), currency, index === 0 ? '2026-08-31' : undefined) })
@@ -178,7 +178,7 @@ function related(id, currency) {
   return { status: 200, body: {
     instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [], ...mine,
     ...(mine ? { compared: comparedWith(id, currency) } : {}),
-    peers: linkAll([...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
+    peers: linkAll([...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP', 'QAFIR'].includes(fund.id)), ...AROUND].map((fund, index) => ({
       ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), link: round(0.96 - index * 0.055, 3),
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
     })), 52),

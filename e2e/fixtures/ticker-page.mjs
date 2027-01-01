@@ -36,6 +36,8 @@ const FIXTURE_TICKERS = {
   QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '62000000000' },
   // Fundamentals by year and by quarter: fifteen fiscal years with quarters, free cash flow negative in some quarters.
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
+  // The same company for the one spec that cuts its history and counts its reads (fundamentals-periods.spec.ts), so that no other reads it meanwhile.
+  QAQP: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
   // In the search list, with no list of holdings: it keeps this page (instrument-funds.mjs).
@@ -883,8 +885,8 @@ function statementsPayload(ticker, statementType, periodType) {
     const rows = periodType === 'quarterly' ? [] : growthEdgeRows(statementType ?? 'income_statement')
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
   }
-  if (ticker === 'QAQ') {
-    const rows = qaqRows(statementType, periodType === 'quarterly' ? 'quarterly' : 'annual')
+  if (ticker === 'QAQ' || ticker === 'QAQP') {
+    const rows = qaqRows(statementType, periodType === 'quarterly' ? 'quarterly' : 'annual').map((row) => ({ ...row, symbol: ticker }))
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
   }
   if (periodType === 'quarterly') {
