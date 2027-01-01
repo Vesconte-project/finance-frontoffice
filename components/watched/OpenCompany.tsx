@@ -125,6 +125,7 @@ function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { o
         aria-label={`${TAKE_OUT}: ${name}`}
         data-at={`take-out:${ticker}`}
         data-once=""
+        data-in-person=""
         aria-busy={(isChanging && moving.company.ticker === ticker) || undefined}
         aria-disabled={isChanging || undefined}
         onClick={() => actions.takeOut(saved.find((company) => company.ticker === ticker)!)}

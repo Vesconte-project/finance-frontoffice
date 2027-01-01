@@ -80,7 +80,7 @@ export default function CalendarHead({ label, view, onView, unit, previous, next
         {own !== null ? (
           <button type="button" className={`${styles.chip} ${styles.watchlist}`} aria-pressed={own} aria-label="Watchlist" onClick={onOwn} data-analytics-id="calendar_focus_watchlist"><StarMark /><span className={styles.wideOnly}>Watchlist</span></button>
         ) : null}
-        <div className={styles.kinds} role="group" aria-label="Event type">
+        <div className={styles.kinds} role="group" data-one-of="" aria-label="Event type">
           {CALENDAR_CATEGORIES.map((item) => (
             <button key={item.key} type="button" className={styles.chip} aria-pressed={item.key === kind} onClick={() => onKind(item.key)} data-analytics-id="calendar_type" data-analytics-value={item.key}>
               {item.key === 'all' ? null : <KindMark kind={item.key} />}

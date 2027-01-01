@@ -773,6 +773,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         aria-describedby={sending ? undefined : statusId}
         className={cn(buttonClass({ variant, size: 'md' }), 'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
         data-composer-run=""
+        data-in-person=""
       >
         {sending ? 'Starting…' : START}
         {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
