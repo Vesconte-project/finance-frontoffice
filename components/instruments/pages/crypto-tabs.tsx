@@ -5,13 +5,12 @@ import DotRows from '@/components/charts/DotRows'
 import EntryExitGrid from '@/components/charts/EntryExitGrid'
 import Answered from '@/components/instruments/Answered'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import MovedWith from '@/components/instruments/MovedWith'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ReactNode } from 'react'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate, formatInstrumentValue, listed } from '@/lib/instruments/format'
-import type { BlockAt, CoinLinks, CoinMix, CoinPortfolio, CoinYears, DailyMoves, NoMixes } from '@/lib/instruments/markets'
+import type { BlockAt, CoinMix, CoinPortfolio, CoinYears, DailyMoves, NoMixes } from '@/lib/instruments/markets'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { MISSING_REASON } from '@/lib/missing-value'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -54,19 +53,6 @@ export function MovesBlock({ name, page, first, moves }: BlockAt & { moves: Prom
           ) : <MissingValue variant="label" subject={title} reason="Too new" />}
         </InstrumentPanel>
       )}
-    </Answered>
-  )
-}
-
-export function LinksBlock({ name, page, first, links, waiting }: BlockAt & { links: Promise<Answer<CoinLinks | null>>; waiting: ReactNode }) {
-  const title = 'Correlation'
-  return (
-    <Answered answer={links} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="26rem">
-      {(data) => (data ? (
-        <InstrumentPanel title={title} meta={`Weekly moves, in ${moneyWords(data.money)}`}>
-          {data.found ? <MovedWith {...data.found} /> : <MissingValue variant="label" subject={title} reason={data.missing ? 'No rate' : MISSING_REASON.notAvailableNow} />}
-        </InstrumentPanel>
-      ) : waiting)}
     </Answered>
   )
 }

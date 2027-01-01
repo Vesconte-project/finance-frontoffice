@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { testedDay } from './fixtures/run-day'
 
 /*
  * The Model Lab home unit on its synthetic fixtures: the Lab frame, /lab and
@@ -211,7 +212,7 @@ test.describe('the home', () => {
     await expect(page.locator('[data-band]')).toHaveCount(0)
     const row = list.locator('a[href^="/lab/theses/"]').filter({ hasText: 'Cheap, profitable' }).first()
     await expect(row.locator('[data-family]')).toHaveAttribute('data-family', 'value')
-    await expect(row.locator('[data-latest-run] time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
+    await expect(row.locator('[data-latest-run] time')).toHaveText(new RegExp(`^${await testedDay(page, (await row.getAttribute('href'))!)}$`))
     await expect(row.locator('[data-latest-run] [data-return]')).toHaveText(/[+−]\d+\.\d%/)
     await expect(row.locator('[data-kept]')).toHaveText('1 kept')
     // No check counts, no lede; one shared footnote at the foot.

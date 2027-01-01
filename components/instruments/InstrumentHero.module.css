@@ -50,7 +50,7 @@
   min-width: 0;
 }
 
-/* The figure and the chart in the height of the room of the figure and a whole chart: the chart ends where it would, and is as much less tall as there is more to say. Its parts stand in the same grid as the figure, and so does the room, unseen behind both. */
+/* The figure, the chart and the words under it in the height of their room with a whole chart: they end where they would, and the chart is as much less tall as there is more to say. Its parts stand in the same grid as the figure, and so does the room, unseen behind both. */
 .whole[data-fits] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(calc(var(--main-height) - 5rem), 1fr);
@@ -83,6 +83,25 @@
   content: '';
 }
 
+/* The room of the words under the chart comes after that of the chart, and only where there is a reading for them to name. */
+.whole[data-fits]:has(.lower) > .leadRoom {
+  grid-row-end: 4;
+}
+
+.whole[data-fits]:has(.lower) > .root > .under {
+  grid-area: 3 / 1;
+}
+
+/* As far from the chart as the words themselves. */
+.leadRoom > .underRoom {
+  order: 1;
+  margin-top: calc(0.5rem + var(--under-gap) - var(--lead-gap));
+}
+
+.whole[data-fits]:not(:has(.lower)) > .leadRoom > .underRoom {
+  display: none;
+}
+
 .root {
   display: grid;
   gap: 0.5rem;
@@ -92,6 +111,7 @@
 .whole,
 .root {
   --main-height: clamp(13rem, 100svh - 36rem, 24rem);
+  --under-gap: 0.5rem;
 }
 
 /* Without a reading under it, the chart takes that room and has the dates. */
@@ -288,9 +308,19 @@
 }
 
 .under {
-  margin: 0.5rem 0 0;
+  margin: var(--under-gap) 0 0;
   color: var(--text-body);
   font-size: 0.875rem;
+}
+
+/* Of the style sheet, as in `InRoomOf`: it is not found by text. */
+.underRoom {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.underRoom::after {
+  content: attr(data-room);
 }
 
 .under a {
@@ -500,6 +530,7 @@
   .whole,
   .root {
     --main-height: 14rem;
+    --under-gap: 0.25rem;
   }
 
   .whole:has(.main[data-alone]),
@@ -509,10 +540,6 @@
 
   .lower {
     height: 7.5rem;
-  }
-
-  .under {
-    margin-top: 0.25rem;
   }
 
   .foot {

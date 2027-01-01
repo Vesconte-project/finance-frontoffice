@@ -594,7 +594,8 @@ function reportOf(props: Props, read: Loaded<RunViewAnswer> | null): Readonly<{ 
 
   const page = (content: React.ReactNode) => (
     <div data-run-report={tab}>
-      <PageFrame title={pageTitle} path={{ steps }} actions={variantsPage ? undefined : actions} sentence={sentence}>
+      {/* On a phone the day of another year ("Dec 30, 2026 run") sends the variant to a line of its own: tighter gaps keep the page to its length (FV-35). */}
+      <PageFrame className="max-sm:space-y-4" title={pageTitle} path={{ steps }} actions={variantsPage ? undefined : actions} sentence={sentence}>
         <div className="grid min-w-0 gap-5 xl:grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:items-start">
           <div className="order-1 min-w-0 xl:order-2">{body(content)}</div>
           {/* The report first in reading and focus order, then the runs and this run's panel: on a phone behind one line, from 768 px each in its own place. */}

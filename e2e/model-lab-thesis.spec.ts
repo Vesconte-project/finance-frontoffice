@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
+import { runTitle } from './fixtures/run-day'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -120,7 +121,7 @@ test('latest run: a set is never reduced to one variant; it opens on its run', a
   await expect(block.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   await block.getByRole('link', { name: 'Open the set' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
-  await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: new RegExp(`^${await runTitle(page, page.url())}$`), level: 1 })).toBeVisible()
 })
 
 test('latest run: stale and partial data are ink facts, not red notes', async ({ page }) => {
@@ -168,7 +169,7 @@ test('a set run: no colour for magnitude, the variants as a grid of cells', asyn
   await preview(page, 'role=investor')
   await openThesis(page, /Recent strong performers/)
   await openByAddress(page, page.getByRole('link', { name: 'Open set of 27 variants' }), RUN_ADDRESS)
-  await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: new RegExp(`^${await runTitle(page, page.url())}$`), level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
   // The round-3 Variants page is the setting grid, one cell per variant (RunSet).
@@ -202,7 +203,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Variants/ })).toHaveCount(0)
   await expect(page.locator('[data-variants-link]')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /^[A-Z][a-z]{2} \d{1,2} run$/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: new RegExp(`^${await runTitle(page, page.url())}$`), level: 1 })).toBeVisible()
   // The Overview leads with the headline and the return over time (ResultBlocks); the tabs follow the job's blocks.
   await expect(page.getByRole('navigation', { name: 'Run report' }).getByRole('link')).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
   await expect(page.locator('[data-result-block="outcome.headline"]')).toBeVisible()
