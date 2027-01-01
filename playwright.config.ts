@@ -58,11 +58,13 @@ export default defineConfig({
   // A systemic auth/runtime failure must not turn 201 tests into 400+ attempts.
   retries: 0,
   maxFailures: process.env.CI ? 3 : 0,
-  // Stops a run that hangs. A shard needs half of it: the slowest runners take one and a half times the usual.
+  // Stops a run that hangs. A shard needs less than half of it: the slowest runners take one and a half times the usual.
   globalTimeout: process.env.CI ? 15 * 60_000 : 0,
   // Keep the local Next server responsive while several image/canvas routes
-  // compile and Clerk hydrates. CI already uses one worker.
-  workers: process.env.CI ? 1 : 2,
+  // compile and Clerk hydrates. CI runs two in each shard as well: three are more
+  // than one server answers in time. Tests that run together share that server and
+  // the stub backend (docs/qa/browser-qa.md, "What tests share").
+  workers: 2,
   reporter: [['line'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/browser-results.json' }]],
   use: {
     baseURL,
