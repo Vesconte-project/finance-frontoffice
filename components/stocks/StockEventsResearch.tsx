@@ -7,6 +7,8 @@ import type { TimelineClose } from '@/lib/event-timeline'
 import { eventDetails } from '@/lib/event-details'
 import { describeFiling } from '@/lib/filing-labels'
 import { formatCompactMoney } from '@/lib/currency'
+import SourceLines from '@/components/instruments/SourceLines'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ResearchChapter, { LastReported } from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
@@ -16,6 +18,8 @@ import { lifecycleView, showsLastSession } from '@/lib/listing-lifecycle'
 import EventTimeline from '@/components/stocks/events/EventTimeline'
 import EarningsAgainstEstimate from '@/components/stocks/events/EarningsAgainstEstimate'
 import FilingsList, { type Filing } from '@/components/stocks/events/FilingsList'
+import type { Answer } from '@/lib/instruments/answer'
+import type { Times } from '@/lib/instruments/times'
 import type { StockResearchIdentity } from '@/lib/stock-research'
 import styles from './StockEventsResearch.module.css'
 import { formatWeekday } from '@/lib/format-date'
@@ -32,6 +36,8 @@ export default function StockEventsResearch({
   disclosures,
   actions,
   closes,
+  times,
+  timesHere,
 }: {
   data: StockResearchIdentity
   events: EventCalendarPayload | null
@@ -40,6 +46,10 @@ export default function StockEventsResearch({
   actions: CorporateActionsPayload | null
   /** Closes, one a week, oldest first; empty when prices are unavailable. */
   closes: TimelineClose[]
+  /** What the share did in each large fall of shares, and its returns by period. */
+  times: Promise<Answer<Times | null>>
+  /** The same, when it was here as the page was laid out. */
+  timesHere: Answer<Times | null> | null
 }) {
   const isFund = data.kind === 'fund'
   const read = new Date(), now = read.getTime(), today = read.toISOString().slice(0, 10)
@@ -57,6 +67,7 @@ export default function StockEventsResearch({
     earnings?.revenueEstimate === null || earnings?.revenueEstimate === undefined ? null : { label: 'Revenue estimate', value: formatCompactMoney(earnings.revenueEstimate, data.revenueCurrency) },
   ].filter((fact): fact is { label: string; value: string } => fact !== null)
 
+  const both = { name: data.ticker, page: `/stocks/${encodeURIComponent(data.ticker)}/events`, limit: 'company', times, here: timesHere } as const
   const shown = withNext(happenings, next)
 
   // Every filed document, newest first, with plain names.
@@ -144,12 +155,17 @@ export default function StockEventsResearch({
           </ResearchChapter>
         ) : null}
 
+        <FallsBlock {...both} chapter="falls" band={isFund} waiting={<BeingBuilt height={240}>{`Each large fall of shares, and what ${data.ticker} did from the same high to the same low.`}</BeingBuilt>} />
+        {/* What stops both, as the reader's limit, is said by the first alone. */}
+        <ReturnsBlock {...both} chapter="returns" band={!isFund} first={times} waiting={<BeingBuilt height={280}>{`The return of ${data.ticker} after inflation: in recent years, since the first one and in years of high inflation.`}</BeingBuilt>} />
+
         {filings.length > 0 ? (
           <ResearchChapter id="documents" label="Filings and documents" band={isFund}>
             <FilingsList filings={filings} />
           </ResearchChapter>
         ) : null}
 
+        <SourceLines answers={[times]} />
         <ResearchAdPlacement />
       </div>
     </ResearchViewShell>

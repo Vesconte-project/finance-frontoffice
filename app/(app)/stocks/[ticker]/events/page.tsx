@@ -3,6 +3,8 @@ import StockEventsResearch from '@/components/stocks/StockEventsResearch'
 import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerCorporateActions, getTickerDisclosures, getTickerEvents } from '@/lib/canonical-research'
 import { getClosesIn } from '@/lib/finance'
+import { inHand } from '@/lib/instruments/events-source'
+import { timesOf } from '@/lib/instruments/times-source'
 import { barDays } from '@/lib/price-basis'
 import { getStockResearchIdentity } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
@@ -27,6 +29,8 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
   const end = new Date(today)
   end.setUTCFullYear(end.getUTCFullYear() + 1)
 
+  // In the money the share trades in, which the blocks name: a return after inflation is after that money's.
+  const times = timesOf('listing', ticker.toUpperCase())
   const identity = getStockResearchIdentity(ticker, displayCurrency).catch(() => null)
   // Prices only draw the line under the events; without them the events still show. They follow the page's
   // currency, so they wait for the identity alone, not for the other reads (one backend round fewer).
@@ -48,11 +52,12 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
     prices,
   ])
   if (!data) return <ResearchFailed ticker={ticker.toUpperCase()} />
+  const timesHere = await inHand(times)
   const closes = points.map((row) => ({ ...barDays(row), date: row.date.slice(0, 10), close: row.close }))
   return (
     <>
       <CurrencyNotice display={displayCurrency} listing={data.listingCurrency} summaryConverted={data.displayCurrency !== null} kept={keptAsReported([{ label: 'dividend amounts', read: actions }])} />
-      <StockEventsResearch data={data} events={events} disclosures={disclosures} actions={actions} closes={closes} />
+      <StockEventsResearch data={data} events={events} disclosures={disclosures} actions={actions} closes={closes} times={times} timesHere={timesHere} />
     </>
   )
 }

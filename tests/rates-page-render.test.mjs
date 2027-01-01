@@ -169,7 +169,7 @@ test('the overview of a government has its figures, and only what no source give
   assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts since Jan 2, 1985`))
   assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope, Gap to the euro area and Interest /)
   assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
-  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Falls of shares and Changes by period · Source: Qa Exchange · our calculation Inflation · Source: Qa Office · our calculation Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Falls of 20% or more and Change by period · Source: Qa Exchange · our calculation Inflation · Source: Qa Office · our calculation Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
 })

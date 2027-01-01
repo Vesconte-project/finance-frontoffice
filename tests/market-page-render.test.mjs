@@ -252,6 +252,7 @@ test('an index in points has its level and the days at each, and no block that i
   assert.match(text, /% of days lower/)
   // The shares beside it have dividends; it has none, and no return.
   for (const never of ['Return', 'Related', 'World markets', 'Growth']) assert.ok(!text.includes(never), never)
+  assert.match(text, /Falls of 20% or more and Change by period · Source: /)
   assert.ok(!/data-tone/.test(html), 'points have no colour')
 })
 
@@ -261,6 +262,7 @@ test('when the figures of an index in points come late, what is only of shares l
   const LEFT = ['Fund holdings by size', 'World markets', 'Events, next four weeks', 'Correlation']
   assert.deepEqual(headings(html).filter((title) => !LEFT.includes(title)), ['Level', 'Falls of 20% or more', 'Change by period', 'Days at each level'])
   assert.match(textOf(html), /Change in points/)
+  assert.match(textOf(html), /Falls of 20% or more and Change by period · Source: /)
   assert.ok(!textOf(html).includes('Returns by period'))
   assert.deepEqual(waiting(html), [])
   assert.ok(headings(html).includes('Days at each level'))

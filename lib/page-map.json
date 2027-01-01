@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sha256": "1955b3d8ebc80965f51d47705ed160f264b42b8b36194b4e53ef7c44169c44e2",
+  "sha256": "ef2d9d10158a1cb6c3b33ee060e6a99d038e66b8c0a4eac5d1a8b4699a8bfb30",
   "destinations": [
     {
       "id": "overview.price",
@@ -176,6 +176,26 @@
       "label": "Reported against estimate",
       "kinds": [
         "equity"
+      ]
+    },
+    {
+      "id": "events.falls",
+      "tab": "events",
+      "chapter": "falls",
+      "label": "Falls of 20% or more",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "events.returns",
+      "tab": "events",
+      "chapter": "returns",
+      "label": "Returns by period",
+      "kinds": [
+        "equity",
+        "fund"
       ]
     },
     {
