@@ -1,12 +1,13 @@
 'use client'
 
-import { Suspense, use, type ReactNode } from 'react'
+import { Suspense, use, useEffect, useState, type ReactNode } from 'react'
 import ChoiceLink from '@/components/ui/ChoiceLink'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MarketLimit from '@/components/stocks/MarketLimit'
 import { buttonClass } from '@/components/ui/Button'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { wantedAddress } from '@/lib/address-turn'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
@@ -44,6 +45,7 @@ type Props<T> = {
  * Usage: `<Answered answer={related} name="Related funds" ticker="TLT" page={page}>{(data) => <Related {...data} />}</Answered>`
  */
 export default function Answered<T>(props: Props<T>) {
+  useArrival(props.answer)
   const { around = (inside) => inside, minHeight, quiet, waits } = props
   // One in hand waits for nothing, but a limit, a day without figures and refused prices wait for what the first block says of them.
   if ('state' in props.answer && !(props.first && (props.answer.state === 'limit' || props.answer.state === 'unkept' || props.answer.state === 'refused'))) return <Came {...props} around={around} />
@@ -52,6 +54,22 @@ export default function Answered<T>(props: Props<T>) {
       <Came {...props} around={around} />
     </Suspense>
   )
+}
+
+/**
+ * Draws the block again when its answer comes while a choice is on its way, and with that takes over what the server sent of it. React
+ * does it by itself, but not before the page of the choice is here: until then what came stands without its script, and a chart, which
+ * only the browser draws, is an empty box. At any other time it is left to React, which keeps what the server sent.
+ */
+function useArrival(answer: object) {
+  const [, setArrived] = useState<object | null>(null)
+  useEffect(() => {
+    if (!('then' in answer)) return
+    let here = true
+    const say = () => { if (here && wantedAddress() !== null) setArrived(answer) }
+    void (answer as Promise<unknown>).then(say, say)
+    return () => { here = false }
+  }, [answer])
 }
 
 function Came<T>({ answer, name, ticker, page, first, limit, minHeight, compact, around = (inside) => inside, children }: Props<T>) {

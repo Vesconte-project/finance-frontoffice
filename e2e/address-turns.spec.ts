@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
 
 /** The choices of a page that are asked of the server take turns (`lib/address-turn.ts`): whatever becomes of a request, the next choice is taken. */
@@ -81,6 +81,8 @@ test('which price is read waits its turn like the currency, and both stay', asyn
   await has(page, { currency: 'EUR', grade: 'front_brent' })
 })
 
+/** The control answers the reader, on a page that may not have come whole. */
+const answers = (control: Locator) => expect.poll(() => control.evaluateAll(([one]) => Boolean(one) && Object.keys(one).some((key) => key.startsWith('__reactProps'))), { timeout: 15_000 }).toBe(true)
 /** The page whose list of prices comes after the page, with its euros chosen before that and on their way. */
 async function eurosFirst(page: Page) {
   // The page is some seconds in coming whole, each of the times that it is asked for.
@@ -88,8 +90,7 @@ async function eurosFirst(page: Page) {
   await page.goto('/commodities/qa-last-month', { waitUntil: 'commit' })
   const requests = await held(page, '/commodities/qa-last-month', false)
   const control = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}: `) }).filter({ visible: true })
-  // The currency answers before the page has come whole.
-  await expect.poll(() => control('Currency').evaluateAll(([button]) => Boolean(button) && Object.keys(button).some((key) => key.startsWith('__reactProps'))), { timeout: 15_000 }).toBe(true)
+  await answers(control('Currency'))
   await euros(page)
   await requests.nth(1)
   await expect(control('Price'), 'the currency is chosen before the price can be').toHaveCount(0)
@@ -108,6 +109,43 @@ test('a choice that comes beside another leaves it as it is: what was chosen sta
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await expect(page).toHaveURL(/[?&]grade=monthly/, { timeout: 40_000 })
   await has(page, { currency: 'EUR', grade: 'monthly' })
+})
+
+test('a chart that comes while a choice is on its way is drawn at once, and once', async ({ page }) => {
+  test.slow()
+  const path = '/commodities/qa-last-month', control = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}: `) }).filter({ visible: true })
+  // The sign-in draws every part that waits when it starts. Where its script does not come, as behind a blocker, nothing else does.
+  await page.route(/@clerk\//, (route) => route.abort())
+  // How long the box of the chart stood with neither a word nor a chart, and each chart that was in it.
+  await page.addInitScript(() => {
+    const seen = { empty: 0, drawn: new Set<Element>() }
+    let since = 0
+    Object.assign(window, { seen })
+    const look = () => {
+      const block = [...document.querySelectorAll('[data-research-chapter="deliveries"]')].find((one) => one.getClientRects().length), now = performance.now()
+      const charts = block ? [...block.querySelectorAll('[role="slider"] svg')] : []
+      charts.forEach((chart) => seen.drawn.add(chart))
+      if (!block || charts.length || block.querySelector('[aria-busy="true"]')) since = 0
+      else { since ||= now; seen.empty = Math.max(seen.empty, now - since) }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await page.goto(path, { waitUntil: 'commit' })
+  const { asked, nth } = await held(page, path, false), block = page.locator('[data-research-chapter="deliveries"]').filter({ visible: true })
+  // The price is here, and the prices by month are not.
+  await answers(control('Price'))
+  await euros(page)
+  await nth(1)
+  await expect(block.locator('[aria-busy="true"]'), 'the chart is still on its way').toHaveCount(1)
+  await expect(block.locator('[role="slider"] svg')).toHaveCount(1, { timeout: 30_000 })
+  await page.waitForTimeout(500)
+  expect(asked, 'the euros are still on their way').toHaveLength(1)
+  const { empty, drawn } = await page.evaluate(() => { const { empty, drawn } = (window as unknown as { seen: { empty: number; drawn: Set<Element> } }).seen; return { empty, drawn: drawn.size } })
+  expect(drawn).toBe(1)
+  // A few milliseconds. Left to React it is until the euros come, or the sign-in gives up: some eight seconds.
+  expect(empty).toBeLessThan(2000)
+  asked.forEach(({ pass }) => pass())
 })
 
 test('a link pressed while a choice is on its way is followed, whatever comes to the page meanwhile', async ({ page }) => {
