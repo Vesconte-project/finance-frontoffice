@@ -147,6 +147,8 @@ test('the year sold is dragged or moved with the arrows, and a past year is pres
   await page.keyboard.press('Home')
   await expect(chapter(page, 'buying')).toContainText('Bought in 1984')
   await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 1984: the (owner|renter) had \d+% of the price more/)
+  // Every mark on the screen is said, and not only that of the year that is chosen.
+  await expect(bought).toHaveAccessibleDescription(/^Years of inflation above 5%: \d{4}/)
   // The length is one for both chapters.
   await chapter(page, 'buying').getByRole('radio', { name: '20 years' }).click()
   await expect(chapter(page, 'buying').getByRole('heading', { name: 'Bought in each year, sold twenty years later' })).toBeVisible()
