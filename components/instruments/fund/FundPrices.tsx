@@ -11,6 +11,7 @@ import tools from '@/components/stocks/ExpandedChart.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { useNear } from '@/hooks/useNear'
+import { canExpandHistory } from '@/lib/stock-history-state'
 import type { FundBars } from '@/lib/instruments/fund-parts'
 import styles from './FundPrices.module.css'
 
@@ -23,12 +24,15 @@ const FundTechnicals = dynamic(() => import('./FundTechnicals'), { ssr: false, l
 /** A history that did not load is no answer: the reader can ask again. */
 const wholeOf = (held: ReturnType<typeof useFundBars>['held']) => { const bars = dataOf<FundBars>(held); return bars && bars.daily.status !== 'loaded' && bars.daily.status !== 'empty' && bars.full.status !== 'loaded' ? 'failed' as const : held }
 
+/** The candles and the expanded chart offer every range, so the last year alone is not enough for them. */
+const completeOf = (held: ReturnType<typeof useFundBars>['held']) => { const bars = dataOf<FundBars>(held); return bars && !canExpandHistory(bars.full.status === 'loaded' ? 'loaded' : 'error', bars.full.rows.length) ? 'failed' as const : held }
+
 /**
  * The growth of a fund, with its candles and its expanded chart. The line is what the page came with and stays until the bars are
  * here, and when they do not come. Usage: in the place of the page's first `InstrumentHero`.
  */
 export function FundGrowth({ code, page, ...hero }: Of & ComponentProps<typeof InstrumentHero>) {
-  const [wants, setWants] = useState<'line' | 'candles' | 'expanded'>('line'), { held: came, ask, again } = useFundBars(), held = wholeOf(came), bars = dataOf<FundBars>(held)
+  const [wants, setWants] = useState<'line' | 'candles' | 'expanded'>('line'), { held: came, ask, again } = useFundBars(), held = completeOf(came), bars = dataOf<FundBars>(held)
   const asked = useDisplayCurrencyParam()
   const pressed = useRef<'candles' | 'expanded' | null>(null), candles = useRef<HTMLButtonElement>(null), expand = useRef<HTMLButtonElement>(null)
   const want = (next: 'candles' | 'expanded') => { pressed.current = next; setWants(next); ask() }

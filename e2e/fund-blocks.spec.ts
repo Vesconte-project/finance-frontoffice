@@ -65,6 +65,26 @@ test('without the bars the line stays, and the reader can ask for them again', a
   await expect(button(page, 'Show line')).toBeVisible()
 })
 
+test('a last year without the whole history is not opened as if it were whole: the line stays, and the reader can ask again', async ({ page }) => {
+  let broken = true
+  await page.route('**/api/funds/QAFLC/bars*', async (route) => {
+    const response = await route.fetch(), bars = await response.json()
+    await route.fulfill({ response, json: broken ? { ...bars, full: { ...bars.full, status: 'error', rows: [] } } : bars })
+  })
+  await page.goto('/funds/QAFLC')
+  await streamed(page)
+  for (const name of ['Show candles', 'Expand chart']) {
+    await button(page, name).press('Enter')
+    await expect(button(page, 'Try again').first()).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('main').getByText(/since 20\d\d, with payouts/).first()).toBeVisible()
+    await expect(button(page, name)).toBeVisible()
+  }
+  broken = false
+  await button(page, 'Try again').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
 test('a block that does not come says so and comes when asked again, and the others are there', async ({ page }) => {
   let broken = true
   await standIn(page, 'events')

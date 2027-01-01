@@ -193,7 +193,7 @@
 
 /* ---------------------------------------------------------------- Growth block */
 
-.block { gap: 0.75rem; }
+.block.block { gap: 0.75rem; }
 .blockHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .blockTitle { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text); }
 .blockFigure { display: flex; align-items: baseline; gap: 0.5rem; margin: 0; }

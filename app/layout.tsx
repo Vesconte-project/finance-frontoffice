@@ -9,6 +9,7 @@ import TabTitleWhileLoading from '@/components/TabTitleWhileLoading'
 import RestoredPage from '@/components/arrival/RestoredPage'
 import ConditionalFooter from '@/components/ConditionalFooter'
 import SiteFooter from '@/components/SiteFooter'
+import SiteBody from '@/components/early-input/SiteBody'
 import ThemeSync from '@/components/theme/ThemeSync'
 import { clerkAppearance } from '@/lib/clerk-appearance'
 import { earlyInputScript } from '@/lib/early-input'
@@ -119,7 +120,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: earlyInputScript() }} />
       </head>
-      <body className="min-h-full flex flex-col">
+      <SiteBody className="min-h-full flex flex-col">
         <ThemeSync />
         <ClerkProvider appearance={clerkAppearance}>
           <SignInInTurn />
@@ -134,7 +135,7 @@ export default function RootLayout({
             </ConditionalFooter>
           </ScrollRuntimeProvider>
         </ClerkProvider>
-      </body>
+      </SiteBody>
     </html>
   );
 }

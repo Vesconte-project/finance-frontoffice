@@ -4,7 +4,7 @@ import { posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** A change to one of these asks for the browser tests whatever it says. What they read, they bring with them. */
-const ASKS = /^(app\/|assistant-frame\/|components\/|hooks\/|public\/|e2e\/|playwright\.|next\.config\.|postcss\.config\.|tsconfig\.json$|proxy\.ts$|instrumentation(-client)?\.ts$|vercel\.json$|package-lock\.json$|scripts\/(ci-scope|check-browser-qa|e2e-backend-stub)\.mjs$|\.github\/workflows\/(frontend-qa|ci)\.yml$)/
+const ASKS = /^(app\/|assistant-frame\/|components\/|hooks\/|public\/|e2e\/|playwright\.|next\.config\.|postcss\.config\.|tsconfig\.json$|proxy\.ts$|instrumentation(-client)?\.ts$|vercel\.json$|package-lock\.json$|\.npmrc$|scripts\/(ci-scope|check-browser-qa|e2e-backend-stub)\.mjs$|\.github\/workflows\/(frontend-qa|ci)\.yml$)/
 /** Pages for robots alone: what only they read needs a build and no browser. */
 const FOR_ROBOTS = ['app/robots.ts', 'app/sitemap.ts']
 const READS = /\.(?:[cm]?[jt]sx?|css)$/
@@ -44,7 +44,7 @@ export function readers(tree, read) {
   return (file) => {
     if (FOR_ROBOTS.includes(file)) return 'build'
     // Nothing tells who read a file that is gone, so a page did, unless it was a unit test or a document.
-    if (ASKS.test(file) || pages.has(file) || (!files.has(file) && !/^(tests|docs)\/|\.md$/.test(file))) return 'browser'
+    if (ASKS.test(file) || pages.has(file) || (!files.has(file) && !/^tests\/.*\.test\.|^docs\/|\.md$/.test(file))) return 'browser'
     return robots.has(file) ? 'build' : null
   }
 }

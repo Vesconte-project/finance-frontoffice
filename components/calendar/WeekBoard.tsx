@@ -143,7 +143,7 @@ export default function WeekBoard({ days, today, filtered, partial, empty, day, 
   return (
     <>
       <div ref={board} className={styles.week} data-open={day ? '' : undefined}>
-        <div className={styles.heads} role="group" aria-label="Days of the week" style={{ '--days': strip.length } as CSSProperties}>
+        <div className={styles.heads} role="group" data-one-of="" aria-label="Days of the week" style={{ '--days': strip.length } as CSSProperties}>
           {strip.map((item, index) => {
             const count = item.companies.length + item.releases.length
             const current = wide ? item.date === day : item.date === chosen
