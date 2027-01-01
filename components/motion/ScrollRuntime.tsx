@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import Lenis from 'lenis'
 import { PLACE_KEPT_EVENT } from '@/components/page-room/place-kept'
 import type { SceneTools } from './scroll-scenes'
@@ -211,12 +211,16 @@ class ScrollRuntimeController {
   }
 }
 
-type ScrollRuntimeContextValue = {
-  reducedMotion: boolean
-  runtime: ScrollRuntimeController
-}
+// Holds only what never changes. The provider is over every page, and a value that changes there while a part of the page
+// is still coming from the server makes React draw that part again by itself, so for a moment it is there twice.
+const ScrollRuntimeContext = createContext<ScrollRuntimeController | null>(null)
 
-const ScrollRuntimeContext = createContext<ScrollRuntimeContextValue | null>(null)
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+const watchReducedMotion = (changed: () => void) => {
+  const media = window.matchMedia(REDUCED_MOTION)
+  media.addEventListener('change', changed)
+  return () => media.removeEventListener('change', changed)
+}
 
 type ScrollRuntimeProviderProps = {
   children: ReactNode
@@ -228,17 +232,15 @@ export function ScrollRuntimeProvider({
   defaultProfile = 'standard',
 }: ScrollRuntimeProviderProps) {
   const runtime = useMemo(() => new ScrollRuntimeController(defaultProfile), [defaultProfile])
-  const [reducedMotion, setReducedMotion] = useState(false)
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const media = window.matchMedia(REDUCED_MOTION)
     const root = document.documentElement
     let cleanupMode = () => {}
 
     const applyMode = () => {
       runtime.deactivate()
       cleanupMode()
-      setReducedMotion(media.matches)
       runtime.syncProfileAttribute()
 
       if (media.matches) {
@@ -303,9 +305,7 @@ export function ScrollRuntimeProvider({
     }
   }, [runtime])
 
-  const value = useMemo(() => ({ reducedMotion, runtime }), [reducedMotion, runtime])
-
-  return <ScrollRuntimeContext.Provider value={value}>{children}</ScrollRuntimeContext.Provider>
+  return <ScrollRuntimeContext.Provider value={runtime}>{children}</ScrollRuntimeContext.Provider>
 }
 
 export function ScrollExperience({
@@ -322,8 +322,10 @@ export function ScrollExperience({
   return children
 }
 
+/** The page's scroll, and whether the reader asked for less motion: false in what the server draws, and right once it is live. */
 export function useScrollRuntime() {
-  const context = useContext(ScrollRuntimeContext)
-  if (!context) throw new Error('useScrollRuntime must be used within ScrollRuntimeProvider')
-  return context
+  const runtime = useContext(ScrollRuntimeContext)
+  if (!runtime) throw new Error('useScrollRuntime must be used within ScrollRuntimeProvider')
+  const reducedMotion = useSyncExternalStore(watchReducedMotion, () => window.matchMedia(REDUCED_MOTION).matches, () => false)
+  return { reducedMotion, runtime }
 }
