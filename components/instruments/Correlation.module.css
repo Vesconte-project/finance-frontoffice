@@ -767,15 +767,59 @@
   }
 }
 
-/* As tall as its rows and what is around them, while they are read. */
+/* As tall as its rows and what is around them, while they are read: of a fund by how many, and of a coin and of an index, which always have as many. Narrower than the first step, the name and the figures of a row stand one over the other. */
 .room {
-  --correlation-room: calc(26.6rem + var(--rows) * 14.4rem);
+  --correlation-room: calc(39rem + var(--rows) * 15.5rem);
   display: grid;
   min-width: 0;
 }
 
+.room[data-of='coin'] {
+  --correlation-room: 110.5rem;
+}
+
+.room[data-of='index'] {
+  --correlation-room: 100.3rem;
+}
+
+@container research-chapter (width >= 20.75rem) {
+  .room {
+    --correlation-room: calc(37.9rem + var(--rows) * 13rem);
+  }
+
+  .room[data-of='coin'] {
+    --correlation-room: 96.2rem;
+  }
+
+  .room[data-of='index'] {
+    --correlation-room: 87rem;
+  }
+}
+
+@container research-chapter (width >= 23rem) {
+  .room {
+    --correlation-room: calc(36.4rem + var(--rows) * 12.2rem);
+  }
+
+  .room[data-of='coin'] {
+    --correlation-room: 92.7rem;
+  }
+
+  .room[data-of='index'] {
+    --correlation-room: 84.4rem;
+  }
+}
+
 @container research-chapter (width >= 76rem) {
   .room {
-    --correlation-room: calc(27.5rem + var(--rows) * 9.4rem);
+    --correlation-room: calc(28.2rem + var(--rows) * 9.3rem);
+  }
+
+  .room[data-of='coin'] {
+    --correlation-room: 73.7rem;
+  }
+
+  .room[data-of='index'] {
+    --correlation-room: 62.9rem;
   }
 }

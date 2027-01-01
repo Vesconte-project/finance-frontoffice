@@ -82,7 +82,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           map: { blocks: { 'Fund holdings by size': (waiting) => <OfShares study={first}><SizeBlock {...here} answer={map} here={mapHere} waiting={waiting} /></OfShares> } },
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
           ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated} waiting={waiting} /></OfShares> } } }),
-          'moved-with': { blocks: { Correlation: (waiting) => <OfShares study={first}><LinksBlock {...here} links={links} waiting={waiting} /></OfShares> } },
+          'moved-with': { blocks: { Correlation: (waiting) => <OfShares study={first}><LinksBlock {...here} of="index" links={links} waiting={waiting} /></OfShares> } },
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
         },

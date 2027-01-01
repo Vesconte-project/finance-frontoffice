@@ -112,7 +112,7 @@ const sectorNote = ({ share, drawn }: NonNullable<FundRiver['sectors']>) => {
 }
 
 export function Exposure({ code, page, river, moves }: From & { /** Null for a fund known to have none of it, as `moves`. */ river: Promise<Answer<FundRiver | null>> | null; moves: Promise<Answer<FundMoves>> | null }) {
-  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }, room = correlationRoom(rowsBeside(code))
+  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }, room = correlationRoom({ rows: rowsBeside(code) })
   return (
     <InstrumentPage
       lead={river && (

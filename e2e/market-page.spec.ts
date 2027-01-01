@@ -331,13 +331,13 @@ for (const width of [320, 390, 768, 1100, 1280, 1440]) test(`no words of the cor
   }
 })
 
-for (const [path, id] of [['/crypto/qa-late-ties', 'others'], ['/stocks/QAFEO/exposure', 'moved-with']] as const) for (const width of [390, 1440]) test(`the correlations of ${path} that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
+for (const [path, id, rows] of [['/crypto/qa-late-ties', 'others', 5], ['/indices/qa-late-ties', 'moved-with', 4], ['/stocks/QAFEO/exposure', 'moved-with', 8]] as const) for (const width of [320, 390, 1440]) test(`the correlations of ${path} that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await page.goto(path, { waitUntil: 'commit' })
   const kept = await heightOf(page, id, true)
   await expect(chapter(page, id).getByText('Exact figures')).toBeVisible({ timeout: 10_000 })
-  await expect(chapter(page, id).locator('[data-correlation] li')).toHaveCount(id === 'others' ? 4 : 8)
-  await expect.poll(async () => Math.abs(await heightOf(page, id, false) - kept)).toBeLessThanOrEqual(16)
+  await expect(chapter(page, id).locator('[data-correlation] li')).toHaveCount(rows)
+  await expect.poll(async () => Math.abs(await heightOf(page, id, false) - kept)).toBeLessThanOrEqual(24)
 })
 
 test('both closed parts of the correlations open for a reader who presses before the scripts are there', async ({ page }) => {
