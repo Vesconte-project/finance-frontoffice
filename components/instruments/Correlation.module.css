@@ -784,7 +784,7 @@
 
 @container research-chapter (width >= 20.75rem) {
   .room {
-    --correlation-room: calc(37.9rem + var(--rows) * 13rem);
+    --correlation-room: calc(37.9rem + var(--rows) * 13.75rem);
   }
 
   .room[data-of='coin'] {
@@ -793,6 +793,13 @@
 
   .room[data-of='index'] {
     --correlation-room: 87rem;
+  }
+}
+
+/* A row of a fund has one line less from here. */
+@container research-chapter (width >= 21.75rem) {
+  .room {
+    --correlation-room: calc(37.9rem + var(--rows) * 13rem);
   }
 }
 
