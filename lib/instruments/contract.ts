@@ -58,8 +58,7 @@ export function isPending(payload: unknown, part?: string): boolean {
   return part === undefined ? pending.length > 0 : pending.includes(part)
 }
 
-/** Who the answer is about: the instrument it was asked for, and its name. */
-/** `kinds`: what it can be. Nobody has said yet what an `unclassified` listing is. */
+/** Who the answer is about: the instrument it was asked for, and its name. `kinds`: what it can be. Nobody has said yet what an `unclassified` listing is. */
 export function headOf(payload: unknown, id: string, ...kinds: readonly (InstrumentKind | 'unclassified')[]): { raw: Raw; name: string } {
   const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument')
   if (head.id !== id) refuse('instrument.id')
