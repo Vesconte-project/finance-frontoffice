@@ -18,7 +18,7 @@ type Case = {
 const { cases } = JSON.parse(readFileSync('tests/fixtures/home-costs-cases.json', 'utf8')) as { cases: Case[] }
 const of = (percent: number | null) => (percent ?? 0) / 100
 
-function read({ input: i, letting: l, past }: Case): { home: Home; letting: Letting; path: Years; past: { years: Map<number, PastYear>; bought: number } | null } {
+function read({ input: i, letting: l, past, years: held }: Case): { home: Home; letting: Letting; path: Years; past: { years: Map<number, PastYear>; bought: number } | null } {
   const byRoom = l.let_by_room === 1, loan = i.loan_rate !== null
   const home: Home = {
     price: i.price!, rent: of(i.rent), own: loan ? of(i.own_money) : 1, buying: of(i.cost_of_buying), selling: of(i.cost_of_selling), upkeep: of(i.upkeep), insurance: of(i.insurance), yearlyTax: of(i.yearly_tax),
@@ -29,9 +29,9 @@ function read({ input: i, letting: l, past }: Case): { home: Home; letting: Lett
     management: of(l.management), taxOnRent: of(l.tax_on_rent), lossOff: l.loss_off_salary === 1 ? of(l.salary_tax) : 0, taxOnGain: of(l.tax_on_gain),
   }
   if (!past) return { home, letting, path: steady(of(i.home_prices), of(i.rents), of(i.invested)), past: null }
-  const years = new Map(Object.keys(past.prices).map(Number).map((year) => [year, { year, price: past.prices[year], rent: past.rents[year], loanRate: past.loanRates[year] == null ? null : of(past.loanRates[year]), bondYield: of(past.bondYields[year] ?? 0) }]))
+  const years = new Map(Object.keys(past.prices).map(Number).map((year) => [year, { year, price: past.prices[year], rent: past.rents[year], loanRate: past.loanRates[year] == null ? null : of(past.loanRates[year]), bondYield: past.bondYields[year] == null ? null : of(past.bondYields[year]) }]))
   // The loan of the past is there only where its rate is.
-  const was = boughtIn(years, past.bought, home, past.now)!
+  const was = boughtIn(years, past.bought, home, past.now, held)!
   return { home: was.home, letting: { ...letting, own: was.home.own === 1 ? 1 : letting.own }, path: was.path, past: { years, bought: past.bought } }
 }
 
@@ -121,14 +121,14 @@ test('the one yearly return is found however large or small it is', () => {
 
 test('a past home has its own first loan rate, and bonds are bought again after ten years', () => {
   const years = new Map(Array.from({ length: 21 }, (_, at) => [2000 + at, { year: 2000 + at, price: 50 + at * 2.5, rent: 100, loanRate: at === 0 ? 0.07 : 0.01, bondYield: at < 10 ? 0.05 : 0.01 }]))
-  const was = boughtIn(years, 2000, { ...HOME, own: 0.2, loanRate: 0.03 }, { price: 125, rent: 125 })!
+  const was = boughtIn(years, 2000, { ...HOME, own: 0.2, loanRate: 0.03 }, { price: 125, rent: 125 }, 20)!
   assert.equal(was.home.loanRate, 0.07)
   // Of today a rent is 5% of the price: rents were 100/125 of it, and prices 50/125.
   assert.ok(Math.abs(was.home.rent - 0.1) < 1e-12)
   assert.equal(was.path.value(20), 2)
   assert.deepEqual([0, 9, 10, 19].map(was.path.invested), [0.05, 0.05, 0.01, 0.01])
   assert.ok(Math.abs(bondsOver(was.path, 20) - (Math.sqrt(1.05 * 1.01) - 1)) < 1e-12)
-  assert.equal(boughtIn(years, 1990, HOME, { price: 125, rent: 125 }), null)
+  assert.equal(boughtIn(years, 1990, HOME, { price: 125, rent: 125 }, 10), null)
 })
 
 test('of a crossing on each side, the nearer is given', () => {
@@ -145,4 +145,17 @@ test('of two changes in home prices at which both have the same, the one nearest
   const near = evenHomePrices(home, at(0.02), 30, 0.02)!, far = evenHomePrices(home, at(-0.4), 30, -0.4)!
   assert.ok(near > -0.03 && near < 0.02 && far < -0.03)
   for (const found of [near, far]) assert.ok(Math.abs(ahead(found)) < 1e-6)
+})
+
+test('a bond yield of 0% or below is one, and a home whose bonds have none cannot be worked out', () => {
+  const NOW = { price: 100, rent: 100 }, flat = (yields: Record<number, number | null>) => new Map(Array.from({ length: 21 }, (_, at): [number, PastYear] => [2000 + at, { year: 2000 + at, price: 100, rent: 100, loanRate: 0, bondYield: at in yields ? yields[at] : 0.05 }]))
+  const was = (yields: Record<number, number | null>, held = 20) => boughtIn(flat(yields), 2000, { ...HOME, own: 0.2 }, NOW, held)
+  assert.deepEqual([0, 9, 10, 19].map(was({ 0: 0, 10: 0 })!.path.invested), [0, 0, 0, 0])
+  assert.deepEqual([0, 9, 10, 19].map(was({ 0: -0.005, 10: 0 })!.path.invested), [-0.005, -0.005, 0, 0])
+  assert.equal(bondsOver(was({ 0: 0, 10: 0 })!.path, 20), 0)
+  // A loan at 0% is a loan.
+  assert.deepEqual([was({})!.home.own, was({})!.home.loanRate], [0.2, 0])
+  assert.deepEqual([was({ 0: 0, 10: null }), was({ 0: null, 10: 0 })], [null, null])
+  // Sold after ten years, no second bond is bought.
+  assert.ok(was({ 0: 0, 10: null }, 10))
 })

@@ -24,7 +24,7 @@ test('what a country begins with says of each value whose it is', () => {
   assert.equal(came.average, null)
   assert.ok('holds' in came.past && came.past.withLoan)
   // Rates of the past are fractions, as the arithmetic takes them.
-  assert.ok('holds' in came.past && came.past.years.every(({ bondYield }) => bondYield < 0.2))
+  assert.ok('holds' in came.past && came.past.years.every(({ bondYield }) => bondYield !== null && bondYield < 0.2))
   assert.deepEqual(came.sources.today.map(({ figures, ours }) => [figures, ours]), [[['average price', 'average rent', 'changes in home prices'], ['changes in home prices']], [['government bonds', 'loan rate'], []]])
   assert.deepEqual(came.sources.past.map(({ figures }) => figures), [[], [], ['inflation']])
   // Letting rests on fewer: no average rent, no price changes and no inflation.
@@ -121,4 +121,13 @@ test('years without a loan rate come with why, and what is counted in another wa
   const old = past('qa-homes')
   assert.deepEqual([old.breaks, why(old, 2005)], [{ loans: [], rents: [], prices: [], bonds: [] }, null])
   for (const change of [(sent: Json) => { sent.history.years[0].noLoanRate = 'lost' }, (sent: Json) => { sent.history.breaks = [{ figure: 'wages', breaks: ['2005-09-01'] }] }, (sent: Json) => { sent.history.breaks = [{ figure: 'rent_index', breaks: [] }] }]) assert.throws(() => read('qa-homes', change))
+})
+
+test('a rate of 0% or below is a rate, and one that there is not stays so', () => {
+  const { past } = read('qa-homes', (sent) => {
+    const at = (year: number) => sent.history.years.find((one: Json) => one.year === year)
+    Object.assign(at(1990), { bondYield: 0, loanRate: 0 }); Object.assign(at(1991), { bondYield: -0.5, loanRate: -0.1 }); Object.assign(at(2024), { bondYield: null, loanRate: null })
+  })!
+  assert.ok('years' in past)
+  assert.deepEqual([1990, 1991, 2024].map((year) => past.years.find((one) => one.year === year)!).map(({ bondYield, loanRate }) => [bondYield, loanRate]), [[0, 0], [-0.005, -0.001], [null, null]])
 })

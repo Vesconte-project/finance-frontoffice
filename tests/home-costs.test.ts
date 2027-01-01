@@ -237,9 +237,24 @@ test('a year of buying without a loan rate keeps its place, says why, and is cou
   assert.match(past.headline, new RegExp(` of ${whole.items.length - 5} years$`))
   // The other years are what they were.
   for (const { year, difference } of past.items) if (difference !== null) assert.equal(difference, whole.items.find((one) => one.year === year)!.difference)
-  // Ten years after 2017 are not over: no place is kept after the last year of buying.
+  // Ten years after 2017 are not over: no place is kept for a home that could not have been sold.
   assert.match(pastView(ANEW, UNCHANGED, 10, null)!.overlaps, /No loan rate for 2005 and 2007: counted in another way from a month in each\.$/)
   assert.match(pastView(pastWith(({ years }) => ({ years: years.map((one) => (one.year === 2007 ? { ...one, noLoanRate: 'not_published' } : one)) })), UNCHANGED, 10, null)!.overlaps, /No loan rate for 1995 and 2007: not published for the whole year\. No loan rate for 2005: counted in another way from a month in that year\.$/)
+})
+
+test('an empty year at the end keeps its place, up to the last home that could have been sold', () => {
+  const last = (costs: HomeCosts, held: number) => { const { items, overlaps, chosen } = pastView(costs, UNCHANGED, held, null)!, { year, gap } = items[items.length - 1]; return { year, lacks: gap?.said, overlaps, chosen } }
+  // Figures to 2025: bought in 2005, sold in 2025. The year it opens on is one with figures.
+  const twenty = last(ANEW, 20)
+  assert.deepEqual([twenty.year, twenty.lacks, twenty.chosen], [2005, 'No loan rate', 2004])
+  assert.match(twenty.overlaps, /No loan rate for 2005: counted in another way from a month in that year\.$/)
+  // Figures to 2024: bought in 2019, sold in 2024.
+  const shorter = pastWith(({ years, holds }) => ({ years: years.filter(({ year }) => year <= 2024), holds: holds.map((one) => { const own = (bought: readonly number[]) => bought.filter((year) => year + one.years <= 2024); return { ...one, bought: own(one.bought), inFull: { ...one.inFull, bought: own(one.inFull.bought) } } }) })), five = last(shorter, 5)
+  assert.deepEqual([five.year, five.lacks, five.chosen], [2019, 'No loan rate', 2018])
+  assert.match(five.overlaps, /No loan rate for 2005, 2007, 2017 and 2019: counted in another way from a month in each\.$/)
+  // The same in letting, and no year is added where none is missing.
+  assert.deepEqual(letPastView(ANEW, UNCHANGED, 20)!.items.at(-1)!.year, 2005)
+  assert.deepEqual([last(ALL, 20).year, last(ALL, 20).lacks], [2005, undefined])
 })
 
 test('a year without a loan rate can be chosen, and says what it lacks in the place of its figures', () => {
@@ -265,16 +280,33 @@ test('a backend that does not say why has its empty years too, and a past withou
 
 test('a year of buying that the bond yield takes away says so, and of which year where it is a later one', () => {
   const lacks = (one: { years: number; bought: readonly number[] }) => one.bought.filter((year) => ![1999].includes(year) && !(one.years === 20 && year === 1989))
-  const bonds = pastWith(({ years, holds, breaks }) => ({ breaks: { ...breaks, bonds: ['1990-01', '1999-06'] }, years: years.map((one) => (one.year === 1999 ? { ...one, bondYield: 0 } : one)), holds: holds.map((one) => ({ ...one, bought: lacks(one), inFull: { ...one.inFull, bought: lacks({ years: one.years, bought: one.inFull.bought }) } })) }), ALL)
+  const bonds = pastWith(({ years, holds, breaks }) => ({ breaks: { ...breaks, bonds: ['1990-01', '1999-06'] }, years: years.map((one) => (one.year === 1999 ? { ...one, bondYield: null } : one)), holds: holds.map((one) => ({ ...one, bought: lacks(one), inFull: { ...one.inFull, bought: lacks({ years: one.years, bought: one.inFull.bought }) } })) }), ALL)
   const five = pastView(bonds, UNCHANGED, 5, 1999)!, twenty = pastView(bonds, UNCHANGED, 20, 1989)!
   assert.match(five.overlaps, /since 1984\. No bond yield for 1999: counted in another way from a month in that year\.$/)
   assert.deepEqual(five.empty, { title: 'Bought in 1999', reason: 'No bond yield', also: 'Counted in another way from a month in 1999.' })
-  // Kept for twenty years, a home of 1989 needs the bonds of 1999 too.
-  assert.match(twenty.overlaps, /No bond yield for 1999: counted in another way from a month in that year\.$/)
+  // Kept for twenty years, a home of 1989 needs the bonds of 1999 too, and one of 1999 has its place as well.
+  assert.match(twenty.overlaps, /since 1984\. No bond yield for 1999: counted in another way from a month in that year\. A home bought in 1989 needs it too\.$/)
   assert.deepEqual(twenty.items.filter(({ gap }) => gap).map(({ year }) => year), [1989, 1999])
   assert.deepEqual(twenty.empty, { title: 'Bought in 1989', reason: 'No bond yield for 1999', also: 'Counted in another way from a month in 1999.' })
   const { loan, without, bonds: same, none, said } = letPastView(bonds, UNCHANGED, 5)!.items.find(({ year }) => year === 1999)!
   assert.deepEqual([loan, without, same, none, said], [null, null, undefined, 'No bond yield', 'bond yields counted in another way'])
+})
+
+test('a bond yield of 0% or below is a yield: only the year that has none is named', () => {
+  const view = (yields: Record<number, number | null>, gone: readonly number[]) => {
+    const own = (bought: readonly number[]) => bought.filter((year) => !gone.includes(year))
+    return pastWith(({ years, holds }) => ({ years: years.map((one) => (one.year in yields ? { ...one, bondYield: yields[one.year] } : one)), holds: holds.map((one) => (one.years === 20 ? { ...one, bought: own(one.bought), inFull: { ...one.inFull, bought: own(one.inFull.bought) } } : one)) }), ALL)
+  }
+  const later = pastView(view({ 1990: 0, 2000: null }, [1990, 2000]), UNCHANGED, 20, 1990)!, first = pastView(view({ 1990: null, 2000: 0 }, [1990]), UNCHANGED, 20, 1990)!
+  assert.deepEqual([later.empty!.reason, first.empty!.reason], ['No bond yield for 2000', 'No bond yield'])
+  assert.match(later.overlaps, /since 1984\. No bond yield for 2000\. A home bought in 1990 needs it too\.$/)
+  assert.match(first.overlaps, /No bond yield for 1990\.$/)
+  for (const yields of [{ 1990: 0, 2000: 0 }, { 1990: -0.005, 2000: 0 }]) {
+    const whole = pastView(view(yields, []), UNCHANGED, 20, 1990)!, let_ = letPastView(view(yields, []), UNCHANGED, 20)!.items.find(({ year }) => year === 1990)!
+    assert.ok(whole.empty === null && whole.items.every(({ gap }) => gap === null))
+    assert.equal(whole.items.length, pastView(ALL, UNCHANGED, 20, null)!.items.length)
+    assert.ok(Math.abs(let_.bonds! - (yields[1990] === 0 ? 0 : (Math.sqrt(0.995) - 1) * 100)) < 1e-9)
+  }
 })
 
 test('letting keeps the place of a year without a loan rate, with its return without a loan', () => {
@@ -291,7 +323,11 @@ test('letting keeps the place of a year without a loan rate, with its return wit
 })
 
 test('the note names loans counted in another way once, and since when', () => {
-  for (const held of [5, 10]) assert.match(pastView(ANEW, UNCHANGED, held, null)!.note, /Loan rates are of home loans still being paid, older ones too, 1984 to 2002; then of new and renegotiated home loans, 2003 to 2025\. Who bought then may have paid another rate\. Loan rates: counted in another way since Apr 2019, and 4 times before\. /)
+  const said = (held: number) => pastView(ANEW, UNCHANGED, held, null)!.note, of = 'Loan rates are of home loans still being paid, older ones too, 1984 to 2002; then of new and renegotiated home loans, 2003 to 2025. Who bought then may have paid another rate. Loan rates: counted in another way since'
+  assert.ok(said(5).includes(`${of} Apr 2019, and 4 times before. `))
+  // Nothing is said of a change after the last year shown.
+  assert.ok(said(10).includes(`${of} Sep 2005, Jan 2007 and Oct 2007. `))
+  assert.ok(said(20).includes(`${of} Sep 2005. `))
 })
 
 test('where a new way of counting is why the past begins, it is not called the first year with figures', () => {

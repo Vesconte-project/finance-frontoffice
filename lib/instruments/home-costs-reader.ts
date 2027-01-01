@@ -63,8 +63,8 @@ function pastOf(value: unknown): PastHomes {
   oneOf('people_who_already_rent')(raw.rentsOf, 'history.rentsOf')
   if (withLoan !== loans.length > 0) refuse('history.loans')
   const years = each((item, where) => {
-    const one = object(item, where), bond = rate(one.bondYield, `${where}.bondYield`)
-    return { year: year(one.year, `${where}.year`), price: positive(one.price, `${where}.price`), rent: positive(one.rent, `${where}.rent`), loanRate: rate(one.loanRate, `${where}.loanRate`), bondYield: bond, highInflation: orNull(flag)(one.highInflation, `${where}.highInflation`), noLoanRate: maybe(oneOf(...NO_LOAN_RATE))(one.noLoanRate, `${where}.noLoanRate`) }
+    const one = object(item, where)
+    return { year: year(one.year, `${where}.year`), price: positive(one.price, `${where}.price`), rent: positive(one.rent, `${where}.rent`), loanRate: rate(one.loanRate, `${where}.loanRate`), bondYield: rate(one.bondYield, `${where}.bondYield`), highInflation: orNull(flag)(one.highInflation, `${where}.highInflation`), noLoanRate: maybe(oneOf(...NO_LOAN_RATE))(one.noLoanRate, `${where}.noLoanRate`) }
   })(raw.years, 'history.years'), known = new Map(years.map((one) => [one.year, one]))
   const newest = object(raw.now, 'history.now'), newestOf = (key: string) => periodOf(day(newest[`${key}Date`], `history.now.${key}Date`), EVERY(newest[`${key}Every`], `history.now.${key}Every`), `history.now.${key}Date`)
   const now = { price: positive(newest.price, 'history.now.price'), rent: positive(newest.rent, 'history.now.rent'), priceDate: newestOf('price'), rentDate: newestOf('rent') }
@@ -90,8 +90,7 @@ function pastOf(value: unknown): PastHomes {
     return inFull.bought.length ? { years: held, ...boughtIn(one, where, held, withLoan), inFull } : refuse(`${where}.inFull`)
   })(raw.holds, 'history.holds')
   if (!holds.length) refuse('history.holds')
-  // A year without a yield starts no home and no second bond, as was just seen.
-  return { withLoan, loans, breaks, now, holds, years: years.map((one) => ({ ...one, bondYield: one.bondYield ?? 0 })) }
+  return { withLoan, loans, breaks, now, holds, years }
 }
 
 /** Null where the country has no home prices: neither chapter has then anything to stand on. */
