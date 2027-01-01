@@ -303,7 +303,7 @@ test('what drove a run: every input in plain words, whole at every width, its co
 // state and in the served states that lengthen Checks (a seen hold-out; a set picked after results).
 // `asked checks` is one variant picked from the grid: its header names the variant's settings and Back to set.
 const PAGES = { overview: SET, checks: `${SET}?tab=checks`, 'all evidence': `${SET}?tab=checks&evidence=all`, 'asked checks': `${SET}?tab=checks&variant=v014`, falls: `${SET}?tab=falls`, costs: `${SET}?tab=costs`, variants: `${SET}?tab=variants` } as const
-// `holdout=kept` is sealed, or opened once the hold-out spec has opened it on this server.
+// `holdout=kept` is sealed.
 const STATES = ['set=kept', 'set=kept;holdout=kept', 'set=kept;holdout=seen', 'set=honest', 'set=honest;holdout=kept', 'set=honest;holdout=seen'] as const
 for (const plan of ['free', 'pro', 'internal'] as const) {
   for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
