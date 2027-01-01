@@ -112,6 +112,7 @@ export function PriceReturnsBlock({ periods, months, daily, converted, line, ...
   const stepped = ({ month }: Pick<Periods, 'month'>) => (month?.front ? canStep('These changes') : undefined)
   return (
     <ReturnsBlock
+      usual="commodity"
       {...block} title={CHANGES_TITLE}
       beside={{
         choices: [{ key: 'changes', label: 'Changes', options: [{ key: YEARLY, label: 'Yearly' }, ...PRICES.options.slice(0, months ? 2 : 1)], gone }],
@@ -175,6 +176,7 @@ export function PriceFallsBlock({ periods, months, line, ...block }: TimesOf & P
   const traded = `${OWN}/${TRADED}`, real = `${OWN}/${REAL}`
   return (
     <FallsBlock
+      usual="commodity"
       {...block}
       beside={{
         choices: [{ key: 'falls', label: 'Falls', options: [{ key: SHARES, label: 'Falls of shares' }, { key: OWN, label: 'Falls of the price' }] }, ...(months ? [{ ...PRICES, under: ['falls', OWN], gone } as const] : [])],

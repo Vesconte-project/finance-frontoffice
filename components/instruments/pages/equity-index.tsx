@@ -86,8 +86,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         tab: withoutChapters(BEING_BUILT.index.overview, [...(undated ? ['due'] : []), ...(partless ? ['moved'] : [])]),
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Growth" study={answer} waiting={waiting} /> },
-          falls: { blocks: { [FALLS_TITLE]: (waiting) => <OfShares study={first}><FallsBlock {...here} times={times} here={timesHere} own waiting={waiting} /></OfShares> } },
-          returns: { blocks: { [RETURNS_TITLE]: (waiting) => <OfShares study={first}><ReturnsBlock {...here} times={times} here={timesHere} waiting={waiting} /></OfShares> } },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <OfShares study={first}><FallsBlock usual="index" {...here} times={times} here={timesHere} waiting={waiting} /></OfShares> } },
+          returns: { blocks: { [RETURNS_TITLE]: (waiting) => <OfShares study={first}><ReturnsBlock usual="index" {...here} times={times} here={timesHere} waiting={waiting} /></OfShares> } },
           ...(partless ? {} : { moved: { blocks: { 'Return breakdown': (waiting: React.ReactNode) => <OfShares study={first}><ReturnPartsBlock {...here} title="Return breakdown" answer={parts} here={partsHere} rate={false} waiting={waiting} /></OfShares> } } }),
           map: { blocks: { 'Fund holdings by size': (waiting) => <OfShares study={first}><SizeBlock {...here} answer={map} here={mapHere} waiting={waiting} /></OfShares> } },
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },

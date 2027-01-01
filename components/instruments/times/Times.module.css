@@ -317,74 +317,136 @@
   }
 }
 
+/* On a phone a figure stands over its bar, which then has the whole width of its column. */
+@container times (max-width: 36rem) {
+  .track,
+  .table[data-table='falls'] .track {
+    --figure: 0rem;
+    --long-at: calc(var(--long) * 100%);
+    min-height: 2.375rem;
+  }
+
+  .track::before {
+    top: 1.25rem;
+  }
+
+  .track i {
+    top: 1.4375rem;
+    height: 12px;
+  }
+
+  .track b,
+  .track[data-side='left'] b {
+    top: 0;
+    right: auto;
+    left: 0;
+  }
+}
+
 @media (forced-colors: active) {
   .track i {
     border: 1px solid CanvasText;
   }
 }
 
-/* The room of a usual one, for an answer that comes after the page: six falls and two times of high inflation.
-   Below the last width each takes two lines. */
-.ownRoom {
-  min-height: 48rem;
-}
-
-.besideRoom {
-  min-height: var(--falls-room, 54.25rem);
+/* The room of a usual answer of its kind, for one that comes after the page: on a phone, where each row takes two lines
+   and a long list is cut; then with every row; then where the table has its columns side by side. */
+.fallsRoom {
+  min-height: var(--falls-phone);
 }
 
 .returnsRoom {
-  min-height: var(--returns-room, 44rem);
+  min-height: var(--returns-phone);
 }
 
-/* A coin has lived through two or three. */
-.fewRoom {
-  --falls-room: 32.5rem;
-}
-
-/* A commodity has seven, and a note under both. */
-.whole {
-  --falls-room: 60.25rem;
-  --returns-room: 48.25rem;
+@media (max-width: 379.98px) {
+  .fallsRoom {
+    min-height: var(--falls-narrow, var(--falls-phone));
+  }
 }
 
 @media (min-width: 768px) {
-  .besideRoom {
-    min-height: var(--falls-room, 50.5rem);
+  .fallsRoom {
+    min-height: var(--falls-lines);
   }
 
   .returnsRoom {
-    min-height: var(--returns-room, 42rem);
-  }
-
-  .fewRoom {
-    --falls-room: 27.5rem;
-  }
-
-  .whole {
-    --falls-room: 55.75rem;
-    --returns-room: 46.375rem;
+    min-height: var(--returns-lines);
   }
 }
 
-/* Where the table has its columns side by side: 48rem of its own, in a page with its margins. */
+/* 48rem of its own, in a page with its margins. */
 @container instrument-page (width > 51.1875rem) {
-  .besideRoom {
-    min-height: var(--falls-room, 34.25rem);
+  .fallsRoom {
+    min-height: var(--falls-wide);
   }
 
   .returnsRoom {
-    min-height: var(--returns-room, 38rem);
+    min-height: var(--returns-wide);
   }
+}
 
-  .fewRoom {
-    --falls-room: 21rem;
-  }
+/* Six falls, and two times of high inflation. */
+.six {
+  --falls-phone: 55.75rem;
+  --falls-lines: 50.5rem;
+  --falls-wide: 34.25rem;
+  --returns-phone: 43.75rem;
+  --returns-lines: 42rem;
+  --returns-wide: 35rem;
+}
 
-  .whole {
-    --falls-room: 37.125rem;
-    --returns-room: 38.75rem;
-  }
+/* A coin has lived through two or three. */
+.coin {
+  --falls-phone: 32.75rem;
+  --falls-lines: 27.5rem;
+  --falls-wide: 21rem;
+  --returns-phone: 43.75rem;
+  --returns-lines: 42rem;
+  --returns-wide: 35rem;
+}
+
+/* A commodity has two views and a note, and some have four times of high inflation. */
+.commodity {
+  --falls-phone: 61.25rem;
+  --falls-narrow: 62.25rem;
+  --falls-lines: 55.75rem;
+  --falls-wide: 37.125rem;
+  --returns-phone: 56.5rem;
+  --returns-lines: 52.75rem;
+  --returns-wide: 43rem;
+}
+
+/* A currency and a country’s yields have longer histories. */
+.long {
+  --falls-phone: 54.5rem;
+  --falls-lines: 61rem;
+  --falls-wide: 40rem;
+  --returns-phone: 49.5rem;
+  --returns-lines: 47.5rem;
+  --returns-wide: 38.5rem;
+}
+
+/* The shares of an index, twelve falls and a chart of them. */
+.index {
+  --falls-phone: 51.5rem;
+  --falls-narrow: 56rem;
+  --falls-lines: 62.5rem;
+  --falls-wide: 66.5rem;
+  --returns-phone: 54.25rem;
+  --returns-lines: 51.5rem;
+  --returns-wide: 41.25rem;
+}
+
+/* Those of a country, eight. */
+.country {
+  --falls-phone: 57.5rem;
+  --falls-narrow: 64rem;
+  --falls-lines: 47.5rem;
+  --falls-wide: 51.5rem;
+  --returns-phone: 49.5rem;
+  --returns-lines: 47.5rem;
+  --returns-wide: 38.5rem;
 }
 
 /* A panel with other views. The room is that of the first one, and what stopped the whole page is said once, by its first block. */
@@ -397,7 +459,7 @@
   display: none;
 }
 
-.whole:not(:has([data-first])) :is(.ownRoom, .besideRoom, .returnsRoom) {
+.whole:not(:has([data-first])) :is(.fallsRoom, .returnsRoom) {
   min-height: 0;
 }
 

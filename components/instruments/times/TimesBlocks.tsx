@@ -28,6 +28,8 @@ type Block = {
   chosen?: boolean
   /** The id of its chapter, where the page draws none around it: what has nothing to say is then not on the page. */
   chapter?: string
+  /** Whose usual number of falls and of years of high inflation gives the room of one that comes late: six falls and two times otherwise. */
+  usual?: 'coin' | 'commodity' | 'long' | 'index' | 'country'
   /** What says what the block will show, while the backend does not know the question. */
   waiting: ReactNode
 }
@@ -89,10 +91,10 @@ const joinedNote = (rows: readonly (LineOf | null)[]) => (rows.some((row) => row
 const notes = (...all: readonly (string | null | undefined)[]) => all.filter(Boolean).join(' ') || undefined
 const without = (title: string, reason: string): Said => ({ body: <MissingValue variant="label" subject={title} reason={reason} /> })
 
-/** Every fall of shares of 20% or more: an index's own, or the home or the world's with what the instrument did over the same dates. `own`: known to be of the first kind, and `few`: of an instrument that has lived through few of them, for their room. */
-export function FallsBlock({ own = false, few = false, ...block }: Block & { own?: boolean; few?: boolean; beside?: Beside }) {
+/** Every fall of shares of 20% or more: an index's own, or the home or the world's with what the instrument did over the same dates. */
+export function FallsBlock(block: Block & { beside?: Beside }) {
   return (
-    <Of {...block} title={FALLS_TITLE} room={own ? styles.ownRoom : few ? `${styles.besideRoom} ${styles.fewRoom}` : styles.besideRoom}>
+    <Of {...block} title={FALLS_TITLE} room={`${styles.fallsRoom} ${styles[block.usual ?? 'six']}`}>
       {({ id, kind, currency, falls }) => {
         const { missing, list, of } = falls
         if (missing || !list) return without(FALLS_TITLE, fallsNone(falls, kind))
@@ -113,7 +115,7 @@ export function FallsBlock({ own = false, few = false, ...block }: Block & { own
 /** 1, 3 and 10 years and since the first one, then the years of high inflation, on one scale. `title`: that of its chapter. */
 export function ReturnsBlock({ title = RETURNS_TITLE, ...block }: Block & { title?: string; beside?: Beside }) {
   return (
-    <Of {...block} title={title} room={styles.returnsRoom}>
+    <Of {...block} title={title} room={`${styles.returnsRoom} ${styles[block.usual ?? 'six']}`}>
       {({ id, kind, currency, falls, periods }) => {
         const { measure, missing } = periods
         if (missing || !measure) return without(title, periodsNone(missing ?? 'no_value', falls.missing, kind))

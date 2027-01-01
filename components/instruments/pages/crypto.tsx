@@ -35,7 +35,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" study={study} money={money} waiting={waiting} /> },
-          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock few {...at} times={times} here={timesHere} waiting={waiting} /> } },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock usual="coin" {...at} times={times} here={timesHere} waiting={waiting} /> } },
           returns: { blocks: { [RETURNS_TITLE]: (waiting) => <ReturnsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
           slice: { measure: MEASURES.dividends, blocks: { 'Portfolio with {name}': (waiting) => <PortfolioBlock {...at} portfolio={portfolio} waiting={waiting} /> } },
           entry: { measure: MEASURES.revenue, blocks: { 'Returns by holding period': () => <YearsBlock {...at} years={years} /> } },

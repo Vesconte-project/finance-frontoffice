@@ -88,8 +88,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         ...(known ? { tab: ACROSS } : {}),
         real: {
           study: { whole: (waiting) => <StudyChapter {...said} study={answer} line={line} auctions={auctions} waiting={waiting} /> },
-          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock {...at} chosen={line !== viewDefault(maturity)} times={times} here={timesHere} waiting={waiting} /> } },
-          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock {...at} chosen={line !== viewDefault(maturity)} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock usual="long" {...at} chosen={line !== viewDefault(maturity)} times={times} here={timesHere} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock usual="long" {...at} chosen={line !== viewDefault(maturity)} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
           pay: { measure: RATE, blocks: {
             'Interest by maturity': (waiting) => <InterestBlock {...at} now={now} line={line} waiting={waiting} />,
             'Change in yields': () => <ChangesBlock {...at} now={now} line={line} />,

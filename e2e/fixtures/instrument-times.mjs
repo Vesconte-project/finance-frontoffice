@@ -12,7 +12,7 @@ const FALLS = [
   ['1968-12-03', '1970-06-01', -33.1, '1972-02-07'], ['1961-11-20', '1962-06-11', -26.7, '1963-08-19'], ['1946-06-03', '1949-05-23', -28.4, '1950-06-05'], ['1937-02-15', '1942-04-20', -57.9, '1945-10-08'], ['1929-09-09', '1932-06-06', -83.2, '1936-12-07'],
 ]
 const WORLD = 7
-const LATE = { 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve' }
+const LATE = { 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'index:qa-small': 'index:qa-prices', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
 const HIGH = [[2022, 2022, 7.6], [1990, 1990, 5.9], [1973, 1982, 8.4], [1969, 1970, 5.6], [1946, 1948, 9.1], [1941, 1943, 6.7]]
 
 const US = { key: 'US', name: 'United States' }, NORTH = { key: 'QN', name: 'Qa North' }, LAND = { key: 'QL', name: 'Qa Land' }

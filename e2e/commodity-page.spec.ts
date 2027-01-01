@@ -687,18 +687,38 @@ for (const width of [1440, 768, 360]) test(`a price by month that is late holds 
   expect(await tall(falls)).toBeLessThan(420)
 })
 
-for (const width of [1440, 1024, 768, 390, 320]) test(`the falls and the changes that come after the page push it down by less than a line, ${width} wide`, async ({ page }) => {
+for (const width of [1440, 1024, 768, 390, 320]) test(`the falls and the changes that come after the page hardly push it down, ${width} wide`, async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width, height: 900 })
-  for (const address of ['/commodities/qa-many', '/central-banks/qa-calm']) {
+  for (const [address, most] of [['/commodities/qa-many', 15], ['/central-banks/qa-calm', 15], ['/indices/qa-small', 40], ['/countries/qa-south', 40], ['/yields/qa-coast', 40]] as const) {
     await page.goto(address, { waitUntil: 'commit' })
     const blocks = [chapter(page, 'falls'), chapter(page, 'returns')], tall = async (block: Locator) => (await block.boundingBox())!.height
     await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(1)
     await page.evaluate(() => document.fonts.ready)
     const before = [await tall(blocks[0]), await tall(blocks[1])]
-    await expect(blocks[0].getByRole('table'), address).toBeVisible({ timeout: 10_000 })
+    await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(0, { timeout: 10_000 })
     await streamed(page)
-    for (const [at, block] of blocks.entries()) expect(Math.abs(await tall(block) - before[at]), `${address} ${at}`).toBeLessThan(15)
+    for (const [at, block] of blocks.entries()) expect(Math.abs(await tall(block) - before[at]), `${address} ${at}`).toBeLessThan(most)
+  }
+})
+
+test('on a phone a bar on both sides of zero has the width of its column, and its figure stands over it', async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const address of ['/central-banks/qa-reserve', '/commodities/qa-oil', '/indices/qa-swings']) {
+      await open(page, address)
+      for (const id of ['falls', 'returns']) {
+        const drawn = await chapter(page, id).locator('[data-two-sided]').evaluateAll((cells) => cells.map((cell) => {
+          const [column, bar, figure] = [cell, cell.querySelector('i')!, cell.querySelector('b')!].map((part) => part.getBoundingClientRect())
+          return { column: column.width, left: bar.left - column.left, right: bar.right - column.left, over: figure.bottom <= bar.top + 1, inside: figure.right <= column.right + 1 }
+        }))
+        expect(drawn.length, `${address} ${id}`).toBeGreaterThan(1)
+        expect(drawn.every(({ over, inside }) => over && inside), `${address} ${id} ${width}`).toBe(true)
+        // The furthest on each side together fill it.
+        expect(Math.max(...drawn.map(({ right }) => right)) - Math.min(...drawn.map(({ left }) => left)), `${address} ${id} ${width}`).toBeGreaterThan(drawn[0].column * 0.95)
+      }
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+    }
   }
 })
 

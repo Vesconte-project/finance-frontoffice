@@ -41,8 +41,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       return {
         real: {
           study: { whole: (waiting) => <RateChapter {...here} study={answer} none={code === money && study?.basket === false} waiting={waiting} /> },
-          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
-          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock {...at} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock usual="long" {...at} times={times} here={timesHere} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock usual="long" {...at} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
           'against-others': { measure: MEASURES.revenue, blocks: {
             'Change by currency': () => <ChangesBlock {...at} changes={changes} code={code} />,
             'Days at each rate': () => <LevelsBlock {...at} study={answer} />,

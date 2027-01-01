@@ -97,8 +97,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
       real: {
         study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} lines={study?.lines ?? null} asked={figure} latest={latestHere ?? latest} /> },
-        falls: { blocks: { [FALLS_TITLE]: (waiting: React.ReactNode) => <FallsBlock {...at} times={times} here={timesHere} own waiting={waiting} /> } },
-        returns: { blocks: { [RETURNS_TITLE]: (waiting: React.ReactNode) => <ReturnsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
+        falls: { blocks: { [FALLS_TITLE]: (waiting: React.ReactNode) => <FallsBlock usual="country" {...at} times={times} here={timesHere} waiting={waiting} /> } },
+        returns: { blocks: { [RETURNS_TITLE]: (waiting: React.ReactNode) => <ReturnsBlock usual="country" {...at} times={times} here={timesHere} waiting={waiting} /> } },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} answer={sectors} here={sectorsHere} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
         'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },

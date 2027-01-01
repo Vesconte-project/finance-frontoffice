@@ -68,7 +68,7 @@ export type InstrumentHeroProps = {
  */
 export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, leadRoom, note, readings, more, actions, instead, firstLeads = false, onRange }: InstrumentHeroProps) {
   const [rangeKey, setRangeKey] = useState('')
-  // The longest, until the reader chooses another: a short one is never read before the whole history (FV-NEXT).
+  // The longest, until the reader chooses another: a short one is never read before the whole history (FV-155).
   const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges[view.ranges.length - 1]
   /** What happened: of the whole subject, or what the range has of its own. */
   const happened = useMemo(() => range.marks ?? { label: 'Events', marks: view.marks ?? [] }, [range, view])

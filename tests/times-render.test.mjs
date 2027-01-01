@@ -43,14 +43,14 @@ const draw = (Block, came, more = {}) => renderToStaticMarkup(React.createElemen
 const rowsOf = (html) => [...html.matchAll(/<div[^>]*role="row"[^>]*>([^]*?)(?=<div[^>]*role="row"|$)/g)].map(([, row]) => textOf(row))
 
 test('an index of shares has every fall of its own, the newest first, under its line below the last high', () => {
-  const html = draw(FallsBlock, answer('index:qa-prices'), { own: true }), text = textOf(html)
+  const html = draw(FallsBlock, answer('index:qa-prices')), text = textOf(html)
   assert.match(text, /Below the last high, price only, in US dollars 12 falls since 1928/)
   assert.match(html, /role="slider"/)
   assert.match(text, /2022 Jan 2022 to Oct 2022 −25% 9 months down, 14 back Old high again Dec 2023/)
   assert.ok(text.indexOf('Jan 2022 to Oct 2022') < text.indexOf('Sep 1929 to Jun 1932'), 'the oldest is last')
   // On a phone five are shown at first, and the button says how many there are.
   assert.match(text, /Show all 12/)
-  assert.match(textOf(draw(FallsBlock, answer('index:qa-paid'), { own: true })), /9 months down Not yet back/)
+  assert.match(textOf(draw(FallsBlock, answer('index:qa-paid'))), /9 months down Not yet back/)
 })
 
 test('beside the falls of shares stands what the instrument did, and one row for what it did not live through', () => {
@@ -99,7 +99,7 @@ test('what is no return is not called one, and a price that joins contracts says
 
 test('a fund that stands in for an index is named, with its money and what the currency does to it', () => {
   const fund = () => answer('country:qa-north', (body) => { body.falls.list.index = { id: 'QAFLC', kind: 'fund', name: 'Qa Land ETF' }; body.falls.list.currency = body.currency = 'USD' })
-  const own = textOf(draw(FallsBlock, fund(), { own: true }))
+  const own = textOf(draw(FallsBlock, fund()))
   assert.match(own, /^Qa Land ETF, below the last high, price only, in US dollars/)
   assert.match(own, /A fund priced in US dollars: its falls include the change of the currency\.$/)
   const back = textOf(draw(ReturnsBlock, fund()))
@@ -131,7 +131,7 @@ test('the inflation of the money is named beside the years of another place, and
 
 test('one that comes late is drawn in the room that was kept for it', () => {
   const came = answer('crypto:qa-bit')
-  assert.match(draw(FallsBlock, came, { here: null }), /class="InPlaceOf\.place"[^>]*><div class="Times\.besideRoom">/)
+  assert.match(draw(FallsBlock, came, { here: null }), /class="InPlaceOf\.place"[^>]*><div class="Times\.fallsRoom Times\.six">/)
   assert.doesNotMatch(draw(FallsBlock, came), /InPlaceOf/)
 })
 
