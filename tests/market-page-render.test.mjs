@@ -42,7 +42,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, useState: (first) => React.useState(first && typeof first === 'object' && Object.getPrototypeOf(first)?.constructor?.name === 'Object' && !Object.keys(first).length ? chosen : first === 'traded' ? chosen.prices ?? first : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/times-source': { timesOf: (...asked) => times(...asked) },
+  '@/lib/instruments/times-source': { timesOf: (...asked) => (answers.times ?? times)(...asked) },
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
   '@/lib/instruments/fund-source': { fundMembers: (id) => onward(answers.members(id).settled), fundThrough: (id) => onward(answers.through(id).settled), fundChanges: (id) => answers.changes(id) },
@@ -121,7 +121,7 @@ const lists = (id) => { const from = fund.listBefore(sent(`${id}/members`), id),
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
-  Object.assign(answers, {
+  Object.assign(answers, { times: null,
     events, companies, supply, positions: held, members: (one) => listed(one, 'members', fund.readMembers), through: (one) => listed(one, 'members/history', fund.readThrough), changes: (one) => (instrumentIndexFundsFixture(`/v1/instruments/${one}/members`)?.body.list ? lists(one) : ready(null)), shops: () => NOTHING, part: () => NOTHING,
     around: (one) => ready(industry.readCompaniesAround(sent(`${one}/related`), one)), moved: (one) => ready(industry.readCompaniesMoved(sent(`${one}/exposure`), one)),
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
@@ -441,13 +441,13 @@ test('each block fails, or reaches a limit, by itself', async () => {
 
 test('a commodity has its price, the falls of shares, its periods, its months of delivery and who holds them, and the rest waits', async () => {
   const { html, content } = await draw('commodity', 'qa-oil'), text = textOf(html)
-  assert.deepEqual(headings(html), ['Price', 'Falls of 20% or more', 'Returns by period', 'Price by delivery month', 'Futures positions', 'Net position by holder', 'Net position over time', 'Qa oil and other assets', 'Related companies'])
+  assert.deepEqual(headings(html), ['Price', 'Falls of 20% or more', 'Change by period', 'Price by delivery month', 'Futures positions', 'Net position by holder', 'Net position over time', 'Qa oil and other assets', 'Related companies'])
   assert.match(text, /since Aug 23, 2000, front contract, in US dollars a barrel/)
-  for (const title of ['Falls of 20% or more', 'Returns by period']) assert.match(between(text, title), /The line joins one contract to the next\./, title)
+  for (const title of ['Falls of 20% or more', 'Change by period']) assert.match(between(text, title), /The line joins one contract to the next\./, title)
   assert.equal((await draw('commodity', 'qa-gold')).content.identity.change, null)
   assert.match(textOf((await draw('commodity', 'qa-gold')).html), /Daily move: which contract each day was of is not known/)
   assert.doesNotMatch(textOf((await draw('commodity', 'qa-gas')).html), /which contract/)
-  assert.doesNotMatch(text.slice(0, text.indexOf('Qa oil and other assets')).replace('Returns by period', ''), /\breturns?\b/i)
+  assert.doesNotMatch(text.slice(0, text.indexOf('Qa oil and other assets')).replace('Change by period', ''), /\breturns?\b/i)
   assert.deepEqual([content.identity.line, content.identity.change.basis], ['Front contract, US dollars a barrel', 'Feb 2027 contract'])
   assert.deepEqual([...content.choices.overview].map(({ param }) => param), ['currency', 'grade'])
   assert.match(text, /Source: Yahoo Finance · our calculation/)
@@ -493,7 +493,7 @@ test('an early estimate of a month is said once over the line that shows it, whi
   assert.equal(await said('', marked()), 0)
   for (const more of [month, {}]) assert.deepEqual([await said('real', { ...more, ...marked(true) }), await said('real', { ...more, ...marked(false) })], [1, 0])
   // Without the mark nothing is said, and never that a figure is final.
-  for (const prices of ['', 'real']) for (const more of [month, {}]) assert.doesNotMatch(textOf(await priceOf('lean-hogs', prices, more)), /early|estimate|\bfinal\b/i)
+  for (const prices of ['', 'real']) for (const more of [month, {}]) assert.doesNotMatch(textOf(await priceOf('lean-hogs', prices, more)), /\bearly|estimate|\bfinal\b/i)
 })
 
 test('the two parts of the extra yield wait where the backend has no such part or leaves months out unsaid, and fail or reach a limit in their place', async () => {
@@ -527,7 +527,7 @@ test('company credit whose newest month is an early estimate says so over its li
 
 test('a source says the day it was last updated beside its name, and a month of ours that it is worked out from days', async () => {
   const of = async (slug) => textOf((await draw('commodity', slug, { at: 'grade=monthly' })).html)
-  assert.match(await of('palladium'), /Price, Below high and Price after inflation · Source: Insee, updated on Dec 17, 2026 · our calculation: Below high and Price after inflation/)
+  assert.match(await of('palladium'), /Price, Below high, Deepest falls and Change after inflation · Source: Insee, updated on Dec 17, 2026 · our calculation: Below high, Deepest falls and Change after inflation/)
   assert.match(await of('gasoline'), /Source: Yahoo Finance · our calculation from the daily prices/)
   for (const slug of ['lean-hogs', 'qa-oil', 'gasoline']) assert.doesNotMatch(await of(slug), /updated on/)
   assert.doesNotMatch(await of('palladium'), /published on/)
@@ -607,7 +607,7 @@ test('a week of a commodity names its contract beside the change, or why there i
 
 test('a line that lacks the month being read says of which month its price is, to the eye and to the ear', () => {
   const Hero = load('components/instruments/InstrumentHero.tsx').default, { MainPane } = load('components/instruments/StudyPanes.tsx'), { timed, timeOf } = load('lib/instruments/series.ts')
-  const { view } = studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data.line, [real, traded] = view.series
+  const { view } = studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data.real.line, [real, traded] = view.series
   // Each line is thinned by itself.
   const month = real.points.find(({ date }) => !traded.points.some((point) => point.date === date)).date, before = traded.points.findLast(({ date }) => date < month)
   assert.deepEqual([month, before.date], ['1990-10', '1990-09'])
@@ -1303,4 +1303,266 @@ test('the weight of the contracts is said when it is known and not tiny', async 
     const members = (id) => { const body = sent(`${id}/members`); Object.assign(body.derivatives, { amountShare, count }); return ready(fund.readMembers(body, id, DAY)) }
     assert.ok(tidy((await draw('index', 'qa-followed', { tab: 'members', members })).html).includes(`calls shares (0.3% of the fund) ${words}`.replace('calls', 'call')), words)
   }
+})
+
+/* ---------- The other views of a commodity ---------- */
+
+/** What is chosen where a commodity has more than one view: its own deepest falls, and the changes of its price as traded or after inflation. */
+const other = (prices = 'traded') => ({ falls: 'own', changes: prices, prices })
+const second = async (prices, run) => { chosen = other(prices); try { return await run() } finally { chosen = {} } }
+
+test('a commodity opens on the falls of shares and its yearly changes, with its own one press away', async () => {
+  const falls = (html) => html.slice(html.indexOf('data-research-chapter="falls"'), html.indexOf('data-research-chapter="returns"')), first = falls((await draw('commodity', 'qa-oil')).html)
+  assert.match(textOf(first), /Falls of shares Falls of the price .*World shares/)
+  // Before and after inflation is asked of its own falls alone.
+  assert.doesNotMatch(first, /aria-label="Prices"/)
+  await second(undefined, async () => { const own = falls((await draw('commodity', 'qa-oil')).html); assert.match(own, /aria-label="Prices"/); assert.doesNotMatch(textOf(own), /World shares/) })
+})
+
+test('the changes as traded have the week and the month, and say once why one has none', () => second(undefined, async () => {
+  const periods = async (slug, more) => between(textOf((await draw('commodity', slug, more)).html), 'Change by period', 'Price by delivery month')
+  const oil = studyOf('commodity:qa-oil', 'commodity'), { view } = oil.chapter, ranges = view.ranges.map((range) => (range.key === '1W' ? { ...range, late: 'since Dec 9, 2026' } : range))
+  const since = await periods('qa-oil', { study: () => onward({ state: 'ready', data: { ...oil, chapter: { ...oil.chapter, view: { ...view, ranges } } } }) })
+  assert.match(since, /1 week since Dec 9, 2026 .*1 month/)
+  const sea = studyOf('commodity:qa-oil', 'commodity', 'line=front_brent'), both = sea.chapter.view.ranges.map((range) => (range.key === '1W' ? { ...range, late: 'since Dec 9, 2026' } : range))
+  assert.match(await periods('qa-oil', { study: () => onward({ state: 'ready', data: { ...sea, chapter: { ...sea.chapter, view: { ...sea.chapter.view, ranges: both } } } }) }), /1 week since Dec 9, 2026, between two contracts/)
+  // The note under them says it of every change over more than a month: one row that said it too would seem to be the only one.
+  // A week and a month of one contract, or why there is none: each reason is said once, with all that it is of.
+  assert.match(await periods('qa-gold'), /1 week Contract not known 1 month Contract not known 6 months \+.* Changes over more than a month include the step between two contracts, which nobody earns\. No change since the day before, over 1 week or over 1 month: the front contract is unknown\. $/)
+  assert.match(await periods('qa-partial', { deliveries: FAILED, positions: FAILED }), /1 week No price that day 1 month No price that day .*No change since the day before, over 1 week or over 1 month: this contract had no price then\./)
+  assert.doesNotMatch(await periods('qa-corn'), /No change since|, between two contracts/)
+  assert.match(await periods('qa-gas'), /1 week \+3\.6% 1 month \+0\.6% 6 months (?:(?!, between).)*, which nobody earns\. $/)
+  assert.doesNotMatch(await periods('qa-gas'), /These changes|No change/)
+  const withRanges = (id, change) => { const body = sent(`${id}/study`, 'currency=USD'); change(body); return { study: ({ line }) => onward({ state: 'ready', data: line === 'monthly' ? studyOf(id, 'commodity', 'line=monthly') : read.readMarketStudy(body, id, { kind: 'commodity', money: 'USD' }) }) } }
+  // With no change over more than a month there is no step to speak of, and a reason of its own is said on its own.
+  assert.doesNotMatch(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges = a.ranges.slice(0, 2) })), /nobody earns|No change/)
+  assert.doesNotMatch(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { for (const range of a.ranges.slice(2)) range.changes = [] })), /nobody earns|No change/)
+  assert.match(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges[1] = { ...a.ranges[1], changes: [], noChange: 'no_price_before' } })), /1 month No price that day .*nobody earns\. No change over 1 month: this contract had no price then\. $/)
+  assert.match(await periods('qa-gas', withRanges('commodity:qa-gas', (a) => { a.ranges[1].changes = [] })), /1 month Price below zero .*nobody earns\. $/)
+}))
+
+test('the change by period and the falls are before and after inflation, each line with its own beginning', () => second(undefined, async () => {
+  const { html } = await draw('commodity', 'qa-oil'), text = textOf(html), changes = between(text, 'Change by period', 'Price by delivery month'), falls = between(text, 'Falls of 20% or more', 'Change by period')
+  for (const block of [changes, falls]) assert.match(block, /As traded After inflation/)
+  assert.match(falls, /Qa light oil, average of the month, Jan 1982 to Nov 2026, falls of any size/)
+  assert.match(falls, /Low in [A-Z][a-z]{2} \d{4} [A-Z][a-z]{2} \d{4} to /)
+  assert.match(falls, /months down, \d+ back/)
+  assert.doesNotMatch(falls, /record|since ever|all-time/i)
+  assert.ok(!waiting(html).includes('Falls of 20% or more', 'Change by period'))
+  assert.match(text, /Qa Statistics, consumer prices/)
+  // The page's own grade, in whatever money its price is read.
+  const sea = textOf((await draw('commodity', 'qa-oil', { at: 'currency=EUR&grade=front_brent' })).html)
+  assert.match(between(sea, 'Falls of 20% or more', 'Change by period'), /Qa sea oil, average of the month, Jan 1979 to Nov 2026/)
+}))
+
+test('the change by period is as traded at once, whatever becomes of the price by month', async () => {
+  chosen = other()
+  const ask = (slug, id, monthly) => draw('commodity', slug, { study: ({ money, line }) => (line === 'monthly' ? onward(monthly.settled) : onward({ state: 'ready', data: studyOf(id, 'commodity', `currency=${money}`, money) })) })
+  const { html } = await ask('qa-gold', 'commodity:qa-gold', ready(studyOf('commodity:qa-gold', 'commodity', 'line=monthly')))
+  assert.match(between(textOf(html), 'Falls of 20% or more', 'Change by period'), /Falls of the price As traded After inflation Being built The largest drops from a peak/)
+  const failed = textOf((await ask('qa-oil', 'commodity:qa-oil', FAILED)).html)
+  assert.match(failed, /Deepest falls didn.t load/)
+  assert.match(between(failed, 'Change by period', 'Price by delivery month'), /1 week/)
+  assert.match(failed, /As traded After inflation/)
+  // What the other half says when it is chosen: it did not load, it is being built, it is on its way, or there it is.
+  chosen = other('real')
+  try {
+    const real = async (...one) => { const { html } = await ask(...one); return between(textOf(html), 'Change by period', 'Price by delivery month') }
+    const TWO = /As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation\./
+    const said = await real('qa-oil', 'commodity:qa-oil', FAILED)
+    assert.match(said, /Change after inflation didn.t load/)
+    // It speaks of figures: without them it is not said.
+    assert.doesNotMatch(said, TWO)
+    assert.match(await real('qa-gold', 'commodity:qa-gold', ready(studyOf('commodity:qa-gold', 'commodity', 'line=monthly'))), /Being built How far the price moved over each period once inflation is taken out\./)
+    const came = textOf((await draw('commodity', 'qa-oil')).html), after = between(came, 'Change by period', 'Price by delivery month')
+    assert.match(after, /Qa light oil, average of the month, in US dollars, after Qa inflation, to Oct 2026\. 1 month without an index left out/)
+    assert.match(after, TWO)
+    assert.match(after, /1 year since Sep 2025 /)
+    assert.doesNotMatch(after, /1 week|nobody earns/)
+    // One that goes on ends with the line: after inflation, a month before the price.
+    assert.match(between(came, 'Falls of 20% or more', 'Change by period'), / to Oct 2026 /)
+    assert.doesNotMatch(came, /to today/)
+    // On its way, the figures as traded keep its height, unseen.
+    const waits = await lateMonths(), block = waits.slice(waits.indexOf('data-research-chapter="returns"'), waits.indexOf('data-research-chapter="deliveries"'))
+    assert.match(block, /class="InPlaceOf\.place" aria-hidden="true">.*1 week.*aria-busy="true"/)
+  } finally { chosen = {} }
+})
+
+test('a price by month says in every block what it is of, and is set beside nothing where it is of the front contract', async () => {
+  const blocks = async (slug, prices, more) => { chosen = other(prices); try { const { html } = await draw('commodity', slug, more), text = textOf(html); return { html, text, changes: between(text, 'Change by period', 'Price by delivery month'), falls: between(text, 'Falls of 20% or more', 'Change by period') } } finally { chosen = {} } }
+  const STEP = /can include the step between two contracts, which nobody earns\./, FUTURES = /As traded follows daily contracts and this follows monthly averages/, OTHER = /As traded follows futures, and this another price by month: the gap between them is not only inflation\./
+  for (const slug of ['gasoline', 'palladium', 'lumber']) {
+    const day = await blocks(slug), real = await blocks(slug, 'real'), month = await blocks(slug, undefined, { at: 'grade=monthly' })
+    assert.match(day.falls, STEP, slug); assert.match(real.falls, STEP, slug); assert.match(month.changes, STEP, slug); assert.match(month.falls, STEP, slug)
+    assert.match(real.changes, FUTURES, slug); assert.match(real.changes, STEP, slug); assert.doesNotMatch(real.changes, OTHER, slug)
+    // Why it is beside nothing, where the figures would be, and not that they are being built.
+    const assets = `${day.text.match(/^\s*(\S+)/)[1]}`, beside = between(day.text, 'and other assets')
+    assert.ok(assets)
+    assert.match(beside, /^and other assets .{0,60}The monthly price is of the front contract, and one contract gives way to the next\. Its changes include the step between the two, so they are not compared with shares or bonds\./, slug)
+    assert.ok(!waiting(day.html).some((title) => /other assets/.test(title)), slug)
+    const economy = await draw('commodity', slug, { tab: 'economy' })
+    assert.match(between(textOf(economy.html), 'Currencies and the price'), /so they are not compared with currencies\./, slug)
+  }
+  const hogs = await blocks('lean-hogs'), real = await blocks('lean-hogs', 'real'), month = await blocks('lean-hogs', undefined, { at: 'grade=monthly' })
+  for (const text of [hogs.falls, real.falls, month.changes, month.falls]) assert.doesNotMatch(text, /two contracts/)
+  assert.match(real.changes, OTHER)
+  assert.doesNotMatch(real.changes, FUTURES)
+  for (const text of [real.changes, hogs.falls, month.text]) assert.match(text, /Hogs in live weight, sold by US producers, cash price, average of the month/)
+  // The figure over the chart says of what goods it is, on the line by month and after inflation: it is not the price of the contract.
+  for (const text of [month.text, real.text]) assert.match(between(text, 'Price', 'Change by period'), /a hundredweight Hogs in live weight, sold by US producers, cash price/)
+  // One of 52 months has no change over five years, and does not make one.
+  const lumber = await blocks('lumber', undefined, { at: 'grade=monthly' })
+  assert.match(lumber.changes, /6 months.*1 year/); assert.doesNotMatch(lumber.changes, /5 years|10 years/)
+  assert.match(lumber.falls, /Aug 2022 to Nov 2026/)
+})
+
+test('an early estimate of a month is said once in each block that shows it, whichever line the page is on', async () => {
+  const SAID = /The price in Nov 2026 is an early estimate\./g, times = (text) => (text.match(SAID) ?? []).length
+  /** The hogs with `early` on their newest month, and the line after inflation brought to that month where `whole`. */
+  const marked = (whole) => ({ study: ({ money, line }) => {
+    const body = sent('commodity:lean-hogs/study', line ? `line=${line}` : `currency=${money}`), after = body.afterInflation
+    if (line === 'monthly') body.value.early = true
+    if (line === 'monthly' && whole === false) { after.series[0].points = after.series[0].points.filter(({ date }) => date < '2026-11-01'); after.moneyOf = after.series[0].points.at(-1).date; for (const { changes } of after.ranges) for (const change of changes) change.to = after.moneyOf; after.falls = after.falls.filter(({ low }) => low <= after.moneyOf); for (const fall of after.falls) delete fall.until }
+    return onward({ state: 'ready', data: read.readMarketStudy(body, 'commodity:lean-hogs', { kind: 'commodity', money }) })
+  } })
+  const blocks = async (prices, more) => { chosen = other(prices); try { const { html, content } = await draw('commodity', 'lean-hogs', more), text = textOf(html); return { all: times(text), said: ['Price', 'Change by period', 'Falls of 20% or more'].map((from, at) => times(between(text, from, ['Falls of 20% or more', 'Price by delivery month', 'Change by period'][at]))), text, content } } finally { chosen = {} } }
+  const month = { at: 'grade=monthly' }
+  assert.deepEqual((await blocks(undefined, { ...month, ...marked() })).said, [1, 1, 1])
+  // The page of the contract has a price by day: only what is by month says it.
+  assert.deepEqual((await blocks(undefined, marked())).said, [0, 0, 1])
+  // After inflation it is said where that line has the month too.
+  for (const more of [month, {}]) {
+    assert.deepEqual((await blocks('real', { ...more, ...marked(true) })).said, [1, 1, 1])
+    assert.deepEqual((await blocks('real', { ...more, ...marked(false) })).said, [0, 0, 0])
+  }
+  // Without the mark nothing is said, and never that a figure is final.
+  for (const prices of [undefined, 'real']) for (const more of [month, {}]) assert.doesNotMatch((await blocks(prices, more)).text, /\bearly|estimate|\bfinal\b/i)
+})
+
+test('one month so far is its value, and each view of its price that needs two says so', () => second(undefined, async () => {
+  const { html } = await draw('commodity', 'qa-month', { at: 'grade=monthly' }), text = textOf(html)
+  for (const [from, to] of [['Price', 'Change by period'], ['Change by period', 'Price by delivery month']]) assert.match(between(text, from, to), /Only one month/)
+  assert.match(between(text, 'Falls of 20% or more', 'Change by period'), /No falls yet/)
+  assert.doesNotMatch(text, /NaN|undefined|null|No rate|Not published/)
+}))
+
+test('without the line the page is as it was: nothing more is offered, and the falls are listed', async () => {
+  const page = async (more) => (await draw('commodity', 'qa-oil', more)).html, old = byMonth(without), html = await page(old)
+  assert.doesNotMatch(await priceOf('qa-oil', '', old), /After inflation/)
+  assert.equal((await page()).match(/>After inflation</g).length - html.match(/>After inflation</g).length, 1)
+  for (const slug of ['qa-cacao', 'qa-corn', 'qa-partial']) assert.doesNotMatch(await priceOf(slug, '', { deliveries: FAILED, positions: FAILED, quarters: FAILED }), />After inflation</, slug)
+  chosen = other('real')
+  try {
+    const own = (html) => html.split('data-research-chapter="falls"')[1].split('data-research-chapter=')[0], listed = own(await page(old)), drawn = own(await page())
+    assert.deepEqual([/role="slider"/.test(listed), /role="slider"/.test(drawn)], [false, true])
+    assert.match(textOf(drawn), /after Qa inflation, Jan 1990 to Oct 2026/)
+  } finally { chosen = {} }
+})
+
+test('an index that is counted in another way parts the line, and says since when in every block', async () => {
+  chosen = other('real')
+  try {
+    const { html } = await draw('commodity', 'qa-recounted'), text = textOf(html), price = html.slice(html.indexOf('data-research-chapter="study"'), html.indexOf('data-research-chapter="returns"'))
+    assert.match(textOf(price), /After inflation \$[\d.]+ Oct 2026, average of the month, in Oct 2026 US\$ a barrel After inflation As traded /)
+    // A line that is cut keeps its mark in the legend, as one that is whole.
+    assert.deepEqual(marksOf(price), ['measure', 'ink'])
+    assert.match(textOf(price), /After inflation: counted in another way since Jan 2008\./)
+    assert.equal(price.match(/<line[^>]*data-apart=""/g).length, 1)
+    assert.match(between(text, 'Falls of 20% or more', 'Change by period'), /No falls across a change of the index\. Qa inflation: counted in another way since Jan 2008\./)
+  } finally { chosen = {} }
+})
+
+test('a price by month that is late holds back its own blocks only', () => second(undefined, async () => {
+  const html = await lateMonths(), text = textOf(html)
+  assert.match(between(text, 'Change by period', 'Price by delivery month'), /As traded After inflation 1 week/)
+  const falls = html.slice(html.indexOf('data-research-chapter="falls"'), html.indexOf('data-research-chapter="related"'))
+  assert.match(falls, /class="InPlaceOf\.place" aria-hidden="true">.*Low in Jan 1967.*Low in Jan 2007.*aria-busy="true"/, 'as tall as five falls')
+}))
+
+test('a price that did not load is no sign that there is none by month, and one that has none waits for it to be built', () => second(undefined, async () => {
+  const { html } = await draw('commodity', 'qa-oil', { late: true, study: () => onward({ state: 'failed' }) }), text = textOf(html)
+  for (const title of ['Change by period', 'Deepest falls']) assert.match(text, new RegExp(`${title} didn.t load`))
+  // The limit of the reader is said once, where the price is, and both blocks leave the page.
+  chosen = {}
+  const limited = await draw('commodity', 'qa-oil', { late: true, study: () => LIMIT, times: () => LIMIT })
+  for (const id of ['returns', 'falls']) assert.match(limited.html.split(`data-research-chapter="${id}"`)[1].split('data-research-chapter=')[0], /data-stopped=""/, id)
+  assert.equal(textOf(limited.html).split('in about 4 minutes').length, 2)
+  chosen = other()
+  const none = await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED }), falls = between(textOf(none.html), 'Falls of 20% or more', 'Change by period')
+  assert.match(falls, /Being built The largest drops from a peak/)
+  assert.doesNotMatch(falls, /load/)
+  // Nobody knew the lines when its choices were drawn: after inflation it is being built too, and did not fail.
+  chosen = other('real')
+  assert.match(between(textOf((await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED })).html), 'Change by period', 'Price by delivery month'), /Being built How far the price moved over each period once inflation is taken out\./)
+}))
+
+test('a price that is late keeps the room of every view that is made of it, each in a place of its own height', () => second(undefined, async () => {
+  const never = Object.assign(new Promise(() => {}), { then: () => never }), { html } = await draw('commodity', 'qa-oil', { late: true, study: () => never }), text = textOf(html)
+  assert.match(between(text, 'Futures positions'), /Long gains when the price rises/)
+  assert.match(text, /Paid on one day, in US dollars a barrel/)
+  const place = html.slice(html.indexOf('data-research-chapter="returns"'), html.indexOf('data-research-chapter="deliveries"'))
+  assert.match(place, /class="InPlaceOf\.place" aria-hidden="true">.*1 week.*10 years.*aria-busy="true"/)
+  assert.match(place, /data-room="Changes over more than a month include the step between two contracts, which nobody earns\."/)
+  const falls = html.slice(html.indexOf('data-research-chapter="falls"'), html.indexOf('data-research-chapter="returns"'))
+  assert.match(falls, /aria-hidden="true">.*Low in Jan 2007.*aria-busy="true"/)
+  assert.match(falls, /data-room="Falls can include the step between two contracts, which nobody earns\."/)
+  const monthly = (await draw('commodity', 'qa-oil', { late: true, at: 'grade=monthly', study: () => never })).html
+  // Whether its months are of the front contract is not known yet: there is room to say it.
+  assert.doesNotMatch(between(textOf(monthly), 'Change by period', 'Price by delivery month'), /1 week/)
+  assert.match(monthly.slice(monthly.indexOf('data-research-chapter="returns"')), /data-room="These changes can include the step between two contracts, which nobody earns\."/)
+}))
+
+test('the drawing and the list of falls say one end, and a fall that goes on says the last month of the line', () => second(undefined, async () => {
+  const text = between(textOf((await draw('commodity', 'qa-oil')).html), 'Falls of 20% or more', 'Change by period'), open = studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data.falls.falls.filter(({ recovered }) => !recovered)
+  assert.ok(open.length > 0)
+  assert.match(text, / to Nov 2026 /)
+  assert.doesNotMatch(text, /today/)
+}))
+
+test('a drawing of falls is broken where the line has a hole, and leaves no empty place before its switch', () => second(undefined, async () => {
+  const { default: FallsChart } = load('components/charts/FallsChart.tsx'), { data } = studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth
+  const paths = (gaps) => renderToStaticMarkup(React.createElement(FallsChart, { ariaLabel: 'Falls', data: { ...data.falls, gaps } })).match(/<path d="([^"]*)" class="FallsChart\.line"/)[1].match(/M/g).length
+  assert.deepEqual([paths([]), paths([{ from: '1990-03', to: '1990-05', reason: 'Not published' }])], [1, 2])
+  // Its last months: what is read without a pointer, by who hears it.
+  const Falls = (own) => renderToStaticMarkup(React.createElement(FallsChart, { ariaLabel: 'Falls', data: { ...data.falls, ...own } })), points = data.falls.points.filter(({ date }) => date <= '1990-02')
+  const gap = { from: '1990-03', to: '1992-12', reason: 'Not in the five deepest falls' }, hole = { from: '1989-05', to: '1989-05', reason: 'No price index' }, blank = Falls({ points, span: ['1980-01', '1992-12'], gaps: [hole, gap] })
+  assert.match(blank, /aria-valuetext="Mar 1990 to Dec 1992: Not in the five deepest falls"/)
+  assert.match(Falls({ points: points.filter(({ date }) => date < '1989-05'), gaps: [hole] }), /aria-valuetext="May 1989: No price index"/)
+  // Each reason once, under the drawing, and nothing of blanks where there is none.
+  assert.match(textOf(Falls({ points, gaps: [hole, gap, { ...gap, from: '1985-01', to: '1985-04' }] })), /Blank: no price index or not in the five deepest falls Months down/)
+  assert.doesNotMatch(Falls({ gaps: [] }), /Blank/)
+  const { html } = await draw('commodity', 'qa-oil')
+  assert.doesNotMatch(html, /<span><\/span>/)
+  assert.match(html, /<div class="FallsChart\.root"><div role="radiogroup" aria-label="View"/)
+}))
+
+test('a line of months asks for no second answer, and one that was free in a month has no falls in percent', () => second(undefined, async () => {
+  const asked = []
+  const { html } = await draw('commodity', 'qa-coal', { study: ({ money, line }) => { asked.push(line); return onward({ state: 'ready', data: studyOf('commodity:qa-coal', 'commodity', `currency=${money}`, money) }) } })
+  assert.deepEqual([...new Set(asked)], [undefined])
+  assert.match(between(textOf(html), 'Falls of 20% or more', 'Change by period'), /The price was zero or less in one month, so its falls have no percentage\./)
+}))
+
+test('a period that starts from a price below zero says so and has no percent', () => second(undefined, async () => {
+  const answer = studyOf('commodity:qa-oil', 'commodity', ''), ranges = answer.chapter.view.ranges.map((range) => (range.key === '5Y' ? { ...range, changes: [] } : range))
+  const { html } = await draw('commodity', 'qa-oil', { study: () => onward({ state: 'ready', data: { ...answer, chapter: { ...answer.chapter, view: { ...answer.chapter.view, ranges } } } }) })
+  assert.match(between(textOf(html), 'Change by period', 'Price by delivery month'), /5 years ?[^%]*Price below zero/)
+}))
+
+test('after inflation, a figure that only the price index takes away is not said to be a price below zero', async () => {
+  // As the backend answers when the index began to be counted in another way: no change, no falls, and the price itself has both.
+  const study = (change) => { const body = sent('commodity:qa-oil/study', 'line=monthly'); change(body); return read.readMarketStudy(body, 'commodity:qa-oil', { kind: 'commodity', money: 'USD' }) }
+  const cut = (body) => { Object.assign(body.afterInflation, { falls: null, since: null }); for (const range of body.afterInflation.ranges) if (range.key !== '6M') range.changes = [] }
+  const drawn = async (change) => textOf((await draw('commodity', 'qa-oil', { study: () => onward({ state: 'ready', data: study(change) }) })).html)
+  chosen = other('real')
+  try {
+    const text = await drawn(cut)
+    assert.match(between(text, 'Change by period', 'Price by delivery month'), /1 year ?[^%]*Not calculated/)
+    assert.match(between(text, 'Falls of 20% or more', 'Change by period'), /The falls after inflation are not calculated\./)
+    assert.doesNotMatch(text, /Price below zero|zero or less/)
+    // A price that was itself below zero then still says so in both.
+    const below = await drawn((body) => { cut(body); Object.assign(body, { falls: null }); for (const range of body.ranges) if (range.key === '5Y') range.changes = [] })
+    assert.match(between(below, 'Change by period', 'Price by delivery month'), /1 year ?[^%]*Not calculated 5 years ?[^%]*Price below zero/)
+    assert.match(between(below, 'Falls of 20% or more', 'Change by period'), /The price was zero or less in one month/)
+  } finally { chosen = {} }
 })

@@ -2,26 +2,25 @@ import { findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingB
 import SourceLines from '@/components/instruments/SourceLines'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
-import { CurrenciesBlock, DeliveriesChapter, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
+import { CurrenciesBlock, DeliveriesChapter, PriceFallsBlock, PriceReturnsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
 import { CompaniesMovedBlock } from '@/components/instruments/pages/commodity-companies'
 import { ConsumerPricesBlock, InflationPartBlock } from '@/components/instruments/pages/consumer-prices'
 import { SellersBlock } from '@/components/instruments/pages/companies'
 import { BalanceBlock, NetExportsBlock, ProducersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/pages/commodity-supply'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { PriceChapter } from '@/components/instruments/pages/commodity-price'
-import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
-import { hasNothing, ready, type Answer } from '@/lib/instruments/answer'
+import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { hasStocks, hasTrade, hasUse } from '@/lib/instruments/commodity-supply'
 import { supplyOf } from '@/lib/instruments/commodity-supply-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { inHand } from '@/lib/instruments/events-source'
 import { coinMoney, companiesAround, companiesMoved, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
-import { monthlyOf, pricesChoice, type ByMonth, type MarketLine, type StudyAnswer } from '@/lib/instruments/markets'
+import { monthlyOf, periodsOf, pricesChoice, type ByMonth, type MarketLine, type StudyAnswer } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
-import { FALLS_TITLE, RETURNS_TITLE } from '@/lib/instruments/times'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
 import { timesOf } from '@/lib/instruments/times-source'
 import { consumerPricesOf, inflationPartOf } from '@/lib/instruments/study-lines-source'
 import type { PageViews } from '@/lib/view-params'
@@ -91,7 +90,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     tabs: BEING_BUILT.commodity,
     overview: async ({ name, asked: { currency: money = OWN_MONEY, grade }, page, study: answer }) => {
       const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = positionsOf(id), quarters = byMonth ? quartersBeside(id) : null, around = companiesAround(id), times = under(grade, (line) => timesOf('commodity', id, line))
-      // Inflation is of the price by month, whatever line the page is on. The page's own answer has it when it is that line.
+      // Its own falls and inflation are of the price by month, whatever line the page is on. The page's own answer has them when it is that line.
       const monthly = (lines: readonly MarketLine[]): StudyAnswer | null => { const line = monthlyOf(lines, grade); return !line ? null : line === (grade ?? lines[0].key) ? answer : marketStudy({ id, kind: 'commodity', money: OWN_MONEY, line }) }
       const byMonthIn = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
       // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
@@ -100,8 +99,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       return {
         real: {
           study: { whole: (waiting) => <PriceChapter name={name} page={page} study={answer} byMonth={months} money={money} monthly={shown ? !front(shown) : Boolean(grade?.startsWith('monthly'))} waiting={waiting} /> },
-          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
-          returns: { blocks: { [RETURNS_TITLE]: (waiting) => <ReturnsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <PriceFallsBlock {...at} chosen={Boolean(grade)} times={times} here={timesHere} months={months} line={monthOf(grade)} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <PriceReturnsBlock {...at} chosen={Boolean(grade)} times={times} here={timesHere} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} months={months} line={monthOf(grade)} daily={traded && !grade?.startsWith('monthly')} converted={money !== OWN_MONEY} waiting={waiting} /> } },
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
           ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} line={monthOf()} quarters={quarters} waiting={waiting} /> } } } : {}),
           positions: { whole: () => <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },

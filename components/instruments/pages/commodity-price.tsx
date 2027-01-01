@@ -5,20 +5,19 @@ import Answered from '@/components/instruments/Answered'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InRoomOf from '@/components/instruments/InRoomOf'
 import InstrumentHero, { MovedLead, type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
+import { PRICES, REAL, TRADED } from '@/components/instruments/pages/commodity-tabs'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
 import { earlyNote, type ByMonth } from '@/lib/instruments/markets'
 import styles from './Market.module.css'
 
-const TRADED = 'traded', REAL = 'real'
-const PRICES = { label: 'Prices', options: [{ key: TRADED, label: 'As traded' }, { key: REAL, label: 'After inflation' }] } as const
 type Prices = typeof PRICES.options[number]['key']
 type AfterInflation = { name: string; page: string; /** Null for one known to have no price by month. */ byMonth: Promise<Answer<ByMonth | null>> | null }
 
 /** Offered once there is a line after inflation, or once it is known that its answer did not come. */
 function Choice({ byMonth, prices, onChange }: { byMonth: Promise<Answer<ByMonth | null>>; prices: Prices; onChange: (prices: Prices) => void }) {
   const came = use(byMonth)
-  return came.state === 'ready' && !came.data?.line ? null : <div className={styles.prices}><ChoiceControl label={PRICES.label} options={PRICES.options} value={prices} onChange={onChange} /></div>
+  return came.state === 'ready' && !came.data?.real?.line ? null : <div className={styles.prices}><ChoiceControl label={PRICES.label} options={PRICES.options} value={prices} onChange={onChange} /></div>
 }
 
 const AS_TRADED = 'As traded'
@@ -36,7 +35,7 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
   const came = byMonth && prices === REAL ? use(byMonth) : null
   if (!came) return <InstrumentHero {...own} inLine actions={actions} />
   if (came.state !== 'ready') return <InstrumentHero {...own} inLine actions={actions} instead={<Answered answer={came} name="Price after inflation" ticker={name} page={page} limit="instrument" compact>{() => null}</Answered>} />
-  const line = came.data?.line
+  const line = came.data?.real?.line
   if (!line) return <InstrumentHero {...own} inLine actions={actions} />
   const ends = line.view.series[0].points.at(-1)?.date
   // The room of what is said under the price as traded is kept: the readings under it on a phone do not move.

@@ -6,7 +6,7 @@ import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../l
 import { readMoves, readRelated, readStudy } from '../lib/instruments/fund-reader'
 import { acrossWords } from '../lib/instruments/held-funds'
 import { readMarketRelated, readMarketStudy } from '../lib/instruments/market-reader'
-import { type MarketKind } from '../lib/instruments/markets'
+import { acrossPeriods, periodsOf, type MarketKind } from '../lib/instruments/markets'
 import { acrossNote, acrossRows, otherRateNote } from '../lib/instruments/rate-sources'
 import { MULTIPLIED, partNotes, partsOfCountry } from '../lib/instruments/return-parts'
 import { rateBreaksIn, runsOf, timed, timeOf } from '../lib/instruments/series'
@@ -65,6 +65,15 @@ test('a change over the day says so after its period, and one that is not keeps 
   const coin = sent(`${COIN}/study`, 'currency=EUR')
   coin.change.acrossRateSources = true
   assert.ok(market(COIN, coin).change!.period!.endsWith(`, ${ACROSS}`))
+})
+
+test('the periods of a commodity say it once for all of them', () => {
+  const body = sent(`${OIL}/study`, 'currency=EUR'), changes = (answer: Json) => periodsOf(market(OIL, answer)).traded!.changes
+  assert.equal(acrossPeriods(changes(body)), 'Exchange rates from two sources.')
+  assert.equal(acrossPeriods(changes(without(body))), null)
+  // The day that a change starts on stays what it was, and one without a figure has nothing to say it of.
+  assert.deepEqual(changes(body).map(({ late }) => late), changes(without(body)).map(({ late }) => late))
+  assert.equal(acrossPeriods(changes(body).map((one) => (one.acrossRates && one.key !== 'All' ? { ...one, value: null } : one))), null)
 })
 
 test('a table of rows names the periods in the order of its columns, and a change that is missing is none of them', () => {

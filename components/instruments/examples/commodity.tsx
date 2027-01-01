@@ -3,7 +3,7 @@ import DotRows from '@/components/charts/DotRows'
 import EventLanes from '@/components/charts/EventLanes'
 import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { ready } from '@/lib/instruments/answer'
-import { FALLS_TITLE, RETURNS_TITLE } from '@/lib/instruments/times'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
 import HeatStrip from '@/components/charts/HeatStrip'
 import MarginPanels from '@/components/charts/MarginPanels'
 import Columns from '@/components/charts/Columns'
@@ -58,7 +58,7 @@ function Overview({ view }: { view: TabView }) {
       lead={<InstrumentHero label="Price" view={study} context={`${grade}, US$ a barrel`} />}
     >
       <ResearchChapter id="falls" label={FALLS_TITLE}><FallsBlock {...times} /></ResearchChapter>
-      <ResearchChapter id="returns" label={RETURNS_TITLE}><ReturnsBlock {...times} /></ResearchChapter>
+      <ResearchChapter id="returns" label={CHANGES_TITLE}><ReturnsBlock {...times} title={CHANGES_TITLE} /></ResearchChapter>
       <ResearchChapter id="when-others-fall" label="Oil and other assets">
         <SwitchPanel
           meta="One dot a quarter"

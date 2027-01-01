@@ -98,7 +98,7 @@ export type Fall = {
   key: string
   /** Its years: "2022", "1973–74". */
   label: string
-  /** From the high to the low: "Jan 2022 to Oct 2022". */
+  /** From the high to the low, "Jan 2022 to Oct 2022", or to where it is over, for a fall named by its low. */
   dates: string
   /** Lowest point, percent below the high before it (negative). */
   depth: number
@@ -111,11 +111,17 @@ export type Fall = {
   monthsBack: number | null
   /** It had begun when the line does. */
   running?: boolean
+  /** Percent below the high today, while the fall goes on (negative), where that is known. */
+  now?: number | null
+  /** The same fall counted in months since its peak, for the overlay. Absent where only its ends are known. */
+  path?: OverlayLine['path']
 }
 
 export type FallsData = {
   /** Percent below the last high, zero or less, oldest first. Empty where only the falls are known: they are then listed. */
   points: readonly SeriesPoint[]
+  /** The first and the last month of the drawing, where the points do not reach both. */
+  span?: readonly [from: InstrumentDate, to: InstrumentDate]
   /** Where the line has no value: it is broken there. */
   gaps?: readonly SeriesGap[]
   /** In the order they are listed. */

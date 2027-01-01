@@ -11,6 +11,20 @@
   min-width: 0;
 }
 
+/* At the end of the line, and on a phone at its start. */
+.views {
+  justify-self: end;
+  --segmented-option-height: 36px;
+  --segmented-option-padding: 12px;
+}
+
+@media (max-width: 767.98px) {
+  .views {
+    justify-self: start;
+    --segmented-option-height: 44px;
+  }
+}
+
 .plot {
   position: relative;
   height: calc(clamp(15rem, 12rem + 9vw, 20rem) * var(--plot-scale, 1));
@@ -186,6 +200,32 @@
   line-height: 1.3;
 }
 
+/* One that can be pressed, after its place among the deepest. */
+.list[data-ranked] .fall {
+  grid-template-columns: 1rem 11rem 4rem minmax(0, 1fr) 13.125rem;
+  width: 100%;
+  padding: 0;
+  border-width: 1px 0 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list[data-ranked] .fall[data-lit='true'] {
+  background: var(--surface-soft);
+}
+
+.list[data-ranked] .fall:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rank {
+  color: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
 .fall[data-lit='true'] {
   background: var(--surface-soft);
 }
@@ -237,6 +277,15 @@
   .lengthTrack,
   .lengthText {
     grid-column: 1 / -1;
+  }
+
+  .list[data-ranked] .fall {
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    padding: 0.625rem 0;
+  }
+
+  .list[data-ranked] :is(.lengthTrack, .lengthText) {
+    grid-column: 2 / -1;
   }
 
   .fallName small {

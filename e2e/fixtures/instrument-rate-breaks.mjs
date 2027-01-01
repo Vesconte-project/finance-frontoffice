@@ -8,7 +8,8 @@
  * - `crypto:qa-two-rates`      a coin in dollars, read in euros, with the others beside it
  * - `crypto:qa-two-rates-funds`   the same with the funds that hold it, read in euros
  * - every country in Swedish kronor (`COUNTRIES_IN`): their changes over 1M, 1Y and 5Y, but those of one that no rate changed for
- * - `commodity:qa-two-rates`   a price in dollars, read in euros
+ * - `commodity:qa-two-rates`   a price in dollars, read in euros, and `-late` another, whose week and month are of one contract, with its price long after the page
+ * - `commodity:qa-one-rate-late`   the same as that one, with all its rates of one source
  * - `QAFTR`                    a fund in dollars, read in euros: its line, the funds beside it, and what the exchange rate did in each year
  */
 import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
@@ -44,6 +45,8 @@ const ASKED = {
   'crypto:qa-two-rates': { fixture: instrumentMarketsFixture, base: 'crypto:qa-bit', name: 'Qa Two Rates', own: 'USD' },
   'crypto:qa-two-rates-funds': { fixture: instrumentMarketsFixture, base: 'crypto:qa-funds', name: 'Qa Two Rates Funds', own: 'USD' },
   'commodity:qa-two-rates': { fixture: instrumentCommoditiesFixture, base: 'commodity:qa-oil', name: 'Qa two rates', own: 'USD' },
+  'commodity:qa-two-rates-late': { fixture: instrumentCommoditiesFixture, base: 'commodity:qa-gas', name: 'Qa two rates late', own: 'USD', delayMs: 3000 },
+  'commodity:qa-one-rate-late': { fixture: instrumentCommoditiesFixture, base: 'commodity:qa-gas', name: 'Qa one rate late', own: 'USD', one: true, delayMs: 3000 },
   QAFTR: { fixture: instrumentFundFixture, base: 'QAFLC', name: 'Qa Two Rates Fund', own: 'USD' },
 }
 

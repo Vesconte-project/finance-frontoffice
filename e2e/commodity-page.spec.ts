@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CURVE, instrumentCommoditiesFixture, priceOn } from './fixtures/instrument-commodities.mjs'
 import { heightOf, topsOf } from './fixtures/late-room'
 import { streamed } from './fixtures/streaming'
@@ -266,7 +266,7 @@ for (const width of [1440, 390, 360]) test(`a price that comes late holds back n
 
 test('falls and periods that did not load are not said to be built, and cost nothing else', async ({ page }) => {
   await open(page, '/commodities/qa-halved')
-  for (const [id, name] of [['falls', 'Falls of 20% or more'], ['returns', 'Returns by period']]) {
+  for (const [id, name] of [['falls', 'Falls of 20% or more'], ['returns', 'Change by period']]) {
     await expect(chapter(page, id).getByText(`${name} didn’t load`)).toBeVisible()
     await expect(chapter(page, id).getByRole('button', { name: 'Try again' })).toBeVisible()
     await expect(chapter(page, id).locator('[data-being-built]').filter({ visible: true })).toHaveCount(0)
@@ -546,4 +546,165 @@ test('the search finds a commodity by its name, and does not say that it is bein
 test('nothing runs over the edge of the narrowest phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
   for (const path of ['/commodities/qa-oil', '/commodities/qa-corn?currency=EUR', '/commodities/qa-coal', '/commodities/qa-oil/economy', '/commodities/qa-gas?grade=front_europe&currency=EUR', '/yields/qa-land', '/currencies/qa-mark']) { await open(page, path); expect(await overflow(page), path).toBeLessThanOrEqual(0) }
+})
+
+/* ---------- The other views of its two blocks ---------- */
+
+const own = (falls: Locator) => falls.getByRole('radio', { name: 'Falls of the price' }).click()
+const traded = (periods: Locator) => periods.getByRole('radio', { name: 'As traded' }).click()
+
+test('the falls of the price itself and its changes as traded are one press away, before and after inflation', async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page, '/commodities/qa-oil')
+  const falls = chapter(page, 'falls'), periods = chapter(page, 'returns')
+  await expect(falls.getByRole('radio', { name: 'After inflation' })).toHaveCount(0)
+  await own(falls)
+  await expect(falls.getByText('Qa light oil, average of the month, Jan 1982 to Nov 2026')).toBeVisible()
+  await expect(falls.getByText('Prices in 6 of 7 falls since 1970')).toHaveCount(0)
+  await expect(falls.getByRole('slider', { name: 'Below the last high' })).toBeVisible()
+  await falls.getByRole('radio', { name: 'From the peak' }).click()
+  await expect(falls.getByRole('slider', { name: /counted from each peak/ })).toBeVisible()
+  const deepest = falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()
+  await deepest.focus()
+  await page.keyboard.press('Enter')
+  await expect(deepest).toHaveAttribute('aria-pressed', 'true')
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByText(/after Qa inflation, Jan 1990 to Oct 2026/)).toBeVisible()
+  await expect(falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true })).toBeVisible()
+  await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
+  await traded(periods)
+  await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+  await expect(periods.getByText(/^These changes include the step between two contracts, which nobody earns/)).toBeVisible()
+  await periods.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(periods.getByText(/after Qa inflation, to Oct 2026/)).toBeVisible()
+  await expect(periods.getByText(/which nobody earns/)).toHaveCount(0)
+  await expect(periods.getByText('1 week', { exact: true })).toHaveCount(0)
+  // One whose backend sends no line lists them.
+  await open(page, '/commodities/qa-corn')
+  await own(falls)
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByRole('slider')).toHaveCount(0)
+  await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('button').first()).toBeVisible()
+  await open(page, '/commodities/qa-cacao')
+  await own(falls)
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByText('There is no current index of consumer prices to compare this price with.')).toBeVisible()
+  await open(page, '/commodities/qa-gold')
+  await traded(periods)
+  await expect(periods.getByText(/No change since the day before, over 1 week or over 1 month: the front contract is unknown/)).toBeVisible()
+  await expect(periods.getByText('Contract not known')).toHaveCount(2)
+  await open(page, '/commodities/qa-gas')
+  await traded(periods)
+  await expect(periods.getByText(/^Changes over more than a month include the step between two contracts, which nobody earns\.$/)).toBeVisible()
+  await open(page, '/commodities/qa-month?grade=monthly')
+  await traded(periods)
+  await expect(page.locator('main').getByText('Only one month').filter({ visible: true })).toHaveCount(2)
+})
+
+test('a blank in the falls says all its months and why, and one line says it under the drawing', async ({ page }) => {
+  await open(page, '/commodities/qa-metal')
+  const falls = chapter(page, 'falls'), plot = falls.getByRole('slider', { name: 'Below the last high, after inflation', exact: true }), tall = async () => Math.round((await falls.boundingBox())!.height)
+  await own(falls)
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(falls.getByText('Blank: no price index or not in the five deepest falls', { exact: true })).toBeVisible()
+  await plot.scrollIntoViewIfNeeded()
+  /** The place of a month in the drawing, whose numbers stand at its right. */
+  const from = Date.UTC(1990, 0, 1), to = Date.UTC(2026, 9, 1), box = (await plot.locator('svg rect').last().boundingBox())!
+  const over = async (year: number, month: number) => { await page.mouse.move(box.x + ((Date.UTC(year, month - 1, 15) - from) / (to - from)) * box.width, box.y + box.height / 2) }
+  const reading = plot.locator('[data-chart-reading]')
+  // In its middle, beside a fall, and before the first one.
+  for (const [year, month, months] of [[1992, 9, 'Jun 1991 to Feb 1994'], [1991, 7, 'Jun 1991 to Feb 1994'], [1990, 3, 'Jan 1990 to Jun 1990']] as const) {
+    await over(year, month)
+    await expect(reading).toHaveText(`${months}Not in the five deepest falls`)
+    await expect(plot).toHaveAttribute('aria-valuetext', `${months}: Not in the five deepest falls`)
+  }
+  await over(2000, 6)
+  await expect(reading).toContainText('%')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^(May|Jun|Jul) 2000: \u2212/)
+  // The arrow keys stop once at each.
+  await plot.focus()
+  await page.keyboard.press('Home')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Jan 1990 to Jun 1990:/)
+  await page.keyboard.press('ArrowRight')
+  await expect(plot).toHaveAttribute('aria-valuetext', /^Jul 1990: 0/)
+  // The line takes its room from the drawing.
+  for (const width of [1440, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await overflow(page), `${width} wide`).toBeLessThanOrEqual(0)
+    const real = await tall()
+    await falls.getByText('Blank:', { exact: false }).evaluate((line) => { line.style.display = 'none' })
+    expect(await tall(), `${width} wide`).toBe(real)
+    await falls.getByText('Blank:', { exact: false }).evaluate((line) => { line.style.display = '' })
+  }
+})
+
+test('each kind of price by month says of what goods it is in both of its other views, at every width', async ({ page }) => {
+  test.setTimeout(120_000)
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [slug, goods, step] of [['gasoline', 'US gasoline, RBOB (NYMEX), front futures contract, average of the month’s daily closes', true], ['palladium', 'Palladium (NYMEX), front futures contract, average of the month', true], ['lean-hogs', 'Hogs in live weight, sold by US producers, cash price, average of the month', false]] as const) {
+      await open(page, `/commodities/${slug}`)
+      const falls = chapter(page, 'falls'), periods = chapter(page, 'returns')
+      await own(falls)
+      await expect(falls.getByText(goods).first(), `${slug} ${width}`).toBeVisible()
+      await expect(falls.getByText('Falls can include the step between two contracts, which nobody earns.')).toHaveCount(step ? 1 : 0)
+      await periods.getByRole('radio', { name: 'After inflation' }).click()
+      await expect(periods.getByText(step ? /As traded follows daily contracts and this follows monthly averages/ : /As traded follows futures, and this another price by month/)).toBeVisible()
+      expect(await overflow(page), `${slug} ${width}`).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+for (const width of [1440, 768, 360]) test(`a price by month that is late holds back its own views only, and moves nothing when it comes, ${width} wide`, async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width, height: 900 })
+  const periods = chapter(page, 'returns'), falls = chapter(page, 'falls'), tall = async (block: Locator) => (await block.boundingBox())!.height
+  // As many falls as the room holds, and two alone.
+  for (const [slug, listed] of [['qa-many', 5], ['qa-many-two', 2]] as const) {
+    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
+    // A press before the page listens is lost: it is made until it is heard.
+    await expect(async () => { await own(falls); await expect(falls.getByRole('radio', { name: 'After inflation' })).toBeVisible({ timeout: 500 }) }).toPass({ timeout: 10_000 })
+    await traded(periods)
+    await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+    await expect(falls.locator('[aria-busy="true"]'), slug).toHaveCount(1)
+    const before = [await tall(falls), await tall(periods)]
+    await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('listitem').filter({ visible: true }), slug).toHaveCount(listed, { timeout: 10_000 })
+    await streamed(page)
+    for (const [at, block] of [falls, periods].entries()) expect(Math.abs(await tall(block) - before[at]), `${slug} ${at}`).toBeLessThan(2)
+  }
+  // Listed without a drawing they leave no room for one, and nor does a price without falls in percent.
+  await open(page, '/commodities/qa-corn')
+  await own(falls)
+  await falls.getByRole('radio', { name: 'After inflation' }).click()
+  const list = (await falls.getByRole('list', { name: 'Deepest falls' }).boundingBox())!, block = (await falls.boundingBox())!
+  expect(block.y + block.height - list.y - list.height).toBeLessThan(120)
+  await open(page, '/commodities/qa-many-none')
+  await own(falls)
+  await expect(falls).toContainText('its falls have no percentage')
+  expect(await tall(falls)).toBeLessThan(420)
+})
+
+test('a view that fails is said where it is asked for, and costs the others nothing', async ({ page }) => {
+  await open(page, '/commodities/qa-halved')
+  const periods = chapter(page, 'returns'), falls = chapter(page, 'falls')
+  await traded(periods)
+  await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+  await periods.getByRole('radio', { name: 'After inflation' }).click()
+  await expect(periods.getByText(/Change after inflation didn.t load/)).toBeVisible()
+  await traded(periods)
+  await expect(periods.getByText('1 week', { exact: true })).toBeVisible()
+  await own(falls)
+  await expect(falls.getByText(/Deepest falls didn.t load/)).toBeVisible()
+})
+
+test('the switches of the falls stand together at the left on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 })
+  await open(page, '/commodities/qa-oil')
+  const falls = chapter(page, 'falls'), left = await falls.evaluate((block) => block.getBoundingClientRect().left)
+  await own(falls)
+  for (const name of ['Falls of the price', 'As traded', 'From the peak']) {
+    const group = falls.getByRole('radiogroup').filter({ has: page.getByRole('radio', { name }) })
+    expect((await group.boundingBox())!.x - left, name).toBeLessThan(24)
+  }
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
