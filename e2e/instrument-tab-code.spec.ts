@@ -163,7 +163,8 @@ test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 async function withoutCurve(page: Page) {
   const file = { blocked: true, asked: 0 }
   await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
-    const answer = await route.fetch()
+    // A connection that is used again can have been closed by the server: only that is tried once more.
+    const answer = await route.fetch({ maxRetries: 2 })
     if (!(await answer.text()).includes(CURVE)) return route.fulfill({ response: answer })
     file.asked += 1
     return file.blocked ? route.abort() : route.fulfill({ response: answer })
