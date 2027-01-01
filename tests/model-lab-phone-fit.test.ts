@@ -81,7 +81,7 @@ test('heavy Runs on a phone: one-line group heads, and the job heading leaves on
   const page = read('app/(app)/lab/runs/page.tsx')
   const table = read('components/model-lab/runs/RunsTable.tsx')
   assert.match(page, /choices\.length > 1 && !tag && 'max-sm:sr-only'\)\} data-runs-heading=""/)
-  assert.match(table, /className="flex flex-nowrap items-center gap-x-3 gap-y-1 sm:flex-wrap"/)
+  assert.match(table, /className="flex flex-nowrap max-sm:\[contain:inline-size\] items-center gap-x-3 gap-y-1 sm:flex-wrap"/)
 })
 
 /* ---------- the stale universe answer ---------- */

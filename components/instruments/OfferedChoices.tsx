@@ -99,8 +99,8 @@ export function Said({ option, study }: { option: string | null; study: Promise<
   return <BandSays option={option} figures={came.state === 'ready' ? came.data : null} />
 }
 
-/** The choices of this tab in the band. Usage: through `InstrumentBand`. */
+/** The choices of this tab in the band: one that comes later joins the others, and what was asked for goes on. Usage: through `InstrumentBand`. */
 export function BandChoices() {
   const views = useContext(DrawnViews), places = useContext(Places)
-  return <LiveViewControls key={views.map((view) => view.param).join()} className={styles.control} views={views} places={places} />
+  return <LiveViewControls className={styles.control} views={views} places={places} />
 }
