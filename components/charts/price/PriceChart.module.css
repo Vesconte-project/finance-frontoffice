@@ -3,7 +3,7 @@
   container: hero-chart / inline-size;
 }
 
-.chart {
+.chart.chart {
   height: 340px;
   width: 100%;
 }
@@ -11,7 +11,7 @@
 /* Spec PRD-78: in narrow space the chart uses its compact, proportionally
    taller drawing, chosen by its own width (519px or less). */
 @container hero-chart (max-width: 519px) {
-  .chart {
+  .chart.chart {
     height: 260px;
   }
 }
