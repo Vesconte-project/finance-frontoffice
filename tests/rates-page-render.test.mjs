@@ -636,7 +636,7 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   assert.doesNotMatch(both, /Qa Quotes/)
   // One on its way holds the whole body: nothing is drawn that it would move.
   const late = await at('united-states', new Promise(() => {}))
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
 })
 

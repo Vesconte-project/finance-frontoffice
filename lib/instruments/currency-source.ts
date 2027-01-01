@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
 import { answered, askAt, foundBy, inTime, reading, type Found } from './ask'
-import type { CurrencyChanges, CurrencyRelated, CurrencyShares, CurrencyStudy, CurrencyUsers } from './currencies'
+import { OWN_MONEY, type CurrencyChanges, type CurrencyRelated, type CurrencyShares, type CurrencyStudy, type CurrencyUsers } from './currencies'
 import { readCurrencyChanges, readCurrencyRelated, readCurrencyShares, readCurrencyStudy, readCurrencyUsers } from './currency-reader'
 import { listedOfKind } from './listed-funds'
 import { PERIODS } from './moving-reader'
@@ -11,8 +11,6 @@ import { PERIODS } from './moving-reader'
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const KIND = 'currency'
-/** The money a currency is read in when the reader names none. */
-export const OWN_MONEY = 'USD'
 
 /** One currency, its code when the search list says it, and the reader's money. */
 export type CurrencyIn = { id: string; code: string | null; money: string }
