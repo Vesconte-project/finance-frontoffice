@@ -160,9 +160,9 @@ test('what a fund owes is not followed, and is said', () => {
 test('what moves a fund: the figures of the answer, under the site’s names', () => {
   const answer = sent('QAFLC', 'exposure', 'currency=EUR'), { link, currency } = readMoves(answer, 'QAFLC')
   assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/stocks/SPY'], ['Long US government bonds', 'TLT', '/stocks/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/stocks/QAFXC']])
-  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.link)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
+  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.windows)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
   assert.equal(link!.basis, 'with payouts, in euros')
-  assert.deepEqual([link!.factors[1].link['3Y'], link!.factors[1].weeks.other], [answer.others[1].windows[1].link, answer.others[1].weeks.other])
+  assert.deepEqual(link!.factors[1].windows['3Y'].link, answer.others[1].windows[1].link)
   assert.deepEqual(currency!.views.map((view) => view.key), ['EUR', 'GBP', 'JPY'])
   assert.deepEqual(currency!.series, [{ key: 'own', name: 'In US dollars' }, { key: 'rate', name: 'Exchange rate' }])
   const last = currency!.views[0].columns.at(-1)!, year = answer.effects[0].years.at(-1)
@@ -206,8 +206,7 @@ test('a year that cannot be measured leaves the note of the open one, and a year
 
 test('answers on moves and payouts that are not the contract’s are refused', () => {
   const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), AnswerError) }
-  broken('exposure', readMoves, (answer) => { answer.others[0].weeks.own.pop() })
-  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].link.rows = 9999 })
+  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].worst = null })
   broken('exposure', readMoves, (answer) => { answer.instrument.id = 'QAX' })
   broken('exposure', readMoves, (answer) => { delete answer.effects[0].years[0].to })
   broken('income', readIncome, (answer) => { answer.years[0].quarters.pop() })
@@ -518,8 +517,8 @@ test('a fund shows the tabs it has something for, and asks once', () => withBack
   return whole(path, search)
 }, async (asked) => {
   for (const [code, exposure, income] of [['QAFLC', true, true], ['QAFOW', true, false], ['QAFMI', true, false], ['QAFLB', false, true]] as const) assert.deepEqual(await tabsHad(code), { exposure, income }, code)
-  // Once the backend is known to have the read, a list with more than one country is enough.
-  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLC/exposure?currency=USD', '/v1/instruments/QAFLB/exposure?currency=USD'])
+  // A list with more than one country is enough.
+  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLB/exposure?currency=USD'])
   asked.length = 0
   // What a fund never had is not asked again either, an hour long.
   const now = Date.now
@@ -528,11 +527,11 @@ test('a fund shows the tabs it has something for, and asks once', () => withBack
   assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [])
 }))
 
-test('a backend without the two new reads leaves their tabs out, and they come with it', async () => {
+test('a backend without the two new reads leaves out the tabs that have nothing else, and they come with it', async () => {
   let here = false
   await withBackend((path, search) => (!here && /\/(exposure|income)$/.test(path) ? down(404) : whole(path, search)), async (asked) => {
-    // QAFLC's list alone could draw the first block of Exposure.
-    assert.deepEqual(await tabsHad('QAFLC'), { exposure: false, income: false })
+    // QAFLC's list alone draws the first block of Exposure.
+    assert.deepEqual([await tabsHad('QAFLC'), await tabsHad('QAFLB')], [{ exposure: true, income: false }, { exposure: false, income: false }])
     // No error: what the tab would draw is nothing.
     assert.deepEqual(await fundIncome('QAFLC', 'EUR'), { state: 'ready', data: null })
     assert.deepEqual(await fundMoves('QAFLC', 'EUR', 'USD'), { state: 'ready', data: { missing: false, link: null, currency: null } })
@@ -549,11 +548,16 @@ test('a backend without the two new reads leaves their tabs out, and they come w
 test('a page does not wait for what moves the fund, nor for what it paid', () => withBackend(whole, async (asked) => {
   const quick = globalThis.fetch, held: (() => void)[] = []
   globalThis.fetch = (input, init) => (/\/(exposure|income)/.test(String(input)) ? new Promise<Response>((resolve, reject) => { held.push(() => { quick(input, init).then(resolve, reject) }) }) : quick(input, init))
-  const found = await Promise.race([findFund('QAFLC'), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
-  assert.ok(found!.band.value && found!.has.exposure instanceof Promise && found!.has.income instanceof Promise)
-  assert.equal(held.length, 2)
+  const soon = (ticker: string) => Promise.race([findFund(ticker), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
+  const found = await soon('QAFLC')
+  // What its list draws stands at once, on a server that has only just started too: nothing waits for the links to know that there is a tab.
+  assert.ok(found!.band.value && found!.has.exposure === true && found!.has.income instanceof Promise)
+  // One country and no sectors: only the links can say.
+  const bonds = await soon('QAFLB')
+  assert.ok(bonds!.has.exposure instanceof Promise)
+  assert.equal(held.length, 3)
   for (const send of held) send()
-  assert.deepEqual([await found!.has.exposure, await found!.has.income], [true, true])
+  assert.deepEqual([await found!.has.income, await bonds!.has.exposure], [true, true])
   // A fund without a list is known before either is asked for.
   held.length = 0
   asked.length = 0

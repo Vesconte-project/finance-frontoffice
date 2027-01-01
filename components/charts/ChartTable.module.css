@@ -28,7 +28,7 @@
   transform: translateY(-2px) rotate(45deg);
 }
 
-.root[open] .summary::after {
+.root[open] > .summary::after {
   transform: translateY(1px) rotate(-135deg);
 }
 

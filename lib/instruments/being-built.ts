@@ -91,6 +91,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('map', 'Fund holdings by size', 280, 200, 'The shares of a fund that follows the index, each sized by its weight in the fund.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The reports and meetings due where the index is from, each on its day.'),
+        chapter('moved-with', 'Correlation', 260, 200, 'How closely the index has moved with bonds, gold and the dollar, and what each did in its worst weeks.'),
         positions('the index'),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
@@ -263,7 +264,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         group('others', '{name} and other assets', [
           panel('Correlation', 200, 140, 'How closely the coin has moved with shares, gold and the dollar.'),
           panel('Usual daily move', 200, 150, 'How far the coin moves on a usual day, beside other assets.'),
-        ], 'first-wide'),
+        ], 'column'),
         positions('the coin'),
         related('Related coins', 'Other coins, nearer when they move more like this one.', 'The coins that move most like this one, with the return of each.'),
       ],
