@@ -39,6 +39,9 @@ const AGAIN = 50
 const KEYS = /^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/
 const TICKED = ['checkbox', 'radio']
 
+/** The boxes and choices of which React has said a change: it hears all the others too, and says them at the click, before the browser does. */
+const told = new WeakSet<Element>()
+
 let early: Early[] = [], passing = false, answered = false, timer: ReturnType<typeof setTimeout> | null = null
 
 const isTicked = (part: Element): part is HTMLInputElement => part instanceof HTMLInputElement && TICKED.includes(part.type)
@@ -58,7 +61,8 @@ const sends = (part: HTMLButtonElement) => part.form !== null && part.type === '
 function partOf({ type, target }: Told): Pick<Early, 'part' | 'kind'> | null {
   if (!(target instanceof Element) || target.closest('[data-in-person]')) return null
   if (type === 'keydown') return target.matches('button, [tabindex]:not(input, textarea, select, a)') ? { part: target as HTMLElement | SVGElement, kind: 'key' } : null
-  if (isTicked(target)) return type === 'input' ? null : { part: target, kind: 'value' }
+  // The browser says `input` of a box or a choice only when it has changed: not so a click.
+  if (isTicked(target)) return type === 'input' ? { part: target, kind: 'value' } : null
   if (isTyped(target)) return type === 'click' ? null : { part: target, kind: 'value' }
   const part = type === 'click' ? target.closest<HTMLButtonElement>(PRESSED) : null
   return part && !sends(part) ? { part, kind: 'press' } : null
@@ -89,7 +93,9 @@ export function heard(event: Told) {
 }
 /** React has a change, of the value that was chosen or of the old one. */
 export function changed({ target }: Told) {
-  if (!passing) drop((one) => one.part === target && one.value === valueOf(one.part))
+  if (passing) return
+  if (target instanceof Element && isTicked(target)) told.add(target)
+  drop((one) => one.part === target && one.value === valueOf(one.part))
 }
 /** React holds the part that was asked. */
 export function answers() { answered = true }
@@ -146,7 +152,9 @@ function note(event: EarlyEvent) {
   const of = passing || (event.type === 'click' && !event.isTrusted) ? null : partOf(event)
   if (!of || (of.kind === 'key' && !KEYS.test((event as KeyboardEvent).key))) return
   if (of.kind === 'press' && early.some((one) => one.kind === 'press' && one.part === of.part)) return
-  const known = isReacts(of.part) && !early.some((one) => one.part === of.part && !one.known)
+  if (told.has(of.part)) return
+  // React marks a box before it holds it, and may find it changed by then: of one, only its own word counts (`told`).
+  const known = !isTicked(of.part) && isReacts(of.part) && !early.some((one) => one.part === of.part && !one.known)
   if (of.kind !== 'key') drop((one) => one.kind === of.kind && isOneOf(one.part, of.part))
   early.push({ ...of, value: valueOf(of.part), event, known, held: false, follows: false })
   timer ??= setTimeout(tryAgain)

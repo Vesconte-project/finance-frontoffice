@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
 
 /** The choices of a page that are asked of the server take turns (`lib/address-turn.ts`): whatever becomes of a request, the next choice is taken. */
@@ -173,3 +173,50 @@ for (const [minutes, stays] of [[0, true], [5, false]] as const) test(`a choice 
   }
   expect(await page.evaluate(() => sessionStorage.getItem('vesconte:address-turn')), 'it is taken once').toBeNull()
 })
+
+/**
+ * React marks a part as its own in one step, takes it over in another, and runs what the part does on its start, as finding its way to the
+ * address, in a third. Here it goes one step at a time, and stops `later` steps after the mark: what is chosen then is heard by nobody, or
+ * by a part that cannot go to an address yet.
+ */
+async function betweenReactsSteps(page: Page, path: string, part: Locator, later: number) {
+  await page.addInitScript(() => {
+    // A press before the click would have React do what it still had to.
+    for (const kind of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) window.addEventListener(kind, (event) => event.stopImmediatePropagation(), true)
+    const post = MessagePort.prototype.postMessage, waiting: (() => void)[] = []
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...message: unknown[]) { waiting.push(() => post.apply(this, message as [unknown])) }
+    Object.assign(window, { oneStep: () => waiting.shift()?.(), goOn: () => { MessagePort.prototype.postMessage = post; for (const go of waiting.splice(0)) go() } })
+  })
+  await page.goto(path, { waitUntil: 'commit' })
+  await part.waitFor()
+  await part.evaluate((one, later) => new Promise<void>((resolve) => {
+    const react = window as unknown as { oneStep: () => void }, { now } = performance
+    let left = later, past = 0
+    const next = () => {
+      if (Object.keys(one).some((key) => key.startsWith('__reactProps$')) && left-- === 0) { performance.now = now; return resolve() }
+      // React does two steps at once while it has time: from its mark on it has none.
+      if (left < later) performance.now = () => now.call(performance) + (past += 10)
+      react.oneStep()
+      setTimeout(next)
+    }
+    next()
+  }), later)
+  return () => page.evaluate(() => (window as unknown as { goOn: () => void }).goOn())
+}
+
+for (const [path, name, address] of [['/lab/features/sets', 'Compare Liquidity', /[?&]b=Liquidity/], ['/countries', /^Compare /, /[?&]with=[^&]+/]] as const) for (const later of [0, 1, 2, 3, 4, 5, 6]) {
+  test(`a box that is ticked ${later} steps after React has marked it, and the address, say the same, ${path}`, async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('plan=internal;featureStats=none'), url: new URL(baseURL!).origin }])
+    const box = page.getByRole('checkbox', { name }).filter({ visible: true }).first()
+    const goOn = await betweenReactsSteps(page, path, box, later)
+    await box.click()
+    await goOn()
+    await expect(page).toHaveURL(address)
+    await expect(box).toBeChecked()
+    if (path === '/countries') return
+    // The turn has ended: the next choice is taken.
+    await page.getByRole('checkbox', { name: 'Compare Volatility' }).click()
+    await has(page, { b: 'Volatility' })
+    await expect(box).not.toBeChecked()
+  })
+}
