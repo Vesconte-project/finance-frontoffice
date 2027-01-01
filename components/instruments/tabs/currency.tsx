@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { ofTab } from './fetch-tab'
+import { tabCode } from './tab-code'
 
 /** The blocks of a currency, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
 export const ChangesBlock = dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.ChangesBlock)))
@@ -18,5 +19,8 @@ export const PolicyRatesBlock = dynamic(ofTab('currency', 'rates', () => import(
 export const YieldsBlock = dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.YieldsBlock)))
 export const DebtChapter = dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.DebtChapter)))
 
-/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
-export function TabCode() { return null }
+/** For the frame of the page: what it has of the tab it is opened on. */
+export const TabCode = tabCode('currency', {
+  overview: dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.Here))),
+  rates: dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.Here))),
+})

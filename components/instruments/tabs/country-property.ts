@@ -4,3 +4,4 @@ export { CountryLineBlock, OtherCountriesChapter } from '@/components/instrument
 export { PropertyCompaniesBlock } from '@/components/instruments/pages/property-companies'
 export { BuyingChapter, LettingChapter } from '@/components/instruments/homes/HomeChapters'
 export { HomeChoices } from '@/components/instruments/homes/HomeChoices'
+export { Here } from './here'

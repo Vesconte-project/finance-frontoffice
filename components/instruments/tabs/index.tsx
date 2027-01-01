@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { ofTab } from './fetch-tab'
+import { tabCode } from './tab-code'
 
 /** The blocks of an index, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
 export const StudyChapter = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.StudyChapter)))
@@ -21,5 +22,8 @@ export const ChangesBlock = dynamic(ofTab('index', 'members', () => import('./in
 export const ConcentrationBlock = dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.ConcentrationBlock)))
 export const PastBlock = dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.PastBlock)))
 
-/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
-export function TabCode() { return null }
+/** For the frame of the page: what it has of the tab it is opened on. */
+export const TabCode = tabCode('index', {
+  overview: dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.Here))),
+  members: dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.Here))),
+})

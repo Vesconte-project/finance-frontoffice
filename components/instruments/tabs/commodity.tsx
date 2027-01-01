@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { ofTab } from './fetch-tab'
+import { tabCode } from './tab-code'
 
 /** The blocks of a commodity, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
 export const PriceChapter = dynamic(ofTab('commodity', 'overview', () => import('./commodity-overview').then((tab) => tab.PriceChapter)))
@@ -26,5 +27,10 @@ export const InflationPartBlock = dynamic(ofTab('commodity', 'economy', () => im
 export const NetExportsBlock = dynamic(ofTab('commodity', 'economy', () => import('./commodity-economy').then((tab) => tab.NetExportsBlock)))
 export const TradeCredit = dynamic(ofTab('commodity', 'economy', () => import('./commodity-economy').then((tab) => tab.TradeCredit)))
 
-/** Draws nothing: the frame of the page has it, so that this file runs first and the tab is on its way when React comes to it. */
-export function TabCode() { return null }
+/** For the frame of the page: what it has of the tab it is opened on. */
+export const TabCode = tabCode('commodity', {
+  overview: dynamic(ofTab('commodity', 'overview', () => import('./commodity-overview').then((tab) => tab.Here))),
+  'supply-demand': dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.Here))),
+  companies: dynamic(ofTab('commodity', 'companies', () => import('./commodity-companies').then((tab) => tab.Here))),
+  economy: dynamic(ofTab('commodity', 'economy', () => import('./commodity-economy').then((tab) => tab.Here))),
+})

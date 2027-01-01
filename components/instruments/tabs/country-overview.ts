@@ -5,3 +5,4 @@ export { SectorsBlock, StudyChapter } from '@/components/instruments/pages/count
 export { RecentEvents } from '@/components/instruments/pages/events'
 export { RelatedChapter } from '@/components/instruments/pages/market-related'
 export { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
+export { Here } from './here'

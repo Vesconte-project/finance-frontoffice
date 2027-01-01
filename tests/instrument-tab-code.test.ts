@@ -44,7 +44,7 @@ function reached(starts: readonly string[], all = false) {
 }
 
 /** Each kind's own list of blocks, with the code that each is in. */
-const LISTS = readdirSync(FOLDER).filter((name) => name.endsWith('.tsx')).map((name) => ({ kind: name.slice(0, -4), file: `${FOLDER}/${name}`, codes: [...new Set(named(`${FOLDER}/${name}`).later.map((path) => fileOf(`${FOLDER}/${name}`, path)!))] }))
+const LISTS = readdirSync(FOLDER).filter((name) => name.endsWith('.tsx') && name !== 'tab-code.tsx').map((name) => ({ kind: name.slice(0, -4), file: `${FOLDER}/${name}`, codes: [...new Set(named(`${FOLDER}/${name}`).later.map((path) => fileOf(`${FOLDER}/${name}`, path)!))] }))
 
 test('no route of an instrument carries the blocks of a tab: each comes when its tab is drawn', () => {
   assert.ok(ROUTES.every((file) => existsSync(file)))
@@ -62,9 +62,10 @@ test('the code of a tab brings none of another tab’s own', () => {
 test('a tab is fetched ahead by what draws it, whatever its kind', () => {
   assert.deepEqual(LISTS.map(({ kind }) => kind).sort(), Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company').sort())
   for (const { kind, file } of LISTS) {
-    const all = read(file).split('\n').filter((line) => line.startsWith('export ')), lines = all.filter((line) => line !== 'export function TabCode() { return null }')
-    // The frame of the page has it, so that the code is asked for before React comes to the tab. A fund's frame is a company's too.
-    assert.equal(all.length - lines.length, kind === 'fund' ? 0 : 1, file)
+    const text = read(file), lines = text.split('\n').filter((line) => line.startsWith('export ') && !line.startsWith('export const TabCode = '))
+    // The frame of the page has the tab it is opened on, each by the code of its own blocks. A fund's frame is a company's too.
+    const tabs = [...text.matchAll(/^  '?([a-z-]+)'?: dynamic\(ofTab\('([a-z-]+)', '([a-z-]+)', \(\) => import\('\.\/([a-z-]+)'\)\.then\(\(tab\) => tab\.Here\)\)\),$/gm)]
+    assert.deepEqual(tabs.map(([, key, of, same, path]) => [key, of, same, path]), kind === 'fund' ? [] : [...new Set(lines.map((line) => /ofTab\('[a-z-]+', '([a-z-]+)'/.exec(line)![1]))].map((key) => [key, kind, key, `${kind}-${key}`]), file)
     for (const line of lines) {
       // Its `import()` has to be written inside `dynamic()`, or the page is sent without asking for the code of its tab.
       const [, name, of, key, path, picked] = /^export const (\w+) = dynamic\(ofTab\('([a-z-]+)', '([a-z-]+)', \(\) => import\('(.+)'\)\.then\(\(tab\) => tab\.(\w+)\)\)\)$/.exec(line) ?? assert.fail(line)

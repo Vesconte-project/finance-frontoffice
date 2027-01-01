@@ -90,6 +90,18 @@ test('the first tab is in the page that the server sends, which asks for its cod
   expect(sent.match(/<link rel="preload" href="\/_next\/static\/[^"]+\.js" as="script"/g)?.length ?? 0).toBeGreaterThan(0)
 })
 
+test('the styles of the opened tab are named with the first bytes, so that the tab does not wait for them', async ({ page }) => {
+  for (const path of ['/countries/qa-north', '/economy/qa-year/releases', '/yields/qa-land/curve']) {
+    // The first answer after a start of the server can still be fetching the code.
+    await page.request.get(path)
+    const sent = await (await page.request.get(path)).text()
+    // React's own order to show a part of the page, with the styles it has to wait for first.
+    const waits = [...sent.matchAll(/\$RR\("[^"]+","[^"]+",(\[.*?\])\)/g)].map(([, styles]) => styles).filter((styles) => styles !== '[]')
+    expect(waits, path).toEqual([])
+    expect(sent.split('<body')[0], path).toContain('data-precedence="dynamic"')
+  }
+})
+
 test('a page that is being read asks for no frame, and nothing in a drawing moves for ever', async ({ page }) => {
   // Each frame is work for the browser, and React draws what the reader chose between them: on a slow machine the new address stood seconds behind.
   await page.addInitScript(() => {
