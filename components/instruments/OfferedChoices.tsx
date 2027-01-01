@@ -12,36 +12,38 @@ import type { PageViews, TabChoices } from '@/lib/view-params'
 import styles from './InstrumentBand.module.css'
 
 const NONE: PageViews = []
-/** All of it is told as news: the blocks under these are still on their way when it changes. */
-const DrawnViews = createContext<News<PageViews> | null>(null)
-/** Those that may still come beside them, or that a late answer took away. */
-const Places = createContext<News<PageViews> | null>(null)
+/** What the page offers from the start: it changes with the page alone. */
+type Offer = { first: TabChoices; awaited: TabChoices; tabs: readonly ResearchTab[]; unsure: Unsure | undefined; basePath: string }
+const Offered = createContext<Offer>({ first: {}, awaited: {}, tabs: [], unsure: undefined, basePath: '' })
+/**
+ * What comes later is told as news (`useNews`): the blocks under these are still on their way when it does. What hangs on the tab the
+ * reader is on is worked out by each that shows it, in the same step as the tab itself: the band is measured then.
+ */
+type Found = Readonly<Record<string, boolean>>
+const FoundTabs = createContext<News<Found> | null>(null)
+const NamedTabs = createContext<News<Labels | null> | null>(null)
 /** What the tab told the band, and the option of the choice it holds for: null where the page has none. No figures: their answer did not bring them. */
 type TabSaid = { option: string | null; figures: BandFigures | null }
 const Told = createContext<News<TabSaid | null> | null>(null)
 const Say = createContext<(said: TabSaid) => void>(() => undefined)
-const ShownTabs = createContext<News<readonly ResearchTab[]> | null>(null)
-const NO_TABS: readonly ResearchTab[] = []
-/** How many tabs the page may come to have. */
-const MostTabs = createContext(0)
 
 type Unsure = Readonly<Record<string, Promise<boolean>>>
 
-/** The tabs in the row now: more come as the answers do (`tabsInRow`). */
-function useTabs(tabs: readonly ResearchTab[], unsure: Unsure | undefined, here: string): readonly ResearchTab[] {
-  const [has, setHas] = useState<Readonly<Record<string, boolean>>>({})
+/** Which of the tabs that are not sure turned out to be there, as the answers come. */
+function useFound(unsure: Unsure | undefined): Found {
+  const [has, setHas] = useState<Found>({})
   useEffect(() => {
     let left = false
     for (const [key, answer] of Object.entries(unsure ?? {})) answer.then((found) => { if (!left) setHas((known) => ({ ...known, [key]: found })) }, () => undefined)
     return () => { left = true }
   }, [unsure])
-  return useMemo(() => tabsInRow(tabs, (key) => (unsure && Object.hasOwn(unsure, key) ? has[key] : true), here), [tabs, unsure, here, has])
+  return has
 }
 
 type Labels = Readonly<Record<string, string>>
 
-/** The tabs by the names that had come when the reader went to this one: a name does not change under their eyes. */
-function useNamed(tabs: readonly ResearchTab[], later: Promise<Labels> | undefined, here: string): readonly ResearchTab[] {
+/** The names of the tabs that had come when the reader went to this one: a name does not change under their eyes. */
+function useNamed(later: Promise<Labels> | undefined, here: string): Labels | null {
   const [came, setCame] = useState<Labels | null>(null), [named, setNamed] = useState<{ here: string; labels: Labels | null }>({ here, labels: null })
   useEffect(() => {
     let left = false
@@ -49,7 +51,7 @@ function useNamed(tabs: readonly ResearchTab[], later: Promise<Labels> | undefin
     return () => { left = true }
   }, [later])
   if (named.here !== here) setNamed({ here, labels: came })
-  return useMemo(() => tabs.map((tab) => (named.labels && Object.hasOwn(named.labels, tab.key) ? { ...tab, label: named.labels[tab.key] } : tab)), [tabs, named.labels])
+  return named.labels
 }
 
 /** The choices as they are now: whole once those that come after the page are here. */
@@ -63,11 +65,20 @@ function useWhole(choices: TabChoices, later: Promise<TabChoices> | undefined): 
   return came && came.of === later ? came.whole : choices
 }
 
-/** The page's tabs, for its row and its swipe. Usage: inside `OfferedChoices`. */
-export const useShownTabs = () => useHeard(ShownTabs) ?? NO_TABS
+/** The tab the reader is on. */
+function useHere({ tabs, basePath }: Offer): string {
+  return tabKeyFromPath(tabs, basePath, usePathname() ?? '')
+}
+
+/** The page's tabs, for its row and its swipe: more come as the answers do (`tabsInRow`). Usage: inside `OfferedChoices`. */
+export function useShownTabs(): readonly ResearchTab[] {
+  const offer = useContext(Offered), here = useHere(offer), has = useHeard(FoundTabs), labels = useHeard(NamedTabs), { tabs, unsure } = offer
+  return useMemo(() => tabsInRow(tabs, (key) => (unsure && Object.hasOwn(unsure, key) ? has?.[key] : true), here)
+    .map((tab) => (labels && Object.hasOwn(labels, tab.key) ? { ...tab, label: labels[tab.key] } : tab)), [tabs, unsure, here, has, labels])
+}
 
 /** Whether the page may have more than one tab, with those that are not sure yet. Usage: the row keeps its place. */
-export const useMayHaveRow = () => useContext(MostTabs) > 1
+export const useMayHaveRow = () => useContext(Offered).tabs.length > 1
 
 /**
  * Gives a page its tabs and its page-wide choices. The band draws the controls of the tab the reader is on.
@@ -75,15 +86,13 @@ export const useMayHaveRow = () => useContext(MostTabs) > 1
  * Usage: through `InstrumentFrame`.
  */
 export default function OfferedChoices({ choices: first, later, awaited, tabs, unsure, laterLabels, basePath, children }: { choices: TabChoices; /** `later` of the page's content. */ later?: Promise<TabChoices>; /** `awaited` of the page's content. */ awaited?: TabChoices; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; /** `laterLabels` of the page's content. */ laterLabels?: Promise<Labels>; basePath: string; children: ReactNode }) {
-  const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useNamed(useTabs(tabs, unsure, tab), laterLabels, tab)
-  const choices = useWhole(first, later)
-  const of = (given: TabChoices) => (Object.hasOwn(given, tab) ? given[tab] : NONE), drawn = of(choices)
-  const places = [...of(first).filter(({ param }) => !drawn.some((view) => view.param === param)), ...of(awaited ?? {})]
+  const offer = useMemo(() => ({ first, awaited: awaited ?? {}, tabs, unsure, basePath }), [first, awaited, tabs, unsure, basePath])
+  const found = useFound(unsure), labels = useNamed(laterLabels, useHere(offer)), choices = useWhole(first, later)
   const [said, say] = useState<TabSaid | null>(null)
   return (
-    <PageChoices.Provider value={useNews(choices)}>
-      <DrawnViews.Provider value={useNews(drawn)}><MostTabs.Provider value={tabs.length}><ShownTabs.Provider value={useNews(shown)}><Told.Provider value={useNews(said)}><Say.Provider value={say}><Places.Provider value={useNews<PageViews>(places)}>{children}</Places.Provider></Say.Provider></Told.Provider></ShownTabs.Provider></MostTabs.Provider></DrawnViews.Provider>
-    </PageChoices.Provider>
+    <Offered.Provider value={offer}><PageChoices.Provider value={useNews(choices)}><FoundTabs.Provider value={useNews(found)}><NamedTabs.Provider value={useNews(labels)}>
+      <Say.Provider value={say}><Told.Provider value={useNews(said)}>{children}</Told.Provider></Say.Provider>
+    </NamedTabs.Provider></FoundTabs.Provider></PageChoices.Provider></Offered.Provider>
   )
 }
 
@@ -105,6 +114,9 @@ export function Said({ option, study }: { option: string | null; study: Promise<
 
 /** The choices of this tab in the band: one that comes later joins the others, and what was asked for goes on. Usage: through `InstrumentBand`. */
 export function BandChoices() {
-  const views = useHeard(DrawnViews) ?? NONE, places = useHeard(Places) ?? NONE
+  const offer = useContext(Offered), here = useHere(offer), choices = useHeard(PageChoices)
+  const of = (given: TabChoices | null) => (given && Object.hasOwn(given, here) ? given[here] : NONE), views = of(choices)
+  // Those that may still come beside them, or that a late answer took away.
+  const places = [...of(offer.first).filter(({ param }) => !views.some((view) => view.param === param)), ...of(offer.awaited)]
   return <LiveViewControls className={styles.control} views={views} places={places} />
 }
