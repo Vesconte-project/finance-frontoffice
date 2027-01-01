@@ -12,6 +12,7 @@ import { currencyUnit } from '@/lib/currency'
 import { withDisplayCurrency, type TrackedListing, type TrackedListings } from '@/lib/display-currency'
 import { exchangeDisplayName } from '@/lib/exchange-names'
 import styles from './DisplayCurrencySelect.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 function displayNames(type: 'region' | 'currency'): Intl.DisplayNames | null {
   try {
@@ -70,7 +71,7 @@ function ListingSwitch({ ticker, listings, onNavigate }: {
           const listing = listings.items[options.indexOf(option)]
           if (!listing || listing.isCurrent) return
           onNavigate()
-          router.push(`/stocks/${encodeURIComponent(listing.symbol)}`)
+          router.push(companyHref(listing.symbol))
         }}
         ariaLabel="Listings we track"
         analyticsId="ticker_listing"

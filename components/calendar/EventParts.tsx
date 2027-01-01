@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { tickerIsNumber, type BoardEvent } from '@/lib/calendar-board'
 import { CALENDAR_SECTORS } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /** An event's type by shape: a full dot for results, a ring for a dividend, a square on its corner for a release or a meeting. */
 export function KindMark({ kind, sector }: { kind: BoardEvent['kind']; sector?: BoardEvent['sector'] }) {
@@ -53,7 +54,7 @@ export function CompanyRow({ event, lit = false }: { event: BoardEvent; lit?: bo
   const symbol = event.symbol ?? ''
   const named = event.name !== symbol
   return (
-    <Link prefetch={false} className={styles.row} href={`/stocks/${encodeURIComponent(symbol)}/events`} data-lit={lit || undefined}>
+    <Link prefetch={false} className={styles.row} href={companyHref(symbol, 'events')} data-lit={lit || undefined}>
       <EventMark event={event} />
       <span className={styles.name}>{event.name}</span>
       {event.amount ? <span className={styles.amount}>{event.amount}</span> : null}

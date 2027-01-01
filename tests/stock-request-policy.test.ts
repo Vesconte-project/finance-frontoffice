@@ -14,7 +14,7 @@ test('ticker links never speculatively prefetch an SSR page', () => {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     function visit(node: ts.Node) {
       if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(source) === 'Link' &&
-          node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'href' && prop.getText(source).includes('/stocks/'))) {
+          node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'href' && /\/stocks\/|companyHref\(/.test(prop.getText(source)))) {
         const prefetch = node.attributes.properties.find(prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'prefetch')
         assert.equal(prefetch?.getText(source), 'prefetch={false}', file); count++
       }
@@ -27,13 +27,12 @@ test('ticker links never speculatively prefetch an SSR page', () => {
 })
 
 test('chart data is absent from SSR and requested only by the expanded component', () => {
-  const page = readFileSync('app/(app)/stocks/[ticker]/page.tsx', 'utf8')
+  const page = readFileSync('components/instruments/pages/company-overview.tsx', 'utf8')
   assert.doesNotMatch(page, /getTickerEvents|getTickerDisclosures|chartEventsPromise/)
-  const overview = readFileSync('components/stocks/StockOverviewClient.tsx', 'utf8')
-  assert.match(overview, /chartExpanded \? \(/)
+  assert.match(readFileSync('components/charts/price/PriceChart.tsx', 'utf8'), /expanded \? \(/)
   assert.match(readFileSync('components/stocks/ExpandedChartDialog.tsx', 'utf8'), /\/chart-events/)
   for (const tab of ['events', 'relationships', 'financials']) {
-    assert.doesNotMatch(readFileSync(`app/(app)/stocks/[ticker]/${tab}/page.tsx`, 'utf8'), /getStockResearchData/)
+    assert.doesNotMatch(readFileSync(`components/instruments/pages/company-${tab}.tsx`, 'utf8'), /getStockResearchData/)
   }
 })
 

@@ -38,7 +38,7 @@ export const FUNDS = [
 const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fromCharCode(65 + index)}`, name: `Qa Neighbour ${index + 1} ETF` }))
 /** One no other is close to: its cost and size are known, and it is among nobody's `peers`. */
 const FAR = { id: 'QAFZZ', name: 'Qa Far Away ETF' }
-/** One with every other that a fund is measured against, which come late. */
+/** One with every other that a fund is measured against, which come late, and so do its prices. */
 const BROAD = { id: 'QAFEO', name: 'Qa Eight Others ETF', line: 'ETF' }
 const nameOf = (id) => [...FUNDS, BROAD, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
 const instrument = (id) => ({ id, kind: 'fund', name: nameOf(id) })
@@ -295,5 +295,6 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   if (id === 'QAFMI') return { status: 200, body: end === 'study' ? { ...study(id, currency).body, value: null, missing: 'no_prices', change: null, unit: null, series: [], ranges: [], measures: [] } : { ...related(id, currency).body, own: null, peers: [] } }
   if (!RATE[currency] || (id === 'QAFOW' && currency !== 'USD')) return { status: 422, body: { detail: 'unsupported_currency' } }
   if (id === 'QAFEO' && end === 'exposure') return { ...besideEight(id, currency), delayMs: 5000 }
+  if (id === 'QAFEO' && end === 'study') return { ...study(id, currency), delayMs: 1500 }
   return { related, study, exposure, income }[end](id, currency)
 }

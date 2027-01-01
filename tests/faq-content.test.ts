@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { COMPARE, NOT_ON_SALE, PAGE_TITLE, PLAN_BOXES } from '../components/plans/words'
+import { movedAddresses } from '../lib/instruments/href'
 import { FAQ_GROUPS, FAQ_ITEMS, faqAnswerText, faqGroups, faqPageJsonLd } from '../lib/faq-content'
 import { stateCopy } from '../lib/state-copy'
 
@@ -155,8 +156,7 @@ test('the export answer says which plan has the files and what one holds', () =>
 })
 
 test('no answer names the retired Signal History route', () => {
-  const redirect = readRepoFile('app/(app)/stocks/[ticker]/signal-history/page.tsx')
-  assert.match(redirect, /permanentRedirect/, 'signal-history is expected to still be a redirect')
+  assert.ok(movedAddresses().some(({ source }) => source.endsWith('/signal-history')), 'signal-history is expected to still be a redirect')
 
   for (const answer of ANSWERS) {
     assert.equal(

@@ -2,19 +2,19 @@ import { offerFor } from '../../../lib/assistant-suggestions'
 import { shortCompanyName } from '../../../lib/calendar-board'
 import { destinationById, destinationHref, findDestinations, namedDestination } from '../../../lib/destinations'
 import { DESTINATIONS, type Destination } from '../../../lib/page-map'
-import { stockResearchTabs } from '../../stocks/stock-nav-config'
+import { readInstrumentPath } from '../../../lib/instruments/href'
+import { companyTabs, INSTRUMENT_KINDS } from '../../../lib/instruments/kinds'
 import type { AssistantPage, PagePlace } from '.'
 
-const TABS = new Map<string, string>(stockResearchTabs(false).map(({ key, label }) => [key, label]))
+const TABS = new Map<string, string>(companyTabs(false).map(({ key, label }) => [key, label]))
 
 /** A company, or a fund that has no page of its own (`OwnTabs`), with a company's tabs: the places are those of `lib/page-map.ts`. */
 export const companyPage: AssistantPage = {
-  address: /^\/stocks\/[^/]+/,
+  address: new RegExp(`^${INSTRUMENT_KINDS.company.basePath}/[^/]+`),
   read(pathname, { company, filedBy, ownTabs }) {
     if (ownTabs) return null
-    const [, , ticker, page = ''] = pathname.split('/')
-    const symbol = decodeURIComponent(ticker!).toUpperCase()
-    const tab = TABS.has(page) ? page : 'overview'
+    const { slug: symbol, tab: at } = readInstrumentPath(pathname)!
+    const tab = at !== null && TABS.has(at) ? at : 'overview'
     const kind = company?.kind ?? null
     const name = company?.name ?? symbol
     const places = DESTINATIONS.filter(({ kinds }) => !kind || kinds.includes(kind)).map((destination): PagePlace => ({

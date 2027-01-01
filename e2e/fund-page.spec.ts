@@ -41,6 +41,25 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]
   }
 }
 
+/** Letters are wider or narrower on some machines, so the lines do not end at the same words. */
+for (const spacing of [0, -0.4, 0.2, 0.4, 0.8]) test(`the price of a fund that comes after its page moves nothing under it, letters ${spacing}px apart`, async ({ page }) => {
+  await page.addInitScript((apart) => {
+    const add = () => (document.documentElement ? document.documentElement.append(Object.assign(document.createElement('style'), { textContent: `main section * { letter-spacing: ${apart}px !important }` })) : requestAnimationFrame(add))
+    if (apart) add()
+  }, spacing)
+  for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [360, 780], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/stocks/QAFEO/income', { waitUntil: 'commit' })
+    const band = page.locator('main section').filter({ has: page.getByRole('navigation', { name: 'Qa Eight Others ETF pages' }) }).first(), content = page.locator('[data-arrival-part="content"]').first()
+    await expect(band.getByText('Qa Eight Others ETF').first()).toBeVisible()
+    await expect(content).toBeVisible()
+    await expect(band.getByText('Close', { exact: false })).toHaveCount(0)
+    const before = (await content.boundingBox())!.y
+    await expect(band.getByText(/^\$\d+\.\d\d$/)).toBeVisible()
+    expect((await content.boundingBox())!.y, `${width} wide`).toBe(before)
+  }
+})
+
 test('a fund reads the same with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/stocks/QAFLC')

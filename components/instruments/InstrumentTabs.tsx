@@ -4,12 +4,16 @@ import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useMayHaveRow, useShownTabs } from '@/components/instruments/OfferedChoices'
 import { fetchTab, serverTabGone } from '@/components/instruments/tabs/fetch-tab'
-import { ResearchTabBar } from '@/components/stocks/StockResearchNav'
-import { ResearchTabSwipe } from '@/components/stocks/TickerTabSwipe'
-import { ResearchLoading } from '@/components/stocks/TickerResearchLoading'
+import ResearchLoading from '@/components/instruments/ResearchLoading'
+import ResearchTabBar from '@/components/instruments/ResearchTabBar'
+import ResearchTabSwipe from '@/components/instruments/ResearchTabSwipe'
 import { offersChoice } from '@/lib/choice'
+import { readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '@/lib/instruments/kinds'
 import styles from './InstrumentBand.module.css'
+
+/** For a drawn page of the gallery, whose address has no place of a kind. */
+const KINDS = Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]
 
 /**
  * An instrument's tab row; a page with one tab has none. One whose other tabs are not sure yet keeps the place of the row,
@@ -18,7 +22,8 @@ import styles from './InstrumentBand.module.css'
 export default function InstrumentTabs({ kind, name, basePath }: { kind: InstrumentKind; name: string; basePath: string }) {
   const tabs = useShownTabs(), kept = useMayHaveRow(), offered = offersChoice(tabs)
   if (!offered && !kept) return null
-  const row = <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" revealFocused onNear={(key) => fetchTab(kind, key)} aria-label={`${name} pages`} />
+  const { row: own } = INSTRUMENT_KINDS[kind]
+  const row = <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface={own?.analytics ?? 'instrument_nav'} revealFocused={!own} onNear={(key) => fetchTab(kind, key)} aria-label={own?.label ?? `${name} pages`} />
   return offered ? row : <div className={styles.tabsPlace} aria-hidden="true">{row}</div>
 }
 
@@ -29,13 +34,12 @@ export function InstrumentTabSwipe({ basePath }: { basePath: string }) {
 
 /**
  * What a tab shows while its route loads. Usage, in the route's `loading.tsx`:
- * `<InstrumentLoading />`. It names the tab from the end of the address.
+ * `<InstrumentLoading />`. It names the tab from the end of the address, in the gallery too.
  */
 export function InstrumentLoading() {
   const pathname = usePathname()
   // That of the server is never mounted: this one is in the place of what was there.
   useEffect(serverTabGone, [])
-  const last = pathname.split('/').at(-1)
-  const tab = Object.values(INSTRUMENT_KINDS).flatMap((kind) => kind.tabs).find((item) => item.key === last)
-  return <ResearchLoading announce={tab?.label ?? 'Overview'} />
+  const path = readInstrumentPath(pathname)
+  return <ResearchLoading announce={tabNameAt(path ?? { kinds: KINDS, slug: '', tab: pathname.split('/').at(-1)! })} />
 }

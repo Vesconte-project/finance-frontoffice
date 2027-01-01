@@ -18,7 +18,7 @@
   display: block;
 }
 
-/* The content column's box (StockTickerLayout .content), so the loading sits
+/* The content column's box (InstrumentFrame .content), so the loading sits
    exactly where the tab's own loading appears. */
 .peekInner {
   max-width: 1400px;

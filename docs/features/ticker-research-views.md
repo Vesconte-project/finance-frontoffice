@@ -43,7 +43,7 @@ Who has it is the backend's to say, by its feature catalogue: `assistant.jumps` 
 
 ### Business (PRD-78, phase 5; formerly Profile)
 
-- `/stocks/:ticker/business`; the old `/profile` path redirects permanently.
+- `/stocks/:ticker/business`; the old `/profile` path redirects permanently (`moved` in `lib/instruments/kinds.ts`).
 - **Companies** have two chapters:
   - **How the business works:** the reported description, with the company facts and identifiers beside it. The last fact is a link to the company's own investor page, for companies in `lib/investor-pages.json`. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
   - **What it depends on:** what the last annual report names as a country, a currency or a company, by share of all sales,
@@ -112,7 +112,7 @@ Valuation history and Overview now share `components/charts/TemporalLineChart`. 
 
 ## Signals & Indicators and Earnings & Events slice
 
-Status: closed and visually approved. `/stocks/[ticker]/signals` is the single Signals & Indicators surface. `/stocks/[ticker]/indicators` is compatibility-only and permanently redirects to `/signals`, preserving `family`. No parallel indicator page exists.
+Status: closed and visually approved. Signals are not published (`lib/signals-publication.ts`), so the tab has no page: its address and the old `/indicators`, `/performance` and `/signal-history` open the overview, with their query. Publishing builds `/stocks/[ticker]/signals`, the single Signals & Indicators surface, and the old addresses then lead there.
 
 ### Confirmed fields used
 

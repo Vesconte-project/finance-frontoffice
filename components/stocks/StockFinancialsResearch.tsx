@@ -6,6 +6,7 @@ import ResearchChapter, { LastReported } from '@/components/stocks/research/Rese
 import { lifecycleView, showsLastSession } from '@/lib/listing-lifecycle'
 import type { IncomeSeries } from '@/lib/statement-reading'
 import type { StockResearchIdentity } from '@/lib/stock-research'
+import { companyHref } from '@/lib/instruments/href'
 
 /** The latest period end any reported measure holds. */
 function lastReportedDay(series: IncomeSeries): string | null {
@@ -35,7 +36,7 @@ export default function StockFinancialsResearch({
           <ResearchChapter id="fund-financials" label="Fund figures">
             <p className={styles.fundNote}>
               A fund reports no sales or profit of its own. Its holdings, exposure and distributions are on{' '}
-              <Link prefetch={false} className={styles.chapterLink} href={`/stocks/${data.ticker}/fundamentals`}>Fundamentals →</Link>
+              <Link prefetch={false} className={styles.chapterLink} href={companyHref(data.ticker, 'fundamentals')}>Fundamentals →</Link>
             </p>
           </ResearchChapter>
         ) : (

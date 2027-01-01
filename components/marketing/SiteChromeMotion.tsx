@@ -23,7 +23,7 @@ import { PLACE_KEPT_EVENT } from '@/components/page-room/place-kept'
  *
  * One length goes with chrome-scrolled: --band-open, the height the band of a
  * ticker or an instrument has just before it folds. The band keeps that room in
- * the page while it is folded (StockTickerChrome.module.css), so the page under
+ * the page while it is folded (BandShell.module.css), so the page under
  * it stays where it is, also when it was scrolled before this script was awake.
  * It is read under chrome-measuring, without transitions: for a moment the band
  * still has the height of the page before. A page that is scrolled as it starts,

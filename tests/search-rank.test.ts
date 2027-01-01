@@ -16,7 +16,6 @@ import {
   prepareSearchSoon,
   searchIndexItems,
 } from '../lib/ticker-search'
-import { allStockResearchItems } from '../components/stocks/stock-nav-config'
 import { examplePages } from './fixtures/example-pages'
 import { MORE_CURRENCIES, SERVED_CURRENCIES } from './fixtures/currency-rows'
 import { OTHER_ROWS } from './fixtures/search-rows'
@@ -189,8 +188,7 @@ test('8. a second word opens the tab that answers it', () => {
 test('every tab a second word can open is a tab of that kind of page', () => {
   for (const [topic, { tabs }] of Object.entries(TOPICS)) {
     for (const [kind, tab] of Object.entries(tabs)) {
-      const known = kind === 'company' ? allStockResearchItems : INSTRUMENT_KINDS[kind as InstrumentKind].tabs
-      assert.ok(known.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
+      assert.ok(INSTRUMENT_KINDS[kind as InstrumentKind].tabs.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
     }
   }
   // A fund's page draws only some of its kind's tabs, and the search offers no other.

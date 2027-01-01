@@ -108,7 +108,7 @@ These notes describe how the frontoffice consumes them; they are not contract tr
 | What stayed as reported | `components/stocks/CurrencyNotice.tsx` |
 | Bars and indicators in the currency | `getConvertedOhlc` in `lib/finance.ts`; `convertedOhlcFromRows`, `convertedTechnicalSeries` in `lib/display-currency.ts`; `GET /api/stocks/{ticker}/technical-series?currency=` |
 | Compare currencies | `components/stocks/CurrencyCompare.tsx`, `lib/currency-compare.ts` |
-| Overview chart in the currency | `StockOverviewClient.tsx` (loads `history?currency=` when a currency is chosen) |
+| Overview chart in the currency | `components/charts/price/usePriceHistory.ts` (loads `history?currency=` when a currency is chosen) |
 | What the currency did | `components/stocks/CurrencyStory.tsx`, `indexedInBothCurrencies` and `currencyDecomposition` in `lib/display-currency.ts` |
 
 No exchange rate is applied in the browser or on the site's server: every converted number

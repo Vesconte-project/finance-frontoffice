@@ -12,6 +12,7 @@ import { getAiResearchRunById, type AiResearchRun } from '@/lib/ai-research'
 import { PlatformError } from '@/lib/platform-client'
 import { stateCopy } from '@/lib/state-copy'
 import { leaveIfClosing } from '@/lib/surface-access'
+import { companyHref } from '@/lib/instruments/href'
 
 export const metadata = { title: 'Saved answer' }
 export const dynamic = 'force-dynamic'
@@ -107,7 +108,7 @@ export default async function SavedAnswerPage({ params }: { params: Promise<{ id
       </Link>
       <header className={styles.detailHead}>
         <p className={styles.detailMeta}>
-          <Link prefetch={false} href={`/stocks/${encodeURIComponent(run.ticker)}`} className={styles.detailTicker}>{run.ticker}</Link>
+          <Link prefetch={false} href={companyHref(run.ticker)} className={styles.detailTicker}>{run.ticker}</Link>
           {saved ? <time dateTime={run.createdAt}>{saved}</time> : null}
         </p>
         <h1 className={styles.detailTitle}>{questionText(run)}</h1>
@@ -153,7 +154,7 @@ export default async function SavedAnswerPage({ params }: { params: Promise<{ id
           </dl>
           <div className={styles.sideActions}>
             {answered ? <Link href={askAgainHref(run)} className={buttonClass({ size: 'sm' })}>Ask again</Link> : null}
-            <Link prefetch={false} href={`/stocks/${encodeURIComponent(run.ticker)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+            <Link prefetch={false} href={companyHref(run.ticker)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
               Open {run.ticker}
             </Link>
           </div>

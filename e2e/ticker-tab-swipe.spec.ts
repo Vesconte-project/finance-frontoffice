@@ -4,7 +4,7 @@ import { hydrated } from './fixtures/hydrated'
 
 /**
  * A sideways swipe over a ticker page moves between research tabs in the order
- * of the tab bar (TickerTabSwipe). Touch is driven through CDP, because
+ * of the tab bar (ResearchTabSwipe). Touch is driven through CDP, because
  * Playwright's touchscreen only taps. QAS supplies an active lifecycle summary;
  * an unmodelled ticker must not be treated as active just to render rankings.
  */

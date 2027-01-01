@@ -229,7 +229,7 @@ test('what a fund is known not to have is given no place while the rest comes', 
 test('the page of a fund asks for nothing of Exposure that the fund is known not to have', async () => {
   const asked = [], source = 'lib/instruments/fund-source', tabs = 'components/instruments/tabs/fund', nothing = () => null
   const wait = (name) => async () => { asked.push(name); return { state: 'ready', data: null } }
-  STANDINS[`@/${source}`] = { findFund: async () => ({ fund: { symbol: 'QAFLB', name: 'Qa Bonds ETF', currency: 'USD', line: null }, band: { value: null, change: null }, has: { exposure: true, income: Promise.resolve(false) } }), fundMembers: wait('members'), fundMoves: wait('exposure'), moneyAsked: async () => null }
+  STANDINS[`@/${source}`] = { findFund: async () => ({ fund: { symbol: 'QAFLB', name: 'Qa Bonds ETF', currency: 'USD', line: null }, band: Promise.resolve({ value: null, change: null }), has: { exposure: true, income: Promise.resolve(false) } }), fundMembers: wait('members'), fundMoves: wait('exposure'), moneyAsked: async () => null }
   STANDINS[`@/${tabs}`] = { Exposure: nothing, Holdings: nothing, Income: nothing, Overview: nothing }
   const content = await load('components/instruments/pages/fund.tsx').default.find('QAFLB'), { sawPart } = load('lib/instruments/listed-funds.ts')
   // One tab is known; the other comes with its answer.

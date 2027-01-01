@@ -24,6 +24,7 @@ import { formatChartMoney } from '@/lib/currency'
 import { formatGrowth } from '@/lib/revenue-growth'
 import { derivedWords, lockedPreviewHeights, quarterAxis, quarterChange, quarterSlots, QUARTERS_PARAM, windowRange, type QuarterPoint, type QuarterSlot, type YearRow } from '@/lib/statement-period'
 import styles from './PeriodCharts.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'] as const
@@ -397,7 +398,7 @@ function FakeBars({ count }: { count: number }) {
 }
 
 function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
-  const back = encodeURIComponent(`/stocks/${ticker}/fundamentals?period=${QUARTERS_PARAM}`)
+  const back = encodeURIComponent(`${companyHref(ticker, 'fundamentals')}?period=${QUARTERS_PARAM}`)
   return (
     <StatePrompt
       id={lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out'}

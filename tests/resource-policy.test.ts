@@ -12,7 +12,7 @@ test('calendar and research tab links fetch only on navigation', () => {
     'components/calendar/DayView.tsx',
     'components/calendar/EventParts.tsx',
     'components/calendar/CalendarLanding.tsx',
-    'components/stocks/StockResearchNav.tsx',
+    'components/instruments/ResearchTabBar.tsx',
   ]) {
     const links = [...source(file).matchAll(/<Link\b[^>]*>/g)]
     assert.ok(links.length > 0, file)
@@ -30,8 +30,8 @@ test('calendar and research tab links fetch only on navigation', () => {
     assert.ok(links.length > 0, file)
     for (const link of links) assert.match(link[0], /prefetch=\{false\}/, file)
   }
-  assert.doesNotMatch(source('components/stocks/TickerTabSwipe.tsx'), /router\.prefetch\(/)
-  assert.match(source('components/stocks/TickerTabSwipe.tsx'), /router\.push\(/)
+  assert.doesNotMatch(source('components/instruments/ResearchTabSwipe.tsx'), /router\.prefetch\(/)
+  assert.match(source('components/instruments/ResearchTabSwipe.tsx'), /router\.push\(/)
 })
 
 test('market readers do not share session-dependent Next caches', () => {

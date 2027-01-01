@@ -148,7 +148,7 @@ export function calendarDay(value: string | null | undefined): string | null {
   return day && DAY.test(day) ? day : null
 }
 
-/** The overview chart's ranges (`components/stocks/StockOverviewClient.tsx`). */
+/** The overview chart's ranges (`components/charts/price/usePriceHistory.ts`). */
 export type HeroRange = '1D' | '5D' | '1M' | '3M' | 'YTD' | '1Y' | '5Y' | '10Y' | 'ALL'
 
 const SHORT_HISTORY_DAYS = 330

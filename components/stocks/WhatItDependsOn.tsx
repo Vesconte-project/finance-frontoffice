@@ -13,6 +13,7 @@ import { amountWords, MEASURES, measureNotes, NO_SHARE, reportWords, TOO_OLD, WH
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import styles from './ResearchViews.module.css'
 import own from './WhatItDependsOn.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /** `here` is the same answer when it was there as the page was laid out. */
 export type DependsOn = { answer: Promise<Answer<CompanyDependencies | null>>; here: Answer<CompanyDependencies | null> | null }
@@ -28,7 +29,7 @@ export default function WhatItDependsOn({ ticker, name, answer, here = null, wai
   const chapter = (inside: React.ReactNode, aside?: React.ReactNode) => <ResearchChapter id="depends-on" label="What it depends on" band aside={aside}>{inside}</ResearchChapter>
   if (!asked) return chapter(waiting)
   return (
-    <Answered answer={asked} name="What it depends on" ticker={ticker} page={`/stocks/${encodeURIComponent(ticker)}/business`} limit="company" compact around={(inside) => chapter(<InPlaceOf place={waiting}>{inside}</InPlaceOf>)}>
+    <Answered answer={asked} name="What it depends on" ticker={ticker} page={companyHref(ticker, 'business')} limit="company" compact around={(inside) => chapter(<InPlaceOf place={waiting}>{inside}</InPlaceOf>)}>
       {(came) => {
         if (!came) return chapter(waiting)
         const stated = came.measures.filter(({ state }) => state === 'stated'), report = <Report name={name} came={came} />

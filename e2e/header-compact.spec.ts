@@ -104,6 +104,16 @@ test.describe('compact header', () => {
     await expect(page.locator('.site-header__context')).toBeHidden()
   })
 
+  for (const [path, tab] of [['/stocks/QAFLC/holdings', 'Holdings'], ['/stocks/QAFLC', 'Overview'], ['/stocks/QAM/ownership', 'Ownership & Capital']] as const) {
+    test(`the place names the tab the reader is on: ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(path)
+      await hydrated(page)
+      await scrollIntoCompact(page)
+      await expect(page.locator('.site-header__context-tab')).toHaveText(tab)
+    })
+  }
+
   test('keyboard: Tab reaches the place, Enter goes to the top and focus lands on the page heading', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
