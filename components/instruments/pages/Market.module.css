@@ -11,11 +11,18 @@
   }
 }
 
+/* No readings under it. On a phone it says over the chart what takes two lines less once there is room. */
 .study[data-bare] {
-  --study-height: 26rem;
+  --study-height: 24.5rem;
 }
 
 @container research-chapter (width >= 32.5rem) {
+  .study[data-bare] {
+    --study-height: 21.75rem;
+  }
+}
+
+@media (min-width: 768px) {
   .study[data-bare] {
     --study-height: 35rem;
   }

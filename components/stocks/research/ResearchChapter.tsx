@@ -17,6 +17,7 @@ import styles from './ResearchChapter.module.css'
 export default function ResearchChapter({
   id,
   label,
+  heading = label,
   lead,
   aside,
   dock,
@@ -30,6 +31,8 @@ export default function ResearchChapter({
   id: string
   /** Short subject label, never a question. */
   label: string
+  /** What the heading says in its place, where an answer that comes after the page can still change it. */
+  heading?: ReactNode
   /** The chapter's one large number, usually a `LeadStat`. */
   lead?: ReactNode
   /** Detail shown beside the chart: cards with the "why". */
@@ -65,7 +68,7 @@ export default function ResearchChapter({
     >
       <div className={styles.frame}>
         <header className={styles.head}>
-          <h2 id={headingId} className={styles.label}>{label}</h2>
+          <h2 id={headingId} className={styles.label}>{heading}</h2>
           {actions ? <div className={styles.actions} data-chapter-actions>{actions}</div> : null}
         </header>
         <div className={styles.grid} data-has-aside={aside ? 'true' : undefined} data-has-dock={dock ? 'true' : undefined} data-drawing={drawing}>

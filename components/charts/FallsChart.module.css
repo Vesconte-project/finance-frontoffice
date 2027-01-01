@@ -287,16 +287,6 @@
   .list[data-ranked] :is(.lengthTrack, .lengthText) {
     grid-column: 2 / -1;
   }
-
-  .fallName small {
-    display: inline;
-    margin-left: 0.5rem;
-  }
-
-  .lengthText small {
-    display: inline;
-    margin-left: 0.625rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

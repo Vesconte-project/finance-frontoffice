@@ -10,7 +10,7 @@ import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page
 import styles from './BeingBuiltPage.module.css'
 
 /** One block's place. `title` is left out where the chapter over it has the same. */
-function Place({ panel, name, heading = 'h3', title = true, real }: { panel: BuiltPanel; name: string; heading?: 'h2' | 'h3'; title?: boolean; real?: RealBlock }) {
+export function Place({ panel, name, heading = 'h3', title = true, real }: { panel: BuiltPanel; name: string; heading?: 'h2' | 'h3'; title?: boolean; real?: RealBlock }) {
   const waiting = (
     <div className={styles.place} data-low={panel.low} style={{ '--phone': `${panel.height.phone}px`, '--wide': `${panel.height.wide}px` } as CSSProperties}>
       <BeingBuilt label={title ? named(panel.title, name) : undefined} headingLevel={heading}>
@@ -35,6 +35,8 @@ export type RealBlock = (waiting: ReactNode) => ReactNode
  * has the ones that are real, by title, and the others wait where they are; one block alone has its chapter's title.
  */
 export type RealChapter = { whole: (card: ReactNode, waiting: ReactNode, place: ReactNode) => ReactNode } | {
+  /** Its heading, where an answer that comes after the page can still change it. */
+  heading?: ReactNode
   /** The chapter's own controls. */
   actions?: ReactNode
   /** The colour of its measure. */
@@ -60,7 +62,7 @@ export function Chapter({ chapter, name, real }: { chapter: BuiltChapter; name: 
   const blocks = blocksIn(id, some, panels.map((panel) => panel.title))
   if (!title) return <Places panels={panels} place={place} name={name} heading="h2" inside={false} blocks={blocks} />
   return (
-    <ResearchChapter id={id} label={named(title, name)} aside={card} actions={some?.actions} measure={some?.measure}>
+    <ResearchChapter id={id} label={named(title, name)} heading={some?.heading} aside={card} actions={some?.actions} measure={some?.measure}>
       {panels.length === 1 ? <Place panel={panels[0]} name={name} title={false} real={blocks[panels[0].title]} /> : <Places panels={panels} place={place} name={name} heading="h3" inside blocks={blocks} />}
     </ResearchChapter>
   )

@@ -103,12 +103,33 @@ test('an index in points has its level and its days, and no tab or block of an i
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Fund holdings', exact: true })).toHaveCount(0)
 })
 
-test('the same when its figures come after the band', async ({ page }) => {
-  await page.goto('/indices/qa-slow-swings', { waitUntil: 'commit' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow Swings')
+for (const width of [1440, 390]) for (const [slug, name] of [['qa-slow-swings', 'its level alone is late'], ['qa-late-swings', 'its falls and changes are late too']] as const) test(`the same when its figures come after the band, in the places that were kept, ${name}, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`/indices/${slug}`, { waitUntil: 'commit' })
+  const order = () => page.evaluate(() => [...document.querySelectorAll('[data-research-chapter]')].filter((one) => one.getClientRects().length > 0).map((one) => `${one.getAttribute('data-research-chapter')}: ${one.querySelector('h2')!.textContent}`))
+  const places = (waits: boolean) => page.waitForFunction((waits) => {
+    const at = ['study', 'falls', 'returns'].map((id) => [...document.querySelectorAll(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
+    return document.fonts.status === 'loaded' && at.every(Boolean) && (at[0]!.querySelector('[aria-busy="true"]') !== null) === waits && at.slice(1).map((one) => { const { y, height } = one!.getBoundingClientRect(); return { y: y + scrollY, height } })
+  }, waits, { timeout: 15_000 }).then((seen) => seen.jsonValue() as Promise<{ y: number; height: number }[]>)
+  const kept = await places(true)
+  // Its changes are in points, and said to be once they are here.
+  if (slug === 'qa-slow-swings') for (const [id, title] of [['study', 'Level'], ['returns', 'Change by period']]) await expect(chapter(page, id).getByRole('heading', { level: 2 })).toHaveText(title)
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Level', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(chapter(page, 'levels')).toBeVisible()
-  for (const id of ['related', 'beside', 'map', 'due', 'moved']) await expect(anywhere(page, id)).toBeHidden()
+  await expect(page.locator('[data-research-chapter] [aria-busy="true"]').filter({ visible: true })).toHaveCount(0, { timeout: 10_000 })
+  await streamed(page)
+  expect(await order()).toEqual(['study: Level', 'falls: Falls of 20% or more', 'returns: Change by period', 'levels: Days at each level'])
+  await expect(chapter(page, 'falls').getByText(/^Levels in \d of \d falls since 1970$/)).toHaveCount(1)
+  await expect(chapter(page, 'returns').getByRole('table', { name: 'Change by period' })).toHaveCount(1)
+  await expect(chapter(page, 'returns').getByText('Change in points', { exact: true })).toHaveCount(1)
+  // Both are as tall as they were. They stand where they stood too, but on a phone when nothing said before the level that it is in points: the place of the main chart is then that of an index of shares.
+  const now = await places(false), stands = slug === 'qa-slow-swings' || width > 767
+  for (const [which, { y, height }] of now.entries()) {
+    expect(Math.abs(height - kept[which].height), `${which} height`).toBeLessThanOrEqual(24)
+    if (stands) expect(Math.abs(y - kept[which].y), `${which} y`).toBeLessThanOrEqual(24)
+  }
+  for (const id of ['related', 'beside', 'map', 'due', 'moved', 'moved-with', 'positions']) await expect(anywhere(page, id).filter({ visible: true })).toHaveCount(0)
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Fund holdings', exact: true })).toHaveCount(0)
   await expect(band(page)).toContainText('pts')
 })

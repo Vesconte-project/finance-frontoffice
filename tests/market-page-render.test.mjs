@@ -42,7 +42,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, useState: (first) => React.useState(first && typeof first === 'object' && Object.getPrototypeOf(first)?.constructor?.name === 'Object' && !Object.keys(first).length ? chosen : first === 'traded' ? chosen.prices ?? first : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/times-source': { timesOf: (...asked) => (answers.times ?? times)(...asked) },
+  '@/lib/instruments/times-source': { timesOf: (...asked) => { const came = (answers.times ?? times)(...asked); return 'settled' in came && !('then' in came) ? Object.assign(onward(came.settled), came) : came } },
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
   '@/lib/instruments/fund-source': { fundMembers: (id) => onward(answers.members(id).settled), fundThrough: (id) => onward(answers.through(id).settled), fundChanges: (id) => answers.changes(id) },
@@ -256,7 +256,11 @@ test('an index in points has its level and the days at each, and no block that i
 
 test('when the figures of an index in points come late, what is only of shares leaves and its days stay', async () => {
   const { html, content } = await draw('index', 'qa-swings', { late: true })
-  assert.deepEqual(headings(html).filter((title) => ['Related indexes', 'Growth'].includes(title)), [])
+  // A chapter whose blocks all left is hidden by the style of the page.
+  const LEFT = ['Fund holdings by size', 'World markets', 'Events, next four weeks', 'Correlation']
+  assert.deepEqual(headings(html).filter((title) => !LEFT.includes(title)), ['Level', 'Falls of 20% or more', 'Change by period', 'Days at each level'])
+  assert.match(textOf(html), /Change in points/)
+  assert.ok(!textOf(html).includes('Returns by period'))
   assert.deepEqual(waiting(html), [])
   assert.ok(headings(html).includes('Days at each level'))
   assert.equal(textOf(html).match(/Source: /g).length, 3, 'nothing that is not on the page is credited')
