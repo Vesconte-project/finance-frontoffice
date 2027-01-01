@@ -1,6 +1,7 @@
 import 'server-only'
-import { count, day, each, flag, headOf, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, words, type Every, type Raw } from './contract'
-import { averageRentWords, averageWords, BUYING_KEYS, HOMES_LET, INVESTMENTS, KINDS, LETTING_KEYS, LOANS_OF, MAY_BE_EMPTY, NO_HISTORY, publishedWords, type Bought, type HomeCosts, type HomeInput, type Investment, type KindOfHome, type LoanKind, type PastHomes, type PriceChange } from './home-costs'
+import { breaksOf, count, day, each, flag, headOf, maybe, number, object, oneOf, orNull, periodOf, refuse, sourcesIn, words, type Every, type Raw } from './contract'
+import { averageRentWords, averageWords, BUYING_KEYS, HOMES_LET, INVESTMENTS, KINDS, LETTING_KEYS, LOANS_OF, MAY_BE_EMPTY, NO_HISTORY, NO_LOAN_RATE, publishedWords, type Bought, type HomeCosts, type HomeInput, type Investment, type KindOfHome, type LoanKind, type PastHomes, type PriceChange } from './home-costs'
+import type { InstrumentDate } from './view'
 
 /** The one file that knows how the backend speaks of buying, renting and letting: `/home-costs` of a country. An answer of another shape is refused whole. */
 
@@ -11,6 +12,8 @@ const FIRST = { average_home_price: TODAY.average_home_price, new_home_loan_rate
 const PAST = { home_history: 'past years', inflation_runs: 'inflation', home_inflation: 'inflation' }
 /** All that a past year rests on is one figure of the answer, so its name says nothing of a source that the source does not. One that gives inflation too is not named for that alone. */
 const pastSources = (sources: unknown, names: Partial<typeof PAST>) => sourcesIn(sources, names).map((source) => ({ ...source, figures: source.figures.includes(PAST.home_history) ? [] : source.figures }))
+/** What is counted in another way, by the line that is. */
+const BROKEN = { new_home_loan_rate: 'loans', earlier_home_loan_rate: 'loans', rent_index: 'rents', house_price_index: 'prices', ten_year_yield: 'bonds' } as const
 const LOAN = oneOf(...(Object.keys(LOANS_OF) as LoanKind[]))
 const EVERY = oneOf<Every>('day', 'month', 'quarter', 'half_year', 'year')
 const units = oneOf('percent', 'money', 'years', 'months', 'rooms', 'yes_no'), groups = oneOf('home', 'growth', 'costs', 'letting', 'tax')
@@ -60,8 +63,8 @@ function pastOf(value: unknown): PastHomes {
   oneOf('people_who_already_rent')(raw.rentsOf, 'history.rentsOf')
   if (withLoan !== loans.length > 0) refuse('history.loans')
   const years = each((item, where) => {
-    const one = object(item, where), bond = rate(one.bondYield, `${where}.bondYield`)
-    return { year: year(one.year, `${where}.year`), price: positive(one.price, `${where}.price`), rent: positive(one.rent, `${where}.rent`), loanRate: rate(one.loanRate, `${where}.loanRate`), bondYield: bond, highInflation: orNull(flag)(one.highInflation, `${where}.highInflation`) }
+    const one = object(item, where)
+    return { year: year(one.year, `${where}.year`), price: positive(one.price, `${where}.price`), rent: positive(one.rent, `${where}.rent`), loanRate: rate(one.loanRate, `${where}.loanRate`), bondYield: rate(one.bondYield, `${where}.bondYield`), highInflation: orNull(flag)(one.highInflation, `${where}.highInflation`), noLoanRate: maybe(oneOf(...NO_LOAN_RATE))(one.noLoanRate, `${where}.noLoanRate`) }
   })(raw.years, 'history.years'), known = new Map(years.map((one) => [one.year, one]))
   const newest = object(raw.now, 'history.now'), newestOf = (key: string) => periodOf(day(newest[`${key}Date`], `history.now.${key}Date`), EVERY(newest[`${key}Every`], `history.now.${key}Every`), `history.now.${key}Date`)
   const now = { price: positive(newest.price, 'history.now.price'), rent: positive(newest.rent, 'history.now.rent'), priceDate: newestOf('price'), rentDate: newestOf('rent') }
@@ -76,13 +79,18 @@ function pastOf(value: unknown): PastHomes {
     // `separate` is said beside the years, so there is one where they are.
     return { separate: bought.length ? positive(count(item.separate, `${where}.separate`), `${where}.separate`) : 0, bought }
   }
+  // The rates of both lines of loans are one thing to the reader. Sent only where there is one.
+  const breaks: Record<(typeof BROKEN)[keyof typeof BROKEN], InstrumentDate[]> = { loans: [], rents: [], prices: [], bonds: [] }
+  for (const { line, from } of each((item, where) => {
+    const one = object(item, where)
+    return { line: BROKEN[oneOf(...(Object.keys(BROKEN) as (keyof typeof BROKEN)[]))(one.figure, `${where}.figure`)], from: breaksOf(one, where, 'month').breaks ?? refuse(`${where}.breaks`) }
+  })(raw.breaks ?? [], 'history.breaks')) breaks[line] = [...new Set([...breaks[line], ...from])].sort()
   const holds = each((item, where) => {
     const one = object(item, where), held = positive(count(one.years, `${where}.years`), `${where}.years`), inFull = boughtIn(object(one.inFull, `${where}.inFull`), `${where}.inFull`, held, false)
     return inFull.bought.length ? { years: held, ...boughtIn(one, where, held, withLoan), inFull } : refuse(`${where}.inFull`)
   })(raw.holds, 'history.holds')
   if (!holds.length) refuse('history.holds')
-  // A year without a yield starts no home and no second bond, as was just seen.
-  return { withLoan, loans, now, holds, years: years.map((one) => ({ ...one, bondYield: one.bondYield ?? 0 })) }
+  return { withLoan, loans, breaks, now, holds, years }
 }
 
 /** Null where the country has no home prices: neither chapter has then anything to stand on. */

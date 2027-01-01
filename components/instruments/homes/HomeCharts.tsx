@@ -82,7 +82,7 @@ export function TodayChart({ view: { owner, renter, band, last, years, crossing,
 const POINTS = { kind: 'percent', decimals: 0 } as const
 /** How much more the owner had than the renter, by the year of buying. A year is pressed, or reached with the arrow keys. */
 export function PastChart({ view: { items, anyHigh, chosen, about }, onYear }: { view: PastView; onYear: (year: number) => void }) {
-  const { ticks, y } = scaled(items.map(({ difference }) => difference), 4), wide = 100 / items.length, zero = y(0), index = items.findIndex(({ year }) => year === chosen), one = items[index]
+  const { ticks, y } = scaled(items.flatMap(({ difference }) => (difference === null ? [] : [difference])), 4), wide = 100 / items.length, zero = y(0), index = items.findIndex(({ year }) => year === chosen), one = items[index]
   const drag = useDrag((part) => { const { year } = items[Math.min(items.length - 1, Math.floor(part * items.length))]; if (year !== chosen) onYear(year) })
   const write = (value: number) => formatSignedInstrumentValue(value, POINTS), says = (difference: number) => (Math.round(difference) === 0 ? 'both had the same' : `${difference > 0 ? 'the owner' : 'the renter'} had ${write(Math.abs(difference)).replace('+', '')} of the price more`)
   const few = items.length <= 14, every = few ? 1 : 5
@@ -91,12 +91,12 @@ export function PastChart({ view: { items, anyHigh, chosen, about }, onYear }: {
       <ChartLegend label="Columns" items={[{ key: 'owner', label: 'Owner had more', look: 'box' }, { key: 'renter', label: 'Renter had more', look: 'quietBox' }, ...(anyHigh ? [{ key: 'high', label: 'Year of inflation above 5%', look: 'ink' as const }] : [])]} />
       <div
         className={styles.plot} data-chart="past" data-swipe-ignore="" data-many={items.length > 48 ? 'most' : few ? undefined : 'many'} role="slider" tabIndex={0} aria-label={`${about}, by year of buying`} aria-valuemin={items[0].year} aria-valuemax={items[items.length - 1].year} aria-valuenow={chosen}
-        aria-valuetext={`Bought in ${chosen}: ${says(one.difference)}${one.high ? ', year of inflation above 5%' : ''}`} onKeyDown={(event) => onKeys(event, index, 0, items.length - 1, (next) => onYear(items[next].year))}
+        aria-valuetext={`Bought in ${chosen}: ${one.gap ? `${one.gap.said.toLowerCase()}${one.gap.why ? `, ${one.gap.why}` : ''}` : says(one.difference)}${one.high ? ', year of inflation above 5%' : ''}`} onKeyDown={(event) => onKeys(event, index, 0, items.length - 1, (next) => onYear(items[next].year))}
       >
         <div className={styles.canvas} {...drag}>
           <span className={styles.lit} style={{ left: `${index * wide}%`, width: `${wide}%` }} />
           <Lines ticks={ticks} y={y} write={write} />
-          {items.map(({ year, difference }, place) => { const top = y(difference), up = difference >= 0; return <span key={year} className={styles.bar} data-quiet={!up || undefined} style={{ left: `${place * wide}%`, width: `${wide}%`, top: `${Math.min(top, zero)}%`, height: `${Math.abs(top - zero)}%` }}><b>{write(difference).replace(/[+%]/g, '')}</b></span> })}
+          {items.map(({ year, difference }, place) => { if (difference === null) return <span key={year} data-empty="" className={styles.gap} style={{ left: `${place * wide}%`, width: `${wide}%` }} />; const top = y(difference), up = difference >= 0; return <span key={year} className={styles.bar} data-quiet={!up || undefined} style={{ left: `${place * wide}%`, width: `${wide}%`, top: `${Math.min(top, zero)}%`, height: `${Math.abs(top - zero)}%` }}><b>{write(difference).replace(/[+%]/g, '')}</b></span> })}
         </div>
         {anyHigh ? <div className={styles.inflation} aria-hidden="true">{items.map(({ year, high }, place) => (high ? <i key={year} style={{ left: `${place * wide}%`, width: `${wide + 0.05}%` }} /> : null))}</div> : null}
         <div className={styles.years} aria-hidden="true">
