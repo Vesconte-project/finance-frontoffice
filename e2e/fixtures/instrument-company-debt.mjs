@@ -8,7 +8,7 @@ import { instrumentMarketsFixture } from './instrument-markets.mjs'
  * - `credit:qa-debt-few`    four companies: too few for a sum, and their list
  * - `credit:qa-debt-unread` the debts could not be read this time
  * - `credit:qa-debt-none`, `-old`, `-down`, `-broken`, `-limit`  a market whose companies nobody names, a backend that does not know the question, one that fails, an answer that is not the contract's, and the reader's limit
- * - `credit:qa-debt-late`, `-late-none`, `-late-down`  an answer long after the page: the first one's, nobody's, a failure
+ * - `credit:qa-debt-late-1440`, `-late-none-1440`, `-late-down-1440`  the first one's answer, nobody's and a failure, held back until a test lets it go (`/__qa/held` of the stub) or 7 seconds have passed. Any number: each test has its own
  * - any other credit market  its companies are named by nobody
  */
 const SECTORS = ['Industrials', 'Technology', 'Healthcare', 'Utilities', 'Energy', 'Consumer Cyclical', 'Real Estate']
@@ -79,15 +79,15 @@ function answer(instrument, all, sort, page) {
   }
 }
 const none = (instrument) => ({ status: 200, body: { instrument, version: 'qa-debt-1', missing: 'no_country', ...Object.fromEntries(['country', 'currency', 'based', 'financial', 'sectorUnknown', 'countryUnknown', 'companies', 'debt', 'maturities', 'cover', 'sources', 'list'].map((key) => [key, null])) } })
-const WAYS = ['', '-few', '-unread', '-none', '-old', '-down', '-broken', '-limit', '-late', '-late-none', '-late-down'], LATE = 2500, nameOf = (way) => `Qa${way.replaceAll('-', ' ')} company debt`
+const WAYS = ['', '-few', '-unread', '-none', '-old', '-down', '-broken', '-limit'], LATE = /^-late(-none|-down)?-\d+$/, LATE_MS = 7000, nameOf = (way) => `Qa${way.replaceAll('-', ' ')} company debt`
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCompanyDebtFixture(path, query = new URLSearchParams()) {
-  const late = path.match(/^(\/v1\/instruments\/credit(?::|%3A)qa-debt)-late(-none|-down)?\/debt$/i)
-  if (late) { const sent = instrumentCompanyDebtFixture(`${late[1]}${late[2] ?? ''}/debt`, query), way = `-late${late[2] ?? ''}`; return { ...sent, body: sent.body.instrument ? { ...sent.body, instrument: { id: `credit:qa-debt${way}`, kind: 'credit', name: nameOf(way) } } : sent.body, delayMs: LATE } }
+  const late = path.match(/^(\/v1\/instruments\/credit(?::|%3A)qa-debt)-late(-none|-down)?(-\d+)\/debt$/i)
+  if (late) { const sent = instrumentCompanyDebtFixture(`${late[1]}${late[2] ?? ''}/debt`, query), way = `-late${late[2] ?? ''}${late[3]}`; return { ...sent, body: sent.body.instrument ? { ...sent.body, instrument: { id: `credit:qa-debt${way}`, kind: 'credit', name: nameOf(way) } } : sent.body, held: { ms: LATE_MS, then: 0 } } }
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|debt)$/) ?? [], id = decodeURIComponent(name), way = id.replace(/^credit:qa-debt/, '')
   if (end === 'debt' && way === id && id.startsWith('credit:')) return none({ id, kind: 'credit', name: id })
-  if (way === id || !WAYS.includes(way)) return null
+  if (way === id || !(WAYS.includes(way) || LATE.test(way))) return null
   const instrument = { id, kind: 'credit', name: nameOf(way) }
   if (end !== 'debt') { const { status, body } = instrumentMarketsFixture(`/v1/instruments/credit:qa-bonds/${end}`, query); return { status, body: status === 200 ? { ...body, instrument } : body } }
   if (way === '-old') return { status: 404, body: { detail: 'Not Found' } }
