@@ -15,7 +15,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  /* Same measures as the page content below it (StockTickerLayout). */
+  /* Same measures as the page content below it (InstrumentFrame). */
   max-width: 1400px;
   min-width: 0;
   margin-inline: auto;
@@ -66,7 +66,7 @@
 
 /*
  * Phone (PRD-84, founder decision 2026-11-23): the site header steps aside on
- * ticker pages (StockTickerLayout) and this band takes its place, fixed to the
+ * ticker pages (InstrumentFrame) and this band takes its place, fixed to the
  * top: brand mark, identity and star, search and menu, tabs beneath. The
  * company name folds away once the page scrolls (the shared `chrome-scrolled`
  * state), so the chart starts right under the tabs. The folded band is drawn by

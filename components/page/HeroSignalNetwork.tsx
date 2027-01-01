@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useChartPalette } from '@/components/charts/ChartContainer'
 import type { ScreenerSignal } from '@/lib/signals'
+import { companyHref } from '@/lib/instruments/href'
 
 type SignalDirection = 'bullish' | 'neutral' | 'bearish'
 type NodeSignalState = SignalDirection | 'noSignal'
@@ -1116,7 +1117,7 @@ export default function HeroSignalNetwork({ signals }: { signals: ScreenerSignal
                 return (
                   <a
                     key={`node-${node.ticker}`}
-                    href={`/stocks/${node.ticker}`}
+                    href={companyHref(node.ticker)}
                     onMouseEnter={(event) => {
                       const rect = containerRef.current?.getBoundingClientRect()
                       if (!rect) return

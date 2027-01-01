@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { destinationById, destinationHref, findDestinations, namedDestination } from '../lib/destinations'
+import { companyHref } from '../lib/instruments/href'
+import { companyTabs } from '../lib/instruments/kinds'
 import { FALLS_TITLE, RETURNS_TITLE } from '../lib/instruments/times'
 import { DESTINATIONS } from '../lib/page-map'
 
@@ -88,9 +90,9 @@ test('a destination is called what its chapter is called', () => {
 })
 
 test('every destination is on a company tab, under the tab\'s own address', () => {
-  const nav = source('components/stocks/stock-nav-config.ts')
   for (const { tab } of DESTINATIONS) {
-    assert.ok(nav.includes(`{ key: '${tab}', label: `) && nav.includes(`slug: '${tab === 'overview' ? '' : tab}' }`), tab)
+    assert.ok(companyTabs(false).some(({ key }) => key === tab), tab)
+    assert.equal(companyHref('QAS', tab), `/stocks/QAS${tab === 'overview' ? '' : `/${tab}`}`)
   }
 })
 

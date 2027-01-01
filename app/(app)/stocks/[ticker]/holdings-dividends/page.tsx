@@ -1,4 +1,5 @@
 import { permanentRedirect } from 'next/navigation'
+import { companyHref } from '@/lib/instruments/href'
 
 export default async function LegacyHoldingsDividendsPage({
   params,
@@ -6,5 +7,5 @@ export default async function LegacyHoldingsDividendsPage({
   params: Promise<{ ticker: string }>
 }) {
   const { ticker } = await params
-  permanentRedirect(`/stocks/${ticker.toUpperCase()}/fundamentals`)
+  permanentRedirect(companyHref(ticker, 'fundamentals'))
 }

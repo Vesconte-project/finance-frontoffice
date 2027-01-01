@@ -27,6 +27,7 @@ import type { StockResearchData } from '@/lib/stock-research'
 import type { ChapterOverride, PeriodViews } from '@/components/stocks/fundamentals/fundamentals-periods'
 import { formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { companyHref } from '@/lib/instruments/href'
 
 function formatDay(value: string): string {
   return formatFullDay(value.slice(0, 10)) ?? value
@@ -247,7 +248,7 @@ function DividendsChapter({
             </ChapterCard>
           ) : <BeingBuilt label="Total dividends paid">Annual dividend payments are being added.</BeingBuilt>}
           <BeingBuilt label="Each $100 of profit">How each $100 of profit went to buybacks, dividends and what the company kept is being added.</BeingBuilt>
-          <Link prefetch={false} className={styles.chapterLink} href={`/stocks/${ticker}/ownership`}>Ownership & Capital →</Link>
+          <Link prefetch={false} className={styles.chapterLink} href={companyHref(ticker, 'ownership')}>Ownership & Capital →</Link>
         </>
       )}
     >

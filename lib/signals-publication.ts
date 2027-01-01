@@ -11,11 +11,3 @@
  * the tab, the link and the old paths' permanent redirects back.
  */
 export const SIGNALS_PUBLISHED = false
-
-/** Where a company's Signals URL leads: the Signals tab once published, else the overview. */
-export function companySignalsHref(ticker: string, query?: URLSearchParams): string {
-  const base = `/stocks/${encodeURIComponent(ticker.toUpperCase())}`
-  if (!SIGNALS_PUBLISHED) return base
-  const search = query?.toString()
-  return `${base}/signals${search ? `?${search}` : ''}`
-}

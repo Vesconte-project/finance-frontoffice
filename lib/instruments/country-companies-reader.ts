@@ -6,6 +6,7 @@ import { FIRST_PAGE, lackingOf, LEAST_OF, LIST_SETS, type CompaniesIn, type Comp
 import { countryNamed } from './dependence-reader'
 import type { IndicatorSources } from './indicator'
 import type { ProfitYields } from './profit-yields'
+import { companyHref } from './href'
 
 /** The one file that knows how the backend speaks of the companies of a country, and of those beside the yield of its bonds: `/market-companies`. An answer of another shape is refused whole. */
 
@@ -49,7 +50,7 @@ const rowOf: Read<CompanyRow> = (value, where) => {
   // A backend can be without the returns and the days: a row then has none, and no reason of its own.
   const change = maybe(returned)(raw.change, `${where}.change`), none = change === null ? { change: said.change === undefined ? 'unavailable' as const : reasonOf(said.change, `${where}.without.change`) } : {}
   const nextResults = maybe(day)(raw.nextResults, `${where}.nextResults`), undated = nextResults === null && said.nextResults !== undefined ? { nextResults: reasonOf(said.nextResults, `${where}.without.nextResults`) } : {}
-  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: orNull(words)(raw.sector, `${where}.sector`), ...figures, change: null, ...change, nextResults, without: { ...without, ...none, ...undated }, based: home && countryNamed(words(home.country, `${where}.home.country`)) }
+  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? companyHref(key) : null, sector: orNull(words)(raw.sector, `${where}.sector`), ...figures, change: null, ...change, nextResults, without: { ...without, ...none, ...undated }, based: home && countryNamed(words(home.country, `${where}.home.country`)) }
 }
 
 /** The head of an answer, and all that is said of the whole set. Null for what has no companies of its own. */

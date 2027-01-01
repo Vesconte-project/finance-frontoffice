@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { brandedTitle, companyTabTemplate, companyTitle, HOME_TITLE, PAGE_TITLE_TEMPLATE, tickerFromParam, waitingTitle } from '../lib/page-title'
+import { brandedTitle, companyTabTemplate, companyTitle, HOME_TITLE, PAGE_TITLE_TEMPLATE, waitingTitle } from '../lib/page-title'
+import { tickerFromParam } from '../lib/instruments/href'
 
 const HOMEPAGE = join('app', '(marketing)', 'page.tsx')
 const pages = readdirSync('app', { recursive: true, encoding: 'utf8' })

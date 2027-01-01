@@ -1,5 +1,6 @@
 import { permanentRedirect, redirect } from 'next/navigation'
-import { SIGNALS_PUBLISHED, companySignalsHref } from '@/lib/signals-publication'
+import { companySignalsHref } from '@/lib/instruments/href'
+import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 
 /** An old path: the Signals tab once published (permanently), the overview until then. */
 export default async function LegacySignalHistoryPage({

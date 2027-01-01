@@ -5,10 +5,10 @@ import InstrumentFrame from '@/components/instruments/InstrumentFrame'
 import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
 import LeaveWithout from '@/components/instruments/LeaveWithout'
 import { Said } from '@/components/instruments/OfferedChoices'
-import { instrumentHref } from '@/lib/instruments/href'
+import { instrumentHref, tickerFromParam } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
-import { companyTitle, tickerFromParam } from '@/lib/page-title'
+import { companyTitle } from '@/lib/page-title'
 import { carryViewParams, heldIn, TAB_PARAMS, VIEW_PARAMS } from '@/lib/view-params'
 
 /**

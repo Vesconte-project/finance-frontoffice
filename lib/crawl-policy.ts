@@ -1,5 +1,10 @@
 import type { MetadataRoute } from 'next'
+import { companyHref } from './instruments/href'
+import { INSTRUMENT_KINDS } from './instruments/kinds'
 import { searchableLegalPaths } from './legal'
+
+/** Where companies and funds have their pages. */
+const TICKERS = INSTRUMENT_KINDS.company.basePath
 
 /**
  * Public, canonical pages with useful anonymous content. Redirects are excluded. The legal pages
@@ -54,21 +59,21 @@ export function crawlRules(): MetadataRoute.Robots['rules'] {
       allow: [
         ...INDEXABLE_PAGES.map(({ path }) => `${path}$`),
         ...searchableLegalPaths().map((path) => `${path}$`),
-        '/stocks/', '/_next/', '/marketing/', '/favicon.ico$',
+        `${TICKERS}/`, '/_next/', '/marketing/', '/favicon.ico$',
         '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$', '/.well-known/tdmrep.json$',
       ],
       // Only the ticker overview; no subpages, filters or dated URL spaces.
-      disallow: ['/', '/stocks/*/', '/stocks/*?'],
+      disallow: ['/', `${TICKERS}/*/`, `${TICKERS}/*?`],
     },
     {
       userAgent: [...AI_SEARCH_ROBOTS],
       // Specific groups replace *, so repeat all relevant exclusions here.
       allow: [
         ...AI_SEARCH_INSTITUTIONAL_PATHS.map(path => `${path}$`),
-        '/stocks/', '/_next/', '/marketing/', '/favicon.ico$',
+        `${TICKERS}/`, '/_next/', '/marketing/', '/favicon.ico$',
         '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$', '/.well-known/tdmrep.json$',
       ],
-      disallow: ['/', '/stocks/*/', '/stocks/*?'],
+      disallow: ['/', `${TICKERS}/*/`, `${TICKERS}/*?`],
     },
     { userAgent: [...BLOCKED_AI_ROBOTS], disallow: '/' },
   ]
@@ -82,7 +87,7 @@ export function publicSitemap(baseUrl: string, tickers: string[]): MetadataRoute
     ...INDEXABLE_PAGES.map(({ path, ...metadata }) => ({ url: `${baseUrl}${path === '/' ? '/' : path}`, ...metadata })),
     ...searchableLegalPaths().map((path) => ({ url: `${baseUrl}${path}`, changeFrequency: 'monthly' as const, priority: 0.3 })),
     ...symbols.map(ticker => ({
-      url: `${baseUrl}/stocks/${encodeURIComponent(ticker)}`,
+      url: `${baseUrl}${companyHref(ticker)}`,
       changeFrequency: 'daily' as const,
       priority: 0.8,
     })),

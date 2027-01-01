@@ -18,6 +18,7 @@ import {
 } from './watchlist-view'
 import styles from './Watchlist.module.css'
 import MissingValue from '@/components/ui/MissingValue'
+import { companyHref } from '@/lib/instruments/href'
 
 /** What a row shows in place of its date when none of its scores arrived. */
 const ROW_STATE: Record<Exclude<WatchlistCompany['state'], 'scored'>, string> = {
@@ -42,11 +43,6 @@ const RESEARCH_TABS = [
 ] as const
 
 const ROSE_ORDER = `${SCORECARD_AXIS_ORDER.map((key) => SCORECARD_AXIS_LABELS[key]).join(', ')}, clockwise from the top`
-
-function stockHref(ticker: string, slug?: string) {
-  const base = `/stocks/${encodeURIComponent(ticker)}`
-  return slug ? `${base}/${slug}` : base
-}
 
 function scoresOf(company: WatchlistCompany): Record<ScorecardAxisKey, number | null> | null {
   if (company.state !== 'scored') return null
@@ -279,7 +275,7 @@ function ProfileRow({
         )}
       </span>
       <span role="rowheader" className={styles.identity} onPointerEnter={() => onAxis(null)}>
-        <Link prefetch={false} href={stockHref(ticker)} className={styles.identityLink}>
+        <Link prefetch={false} href={companyHref(ticker)} className={styles.identityLink}>
           <span className={styles.ticker}>{ticker}</span>
           {name ? <span className={styles.name} title={name}>{name}</span> : null}
         </Link>
@@ -288,7 +284,7 @@ function ProfileRow({
             <Link
               key={tab.slug}
               prefetch={false}
-              href={stockHref(ticker, tab.slug)}
+              href={companyHref(ticker, tab.slug)}
               className={styles.tabLink}
               aria-label={`${ticker} ${tab.label}`}
             >

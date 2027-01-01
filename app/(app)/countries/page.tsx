@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
-import layout from '@/app/(app)/stocks/[ticker]/StockTickerLayout.module.css'
+import layout from '@/components/instruments/InstrumentFrame.module.css'
 import { BeingBuiltTab } from '@/components/instruments/BeingBuiltPage'
 import ViewControls from '@/components/charts/ViewControls'
 import { MapBlock, PairBlock, PairChoices, TableBlock } from '@/components/instruments/country/CountriesBlocks'

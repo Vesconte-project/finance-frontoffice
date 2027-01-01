@@ -3,21 +3,12 @@
 import { useEffect, useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
-import {
-  stockResearchHref,
-  stockResearchKeyFromPath,
-  stockResearchTabs,
-  TICKER_TAB_SWIPE_EVENT,
-  type TickerTabSwipeDetail,
-} from '@/components/stocks/stock-nav-config'
 import { pageWidth } from '@/components/page-room/page-width'
-import { useStandingCurrency } from '@/hooks/useDisplayCurrency'
 import { useViewHref } from '@/hooks/useViewHref'
-import { withDisplayCurrency } from '@/lib/display-currency'
-import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
+import { tabHref, tabKeyFromPath, TAB_SWIPE_EVENT, type ResearchTab, type TabSwipeDetail } from '@/lib/research-tabs'
 import LoadingPulse from '@/components/ui/LoadingPulse'
-import loadingStyles from './TickerResearchLoading.module.css'
-import styles from './TickerTabSwipe.module.css'
+import loadingStyles from './ResearchLoading.module.css'
+import styles from './ResearchTabSwipe.module.css'
 
 // A gesture becomes a swipe once it has moved this far, mostly sideways.
 const INTENT_PX = 10
@@ -43,11 +34,11 @@ const ARRIVAL_TIMEOUT_MS = 10000
  *
  * The page follows the finger one to one and the neighbouring tab slides in
  * beside it, showing the same loading as a tab that is loading
- * (TickerResearchLoading), so the reader sees one loading, not two. Released far
+ * (ResearchLoading), so the reader sees one loading, not two. Released far
  * enough, or flicked, the page leaves and the neighbour settles into place while
  * its route loads; the panel lifts once the new tab shows its content, not its
  * loading. Otherwise both spring back. The tab bar's rail follows the same
- * progress (TICKER_TAB_SWIPE_EVENT).
+ * progress (TAB_SWIPE_EVENT).
  *
  * A swipe is never ignored because a tab is loading. Swipes can follow one
  * another faster than tabs arrive: the panel standing in for a tab on its way is
@@ -72,7 +63,7 @@ const ARRIVAL_TIMEOUT_MS = 10000
  * page's layout, with the same `items` as its ResearchTabBar. The layout marks its root
  * `data-stock-ticker-layout` and its content `data-arrival-part="content"`.
  */
-export function ResearchTabSwipe<T extends ResearchTab>({
+export default function ResearchTabSwipe<T extends ResearchTab>({
   items: tabs,
   basePath,
   hrefOf,
@@ -126,7 +117,7 @@ export function ResearchTabSwipe<T extends ResearchTab>({
     html.style.overscrollBehaviorX = 'none'
 
     const emit = (progress: number | null, from?: number, committed?: number) => {
-      window.dispatchEvent(new CustomEvent<TickerTabSwipeDetail>(TICKER_TAB_SWIPE_EVENT, { detail: { progress, from, committed } }))
+      window.dispatchEvent(new CustomEvent<TabSwipeDetail>(TAB_SWIPE_EVENT, { detail: { progress, from, committed } }))
     }
     const timers = new Set<number>()
     const later = (fn: () => void, ms: number) => {
@@ -492,24 +483,9 @@ export function ResearchTabSwipe<T extends ResearchTab>({
   )
 }
 
-/** The company's tabs, in the order of its tab bar. */
-export default function TickerTabSwipe({ assistant }: { assistant: boolean }) {
-  const pathname = usePathname()
-  const ticker = decodeURIComponent(pathname.split('/').filter(Boolean)[1] ?? '').toUpperCase()
-  const displayCurrency = useStandingCurrency()
-  return (
-    <ResearchTabSwipe
-      items={stockResearchTabs(assistant)}
-      basePath={ticker ? `/stocks/${ticker}` : ''}
-      hrefOf={(item) => withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
-      keyOf={stockResearchKeyFromPath}
-    />
-  )
-}
-
 /**
  * The neighbouring tab as it slides in: exactly the loading a tab shows while
- * its route loads (TickerResearchLoading), in the content column's place.
+ * its route loads (ResearchLoading), in the content column's place.
  */
 function Peek() {
   return (

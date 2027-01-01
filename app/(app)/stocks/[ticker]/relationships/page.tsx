@@ -8,6 +8,7 @@ import CompanyAtlasPlace from '@/components/atlas/CompanyAtlasPlace'
 import { getAtlasCompany, getAtlasOverview } from '@/lib/atlas'
 import { zoneHues } from '@/lib/atlas-view'
 import { getStockResearchIdentity } from '@/lib/stock-research'
+import { companyHref } from '@/lib/instruments/href'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,7 +41,7 @@ export default async function RelationshipsPage({ params }: { params: Promise<{ 
         ) : atlas.status === 'denied' && atlas.reason === 'sign_in_required' ? (
           <ResearchChapter id="related-companies" label="Related companies">
             <p>
-              <Link prefetch={false} href={`/sign-up?redirect_url=/stocks/${ticker}/relationships`}>Create a free account</Link> to see where {ticker} sits on the market atlas and the companies it moves with.
+              <Link prefetch={false} href={`/sign-up?redirect_url=${companyHref(ticker, 'relationships')}`}>Create a free account</Link> to see where {ticker} sits on the market atlas and the companies it moves with.
             </p>
             <p><Link href="/markets/network">Open the market atlas</Link></p>
           </ResearchChapter>

@@ -9,6 +9,7 @@ import { useSearchBackdrop } from '@/components/header-menu/useSearchBackdrop'
 import { pageWidth } from '@/components/page-room/page-width'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
 import { announceRankingPick, onRankingAnswersChange, rankingAnswersPicks } from '@/lib/ranking-pick'
+import { companyHref } from '@/lib/instruments/href'
 
 /* The internal header's search column narrows below this width of the page (see
    `--site-header-search-max` in globals.css) and the long placeholder no longer fits. */
@@ -61,7 +62,7 @@ export default function HeaderSearch({
       maxSuggestions={maxSuggestions}
       placeholder={compactPlaceholder && narrow ? compactPlaceholder : placeholder}
       typingHints={typingHints}
-      routeForTicker={(symbol) => `/stocks/${encodeURIComponent(symbol)}`}
+      routeForTicker={(symbol) => companyHref(symbol)}
       onPickTicker={onAtlas ? announceAtlasPick : onRanking ? announceRankingPick : undefined}
       variant="header"
       onOpenChange={compactHeader ? setPanelOpen : undefined}

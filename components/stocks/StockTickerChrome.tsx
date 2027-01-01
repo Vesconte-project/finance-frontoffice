@@ -3,7 +3,7 @@
 import { use, useEffect, useState, type ReactNode } from 'react'
 import { setJumpState } from '@/components/arrival/jump-trail'
 import DisplayCurrencySelect from '@/components/stocks/DisplayCurrencySelect'
-import StockResearchNav from '@/components/stocks/StockResearchNav'
+import CompanyTabs from '@/components/stocks/CompanyTabs'
 import StockTickerIdentity, { type ConvertedPrice } from '@/components/stocks/StockTickerIdentity'
 import WatchlistButton from '@/components/WatchlistButton'
 import StockDataExportButton from '@/components/stocks/StockDataExportButton'
@@ -60,7 +60,7 @@ export function StockTickerChromeFallback({
           )}
           controls={<TickerMobileControls ticker={ticker} />}
         />
-        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={ticker} assistant={assistant} /></div>
+        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><CompanyTabs ticker={ticker} assistant={assistant} /></div>
       </div>
     </section>
   )
@@ -182,7 +182,7 @@ export default function StockTickerChrome({
             />
           )}
         />
-        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} assistant={assistant} /></div>
+        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><CompanyTabs ticker={resolved.ticker} assistant={assistant} /></div>
       </div>
     </section>
   )

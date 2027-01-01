@@ -14,6 +14,7 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { PICK_READING_CONTENT, PICK_READING_KEYS, type PickReadingKey } from '@/lib/picks-content'
 import type { RankingCompany } from '@/lib/ranking-company'
 import styles from './RankingBoard.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 export type CompanyRead = { status: 'loading' } | { status: 'failed' } | { status: 'ok'; company: RankingCompany }
 
@@ -61,7 +62,7 @@ export default function CompanyCard({
   name,
   read,
   reading,
-  href = `/stocks/${encodeURIComponent(symbol)}`,
+  href = companyHref(symbol),
   inline = false,
   onRetry,
 }: {

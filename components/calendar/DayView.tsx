@@ -9,11 +9,12 @@ import { dayGroups, firstOfGroups, tickerIsNumber, type BoardDay, type BoardEven
 import { daySky } from '@/lib/calendar-sky'
 import { formatDayMonth, formatWeekday } from '@/lib/format-date'
 import styles from './CalendarWeek.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 const ROWS = 8
 const SWIPE = 50
 
-const companyHref = (event: BoardEvent) => `/stocks/${encodeURIComponent(event.symbol ?? '')}/events`
+const eventsHref = (event: BoardEvent) => companyHref(event.symbol ?? '', 'events')
 
 function GroupTitle({ group }: { group: BoardGroup }) {
   return group.label ? <h3>{group.key === 'own' ? <StarMark /> : null}{group.label}</h3> : null
@@ -27,7 +28,7 @@ function Detail({ event }: { event: BoardEvent }) {
       {event.left ? <TimeLeft when={event.left} className={styles.left} /> : null}
       {event.eps ?? event.amount ? <span className={styles.amount}>{event.eps ?? event.amount}</span> : null}
       {event.technical ? <span className={styles.technical}>{event.technical}</span> : null}
-      {event.symbol ? <Link prefetch={false} href={companyHref(event)}>Open company</Link> : null}
+      {event.symbol ? <Link prefetch={false} href={eventsHref(event)}>Open company</Link> : null}
     </div>
   )
 }
@@ -41,7 +42,7 @@ function WideList({ groups, lit }: { groups: BoardGroup[]; lit: string | null })
         <ul className={styles.tickers}>
           {group.events.map((event) => (
             <li key={event.id}>
-              <Link prefetch={false} href={companyHref(event)} title={event.name} aria-label={`${event.what}: ${event.name}`}>
+              <Link prefetch={false} href={eventsHref(event)} title={event.name} aria-label={`${event.what}: ${event.name}`}>
                 <KindMark kind={event.kind} sector={event.sector} />{tickerIsNumber(event.symbol ?? '') ? event.name : event.symbol}
               </Link>
             </li>

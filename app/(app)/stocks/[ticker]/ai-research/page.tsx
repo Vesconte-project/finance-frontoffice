@@ -3,6 +3,7 @@ import StockAiResearch from '@/components/stocks/StockAiResearch'
 import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { assistantReleased } from '@/lib/assistant/released'
 import { getStockResearchData } from '@/lib/stock-research'
+import { companyHref } from '@/lib/instruments/href'
 
 export const metadata = { title: 'AI Research' }
 
@@ -15,7 +16,7 @@ export default async function AiResearchPage({ params, searchParams }: Props) {
   if (await assistantReleased()) {
     const query = new URLSearchParams(Object.entries(await searchParams).flatMap(([name, value]) => [value ?? []].flat().map((one) => [name, one])))
     query.set('assistant', 'open')
-    redirect(`/stocks/${encodeURIComponent(ticker)}?${query}`)
+    redirect(`${companyHref(ticker)}?${query}`)
   }
   const data = await getStockResearchData(ticker).catch(() => null)
   if (!data) return <ResearchFailed ticker={ticker} />

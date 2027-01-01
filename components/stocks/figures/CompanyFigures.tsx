@@ -17,6 +17,7 @@ import FigureCloud from './FigureCloud'
 import HoldPage from './HoldPage'
 import { useClouds } from './useClouds'
 import styles from './CompanyFigures.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /**
  * The figures of one company, A to Z, under its price chart. Each is one drawing: a dot for every company that has
@@ -148,7 +149,7 @@ function None({ ticker }: { ticker: string }) {
         id="company.figures.none"
         params={{ ticker }}
         actions={(copy) => (
-          <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+          <Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
             {copy.primary}
           </Link>
         )}

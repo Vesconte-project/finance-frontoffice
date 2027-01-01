@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import layout from '@/app/(app)/stocks/[ticker]/StockTickerLayout.module.css'
+import layout from '@/components/instruments/InstrumentFrame.module.css'
 import OfferedChoices from '@/components/instruments/OfferedChoices'
 import InstrumentBand from '@/components/instruments/InstrumentBand'
 import { InstrumentTabSwipe } from '@/components/instruments/InstrumentTabs'

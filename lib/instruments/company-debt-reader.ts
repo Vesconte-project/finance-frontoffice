@@ -3,6 +3,7 @@ import { count, day, each, headOf, number, object, oneOf, orNull, refuse, words,
 import { DEBT_FIGURES, DEBT_WORD, FIRST_DEBTS, YAHOO, type CompanyDebt, type CoverStep, type DebtAsk, type DebtCount, type DebtDue, type DebtPage, type DebtReason, type DebtRow, type DueYear, type InterestCover } from './company-debt'
 import { publisherWords } from './country-companies-reader'
 import { countryNamed } from './dependence-reader'
+import { companyHref } from './href'
 
 /** The one file that knows how the backend speaks of the debt of companies (`/debt`). An answer of another shape is refused whole. */
 
@@ -52,7 +53,7 @@ const rowOf: Read<DebtRow> = (value, where) => {
   const without = Object.fromEntries(DEBT_FIGURES.flatMap((one) => ((figures[one] === null) !== Object.hasOwn(said, one) ? refuse(`${where}.without.${one}`) : figures[one] === null ? [[one, reasonOf(said[one], `${where}.without.${one}`)]] : [])))
   // Only the filings are known to leave the leases out. A debt of zero has none in it, whoever says it.
   const leases = figures.debt !== null && orNull(words)(sources.debt, `${where}.sources.debt`) !== 'filings' && figures.debt > 0
-  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? `/stocks/${encodeURIComponent(key)}` : null, sector: words(raw.sector, `${where}.sector`), end: orNull(day)(raw.periodEnd, `${where}.periodEnd`), ...figures, leases, without }
+  return { key, name: words(raw.name, `${where}.name`), href: ADDRESS.test(key) ? companyHref(key) : null, sector: words(raw.sector, `${where}.sector`), end: orNull(day)(raw.periodEnd, `${where}.periodEnd`), ...figures, leases, without }
 }
 
 /** The head of an answer. Null for a market whose companies nobody names, and where none is known. */

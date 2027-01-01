@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
-import { SIGNALS_PUBLISHED, companySignalsHref } from '@/lib/signals-publication'
+import { companySignalsHref } from '@/lib/instruments/href'
+import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 
 /**
  * Signals aren't published (`lib/signals-publication.ts`), so the tab is hidden and

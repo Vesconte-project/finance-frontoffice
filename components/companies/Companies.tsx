@@ -16,6 +16,7 @@ import { useCompanyFigures } from './useCompanyFigures'
 import { useScrolled } from './useScrolled'
 import { useSize } from './useSize'
 import styles from './Companies.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /**
  * The ranking the reader builds. The browser asks once for every company with its figures and
@@ -43,7 +44,7 @@ export default function Companies() {
     if (again) again.focus()
     else focusPart(stage, 'title')
   }, [read])
-  const openPage = useCallback((symbol: string) => router.push(`/stocks/${encodeURIComponent(symbol)}`), [router])
+  const openPage = useCallback((symbol: string) => router.push(companyHref(symbol)), [router])
   return (
     <div ref={stageRef} className={styles.stage} data-analytics-ignore="" data-companies-stage="">
       {read.status === 'ready' && ink

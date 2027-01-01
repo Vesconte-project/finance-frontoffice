@@ -1,4 +1,5 @@
 import { permanentRedirect } from 'next/navigation'
+import { companyHref } from '@/lib/instruments/href'
 
 export default async function LegacyFinancialsPage({
   params,
@@ -7,5 +8,5 @@ export default async function LegacyFinancialsPage({
 }) {
   const { ticker, statement } = await params
   void statement
-  permanentRedirect(`/stocks/${ticker.toUpperCase()}/financials`)
+  permanentRedirect(companyHref(ticker, 'financials'))
 }

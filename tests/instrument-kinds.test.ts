@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { instrumentHref, type PageKind } from '../lib/instruments/href'
+import { instrumentHref, readInstrumentPath, tabNameAt, type PageKind } from '../lib/instruments/href'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { tabsOf, type InstrumentContent } from '../lib/instruments/page'
 import { tabHref, tabKeyFromPath, tabsInRow } from '../lib/research-tabs'
@@ -8,7 +9,6 @@ import { surfaceOf } from '../lib/surfaces'
 
 test('every page opens on Overview, and no tab repeats inside a page', () => {
   for (const [kind, { tabs }] of Object.entries(INSTRUMENT_KINDS)) {
-    if (kind === 'company') continue
     assert.equal(tabs[0].key, 'overview', kind)
     assert.equal(new Set(tabs.map((tab) => tab.key)).size, tabs.length, kind)
   }
@@ -49,4 +49,34 @@ test('a tab that may have nothing joins the end of the row, and none that is the
   // The tab the reader is on is there from the start.
   assert.deepEqual(row({}, 'income'), ['overview', 'holdings', 'income'])
   assert.deepEqual(row({}, 'exposure'), ['overview', 'holdings', 'exposure'])
+})
+
+test('a tab is called by its name wherever the address alone says where the reader is', () => {
+  const name = (pathname: string) => tabNameAt(readInstrumentPath(pathname)!)
+  assert.equal(name('/stocks/QAF/holdings'), 'Holdings')
+  assert.equal(name('/stocks/QAS/ownership'), 'Ownership & Capital')
+  assert.equal(name('/stocks/QAS'), 'Overview')
+  assert.equal(name('/stocks/QAS/profile'), 'Business')
+  assert.equal(name('/indices/qa/value'), 'Earnings & value')
+  assert.equal(name('/currencies/qa/value'), 'Value')
+  // Kinds at one place: a key has one name.
+  const names = new Map<string, string>()
+  for (const { basePath, tabs } of Object.values(INSTRUMENT_KINDS)) for (const { key, label } of tabs) {
+    assert.equal(names.get(`${basePath}/${key}`) ?? label, label)
+    names.set(`${basePath}/${key}`, label)
+  }
+})
+
+test('no file but `href.ts` writes or reads the address of an instrument by hand', () => {
+  /** The places by their kind; the class of each page; and invented figures, whose addresses lead nowhere. */
+  const own = new Set(['lib/instruments/kinds.ts', 'lib/surfaces.ts', ...readdirSync('lib/qa', { recursive: true, encoding: 'utf8' }).map((name) => `lib/qa/${name.replaceAll('\\', '/')}`)])
+  const places = [...new Set(Object.values(INSTRUMENT_KINDS).map(({ basePath }) => basePath.slice(1)))].join('|')
+  // As text, after another part of an address, or in a pattern. An address of the site's own API has `/api` before it, and a file of its code `@`.
+  const byHand = new RegExp(`(?:['"\`=]|\\$\\{\\w+\\})/(?:${places})/|\\\\/(?:${places})\\\\/`)
+  const found = ['app', 'components', 'hooks', 'lib'].flatMap((folder) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((name) => `${folder}/${name.replaceAll('\\', '/')}`))
+    .filter((file) => /\.tsx?$/.test(file) && !own.has(file))
+    .flatMap((file) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, '')).split('\n').flatMap((line, at) => (byHand.test(line.replace(/(^|\s)\/\/ .*$/, '')) ? [`${file}:${at + 1} ${line.trim().slice(0, 120)}`] : [])))
+  assert.deepEqual(found, [])
+  for (const line of ["href={`/stocks/${ticker}`}", "'/stocks/' + ticker", "/^\\/stocks\\/([^/]+)/", '`${origin}/countries/${slug}`', '?redirect_url=/stocks/${ticker}']) assert.ok(byHand.test(line), line)
+  for (const line of ["'@/components/stocks/Bar'", "'/api/stocks/x'", "'./stocks/x'", "'/countries'"]) assert.ok(!byHand.test(line), line)
 })

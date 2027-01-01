@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { stockResearchTabs } from '../components/stocks/stock-nav-config'
-import { SIGNALS_PUBLISHED, companySignalsHref } from '../lib/signals-publication'
+import { companyHref, companySignalsHref, instrumentHref, readInstrumentPath, tabAt } from '../lib/instruments/href'
+import { companyTabs, INSTRUMENT_KINDS } from '../lib/instruments/kinds'
+import { SIGNALS_PUBLISHED } from '../lib/signals-publication'
 
 function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
@@ -19,24 +20,21 @@ function walkRuntimeFiles(relativeDir: string): string[] {
 }
 
 test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
-  const navigation = readRepoFile('components/stocks/stock-nav-config.ts')
-  const navigationComponent = readRepoFile('components/stocks/StockResearchNav.tsx')
-  const navigationStyles = readRepoFile('components/stocks/StockResearchNav.module.css')
+  const navigationComponent = readRepoFile('components/instruments/ResearchTabBar.tsx')
+  const navigationStyles = readRepoFile('components/instruments/ResearchTabBar.module.css')
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
   const identity = readRepoFile('components/stocks/StockTickerIdentity.tsx')
   const compactChrome = readRepoFile('components/stocks/StockTickerChrome.tsx')
   const tickerLayout = readRepoFile('app/(app)/stocks/[ticker]/layout.tsx')
-  const tickerLayoutStyles = readRepoFile('app/(app)/stocks/[ticker]/StockTickerLayout.module.css')
+  const tickerLayoutStyles = readRepoFile('components/instruments/InstrumentFrame.module.css')
   const tickerLoading = readRepoFile('app/(app)/stocks/[ticker]/loading.tsx')
-  const researchLoading = readRepoFile('components/stocks/TickerResearchLoading.tsx')
-  const researchLoadingStyles = readRepoFile('components/stocks/TickerResearchLoading.module.css')
+  const researchLoading = readRepoFile('components/instruments/ResearchLoading.tsx')
+  const researchLoadingStyles = readRepoFile('components/instruments/ResearchLoading.module.css')
   const loadingPulse = readRepoFile('components/ui/LoadingPulse.tsx')
   const loadingPulseStyles = readRepoFile('components/ui/LoadingPulse.module.css')
   const tickerUniverse = readRepoFile('components/stocks/TickerUniverse.tsx')
 
-  for (const label of ['Overview', 'Fundamentals', 'Financials', 'Valuation', 'Signals', 'Events', 'Relationships', 'Business', 'Ownership & Capital', 'AI Research', 'Methodology']) assert.match(navigation, new RegExp(`label: '${label.replace(/[&]/g, '\\&')}'`))
-  assert.doesNotMatch(navigation, /subitems|stockResearchMoreItems|Income Statement|Balance Sheet|Cash Flow|Signal History|Indicator Details/)
-  assert.doesNotMatch(navigation, /label: 'Lens'/)
+  assert.deepEqual(INSTRUMENT_KINDS.company.tabs.map(({ label }) => label), ['Overview', 'Fundamentals', 'Financials', 'Valuation', 'Signals', 'Rankings', 'Events', 'Relationships', 'Business', 'Ownership & Capital', 'AI Research', 'Methodology'])
   assert.doesNotMatch(navigationComponent, /button|menu|More|chevron|ArrowDown|Escape|useSearchParams/)
   assert.match(navigationComponent, /activeRail/)
   assert.match(navigationStyles, /\.root::after/)
@@ -52,7 +50,7 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.doesNotMatch(compactChrome, /TickerRelationshipField/)
   assert.match(tickerLayout, /TickerUniverse/)
   assert.match(compactChrome, /StockTickerIdentity/)
-  assert.match(compactChrome, /StockResearchNav/)
+  assert.match(compactChrome, /<CompanyTabs /)
   assert.match(compactChrome, /data-ticker-chrome="ready"/)
   assert.match(tickerLayout, /getStockTickerChromeData/)
   assert.match(tickerLayout, /StockTabsAuto/)
@@ -63,9 +61,10 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.doesNotMatch(tickerLayout, /StockTickerChromeFallback|Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
   assert.match(tickerLayoutStyles, /app-header__inner/)
-  assert.match(tickerLoading, /TickerResearchLoading/)
+  assert.match(tickerLoading, /InstrumentLoading/)
   assert.doesNotMatch(tickerLoading, /Skeleton|Card|animate-pulse/)
-  assert.match(researchLoading, /ResearchViewShell/)
+  // No tab has a heading of its own, so none shows one while it loads.
+  assert.doesNotMatch(researchLoading, /ResearchViewShell|<h\d|<header/)
   assert.match(researchLoading, /LoadingPulse/)
   assert.doesNotMatch(researchLoading, /Resolving evidence|Gathering evidence|Building the next research view|<svg|<path/)
   assert.match(researchLoadingStyles, /120ms/)
@@ -157,14 +156,13 @@ test('Relationships reads the weekly atlas: the company\'s region and the compan
 
 test('legacy ticker detail routes resolve to stable research destinations', () => {
   const expectedRedirects: Array<[string, string]> = [
-    ['app/(app)/stocks/[ticker]/financials/[statement]/page.tsx', '/financials'],
-    ['app/(app)/stocks/[ticker]/holdings-dividends/page.tsx', '/fundamentals'],
+    ['app/(app)/stocks/[ticker]/financials/[statement]/page.tsx', 'financials'],
+    ['app/(app)/stocks/[ticker]/holdings-dividends/page.tsx', 'fundamentals'],
   ]
 
   for (const [file, anchor] of expectedRedirects) {
     const source = readRepoFile(file)
-    assert.match(source, /permanentRedirect/)
-    assert.ok(source.includes(anchor), `${file} should redirect to ${anchor}`)
+    assert.ok(source.includes(`permanentRedirect(companyHref(ticker, '${anchor}'))`), `${file} should redirect to ${anchor}`)
   }
   // The old Signals paths follow the publication switch (see the Signals test below).
   for (const file of ['signal-history', 'performance', 'indicators']) {
@@ -173,26 +171,26 @@ test('legacy ticker detail routes resolve to stable research destinations', () =
     assert.match(source, /\n  redirect\(companySignalsHref\(/)
   }
   // Profile was renamed Business (Spec PRD-78); the old path redirects.
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/profile/page.tsx'), /permanentRedirect\(`\/stocks\/\$\{ticker\.toUpperCase\(\)\}\/business`\)/)
+  assert.match(readRepoFile('app/(app)/stocks/[ticker]/profile/page.tsx'), /permanentRedirect\(companyHref\(ticker, 'business'\)\)/)
   assert.match(readRepoFile('app/(app)/stocks/[ticker]/business/page.tsx'), /StockBusinessResearch/)
   assert.match(readRepoFile('app/(app)/stocks/[ticker]/fundamentals/page.tsx'), /StockFundamentalsResearch/)
   assert.match(readRepoFile('app/(app)/stocks/[ticker]/financials/page.tsx'), /StockFinancialsResearch/)
 })
 
 test('Phase 2 research views preserve local state and do not simulate statement data', () => {
-  const navigation = readRepoFile('components/stocks/StockResearchNav.tsx')
+  const navigation = readRepoFile('components/instruments/ResearchTabBar.tsx')
   const tabs = readRepoFile('components/stocks/StockTabsAuto.tsx')
   const shell = readRepoFile('components/stocks/ResearchViewShell.tsx')
   const business = readRepoFile('components/stocks/StockBusinessResearch.tsx')
   const fundamentals = readRepoFile('components/stocks/StockFundamentalsResearch.tsx')
-  const researchLoadingView = readRepoFile('components/stocks/TickerResearchLoading.tsx')
-  const navConfig = readRepoFile('components/stocks/stock-nav-config.ts')
+  const researchLoadingView = readRepoFile('components/instruments/ResearchLoading.tsx')
+  const companyRow = readRepoFile('components/stocks/CompanyTabs.tsx')
   const financials = readRepoFile('components/stocks/StockFinancialsResearch.tsx')
   const overviewLink = readRepoFile('components/stocks/ResearchOverviewLink.tsx')
   const contract = readRepoFile('docs/features/ticker-research-views.md')
 
-  assert.match(navigation, /stockResearchHref\(ticker, item\)/)
-  assert.match(navigation, /aria-label="Ticker research"/)
+  assert.match(companyRow, /companyHref\(ticker, key\)/)
+  assert.match(companyRow, /analyticsSurface="ticker_research_nav" aria-label="Ticker research"/)
   assert.match(navigation, /scrollTo/)
   assert.match(navigation, /activeRail/)
   assert.doesNotMatch(navigation, /ArrowDown|Escape|aria-haspopup|role="menu"/)
@@ -212,12 +210,11 @@ test('Phase 2 research views preserve local state and do not simulate statement 
   // the tab beside a coverage badge told the reader nothing.
   assert.match(fundamentals, /showHeader=\{false\}/)
   // A view with no page header must not grow one while it loads.
-  assert.match(navConfig, /key: 'fundamentals'[^}]*loadingTitle: ''/)
+  assert.doesNotMatch(researchLoadingView, /ResearchViewShell|<h\d|<header/)
   assert.doesNotMatch(researchLoadingView, /=== 'overview'/)
   assert.match(financials, /showHeader=\{false\}/)
-  assert.match(navConfig, /key: 'financials'[^}]*loadingTitle: ''/)
   assert.doesNotMatch(financials, /Math\.random|mock|fake/i)
-  assert.match(overviewLink, /href=\{`\/stocks\/\$\{ticker\}`\}/)
+  assert.match(overviewLink, /href=\{companyHref\(ticker\)\}/)
   assert.doesNotMatch(overviewLink, /searchParams|lens/)
   assert.match(contract, /canonical financial statement contract/i)
 })
@@ -408,17 +405,16 @@ test('Valuation preserves chapter order and shows no rating or price target', ()
 })
 
 test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, phase 5)', () => {
-  const nav = readRepoFile('components/stocks/stock-nav-config.ts')
   const business = readRepoFile('components/stocks/StockBusinessResearch.tsx')
   const ownership = readRepoFile('components/stocks/StockOwnershipResearch.tsx')
   const ownershipPage = readRepoFile('app/(app)/stocks/[ticker]/ownership/page.tsx')
 
   // The tab order of the Spec, with Business where Profile was.
   const order = ['Overview', 'Fundamentals', 'Financials', 'Valuation', 'Signals', 'Events', 'Relationships', 'Business', 'Ownership & Capital', 'AI Research', 'Methodology']
-    .map((label) => nav.indexOf(`label: '${label}'`))
-  assert.ok(order.every((index) => index > 0))
+    .map((label) => INSTRUMENT_KINDS.company.tabs.findIndex((tab) => tab.label === label))
+  assert.ok(order.every((index) => index >= 0))
   assert.deepEqual([...order].sort((a, b) => a - b), order)
-  assert.doesNotMatch(nav, /label: 'Profile'/)
+  assert.ok(!INSTRUMENT_KINDS.company.tabs.some(({ label }) => label === 'Profile'))
 
   // Business: how the business works, then what it depends on.
   assert.ok(business.indexOf('label="How the business works"') > 0 && business.indexOf('label="How the business works"') < business.indexOf('<WhatItDependsOn'))
@@ -463,10 +459,10 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
 test('conformance with the accepted ticker Spec (PRD-78): the items the review found', () => {
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
   const dialog = readRepoFile('components/stocks/ExpandedChartDialog.tsx')
-  const layout = readRepoFile('app/(app)/stocks/[ticker]/StockTickerLayout.module.css')
+  const layout = readRepoFile('components/instruments/InstrumentFrame.module.css')
   const chrome = readRepoFile('components/stocks/StockTickerChrome.module.css')
   const flow = readRepoFile('components/stocks/financials/SalesFlowChapter.tsx')
-  const nav = readRepoFile('components/stocks/stock-nav-config.ts')
+  const loading = readRepoFile('components/instruments/ResearchLoading.tsx')
   const methodology = readRepoFile('components/stocks/StockMethodologyResearch.tsx')
   const signalsTab = readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx')
   const ask = readRepoFile('components/stocks/ai/AskQuestion.tsx')
@@ -490,8 +486,9 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.match(flow, /aside=\{\(\s*<>\s*<NodeCard/)
   // Every tab without a page header has a loading view without one.
   for (const key of ['signals', 'ownership', 'ai-research', 'methodology', 'relationships', 'business']) {
-    assert.match(nav, new RegExp(`key: '${key}'[^}]*loadingTitle: ''`))
+    assert.ok(INSTRUMENT_KINDS.company.tabs.some((tab) => tab.key === key), key)
   }
+  assert.doesNotMatch(loading, /<h\d|<header/)
   // No section numbering, no dashes in place of values, no silent disabled controls.
   assert.doesNotMatch(methodology, />0[0-9]</)
   assert.doesNotMatch(signalsTab, /\?\? '—'|\? '—' :/)
@@ -549,7 +546,7 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
 })
 
 test('the assistant takes the AI Research tab’s place, and its address, once every reader has it', () => {
-  const keys = (assistant: boolean) => stockResearchTabs(assistant).map(({ key }) => key)
+  const keys = (assistant: boolean) => companyTabs(assistant).map(({ key }) => key)
   assert.ok(keys(false).includes('ai-research'))
   assert.deepEqual(keys(true), keys(false).filter((key) => key !== 'ai-research'))
   // The tab bar waits a moment for the answer rather than change under the reader; the page asks the same.
@@ -576,11 +573,11 @@ test('the company Signals tab follows the one Signals publication switch', () =>
   // /screener and every company's Signals tab answer from the same switch: while it is
   // off no company page links to the tab, and turning it on brings the tab back.
   const publication = readRepoFile('lib/signals-publication.ts')
-  const navigation = readRepoFile('components/stocks/stock-nav-config.ts')
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
   assert.match(publication, /export const SIGNALS_PUBLISHED = false/)
-  assert.match(navigation, /filter\(\(item\) => SIGNALS_PUBLISHED \|\| item\.key !== 'signals'\)/)
-  assert.match(overview, /\{SIGNALS_PUBLISHED \? \(\s*<Link[^>]*\/signals`/)
+  for (const assistant of [true, false]) assert.equal(companyTabs(assistant).some(({ key }) => key === 'signals'), SIGNALS_PUBLISHED)
+  assert.equal(INSTRUMENT_KINDS.company.tabs.find(({ key }) => key === 'signals')?.hidden, SIGNALS_PUBLISHED ? undefined : true)
+  assert.match(overview, /\{SIGNALS_PUBLISHED \? \(\s*<Link[^>]*companyHref\(ticker, 'signals'\)/)
   assert.match(readRepoFile('app/(app)/screener/page.tsx'), /SIGNALS_PUBLISHED/)
   // Every Signals URL answers 307 to the overview before the ticker layout streams.
   assert.match(readRepoFile('next.config.ts'), /if \(SIGNALS_PUBLISHED\) return \[\];[\s\S]*source: "\/stocks\/:ticker\/:path\(signals\|signal-history\|performance\|indicators\)",\s*destination: "\/stocks\/:ticker",\s*permanent: false/)
@@ -600,4 +597,21 @@ test('the old move of the price beside an event does not come back', () => {
   for (const file of ['lib', 'components', 'app', 'hooks'].flatMap(walkRuntimeFiles)) {
     assert.doesNotMatch(readRepoFile(file), /nextSessionChange|Next session|[Nn]ext-session|Next day|Close that day/, file)
   }
+})
+
+test('one place writes an address of a company or a fund, and reads it', () => {
+  assert.equal(companyHref('qas'), '/stocks/QAS')
+  assert.equal(companyHref('BRK.B', 'ownership'), '/stocks/BRK.B/ownership')
+  assert.equal(companyHref('^QA', 'overview'), '/stocks/%5EQA')
+  assert.equal(companyHref('QAS', 'holdings'), '/stocks/QAS', 'a tab that only funds have')
+  const at = (pathname: string) => { const path = readInstrumentPath(pathname); return path && [path.slug, tabAt('company', path).key] }
+  assert.deepEqual(at('/stocks/qas'), ['QAS', 'overview'])
+  assert.deepEqual(at('/stocks/%5EQA/events'), ['^QA', 'events'])
+  for (const { key } of INSTRUMENT_KINDS.company.tabs) assert.deepEqual(at(companyHref('QAS', key)), ['QAS', key])
+  // An old end of an address is on the tab that took its place, and any other on the first.
+  for (const [old, now] of [['profile', 'business'], ['signal-history', 'signals'], ['performance', 'signals'], ['indicators', 'signals'], ['holdings-dividends', 'fundamentals'], ['holdings', 'overview'], ['constructor', 'overview']]) assert.deepEqual(at(`/stocks/QAS/${old}`), ['QAS', now], old)
+  assert.deepEqual(readInstrumentPath(instrumentHref('fund', 'qaf', 'holdings')), { kinds: ['company', 'fund'], slug: 'QAF', tab: 'holdings' })
+  assert.deepEqual(readInstrumentPath('/currencies/euro/rates'), { kinds: ['currency'], slug: 'euro', tab: 'rates' })
+  for (const other of ['/', '/stocks', '/calendar/earnings', '/qa/instruments/country/north', '/stocks/']) assert.equal(readInstrumentPath(other), null, other)
+  assert.equal(readInstrumentPath('/stocks/%E0%A4%A')?.slug, '%E0%A4%A', 'an address that cannot be decoded stays as it is')
 })

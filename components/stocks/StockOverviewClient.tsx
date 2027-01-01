@@ -48,6 +48,7 @@ import { whenWords, type When } from '@/lib/when'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { dailyYearIsWholeHistory, rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
+import { companyHref } from '@/lib/instruments/href'
 
 // The expanded chart's code loads only when a reader opens it.
 const ExpandedChartDialog = dynamic(() => import('./ExpandedChartDialog'), { ssr: false })
@@ -234,7 +235,7 @@ function HeroPriceChart({
           id="company.prices.empty"
           params={{ ticker }}
           actions={(copy) => (
-            <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+            <Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
               {copy.primary}
             </Link>
           )}
@@ -273,7 +274,7 @@ function RelatedAssetsContent({
       id="relationships"
       label="Relationships"
       band
-      actions={<Link prefetch={false} href={`/stocks/${ticker}/relationships`} className={styles.inlineArrow}>View all →</Link>}
+      actions={<Link prefetch={false} href={companyHref(ticker, 'relationships')} className={styles.inlineArrow}>View all →</Link>}
     >
       {rankedAssets.length > 0 ? (
         <ul className={styles.relatedAssets} aria-label={`Companies related to ${ticker}`}>
@@ -282,7 +283,7 @@ function RelatedAssetsContent({
             const moves = movesCopy(strength)
             return (
               <li key={asset.symbol}>
-                <Link prefetch={false} href={`/stocks/${asset.symbol}`} className={styles.relatedRow} data-related-row="">
+                <Link prefetch={false} href={companyHref(asset.symbol)} className={styles.relatedRow} data-related-row="">
                   <span className={styles.relatedIdentity}>
                     <span className={styles.chipTicker}>{asset.symbol}</span>
                     {asset.name ? <span className={styles.relatedName}>{asset.name}</span> : null}
@@ -308,7 +309,7 @@ function RelatedAssetsContent({
         </ul>
       ) : gate === 'signedOut' ? (
         <p className={styles.chartStatus}>
-          <Link prefetch={false} href={`/sign-up?redirect_url=/stocks/${ticker}`}>Create a free account</Link> to see the companies that move most closely with {ticker}.
+          <Link prefetch={false} href={`/sign-up?redirect_url=${companyHref(ticker)}`}>Create a free account</Link> to see the companies that move most closely with {ticker}.
         </p>
       ) : (
         <BeingBuilt size="inline">The companies that move most closely with {ticker} are being added.</BeingBuilt>
@@ -654,7 +655,7 @@ export default function StockOverviewClient({
         <StatePrompt
           id="company.technicals.short"
           actions={(copy) => (
-            <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+            <Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
               {copy.primary}
             </Link>
           )}
@@ -663,7 +664,7 @@ export default function StockOverviewClient({
     >
       {technicalNotice ? <p className={styles.chartStatus} role="status" data-technical-base="">{technicalNotice}</p> : null}
       {SIGNALS_PUBLISHED ? (
-        <Link prefetch={false} href={`/stocks/${ticker}/signals`} className={styles.inlineArrow}>Indicator details →</Link>
+        <Link prefetch={false} href={companyHref(ticker, 'signals')} className={styles.inlineArrow}>Indicator details →</Link>
       ) : null}
     </TechnicalsChapter>
   )
@@ -694,7 +695,7 @@ export default function StockOverviewClient({
     <ResearchChapter
       id="fundamentals"
       label="Fundamentals"
-      actions={<Link prefetch={false} href={`/stocks/${ticker}/fundamentals`} className={styles.inlineArrow}>Full fundamentals →</Link>}
+      actions={<Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={styles.inlineArrow}>Full fundamentals →</Link>}
     >
       <div className={styles.fundamentalCards} data-fundamental-cards="">
         {isFund ? fundCards.map((card) => (

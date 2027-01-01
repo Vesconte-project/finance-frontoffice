@@ -6,7 +6,8 @@ import { FEATURE_KEYS, featureReadable, featureState, OPEN_WITHOUT_ACCOUNT } fro
 import { API_SURFACES, isFeature, PAGE_SURFACES, surfaceOf } from '../lib/surfaces'
 import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '../components/header-menu/header-menus'
 import { FOOTER_LINKS } from '../components/marketing/site-config'
-import { allStockResearchItems, stockResearchHref, stockResearchTabs } from '../components/stocks/stock-nav-config'
+import { companyHref } from '../lib/instruments/href'
+import { companyTabs, INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { INDEXABLE_PAGES, publicSitemap } from '../lib/crawl-policy'
 import { ALERTS_PATH, LAB_BASE } from '../lib/model-lab/ia'
 import { FEATURE_LINKS } from '../lib/navigation'
@@ -59,14 +60,14 @@ test('every menu, footer, ticker tab and sitemap entry opens a classified page',
     ...HEADER_LINKS.map((link) => link.href),
     ...ACCOUNT_MENU_TILES.map((tile) => tile.href),
     ...FOOTER_LINKS.map((link) => link.href),
-    ...allStockResearchItems.map((item) => stockResearchHref('AAPL', item)),
+    ...INSTRUMENT_KINDS.company.tabs.map(({ key }) => companyHref('AAPL', key)),
     ...Object.values(FEATURE_LINKS).map((link) => link.href),
   ]
   for (const href of entries) assert.notEqual(surfaceOf(href), null, href)
   // The sitemap and the ticker tabs are what an anonymous reader is sent to: always a public page.
   for (const { path } of INDEXABLE_PAGES) assert.equal(surfaceOf(path), 'public', path)
   for (const { url } of publicSitemap('https://example.invalid', ['AAPL', 'BRK.B'])) assert.equal(surfaceOf(new URL(url).pathname), 'public', url)
-  for (const item of stockResearchTabs(false)) assert.equal(surfaceOf(stockResearchHref('AAPL', item)), 'public', item.key)
+  for (const { key } of companyTabs(false)) assert.equal(surfaceOf(companyHref('AAPL', key)), 'public', key)
 })
 
 test('every link written in the home, the marketing pages, the header and the footer opens a classified page', () => {

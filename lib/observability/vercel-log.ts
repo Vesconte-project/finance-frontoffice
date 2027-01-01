@@ -15,6 +15,7 @@
  * Nothing here throws. Telemetry must never take down a product path.
  */
 
+import { INSTRUMENT_KINDS } from '../instruments/kinds'
 import {
   analyticsCategory,
   normalizePayload,
@@ -74,7 +75,7 @@ export function routePattern(pathname: string): string {
 
   const patterned = segments.map((segment, index) => {
     const previous = segments[index - 1]
-    if (previous === 'stocks' && index === 1) return '[ticker]'
+    if (`/${previous}` === INSTRUMENT_KINDS.company.basePath && index === 1) return '[ticker]'
     if (previous === 'models' && /^[0-9a-f-]{6,}$/i.test(segment)) return '[id]'
     if (previous === 'research' || previous === 'ai-research') return '[id]'
     if (previous === 'financials' && index === segments.length - 1) return '[statement]'

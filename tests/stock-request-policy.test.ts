@@ -14,7 +14,7 @@ test('ticker links never speculatively prefetch an SSR page', () => {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     function visit(node: ts.Node) {
       if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(source) === 'Link' &&
-          node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'href' && prop.getText(source).includes('/stocks/'))) {
+          node.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'href' && /\/stocks\/|companyHref\(/.test(prop.getText(source)))) {
         const prefetch = node.attributes.properties.find(prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'prefetch')
         assert.equal(prefetch?.getText(source), 'prefetch={false}', file); count++
       }

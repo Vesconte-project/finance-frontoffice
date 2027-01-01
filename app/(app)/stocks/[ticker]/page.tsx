@@ -7,14 +7,14 @@ import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
-import { instrumentHref } from '@/lib/instruments/href'
+import { companyHref, instrumentHref, tickerFromParam } from '@/lib/instruments/href'
 import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import MarketLimit from '@/components/stocks/MarketLimit'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
 import { lifecycleView } from '@/lib/listing-lifecycle'
-import { companyTitle, tickerFromParam } from '@/lib/page-title'
+import { companyTitle } from '@/lib/page-title'
 import {
   backendErrorDetails,
   runWithBackendRequestLogContext,
@@ -268,7 +268,7 @@ export default async function TickerPage({
       timeout: details.timeout,
     })
     if (summaryState.status === 'limit') {
-      return <MarketLimit wait={marketLimitWait(summaryState.notice)} signedIn={summaryState.signedIn} page={`/stocks/${ticker}`} />
+      return <MarketLimit wait={marketLimitWait(summaryState.notice)} signedIn={summaryState.signedIn} page={companyHref(ticker)} />
     }
     return (
       <StatePrompt
@@ -373,7 +373,7 @@ export default async function TickerPage({
     .catch((error) => {
       const details = backendErrorDetails(error)
       logStockPageEvent('error', 'related assets unavailable', requestLogContext, {
-        endpoint: `/stocks/${ticker}/related-assets`,
+        endpoint: `${companyHref(ticker)}/related-assets`,
         error: details.message,
         aborted: details.aborted,
         timeout: details.timeout,

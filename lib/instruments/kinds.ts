@@ -1,3 +1,5 @@
+import { SIGNALS_PUBLISHED } from '../signals-publication'
+
 /**
  * The kinds of thing a reader can look up, and the tabs each one's page has.
  * One list for the page navigation, the page titles and the search.
@@ -10,7 +12,8 @@ export type InstrumentKind =
   | 'company' | 'fund' | 'index' | 'country' | 'currency' | 'commodity' | 'crypto'
   | 'macro' | 'central-bank' | 'yields' | 'credit'
 
-export type InstrumentTab = { key: string; label: string }
+/** `hidden`: not in the page's row yet. Its address and its name are known all the same. */
+export type InstrumentTab = { key: string; label: string; hidden?: true }
 
 export type InstrumentKindInfo = {
   /** One of them, as the search row and the page's identity line name it. */
@@ -20,16 +23,23 @@ export type InstrumentKindInfo = {
   /**
    * Every tab a page of this kind can have, in order. An instrument shows the ones it draws
    * (`tabsOf`), the first of them at the page's own address: a fund that never pays has no
-   * Income. Company tabs live in stock-nav-config.
+   * Income.
    */
   tabs: readonly InstrumentTab[]
+  /** Old ends of an address, each with the tab that took its place. */
+  moved?: Readonly<Record<string, string>>
 }
 
 const tabs = (...items: [key: string, label: string][]): readonly InstrumentTab[] =>
   [['overview', 'Overview'], ...items].map(([key, label]) => ({ key, label }))
 
 export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
-  company: { label: 'Company', basePath: '/stocks', tabs: [] },
+  company: {
+    label: 'Company', basePath: '/stocks',
+    tabs: tabs(['fundamentals', 'Fundamentals'], ['financials', 'Financials'], ['valuation', 'Valuation'], ['signals', 'Signals'], ['rankings', 'Rankings'], ['events', 'Events'], ['relationships', 'Relationships'], ['business', 'Business'], ['ownership', 'Ownership & Capital'], ['ai-research', 'AI Research'], ['methodology', 'Methodology'])
+      .map((tab) => (tab.key === 'signals' && !SIGNALS_PUBLISHED ? { ...tab, hidden: true } : tab)),
+    moved: { profile: 'business', 'holdings-dividends': 'fundamentals', 'signal-history': 'signals', performance: 'signals', indicators: 'signals' },
+  },
   fund: {
     label: 'Fund', basePath: '/stocks',
     tabs: tabs(['holdings', 'Holdings'], ['exposure', 'Exposure'], ['returns', 'Returns'], ['income', 'Income'], ['cost', 'Cost & trading']),
@@ -71,3 +81,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
     tabs: tabs(['quality', 'Quality'], ['defaults', 'Defaults'], ['refinancing', 'Refinancing'], ['companies', 'Companies']),
   },
 }
+
+const COMPANY_ROW = INSTRUMENT_KINDS.company.tabs.filter(({ hidden }) => !hidden), BESIDE_ASSISTANT = COMPANY_ROW.filter(({ key }) => key !== 'ai-research')
+/** A company's tabs in its row. AI Research leaves once every reader has the assistant (`lib/assistant/released.ts`). Each list stays the same one: the swipe starts again with another. */
+export const companyTabs = (assistant: boolean): readonly InstrumentTab[] => (assistant ? BESIDE_ASSISTANT : COMPANY_ROW)

@@ -9,7 +9,7 @@ export type TabItem = {
   disabled?: boolean
 }
 
-/** `ticker`: the company page's tab row (StockResearchNav): ink labels, a 2px accent rail under the current one. */
+/** `ticker`: the company page's tab row (ResearchTabBar): ink labels, a 2px accent rail under the current one. */
 type TabsVariant = 'pill' | 'underline' | 'ticker'
 
 type TabsProps = {

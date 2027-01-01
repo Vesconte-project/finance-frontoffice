@@ -8,15 +8,15 @@ import OwnTabs from '@/components/instruments/OwnTabs'
 import funds from '@/components/instruments/pages/fund'
 import StockLifecycleContent from '@/components/stocks/StockLifecycleContent'
 import StockTabsAuto from '@/components/stocks/StockTabsAuto'
-import TickerTabSwipe from '@/components/stocks/TickerTabSwipe'
+import { CompanyTabSwipe } from '@/components/stocks/CompanyTabs'
 import TickerUniverse from '@/components/stocks/TickerUniverse'
 import { assistantReleased } from '@/lib/assistant/released'
 import { getTickerDisclosures } from '@/lib/canonical-research'
 import { hasFilings } from '@/lib/event-research'
-import { instrumentHref } from '@/lib/instruments/href'
-import { brandedTitle, companyTabTemplate, tickerFromParam } from '@/lib/page-title'
+import { instrumentHref, tickerFromParam } from '@/lib/instruments/href'
+import { brandedTitle, companyTabTemplate } from '@/lib/page-title'
 import { getStockTickerChromeData, type StockTickerChromeData } from '@/lib/stock-ticker-chrome'
-import styles from './StockTickerLayout.module.css'
+import styles from '@/components/instruments/InstrumentFrame.module.css'
 
 type StockTickerLayoutProps = {
   children: React.ReactNode
@@ -49,7 +49,7 @@ export default async function StockTickerLayout({ children, params }: StockTicke
       <TickerUniverse />
       <StockTabsAuto chromeData={chromeData} assistant={assistant} />
       <div className={styles.content} data-arrival-part="content"><StockLifecycleContent params={params}>{children}</StockLifecycleContent></div>
-      <TickerTabSwipe assistant={assistant} />
+      <CompanyTabSwipe assistant={assistant} />
       <HashArrival />
       <AssistantForReader><FundFilings chromeData={chromeData} /></AssistantForReader>
     </div>
