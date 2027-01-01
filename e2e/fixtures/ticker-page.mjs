@@ -19,6 +19,8 @@ const FIXTURE_TICKERS = {
   // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
   QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '310000000' },
   QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '90000000' },
+  // A second kind of shares: its ticker has a dot.
+  'QA.B': { name: 'Qa Second Shares Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
   // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
   QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '2400000000' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
