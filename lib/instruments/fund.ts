@@ -184,7 +184,7 @@ export type FundRiver = {
 /** What moves it, from prices. Each part is null when nothing of it is known. */
 export type FundMoves = {
   /** `basis`: what the weekly moves count, "with payouts, in euros". */
-  link: (Links & { basis: string; /** Who published what stands in for one of the others. */ sources: IndicatorSources }) | null
+  link: (Links & { basis: string; /** Who published what stands in for one of the others. `of`: the kind of what it published, where that is known. */ sources: readonly (IndicatorSources[number] & { of?: string })[] }) | null
   /** Its return by year and what the exchange rate added, by currency, the reader's first. */
   currency: { series: readonly ColumnSeries[]; /** The year still running, and the last day it counts. */ open: { year: number; to: InstrumentDate } | null; views: readonly { key: string; label: string; totalLabel: string; columns: readonly ColumnItem[] }[] } | null
 }

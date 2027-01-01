@@ -162,6 +162,31 @@ test('an index has what each other did in its worst weeks, its links, and its ea
   assert.doesNotMatch(young.text, /Being built/)
   assert.equal(answer.others.length, rows.length)
 })
+test('what is drawn is what was sent: which way each bar goes, where each link and its range are, and which are hollow', async () => {
+  const { html } = await draw('index', 'qa-prices'), part = html.slice(html.indexOf('data-research-chapter="moved-with"'), html.indexOf('data-research-chapter="positions"')), answer = sent('index:qa-prices/exposure')
+  const place = (value) => `${(value + 1) * 50}%`, styleOf = (tag) => Object.fromEntries((/style="([^"]*)"/.exec(tag)?.[1] ?? '').split(';').map((one) => one.split(':')))
+  const tags = (row, name) => [...row.matchAll(new RegExp(`<i class="Correlation\\.${name}"[^>]*>`, 'g'))].map(([tag]) => tag)
+  const names = { AGG: 'US bonds', DBC: 'Commodities', GLD: 'Gold', 'currency:qa-dollar': 'Qa Dollar' }
+  // Always opposite is on the left, always together on the right.
+  assert.match(part, /style="--at:0%"><b>Always opposite/)
+  assert.match(part, /style="--at:100%"><b>Always together/)
+  for (const other of answer.others.filter(({ instrument: { id } }) => names[id])) {
+    const row = rowsOf(part).find(({ text }) => text.trim().startsWith(names[other.instrument.id])).html, chosen = other.windows[1], said = other.instrument.id
+    assert.deepEqual(tags(row, 'bar').map((tag) => [tag.includes('data-under'), Number(styleOf(tag)['--size'])]), [chosen.worst, chosen.best].map(({ average }) => [average < 0, Math.abs(average)]), said)
+    assert.deepEqual(tags(row, 'half').map((tag) => [Number(styleOf(tag)['--low']), Number(styleOf(tag)['--high'])]), [chosen.worst, chosen.best].map(({ low, high }) => [low, high]), said)
+    assert.deepEqual(tags(row, 'range').map((tag) => [styleOf(tag)['--from'], styleOf(tag)['--to'], tag.includes('data-open')]), other.windows.map(({ link, acrossZero }) => [place(link.low), place(link.high), acrossZero]), said)
+    assert.deepEqual(tags(row, 'dot').map((tag) => [styleOf(tag)['--at'], tag.includes('data-open')]), other.windows.map(({ link, acrossZero }) => [place(link.value), acrossZero]), said)
+    assert.deepEqual(tags(row, 'past').map((tag) => [styleOf(tag)['--at'], tag.includes('data-open')]), other.earlier.map(({ link, acrossZero }) => [place(link.value), acrossZero]), said)
+  }
+})
+test('weeks too few or too alike for a worst fifth are not measured, and are not being built', async () => {
+  const few = structuredClone(sent('index:qa-prices/exposure'))
+  Object.assign(few.moves[1], { worst: null, best: null, missing: 'few_weeks' })
+  for (const other of few.others) for (const window of other.windows) if (window.key === '3Y') Object.assign(window, { worst: null, best: null })
+  const { html } = await draw('index', 'qa-prices', { indexLinks: (one) => ready(readIndexBeside(few, one)) }), part = chapterOf(html, 'moved-with')
+  assert.match(part, /Qa Prices 156 weeks Not measured/)
+  assert.doesNotMatch(part, /Being built/)
+})
 test('a backend that does not send what each did in the worst weeks leaves the links, and says that the rest is being built', async () => {
   const old = structuredClone(sent('index:qa-prices/exposure'))
   delete old.moves
@@ -316,10 +341,10 @@ test('what a coin moved with has no headline, and each link has its range and it
   for (const said of ['Large US companies', 'US bonds', 'Gold', 'Qa Dollar', 'against other currencies']) assert.ok(others.includes(said), said)
   assert.match(others, /By luck alone Luck : share of lists of 4 unrelated others with a link at least this far from 0\. All 4 ranges hold their links in 95% of lists like this one\. Through time Exact figures/)
   assert.doesNotMatch(others, /clear link|confidence|significant|by chance/i)
-  // One too new to be measured waits, and does not say why.
+  // One too new to be measured says that there is none now.
   const fresh = chapterOf((await draw('crypto', 'qa-fresh')).html, 'others')
-  assert.match(fresh, /Correlation Being built/)
-  assert.doesNotMatch(fresh, /Weekly moves/)
+  assert.match(fresh, /Correlation: Not available now/)
+  assert.doesNotMatch(fresh, /Correlation Being built/)
   assert.match(chapterOf((await draw('crypto', 'qa-bit', { at: 'currency=KRW' })).html, 'others'), /Correlation: No rate/)
   const alone = textOf((await draw('crypto', 'qa-bit', { links: FAILED, portfolio: FAILED })).html)
   assert.match(alone, /Correlation didn.t load/)

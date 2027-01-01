@@ -38,7 +38,9 @@ export const FUNDS = [
 const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fromCharCode(65 + index)}`, name: `Qa Neighbour ${index + 1} ETF` }))
 /** One no other is close to: its cost and size are known, and it is among nobody's `peers`. */
 const FAR = { id: 'QAFZZ', name: 'Qa Far Away ETF' }
-const nameOf = (id) => [...FUNDS, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
+/** One with every other that a fund is measured against, which come late. */
+const BROAD = { id: 'QAFEO', name: 'Qa Eight Others ETF', line: 'ETF' }
+const nameOf = (id) => [...FUNDS, BROAD, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
 const instrument = (id) => ({ id, kind: 'fund', name: nameOf(id) })
 
 const SECTORS = ['Technology', 'Health Care', 'Financials', 'Energy', null], COUNTRIES = ['US', 'US', 'US', 'IE', 'GB', 'JP']
@@ -71,7 +73,7 @@ const MARKET = [
   { key: 'qa-market-cars', name: 'Qa Car Loans', issuer: 'cars', country: 'US', kind: 'Asset-backed bond', maturity: '2029-01-15', coupon: 5, couponKind: 'Fixed', weight: 0.002 },
   { key: 'qa-market-cash', name: 'Qa Cash Fund', issuer: 'cash', country: 'US', kind: 'Cash fund', weight: 0.03 },
 ].sort((a, b) => b.weight - a.weight)
-const HELD = { QAFIS: MARKET, QAFIP: MARKET, QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFNB: BONDS, QAFOW: OWING, QAFMI: SHARES }
+const HELD = { QAFIS: MARKET, QAFIP: MARKET, QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFNB: BONDS, QAFOW: OWING, QAFMI: SHARES, QAFEO: SHARES }
 const DATES = ['2025-12-31', '2026-03-31', '2026-06-30', '2026-09-30']
 
 const listOf = (id, date) => ({
@@ -228,6 +230,18 @@ function exposure(id, currency) {
   } }
 }
 
+/** The same beside all eight, four of which something stood in for before they began. */
+function besideEight(id, currency) {
+  const { body } = exposure('QAFLC', currency), dates = ['SPY', 'IWM', 'VGK', 'EWJ', 'MCHI', 'TLT', 'AGG', 'DBC'], index = (name, before) => ({ id: `index:${name}`, kind: 'index', name: `Qa ${name}`, line: null, basis: 'without_dividends', before })
+  const others = dates.map((other, place) => ({
+    instrument: { id: other, kind: 'fund', name: `Qa Tracker ${other}` }, windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].map(([key, weeks]) => ({ key, link: linkOf(round(0.8 - place * 0.17, 3), weeks, 8) })), ...throughTime(0.8 - place * 0.17, 520, place, LAST),
+  }))
+  return { status: 200, body: { ...body, instrument: instrument(id), ...withMoves(others, {
+    earlier: { SPY: [[2007, 0.9], [1997, 0.7, true]], IWM: [[2007, 0.6], [1997, 0.5, true]], VGK: [[2007, 0.5]], EWJ: [[2007, 0.4], [1997, 0.2]], TLT: [[2007, -0.4], [1997, 0.1, true]], AGG: [[2007, -0.3], [1997, 0.2, true]], DBC: [[2007, 0.4]] },
+    standIn: { SPY: index('five hundred', 1994), IWM: index('two thousand', 2001), TLT: { ...GOVERNMENT_BONDS, line: '20y', before: 2003 }, AGG: { ...GOVERNMENT_BONDS, before: 2004 } },
+  }) } }
+}
+
 /** The fund that currencies and bonds are read with: its ties to two funds of bonds and one of shares, and its return in any money of the invented currencies. Late in francs. */
 const POLICY = ['EUR', 'GBP', 'JPY', 'CHF'], MONEYS = [...POLICY, 'USD', 'HKD', 'ISK', 'TWD', 'SEK']
 function tracker(currency) {
@@ -259,7 +273,7 @@ function income(id, currency) {
 }
 
 /** The rows of the search list for these funds, in the registry's shape. */
-export const instrumentFundRows = () => FUNDS.map(({ id, name, line }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency: 'USD', hasSignals: false }))
+export const instrumentFundRows = () => [...FUNDS, BROAD].map(({ id, name, line }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency: 'USD', hasSignals: false }))
 
 let busyReads = 0
 /** The answer to `/v1/instruments/{id}/…`, or null for a path that is not one of a fund's. */
@@ -280,5 +294,6 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   if (id === 'QAFMI' && end === 'income') return { status: 200, body: { instrument: instrument(id), currency, missing: null, until: null, years: [], ranges: [] } }
   if (id === 'QAFMI') return { status: 200, body: end === 'study' ? { ...study(id, currency).body, value: null, missing: 'no_prices', change: null, unit: null, series: [], ranges: [], measures: [] } : { ...related(id, currency).body, own: null, peers: [] } }
   if (!RATE[currency] || (id === 'QAFOW' && currency !== 'USD')) return { status: 422, body: { detail: 'unsupported_currency' } }
+  if (id === 'QAFEO' && end === 'exposure') return { ...besideEight(id, currency), delayMs: 5000 }
   return { related, study, exposure, income }[end](id, currency)
 }

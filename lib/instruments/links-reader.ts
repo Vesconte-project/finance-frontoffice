@@ -26,8 +26,15 @@ const STANDS_FOR: Readonly<Record<string, string>> = {
 }
 const WINDOW = { '1Y': '1 year', '3Y': '3 years', '10Y': '10 years' } as const
 const windowKey = oneOf('1Y', '3Y', '10Y')
-/** Fewer weeks than these are not all of ten years: both have been there since the first of them. */
-const TEN_YEARS = 515
+/** The first week that both have can end a little after the ten years begin: an exchange was closed. Only one that is later than that began later. */
+const LATE_DAYS = 31
+/** By dates: how many weeks there are also falls with each that an exchange was closed. */
+const sinceIn = (dates: readonly string[]) => {
+  if (!dates.length) return null
+  const start = new Date(dates[dates.length - 1])
+  start.setUTCFullYear(start.getUTCFullYear() - 10)
+  return Date.parse(dates[0]) - start.getTime() > LATE_DAYS * 86_400_000 ? dates[0].slice(0, 7) : null
+}
 const BASIS = { from_yield: 'worked out from its yield', without_dividends: 'without dividends', with_dividends: 'with dividends' } as const
 
 const headIn: Read<Pick<Factor, 'key' | 'code' | 'name' | 'href'>> = (value, where) => {
@@ -53,7 +60,7 @@ const stretchIn: Read<Stretch> = (sent, where) => {
 }
 const standInIn: Read<NonNullable<Factor['standIn']>> = (sent, where) => {
   const raw = object(sent, where), line = orNull(words)(raw.line, `${where}.line`)
-  return { name: words(raw.name, `${where}.name`), before: count(raw.before, `${where}.before`), basis: [line?.replace(/^(\d+)Y$/i, '$1-year'), BASIS[oneOf('from_yield', 'without_dividends', 'with_dividends')(raw.basis, `${where}.basis`)]].filter(Boolean).join(', ') }
+  return { kind: words(raw.kind, `${where}.kind`), name: words(raw.name, `${where}.name`), before: count(raw.before, `${where}.before`), basis: [line?.replace(/^(\d+)Y$/i, '$1-year'), BASIS[oneOf('from_yield', 'without_dividends', 'with_dividends')(raw.basis, `${where}.basis`)]].filter(Boolean).join(', ') }
 }
 
 /** Of the same question, in the money this answer was counted in. */
@@ -90,12 +97,12 @@ export function linksIn(answer: Raw, own: string): Links | null {
     const earlier = maybe(each(stretchIn))(one.earlier, `${where}.earlier`) ?? [], standIn = maybe(standInIn)(one.standIn, `${where}.standIn`)
     if (earlier.some((stretch) => stretch.standIn) !== Boolean(standIn)) refuse(`${where}.standIn`)
     const dates = maybe((sent, at) => each(day)(object(sent, at).dates, `${at}.dates`))(one.weeks, `${where}.weeks`) ?? []
-    return { ...headIn(one.instrument, `${where}.instrument`), windows: Object.fromEntries(windows), earlier, standIn, since: dates.length && dates.length < TEN_YEARS ? dates[0].slice(0, 7) : null }
+    return { ...headIn(one.instrument, `${where}.instrument`), windows: Object.fromEntries(windows), earlier, standIn, since: sinceIn(dates) }
   })(answer.others, 'others').filter(({ windows }) => Object.keys(windows).length)
   if (!factors.length) return null
   const moves = (maybe(each((value, where) => {
     const raw = object(value, where)
-    return [windowKey(raw.key, `${where}.key`), { weeks: count(raw.weeks, `${where}.weeks`), from: orNull(day)(raw.from, `${where}.from`), to: orNull(day)(raw.to, `${where}.to`), moves: fifthsIn(raw, where) } satisfies OwnMoves] as const
+    return [windowKey(raw.key, `${where}.key`), { weeks: count(raw.weeks, `${where}.weeks`), from: orNull(day)(raw.from, `${where}.from`), to: orNull(day)(raw.to, `${where}.to`), moves: fifthsIn(raw, where), unmeasured: maybe(words)(raw.missing, `${where}.missing`) !== null } satisfies OwnMoves] as const
   }))(answer.moves, 'moves') ?? [])
   return { own, windows: Object.entries(WINDOW).map(([key, label]) => ({ key, label })).filter(({ key }) => factors.some(({ windows }) => windows[key])), moves: Object.fromEntries(moves), factors, address: addressOf(answer) }
 }

@@ -28,7 +28,7 @@ function troubles(page: Page) {
 /** A tab nobody answers waits whole. */
 const whole = (kind: 'index' | 'crypto' | 'credit', tab: string) => blocksOf(BEING_BUILT[kind][tab]).length
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/indices/qa-prices', 1], ['/indices/qa-paid?figure=price_only', 1], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 1], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 2], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
+const PAGES = [['/indices/qa-prices', 1], ['/indices/qa-paid?figure=price_only', 1], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 2], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -331,12 +331,69 @@ for (const width of [320, 390, 768, 1100, 1280, 1440]) test(`no words of the cor
   }
 })
 
-for (const width of [390, 1440]) test(`the correlations that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
+for (const [path, id] of [['/crypto/qa-late-ties', 'others'], ['/stocks/QAFEO/exposure', 'moved-with']] as const) for (const width of [390, 1440]) test(`the correlations of ${path} that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
-  await page.goto('/crypto/qa-late-ties', { waitUntil: 'commit' })
-  const kept = await heightOf(page, 'others', true)
-  await expect(chapter(page, 'others').getByText('Exact figures')).toBeVisible({ timeout: 10_000 })
-  await expect.poll(async () => Math.abs(await heightOf(page, 'others', false) - kept) / kept).toBeLessThan(0.08)
+  await page.goto(path, { waitUntil: 'commit' })
+  const kept = await heightOf(page, id, true)
+  await expect(chapter(page, id).getByText('Exact figures')).toBeVisible({ timeout: 10_000 })
+  await expect(chapter(page, id).locator('[data-correlation] li')).toHaveCount(id === 'others' ? 4 : 8)
+  await expect.poll(async () => Math.abs(await heightOf(page, id, false) - kept)).toBeLessThanOrEqual(16)
+})
+
+test('both closed parts of the correlations open for a reader who presses before the scripts are there', async ({ page }) => {
+  let let_go = () => {}
+  const held = new Promise<void>((done) => { let_go = done })
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await held; await route.continue() })
+  await page.goto('/indices/qa-prices', { waitUntil: 'commit' })
+  const part = chapter(page, 'moved-with')
+  for (const name of ['Through time', 'Exact figures']) await part.getByText(name, { exact: true }).click()
+  await expect(part.getByRole('table')).toHaveCount(0)
+  let_go()
+  await expect(part.getByRole('slider', { name: /with Qa Dollar over the year/ })).toBeVisible({ timeout: 15_000 })
+  await expect(part.getByRole('table', { name: 'Correlation of Qa Prices' })).toBeVisible()
+})
+
+for (const width of [390, 1440]) test(`bars, links and ranges are where their figures say, and a very long name covers none, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await open(page, '/indices/qa-prices')
+  const part = chapter(page, 'moved-with')
+  await expect(part.getByText('Exact figures')).toBeVisible()
+  const faults = await part.locator('[data-correlation]').evaluate((root) => {
+    const wrong: string[] = [], box = (one: Element | null) => one!.getBoundingClientRect(), middle = (one: Element | null) => { const { left, width } = box(one); return left + width / 2 }, number = (text: string | null | undefined) => Number(text?.replace('\u2212', '-').replace('%', ''))
+    for (const row of root.querySelectorAll('li')) {
+      const name = row.querySelector('a')!.textContent, lines = row.querySelectorAll('[class$="_grid"] > i'), left = middle(lines[0]), whole = middle(lines[4]) - left, at = (value: number) => left + (value + 1) / 2 * whole
+      for (const side of row.querySelectorAll('[class$="_side"]')) {
+        const move = number(side.querySelector('[class$="_move"]')?.textContent), field = side.querySelector('[class$="_field"]')!, zero = box(field).top + parseFloat(getComputedStyle(field, '::before').top), bar = box(side.querySelector('[class$="_bar"]'))
+        if (move > 0 ? Math.abs(bar.bottom - zero) > 1.5 : move < 0 ? Math.abs(bar.top - zero) > 1.5 : false) wrong.push(`${name}: a bar of ${move} on the wrong side`)
+      }
+      const chosen = row.querySelector('[class$="_lane"][data-chosen]'), value = number(row.querySelector('[class$="_value"] strong')?.textContent)
+      if (!chosen || Number.isNaN(value)) continue
+      const range = box(chosen.querySelector('[class$="_range"]')), ends = [...chosen.querySelectorAll('[class$="_end"]')].map((one) => number(one.textContent)), dot = chosen.querySelector('[class$="_dot"]')!
+      if (Math.abs(middle(dot) - at(value)) > 2) wrong.push(`${name}: the dot`)
+      if (ends.length !== 2 || Math.abs(range.left - at(ends[0])) > 2 || Math.abs(range.right - at(ends[1])) > 2) wrong.push(`${name}: the range`)
+      if ((ends[0] < 0 && ends[1] > 0) !== (getComputedStyle(dot).backgroundColor === getComputedStyle(root.closest('[data-instrument-panel]')!).backgroundColor)) wrong.push(`${name}: hollow or not`)
+    }
+    const row = root.querySelector('li')!, long = row.querySelector('a')!
+    long.textContent = 'Q'.repeat(90)
+    const { right, bottom } = box(long)
+    for (const one of row.querySelectorAll('[class$="_value"] strong, [class$="_bars"], [class$="_lanes"]')) { const other = box(one); if (other.left < right && other.top < bottom && other.bottom > box(long).top && other.right > box(long).left) wrong.push(`the long name over ${one.className}`) }
+    return wrong
+  })
+  expect(faults).toEqual([])
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('by week, each axis has the moves of the one it names', async ({ page }) => {
+  await open(page, '/crypto/qa-bit')
+  const others = chapter(page, 'others'), answered = page.waitForResponse(/moved-with/)
+  await others.getByText('Through time', { exact: true }).click()
+  const { weeks } = (await (await answered).json())['currency:qa-dollar'], opened = others.getByRole('region', { name: 'Qa Dollar', exact: true })
+  await others.getByRole('radio', { name: 'By week' }).click()
+  await opened.getByText('Table', { exact: true }).click()
+  const table = opened.getByRole('table'), heads = await table.locator('thead th').allTextContents(), last = await table.getByRole('row').filter({ hasText: 'Week to Dec 18, 2026' }).locator('th, td').allTextContents()
+  const read = (name: string) => Number(last[heads.findIndex((head) => head.startsWith(name))].replace('\u2212', '-').replace('%', ''))
+  expect(Math.abs(read('Qa Dollar') - weeks.other.at(-1))).toBeLessThan(0.06)
+  expect(Math.abs(read('Qa Bit') - weeks.own.at(-1))).toBeLessThan(0.06)
 })
 
 test('a money without a rate says so and leads to dollars, and one the backend does not count in leaves dollars', async ({ page }) => {

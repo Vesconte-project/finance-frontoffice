@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useState, type SyntheticEvent, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
-import ChartTable from '@/components/charts/ChartTable'
+import ChartTable, { openedBefore } from '@/components/charts/ChartTable'
 import fold from '@/components/charts/ChartTable.module.css'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
@@ -83,7 +83,7 @@ function Through(props: Parameters<typeof CorrelationThrough>[0]) {
     else if (root.contains(document.activeElement) || document.activeElement === document.body) root.querySelector('summary')?.focus({ preventScroll: true })
   }
   return (
-    <details className={fold.root} onToggle={turned}>
+    <details ref={openedBefore(setAsked)} className={fold.root} onToggle={turned}>
       <summary className={fold.summary} data-analytics-id="fund_link_through">Through time</summary>
       {asked ? <Suspense fallback={<div className={styles.coming}><LoadingPulse label="Loading the link through time" /></div>}><CorrelationThrough {...props} /></Suspense> : null}
     </details>
@@ -122,7 +122,7 @@ function Row({ factor, own, main, windows, span, reach: far }: { factor: Factor;
 const SIDES = [['worst', 'worst'], ['best', 'best']] as const
 /** The average move in the worst and in the best weeks of the main asset, each beside the middle half of those weeks. */
 function Bars({ own, main, moves, reach: { up, down } }: { own: string; main: OwnMoves | undefined; moves: Fifths | null; reach: Reach }) {
-  if (!moves) return <div className={styles.unbuilt}><BeingBuiltBadge /></div>
+  if (!moves) return <div className={styles.unbuilt}>{main?.unmeasured ? UNMEASURED : <BeingBuiltBadge />}</div>
   const itself = main?.moves === moves, weeks = (side: Fifth, word: string) => `${side.weeks.toLocaleString('en-US')} ${word} weeks`
   return (
     <div className={styles.bars} data-own={itself || undefined} role="img" aria-label={SIDES.map(([key, word]) => `${own}’s ${weeks(moves[key], word)}: ${moveWords(moves[key].average)} on average, middle half ${halfWords(moves[key])}`).join('. ')} style={css({ '--up': up, '--down': down })}>
@@ -196,12 +196,12 @@ const HEAD = (own: string) => ['', 'Period', 'Rank correlation (Spearman)', 'Ran
 /** Every number of the block: the main asset by period, then each other by period and by earlier ten years. */
 function figures({ own, windows, moves, factors }: Links) {
   const linked = ({ link }: RangedLink) => [linkValue(link.value), rangeWords(link) ?? UNMEASURED, link.luck === null ? UNMEASURED : luckOf(link.luck), link.right ?? UNMEASURED, link.compared ?? UNMEASURED, link.rows, link.cases ?? UNMEASURED]
-  const moved = (one: Fifths | null) => (one ? [moveWords(one.worst.average), halfWords(one.worst), moveWords(one.best.average), halfWords(one.best), `${one.worst.weeks} and ${one.best.weeks}`] : Array<string>(5).fill('Being built'))
+  const moved = (key: string, one: Fifths | null) => (one ? [moveWords(one.worst.average), halfWords(one.worst), moveWords(one.best.average), halfWords(one.best), `${one.worst.weeks} and ${one.best.weeks}`] : Array<string>(5).fill(moves[key]?.unmeasured ? UNMEASURED : 'Being built'))
   const none = (count: number) => Array<null>(count).fill(null), dates = (one: { from: string | null; to: string | null } | undefined) => (one?.from && one.to ? gapName({ from: one.from, to: one.to }) : null)
   return [
-    ...windows.flatMap(({ key, label }) => { const one = moves[key]; return one ? [{ key: `own-${key}`, cells: [own, label, ...none(5), one.weeks, null, ...moved(one.moves), dates(one), null] }] : [] }),
+    ...windows.flatMap(({ key, label }) => { const one = moves[key]; return one ? [{ key: `own-${key}`, cells: [own, label, ...none(5), one.weeks, null, ...moved(key, one.moves), dates(one), null] }] : [] }),
     ...factors.flatMap((factor) => [
-      ...windows.map(({ key, label }) => { const one = factor.windows[key]; return { key: `${factor.key}-${key}`, cells: [factor.name, label, ...(one ? [...linked(one), ...moved(one.moves), null] : [absentWords(factor), ...none(12)]), factor.code] } }),
+      ...windows.map(({ key, label }) => { const one = factor.windows[key]; return { key: `${factor.key}-${key}`, cells: [factor.name, label, ...(one ? [...linked(one), ...moved(key, one.moves), null] : [absentWords(factor), ...none(12)]), factor.code] } }),
       ...factor.earlier.map((one) => ({ key: `${factor.key}-${one.firstYear}`, cells: [factor.name, yearsOf(one), ...linked(one), ...none(5), dates(one), one.standIn && factor.standIn ? `${factor.standIn.name} before ${factor.standIn.before}, ${factor.standIn.basis}` : factor.code] })),
     ]),
   ]

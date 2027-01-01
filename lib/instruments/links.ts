@@ -66,12 +66,16 @@ export type Factor = {
   /** Newest first. */
   earlier: readonly Stretch[]
   /** What stands in for the fund before its first year, and how it is counted. */
-  standIn: { name: string; before: number; basis: string } | null
+  standIn: { kind: string; name: string; before: number; basis: string } | null
   /** The first month both have, when that is after the start of the longest window. */
   since: InstrumentDate | null
 }
 /** The main asset in a window: the weeks that every line has, and its own moves in the worst and the best of them. */
-export type OwnMoves = { weeks: number; from: InstrumentDate | null; to: InstrumentDate | null; moves: Fifths | null }
+export type OwnMoves = { weeks: number; from: InstrumentDate | null; to: InstrumentDate | null; moves: Fifths | null; /** There are too few weeks, or too many alike, for a worst and a best fifth of them. */ unmeasured: boolean }
+/** What every fund is measured against, as `families.exposure.others` of the backend's policy. One of them is not measured against itself. */
+const BESIDE_FUNDS = ['SPY', 'IWM', 'VGK', 'EWJ', 'MCHI', 'TLT', 'AGG', 'DBC']
+/** How many rows a fund will have, before they come. */
+export const rowsBeside = (fund: string) => BESIDE_FUNDS.filter((one) => one !== fund.toUpperCase()).length
 /** What an instrument moved with, by the weekly moves of both. */
 export type Links = { own: string; windows: readonly { key: string; label: string }[]; moves: Readonly<Record<string, OwnMoves>>; factors: readonly Factor[]; /** Where the site answers with `LinksThrough` of them. */ address: string }
 /** One of them through time: its link over the year before each date, with the range, which holds it in `right` of 100, and the moves of both in every week. */
@@ -116,6 +120,8 @@ export function listWords(links: readonly Link[]): { luck: string; ranges: strin
   const compared = Math.max(0, ...links.map((link) => link.compared ?? 0)), right = links.flatMap((link) => link.right ?? [])
   if (!compared || !right.length) return null
   const least = Math.min(...right), most = Math.max(...right), held = least === most ? `${least}%` : `${least}% to ${most}%`
+  // Some that were compared can be left out of the list that is drawn.
+  if (compared > links.length) return { luck: `share of lists of ${compared} unrelated others with a link at least this far from 0.`, ranges: `The ranges and the luck count ${compared === 2 ? 'both' : `all ${compared}`} that were compared. In ${held} of lists like this one, every range holds its link.` }
   if (compared === 1) return { luck: 'share of unrelated others with a link at least this far from 0.', ranges: `The range holds the link in ${held} of cases like this one.` }
   return { luck: `share of lists of ${compared} unrelated others with a link at least this far from 0.`, ranges: `${compared === 2 ? 'Both ranges' : `All ${compared} ranges`} hold their links in ${held} of lists like this one.` }
 }

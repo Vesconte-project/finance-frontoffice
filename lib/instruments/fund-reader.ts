@@ -697,6 +697,8 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
 /** "to Dec 23": how far a year that is still running goes. */
 const toDay = (date: string) => `to ${formatInstrumentDate(date).replace(/, \d{4}$/, '')}`
 
+/** What each source of a stand-in publishes: the answer does not say which row it is of. */
+const STOOD_IN: Readonly<Record<string, { of: string }>> = { federal_reserve: { of: 'yields' }, yfinance: { of: 'index' } }
 /** `/exposure`: how closely it moved with others, and what the exchange rate did to its return. */
 export function readMoves(payload: unknown, symbol: string): FundMoves & { /** Its own prices cannot be counted in that currency. */ missing: boolean } {
   const raw = object(payload, 'answer')
@@ -715,7 +717,7 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
   })(raw.effects, 'effects')
   return {
     missing: orNull(words)(raw.missing, 'missing') !== null,
-    link: link && { ...link, basis: basisIn(counted), sources: sourcesIn(raw.sources ?? [], { others: 'Correlation' }) },
+    link: link && { ...link, basis: basisIn(counted), sources: each((source) => sourcesIn([source], { others: 'Correlation' }).map((one) => ({ ...one, ...(STOOD_IN[String(object(source, 'source').provider)] ?? {}) })))(raw.sources ?? [], 'sources').flat() },
     currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects.find((effect) => effect.open)?.open ?? null, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
   }
 }

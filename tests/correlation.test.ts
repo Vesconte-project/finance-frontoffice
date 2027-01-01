@@ -4,7 +4,7 @@ import { GET } from '../app/api/instruments/[id]/moved-with/route'
 import { readIndexBeside } from '../lib/instruments/beside-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { throughIn } from '../lib/instruments/links-reader'
-import { absentWords, directionWords, endLabels, joinedStretches, listWords, luckShare, rangePlace, stepsApart, weeksDrawn, yearsOf, type Link, type Stretch } from '../lib/instruments/links'
+import { absentWords, directionWords, endLabels, joinedStretches, listWords, luckShare, rangePlace, rowsBeside, stepsApart, weeksDrawn, yearsOf, type Link, type Stretch } from '../lib/instruments/links'
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports -- a plain module of the stub, and answers broken on purpose */
 const { instrumentMarketsFixture } = require('../../e2e/fixtures/instrument-markets.mjs') as { instrumentMarketsFixture: (path: string) => { body: unknown } | null }
@@ -20,7 +20,7 @@ test('the answer is read as it was sent: the weeks, each side of 0, the earlier 
   assert.deepEqual(found!.moves['3Y'].moves, { worst: answer.moves[1].worst, best: answer.moves[1].best })
   assert.deepEqual(bonds.windows['3Y'], { link: sent.windows[1].link, acrossZero: true, moves: { worst: sent.windows[1].worst, best: sent.windows[1].best } })
   assert.deepEqual(bonds.earlier.map(({ firstYear, link: { value }, standIn }) => [firstYear, value, standIn]), [[2007, -0.36, false], [1997, -0.19, true], [1987, 0.38, true], [1977, 0.31, true], [1967, 0.32, true]])
-  assert.deepEqual(bonds.standIn, { name: 'Qa government bonds', before: 2007, basis: '10-year, worked out from its yield' })
+  assert.deepEqual(bonds.standIn, { kind: 'yields', name: 'Qa government bonds', before: 2007, basis: '10-year, worked out from its yield' })
 })
 
 test('the page does not carry the weeks nor the line through time, and says where they are and since when both exist', () => {
@@ -30,6 +30,37 @@ test('the page does not carry the weeks nor the line through time, and says wher
   assert.equal(read((a) => { a.currency = 'EUR' }).came.found!.address, '/api/instruments/index%3Aqa-prices/moved-with?currency=EUR')
   assert.deepEqual(found!.factors.map(absentWords), ['Not measured', 'Not measured', 'Not measured', 'Not measured', 'Both since Aug 2025'])
   assert.equal(absentWords(bare.factors[4]), 'Not measured')
+})
+
+test('since when both exist is told by dates, whatever weeks an exchange was closed', () => {
+  const LAST = '2026-12-18', weeks = Array.from({ length: 522 }, (_, week) => new Date(Date.parse(LAST) - (521 - week) * 7 * 86_400_000).toISOString().slice(0, 10))
+  const since = (change: (dates: string[]) => string[]) => absentWords(read((a) => { a.others[0].weeks.dates = change(weeks) }).came.found!.factors[0])
+  // Ten years of an exchange that is closed for two weeks twice a year: the first of them is two weeks late.
+  const closed = (dates: string[]) => dates.filter((_, week) => week % 25 > 1)
+  assert.ok(closed(weeks).length < 485)
+  assert.equal(since((dates) => dates), 'Not measured')
+  assert.equal(since(closed), 'Not measured')
+  // Both since a day that is months later, with as many weeks.
+  assert.equal(since((dates) => dates.slice(12)), 'Both since Mar 2017')
+  assert.equal(since((dates) => closed(dates.slice(60))), 'Both since Mar 2018')
+  assert.equal(since(() => []), 'Not measured')
+})
+
+test('the main asset says when its weeks have no worst and best fifth, whatever the reason', () => {
+  const { answer, came } = read((a) => { for (const [place, missing] of [[0, 'few_weeks'], [1, 'same_moves']] as const) Object.assign(a.moves[place], { worst: null, best: null, missing }) })
+  assert.equal(answer.moves.length, 3)
+  assert.deepEqual(['1Y', '3Y', '10Y'].map((key) => [came.found!.moves[key].moves === null, came.found!.moves[key].unmeasured]), [[true, true], [true, true], [false, false]])
+})
+
+test('a list that leaves out some of those that were compared says how many were', () => {
+  const said = listWords([link(0.4, { compared: 3 }), link(0.1, { compared: 3 })])!
+  assert.equal(said.ranges, 'The ranges and the luck count all 3 that were compared. In 95% of lists like this one, every range holds its link.')
+  assert.match(said.luck, /lists of 3 unrelated/)
+  assert.match(listWords([link(0.4, { compared: 2 })])!.ranges, /count both that were compared/)
+})
+
+test('a fund has a room for every other, and one of them is not beside itself', () => {
+  assert.deepEqual(['QAFLC', 'SPY', 'agg', 'GLD'].map(rowsBeside), [8, 7, 7, 8])
 })
 
 test('each row through time has its line, its range and its weeks, and what is not so is refused', () => {
@@ -93,8 +124,8 @@ test('the word is of the side the backend names, and luck has the steps of the e
 })
 
 test('the list says how many it counts, and one alone is no list', () => {
-  assert.deepEqual(listWords([link(0.2), link(0.3, { right: 94 })]), { luck: 'share of lists of 4 unrelated others with a link at least this far from 0.', ranges: 'All 4 ranges hold their links in 94% to 95% of lists like this one.' })
-  assert.equal(listWords([link(0.2, { compared: 2 })])!.ranges, 'Both ranges hold their links in 95% of lists like this one.')
+  assert.deepEqual(listWords([link(0.2), link(0.3, { right: 94 }), link(0.1), link(0)]), { luck: 'share of lists of 4 unrelated others with a link at least this far from 0.', ranges: 'All 4 ranges hold their links in 94% to 95% of lists like this one.' })
+  assert.equal(listWords([link(0.2, { compared: 2 }), link(0.1, { compared: 2 })])!.ranges, 'Both ranges hold their links in 95% of lists like this one.')
   assert.equal(listWords([link(0.2, { compared: 1 })])!.ranges, 'The range holds the link in 95% of cases like this one.')
   assert.equal(listWords([link(0.2, { low: null, high: null, right: null, luck: null, compared: null })]), null)
 })
