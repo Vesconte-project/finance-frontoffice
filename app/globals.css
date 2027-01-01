@@ -1994,6 +1994,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   outline-offset: 4px;
   border-radius: 4px;
 }
+[data-returned-focus]:focus-visible { outline-offset: 2px; }
 .site-header__context-plate {
   display: inline-flex;
   flex-shrink: 0;
