@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 test('aggregate ownership reads independently and fits the chapter at every width', async ({ page }, info) => {
   const errors: string[] = []

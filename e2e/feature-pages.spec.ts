@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 /*
  * Pages behind a feature of the backend's catalogue (lib/surfaces.ts): the Model Lab and the

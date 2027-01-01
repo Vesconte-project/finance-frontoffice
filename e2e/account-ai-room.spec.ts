@@ -1,5 +1,5 @@
 import { build, type Plugin } from 'esbuild'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /*
  * The AI room of the account page on a signed-in reader: the real page, container and requests, in a

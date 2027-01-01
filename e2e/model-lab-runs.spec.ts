@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
+import { inOwnWorld } from './fixtures/own-world'
+import { streamed } from './fixtures/streaming'
 
 /*
  * FO-5: the Runs index on its synthetic fixtures (MODEL_LAB_FIXTURES=true). One job at a
@@ -7,10 +9,10 @@ import { hydrated } from './fixtures/hydrated'
  * (486 runs) checks the scale. Nothing lists every run; two runs of one job compare.
  */
 
-/** The fixture state cookie, in this spec's own fixture world (`world=runs`): other specs' writes never change its counts. */
+/** The fixture state cookie, in this test's own fixture world: what another test writes never changes its counts. */
 async function preview(page: Page, state: string) {
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=runs`), url }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url }])
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -199,7 +201,9 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   await expect(box).toHaveAttribute('placeholder', 'Search theses, tickers or dates')
   await box.fill('AAPL')
   await box.press('Enter')
+  // The form opens a page of its own, which comes whole before it is read.
   await expect(page).toHaveURL(/q=AAPL/)
+  await streamed(page)
   await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'ticker')
   await expect(page.getByRole('link', { name: 'Ticker AAPL' })).toBeVisible()
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
@@ -209,12 +213,16 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   // A range of days covering every run lists runs, under the day chip.
   await page.getByLabel('Search runs').fill('2000-01-01..2099-12-31')
   await page.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/q=2000/)
+  await streamed(page)
   await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'days')
   await expect(page.getByRole('link', { name: /^Made / })).toBeVisible()
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
   // Not a real day: the box keeps the words and says why; the list is not narrowed and nothing errors.
   await page.getByLabel('Search runs').fill('2026-13-01')
   await page.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/q=2026-13/)
+  await streamed(page)
   await expect(page.getByLabel('Search runs')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
   // The page reloaded: focus is back in the box, which names the reason as its description.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
 import { streamed } from './fixtures/streaming'
 
@@ -424,7 +424,7 @@ test('a fund without a cost has its size alone, and one without either has no bl
   await expect(costs(page).getByRole('columnheader', { name: 'Size', exact: true })).toBeAttached()
   await expect(costs(page).getByRole('columnheader', { name: 'Yearly cost' })).toHaveCount(0)
   // Neither figure, and a backend that does not send them yet: the rest of the page is as it was.
-  for (const code of ['QAFIP', 'QAFOW']) {
+  for (const code of ['QAFIR', 'QAFOW']) {
     const seen = troubles(page)
     await page.goto(`/stocks/${code}`)
     await expect(chapter(page, 'Related funds')).toBeVisible()

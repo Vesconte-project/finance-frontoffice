@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`${colorScheme}: the four Plex faces load without Google Fonts requests`, async ({ page }, info) => {

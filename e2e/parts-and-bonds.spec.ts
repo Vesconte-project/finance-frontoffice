@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** Where a return came from (e2e/fixtures/instrument-markets.mjs, instrument-countries.mjs), and the companies above a bond (instrument-market-companies.mjs). */
 

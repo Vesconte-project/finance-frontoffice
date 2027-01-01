@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
+import { inOwnWorld } from './fixtures/own-world'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -26,8 +27,11 @@ test.beforeEach(async ({ page }) => {
 
 async function preview(page: Page, state: string) {
   const url = 'http://localhost:3100'
-  await page.context().addCookies([{ name: 'model_lab_preview', value: state, url }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url }])
 }
+
+// A run that one test starts, and what it costs, is in that test's own world.
+test.beforeEach(({ page }) => preview(page, ''))
 
 test('the home lists theses and opens one; its latest run shows every served figure with no detail switch (FV-38)', async ({ page }) => {
   await page.goto('/lab')

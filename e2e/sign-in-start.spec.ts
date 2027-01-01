@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { becomes, signInComes } from './fixtures/sign-in'
 
 /** The sign-in starts by itself, a moment after the page is there. The reader, who did nothing, loses nothing of what they read. */

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { CANARY_NAMES, CANARY_SYMBOLS } from './fixtures/picks-canary.mjs'
 import { WEEKLY_SECTOR, WEEKLY_SYMBOLS } from './fixtures/picks-weekly.mjs'
 import { PREVIEW_ROW_COUNT, PREVIEW_SYMBOL_PATTERN } from '../lib/ranking-preview'

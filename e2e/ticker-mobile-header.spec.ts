@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /**
@@ -118,6 +118,54 @@ test.describe('phone', () => {
       await expect.poll(() => placesOf(page)).toEqual(open)
     })
   }
+
+  test('every way back to a tab has the band of that tab: Forward, a second press, two tabs at once, a reload, another page', async ({ page }) => {
+    const path = '/commodities/qa-oil', overview = new RegExp(`${path}$`), economy = new RegExp(`${path}/economy$`)
+    const press = (name: string) => page.locator('[data-ticker-navigation]').getByRole('link', { name, exact: true }).filter({ visible: true }).click()
+    const scrolled = (y: number) => expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(y)
+    /** Once the tab's first block is there. */
+    const stands = (what: string, places: Awaited<ReturnType<typeof placesOf>>) => expect(async () => { expect(await placesOf(page), what).toEqual(places) }).toPass({ timeout: 5_000 })
+    await page.setViewportSize({ width: 360, height: 844 })
+    await page.goto(path)
+    await page.evaluate(() => { document.documentElement.style.overflowAnchor = document.body.style.overflowAnchor = 'none' })
+    const open = await placesOf(page)
+    await press('Economy')
+    await expect(page).toHaveURL(economy)
+    await scrolled(0)
+    await expect(page.locator('[data-research-chapter]').filter({ visible: true }).first()).toBeVisible()
+    await streamed(page)
+    await still(page)
+    const other = await placesOf(page)
+    expect(other.band).toBeLessThan(open.band)
+    await scrollTo(page, 400)
+    await folded(page)
+    await page.goBack()
+    await expect(page).toHaveURL(overview)
+    await stands('Back', open)
+    await page.goForward()
+    await expect(page).toHaveURL(economy)
+    await scrolled(400)
+    await stands('Forward, down the page', other)
+    await press('Overview')
+    await expect(page).toHaveURL(overview)
+    await stands('a tab that was open before', open)
+    await press('Economy')
+    await press('Overview')
+    await press('Economy')
+    await expect(page).toHaveURL(economy)
+    await stands('the last of three', other)
+    await press('Overview')
+    await expect(page).toHaveURL(overview)
+    await stands('the other again', open)
+    await scrollTo(page, 400)
+    await folded(page)
+    await stands('down the page', open)
+    await page.reload()
+    await stands('a reload', open)
+    await page.goto('/faq')
+    await page.goBack()
+    await stands('from another page', open)
+  })
 
   test('a phone that is turned keeps the room of the band it then has', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 async function selectDetail(page: Page, id: string) {
   await expect(page.locator('[data-flow-variant]:visible')).toHaveCount(1)

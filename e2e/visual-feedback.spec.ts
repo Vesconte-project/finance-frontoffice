@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 const directory = join(process.cwd(), 'artifacts', 'visual-feedback')
 

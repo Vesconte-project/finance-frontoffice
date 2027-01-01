@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
+import { inOwnWorld } from './fixtures/own-world'
 import { openReviewFolds } from './setup/review-folds'
 
 /*
@@ -13,7 +14,7 @@ const SHOTS = process.env.MODEL_LAB_SHOTS?.trim()
 
 async function open(page: Page, settings: 'on' | 'absent', extra = '') {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}${extra}`), url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(`settings=${settings}${extra}`)), url: BASE },
   ])
   await page.goto('/lab/new?step=stocks')
   await streamed(page)
@@ -159,7 +160,7 @@ async function againId(page: Page): Promise<string> {
 
 test('Test again of a searched run: it starts on, as run; while the platform does not search it is held, not run without it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const state = (search: string) => page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;settings=on;composer=again-search;search=${search}`), url: BASE }])
+  const state = (search: string) => page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(`role=investor;settings=on;composer=again-search;search=${search}`)), url: BASE }])
   await state('on')
   const id = await againId(page)
   const sent = quoteBody(page, (b) => !!b.search)

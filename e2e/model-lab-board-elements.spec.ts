@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type BoardViewport, type FoundElement } from '../lib/model-lab/board-elements'
 import { streamed } from './fixtures/streaming'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * The board-element guard on the production build (FV-36): every element of a page's round-3
@@ -15,9 +16,9 @@ const REVIEW_LINES = { closed: [], open: [/^Costs/, /^Price and report/] } as co
 
 const ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
 
-/** This spec's own fixture world (`world=…` in the preview cookie), so other specs' writes never change its counts. */
+/** The fixture state cookie, in this test's own fixture world: what another test writes never changes its counts. */
 async function preview(page: Page, state = '') {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=board-elements`), url: ORIGIN }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: ORIGIN }])
 }
 
 test.beforeEach(async ({ page }) => {

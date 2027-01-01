@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { CUT_WEEK, FAILED_WEEK, FULL_WEEK } from './fixtures/calendar.mjs'
 import { hydrated } from './fixtures/hydrated'
 

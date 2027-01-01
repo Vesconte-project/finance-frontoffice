@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The funds that hold a coin, the first block of its tab "Funds and companies" (e2e/fixtures/instrument-coin-funds.mjs). */
 

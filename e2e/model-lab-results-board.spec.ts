@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type FoundElement } from '../lib/model-lab/board-elements'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'

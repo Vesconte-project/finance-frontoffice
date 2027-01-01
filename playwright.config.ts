@@ -61,7 +61,9 @@ export default defineConfig({
   // Stops a run that hangs. A shard needs half of it: the slowest runners take one and a half times the usual.
   globalTimeout: process.env.CI ? 15 * 60_000 : 0,
   // Keep the local Next server responsive while several image/canvas routes
-  // compile and Clerk hydrates. CI already uses one worker.
+  // compile and Clerk hydrates. CI runs one in each shard: two bring out more
+  // of the tests that depend on how fast an answer comes. Tests that run together
+  // share that server and the stub backend (docs/qa/browser-qa.md, "What tests share").
   workers: process.env.CI ? 1 : 2,
   reporter: [['line'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/browser-results.json' }]],
   use: {

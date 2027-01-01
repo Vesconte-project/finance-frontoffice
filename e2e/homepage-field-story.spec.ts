@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 type Point = { x: number; y: number }
 type Dot = Point & { radius: number }

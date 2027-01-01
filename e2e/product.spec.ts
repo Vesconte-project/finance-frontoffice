@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 
 test.describe('Product marketing page', () => {
   test('explains the current product and exposes the reduced marketing navigation', async ({ page }) => {

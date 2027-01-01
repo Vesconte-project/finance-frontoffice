@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 
 /*
  * The account page as `/qa/account/house` draws it, on made-up accounts and with no session: what a

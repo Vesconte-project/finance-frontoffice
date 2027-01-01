@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
 import { randomBytes } from 'node:crypto'
@@ -8,16 +8,17 @@ import { hydrated } from './fixtures/hydrated'
 
 /**
  * Fundamentals by year and by quarter (docs/design/quarterly-view-spec.md) on fixture tickers:
- * QAQ has fifteen fiscal years with quarters, QAF reports years only. The plan window is the
+ * QAQP has fifteen fiscal years with quarters, QAF reports years only. The plan window is the
  * backend's cut on `period_end`; the fixture backend applies it per ticker when asked
- * (`POST /__qa/statement-window`), so other specs keep their full history.
+ * (`POST /__qa/statement-window`). QAQP is QAQ for this spec alone, so other specs keep their full
+ * history and are not counted among its reads.
  */
 test.use({ hasTouch: true })
-// One worker, in order: the locked cases cut QAQ's history on the shared fixture backend.
+// One worker, in order: the locked cases cut QAQP's history on the shared fixture backend.
 test.describe.configure({ mode: 'default', timeout: 120_000 })
 
 const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
-// QAQ's years move with the clock (fixture), so the plan cut always leaves its recent quarters.
+// QAQP's years move with the clock (fixture), so the plan cut always leaves its recent quarters.
 const LAST = qaqLastYear()
 
 async function statementWindow(ticker: string, years: number, signedInYears = 0, extra = '') {
@@ -42,7 +43,7 @@ function consoleErrors(page: Page): string[] {
 }
 
 /**
- * The first QAQ quarter the reader's plan opens, worked out from the fixture and the one
+ * The first QAQP quarter the reader's plan opens, worked out from the fixture and the one
  * plan-window definition at today's date, so the lock checks hold on any date the fixture
  * still reaches.
  */
@@ -50,19 +51,19 @@ function firstPlanQuarter(tier: HistoryTier): string {
   const today = new Date().toISOString().slice(0, 10)
   const start = windowStart(tier, today) as string
   const read = tickerFinancialStatementsFixture as unknown as (ticker: string, statement: string, period: string) => { rows: Array<{ periodEnd: string; fiscalYear: number; fiscalQuarter: string }> }
-  const rows = read('QAQ', 'income_statement', 'quarterly').rows
+  const rows = read('QAQP', 'income_statement', 'quarterly').rows
     .filter((row) => row.periodEnd >= start).sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
-  expect(rows.length, `QAQ's fixture quarters end before the ${tier} window (${start}); move its years forward`).toBeGreaterThan(4)
+  expect(rows.length, `QAQP's fixture quarters end before the ${tier} window (${start}); move its years forward`).toBeGreaterThan(4)
   return `${rows[0].fiscalQuarter} FY${rows[0].fiscalYear}`
 }
 
-// Whatever an earlier run left on the fixture backend, start from QAQ's full history.
-test.beforeAll(async () => { await statementWindow('QAQ', 0) })
+// Whatever an earlier run left on the fixture backend, start from QAQP's full history.
+test.beforeAll(async () => { await statementWindow('QAQP', 0) })
 
 const periods = (page: Page) => page.getByRole('radiogroup', { name: 'Statement periods for the whole page' })
 
 for (const first of ['period', 'currency'] as const) test(`quarters and a currency chosen right after one another are both kept, the ${first} first`, async ({ page }) => {
-  await page.goto('/stocks/QAQ/fundamentals')
+  await page.goto('/stocks/QAQP/fundamentals')
   await hydrated(page)
   const quarters = () => periods(page).getByRole('radio', { name: 'Quarters', exact: true }).click()
   const euros = async () => {
@@ -70,7 +71,7 @@ for (const first of ['period', 'currency'] as const) test(`quarters and a curren
     await page.getByRole('dialog', { name: 'Listings and currency' }).locator('[data-currency-option="EUR"]').click()
   }
   let send = () => {}
-  const held = new Promise<void>((resolve) => { send = resolve }), of = (address: string) => new URL(address).pathname === '/stocks/QAQ/fundamentals' && new URL(address).searchParams.has(first)
+  const held = new Promise<void>((resolve) => { send = resolve }), of = (address: string) => new URL(address).pathname === '/stocks/QAQP/fundamentals' && new URL(address).searchParams.has(first)
   await page.route((url) => of(url.href), async (route) => { await held; await route.continue().catch(() => undefined) })
   const asked = page.waitForRequest((request) => of(request.url()))
   await (first === 'period' ? quarters : euros)()
@@ -86,7 +87,7 @@ for (const first of ['period', 'currency'] as const) test(`quarters and a curren
 test('Years is the default: split-year bars, the Growth block and free cash flow by year', async ({ page }, info) => {
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/stocks/QAQ/fundamentals')
+  await page.goto('/stocks/QAQP/fundamentals')
   await expect(page.locator('[data-period-bar]')).toContainText('Each fiscal year')
   await expect(periods(page).getByRole('radio', { name: 'Years', exact: true })).toBeChecked()
   // No unit switch on Revenue; growth is its own block.
@@ -142,7 +143,7 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
 test('the information note names the years drawn whose inflation covers eleven months', async ({ page }, info) => {
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/stocks/QAQ/fundamentals')
+  await page.goto('/stocks/QAQP/fundamentals')
   await hydrated(page)
   const growth = page.locator('#revenue [data-block="growth"]')
   const about = growth.getByRole('button', { name: 'About growth after inflation' })
@@ -169,7 +170,7 @@ test('the information note names the years drawn whose inflation covers eleven m
   await growth.getByRole('slider', { name: 'Years shown' }).locator('visible=true').press('Home')
   await expect(note).toHaveText(says(`${LAST - 9} and ${LAST - 8}`))
   // Quarters have no inflation, so nothing to say about its months.
-  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await page.goto('/stocks/QAQP/fundamentals?period=quarters')
   await hydrated(page)
   await expect(growth.locator('[data-growth-chart]')).toBeVisible()
   await expect(growth.locator('[data-note="months"]')).toHaveCount(0)
@@ -179,12 +180,12 @@ test('the information note names the years drawn whose inflation covers eleven m
 test('Quarters lives in the address, server-rendered, with the window over its strip', async ({ page }, info) => {
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/stocks/QAQ/fundamentals')
+  await page.goto('/stocks/QAQP/fundamentals')
   await periods(page).getByRole('radio', { name: 'Quarters', exact: true }).click()
-  await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals\?period=quarters$/)
+  await expect(page).toHaveURL(/\/stocks\/QAQP\/fundamentals\?period=quarters$/)
   await expect(page.locator('[data-period-bar]')).toContainText('Each fiscal quarter')
   // Server-rendered: the address alone opens Quarters.
-  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await page.goto('/stocks/QAQP/fundamentals?period=quarters')
   const revenue = page.locator('#revenue')
   const window = revenue.locator('[data-quarters-view="window"]:visible')
   await expect(window).toBeVisible()
@@ -198,7 +199,7 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   await expect(strip).toHaveAttribute('aria-valuetext', `Q4 FY${LAST - 5} to Q3 FY${LAST}`)
   await page.keyboard.press('End')
   await expect(strip).toHaveAttribute('aria-valuetext', `Q4 FY${LAST - 4} to Q3 FY${LAST + 1}`)
-  // Quarterly growth is served for QAQ: the Growth block draws quarters; operating margin stays Years only.
+  // Quarterly growth is served for QAQP: the Growth block draws quarters; operating margin stays Years only.
   await expect(revenue.locator('[data-block="growth"] [data-annual-only]')).toHaveCount(0)
   await expect(page.locator('#operating-margin [data-annual-only]')).toHaveText('Years only')
   await expect(page.locator('#cash-and-debt')).toContainText('Rows are the latest 8 quarter ends.')
@@ -223,14 +224,14 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   await expect(tag).toHaveCount(0)
   // Back to Years drops the parameter.
   await periods(page).getByRole('radio', { name: 'Years', exact: true }).click()
-  await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals$/)
+  await expect(page).toHaveURL(/\/stocks\/QAQP\/fundamentals$/)
   expect(errors).toEqual([])
 })
 
 test('Quarters: the Growth block draws each quarter on the same quarter a year earlier', async ({ page }, info) => {
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await page.goto('/stocks/QAQP/fundamentals?period=quarters')
   const growth = page.locator('#revenue [data-block="growth"]')
   await expect(growth).toContainText(`Q3 FY${LAST + 1} on a year earlier`)
   await expect(growth.getByRole('figure', { name: new RegExp(`^Revenue growth on the same quarter a year earlier, Q4 FY${LAST - 4} to Q3 FY${LAST + 1}`) })).toBeVisible()
@@ -288,18 +289,18 @@ test('a phone paints its own drawings first: before hydration, 8 quarters and th
   // and the container query alone picks the drawing.
   await page.route('**/_next/static/**', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()))
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  await page.goto('/stocks/QAQP/fundamentals?period=quarters')
   const window = page.locator('#revenue [data-quarters-view="window"]:visible')
   await expect(window).toHaveCount(1)
   await expect(window).toHaveAttribute('data-window-variant', 'compact')
   await expect(window.locator('rect[class*="qbar"]')).toHaveCount(8)
-  await page.goto('/stocks/QAQ/fundamentals')
+  await page.goto('/stocks/QAQP/fundamentals')
   await expect(page.locator('#revenue [data-growth-variant]:visible')).toHaveAttribute('data-growth-variant', 'compact')
 })
 
-/** The backend reads one page view made for QAQ, as the fixture backend saw them. */
+/** The backend reads one page view made for QAQP, as the fixture backend saw them. */
 async function backendCalls(): Promise<string[]> {
-  const response = await fetch(`${stub}/__qa/calls?ticker=QAQ`)
+  const response = await fetch(`${stub}/__qa/calls?ticker=QAQP`)
   expect(response.ok).toBe(true)
   return response.json()
 }
@@ -307,7 +308,7 @@ async function backendCalls(): Promise<string[]> {
 test('each view reads only the statements it draws, once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const reads: Record<string, string[]> = {}
-  for (const [view, path] of [['years', '/stocks/QAQ/fundamentals'], ['quarters', '/stocks/QAQ/fundamentals?period=quarters']]) {
+  for (const [view, path] of [['years', '/stocks/QAQP/fundamentals'], ['quarters', '/stocks/QAQP/fundamentals?period=quarters']]) {
     await backendCalls()
     await page.goto(path)
     await expect(page.locator('#revenue [data-chart-frame]').first()).toBeVisible()
@@ -320,7 +321,7 @@ test('each view reads only the statements it draws, once', async ({ page }) => {
       if (!url.pathname.endsWith('/financial-statements') || Number(url.searchParams.get('page') || 0) > 0) return []
       return [`${url.searchParams.get('statementType')}/${url.searchParams.get('periodType')}${item ? `:${item}` : ''}`]
     })
-    console.log('RESOURCE_MEASUREMENT ' + JSON.stringify({ view, backend: calls.length, statements: reads[view].length, calls: calls.map((call) => call.split('?')[0].replace('/v1/tickers/QAQ/', '')) }))
+    console.log('RESOURCE_MEASUREMENT ' + JSON.stringify({ view, backend: calls.length, statements: reads[view].length, calls: calls.map((call) => call.split('?')[0].replace('/v1/tickers/QAQP/', '')) }))
     // Every statement read once.
     expect(new Set(reads[view]).size).toBe(reads[view].length)
   }
@@ -333,10 +334,10 @@ test('each view reads only the statements it draws, once', async ({ page }) => {
 
 test('a failed quarterly read is not "Years only"', async ({ page }) => {
   // Revenue's quarters are served, the quarterly cash-flow read fails.
-  await statementWindow('QAQ', 0, 0, '&failQuarterly=cash_flow')
+  await statementWindow('QAQP', 0, 0, '&failQuarterly=cash_flow')
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    await page.goto('/stocks/QAQP/fundamentals?period=quarters')
     await expect(page.locator('#revenue [data-quarters-view="window"]:visible')).toBeVisible()
     await expect(page.locator('#operating-margin [data-annual-only]')).toHaveText('Years only')
     // Free cash flow and dividends paid keep their Years drawing and claim nothing about quarters.
@@ -345,32 +346,32 @@ test('a failed quarterly read is not "Years only"', async ({ page }) => {
     await expect(page.locator('#dividends [data-annual-only]')).toHaveCount(0)
     await expect(page.locator('#free-cash-flow')).not.toContainText(/Not reported/)
   } finally {
-    await statementWindow('QAQ', 0)
+    await statementWindow('QAQP', 0)
   }
 })
 
-/** QAQ's revenue quarters a reader of `years` gets, worked out from the fixture as the backend cuts it. */
+/** QAQP's revenue quarters a reader of `years` gets, worked out from the fixture as the backend cuts it. */
 function quartersOnPlan(years: number): number {
   const today = new Date().toISOString().slice(0, 10)
   const since = `${Number(today.slice(0, 4)) - years}${today.slice(4, 10)}`
   const read = tickerFinancialStatementsFixture as unknown as (ticker: string, statement: string, period: string) => { rows: Array<{ periodEnd: string; lineItemId: string }> }
-  return read('QAQ', 'income_statement', 'quarterly').rows.filter((row) => row.lineItemId === 'revenue' && row.periodEnd >= since).length
+  return read('QAQP', 'income_statement', 'quarterly').rows.filter((row) => row.lineItemId === 'revenue' && row.periodEnd >= since).length
 }
 
 // The plan's row cap (50 rows signed out, 250 free, newest first) counts every income line; the
 // page reads revenue and its growth alone, so every quarter on the plan arrives in one page each.
 for (const plan of [{ name: 'signed out', years: 2, query: '' }, { name: 'free', years: 5, query: '&tier=free' }]) {
   test(`under the ${plan.name} row cap every quarter on the plan arrives, one page per read`, async ({ page }) => {
-    await statementWindow('QAQ', plan.name === 'free' ? 0 : plan.years, plan.name === 'free' ? plan.years : 0, plan.query)
+    await statementWindow('QAQP', plan.name === 'free' ? 0 : plan.years, plan.name === 'free' ? plan.years : 0, plan.query)
     try {
       const expected = quartersOnPlan(plan.years)
       expect(expected).toBeGreaterThan(4)
       // A whole quarterly income read would not fit in one page under this cap.
-      const whole = await (await fetch(`${stub}/v1/tickers/QAQ/financial-statements?statementType=income_statement&periodType=quarterly&limit=500`)).json()
+      const whole = await (await fetch(`${stub}/v1/tickers/QAQP/financial-statements?statementType=income_statement&periodType=quarterly&limit=500`)).json()
       expect(whole.truncated).toBe(true)
       await backendCalls()
       await page.setViewportSize({ width: 1440, height: 900 })
-      await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+      await page.goto('/stocks/QAQP/fundamentals?period=quarters')
       const window = page.locator('#revenue [data-quarters-view="window"]:visible')
       // The overview strip draws one mark per real quarter served (the window's 20 slots may hold the locked stretch).
       await expect(window.locator('rect[class*="mini"]')).toHaveCount(expected)
@@ -379,20 +380,20 @@ for (const plan of [{ name: 'signed out', years: 2, query: '' }, { name: 'free',
       expect(income.filter((call) => /[?&]page=[1-9]/.test(call))).toEqual([])
       expect(income.map((call) => new URL(call, stub).searchParams.get('lineItemId')).sort()).toEqual(['revenue', 'revenue_growth_yoy'])
     } finally {
-      await statementWindow('QAQ', 0)
+      await statementWindow('QAQP', 0)
     }
   })
 }
 
 test('a failed quarterly growth read is not "Years only"', async ({ page }) => {
-  await statementWindow('QAQ', 0, 0, '&failQuarterly=revenue_growth_yoy')
+  await statementWindow('QAQP', 0, 0, '&failQuarterly=revenue_growth_yoy')
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    await page.goto('/stocks/QAQP/fundamentals?period=quarters')
     await expect(page.locator('#revenue [data-quarters-view="window"]:visible')).toBeVisible()
     await expect(page.locator('#revenue [data-block="growth"]')).toHaveCount(0)
   } finally {
-    await statementWindow('QAQ', 0)
+    await statementWindow('QAQP', 0)
   }
 })
 
@@ -463,16 +464,16 @@ test('rows built before the growth fields: every figure kept, the rest says not 
 
 // Each locked case sets the cut it needs; the history is restored after.
 test.describe('past the plan window', () => {
-  test.afterAll(async () => { await statementWindow('QAQ', 0) })
+  test.afterAll(async () => { await statementWindow('QAQP', 0) })
 
   for (const width of [1440, 390]) {
     test(`made-up bars, blurred, behind the PromptPanel at ${width} px`, async ({ page }, info) => {
       const errors = consoleErrors(page)
       const requests: string[] = []
       page.on('request', (request) => requests.push(request.url()))
-      await statementWindow('QAQ', 2)
+      await statementWindow('QAQP', 2)
       await page.setViewportSize({ width, height: width > 600 ? 900 : 844 })
-      await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+      await page.goto('/stocks/QAQP/fundamentals?period=quarters')
       const window = page.locator('#revenue [data-quarters-view="window"]:visible')
       await expect(window).toBeVisible()
       const before = requests.length
@@ -512,9 +513,9 @@ test.describe('past the plan window', () => {
 
   test('the backend says no earlier quarters exist: no lock, whatever the dates', async ({ page }) => {
     // Cut at two years, as signed out, but `historyWindow.earlierPeriodsExist` is false.
-    await statementWindow('QAQ', 2, 0, '&earlier=0')
+    await statementWindow('QAQP', 2, 0, '&earlier=0')
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    await page.goto('/stocks/QAQP/fundamentals?period=quarters')
     const window = page.locator('#revenue [data-quarters-view="window"]:visible')
     await expect(window.locator('[class*="stripHead"]:not([data-one-line])')).toBeVisible()
     await window.getByRole('slider', { name: 'Quarters shown' }).focus()
@@ -523,7 +524,7 @@ test.describe('past the plan window', () => {
     await expect(window.locator('[class*="stripLocked"]')).toHaveCount(0)
     await expect(window).not.toContainText('first quarter on your plan')
     // Without the field (an older backend) the date rule still draws the lock.
-    await statementWindow('QAQ', 2, 0, '&served=0')
+    await statementWindow('QAQP', 2, 0, '&served=0')
     await page.reload()
     await expect(window.locator('[class*="stripHead"]:not([data-one-line])')).toBeVisible()
     await window.getByRole('slider', { name: 'Quarters shown' }).focus()
@@ -532,9 +533,9 @@ test.describe('past the plan window', () => {
   })
 
   test('the lock\'s link opens sign-up', async ({ page }, info) => {
-    await statementWindow('QAQ', 2)
+    await statementWindow('QAQP', 2)
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    await page.goto('/stocks/QAQP/fundamentals?period=quarters')
     const window = page.locator('#revenue [data-quarters-view="window"]:visible')
     await expect(window.locator('[data-one-line]')).toBeVisible()
     await window.getByRole('slider', { name: 'Quarters shown' }).focus()
@@ -570,11 +571,11 @@ test.describe('past the plan window', () => {
 
     for (const width of [1440, 390]) {
       test(`the Pro prompt at the edge of five years at ${width} px`, async ({ page }, info) => {
-        await statementWindow('QAQ', 2, 5)
+        await statementWindow('QAQP', 2, 5)
         await page.setViewportSize({ width, height: width > 600 ? 900 : 844 })
         await page.goto('/')
         await clerk.signIn({ page, emailAddress: email })
-        await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+        await page.goto('/stocks/QAQP/fundamentals?period=quarters')
         const window = page.locator('#revenue [data-quarters-view="window"]:visible')
         // The window measures itself first: a phone's layout keeps its own edge rule.
       await expect(window.locator(width > 600 ? '[class*="stripHead"]:not([data-one-line])' : '[data-one-line]')).toBeVisible()
@@ -604,11 +605,11 @@ test.describe('past the plan window', () => {
  * browser, even when the backend serves the window without cutting the rows (`cut=0`).
  */
 for (const plan of [
-  { name: 'signed out', years: 2, set: () => statementWindow('QAQ', 2) },
-  { name: 'signed out, rows not cut', years: 2, set: () => statementWindow('QAQ', 2, 0, '&cut=0') },
-  { name: 'free account', years: 5, set: () => statementWindow('QAQ', 0, 5, '&tier=free') },
-  { name: 'free account, rows not cut', years: 5, set: () => statementWindow('QAQ', 0, 5, '&tier=free&cut=0') },
-  { name: 'Pro', years: null, set: () => statementWindow('QAQ', 0, 0, '&tier=pro') },
+  { name: 'signed out', years: 2, set: () => statementWindow('QAQP', 2) },
+  { name: 'signed out, rows not cut', years: 2, set: () => statementWindow('QAQP', 2, 0, '&cut=0') },
+  { name: 'free account', years: 5, set: () => statementWindow('QAQP', 0, 5, '&tier=free') },
+  { name: 'free account, rows not cut', years: 5, set: () => statementWindow('QAQP', 0, 5, '&tier=free&cut=0') },
+  { name: 'Pro', years: null, set: () => statementWindow('QAQP', 0, 0, '&tier=pro') },
 ] as const) {
   test(`Financials offers only the years the ${plan.name} plan serves`, async ({ page }) => {
     await plan.set()
@@ -616,13 +617,13 @@ for (const plan of [
       const today = new Date().toISOString().slice(0, 10)
       const since = plan.years === null ? '' : `${Number(today.slice(0, 4)) - plan.years}${today.slice(4, 10)}`
       const read = tickerFinancialStatementsFixture as unknown as (ticker: string, statement: string, period: string) => { rows: Array<{ periodEnd: string; fiscalYear: number; lineItemId: string; value: number | null }> }
-      const revenue = read('QAQ', 'income_statement', 'annual').rows.filter((row) => row.lineItemId === 'revenue' && row.value !== null)
+      const revenue = read('QAQP', 'income_statement', 'annual').rows.filter((row) => row.lineItemId === 'revenue' && row.value !== null)
       const served = [...new Set(revenue.filter((row) => row.periodEnd >= since).map((row) => row.fiscalYear))].sort((a, b) => a - b).map(String)
-      const held = [...new Set(read('QAQ', 'income_statement', 'annual').rows.filter((row) => row.periodEnd < since).map((row) => row.periodEnd.slice(0, 10)))]
+      const held = [...new Set(read('QAQP', 'income_statement', 'annual').rows.filter((row) => row.periodEnd < since).map((row) => row.periodEnd.slice(0, 10)))]
       expect(served.length).toBeGreaterThan(0)
       if (plan.years !== null) expect(held.length).toBeGreaterThan(0)
       await page.setViewportSize({ width: 1440, height: 900 })
-      await page.goto('/stocks/QAQ/financials')
+      await page.goto('/stocks/QAQP/financials')
       const flow = page.locator('#sales-flow')
       await expect(flow.locator('[data-sales-flow]')).toBeVisible()
       // One year: no choice to make, the flow names that year. More: the choice lists exactly them.
@@ -643,7 +644,7 @@ for (const plan of [
       const html = await page.content()
       for (const periodEnd of held) expect(html, `held period ${periodEnd}`).not.toContain(periodEnd)
     } finally {
-      await statementWindow('QAQ', 0)
+      await statementWindow('QAQP', 0)
     }
   })
 }

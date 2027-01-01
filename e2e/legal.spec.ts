@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 /** Outside production every document opens as a draft, with stand-ins where the operator's details go. */
 const DOCUMENTS = ['terms', 'privacy', 'cookies', 'disclosures', 'data-sources', 'notice'] as const
