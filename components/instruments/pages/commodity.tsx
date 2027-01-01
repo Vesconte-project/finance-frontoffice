@@ -1,14 +1,7 @@
 import { findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
+import { BalanceBlock, CompaniesMovedBlock, ConsumerPricesBlock, CurrenciesBlock, DeliveriesChapter, InflationPartBlock, NetExportsBlock, PositionsChapter, PriceChapter, PriceFallsBlock, PriceReturnsBlock, ProducersBlock, QuartersBlock, RelatedChapter, SellersBlock, StocksBlock, SupplyCredit, TabCode, TradeCredit } from '@/components/instruments/tabs/commodity'
 import SourceLines from '@/components/instruments/SourceLines'
-import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
-import { CurrenciesBlock, DeliveriesChapter, PriceFallsBlock, PriceReturnsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
-import { CompaniesMovedBlock } from '@/components/instruments/pages/commodity-companies'
-import { ConsumerPricesBlock, InflationPartBlock } from '@/components/instruments/pages/consumer-prices'
-import { SellersBlock } from '@/components/instruments/pages/companies'
-import { BalanceBlock, NetExportsBlock, ProducersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/pages/commodity-supply'
-import { RelatedChapter } from '@/components/instruments/pages/market-related'
-import { PriceChapter } from '@/components/instruments/pages/commodity-price'
 import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { hasStocks, hasTrade, hasUse } from '@/lib/instruments/commodity-supply'
@@ -115,5 +108,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   return unread ? { ...page, awaited: { overview: [{ param: 'grade', label: 'Price', options: [{ value: '', label: 'Front contract' }] }] }, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
 }
 
-const source: InstrumentSource = { kind: 'commodity', find }
+const source: InstrumentSource = { kind: 'commodity', find, code: <TabCode /> }
 export default source

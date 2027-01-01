@@ -1,15 +1,7 @@
 import { findBeingBuilt, Place } from '@/components/instruments/BeingBuiltPage'
+import { AllBlock, ChangesBlock, ConcentrationBlock, DueEvents, FallsBlock, InPoints, LateLevels, LevelsBlock, LinksBlock, OfShares, PastBlock, PositionsChapter, RelatedChapter, ReturnPartsBlock, ReturnsBlock, SizeBlock, StudyChapter, TabCode, WorldBlock } from '@/components/instruments/tabs/index'
 import SourceLines from '@/components/instruments/SourceLines'
-import { LinksBlock } from '@/components/instruments/pages/correlation'
-import { DueEvents } from '@/components/instruments/pages/events'
 import { marketPage, type DrawnTab, type OtherTab } from '@/components/instruments/pages/market'
-import { PositionsChapter } from '@/components/instruments/market/Positions'
-import { AllBlock, ChangesBlock, ConcentrationBlock, PastBlock, SizeBlock } from '@/components/instruments/pages/index-holdings'
-import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
-import { RelatedChapter } from '@/components/instruments/pages/market-related'
-import { InPoints, StudyChapter } from '@/components/instruments/pages/market-tabs'
-import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
-import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { mapAnswer, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments/being-built'
 import { isUndated } from '@/lib/instruments/events'
@@ -127,5 +119,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   } : page
 }
 
-const source: InstrumentSource = { kind: 'index', find }
+const source: InstrumentSource = { kind: 'index', find, code: <TabCode /> }
 export default source

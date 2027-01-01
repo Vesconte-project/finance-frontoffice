@@ -40,7 +40,8 @@ const STANDINS = {
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/economy/qa-prices', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
 }
 function load(file) {
@@ -60,7 +61,7 @@ function load(file) {
   return exports
 }
 
-const { Overview, Releases } = load('components/instruments/pages/indicator-tabs.tsx')
+const { Overview } = load('components/instruments/pages/indicator-tabs.tsx'), { Releases } = load('components/instruments/pages/indicator-releases.tsx')
 const read = load('lib/instruments/indicator-reader.ts')
 const { readCountryLinks } = load('lib/instruments/country-reader.ts')
 const answer = (slug, end, on) => structuredClone(instrumentIndicatorFixture(`/v1/instruments/macro:${slug}/${end}`, new URLSearchParams(on ? { known_on: on } : {})).body)

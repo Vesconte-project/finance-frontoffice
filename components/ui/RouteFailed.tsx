@@ -14,9 +14,12 @@ import { trackState } from '@/lib/analytics'
 export default function RouteFailed({
   error,
   unstable_retry,
+  headingLevel,
 }: {
   error: Error & { digest?: string }
   unstable_retry: () => void
+  /** For one under the heading of the page it is in. */
+  headingLevel?: 'h2'
 }) {
   useEffect(() => {
     console.error(error)
@@ -31,13 +34,15 @@ export default function RouteFailed({
     <StatePrompt
       id="route.failed"
       reference={error.digest}
+      headingLevel={headingLevel}
       actions={(copy) => (
         <>
           <RetryButton
             feedback={false}
             variant="primary"
             analyticsId="route_error_retry"
-            onRetry={unstable_retry}
+            // React keeps that a file of code did not come for as long as the page is open: only a new page asks for it again.
+            onRetry={error.name === 'ChunkLoadError' ? () => window.location.reload() : unstable_retry}
             retryKey={`error:${error.digest ?? error.message}`}
           >
             {copy.primary}

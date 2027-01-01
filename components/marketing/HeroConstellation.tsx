@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import gsap from 'gsap'
+import { sceneTools } from '@/components/motion/scroll-scenes'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { scrollMotionTokens } from '@/components/motion/scroll-tokens'
 import { parseCompanyPanel } from '@/lib/atlas-model'
@@ -806,7 +807,7 @@ export default function HeroConstellation() {
         ))
       : undefined
 
-    const unregisterScrollScene = runtime.registerScene(({ gsap: runtimeGsap, lenis, ScrollTrigger }) => {
+    const unregisterScrollScene = runtime.registerScene(sceneTools, ({ gsap: runtimeGsap, lenis, ScrollTrigger }) => {
       // The original camera turn follows the first screens of scroll.
       const s = { p: 0 }
       const tween = runtimeGsap.to(s, {

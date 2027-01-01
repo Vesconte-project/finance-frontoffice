@@ -7,7 +7,6 @@ import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InRoomOf from '@/components/instruments/InRoomOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import LinkFigures from '@/components/instruments/LinkFigures'
 import RankedBars from '@/components/instruments/RankedBars'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
@@ -19,10 +18,10 @@ import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { EARLY } from '@/lib/instruments/indicator'
-import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
 import { ACROSS_RATES_ALONE } from '@/lib/instruments/rate-sources'
 import { recountedNote } from '@/lib/instruments/recounted'
-import { acrossPeriods, BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type MarketLine, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
+import { acrossPeriods, BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
+import { type Placed, Apart, APART } from '@/components/instruments/pages/commodity-apart'
 import { CHANGES_TITLE } from '@/lib/instruments/times'
 
 const PERCENT = { kind: 'percent' } as const
@@ -92,8 +91,6 @@ function NoMonths({ periods, children }: { periods: Promise<Answer<Periods>>; ch
 }
 
 const YEARLY = 'yearly'
-/** The line by month, or null without one. Undefined while it is not known. */
-type Placed = { line: MarketLine | null | undefined }
 /** Its title, or while that is not known one as long as they come. */
 const titleOf = (name: string, line: Placed['line']) => line?.title ?? (line === undefined ? `${name} (NYMEX), front futures contract, average of the month’s daily closes` : `${name}, average of the month`)
 type TimesOf = Omit<Parameters<typeof ReturnsBlock>[0], 'beside' | 'title'>
@@ -219,13 +216,6 @@ export function DeliveriesChapter({ name, page, first, deliveries, waiting }: Bl
 
 const BESIDE = { shares: 'Shares', bonds: 'Bonds' } as const
 
-/** In place of figures that will not come: why, and not that they are being built. */
-const Apart = ({ from, room, within }: { from: string; room: string; /** Where `room` is told, for one that keeps that of the figures. */ within: string }) => (
-  <div className={within}><InstrumentPanel state="notice" minHeight={room}><p className={styles.none}>The monthly price is of the front contract, and one contract gives way to the next. Its changes include the step between the two, so they are not compared with {from}.</p></InstrumentPanel></div>
-)
-/** The room of one that has this to say is that of its words, when it is known before the answer. */
-const APART = '9rem'
-
 /** Each quarter as a dot: what shares or bonds returned, and how far the price moved. That two fell together says nothing of why. */
 export function QuartersBlock({ name, page, first, quarters, line, waiting }: BlockAt & Placed & { quarters: Promise<Answer<CommodityBeside['quarters']>>; waiting: ReactNode }) {
   const title = `${name} and other assets`, room = line?.month?.front ? APART : 'var(--quarters-room)'
@@ -243,31 +233,6 @@ export function QuartersBlock({ name, page, first, quarters, line, waiting }: Bl
                 x={{ label: `${fund}, return`, unit: PERCENT, signed: true }} y={{ label: `${name}, price change`, unit: PERCENT, signed: true }}
                 {...(data.high ? { filledLabel: data.high, plainLabel: unknown ? 'Not above, or not known' : 'Other quarters' } : {})}
               />
-            )]))}
-          />
-        </div>
-      ) : waiting)}
-    </Answered>
-  )
-}
-
-const YEARS = { '5Y': '5 years', '10Y': '10 years' } as const
-/** Every currency that was compared with the price, the closest first, with its range and its luck. Neither is said to move the other. */
-export function CurrenciesBlock({ name, page, currencies, line, waiting }: Omit<BlockAt, 'first'> & Placed & { currencies: Promise<Answer<CommodityBeside['currencies']>>; waiting: ReactNode }) {
-  const title = 'Currencies and the price', room = line?.month?.front ? APART : 'var(--currencies-room)'
-  return (
-    <Answered answer={currencies} name={title} ticker={name} page={page} limit="instrument" minHeight={room} around={(inside) => <div className={styles.currenciesRoom}>{inside}</div>}>
-      {(data) => (data && 'missing' in data ? <Apart from="currencies" room={room} within={styles.currenciesRoom} /> : data ? (
-        <div className={`${styles.currenciesRoom} ${styles.currenciesHeld}`}>
-          <SwitchPanel
-            metas={Object.fromEntries(data.windows.map(({ key, to, early, compared }) => [key, `${compared} currencies compared, each in US dollars, by month, to ${formatInstrumentDate(to)}${early ? `, ${EARLY.toLowerCase()}` : ''}. ${data.title}`]))}
-            choices={[{ key: 'years', label: 'Period', defaultValue: data.windows[data.windows.length - 1].key, options: data.windows.map(({ key }) => ({ key, label: YEARS[key] })) }]}
-            views={Object.fromEntries(data.windows.map(({ key, currencies: held }) => [key, (
-              <div key={key} className={styles.said}>
-                <p>{SCALE}</p>
-                <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} wide={8} rows={held.map(({ id, name: label, href, link }) => ({ key: id, name: label, href, value: link?.value ?? null, missing: 'Did not move', under: link ? doubtWords(link) : undefined }))} />
-                <LinkFigures caption={`Links of currencies with ${name}, ${YEARS[key]}`} each="Months" rows={held.flatMap(({ id, name: label, link }) => (link ? [{ key: id, name: label, link }] : []))} />
-              </div>
             )]))}
           />
         </div>

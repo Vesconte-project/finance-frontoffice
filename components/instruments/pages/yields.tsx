@@ -1,15 +1,9 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import { AboveBondsBlock, BondFundsBlock, BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FallsBlock, FieldActions, FieldBlock, GapBlock, HigherYieldsBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, MonthEvents, PositionsChapter, PriceBlock, ProfitYieldsBlock, RelatedBonds, ReturnsBlock, StudyChapter, TabCode } from '@/components/instruments/tabs/yields'
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
-import { MonthEvents } from '@/components/instruments/pages/events'
-import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
-import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter, type Ranking } from '@/components/instruments/pages/yield-tabs'
-import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
-import { AboveBondsBlock, HigherYieldsBlock } from '@/components/instruments/pages/above-bonds'
-import { ProfitYieldsBlock } from '@/components/instruments/pages/profit-yields'
-import { GapBlock, RelatedBonds } from '@/components/instruments/pages/yield-gap'
-import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
+import type { Ranking } from '@/components/instruments/pages/yield-tabs'
 import { BEING_BUILT, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
 import { isFundless } from '@/lib/instruments/bond-funds'
@@ -149,5 +143,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'yields', find }
+const source: InstrumentSource = { kind: 'yields', find, code: <TabCode /> }
 export default source

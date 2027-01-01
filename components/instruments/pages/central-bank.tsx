@@ -1,10 +1,6 @@
 import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import { BankDecisions, CycleActions, CyclesBlock, FallsBlock, MovesBlock, NextMeeting, RateHistory, RatePath, RatePaths, RateProbabilities, RatesBlock, ReturnsBlock, SharesBlock, StudyChapter, TabCode } from '@/components/instruments/tabs/central-bank'
 import SourceLines from '@/components/instruments/SourceLines'
-import { CycleActions, CyclesBlock, MovesBlock, RatesBlock, SharesBlock, StudyChapter } from '@/components/instruments/pages/bank-tabs'
-import { BankDecisions, NextMeeting } from '@/components/instruments/pages/decisions'
-import { RateHistory, RatePath, RatePaths } from '@/components/instruments/pages/forecasts'
-import { RateProbabilities } from '@/components/instruments/pages/probabilities'
-import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
@@ -75,5 +71,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'central-bank', find }
+const source: InstrumentSource = { kind: 'central-bank', find, code: <TabCode /> }
 export default source

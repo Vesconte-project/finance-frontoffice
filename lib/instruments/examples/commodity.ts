@@ -105,20 +105,21 @@ function stocksOf(product: keyof typeof PRODUCTS, order: number): Record<keyof t
   return { gulf: asKnownOn(all.gulf, LAST_DAY), midwest: asKnownOn(all.midwest, LAST_DAY), us: asKnownOn(all.us, LAST_DAY) }
 }
 /** The same week in the five calendar years before. */
-const sameWeek = (points: readonly SeriesPoint[], date: string) => {
-  const year = Number(date.slice(0, 4)), week = weekOf(date)
-  return points.flatMap((point, index) => (Number(point.date.slice(0, 4)) >= year - 5 && Number(point.date.slice(0, 4)) < year && weekOf(point.date) === week ? [{ value: point.value, index }] : []))
+const sameWeekOf = (points: readonly SeriesPoint[]) => {
+  const weeks: { year: number; value: number; index: number }[][] = Array.from({ length: 52 }, () => [])
+  points.forEach(({ date, value }, index) => weeks[weekOf(date)].push({ year: Number(date.slice(0, 4)), value, index }))
+  return (date: string) => { const year = Number(date.slice(0, 4)); return weeks[weekOf(date)].filter((one) => one.year >= year - 5 && one.year < year) }
 }
 function stocksView(points: readonly SeriesPoint[]): StocksView {
   const shown = points.filter((point) => point.date >= '2020')
   const series = [{ key: 'stocks', label: 'In storage', points: shown }]
-  const past = shown.map((point) => ({ date: point.date, same: sameWeek(points, point.date) }))
+  const sameWeek = sameWeekOf(points), past = shown.map((point) => ({ date: point.date, same: sameWeek(point.date) }))
   return {
     series, ranges: rangesFor(series, ['1Y', '3Y', 'All'], { unit: 'percent', tone: 'neutral' }),
     usual: { label: 'Same week, 5 years before', points: past.map(({ date, same }) => ({ date, low: Math.min(...same.map((item) => item.value)), high: Math.max(...same.map((item) => item.value)) })) },
     weeks: points.slice(-26).map((point, index) => {
       const at = points.length - 26 + index
-      const usual = sameWeek(points, point.date).filter((item) => item.index > 0).map((item) => points[item.index].value - points[item.index - 1].value)
+      const usual = sameWeek(point.date).filter((item) => item.index > 0).map((item) => points[item.index].value - points[item.index - 1].value)
       return { key: point.date, label: formatInstrumentDate(point.date).replace(/, \d+$/, ''), name: `Week to ${formatInstrumentDate(point.date)}`, values: [round(point.value - points[at - 1].value, 1)], tick: round(average(usual), 1) }
     }),
   }
@@ -195,7 +196,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
 /* ---------- Overview: the main chart ---------- */
 
 /** Of each week, the lowest and highest of the same week in the five years before, once there are five. */
-const usualWeeks = US_CRUDE.filter((point) => point.date >= '2020').map((point) => { const same = sameWeek(US_CRUDE, point.date).map((item) => item.value); return { date: point.date, low: Math.min(...same), high: Math.max(...same) } })
+const sameWeekOfCrude = sameWeekOf(US_CRUDE), usualWeeks = US_CRUDE.filter((point) => point.date >= '2020').map((point) => { const same = sameWeekOfCrude(point.date).map((item) => item.value); return { date: point.date, low: Math.min(...same), high: Math.max(...same) } })
 const SPARE_OUTPUT = monthlySeries('2010-01', { seed: 1129, noise: 0.18, absolute: true, decimals: 2, through: [['2010-01', 4.4], ['2011-09', 2.4], ['2016-06', 1.3], ['2018-10', 1.6], ['2020-06', 8.8], ['2022-08', 2.1], ['2024-02', 4.6], ['2025-12', 3.4], [LAST_MONTH, 2.9]] })
 const STOCKS_YEARS = US_CRUDE.filter((point) => point.date >= '2021-12-18').map((point) => point.value)
 /** The spare output of the producers' group, and what the first year of futures says against today: above zero, oil now costs more than oil later. */
@@ -310,7 +311,7 @@ const goldTonnes = QUARTERS.map((_, index) => BOUGHT.map(([from, to, stray]) => 
 goldTonnes[5][0] = 251
 goldTonnes[5][4] = 428
 const OUNCES = 32_150.7
-const goldQuarter = (quarter: string) => average(GOLD_PRICE.filter((point) => point.date.slice(0, 7) > monthsAfter(quarter, -3) && point.date.slice(0, 7) <= quarter).map((point) => point.value))
+const goldQuarter = (quarter: string) => { const before = monthsAfter(quarter, -3); return average(GOLD_PRICE.filter(({ date }) => { const month = date.slice(0, 7); return month > before && month <= quarter }).map((point) => point.value)) }
 const buyerItems = (values: readonly (readonly number[])[]): ColumnItem[] => QUARTERS.map((quarter, index) => ({
   key: quarter, label: `Q${Number(quarter.slice(5)) / 3} '${quarter.slice(2, 4)}`, name: quarterName(quarter), values: values[index], total: total(values[index]),
 }))
@@ -324,7 +325,7 @@ const MINES: readonly (readonly [start: number, tonnes: number, built: boolean])
 ]
 export const GOLD_SUPPLY: MetalSupply = {
   buyers: BUYERS,
-  demand: { tonnes: buyerItems(goldTonnes), dollars: buyerItems(goldTonnes.map((values, index) => values.map((value) => Math.round(value * OUNCES * goldQuarter(QUARTERS[index]))))) },
+  demand: { tonnes: buyerItems(goldTonnes), dollars: buyerItems(goldTonnes.map((values, index) => { const price = goldQuarter(QUARTERS[index]); return values.map((value) => Math.round(value * OUNCES * price)) })) },
   producers: producersOf(['output', 'exports', 'reserves'], [
     ['China', 'china', 104, 36, 10.4, 1.1, 4.9], ['Russia', 'russia', 98, 57, 9.3, 2.4, 18.8], ['Australia', 'australia', 134, -25, 8, 9.6, 18.8], ['Canada', 'canada', -108, 56, 5.6, 6.9, 5], ['United States', 'united-states', -104, 40, 4.5, 8.8, 4.7],
     ['Ghana', 'ghana', -1, 8, 4.1, 4.8, 1.6], ['Mexico', 'mexico', -102, 23, 3.7, 2.2, 2.2], ['Indonesia', 'indonesia', 114, -2, 3.5, 2, 5.6], ['Peru', 'peru', -75, -10, 3.4, 3.8, 3.9], ['Uzbekistan', 'uzbekistan', 64, 41, 3.3, 3.1, 2.8], ['South Africa', 'south-africa', 25, -29, 2.8, 5.4, 7.8], ['Brazil', 'brazil', -52, -10, 2.2, 1.4, 3.8], ['Switzerland', 'switzerland', 8, 47, 0, 21.3, 0], ['United Kingdom', 'united-kingdom', -2, 53, 0, 10.7, 0],

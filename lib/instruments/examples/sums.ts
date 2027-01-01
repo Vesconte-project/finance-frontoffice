@@ -25,6 +25,12 @@ export const monthsAfter = (from: string, count: number): string =>
 
 /** A series read by its dates. */
 export const byDate = (points: readonly SeriesPoint[]) => new Map(points.map((point) => [point.date, point.value]))
+/** Where a series is on a date, or first after it. */
+export function placeOn(points: readonly SeriesPoint[], date: InstrumentDate): number {
+  let from = 0, to = points.length
+  while (from < to) { const middle = (from + to) >> 1; if (points[middle].date < date) from = middle + 1; else to = middle }
+  return from
+}
 /** The last value on or before a date. */
 export function valueOn(points: readonly SeriesPoint[], date: InstrumentDate): number {
   let found = points[0].value

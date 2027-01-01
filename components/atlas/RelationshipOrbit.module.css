@@ -159,11 +159,13 @@
 }
 
 .halo {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
+  position: absolute;
+  width: calc(var(--across) + 1.5px);
+  aspect-ratio: 1;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
   opacity: 0.35;
-  transform-box: view-box;
+  translate: -50% -50%;
   animation: orbit-halo 3.2s ease-in-out infinite;
 }
 

@@ -54,4 +54,9 @@ export type InstrumentContents = Readonly<Record<string, InstrumentContent>>
  * A company and a fund share an address, so the funds' `find` is asked about every ticker, before the
  * company's band is drawn: it says no to a company from the registry's kind alone, without waiting for figures.
  */
-export type InstrumentSource = { kind: PageKind; find: (slug: string) => Promise<InstrumentContent | null> }
+export type InstrumentSource = {
+  kind: PageKind
+  find: (slug: string) => Promise<InstrumentContent | null>
+  /** What fetches the code of the tab the page is opened on, for the frame: a part of the page that is drawn before any tab. */
+  code?: ReactNode
+}

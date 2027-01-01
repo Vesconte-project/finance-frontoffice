@@ -2,8 +2,11 @@
  * A solid surface over a dimmed page, following the design system: no blur,
  * no glow. The panel fills the dialog box so a click outside it can only land
  * on the backdrop. Content owns its own padding.
+ *
+ * `:where()`: whoever opens it can give it another width or shape, whichever of
+ * the two style files the page happens to have last.
  */
-.dialog {
+:where(.dialog) {
   width: min(27rem, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -98,7 +101,7 @@
 
 .close:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 @keyframes dialog-enter {

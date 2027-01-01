@@ -1,11 +1,7 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import { AfterInflationBlock, ChangesBlock, DebtChapter, FallsBlock, FundReturnBlock, LevelsBlock, PolicyRatesBlock, PositionsChapter, RateChapter, RelatedChapter, ReturnsBlock, SharesBlock, TabCode, UsersChapter, YieldsBlock } from '@/components/instruments/tabs/currency'
 import SourceLines from '@/components/instruments/SourceLines'
-import { PositionsChapter } from '@/components/instruments/market/Positions'
-import { DebtChapter } from '@/components/instruments/pages/companies'
-import { AfterInflationBlock, FundReturnBlock, PolicyRatesBlock, YieldsBlock } from '@/components/instruments/pages/currency-pair'
-import { ChangesBlock, LevelsBlock, RateChapter, RelatedChapter, SharesBlock, UsersChapter } from '@/components/instruments/pages/currency-tabs'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
-import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { currencyChanges, currencyRelated, currencyShares, currencyStudy, currencyUsers, findCurrency, OWN_MONEY } from '@/lib/instruments/currency-source'
@@ -79,5 +75,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'currency', find }
+const source: InstrumentSource = { kind: 'currency', find, code: <TabCode /> }
 export default source

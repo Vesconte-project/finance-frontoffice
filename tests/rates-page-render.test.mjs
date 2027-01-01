@@ -50,7 +50,8 @@ const STANDINS = {
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children, 'aria-current': current }) => React.createElement('a', { href, className, 'aria-current': current }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/yields/qa', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
 }
 function load(file) {
@@ -798,14 +799,14 @@ test('a stretch nobody published that is open as the range starts leaves the lin
 
 test('interest and world shares that are not what the contract says did not load, and those nobody sent wait', () => {
   const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/pages/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
-  for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: part } } }), said)
+  for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: part } } }), said)
   const bare = { terms: [], now: { key: 'now', label: 'Last close', date: '2026-12-22', values: { 1: null }, why: 'there are no yields of that day' }, past: [] }
-  assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: bare } } } }), /No rates No rates on Dec 22, 2026: there are no yields of that day\./)
+  assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: bare } } } }), /No rates No rates on Dec 22, 2026: there are no yields of that day\./)
   // Without the choice of a past day nothing is said of one.
   const past = [{ key: '5Y', label: '5 years ago', date: '2021-12-22', values: { 1: null }, why: 'a maturity has no yield that day' }]
-  assert.doesNotMatch(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: { ...bare, past } } } } }), /2021/)
+  assert.doesNotMatch(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: { ...bare, past } } } } }), /2021/)
   const some = { ...bare, terms: [{ key: '1y', label: '1', name: 'Year 1', at: 0, to: 1 }, { key: '2y', label: '2', name: 'Year 2', at: 1, to: 2 }], now: { ...bare.now, values: { '1y': 3, '2y': null }, why: 'the yields of that day imply no possible rate' } }
-  assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: some } } } }), /No rates for the later years on Dec 22, 2026: the yields of that day imply no possible rate\./)
+  assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: some } } } }), /No rates for the later years on Dec 22, 2026: the yields of that day imply no possible rate\./)
   const { cycles } = read.readBankStudy(sent('/v1/instruments/central-bank:qa-reserve/study'), 'central-bank:qa-reserve')
   for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) {
     assert.match(block('yield-tabs', 'InterestBlock', { now: { state: 'ready', data: { interest: part } }, line: '10y' }), said)

@@ -7,7 +7,6 @@ import { ChoiceControl } from '@/components/instruments/Choice'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
-import { useAddressChoice } from '@/hooks/useAddressChoice'
 import { formatDayMonth } from '@/lib/format-date'
 import type { YieldMonth } from '@/lib/instruments/bonds'
 import type { YieldsByCountry } from '@/lib/instruments/countries'
@@ -16,6 +15,7 @@ import type { CurveNow, InterestByTerm } from '@/lib/instruments/rates'
 import type { InstrumentSeries, SeriesGap, SeriesRange } from '@/lib/instruments/view'
 import { GAP, POINTS } from './looks'
 import styles from './Bonds.module.css'
+import { useMonth } from '@/components/instruments/bonds/month'
 
 /** The blocks of a government's Overview, for its real page and for the drawn one. Each stands in the place its page gives it. */
 
@@ -57,12 +57,6 @@ export function YieldGap({ title, term, ariaLabel, line, of, gaps, note, instead
       <div className={styles.line} aria-busy={busy || undefined}>{instead ? <InPlaceOf place={chart}><div className={styles.instead}>{instead}</div></InPlaceOf> : chart}</div>
     </InstrumentPanel>
   )
-}
-
-/** The month the reader looks at: the last one, until another is chosen. */
-export function useMonth(months: readonly YieldMonth[]) {
-  const [key, choose] = useAddressChoice('month', months.map((month) => month.key), months[months.length - 1].key)
-  return { month: months.find((month) => month.key === key)!, choose }
 }
 
 export function MonthChoice({ months }: { months: readonly YieldMonth[] }) {

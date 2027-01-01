@@ -24,7 +24,8 @@ const STANDINS = {
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   '@/components/instruments/Related': { default: ({ label, connections }) => React.createElement('section', null, `${label} ${connections.length}`) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/stocks/QAFLC', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
 }
 function load(file) {
@@ -44,7 +45,7 @@ function load(file) {
   return exports
 }
 
-const { Exposure, Holdings, Income, Overview } = load('components/instruments/pages/fund-tabs.tsx')
+const [{ Exposure }, { Holdings }, { Income }, { Overview }] = ['exposure', 'holdings', 'income', 'overview'].map((tab) => load(`components/instruments/pages/fund-${tab}.tsx`))
 const read = load('lib/instruments/fund-reader.ts')
 const FilterChip = load('components/ui/FilterChip.tsx').default
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
@@ -226,10 +227,10 @@ test('what a fund is known not to have is given no place while the rest comes', 
 })
 
 test('the page of a fund asks for nothing of Exposure that the fund is known not to have', async () => {
-  const asked = [], source = 'lib/instruments/fund-source', lazy = 'components/instruments/pages/fund-lazy', nothing = () => null
+  const asked = [], source = 'lib/instruments/fund-source', tabs = 'components/instruments/tabs/fund', nothing = () => null
   const wait = (name) => async () => { asked.push(name); return { state: 'ready', data: null } }
   STANDINS[`@/${source}`] = { findFund: async () => ({ fund: { symbol: 'QAFLB', name: 'Qa Bonds ETF', currency: 'USD', line: null }, band: { value: null, change: null }, has: { exposure: true, income: Promise.resolve(false) } }), fundMembers: wait('members'), fundMoves: wait('exposure'), moneyAsked: async () => null }
-  STANDINS[`@/${lazy}`] = { Exposure: nothing, Holdings: nothing, Income: nothing, Overview: nothing }
+  STANDINS[`@/${tabs}`] = { Exposure: nothing, Holdings: nothing, Income: nothing, Overview: nothing }
   const content = await load('components/instruments/pages/fund.tsx').default.find('QAFLB'), { sawPart } = load('lib/instruments/listed-funds.ts')
   // One tab is known; the other comes with its answer.
   assert.deepEqual([Object.keys(content.tabs), Object.keys(content.unsure)], [['overview', 'holdings', 'exposure', 'income'], ['income']])

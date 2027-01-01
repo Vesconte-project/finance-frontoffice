@@ -35,7 +35,10 @@ test('site scroll has one root runtime with standard, operational, and narrative
   assert.match(appLayout, /ScrollExperience profile="operational"/)
   assert.match(homepage, /ScrollExperience profile="narrative"/)
   assert.match(runtime, /new Lenis/)
-  assert.match(runtime, /gsap\.ticker\.add/)
+  // GSAP comes with the page that has a scene: the runtime is on every page, and brings none of it.
+  assert.match(runtime, /ticker\.add\(move\)/)
+  assert.match(runtime, /^import type \{ SceneTools \} from '\.\/scroll-scenes'$/m)
+  assert.deepEqual(['app', 'components', 'lib', 'hooks'].flatMap(walkRuntimeFiles).filter((file) => /^import (?!type).*from '(gsap|gsap\/ScrollTrigger|.*\/scroll-scenes)'$/m.test(readRepoFile(file))).sort(), ['components/marketing/HeroConstellation.tsx', 'components/motion/scroll-scenes.ts'])
   assert.match(runtime, /registerScene/)
   assert.match(runtime, /acquireLock/)
   assert.match(runtime, /prefers-reduced-motion: reduce/)

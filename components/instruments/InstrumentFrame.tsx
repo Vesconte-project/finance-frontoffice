@@ -3,6 +3,7 @@ import layout from '@/app/(app)/stocks/[ticker]/StockTickerLayout.module.css'
 import OfferedChoices from '@/components/instruments/OfferedChoices'
 import InstrumentBand from '@/components/instruments/InstrumentBand'
 import { InstrumentTabSwipe } from '@/components/instruments/InstrumentTabs'
+import TabPlace from '@/components/instruments/TabPlace'
 import TickerUniverse from '@/components/stocks/TickerUniverse'
 import page from '@/components/instruments/InstrumentPage.module.css'
 import { tabsOf, type InstrumentContent } from '@/lib/instruments/page'
@@ -31,7 +32,7 @@ export default function InstrumentFrame({
       <div className={layout.page} data-stock-ticker-layout="" data-instrument-page={identity.kind}>
         <TickerUniverse node={identity.code ?? identity.name} />
         <InstrumentBand identity={identity} basePath={basePath} mark={mark} />
-        <div className={cn(layout.content, page.content)} data-arrival-part="content">{children}</div>
+        <TabPlace className={cn(layout.content, page.content)}>{children}</TabPlace>
         <InstrumentTabSwipe basePath={basePath} />
       </div>
     </OfferedChoices>

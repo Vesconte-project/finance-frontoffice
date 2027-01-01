@@ -1,23 +1,8 @@
 import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
+import { AllCompaniesBlock, AllEvents, AveragePriceBlock, BuyingChapter, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, FallsBlock, ForeignCompaniesBlock, HomeChoices, HomePricesChapter, HomesAndIncomesBlock, LettingChapter, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, ReturnsBlock, SectorsBlock, StockMarketChapter, StudyChapter, TabCode } from '@/components/instruments/tabs/country'
 import SourceLines from '@/components/instruments/SourceLines'
-import { ConnectedBlock } from '@/components/instruments/pages/connected'
-import { StockMarketChapter } from '@/components/instruments/pages/country-market'
-import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
 import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
-import { DaysBlock, DecisionsBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
-import { RegionsChapter } from '@/components/instruments/pages/country-regions'
-import { BuyingChapter, LettingChapter } from '@/components/instruments/homes/HomeChapters'
-import { HomeChoices } from '@/components/instruments/homes/HomeChoices'
-import { AveragePriceBlock, HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, CommercialPricesBlock } from '@/components/instruments/pages/country-property'
-import { CountryLineBlock, CountryLineRoom, OtherCountriesChapter } from '@/components/instruments/pages/country-figures'
-import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
-import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
-import { OwnersBlock } from '@/components/instruments/pages/owners'
-import { PropertyCompaniesBlock } from '@/components/instruments/pages/property-companies'
-import { RelatedChapter } from '@/components/instruments/pages/market-related'
-import { ReturnPartsBlock } from '@/components/instruments/pages/return-parts'
-import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, COST_OF_LIVING_ELSEWHERE, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { decisionMoves, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
@@ -171,18 +156,18 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const costOfLiving = async (view: TabView) => {
     const known = view.known ?? null, level = countryLine('price_level', id, known), { homes, companies: firms } = electricityOf(id, known), gas = countryLine('gas_homes', id, known), countries = comparedCountries(COST_MEASURES, known)
     const at = { name, page: instrumentHref('country', slug, 'cost-of-living') }, after = { ...at, first: level }, has = hasAny([level, homes, firms, gas])
-    const others = async (unplaced?: true): Promise<RealBlocks> => { const here = await inHand(countries); return { others: { whole: (_, waiting) => <OtherCountriesChapter {...after} id={id} tab="cost-of-living" measures={COST_MEASURES} compared={here ?? countries} waiting={waiting} unplaced={unplaced} /> } } }
+    const others = async (unplaced?: true): Promise<RealBlocks> => { const here = await inHand(countries); return { others: { whole: (_, waiting) => <CostInCountriesChapter {...after} id={id} tab="cost-of-living" measures={COST_MEASURES} compared={here ?? countries} waiting={waiting} unplaced={unplaced} /> } } }
     const drawn = async () => {
       if (!(await has)) return <BeingBuiltTab tab={COST_OF_LIVING_ELSEWHERE} name={name} real={await others(true)} />
       const [levelHere, homesHere, firmsHere, gasHere] = await Promise.all([inHand(level), inHand(homes), inHand(firms), inHand(gas)])
       return (
         <BeingBuiltTab tab={COSTS} name={name} real={{
-          level: { blocks: { 'Price level': (waiting) => <CountryLineBlock {...at} {...LEVEL} line={levelHere ?? level} waiting={waiting} /> } },
+          level: { blocks: { 'Price level': (waiting) => <CostOfLivingBlock {...at} {...LEVEL} line={levelHere ?? level} waiting={waiting} /> } },
           electricity: { blocks: {
-            Homes: (waiting) => <CountryLineBlock {...after} title="Homes" figure="electricity_homes" line={homesHere ?? homes} waiting={waiting} />,
-            Companies: (waiting) => <CountryLineBlock {...after} title="Companies" figure="electricity_companies" line={firmsHere ?? firms} waiting={waiting} />,
+            Homes: (waiting) => <CostOfLivingBlock {...after} title="Homes" figure="electricity_homes" line={homesHere ?? homes} waiting={waiting} />,
+            Companies: (waiting) => <CostOfLivingBlock {...after} title="Companies" figure="electricity_companies" line={firmsHere ?? firms} waiting={waiting} />,
           } },
-          gas: { blocks: { 'Gas for homes': (waiting) => <CountryLineBlock {...after} figure="gas_homes" line={gasHere ?? gas} waiting={waiting} /> } },
+          gas: { blocks: { 'Gas for homes': (waiting) => <CostOfLivingBlock {...after} figure="gas_homes" line={gasHere ?? gas} waiting={waiting} /> } },
           ...(await others()),
         }} />
       )
@@ -207,5 +192,5 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'country', find }
+const source: InstrumentSource = { kind: 'country', find, code: <TabCode /> }
 export default source

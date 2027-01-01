@@ -67,7 +67,7 @@ export function instrumentLayout(source: InstrumentSource) {
     const { slug } = await params
     const content = await findInstrument(source, slug)
     if (!content) notFound()
-    return <InstrumentFrame content={content} basePath={instrumentHref(source.kind, slug)}>{children}</InstrumentFrame>
+    return <>{source.code}<InstrumentFrame content={content} basePath={instrumentHref(source.kind, slug)}>{children}</InstrumentFrame></>
   }
 }
 

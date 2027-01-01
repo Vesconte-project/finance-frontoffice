@@ -7,7 +7,7 @@ import ChartFrame, { ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
-import { labelPosition } from '@/lib/chart-labels'
+import { labelPosition, plotPercent } from '@/lib/chart-labels'
 import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry, type OrbitGeometry, type OrbitInput, type OrbitNode } from '@/lib/relationship-orbit'
 import { OrbitReading, hueStyle, orbitHref, orbitValue, useOrbitFocus, zoneName, type OrbitCompany, type OrbitZone } from './OrbitFocus'
 import styles from './RelationshipOrbit.module.css'
@@ -199,7 +199,6 @@ function Drawing({ geometry, shared, patternId }: PartProps & { patternId: strin
       {geometry.nodes.map((node, index) => (
         <Tie key={node.symbol} node={node} index={index} origin={origin} shared={shared} />
       ))}
-      <circle cx={centre.x} cy={centre.y} r={core + 10} className={styles.halo} style={origin} />
       <circle cx={centre.x} cy={centre.y} r={core} className={styles.core} />
       <circle cx={centre.x - core * 0.32} cy={centre.y - core * 0.36} r={core * 0.34} className={styles.shine} />
     </>
@@ -248,6 +247,8 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
   const touch = useRef(false)
   return (
     <>
+      {/* Over the drawing and not in it: what moves inside an SVG has the browser draw all of it again, at every frame, for as long as the page is open. */}
+      <span className={styles.halo} style={{ left: plotPercent(centre.x, box.width), top: plotPercent(centre.y, box.height), '--across': plotPercent(2 * (geometry.core + 10), box.width) } as CSSProperties} data-orbit-halo="" aria-hidden="true" />
       {geometry.rings.filter((item) => item.labelled).map((item) => (
         <span
           key={item.value}

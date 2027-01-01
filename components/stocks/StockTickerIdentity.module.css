@@ -443,7 +443,7 @@
   }
 
   .brand:focus-visible {
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 }
 

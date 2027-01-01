@@ -144,7 +144,7 @@ test('figures that come after the band are said in it when they come, with the c
   await expect(band(page)).toContainText('without dividends', { timeout: 15_000 })
 })
 
-/** When the sign-in starts, React draws every part anew that is still on its way, whatever the page does. Here the page's own doing counts. */
+/** When the sign-in starts, React draws a part whose piece of the page is still to come from its figures, if those are here. It is put in once, and the copy that comes late is never seen: here the copies count. */
 const withoutSignIn = (context: BrowserContext) => context.route(/\/npm\/@clerk\//, (route) => route.abort())
 
 test('the chart that the server sends is the one that stays, when the choice that comes with it is there first', async ({ context, page }) => {
@@ -192,7 +192,6 @@ test('the chart that the server sends is the one that stays, when the choice tha
 // The level comes while the falls are still out, or have just not come: what says which index it is then comes a moment after the chart.
 for (const [slug, name] of [['qa-late-swings', 'Level'], ['qa-slow', 'Growth']] as const) test(`the main chart is put on the page once, also when its level comes first (${slug})`, async ({ context }) => {
   test.setTimeout(60_000)
-  await withoutSignIn(context)
   await context.addInitScript(() => {
     const charts: Element[] = []
     Object.assign(window, { charts })

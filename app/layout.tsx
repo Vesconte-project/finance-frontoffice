@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { ClerkProvider } from '@clerk/nextjs'
 import AnalyticsProvider from '@/components/analytics/AnalyticsProvider'
 import SiteChromeMotion from '@/components/marketing/SiteChromeMotion'
+import SignInInTurn from '@/components/auth/SignInInTurn'
 import { ScrollRuntimeProvider } from '@/components/motion/ScrollRuntime'
 import TabTitleWhileLoading from '@/components/TabTitleWhileLoading'
 import RestoredPage from '@/components/arrival/RestoredPage'
@@ -10,6 +11,7 @@ import ConditionalFooter from '@/components/ConditionalFooter'
 import SiteFooter from '@/components/SiteFooter'
 import ThemeSync from '@/components/theme/ThemeSync'
 import { clerkAppearance } from '@/lib/clerk-appearance'
+import { earlyInputScript } from '@/lib/early-input'
 import { BROWSER_MEASUREMENT } from '@/lib/measurement'
 import { HOME_TITLE, PAGE_TITLE_TEMPLATE } from '@/lib/page-title'
 import { siteOrigin } from '@/lib/site-url'
@@ -115,10 +117,12 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: earlyInputScript() }} />
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeSync />
         <ClerkProvider appearance={clerkAppearance}>
+          <SignInInTurn />
           <ScrollRuntimeProvider defaultProfile="standard">
             <RestoredPage />
             <SiteChromeMotion />

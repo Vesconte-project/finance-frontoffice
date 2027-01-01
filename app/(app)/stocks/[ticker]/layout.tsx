@@ -38,7 +38,7 @@ export function generateMetadata({ params }: Pick<StockTickerLayoutProps, 'param
 export default async function StockTickerLayout({ children, params }: StockTickerLayoutProps) {
   const { ticker: param } = await params
   const ticker = tickerFromParam(param), fund = await findInstrument(funds, ticker), page = instrumentHref('fund', ticker)
-  if (fund) return <InstrumentFrame content={fund} basePath={page}><OwnTabs kind="fund" page={page}>{children}</OwnTabs></InstrumentFrame>
+  if (fund) return <>{funds.code}<InstrumentFrame content={fund} basePath={page}><OwnTabs kind="fund" page={page}>{children}</OwnTabs></InstrumentFrame></>
   const chromeData = getStockTickerChromeData(param)
   // Its reader, the tab bar, says when it failed; it is not there yet while the tabs are awaited.
   chromeData.catch(() => {})

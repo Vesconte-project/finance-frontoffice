@@ -5,8 +5,8 @@ import { inHand } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { hadPart } from '@/lib/instruments/listed-funds'
 import type { InstrumentSource, TabView } from '@/lib/instruments/page'
+import { Exposure, Holdings, Income, Overview, TabCode } from '@/components/instruments/tabs/fund'
 import { timesOf } from '@/lib/instruments/times-source'
-import { Exposure, Holdings, Income, Overview } from './fund-lazy'
 
 /** One fund, by its ticker and the currency it trades in. */
 type Fund = { code: string; page: string; traded: string | null }
@@ -59,6 +59,7 @@ function FundIncomeTab({ code, page, traded, view }: Fund & { view: TabView }) {
 /** Funds, from the backend. A fund that never paid has no Income; the tabs of its kind that no fund has wait for their figures. */
 const source: InstrumentSource = {
   kind: 'fund',
+  code: <TabCode />,
   async find(slug) {
     const found = await findFund(slug)
     if (!found) return null
