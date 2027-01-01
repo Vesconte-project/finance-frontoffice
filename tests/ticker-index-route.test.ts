@@ -231,3 +231,54 @@ test('ticker index deadline also covers a stalled response body', async () => {
     restoreEnv()
   }
 })
+
+/** The route over one answer of the backend. */
+async function served(answer: () => Response): Promise<Response> {
+  const restoreEnv = preserveEnv()
+  const originalFetch = globalThis.fetch
+  const originalConsoleError = console.error
+  process.env.BACKEND_BASE_URL = 'https://backend.example.test'
+  globalThis.fetch = async () => answer()
+  console.error = () => {}
+  try {
+    return await GET(new Request('https://site.example.test/api/tickers/index'))
+  } finally {
+    console.error = originalConsoleError
+    globalThis.fetch = originalFetch
+    restoreEnv()
+  }
+}
+
+const LONG_LIST = JSON.stringify({ version: 'v', items: Array.from({ length: 20_000 }, (_, row) => ({
+  id: `QA${row}`, kind: 'company', code: `QA${row}`, name: `Qa Énergie Avançada ${row} S.A.`, exchange: 'NASDAQ', hasSignals: false,
+  entity_id: `qa_${String(row).padStart(12, '0')}`, lei: String(row).padStart(20, '0'), legal_name: `QA ÉNERGIE AVANÇADA ${row} S.A.`,
+  sibling_symbols: [`QA${row}`, `QA${row}.F`], currency: 'EUR', exchangeMic: 'XPAR',
+})) })
+
+test('a list of any size leaves in small pieces, with every row', async () => {
+  const response = await served(() => new Response(LONG_LIST, { headers: { 'content-type': 'application/json', etag: '"v"' } }))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'application/json')
+  assert.equal(response.headers.get('content-length'), null)
+  const pieces: Uint8Array[] = []
+  for await (const piece of response.body as unknown as AsyncIterable<Uint8Array>) pieces.push(piece)
+  const bytes = Buffer.concat(pieces)
+  assert.ok(bytes.length > 4_500_000, `${bytes.length} bytes`)
+  assert.ok(Math.max(...pieces.map((piece) => piece.length)) <= 64 * 1024)
+  const { version, items } = JSON.parse(bytes.toString('utf8'))
+  assert.equal(version, 'v')
+  assert.deepEqual(items.filter((item: { beingBuilt?: true }) => !item.beingBuilt), JSON.parse(LONG_LIST).items)
+  assert.ok(items.some((item: { beingBuilt?: true }) => item.beingBuilt))
+})
+
+test('a list that the backend cuts in the middle is an error from its first byte, with nothing to keep it by', async () => {
+  let asked = 0
+  const response = await served(() => new Response(new ReadableStream({ pull(controller) {
+    if (asked++) controller.error(new TypeError('terminated'))
+    else controller.enqueue(new TextEncoder().encode(LONG_LIST.slice(0, 3_000_000)))
+  } }), { headers: { 'content-type': 'application/json', etag: '"v"' } }))
+  assert.equal(response.status, 502)
+  assert.equal(response.headers.get('etag'), null)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+  assert.deepEqual(await response.json(), { error: 'backend_unreachable' })
+})
