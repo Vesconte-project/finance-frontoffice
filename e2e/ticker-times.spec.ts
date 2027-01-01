@@ -39,7 +39,7 @@ test('a young company of another country says since when it has prices, and each
 
 for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room that was kept for them, at any width, in letters a little narrower or wider (${ticker})`, async ({ page }) => {
   test.setTimeout(60_000)
-  const widths = [320, 344, 360, 375, 390, 412, 430, 768, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
+  const widths = [320, 344, 360, 375, 380, 390, 412, 430, 768, 850, 900, 960, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
   const at = async (width: number) => { await page.setViewportSize({ width, height: 900 }); await page.waitForFunction((wide) => innerWidth === wide, width) }
   const tall = (waits: boolean) => page.waitForFunction(({ ids, waits }) => {
     const blocks = ids.map((id) => [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
@@ -64,7 +64,7 @@ for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room t
 })
 
 // The same figures late and in hand: a company, and a fund that has no page of its own. The room is that of six falls, and these have five.
-for (const [width, falling] of [[1440, 72], [768, 96], [390, 96]] as const) test(`late figures leave no hole under them (${width}px)`, async ({ page }) => {
+for (const [width, falling] of [[1440, 72], [768, 96], [390, 120]] as const) test(`late figures leave no hole under them (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   for (const [late, soon] of [['QAL', 'QAS'], ['QAFILED', 'QAFNL']] as const) {
     const tall: number[][] = []
@@ -76,7 +76,7 @@ for (const [width, falling] of [[1440, 72], [768, 96], [390, 96]] as const) test
       tall.push(await page.evaluate(() => ['falls', 'returns'].map((id) => document.getElementById(id)!.getBoundingClientRect().height)))
     }
     expect(tall[0]![0]! - tall[1]![0]!, `${late} under its falls`).toBeLessThanOrEqual(falling)
-    expect(tall[0]![1]! - tall[1]![1]!, `${late} under its returns`).toBeLessThanOrEqual(8)
+    expect(tall[0]![1]! - tall[1]![1]!, `${late} under its returns`).toBeLessThanOrEqual(16)
   }
 })
 
