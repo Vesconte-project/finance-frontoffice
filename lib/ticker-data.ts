@@ -156,6 +156,9 @@ export type TickerPageSummary = Partial<import('./listing-lifecycle').Lifecycle>
    * with `parseTrackedListings` (lib/display-currency.ts).
    */
   listings?: unknown
+  /** Where the company is from, and where this listing trades. Absent on an older backend; read them with `companyCountry` (lib/company-countries.ts). */
+  homeCountry?: unknown
+  listedCountry?: unknown
   /**
    * Set when the summary was asked for in a display currency: the amounts
    * stay as reported, with the backend's `money` annotations beside them.

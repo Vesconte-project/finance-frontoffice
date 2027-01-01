@@ -329,8 +329,10 @@ export function tickerSummaryFixture(ticker) {
       ticker, about: 'A synthetic company description for browser QA.',
       ...(ticker === 'QAS' ? { aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance' } : { aboutSource: 'data_ops', aboutSourceName: null }), aboutFetchedAt: '2026-10-30T23:55:00Z',
       returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [],
-      profile: [], portfolio: [], distributions: [], risk: [],
+      profile: ticker === 'QAM' ? [{ label: 'Country', value: 'US' }] : [], portfolio: [], distributions: [], risk: [],
     } } : {}),
+    // Of a country and listed in another. The others are as an older backend sends them.
+    ...(ticker === 'QAM' ? { homeCountry: countryFixture('QN', 'qa-north', 'Qa North'), listedCountry: countryFixture('US', 'qa-south', 'Qa South') } : {}),
     ...(FUND_PROFILES[ticker] ? { profile: { ticker, aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance', aboutFetchedAt: '2026-10-30T23:55:00Z', returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [], profile: [], portfolio: [], distributions: [], risk: [], ...FUND_PROFILES[ticker] } } : {}),
     componentMissingInputs: [],
     ...(ticker === 'QAPART' ? { scorecard: partialScorecardFixture() } : {}),
@@ -339,6 +341,8 @@ export function tickerSummaryFixture(ticker) {
     ...listingsFixture(ticker),
   }
 }
+
+const countryFixture = (code, slug, name) => ({ code, page: { id: `country:${slug}`, kind: 'country', name, hasPage: true } })
 
 /** What the source of a fund says of it. QAFNL's whole list is not held, so its largest holdings and its sectors are these. */
 const FUND_PROFILES = {
