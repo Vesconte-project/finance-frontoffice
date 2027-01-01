@@ -19,6 +19,8 @@ import { moment } from './when.mjs'
  * - `yields:united-states`   the same reports and changes, beside auctions (instrument-auctions.mjs); every other refuses the word, as a backend that does not know them
  * - any other: the backend does not know the question
  */
+/** The day these answers are of. */
+const TODAY = '2026-12-25'
 const PERCENT = { kind: 'percent', currency: null }, DAY = 86_400_000
 const plus = (date, days) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10)
 const round = (value) => Number(value.toFixed(4))
@@ -92,10 +94,11 @@ export function instrumentEventsFixture(path, query = new URLSearchParams()) {
   const known = query.get('known_on')
   if (known && known < '2026-12-01') return { status: 404, body: { detail: 'Nothing is known of that day.', knownFrom: '2026-12-01' } }
   if (query.get('kind') === 'auction') return auctionsOf(id, ANSWERS[id]().instrument.name, query) ?? { status: 422, body: { detail: 'Input should be release, rate_change or meeting' } }
-  const from = query.get('from'), to = query.get('to'), kind = query.get('kind')
+  // What is to come is counted from the day these answers are of, or a meeting to come would be over once the tests run after it.
+  const kind = query.get('kind'), asked = query.get('from'), from = kind === 'meeting' && asked > TODAY ? TODAY : asked, to = query.get('to')
   // A backend from before the meetings refuses the question.
   if (kind === 'meeting' && !MEETING_BANKS[id]) return { status: 422, body: { detail: 'Input should be release or rate_change' } }
-  const whole = ANSWERS[id](from ?? '2026-12-25')
+  const whole = ANSWERS[id](from ?? TODAY)
   const body = { ...whole, knownOn: known, of: whole.of.filter((one) => !kind || one.kind === kind), events: whole.events.filter((one) => (!kind || one.kind === kind) && (!from || one.date >= from) && (!to || one.date <= to)) }
   return { status: 200, body, delayMs: LATE[id] ?? 0 }
 }
