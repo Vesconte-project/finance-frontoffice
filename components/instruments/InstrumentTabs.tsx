@@ -22,7 +22,8 @@ const KINDS = Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]
 export default function InstrumentTabs({ kind, name, basePath }: { kind: InstrumentKind; name: string; basePath: string }) {
   const tabs = useShownTabs(), kept = useMayHaveRow(), offered = offersChoice(tabs)
   if (!offered && !kept) return null
-  const row = <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" revealFocused onNear={(key) => fetchTab(kind, key)} aria-label={`${name} pages`} />
+  const { row: own } = INSTRUMENT_KINDS[kind]
+  const row = <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface={own?.analytics ?? 'instrument_nav'} revealFocused={!own} onNear={(key) => fetchTab(kind, key)} aria-label={own?.label ?? `${name} pages`} />
   return offered ? row : <div className={styles.tabsPlace} aria-hidden="true">{row}</div>
 }
 

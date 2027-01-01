@@ -4,11 +4,12 @@ import { notFound, redirect } from 'next/navigation'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
 import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
 import LeaveWithout from '@/components/instruments/LeaveWithout'
+import OwnTabs from '@/components/instruments/OwnTabs'
 import { Said } from '@/components/instruments/OfferedChoices'
 import { instrumentHref, tickerFromParam } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
-import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
-import { companyTitle } from '@/lib/page-title'
+import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView, type TickerTabProps } from '@/lib/instruments/page'
+import { brandedTitle, companyTabTemplate } from '@/lib/page-title'
 import { carryViewParams, heldIn, TAB_PARAMS, VIEW_PARAMS } from '@/lib/view-params'
 
 /**
@@ -19,6 +20,7 @@ import { carryViewParams, heldIn, TAB_PARAMS, VIEW_PARAMS } from '@/lib/view-par
 type Asked = Promise<Record<string, string | string[] | undefined>>
 type SlugParams = Promise<{ slug: string }>
 type TabParams = Promise<{ slug: string; tab?: string[] }>
+type TickerParams = Promise<{ ticker: string }>
 export type InstrumentPageProps = { params: TabParams; searchParams: Asked }
 
 /** The layout, the page and its title each need the instrument: one request asks its source once. */
@@ -41,16 +43,17 @@ function tabOf(content: InstrumentContent, key?: string) {
  * One tab, with the page-wide choices of the address: the same reading as the band's and the blocks'.
  * `basePath` is the page's own address, without a tab, as in `InstrumentFrame`.
  */
-export async function InstrumentTab({ basePath, content, tab, searchParams }: { basePath: string; content: InstrumentContent; tab?: string; searchParams: Asked }) {
+export async function InstrumentTab({ basePath, content, tab, searchParams, own }: { basePath: string; content: InstrumentContent; tab?: string; searchParams: Asked; /** Draws a tab that its route file draws. */ own?: () => Promise<ReactNode> }) {
   const found = tabOf(content, tab)
   if (!found) notFound()
   const asked = await searchParams
   // The first of two, as the browser reads them.
   const address = { get: (name: string) => [asked[name]].flat()[0] ?? null }, held = heldIn(content.choices ?? {}, address, content.awaited)
   const page = carryViewParams(basePath, held), has = found.drawn && content.unsure?.[found.drawn.key]
-  if (!found.drawn) redirect(page)
+  // A tab that left the row still answers at its address, if a file draws it.
+  if (!found.drawn) return own ? own() : redirect(page)
   const view: TabView = Object.fromEntries([...VIEW_PARAMS.map((param) => [param, held.get(param)]), ...TAB_PARAMS.map((param) => [param, address.get(param)])].filter(([, value]) => value !== null))
-  const drawn = <>{await found.drawn.draw(view)}{content.says ? <Suspense><Said {...content.says(view)} /></Suspense> : null}</>
+  const drawn = <>{found.drawn.draw ? await found.drawn.draw(view) : await own?.()}{content.says ? <Suspense><Said {...content.says(view)} /></Suspense> : null}</>
   if (!has) return drawn
   // Whether the page has the tab is an answer of today: a past day does not wait for it.
   return <>{held.get('known') !== null ? drawn : <Suspense fallback={<InstrumentLoading />}><Once has={has}>{drawn}</Once></Suspense>}<LeaveWithout has={has} to={page} /></>
@@ -61,13 +64,16 @@ async function Once({ has, children }: { has: Promise<boolean>; children: ReactN
   return await has ? <>{children}</> : null
 }
 
-/** `app/(app)/<place>/[slug]/layout.tsx` */
+/** `app/(app)/<place>/[slug]/layout.tsx`, and that of `/stocks/[ticker]`, a place that two kinds share. */
 export function instrumentLayout(source: InstrumentSource) {
-  return async function InstrumentLayout({ children, params }: { children: ReactNode; params: SlugParams }) {
-    const { slug } = await params
+  return async function InstrumentLayout({ children, params }: { children: ReactNode; params: SlugParams | TickerParams }) {
+    const named = await params, shared = 'ticker' in named, slug = shared ? tickerFromParam(named.ticker) : named.slug
     const content = await findInstrument(source, slug)
     if (!content) notFound()
-    return <>{source.code}<InstrumentFrame content={content} basePath={instrumentHref(source.kind, slug)}>{children}</InstrumentFrame></>
+    const { kind } = content.identity
+    const frame = <InstrumentFrame content={content} basePath={instrumentHref(kind, slug)}>{children}</InstrumentFrame>
+    // Around the frame: inside it a tab may wait, and after that a redirect is no longer a real one.
+    return <>{content.code ?? source.code}{shared ? <OwnTabs kind={kind} slug={slug}>{frame}</OwnTabs> : frame}</>
   }
 }
 
@@ -95,28 +101,35 @@ export function tabMetadata(content: InstrumentContent | null, tab: readonly str
   return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.description ? { description: content.description } : {}), ...(content.mark ? NOT_INDEXED : {}) }
 }
 
-export type FundProps = { params: Promise<{ ticker: string }>; searchParams: Asked }
+type TickerProps = { params: TickerParams; searchParams: Asked }
 
-/** The title of a fund's overview leads with its ticker, as a company's does: "SPY · SPDR S&P 500 ETF Trust". */
-export function fundMetadata({ identity }: InstrumentContent): Metadata {
-  return { title: companyTitle({ ticker: identity.code ?? identity.name, name: identity.name }) }
+/** Until a page under a ticker has its own title, and before the name of each of its tabs but the first, which is in the layout's segment and writes the whole. */
+export async function tickerMetadata({ params }: { params: TickerParams }): Promise<Metadata> {
+  const ticker = tickerFromParam((await params).ticker)
+  return { title: { template: companyTabTemplate(ticker), absolute: brandedTitle(ticker) } }
 }
 
 /**
- * `app/(app)/stocks/[ticker]/<tab>/page.tsx`, for a tab that only funds have. The ticker layout draws the frame.
- * A ticker without a fund page of its own has none of these tabs, so its address leads to the page it has.
+ * `app/(app)/stocks/[ticker]/<tab>/page.tsx`, and `page.tsx` for the first tab: one short file for each tab, which names it and, for
+ * a company's, what draws it. A company's tabs are drawn on the server, and Next keeps the code of each apart only by its route file.
+ * One that the page does not have leads to the page itself.
  */
-export function fundTabPage(source: InstrumentSource, tab: string) {
-  return async function FundTabPage({ params, searchParams }: FundProps) {
+export function tickerTab(source: InstrumentSource, tab: string, Own?: (props: TickerTabProps) => Promise<ReactNode>) {
+  const find = async (params: TickerParams) => {
     const ticker = tickerFromParam((await params).ticker), content = await findInstrument(source, ticker)
-    if (!content) redirect(instrumentHref('fund', ticker))
-    return <InstrumentTab basePath={instrumentHref('fund', ticker)} content={content} tab={tab} searchParams={searchParams} />
+    if (!content) notFound()
+    return { ticker, content, basePath: instrumentHref(content.identity.kind, ticker) }
   }
-}
-
-/** The title of that tab: the layout puts the ticker before it. */
-export async function fundTabMetadata(source: InstrumentSource, tab: string, params: FundProps['params']): Promise<Metadata> {
-  const content = await findInstrument(source, tickerFromParam((await params).ticker))
-  if (!content) return { title: 'Not found', ...NOT_INDEXED }
-  return { title: INSTRUMENT_KINDS.fund.tabs.find(({ key }) => key === tab)?.label }
+  const named = ({ identity: { kind } }: InstrumentContent) => INSTRUMENT_KINDS[kind].tabs.find(({ key }) => key === tab)
+  return {
+    async Page({ params, searchParams }: TickerProps) {
+      const { ticker, content, basePath } = await find(params)
+      if (!named(content)) redirect(basePath)
+      return InstrumentTab({ basePath, content, tab, searchParams, own: Own && (() => Own({ ticker, searchParams })) })
+    },
+    async metadata({ params }: TickerProps): Promise<Metadata> {
+      const { content } = await find(params), item = named(content)
+      return item && content.meta ? content.meta(item) : { title: 'Not found', ...NOT_INDEXED }
+    },
+  }
 }

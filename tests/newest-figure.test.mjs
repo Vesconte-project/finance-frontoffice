@@ -11,7 +11,7 @@ import { pages } from './listing-pages.mjs'
 const past = (from, value = 20) => Array.from({ length: 12 }, (_, week) => [from + week * 7, value + week])
 /** The text of some tabs, without the name that a missing mark says to a screen reader. */
 const read = async (names, over) => (await pages(names, over)).map((page) => page.replace(/\|[^|]+: (?=\|Not available now)/g, ''))
-const valuation = async (multiples, over) => (await read(['valuation/'], { ticker: 'QAV', listing: 'USD', market: 'USD', accounts: 'USD', price: 100, dividend: [1, 'USD'], multiples, ...over }))[0]
+const valuation = async (multiples, over) => (await read(['valuation'], { ticker: 'QAV', listing: 'USD', market: 'USD', accounts: 'USD', price: 100, dividend: [1, 'USD'], multiples, ...over }))[0]
 /** The row of one multiple in the list of the four. */
 const rowOf = (page, label) => page.slice(page.indexOf(`|${label}|`, page.indexOf('|All four|'))).split('|').slice(1, 5)
 
@@ -60,7 +60,7 @@ const UNITS = {
  * The Fundamentals and Business tabs of a fund whose reported rows are `rows`, with another field for each in its profile.
  * Without `units`, no row says its unit: an answer from before they did.
  */
-const fund = (rows, profile = {}, units = true) => read(['fundamentals/', 'business/'], {
+const fund = (rows, profile = {}, units = true) => read(['fundamentals', 'business'], {
   ticker: 'QAF', listing: 'USD', market: 'USD', accounts: 'USD', price: 100, dividend: [1, 'USD'], assetType: 'etf',
   more: (summary) => ({
     ...summary,
@@ -177,7 +177,7 @@ test('a yield above 200% is right when its row says its unit, and in an answer f
 test('a number whose unit is not known is no figure, a text that is no day neither', async () => {
   const [page] = await fund([['ytd_return', 'Yield To Date', 0.07], ['dividend_yield', 'Dividend Yield', 0.0132]])
   assert.doesNotMatch(page, /Yield To Date|0\.07|7\.00/)
-  const words = async (valueDisplay) => (await read(['fundamentals/'], {
+  const words = async (valueDisplay) => (await read(['fundamentals'], {
     ticker: 'QAF', listing: 'USD', market: 'USD', accounts: 'USD', price: 100, dividend: [1, 'USD'], assetType: 'etf',
     more: (summary) => ({ ...summary, latestFundamentals: [['ex_dividend_date', 'Ex Dividend Date'], ['payout_ratio_provenance', 'Payout Ratio Provenance']].map(([metric, metricLabel]) => ({
       ticker: 'QAF', metric, metricLabel, valueNumber: null, valueDisplay, unit: null, currency: null, periodEnd: null, asOf: null, emptyReason: null,

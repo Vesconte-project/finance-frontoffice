@@ -21,7 +21,7 @@ const TAB_SOURCES: Record<string, string[]> = {
   signals: ['signals'],
   rankings: ['StockRankingsResearch.tsx'],
   events: ['StockEventsResearch.tsx', 'events'],
-  relationships: ['../atlas/CompanyAtlasPlace.tsx', '../../app/(app)/stocks/[ticker]/relationships/page.tsx'],
+  relationships: ['../atlas/CompanyAtlasPlace.tsx', '../../components/instruments/pages/company-relationships.tsx'],
   business: ['StockBusinessResearch.tsx', 'WhatItDependsOn.tsx'],
   ownership: ['StockOwnershipResearch.tsx', 'ownership'],
   'ai-research': ['StockAiResearch.tsx', 'ai'],

@@ -27,13 +27,13 @@ test('ticker links never speculatively prefetch an SSR page', () => {
 })
 
 test('chart data is absent from SSR and requested only by the expanded component', () => {
-  const page = readFileSync('app/(app)/stocks/[ticker]/page.tsx', 'utf8')
+  const page = readFileSync('components/instruments/pages/company-overview.tsx', 'utf8')
   assert.doesNotMatch(page, /getTickerEvents|getTickerDisclosures|chartEventsPromise/)
   const overview = readFileSync('components/stocks/StockOverviewClient.tsx', 'utf8')
   assert.match(overview, /chartExpanded \? \(/)
   assert.match(readFileSync('components/stocks/ExpandedChartDialog.tsx', 'utf8'), /\/chart-events/)
   for (const tab of ['events', 'relationships', 'financials']) {
-    assert.doesNotMatch(readFileSync(`app/(app)/stocks/[ticker]/${tab}/page.tsx`, 'utf8'), /getStockResearchData/)
+    assert.doesNotMatch(readFileSync(`components/instruments/pages/company-${tab}.tsx`, 'utf8'), /getStockResearchData/)
   }
 })
 

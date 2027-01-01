@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
+import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { AROUND, CLOSE_FROM, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough as readHistory, ROWS_FIRST } from '../lib/instruments/fund-reader'
 import { findFund, fundChanges, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, fundThrough, moneyAsked } from '../lib/instruments/fund-source'
@@ -500,7 +502,7 @@ const down = (status: number, headers?: Record<string, string>): Sent => ({ stat
 test('a fund with holdings has the page; a company, a fund without them and an unknown ticker do not', () => withBackend(whole, async (asked) => {
   const found = await findFund('qaflc')
   assert.equal(found!.fund.name, 'Qa Large Companies ETF')
-  assert.equal(found!.band.value!.date, '2026-12-18')
+  assert.equal((await found!.band).value!.date, '2026-12-18')
   assert.equal(await findFund('QAFNL'), null)
   asked.length = 0
   // Neither asks for anything: the list is remembered, and so is the fund without one.
@@ -551,7 +553,7 @@ test('a page does not wait for what moves the fund, nor for what it paid', () =>
   const soon = (ticker: string) => Promise.race([findFund(ticker), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
   const found = await soon('QAFLC')
   // What its list draws stands at once, on a server that has only just started too: nothing waits for the links to know that there is a tab.
-  assert.ok(found!.band.value && found!.has.exposure === true && found!.has.income instanceof Promise)
+  assert.ok((await found!.band).value && found!.has.exposure === true && found!.has.income instanceof Promise)
   // One country and no sectors: only the links can say.
   const bonds = await soon('QAFLB')
   assert.ok(bonds!.has.exposure instanceof Promise)
@@ -646,7 +648,7 @@ test('a fund seen before keeps its page when its holdings do not come, and says 
   await withBackend((path, search) => (broken && path !== INDEX ? down(500) : whole(path, search)), async () => {
     assert.ok(await findFund('QAFLC'))
     broken = true
-    assert.deepEqual((await findFund('QAFLC'))!.band, { value: null, change: null })
+    assert.deepEqual(await (await findFund('QAFLC'))!.band, { value: null, change: null })
     assert.deepEqual(await fundMembers('QAFLC'), { state: 'failed' })
   })
 })
@@ -738,7 +740,7 @@ test('what is still being worked out is asked for once more, and the band does n
   }
   await withBackend(half, async () => {
     const start = Date.now(), found = await findFund('QAFLC')
-    assert.ok(found!.band.value && Date.now() - start < 1_000)
+    assert.ok((await found!.band).value && Date.now() - start < 1_000)
     study = 0
     const [prices, near] = await Promise.all([fundStudy('QAFLC', null), fundRelated('QAFLC', null, 'USD')])
     assert.ok(prices.state === 'ready' && prices.data.study!.measures.length === 5)
@@ -878,4 +880,9 @@ test('an index asks for its lists once each, and has none where the backend does
   await withBackend(() => down(500), async () => {
     for (const read of [fundMembers, fundThrough, fundChanges]) assert.deepEqual(await read('index:qa-followed'), { state: 'failed' })
   })
+})
+
+test('the page of a fund waits for a list of holdings only while funds and companies share an address', () => {
+  const waits = /if \(hadPart\(code, 'list'\) === undefined\) \{\s*const members = await/.test(readFileSync('lib/instruments/fund-source.ts', 'utf8'))
+  assert.equal(waits, INSTRUMENT_KINDS.fund.basePath === INSTRUMENT_KINDS.company.basePath)
 })

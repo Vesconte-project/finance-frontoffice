@@ -24,8 +24,10 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   const navigationStyles = readRepoFile('components/instruments/ResearchTabBar.module.css')
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
   const identity = readRepoFile('components/stocks/StockTickerIdentity.tsx')
-  const compactChrome = readRepoFile('components/stocks/StockTickerChrome.tsx')
-  const tickerLayout = readRepoFile('app/(app)/stocks/[ticker]/layout.tsx')
+  const compactChrome = readRepoFile('components/instruments/CompanyBand.tsx')
+  const frame = readRepoFile('components/instruments/InstrumentFrame.tsx')
+  const route = readRepoFile('components/instruments/InstrumentRoute.tsx')
+  const company = readRepoFile('components/instruments/pages/company.tsx')
   const tickerLayoutStyles = readRepoFile('components/instruments/InstrumentFrame.module.css')
   const tickerLoading = readRepoFile('app/(app)/stocks/[ticker]/loading.tsx')
   const researchLoading = readRepoFile('components/instruments/ResearchLoading.tsx')
@@ -48,17 +50,16 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(identity, /data-selected-ticker-node/)
   assert.match(identity, /data-selected-ticker-anchor/)
   assert.doesNotMatch(compactChrome, /TickerRelationshipField/)
-  assert.match(tickerLayout, /TickerUniverse/)
+  assert.match(frame, /TickerUniverse/)
   assert.match(compactChrome, /StockTickerIdentity/)
-  assert.match(compactChrome, /<CompanyTabs /)
-  assert.match(compactChrome, /data-ticker-chrome="ready"/)
-  assert.match(tickerLayout, /getStockTickerChromeData/)
-  assert.match(tickerLayout, /StockTabsAuto/)
+  assert.match(compactChrome, /<InstrumentTabs kind="company"/)
+  assert.match(compactChrome, /state="ready"/)
   // The layout asks what kind of page the ticker has, then, briefly, which tabs there are, and waits
   // for nothing of the company: its band streams.
-  assert.match(tickerLayout, /const chromeData = getStockTickerChromeData\(param\)/)
-  assert.deepEqual(tickerLayout.match(/export default async function[\s\S]*?\n}/)?.[0].match(/await [\w.]+/g), ['await params', 'await findInstrument', 'await assistantReleased'])
-  assert.doesNotMatch(tickerLayout, /StockTickerChromeFallback|Suspense/)
+  assert.match(company, /band: <Band ticker=\{ticker\} \/>/)
+  assert.deepEqual(route.match(/export function instrumentLayout[\s\S]*?\n}/)?.[0].match(/await [\w.]+/g), ['await params', 'await findInstrument'])
+  assert.deepEqual(company.match(/async find\([\s\S]*?\n    return \{/)?.[0].match(/await [\w.]+/g), ['await assistantReleased'])
+  assert.doesNotMatch(frame, /\bawait\b|<Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
   assert.match(tickerLayoutStyles, /app-header__inner/)
   assert.match(tickerLoading, /InstrumentLoading/)
@@ -124,7 +125,7 @@ test('the retired perspective system is absent and its motion survives as a gene
 
 test('Relationships reads the weekly atlas: the company\'s region and the companies it moves with', () => {
   const place = readRepoFile('components/atlas/CompanyAtlasPlace.tsx')
-  const page = readRepoFile('app/(app)/stocks/[ticker]/relationships/page.tsx')
+  const page = readRepoFile('components/instruments/pages/company-relationships.tsx')
 
   assert.match(page, /getAtlasCompany\(ticker\)/)
   assert.match(page, /CompanyAtlasPlace/)
@@ -172,33 +173,29 @@ test('legacy ticker detail routes resolve to stable research destinations', () =
   }
   // Profile was renamed Business (Spec PRD-78); the old path redirects.
   assert.match(readRepoFile('app/(app)/stocks/[ticker]/profile/page.tsx'), /permanentRedirect\(companyHref\(ticker, 'business'\)\)/)
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/business/page.tsx'), /StockBusinessResearch/)
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/fundamentals/page.tsx'), /StockFundamentalsResearch/)
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/financials/page.tsx'), /StockFinancialsResearch/)
+  assert.match(readRepoFile('components/instruments/pages/company-business.tsx'), /StockBusinessResearch/)
+  assert.match(readRepoFile('components/instruments/pages/company-fundamentals.tsx'), /StockFundamentalsResearch/)
+  assert.match(readRepoFile('components/instruments/pages/company-financials.tsx'), /StockFinancialsResearch/)
 })
 
 test('Phase 2 research views preserve local state and do not simulate statement data', () => {
   const navigation = readRepoFile('components/instruments/ResearchTabBar.tsx')
-  const tabs = readRepoFile('components/stocks/StockTabsAuto.tsx')
+  const tabs = readRepoFile('components/instruments/CompanyBand.tsx')
   const shell = readRepoFile('components/stocks/ResearchViewShell.tsx')
   const business = readRepoFile('components/stocks/StockBusinessResearch.tsx')
   const fundamentals = readRepoFile('components/stocks/StockFundamentalsResearch.tsx')
   const researchLoadingView = readRepoFile('components/instruments/ResearchLoading.tsx')
-  const companyRow = readRepoFile('components/stocks/CompanyTabs.tsx')
   const financials = readRepoFile('components/stocks/StockFinancialsResearch.tsx')
   const overviewLink = readRepoFile('components/stocks/ResearchOverviewLink.tsx')
   const contract = readRepoFile('docs/features/ticker-research-views.md')
 
-  assert.match(companyRow, /companyHref\(ticker, key\)/)
-  assert.match(companyRow, /analyticsSurface="ticker_research_nav" aria-label="Ticker research"/)
+  assert.deepEqual(INSTRUMENT_KINDS.company.row, { analytics: 'ticker_research_nav', label: 'Ticker research' })
   assert.match(navigation, /scrollTo/)
   assert.match(navigation, /activeRail/)
   assert.doesNotMatch(navigation, /ArrowDown|Escape|aria-haspopup|role="menu"/)
   assert.doesNotMatch(navigation, /Perspective|Company & fund|Market evidence/)
   assert.doesNotMatch(tabs, /useSearchParams|parseInvestmentLens/)
-  assert.match(tabs, /StockTickerChrome/)
-  assert.match(tabs, /StockTickerChromeFallback/)
-  assert.match(tabs, /Suspense/)
+  assert.match(tabs, /<Suspense fallback=\{<CompanyBandSoon /)
   assert.doesNotMatch(shell, /Research breadcrumb|assetContext/)
   assert.match(business, /label="How the business works"/)
   assert.match(readRepoFile('components/stocks/WhatItDependsOn.tsx'), /label="What it depends on"/)
@@ -221,9 +218,9 @@ test('Phase 2 research views preserve local state and do not simulate statement 
 
 test('canonical research views use shared ticker-scoped backend contracts', () => {
   const helper = readRepoFile('lib/canonical-research.ts')
-  const financialsPage = readRepoFile('app/(app)/stocks/[ticker]/financials/page.tsx')
-  const eventsPage = readRepoFile('app/(app)/stocks/[ticker]/events/page.tsx')
-  const valuationPage = readRepoFile('app/(app)/stocks/[ticker]/valuation/page.tsx')
+  const financialsPage = readRepoFile('components/instruments/pages/company-financials.tsx')
+  const eventsPage = readRepoFile('components/instruments/pages/company-events.tsx')
+  const valuationPage = readRepoFile('components/instruments/pages/company-valuation.tsx')
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
   const valuation = readRepoFile('components/stocks/StockValuationResearch.tsx')
   const temporalChart = readRepoFile('components/charts/TemporalLineChart.tsx')
@@ -263,7 +260,7 @@ test('frontoffice runtime contains no direct Yahoo or Supabase client path', () 
 
 test('the Overview follows the accepted ticker Spec (PRD-78): order, Being built blocks and the Events layer', () => {
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
-  const page = readRepoFile('app/(app)/stocks/[ticker]/page.tsx')
+  const page = readRepoFile('components/instruments/pages/company-overview.tsx')
   const dialog = readRepoFile('components/stocks/ExpandedChartDialog.tsx')
   const disc = readRepoFile('components/stocks/ScorecardDisc.tsx')
 
@@ -316,8 +313,8 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   const flow = readRepoFile('components/stocks/financials/SalesFlowChapter.tsx')
   const flowStyles = readRepoFile('components/stocks/financials/Financials.module.css')
   const reading = readRepoFile('lib/statement-reading.ts')
-  const fundamentalsPage = readRepoFile('app/(app)/stocks/[ticker]/fundamentals/page.tsx')
-  const financialsPage = readRepoFile('app/(app)/stocks/[ticker]/financials/page.tsx')
+  const fundamentalsPage = readRepoFile('components/instruments/pages/company-fundamentals.tsx')
+  const financialsPage = readRepoFile('components/instruments/pages/company-financials.tsx')
 
   // Fundamentals chapters in the Spec's order.
   const order = ['<RevenueChapter', '<OperatingMarginChapter', '<CashAndDebtChapter', '<DividendsChapter'].map((token) => fundamentals.indexOf(token))
@@ -382,7 +379,7 @@ test('Valuation preserves chapter order and shows no rating or price target', ()
   const multiples = readRepoFile('components/stocks/valuation/MultiplesChapter.tsx')
   const assumes = readRepoFile('components/stocks/valuation/PriceAssumesChapter.tsx')
   const reading = readRepoFile('lib/valuation-reading.ts')
-  const page = readRepoFile('app/(app)/stocks/[ticker]/valuation/page.tsx')
+  const page = readRepoFile('components/instruments/pages/company-valuation.tsx')
 
   // Chapters in the Spec's order.
   const order = ['<MultiplesChapter', 'id="peers"', '<PriceAssumesChapter'].map((token) => valuation.indexOf(token))
@@ -407,7 +404,7 @@ test('Valuation preserves chapter order and shows no rating or price target', ()
 test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, phase 5)', () => {
   const business = readRepoFile('components/stocks/StockBusinessResearch.tsx')
   const ownership = readRepoFile('components/stocks/StockOwnershipResearch.tsx')
-  const ownershipPage = readRepoFile('app/(app)/stocks/[ticker]/ownership/page.tsx')
+  const ownershipPage = readRepoFile('components/instruments/pages/company-ownership.tsx')
 
   // The tab order of the Spec, with Business where Profile was.
   const order = ['Overview', 'Fundamentals', 'Financials', 'Valuation', 'Signals', 'Events', 'Relationships', 'Business', 'Ownership & Capital', 'AI Research', 'Methodology']
@@ -460,7 +457,7 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
   const dialog = readRepoFile('components/stocks/ExpandedChartDialog.tsx')
   const layout = readRepoFile('components/instruments/InstrumentFrame.module.css')
-  const chrome = readRepoFile('components/stocks/StockTickerChrome.module.css')
+  const chrome = readRepoFile('components/instruments/BandShell.module.css')
   const flow = readRepoFile('components/stocks/financials/SalesFlowChapter.tsx')
   const loading = readRepoFile('components/instruments/ResearchLoading.tsx')
   const methodology = readRepoFile('components/stocks/StockMethodologyResearch.tsx')
@@ -505,7 +502,7 @@ test('every ticker tab renders without a page header, on the research chapters',
     'components/stocks/StockOwnershipResearch.tsx',
     'components/stocks/StockAiResearch.tsx',
     'components/stocks/StockMethodologyResearch.tsx',
-    'app/(app)/stocks/[ticker]/relationships/page.tsx',
+    'components/instruments/pages/company-relationships.tsx',
   ]) assert.match(readRepoFile(file), /showHeader=\{false\}/, `${file} shows a page header`)
 })
 
@@ -551,8 +548,8 @@ test('the assistant takes the AI Research tab’s place, and its address, once e
   assert.deepEqual(keys(true), keys(false).filter((key) => key !== 'ai-research'))
   // The tab bar waits a moment for the answer rather than change under the reader; the page asks the same.
   assert.match(readRepoFile('lib/assistant/released.ts'), /const WAIT_MS = 300\n/)
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/layout.tsx'), /await assistantReleased\(\)/)
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/ai-research/page.tsx'), /if \(await assistantReleased\(\)\) \{[\s\S]*query\.set\('assistant', 'open'\)[\s\S]*redirect\(/)
+  assert.match(readRepoFile('components/instruments/pages/company.tsx'), /await assistantReleased\(\)/)
+  assert.match(readRepoFile('components/instruments/pages/company-ai-research.tsx'), /if \(await assistantReleased\(\)\) \{[\s\S]*query\.set\('assistant', 'open'\)[\s\S]*redirect\(/)
 })
 
 test('the assistant is mounted once, beside the page, and its code comes only when the reader has it', () => {
@@ -566,7 +563,7 @@ test('the assistant is mounted once, beside the page, and its code comes only wh
   assert.match(host, /return open \? <AssistantPanel /)
   // Who has it is asked in a boundary of its own, so the company page waits for nothing.
   assert.match(readRepoFile('components/assistant/AssistantForReader.tsx'), /<Suspense fallback=\{null\}><Answer>/)
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/layout.tsx'), /<AssistantForReader><FundFilings /)
+  assert.match(readRepoFile('components/instruments/pages/company.tsx'), /<AssistantForReader><FundFilings /)
 })
 
 test('the company Signals tab follows the one Signals publication switch', () => {

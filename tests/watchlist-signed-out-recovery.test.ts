@@ -183,7 +183,7 @@ test('a failed save or removal is shown in the shared dialog, never inline in th
 test('the star geometry and the control rail are preserved', () => {
   const source = readRepoFile('components/WatchlistButton.tsx')
   const styles = readRepoFile('components/stocks/StockTickerIdentity.module.css')
-  const chrome = readRepoFile('components/stocks/StockTickerChrome.tsx')
+  const chrome = readRepoFile('components/instruments/CompanyBand.tsx')
 
   // R-3: the existing 36px control is not resized or redesigned.
   assert.match(source, /inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full/)

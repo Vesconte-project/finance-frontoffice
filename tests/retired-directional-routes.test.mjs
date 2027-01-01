@@ -12,7 +12,7 @@ test('ENG-230: cron, entrega, CSV e proxy sintético foram apagados', () => {
   const deployment=JSON.parse(readFileSync('vercel.json','utf8'))
   assert.equal((deployment.crons || []).some(job => job.path === '/api/cron/check-signals'), false)
   assert.equal(readFileSync('lib/platform-client.ts','utf8').includes('signals/export'), false)
-  assert.match(readFileSync('components/stocks/StockTickerChrome.tsx','utf8'), /Watchlist/)
+  assert.match(readFileSync('components/instruments/CompanyBand.tsx','utf8'), /Watchlist/)
 })
 
 test('the site has no AI generation of its own: no route, no provider call, no key', () => {

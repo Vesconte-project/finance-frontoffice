@@ -5,7 +5,7 @@ import { currencyUnit } from '../currency'
 import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
 import { ready, type Answer } from './answer'
-import { answered, ask, BAND_MS, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
+import { answered, ask, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
 import { isSeenThrough, listBefore, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
 import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, ListChanges, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
@@ -171,7 +171,8 @@ export async function moneyAsked(asked: string | undefined, traded: string | nul
 
 export type FoundFund = {
   fund: ListedFund
-  band: FundStudy['band']
+  /** What the band says of its price: nothing waits for it. Without figures it says none. */
+  band: Promise<FundStudy['band']>
   /** The tabs that only some funds have: whether this one does, or the answer that will say so, which nothing waits for. */
   has: Record<FundRead, boolean | Promise<boolean>>
 }
@@ -187,7 +188,8 @@ export async function findFund(symbol: string): Promise<FoundFund | null> {
   const fund = await listedFund(symbol)
   if (!fund || hadPart(fund.symbol, 'list') === false) return null
   const study = answer(async () => readStudy(await first(fund.symbol, 'study', 'study'), fund.symbol, false))
-  const { symbol: code } = fund, soon = later(BAND_MS).then(() => null)
+  const { symbol: code } = fund, band = study.then((known) => (known.state === 'ready' ? known.data.band : { value: null, change: null }))
+  // Until funds have an address of their own, a list nobody has looked up lately decides whose page this is, so the page waits for it. Delete this with that move.
   if (hadPart(code, 'list') === undefined) {
     const members = await fundMembers(fund.symbol)
     if (members.state === 'ready' && !members.data) return null
@@ -200,6 +202,5 @@ export async function findFund(symbol: string): Promise<FoundFund | null> {
   // A list in more than one sector or country is enough for its tab. Its links can take seconds, and their place waits for them on its own.
   const exposure = hadPart(code, 'spread') || has('exposure', () => hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
   const income = has('income', () => hadPart(code, 'payouts'), () => fundIncome(code, null))
-  const known = await Promise.race([study, soon])
-  return { fund, band: known?.state === 'ready' ? known.data.band : { value: null, change: null }, has: { exposure, income } }
+  return { fund, band, has: { exposure, income } }
 }

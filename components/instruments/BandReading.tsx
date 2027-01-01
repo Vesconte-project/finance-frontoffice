@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, Suspense, type ReactNode } from 'react'
+import { Fragment, Suspense, use, type ReactNode } from 'react'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import MissingValue from '@/components/ui/MissingValue'
 import { useTabSaid } from '@/components/instruments/OfferedChoices'
@@ -20,9 +20,9 @@ function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said:
   return draw(identityView(identity, useViewParams()))
 }
 
-/** How long a figure and its change usually read, in digits, and the line of a kind that is only known with its figures, in letters. A bank's rate is short, and its change says since when. */
-type Usual = { value: number; change: number; line?: number }
-const USUAL: Usual = { value: 14, change: 25 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], Usual>> = { 'central-bank': { value: 5, change: 37 }, macro: { ...USUAL, line: 64 } }
+/** How long a figure, its change and its day usually read, in digits, and the line of a kind that is only known with its figures, in letters. A bank's rate is short, and its change says since when; a fund's is a share price, and its change says what it counts. */
+type Usual = { value: number; change: number; dates: number; line?: number }
+const USUAL: Usual = { value: 14, change: 25, dates: 20 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], Usual>> = { 'central-bank': { ...USUAL, value: 5, change: 37 }, fund: { value: 7, change: 29, dates: 15 }, macro: { ...USUAL, line: 64 } }
 
 /** The room of a figure on its way, as wide as the default's, or as a usual one while that is not known either. It says nothing. */
 const Room = ({ className, like, usual }: { className?: string; like: number | null; usual: number }) =>
@@ -42,8 +42,14 @@ function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; f
 /** The default's figures, or word that they are on their way. */
 const known = (identity: InstrumentIdentity): Said => (identity.late && !identity.value ? { ...identity, awaited: true } : identity)
 
+/** The figures that the page did not wait for. */
+function Soon({ identity, soon, draw }: { identity: InstrumentIdentity; soon: NonNullable<InstrumentIdentity['soon']>; draw: (said: Said) => ReactNode }) {
+  return draw({ ...identity, ...use(soon) })
+}
+
 /** Without views it stays plain markup; with them the default stands until the address is read. */
 function reading(identity: InstrumentIdentity, draw: (said: Said) => ReactNode) {
+  if (identity.soon) return <Suspense fallback={draw({ ...identity, awaited: true })}><Soon identity={identity} soon={identity.soon} draw={draw} /></Suspense>
   if (identity.follows) return <Suspense fallback={draw(known(identity))}><Followed identity={identity} follows={identity.follows} draw={draw} /></Suspense>
   return identity.views ? <Suspense fallback={draw(identity)}><Viewed identity={identity} draw={draw} /></Suspense> : draw(identity)
 }
@@ -82,7 +88,7 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
         ) : null}
       </span> : null}
       {mark}
-      {change ? <Change change={change} /> : awaited ? <Room className={cn(identityStyles.delta, styles.change)} usual={usual.change} like={identity.change && `${formatInstrumentChange(identity.change)} ${identity.change.period}`.length} /> : null}
+      {change ? <Change change={change} /> : awaited && identity.soon ? <span className={cn(identityStyles.delta, styles.change)}><Words letters={usual.change + 2} /></span> : awaited ? <Room className={cn(identityStyles.delta, styles.change)} usual={usual.change} like={identity.change && `${formatInstrumentChange(identity.change)} ${identity.change.period}`.length} /> : null}
       {/* The basis is said once, after the last one. */}
       {through?.changes.map((item, index) => <Change key={item.period} change={item} basis={index === through.changes.length - 1} />)}
     </>
@@ -107,5 +113,5 @@ export function BandDates({ identity }: { identity: InstrumentIdentity }) {
     </span>
   ) : through ? (
     <span className={styles.dates}><span className={styles.wide}>through </span>{through.name}, <span className={styles.wide}>{through.dateLabel} </span><time dateTime={through.date}>{formatInstrumentDate(through.date)}</time></span>
-  ) : awaited ? <Room className={styles.dates} usual={20} like={null} /> : null))
+  ) : awaited ? <Room className={styles.dates} usual={(USUAL_OF[identity.kind] ?? USUAL).dates} like={null} /> : null))
 }

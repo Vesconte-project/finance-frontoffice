@@ -1,13 +1,7 @@
-import StockMethodologyResearch from '@/components/stocks/StockMethodologyResearch'
-import ResearchFailed from '@/components/stocks/ResearchFailed'
-import { getStockResearchData } from '@/lib/stock-research'
+import CompanyMethodology from '@/components/instruments/pages/company-methodology'
+import source from '@/components/instruments/pages/stocks'
+import { tickerTab } from '@/components/instruments/InstrumentRoute'
 
-export const metadata = { title: 'Methodology' }
-
-export default async function StockMethodologyPage({ params }: { params: Promise<{ ticker: string }> }) {
-  const { ticker: rawTicker } = await params
-  const ticker = rawTicker.toUpperCase()
-  const data = await getStockResearchData(ticker).catch(() => null)
-  if (!data) return <ResearchFailed ticker={ticker} />
-  return <StockMethodologyResearch data={data} />
-}
+const tab = tickerTab(source, 'methodology', CompanyMethodology)
+export const generateMetadata = tab.metadata
+export default tab.Page

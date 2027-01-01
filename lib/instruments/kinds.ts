@@ -12,8 +12,14 @@ export type InstrumentKind =
   | 'company' | 'fund' | 'index' | 'country' | 'currency' | 'commodity' | 'crypto'
   | 'macro' | 'central-bank' | 'yields' | 'credit'
 
-/** `hidden`: not in the page's row yet. Its address and its name are known all the same. */
-export type InstrumentTab = { key: string; label: string; hidden?: true }
+export type InstrumentTab = {
+  key: string
+  label: string
+  /** What the browser's tab says, where that is shorter. */
+  title?: string
+  /** Not in the page's row yet. Its address and its name are known all the same. */
+  hidden?: true
+}
 
 export type InstrumentKindInfo = {
   /** One of them, as the search row and the page's identity line name it. */
@@ -26,6 +32,8 @@ export type InstrumentKindInfo = {
    * Income.
    */
   tabs: readonly InstrumentTab[]
+  /** The tab row of the kind, where it is not the usual one: the name its presses are counted by, and what it is called to a screen reader. */
+  row?: { analytics: string; label: string }
   /** Old ends of an address, each with the tab that took its place. */
   moved?: Readonly<Record<string, string>>
 }
@@ -37,7 +45,8 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   company: {
     label: 'Company', basePath: '/stocks',
     tabs: tabs(['fundamentals', 'Fundamentals'], ['financials', 'Financials'], ['valuation', 'Valuation'], ['signals', 'Signals'], ['rankings', 'Rankings'], ['events', 'Events'], ['relationships', 'Relationships'], ['business', 'Business'], ['ownership', 'Ownership & Capital'], ['ai-research', 'AI Research'], ['methodology', 'Methodology'])
-      .map((tab) => (tab.key === 'signals' && !SIGNALS_PUBLISHED ? { ...tab, hidden: true } : tab)),
+      .map((tab) => (tab.key === 'signals' && !SIGNALS_PUBLISHED ? { ...tab, hidden: true } : tab.key === 'ownership' ? { ...tab, title: 'Ownership' } : tab)),
+    row: { analytics: 'ticker_research_nav', label: 'Ticker research' },
     moved: { profile: 'business', 'holdings-dividends': 'fundamentals', 'signal-history': 'signals', performance: 'signals', indicators: 'signals' },
   },
   fund: {

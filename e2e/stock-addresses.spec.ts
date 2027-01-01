@@ -52,7 +52,7 @@ const common = (as: string): Record<string, Answer> => ({
 const withCompanyTabs = (code: string, { title, name, loaded = true, as = code }: { title: string; name?: string; loaded?: boolean; as?: string }): Record<string, Answer> => ({
   '': { status: 200, title: `${title} · Vesconte`, description: overviewOf(code, name) },
   ...from(Object.entries(COMPANY_TABS).map(([tab, label]) => [`/${tab}`, { status: 200, title: `${code} ${label} · Vesconte`, ...(tab === 'relationships' ? { description: related(code) } : {}) }])),
-  ...from(FUND_TABS.map((tab) => [`/${tab}?currency=EUR`, { status: 200, ...(loaded ? { to: `/stocks/${code}`, by: 'page', permanent: false } : {}), title: `${code} Not found · Vesconte`, robots: 'noindex, nofollow' }])),
+  ...from(FUND_TABS.map((tab) => [`/${tab}?currency=EUR`, { status: 307, to: `/stocks/${code}`, by: 'header', forgotten: true }])),
   ...from(Object.entries(OLD_TABS).map(([tab, now]) => [`/${tab}?currency=EUR`, { status: 200, ...(loaded ? { to: `/stocks/${code}/${now}`, by: 'page', permanent: true } : {}), title: `${code} · Vesconte` }])),
   ...common(as),
 })
