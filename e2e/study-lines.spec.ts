@@ -19,21 +19,24 @@ const watched = (context: BrowserContext) => context.addInitScript(() => {
   const kept = window as unknown as Watch
   kept.tops = {}
   kept.waited = []
-  let currencies = false
+  let currencies = false, placed = false
   const look = () => {
     const before = currencies
     currencies = Boolean(document.querySelector('[data-research-chapter="currencies"] [aria-busy="true"]'))
+    // Kept until a frame is read: a font can be on its way in that one.
+    placed ||= before && !currencies
     if (document.fonts.status === 'loaded') {
       for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
         if (!node.offsetParent) continue
         const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
-        if (before && !currencies && ['inflation', 'rules'].includes(id) && tops.length === 1) tops.pop()
+        if (placed && ['inflation', 'rules'].includes(id) && tops.length === 1) tops.pop()
         if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       }
       for (const node of document.querySelectorAll<HTMLElement>('[aria-busy="true"]')) {
         const place = node.closest<HTMLElement>('[data-research-chapter]')?.dataset.researchChapter ?? 'lead'
         if (node.offsetParent && !kept.waited.includes(place)) kept.waited.push(place)
       }
+      placed = false
     }
     requestAnimationFrame(look)
   }
