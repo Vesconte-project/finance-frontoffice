@@ -120,7 +120,8 @@ test('only the change of the rate that is followed is one with its meeting', () 
   assert.equal(on(other.rows, '2025-06-11').kind, 'rate_change')
 })
 
-test('a day that can still move, one called off and one out of the calendar each say so', () => {
+test('a day that can still move, one called off and one out of the calendar each say so', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T12:00:00Z') }) // whether one called off is still ahead is told by today
   const { rows } = read(VOTE)
   assert.deepEqual([on(rows, '2027-01-27').note, on(rows, '2027-03-17').note, on(rows, '2027-04-28').note], [null, null, 'Called off'])
   assert.deepEqual([line(on(rows, '2027-01-27')), line(on(rows, '2027-03-17')), line(on(rows, '2027-04-28'))], ['Jan 27, 2027 · 14:00, New York time', 'Mar 17, 2027 · hour not known · the day may still move', 'Apr 28, 2027'])
