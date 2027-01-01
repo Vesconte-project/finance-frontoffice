@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useId, useRef, useState } from 'react'
+import { Suspense, useId, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown } from 'lucide-react'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -70,7 +70,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const [opened, setOpened] = useState<{ what: string; on: string | null } | null>(null)
   const open = opened && opened.on === pathname && (opened.what === 'all' ? views.length > 1 : views.some((view) => view.param === opened.what)) ? opened.what : null
   const setOpen = (what: string | null) => setOpened(what === null ? null : { what, on: pathname })
-  const opener = useRef<HTMLButtonElement | null>(null)
+  const opener = useRef<HTMLButtonElement | null>(null), capsules = useRef<HTMLDivElement>(null)
   const titleId = useId(), groupId = useId()
 
   const money = views.find(isCurrency)
@@ -103,6 +103,14 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const changes = views.some(changed)
   // One capsule for all: the first choice, as on a page with one, then whatever the reader changed.
   const held = views.filter((view, index) => index === 0 || changed(view)).map(labelOf).join(', ')
+
+  // On a phone another choice puts one capsule in the place of the one that was there: it takes the focus from it, or the focus that a list gives back.
+  useLayoutEffect(() => {
+    const all = [...capsules.current?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? []], gone = (one: Element | null) => one !== null && !one.getClientRects().length
+    const stands = all.find((one) => !gone(one)) ?? null, focused = all.find((one) => one === document.activeElement) ?? null
+    if (gone(opener.current)) opener.current = stands
+    if (gone(focused)) stands?.focus({ preventScroll: true })
+  }, [views.length])
 
   if (!views.length && !places.length) return null
   const list = (view: View) => (isCurrency(view) ? (
@@ -144,7 +152,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const listed = views.filter((view) => sheet || view.param === open)
 
   return (
-    <div className={cn(styles.root, className)} data-view-controls={views.length}>
+    <div ref={capsules} className={cn(styles.root, className)} data-view-controls={views.length}>
       {views.map((view) => (
         <button
           key={view.param}
