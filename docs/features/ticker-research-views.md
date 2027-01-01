@@ -45,7 +45,7 @@ Who has it is the backend's to say, by its feature catalogue: `assistant.jumps` 
 
 - `/stocks/:ticker/business`; the old `/profile` path redirects permanently (`moved` in `lib/instruments/kinds.ts`).
 - **Companies** have two chapters:
-  - **How the business works:** the reported description, with the company facts and identifiers beside it. The last fact is a link to the company's own investor page, for companies in `lib/investor-pages.json`. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
+  - **How the business works:** the reported description, with the company facts and identifiers beside it. `Based in` is the home country of the company, with a link to its page; without a known home there is no such line. The reported country of the exchange is written as `Listed in`, with a link when it is not the home (`lib/company-countries.ts`). The last fact is a link to the company's own investor page, for companies in `lib/investor-pages.json`. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
   - **What it depends on:** what the last annual report names as a country, a currency or a company, by share of all sales,
     of profit as the company measures it and of debt (`/v1/instruments/{id}/dependencies`). What has no figures says which of these it is:
     none found, could not be read, split by the company's own categories, or no other currency found in its debt.
