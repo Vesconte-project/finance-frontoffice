@@ -143,6 +143,44 @@
   }
 }
 
+/* On a phone a text that may need one line more has that line already. A block is then as tall in any font, and at any width up to the next step, as the room that is kept for it. */
+@container correlation (width < 30rem) {
+  .main .bars {
+    grid-template-rows: minmax(3.425rem, auto);
+  }
+
+  /* The lines of the scale end above it, also where one line of it is empty. */
+  .lanes .under {
+    min-height: calc(2 * 1.4em + 0.25rem);
+    background: var(--surface);
+    box-shadow: 0 1px var(--surface);
+  }
+
+  .key {
+    align-content: start;
+    min-height: 14.5rem;
+  }
+}
+
+@container correlation (18.5rem <= width < 30rem) {
+  .row {
+    grid-template-rows: auto 1fr;
+  }
+
+  .row .name {
+    --code-lines: 1;
+    min-height: calc(2 * 1.4em + var(--code-lines) * 1.05rem);
+  }
+
+  .row .name[data-stood-in] {
+    --code-lines: 3;
+  }
+
+  .key {
+    min-height: 13.25rem;
+  }
+}
+
 /* ---------- The bars ---------- */
 
 .bars {
@@ -767,57 +805,50 @@
   }
 }
 
-/* As tall as its rows and what is around them, while they are read: of a fund by how many, and of a coin and of an index, which always have as many. Narrower than the first step, the name and the figures of a row stand one over the other. */
+/* As tall as its rows and what is around them, while they are read: of a fund by how many, and of a coin and of an index, which always have as many. Each step is one of the block itself (18.5, 30 and 72rem) with the panel around it. */
 .room {
-  --correlation-room: calc(39rem + var(--rows) * 15.5rem);
+  --correlation-room: calc(40.9rem + var(--rows) * 15.6rem);
   display: grid;
   min-width: 0;
 }
 
 .room[data-of='coin'] {
-  --correlation-room: 110.5rem;
+  --correlation-room: 111.2rem;
 }
 
 .room[data-of='index'] {
-  --correlation-room: 100.3rem;
+  --correlation-room: 102.4rem;
 }
 
 @container research-chapter (width >= 20.75rem) {
   .room {
-    --correlation-room: calc(37.9rem + var(--rows) * 13.75rem);
+    --correlation-room: calc(39.5rem + var(--rows) * 14.65rem);
   }
 
   .room[data-of='coin'] {
-    --correlation-room: 96.2rem;
+    --correlation-room: 99.1rem;
   }
 
   .room[data-of='index'] {
-    --correlation-room: 87rem;
+    --correlation-room: 95.2rem;
   }
 }
 
-/* A row of a fund has one line less from here. */
-@container research-chapter (width >= 21.75rem) {
+@container research-chapter (width >= 32.5625rem) {
   .room {
-    --correlation-room: calc(37.9rem + var(--rows) * 13rem);
-  }
-}
-
-@container research-chapter (width >= 23rem) {
-  .room {
-    --correlation-room: calc(36.4rem + var(--rows) * 12.2rem);
+    --correlation-room: calc(35.6rem + var(--rows) * 12.05rem);
   }
 
   .room[data-of='coin'] {
-    --correlation-room: 92.7rem;
+    --correlation-room: 91.75rem;
   }
 
   .room[data-of='index'] {
-    --correlation-room: 84.4rem;
+    --correlation-room: 83.6rem;
   }
 }
 
-@container research-chapter (width >= 76rem) {
+@container research-chapter (width >= 75.625rem) {
   .room {
     --correlation-room: calc(28.2rem + var(--rows) * 9.3rem);
   }

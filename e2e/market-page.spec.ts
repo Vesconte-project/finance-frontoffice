@@ -352,6 +352,27 @@ for (const [path, id, rows] of [['/crypto/qa-late-ties', 'others', 5], ['/indice
   await expect.poll(async () => Math.abs(await heightOf(page, id, false) - kept)).toBeLessThanOrEqual(24)
 })
 
+for (const [path, id] of [['/crypto/qa-late-ties', 'others'], ['/indices/qa-late-ties', 'moved-with'], ['/stocks/QAFEO/exposure', 'moved-with']] as const) test(`the room for the correlations of ${path} is right at every width, and in letters a little narrower or wider`, async ({ page }) => {
+  const widths = [320, 360, 375, 384, 390, 404, 412, 430, 480, 600, 1266, 1280], kept: number[] = []
+  const at = (width: number) => page.setViewportSize({ width, height: 900 })
+  await at(widths[0])
+  await page.goto(path, { waitUntil: 'commit' })
+  await heightOf(page, id, true)
+  for (const width of widths) { await at(width); kept.push(await heightOf(page, id, true)) }
+  await expect(chapter(page, id).getByText('Exact figures')).toBeVisible({ timeout: 10_000 })
+  const off: string[] = []
+  // Two browsers do not draw a line of text as wide as each other: no height may hang on one that only just fits.
+  for (const spacing of [-0.1, 0, 0.1]) {
+    await page.addStyleTag({ content: `[data-correlation] * { letter-spacing: ${spacing}px !important; }` })
+    for (const [index, width] of widths.entries()) {
+      await at(width)
+      const more = await heightOf(page, id, false) - kept[index]
+      if (Math.abs(more) > 24) off.push(`${width} wide, letters ${spacing}px apart: ${Math.round(more)}px`)
+    }
+  }
+  expect(off).toEqual([])
+})
+
 test('both closed parts of the correlations open for a reader who presses before the scripts are there', async ({ page }) => {
   let let_go = () => {}
   const held = new Promise<void>((done) => { let_go = done })

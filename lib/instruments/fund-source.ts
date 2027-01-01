@@ -197,7 +197,8 @@ export async function findFund(symbol: string): Promise<FoundFund | null> {
     const known = () => (hadRead(read) ? had() : hadRead(read))
     return known() ?? ask().then(() => known() !== false)
   }
-  const exposure = has('exposure', () => hadPart(code, 'spread') || hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
+  // A list in more than one sector or country is enough for its tab. Its links can take seconds, and their place waits for them on its own.
+  const exposure = hadPart(code, 'spread') || has('exposure', () => hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
   const income = has('income', () => hadPart(code, 'payouts'), () => fundIncome(code, null))
   const known = await Promise.race([study, soon])
   return { fund, band: known?.state === 'ready' ? known.data.band : { value: null, change: null }, has: { exposure, income } }
