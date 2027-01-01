@@ -59,10 +59,11 @@ export function isPending(payload: unknown, part?: string): boolean {
 }
 
 /** Who the answer is about: the instrument it was asked for, and its name. */
-export function headOf(payload: unknown, id: string, kind: InstrumentKind): { raw: Raw; name: string } {
+/** `kinds`: what it can be. Nobody has said yet what an `unclassified` listing is. */
+export function headOf(payload: unknown, id: string, ...kinds: readonly (InstrumentKind | 'unclassified')[]): { raw: Raw; name: string } {
   const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument')
   if (head.id !== id) refuse('instrument.id')
-  oneOf(kind)(head.kind, 'instrument.kind')
+  oneOf(...kinds)(head.kind, 'instrument.kind')
   return { raw, name: words(head.name, 'instrument.name') }
 }
 

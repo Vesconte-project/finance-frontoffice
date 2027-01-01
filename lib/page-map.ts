@@ -54,6 +54,8 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: 'events.timeline', tab: 'events', chapter: 'timeline', label: 'Events on the price', kinds: BOTH, topics: ['events', 'timeline', 'calendar', 'splits', 'stock split', 'ex-dividend date', 'dividend dates', 'what happened', 'payment date'] },
   { id: 'events.next-event', tab: 'events', chapter: 'next-event', label: 'Next earnings', kinds: EQUITY, topics: ['earnings date', 'next results', 'results date', 'when does it report', 'next report', 'upcoming', 'when are earnings'] },
   { id: 'events.reported-against-estimate', tab: 'events', chapter: 'reported-against-estimate', label: 'Reported against estimate', kinds: EQUITY, topics: ['earnings', 'eps', 'earnings per share', 'earnings surprise', 'estimates', 'analysts', 'beat or miss', 'quarterly results', 'last results'] },
+  { id: 'events.falls', tab: 'events', chapter: 'falls', label: 'Falls of 20% or more', kinds: BOTH, topics: ['market falls', 'crashes', 'market crash', 'bear markets', 'worst falls', 'crises'] },
+  { id: 'events.returns', tab: 'events', chapter: 'returns', label: 'Returns by period', kinds: BOTH, topics: ['return after inflation', 'real return', 'long term return', 'annual return', 'years of high inflation'] },
   { id: 'events.documents', tab: 'events', chapter: 'documents', label: 'Filings and documents', kinds: BOTH, topics: ['filings', 'documents', 'sec filings', '10-K', '10-Q', '8-K', 'annual report', 'quarterly report', 'sec'] },
 
   { id: 'relationships.related-companies', tab: 'relationships', chapter: 'related-companies', label: 'Moves most with', kinds: BOTH, topics: ['relationships', 'related companies', 'similar companies', 'correlation', 'moves with', 'atlas', 'peers', 'competitors', 'competition'] },

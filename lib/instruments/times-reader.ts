@@ -64,7 +64,10 @@ function periodsOf(value: unknown, kind: InstrumentKind, name: string): TimesPer
   return { measure, missing, inflation, moneyInflation, ofInflation, today, runs, before: before?.runs.length ? before : null }
 }
 
-export function readTimes(payload: unknown, id: string, kind: InstrumentKind): Times {
-  const { raw, name } = headOf(payload, id, kind)
+/** What was asked about: a kind, or a `listing`, whose page is a company's whatever the registry says of it. */
+export type TimesKind = InstrumentKind | 'listing'
+
+export function readTimes(payload: unknown, id: string, asked: TimesKind): Times {
+  const kind = asked === 'listing' ? 'company' : asked, { raw, name } = headOf(payload, id, ...(asked === 'listing' ? ['company', 'fund', 'unclassified'] as const : [kind]))
   return { id, kind, currency: maybe(words)(raw.currency, 'currency'), falls: fallsOf(raw.falls), periods: periodsOf(raw.periods, kind, name), sources: sourcesIn(raw.sources, { falls: 'Falls of shares', own: 'Changes by period', inflation_a_year: 'Inflation' }) }
 }

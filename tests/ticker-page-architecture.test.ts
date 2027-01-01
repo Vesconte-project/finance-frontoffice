@@ -523,7 +523,7 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   assert.doesNotMatch(retiredSignals, /getSignalResearchData|fetch\(/)
 
   const events = readRepoFile('components/stocks/StockEventsResearch.tsx')
-  inOrder(events, ['id="next-event"', 'id="timeline"', 'id="reported-against-estimate"', 'id="documents"'], 'Events')
+  inOrder(events, ['id="next-event"', 'id="timeline"', 'id="reported-against-estimate"', 'chapter="falls"', 'chapter="returns"', 'id="documents"'], 'Events')
   // Events sit on the price, results against estimate are drawn, filings have plain names.
   assert.match(events, /<EventTimeline/)
   assert.match(events, /<EarningsAgainstEstimate/)
