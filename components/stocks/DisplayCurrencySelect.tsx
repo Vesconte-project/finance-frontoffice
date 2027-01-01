@@ -6,6 +6,7 @@ import { Check, Info } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Dialog from '@/components/ui/Dialog'
 import SegmentedControl from '@/components/ui/SegmentedControl'
+import { useAddressTurn } from '@/hooks/useAddressTurn'
 import { useDisplayCurrencies, useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { currencyUnit } from '@/lib/currency'
 import { withDisplayCurrency, type TrackedListing, type TrackedListings } from '@/lib/display-currency'
@@ -213,6 +214,7 @@ export default function DisplayCurrencySelect({
   const unavailable = currencies.status === 'error' || (currencies.status === 'ready' && !available)
   const hrefFor = (code: string | null) => withDisplayCurrency(`${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`, code)
   const close = () => setOpen(false)
+  const [, ask] = useAddressTurn()
   const currentListing = listings?.available ? listings.items.find((item) => item.isCurrent) ?? null : null
 
   return (
@@ -282,6 +284,7 @@ export default function DisplayCurrencySelect({
               status={unavailable ? 'unavailable' : currencies.status === 'loading' ? 'loading' : 'ready'}
               hrefFor={hrefFor}
               onChoose={close}
+              onAsk={(code) => ask((query) => withDisplayCurrency(`${pathname}${query}`, code))}
             />
           </div>
         </Dialog>
