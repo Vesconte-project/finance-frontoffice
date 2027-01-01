@@ -413,7 +413,7 @@ const searchRows = () => [
   ...instrumentProbabilitiesRows(),
   ...instrumentListedRows(),
 ]
-/** A ticker with fixtures of its own, or a fund of the list. finance-backend answers for its events, filings and payouts with no rows where it has none, never with a 404. */
+/** A ticker with fixtures of its own, or a fund of the list. finance-backend answers for its events, filings, payouts and multiples with no rows where it has none, never with a 404. */
 const isListing = (ticker) => isFixtureTicker(ticker) || searchRows().some(({ id, kind }) => kind === 'fund' && id === ticker)
 
 // Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
@@ -688,7 +688,7 @@ const server = createServer((request, response) => {
   }
 
   const metricsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/market-metrics$/)
-  if (metricsRoute && isFixtureTicker(decodeURIComponent(metricsRoute[1]))) {
+  if (metricsRoute && isListing(decodeURIComponent(metricsRoute[1]))) {
     const ticker = decodeURIComponent(metricsRoute[1])
     sendTickerRead(response, url, 'market-metrics', ticker, tickerMarketMetricsFixture(ticker, url.searchParams.get('metric')))
     return
@@ -723,7 +723,7 @@ const server = createServer((request, response) => {
     return
   }
 
-  // Nothing is said of most funds of the list but their lists and prices, and that they have no events, filings or payouts of their own.
+  // Nothing is said of most funds of the list but their lists and prices, and that they have no events, filings, payouts or multiples of their own.
   const silent = path.match(/^\/v1\/tickers\/([^/]+)\//)?.[1]
   if (silent && !isFixtureTicker(decodeURIComponent(silent)) && isListing(decodeURIComponent(silent))) {
     send(response, 404, { detail: 'not_found' })
