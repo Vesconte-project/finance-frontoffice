@@ -6,8 +6,8 @@ import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
 import LeaveWithout from '@/components/instruments/LeaveWithout'
 import LivesAt from '@/components/instruments/LivesAt'
 import { Said } from '@/components/instruments/OfferedChoices'
-import { instrumentHref, tickerFromParam } from '@/lib/instruments/href'
-import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import { decodedParam, instrumentHref, isListing, tickerFromParam } from '@/lib/instruments/href'
+import { INSTRUMENT_KINDS, type InstrumentKind } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView, type TickerTabProps } from '@/lib/instruments/page'
 import { brandedTitle, companyTabTemplate } from '@/lib/page-title'
 import { carryViewParams, heldIn, TAB_PARAMS, VIEW_PARAMS } from '@/lib/view-params'
@@ -64,13 +64,19 @@ async function Once({ has, children }: { has: Promise<boolean>; children: ReactN
   return await has ? <>{children}</> : null
 }
 
-/** The kind that an address really names, when its page is at another place: one request asks once. */
-const livesAt = cache(async (source: InstrumentSource, slug: string) => await source.elsewhere?.(slug) ?? null)
+/**
+ * The kind that an address really names, when its page is at another address: one request asks once. A ticker in small letters
+ * is at the address of its own kind in capitals, the only one that has the page.
+ */
+const livesAt = cache(async (source: InstrumentSource, slug: string) => await source.elsewhere?.(slug) ?? (isListing(source.kind) && slug !== slug.toUpperCase() ? source.kind : null))
+
+/** The one address of a tab, for search engines: without the choices of its query. */
+const addressOf = (kind: InstrumentKind, slug: string, tab?: string): Metadata => ({ alternates: { canonical: instrumentHref(kind, slug, tab) } })
 
 /** `app/(app)/<place>/[slug]/layout.tsx`, and that of `/stocks/[ticker]`. */
 export function instrumentLayout(source: InstrumentSource) {
   return async function InstrumentLayout({ children, params }: { children: ReactNode; params: SlugParams | TickerParams }) {
-    const named = await params, slug = 'ticker' in named ? tickerFromParam(named.ticker) : named.slug
+    const named = await params, slug = 'ticker' in named ? decodedParam(named.ticker) : named.slug
     const other = await livesAt(source, slug)
     if (other) return <LivesAt kind={other} slug={slug} />
     const content = await findInstrument(source, slug)
@@ -96,7 +102,8 @@ export function instrumentPage(source: InstrumentSource) {
 export async function instrumentMetadata(source: InstrumentSource, params: TabParams): Promise<Metadata> {
   const { slug, tab } = await params
   if (await livesAt(source, slug)) return {}
-  return tabMetadata(await findInstrument(source, slug), tab)
+  const content = await findInstrument(source, slug), found = content && (tab?.length ?? 0) <= 1 ? tabOf(content, tab?.[0]) : null
+  return { ...await tabMetadata(content, tab), ...(found?.drawn && !content?.mark ? addressOf(source.kind, slug, tab?.[0]) : {}) }
 }
 
 /** The same of a page that is already found, or null. */
@@ -122,7 +129,7 @@ export async function tickerMetadata({ params }: { params: TickerParams }): Prom
  */
 export function tickerTab(source: InstrumentSource, tab: string, Own: (props: TickerTabProps) => Promise<ReactNode>) {
   const find = async (params: TickerParams) => {
-    const ticker = tickerFromParam((await params).ticker)
+    const ticker = decodedParam((await params).ticker)
     const other = await livesAt(source, ticker)
     if (other) return { ticker, other }
     const content = await findInstrument(source, ticker)
@@ -137,7 +144,7 @@ export function tickerTab(source: InstrumentSource, tab: string, Own: (props: Ti
     },
     async metadata({ params }: TickerProps): Promise<Metadata> {
       const found = await find(params), item = INSTRUMENT_KINDS[source.kind].tabs.find(({ key }) => key === tab)
-      return found.content?.meta && item ? found.content.meta(item) : {}
+      return found.content?.meta && item ? { ...await found.content.meta(item), ...addressOf(source.kind, found.ticker, tab) } : {}
     },
   }
 }

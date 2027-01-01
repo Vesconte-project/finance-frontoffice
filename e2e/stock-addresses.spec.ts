@@ -53,10 +53,10 @@ const common = (as: string): Record<string, Answer> => ({
 })
 
 /** A page with a company's tabs. */
-const withCompanyTabs = (code: string, { title, name, as = code }: { title: string; name?: string; as?: string }): Record<string, Answer> => ({
+const withCompanyTabs = (code: string, { title, name }: { title: string; name?: string }): Record<string, Answer> => ({
   '': { status: 200, title: `${title} · Vesconte`, description: overviewOf(code, name) },
   ...from(Object.entries(COMPANY_TABS).map(([tab, label]) => [`/${tab}`, { status: 200, title: `${code} ${label} · Vesconte`, ...(tab === 'relationships' ? { description: related(code) } : {}) }])),
-  ...common(as),
+  ...common(code),
 })
 
 /** A fund asked for as a company: every tab leads to its page, and the browser is told to forget it, as a list decides who is a fund. */
@@ -78,15 +78,18 @@ const notAFund = (code: string): Record<string, Answer> => ({
   '/valuation?currency=EUR': { status: 308, to: `/stocks/${code}/valuation?currency=EUR`, by: 'header', forgotten: true },
 })
 
+/** A ticker in small letters: each tab leads to the one address that has it. */
+const inCapitals = (to: string, tabs: string[]) => from(['', ...tabs.map((tab) => `/${tab}`)].map((end) => [`${end}?currency=EUR`, { status: 308, to: `${to}${end}?currency=EUR`, by: 'header', forgotten: true } as Answer]))
+
 const LISTINGS: readonly [what: string, at: string, answers: Record<string, Answer>][] = [
   ['a company', '/stocks/QAS', withCompanyTabs('QAS', { title: 'QAS · Qa Short stock', name: 'Qa Short Inc.' })],
-  ['a company in small letters', '/stocks/qas', withCompanyTabs('QAS', { title: 'QAS · Qa Short stock', name: 'Qa Short Inc.', as: 'qas' })],
+  ['a company in small letters', '/stocks/qas', inCapitals('/stocks/QAS', Object.keys(COMPANY_TABS))],
   ['a company with a dot in its ticker', '/stocks/QA.B', withCompanyTabs('QA.B', { title: 'QA.B · Qa Second Shares', name: 'Qa Second Shares Inc.' })],
   ['a paused company', '/stocks/QASUSP', withCompanyTabs('QASUSP', { title: 'QASUSP · Qa Suspended Company stock', name: 'Qa Suspended Company' })],
   ['a company that is not tracked', '/stocks/QAENDED', withCompanyTabs('QAENDED', { title: 'QAENDED · Qa Retired Holdings stock', name: 'Qa Retired Holdings Inc.' })],
   ['a ticker that did not load', '/stocks/NO.NE', withCompanyTabs('NO.NE', { title: 'NO.NE' })],
   ['a fund', '/funds/QAFLC', fundPage('QAFLC', 'QAFLC · Qa Large Companies ETF')],
-  ['a fund in small letters', '/funds/qaflc', fundPage('QAFLC', 'QAFLC · Qa Large Companies ETF')],
+  ['a fund in small letters', '/funds/qaflc', inCapitals('/funds/QAFLC', ['holdings', 'exposure', 'returns', 'income'])],
   ['a fund whose holdings are not held', '/funds/QAFUND', fundPage('QAFUND', 'QAFUND · Qa World Shares')],
   ['a fund at the place of a company', '/stocks/QAFLC', fundAsCompany('QAFLC')],
   ['a fund at the place of a company, in small letters', '/stocks/qaflc', fundAsCompany('QAFLC', 'qaflc')],
@@ -100,3 +103,10 @@ for (const [what, at, answers] of LISTINGS) {
     expect(found).toEqual(answers)
   })
 }
+
+test('a page names its one address for search engines, without the choices of its query', async ({ request }) => {
+  for (const [path, address] of [['/stocks/QAS?currency=EUR', '/stocks/QAS'], ['/stocks/QAS/events', '/stocks/QAS/events'], ['/funds/QAFLC/holdings?currency=EUR', '/funds/QAFLC/holdings'], ['/countries/qa-north/companies', '/countries/qa-north/companies'], ['/stocks/QAS/nothing-here', null]] as const) {
+    const named = [...(await (await request.get(path)).text()).matchAll(/<link rel="canonical" href="([^"]*)"/g)].map(([, href]) => new URL(href!).pathname + new URL(href!).search)
+    expect([...new Set(named)], path).toEqual(address ? [address] : [])
+  }
+})

@@ -36,14 +36,17 @@ export const movedAddresses = () =>
     })]
   })
 
-/** The ticker in a company address, as the company pages write it. */
-export function tickerFromParam(param: string): string {
+/** A part of an address as it is written there, with its marks decoded. */
+export function decodedParam(param: string): string {
   try {
-    return decodeURIComponent(param).trim().toUpperCase()
+    return decodeURIComponent(param).trim()
   } catch {
-    return param.trim().toUpperCase()
+    return param.trim()
   }
 }
+
+/** The ticker in an address, as the pages write it. */
+export const tickerFromParam = (param: string): string => decodedParam(param).toUpperCase()
 
 /** An address of an instrument, read. `tab` is the end of the address, by its new name where it has one; null at the page itself. */
 export type InstrumentPath = { kind: InstrumentKind; slug: string; tab: string | null }
