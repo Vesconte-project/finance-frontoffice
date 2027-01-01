@@ -13,7 +13,7 @@ import { countryMap, daysWords, lackingOf, lackingWords, leftWords, whyNone, typ
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import styles from './CountryCompanies.module.css'
-import { type At, type Place, PERCENT, times, many, TooFew, Block } from '@/components/instruments/pages/company-block'
+import { type At, type Place, PERCENT, times, many, TooFew, Block } from '@/components/instruments/blocks/company-block'
 
 /** The market as a land, with each industry's part beside it. */
 export function MarketMapChapter(at: Place<CountryCompanies<MapRow>>) {

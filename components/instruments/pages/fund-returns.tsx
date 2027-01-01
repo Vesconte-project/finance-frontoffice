@@ -5,7 +5,7 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import BeingBuilt from '@/components/ui/BeingBuilt'
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundAbout } from '@/lib/instruments/fund-about'
-import type { From } from '@/components/instruments/pages/fund-chapter'
+import type { From } from '@/components/instruments/blocks/fund-chapter'
 
 export function Returns({ code, page, about }: From & { about: Promise<Answer<FundAbout>> }) {
   return (

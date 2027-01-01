@@ -8,7 +8,7 @@ import type { CurveKind } from '@/lib/instruments/bonds'
 import { fieldOpens, snapshotsOf, type CurveHistory, type CurveNow } from '@/lib/instruments/rates'
 import { stateCopy } from '@/lib/state-copy'
 import styles from './Yields.module.css'
-import type { At, Now, Waiting } from '@/components/instruments/pages/yield-tabs'
+import type { At, Now, Waiting } from '@/components/instruments/blocks/yield-tabs'
 
 /** The curve is drawn all the same, so the state is a line under it and takes no place of its own. */
 const PAST_FAILED = stateCopy('instrument.past.failed')

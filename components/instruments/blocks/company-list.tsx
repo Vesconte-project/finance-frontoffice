@@ -6,7 +6,7 @@ import OwnFigure from '@/components/companies/OwnFigure'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import Since from '@/components/instruments/Since'
-import { usePagedList } from '@/components/instruments/pages/paged-list'
+import { usePagedList } from '@/components/instruments/blocks/paged-list'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
 import { writeInTurn } from '@/lib/address-turn'
@@ -16,7 +16,7 @@ import { askWords, FIRST_PAGE, leftWords, LIST_MISSED, listWords, NO_SECTOR, ROW
 import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import styles from './CountryCompanies.module.css'
-import { isIn, LEAVING, many, moneyIn, PART, PERCENT, times } from '@/components/instruments/pages/company-block'
+import { isIn, LEAVING, many, moneyIn, PART, PERCENT, times } from '@/components/instruments/blocks/company-block'
 
 export const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, write: (value: number) => string) => { const value = row[key]; return value === null ? <MissingValue subject={`${row.name}, ${label}`} reason={ROW_REASON[row.without[key] ?? 'unavailable']} /> : <OwnFigure written={write(value)} /> }
 /** Its bar, on the largest of the rows whatever order they are in, while the list is in that of the figure. */

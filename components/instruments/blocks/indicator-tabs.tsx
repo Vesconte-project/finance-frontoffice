@@ -11,7 +11,7 @@ import SourceLines from '@/components/instruments/SourceLines'
 import NoneRecounted from '@/components/instruments/NoneRecounted'
 import ReleaseTable from '@/components/instruments/economy/ReleaseTable'
 import styles from '@/components/instruments/economy/Releases.module.css'
-import { ConnectedBlock } from '@/components/instruments/pages/connected'
+import { ConnectedBlock } from '@/components/instruments/blocks/connected'
 import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import BeingBuilt from '@/components/ui/BeingBuilt'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -21,7 +21,7 @@ import type { CountryLinks } from '@/lib/instruments/countries'
 import { LATEST, TODAY, type IndicatorCountries, type IndicatorReleases } from '@/lib/instruments/indicator'
 import { CHANGES_TITLE } from '@/lib/instruments/times'
 import { carryViewParams } from '@/lib/view-params'
-import { type From, Next, nowOn } from '@/components/instruments/pages/indicator-releases'
+import { type From, Next, nowOn } from '@/components/instruments/blocks/indicator-releases'
 
 export function Overview({ tab, links, countries, waits, times, ...from }: From & { /** The falls of shares of its place and its periods. Null on a past day. */ times: Pick<Parameters<typeof FallsBlock>[0], 'times' | 'here'> | null; /** Whether its releases have a tab of their own. */ tab: boolean | Promise<boolean>; links: Promise<Answer<CountryLinks>>; countries: Promise<Answer<IndicatorCountries | null>>; /** For one that will have its countries: what stands there until then. */ waits?: { title: string; place: ReactNode } }) {
   const { name, label, here, study, releases } = from, at = times && { ...times, name, page: here, first: study }

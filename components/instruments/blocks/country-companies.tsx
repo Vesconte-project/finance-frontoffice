@@ -6,8 +6,8 @@ import RankedBars from '@/components/instruments/RankedBars'
 import { askWords, countedWords, countryMap, daysWords, leftWords, whyFew, type ListIn } from '@/lib/instruments/country-companies'
 import { SHARES_IN_A_YEAR } from '@/lib/instruments/parts'
 import styles from './CountryCompanies.module.css'
-import { type Place, PART, TooFew, Block, isIn } from '@/components/instruments/pages/company-block'
-import { CompanyList } from '@/components/instruments/pages/company-list'
+import { type Place, PART, TooFew, Block, isIn } from '@/components/instruments/blocks/company-block'
+import { CompanyList } from '@/components/instruments/blocks/company-list'
 
 /** The same map as tiles, at the width of the page. */
 export function MarketTilesBlock(at: Place) {

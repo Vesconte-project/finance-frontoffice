@@ -13,7 +13,7 @@ import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamenta
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundHoldings, FundOverlap, FundThrough } from '@/lib/instruments/fund'
-import { chapter, type From } from '@/components/instruments/pages/fund-chapter'
+import { chapter, type From } from '@/components/instruments/blocks/fund-chapter'
 
 export function Holdings({ code, page, holdings, through, overlap }: From & { /** Each is null for a fund whose list is not held: its blocks keep their places. */ holdings: Promise<Answer<FundHoldings | null>>; through: Promise<Answer<FundThrough | null>>; overlap: Promise<Answer<{ overlap: FundOverlap | null } | null>> }) {
   const spread = { id: 'concentration', label: 'Concentration', measure: MEASURE.revenue }, all = { id: 'all', label: 'All holdings', measure: MEASURE.revenue }, shared = { id: 'overlap', label: 'Fund overlap', measure: MEASURE.dividends }

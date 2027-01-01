@@ -11,7 +11,7 @@ import { formatInstrumentDate } from '@/lib/instruments/format'
 import { EARLY } from '@/lib/instruments/indicator'
 import { doubtWords, LINK, SCALE } from '@/lib/instruments/links'
 import type { BlockAt, CommodityBeside } from '@/lib/instruments/markets'
-import { type Placed, Apart, APART } from '@/components/instruments/pages/commodity-apart'
+import { type Placed, Apart, APART } from '@/components/instruments/blocks/commodity-apart'
 
 const YEARS = { '5Y': '5 years', '10Y': '10 years' } as const
 /** Every currency that was compared with the price, the closest first, with its range and its luck. Neither is said to move the other. */

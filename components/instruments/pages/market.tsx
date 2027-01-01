@@ -10,7 +10,7 @@ import type { FoundMarket } from '@/lib/instruments/market-source'
 import type { MarketKind, MarketStudy } from '@/lib/instruments/markets'
 import type { InstrumentContent, TabView } from '@/lib/instruments/page'
 import { viewDefault, viewOption, viewValue, withViewParam, type PageViews, type ViewParam } from '@/lib/view-params'
-import styles from './Market.module.css'
+import styles from '@/components/instruments/blocks/Market.module.css'
 
 export type Asked = Readonly<Partial<Record<ViewParam, string>>>
 /** What a tab of one of these pages is drawn from. */

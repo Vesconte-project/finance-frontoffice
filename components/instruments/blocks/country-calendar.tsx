@@ -10,7 +10,7 @@ import RankedBars from '@/components/instruments/RankedBars'
 import MissingValue from '@/components/ui/MissingValue'
 import { DECISIONS_NOTE, WITHOUT_MARKET, type DecisionMoves, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import styles from './Country.module.css'
-import type { At } from '@/components/instruments/pages/country-tabs'
+import type { At } from '@/components/instruments/blocks/country-tabs'
 
 /** Two middle moves can differ by less than a tenth. */
 const PRECISE = { kind: 'percent', decimals: 2 } as const

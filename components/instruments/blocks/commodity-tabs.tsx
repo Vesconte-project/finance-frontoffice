@@ -21,7 +21,7 @@ import { EARLY } from '@/lib/instruments/indicator'
 import { ACROSS_RATES_ALONE } from '@/lib/instruments/rate-sources'
 import { recountedNote } from '@/lib/instruments/recounted'
 import { acrossPeriods, BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
-import { type Placed, Apart, APART } from '@/components/instruments/pages/commodity-apart'
+import { type Placed, Apart, APART } from '@/components/instruments/blocks/commodity-apart'
 import { CHANGES_TITLE } from '@/lib/instruments/times'
 
 const PERCENT = { kind: 'percent' } as const

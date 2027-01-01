@@ -1,2 +1,2 @@
-export { BalanceBlock, ProducersBlock, StocksBlock, SupplyCredit } from '@/components/instruments/pages/commodity-supply'
+export { BalanceBlock, ProducersBlock, StocksBlock, SupplyCredit } from '@/components/instruments/blocks/commodity-supply'
 export { Here } from './here'

@@ -5,7 +5,7 @@ import type { InstrumentDate, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint 
 
 /**
  * A country by region: one measure at a time, on a map and in a list, and the line of one region over the years. A measure is an entry
- * of `PLACE_FIGURES`, with every word about it; `regions-reader.ts` reads them and `components/instruments/pages/country-regions.tsx`
+ * of `PLACE_FIGURES`, with every word about it; `regions-reader.ts` reads them and `components/instruments/blocks/country-regions.tsx`
  * draws them. Nothing is worked out here: no average of the regions, no score, and no figure of another year or of a larger region.
  *
  * A measure is of one year of the whole map, of one quarter with `quarterly` or, with `rent`, of the last month of each place, which then says its own.

@@ -14,7 +14,7 @@ import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/f
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundIncome } from '@/lib/instruments/fund'
 import type { FundAbout } from '@/lib/instruments/fund-about'
-import { BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/pages/fund-chapter'
+import { BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/blocks/fund-chapter'
 
 export function Income({ code, page, income, about }: From & { about: Promise<Answer<FundAbout>>; income: Promise<Answer<FundIncome | null>> }) {
   const paid = { id: 'distributions', label: 'Distributions' }, value = { id: 'capital', label: 'Value and payouts', measure: MEASURE.revenue }

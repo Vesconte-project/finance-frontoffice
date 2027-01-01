@@ -81,7 +81,7 @@ function load(file) {
 const read = load('lib/instruments/market-reader.ts')
 const positions = load('lib/instruments/positions-reader.ts')
 const { readCoinBeside, readCommodityBeside, readIndexBeside } = load('lib/instruments/beside-reader.ts')
-const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
+const PAGES = Object.fromEntries([['index', 'index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
 const sent = (path, query = '') => structuredClone((instrumentIndexFundsFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCompanyDebtFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentLendingFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommodityCompaniesFixture(`/v1/instruments/${path}`) ?? instrumentCommoditySupplyFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 /** The falls and the periods: what the stub has of one page of the kind stands for every other, and `untimed` is a backend that does not know the question. */
@@ -740,7 +740,7 @@ test('the lower pane ends with the line over it: its dot, its scale and its name
 })
 
 test('what happened to the price by day, and what comes next, are not of the line after inflation', () => {
-  const { PriceChapter } = load('components/instruments/pages/commodity-price.tsx'), own = studyOf('commodity:qa-oil', 'commodity')
+  const { PriceChapter } = load('components/instruments/blocks/commodity-price.tsx'), own = studyOf('commodity:qa-oil', 'commodity')
   own.chapter.view = { ...own.chapter.view, marks: [{ key: 'a', date: '2026-06-01', label: 'Meeting' }], next: { date: '2027-01-20', label: 'Decision' } }
   const draw = (prices) => { chosen = prices ? { prices } : {}; try { return textOf(renderToStaticMarkup(React.createElement(PriceChapter, { name: 'Qa oil', page: '/commodities/qa-oil', study: ready(own), byMonth: ready(studyOf('commodity:qa-oil', 'commodity', 'line=monthly').byMonth.data) }))) } finally { chosen = {} } }
   assert.match(draw(), / Events Next: Decision/)

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { usePagedList } from '@/components/instruments/pages/paged-list'
+import { usePagedList } from '@/components/instruments/blocks/paged-list'
 import Placed, { type PlacedAt } from '@/components/instruments/Placed'
 import RankedBars from '@/components/instruments/RankedBars'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'

@@ -3,7 +3,7 @@ import { AboveBondsBlock, BondFundsBlock, BreakEvenBlock, ChangesBlock, Correlat
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
-import type { Ranking } from '@/components/instruments/pages/yield-tabs'
+import type { Ranking } from '@/components/instruments/blocks/yield-tabs'
 import { BEING_BUILT, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
 import { isFundless } from '@/lib/instruments/bond-funds'

@@ -1,3 +1,3 @@
-export { DaysBlock, DecisionsBlock } from '@/components/instruments/pages/country-calendar'
-export { AllEvents } from '@/components/instruments/pages/events'
+export { DaysBlock, DecisionsBlock } from '@/components/instruments/blocks/country-calendar'
+export { AllEvents } from '@/components/instruments/blocks/events'
 export { Here } from './here'

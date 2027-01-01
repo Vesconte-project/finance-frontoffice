@@ -155,11 +155,11 @@ test('a range over a new way of counting has no change, and says the value as it
 })
 
 test('an indicator and the prices in shops with no figure for it say so in the place of the chart', () => {
-  const { readIndicatorStudy } = load('lib/instruments/indicator-reader.ts'), { Overview } = load('components/instruments/pages/indicator-tabs.tsx')
+  const { readIndicatorStudy } = load('lib/instruments/indicator-reader.ts'), { Overview } = load('components/instruments/blocks/indicator-tabs.tsx')
   const nothing = ready({ rows: [], next: null, unit: PERCENT, sources: [] }), study = ready(readIndicatorStudy(sent('macro:qa-anew-only/study'), 'macro:qa-anew-only'))
   const page = textOf(html(Overview, { name: 'Qa Anew', label: 'Inflation rate', page: '/', here: '/', option: 'today', study, releases: nothing, countries: ready(null), links: ready({ links: [] }), tab: false }))
   assert.match(page, /Inflation rate.*Counted in another way since Mar 2026/)
-  const { ConsumerPricesBlock } = load('components/instruments/pages/consumer-prices.tsx'), { readConsumerPrices } = load('lib/instruments/consumer-prices-reader.ts'), id = 'commodity:qa-anew-only'
+  const { ConsumerPricesBlock } = load('components/instruments/blocks/consumer-prices.tsx'), { readConsumerPrices } = load('lib/instruments/consumer-prices-reader.ts'), id = 'commodity:qa-anew-only'
   const shops = textOf(html(ConsumerPricesBlock, { title: 'Shops and the market', name: 'Qa anew only', came: { state: 'ready', data: readConsumerPrices(sent(`${id}/study`, 'line=consumer_prices_euro_area'), id) }, waiting: 'WAITS' }))
   assert.match(shops, /Shops and the market.*Counted in another way since Mar 2026/)
   for (const text of [page, shops]) assert.doesNotMatch(text, /Being built|WAITS|Not reported|No figure for/)

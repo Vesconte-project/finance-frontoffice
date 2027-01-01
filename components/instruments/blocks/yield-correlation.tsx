@@ -6,7 +6,7 @@ import Correlation from '@/components/instruments/Correlation'
 import { SourceWords } from '@/components/instruments/SourceLines'
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundMoves } from '@/lib/instruments/fund'
-import type { At, Waiting } from '@/components/instruments/pages/yield-tabs'
+import type { At, Waiting } from '@/components/instruments/blocks/yield-tabs'
 
 /** Whether shares and bonds moved together: the fund of a country's shares, beside those of its bonds alone. */
 export function CorrelationBlock({ name, page, moves, shares, of, bonds, waiting }: Omit<At, 'first'> & Waiting & { moves: Answer<FundMoves>; shares: string; of: string; bonds: readonly string[] }) {

@@ -8,7 +8,7 @@ import SwitchPanel from '@/components/instruments/SwitchPanel'
 import { FigureRows, WeightRows } from '@/components/instruments/fund/FundFacts'
 import ListNote from '@/components/instruments/fund/ListNote'
 import Correlation from '@/components/instruments/Correlation'
-import { correlationRoom } from '@/components/instruments/pages/correlation'
+import { correlationRoom } from '@/components/instruments/blocks/correlation'
 import { SourceWords } from '@/components/instruments/SourceLines'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
@@ -18,7 +18,7 @@ import BeingBuilt from '@/components/ui/BeingBuilt'
 import type { FundAbout } from '@/lib/instruments/fund-about'
 import { rowsBeside } from '@/lib/instruments/links'
 import type { FundMoves, FundRiver } from '@/lib/instruments/fund'
-import { PERCENT, BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/pages/fund-chapter'
+import { PERCENT, BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/blocks/fund-chapter'
 
 /** How much of the fund the sectors speak for, before the note of its list. */
 const sectorNote = ({ share, drawn }: NonNullable<FundRiver['sectors']>) => {

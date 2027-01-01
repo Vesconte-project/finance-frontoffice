@@ -61,7 +61,7 @@ function load(file) {
   return exports
 }
 
-const { Overview } = load('components/instruments/pages/indicator-tabs.tsx'), { Releases } = load('components/instruments/pages/indicator-releases.tsx')
+const { Overview } = load('components/instruments/blocks/indicator-tabs.tsx'), { Releases } = load('components/instruments/blocks/indicator-releases.tsx')
 const read = load('lib/instruments/indicator-reader.ts')
 const { readCountryLinks } = load('lib/instruments/country-reader.ts')
 const answer = (slug, end, on) => structuredClone(instrumentIndicatorFixture(`/v1/instruments/macro:${slug}/${end}`, new URLSearchParams(on ? { known_on: on } : {})).body)

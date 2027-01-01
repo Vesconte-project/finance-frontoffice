@@ -19,7 +19,7 @@ import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamenta
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundMap, FundMapSoon, FundOverview, RelatedFunds } from '@/lib/instruments/fund'
 import type { FundAbout } from '@/lib/instruments/fund-about'
-import { chapter, type From } from '@/components/instruments/pages/fund-chapter'
+import { chapter, type From } from '@/components/instruments/blocks/fund-chapter'
 
 export function Overview({ code, page, study, times, timesHere, inside, about, related }: From & { about: Promise<Answer<FundAbout>>; times: Promise<Answer<Times | null>>; /** The same, when it was here as the page was laid out. */ timesHere: Answer<Times | null> | null; study: Promise<Answer<FundOverview>>; /** Null for a fund whose list is not held. */ inside: Promise<Answer<FundMapSoon | null>>; related: Promise<Answer<RelatedFunds | null>> }) {
   const growth = { id: 'study', label: 'Growth' }, fund = { id: 'fund', label: 'About the fund' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }, both = { name: code, page, first: study, limit: 'company', times, here: timesHere } as const
