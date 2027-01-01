@@ -3,6 +3,7 @@
 import { createContext, use, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { LiveViewControls } from '@/components/charts/ViewControls'
+import { useHeard, useNews, type News } from '@/hooks/useNews'
 import { PageChoices } from '@/hooks/useViewValue'
 import { tabKeyFromPath, tabsInRow, type ResearchTab } from '@/lib/research-tabs'
 import type { Answer } from '@/lib/instruments/answer'
@@ -11,13 +12,16 @@ import type { PageViews, TabChoices } from '@/lib/view-params'
 import styles from './InstrumentBand.module.css'
 
 const NONE: PageViews = []
-const DrawnViews = createContext<PageViews>(NONE)
+/** All of it is told as news: the blocks under these are still on their way when it changes. */
+const DrawnViews = createContext<News<PageViews> | null>(null)
 /** Those that may still come beside them, or that a late answer took away. */
-const Places = createContext<PageViews>(NONE)
+const Places = createContext<News<PageViews> | null>(null)
 /** What the tab told the band, and the option of the choice it holds for: null where the page has none. No figures: their answer did not bring them. */
 type TabSaid = { option: string | null; figures: BandFigures | null }
-const Told = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
-const ShownTabs = createContext<readonly ResearchTab[]>([])
+const Told = createContext<News<TabSaid | null> | null>(null)
+const Say = createContext<(said: TabSaid) => void>(() => undefined)
+const ShownTabs = createContext<News<readonly ResearchTab[]> | null>(null)
+const NO_TABS: readonly ResearchTab[] = []
 /** How many tabs the page may come to have. */
 const MostTabs = createContext(0)
 
@@ -60,7 +64,7 @@ function useWhole(choices: TabChoices, later: Promise<TabChoices> | undefined): 
 }
 
 /** The page's tabs, for its row and its swipe. Usage: inside `OfferedChoices`. */
-export const useShownTabs = () => useContext(ShownTabs)
+export const useShownTabs = () => useHeard(ShownTabs) ?? NO_TABS
 
 /** Whether the page may have more than one tab, with those that are not sure yet. Usage: the row keeps its place. */
 export const useMayHaveRow = () => useContext(MostTabs) > 1
@@ -75,20 +79,20 @@ export default function OfferedChoices({ choices: first, later, awaited, tabs, u
   const choices = useWhole(first, later)
   const of = (given: TabChoices) => (Object.hasOwn(given, tab) ? given[tab] : NONE), drawn = of(choices)
   const places = [...of(first).filter(({ param }) => !drawn.some((view) => view.param === param)), ...of(awaited ?? {})]
-  const [said, say] = useState<TabSaid | null>(null), told = useMemo(() => ({ said, say }), [said])
+  const [said, say] = useState<TabSaid | null>(null)
   return (
-    <PageChoices.Provider value={choices}>
-      <DrawnViews.Provider value={drawn}><MostTabs.Provider value={tabs.length}><ShownTabs.Provider value={shown}><Told.Provider value={told}><Places.Provider value={places}>{children}</Places.Provider></Told.Provider></ShownTabs.Provider></MostTabs.Provider></DrawnViews.Provider>
+    <PageChoices.Provider value={useNews(choices)}>
+      <DrawnViews.Provider value={useNews(drawn)}><MostTabs.Provider value={tabs.length}><ShownTabs.Provider value={useNews(shown)}><Told.Provider value={useNews(said)}><Say.Provider value={say}><Places.Provider value={useNews<PageViews>(places)}>{children}</Places.Provider></Say.Provider></Told.Provider></ShownTabs.Provider></MostTabs.Provider></DrawnViews.Provider>
     </PageChoices.Provider>
   )
 }
 
 /** What the tab told the band. Usage: through `BandReading`. */
-export const useTabSaid = () => useContext(Told).said
+export const useTabSaid = () => useHeard(Told)
 
 /** A tab whose figures follow a page-wide choice tells the band what they are (`identity.follows`). Draws nothing. */
 export function BandSays({ option, figures }: TabSaid) {
-  const { say } = useContext(Told)
+  const say = useContext(Say)
   useEffect(() => say({ option, figures }), [say, option, figures])
   return null
 }
@@ -101,6 +105,6 @@ export function Said({ option, study }: { option: string | null; study: Promise<
 
 /** The choices of this tab in the band: one that comes later joins the others, and what was asked for goes on. Usage: through `InstrumentBand`. */
 export function BandChoices() {
-  const views = useContext(DrawnViews), places = useContext(Places)
+  const views = useHeard(DrawnViews) ?? NONE, places = useHeard(Places) ?? NONE
   return <LiveViewControls className={styles.control} views={views} places={places} />
 }
