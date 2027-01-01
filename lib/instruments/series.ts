@@ -28,6 +28,18 @@ export function gapsOf(gaps: readonly SeriesGap[], key: string): SeriesGap[] {
   return gaps.filter((gap) => gap.series === undefined || gap.series === key)
 }
 
+/** The stretches of a line whose every date has a low and a high of its own: one ends before a date without, and before a gap. One date alone is no stretch. */
+export function bandRuns(band: readonly { date: InstrumentDate; low: number; high: number }[], points: readonly TimedPoint[], gaps: readonly SeriesGap[]): { time: number; low: number; high: number }[][] {
+  const places = new Map(points.map(({ time }, index) => [time, index])), runs: { time: number; low: number; high: number }[][] = []
+  for (const { date, low, high } of band) {
+    const time = timeOf(date), last = runs.at(-1)?.at(-1), place = places.get(time)
+    if (place === undefined) continue
+    if (last && places.get(last.time) === place - 1 && !gaps.some((gap) => timeOf(gap.from) > last.time && timeOf(gap.from) < time)) runs.at(-1)!.push({ time, low, high })
+    else runs.push([{ time, low, high }])
+  }
+  return runs.filter((run) => run.length > 1)
+}
+
 /** The months a period has: a day has none. */
 const monthsIn = (date: InstrumentDate) => (date.length === 4 ? 12 : date.includes('Q') ? 3 : date.includes('S') ? 6 : date.length === 7 ? 1 : 0)
 

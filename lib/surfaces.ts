@@ -155,6 +155,7 @@ export const API_SURFACES = {
   '/api/instruments/[id]/market-companies': 'public',
   '/api/instruments/[id]/members': 'public',
   '/api/instruments/[id]/moved-with': 'public',
+  '/api/instruments/[id]/national': 'public',
   '/api/instruments/[id]/yield-gap': 'public',
   '/api/instruments/[id]/places': 'public',
   '/api/instruments/[id]/place-line': 'public',
