@@ -63,3 +63,23 @@ test('a character that the Latin file does not have comes in the same typeface, 
   expect(await fetchedFor('Open it →')).toEqual(['IBMPlexSans_Regular_Pi'])
   expect(await fetchedFor('Łódź, ₩1,000')).toEqual(['IBMPlexSans_Regular'])
 })
+
+test('a character that is in no Plex file has none fetched for it', async ({ page }) => {
+  await page.goto('/faq')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const asked: string[] = []
+  page.on('request', (one) => { if (one.url().includes('.woff2')) asked.push(one.url()) })
+  await page.evaluate(() => {
+    for (const family of ['--font-plex-sans', '--font-plex-mono']) {
+      const line = document.createElement('p')
+      Object.assign(line.style, { fontFamily: `var(${family})`, fontWeight: '400' })
+      line.textContent = '⌘K ● ○ ▸ ◐ ✕ ✗ ⋮'
+      document.querySelector('main')!.prepend(line)
+    }
+  })
+  // One that a file does have, in the same typefaces and after the others: once it has come, theirs would have been asked for.
+  await page.evaluate(() => { const line = document.createElement('p'); line.style.fontFamily = 'var(--font-plex-mono)'; line.textContent = '→'; document.querySelector('main')!.prepend(line) })
+  await expect.poll(() => asked.length).toBeGreaterThan(0)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expect(asked.map(nameOf)).toEqual(['IBMPlexMono_Regular_Pi'])
+})

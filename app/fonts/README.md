@@ -20,8 +20,12 @@ The split files are IBM's own parts of the complete ones, each with the
 page is sent the four `Latin1` files with its first bytes (78 KB, where the four
 complete ones are 224 KB and held back the first paint). `Pi` has the arrows and
 signs, and is fetched by a page that writes one. The complete files keep the whole
-character coverage: a page fetches one only for a character of neither part, such
-as Central European letters, the won and rupee signs, Greek or Cyrillic. The chat's
+character coverage: a page fetches one only for a character that it has and neither
+part does, such as Central European letters, the won and rupee signs, Greek or
+Cyrillic, or when a part does not load. Their `unicode-range` in `app/layout.tsx` is
+the character map (`cmap`) of the files, the same in both weights. For a character
+that no Plex file has, such as ⌘ or ●, the reader's system draws it and nothing is
+fetched. The chat's
 frame embeds complete files of its own (`components/assistant/frame/document.ts`).
 `e2e/local-fonts.spec.ts` fails if a page is sent more than the `Latin1` files.
 
