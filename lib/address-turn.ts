@@ -8,6 +8,9 @@
  *
  * A turn ends when the address becomes that of its page, and also when the router is done with it and the address did not: a link to
  * the page that is open, or a move to one of its chapters, calls the other one off. So no page is ever waited for that will not come.
+ *
+ * A control hears the reader a moment before it knows a way to an address, when React takes the page over. What is chosen then is shown as
+ * chosen, and goes with the first way there is.
  */
 
 /** What a choice changes in the address: null takes the name out. */
@@ -35,6 +38,8 @@ let turns = 0
 let turn: Turn | null = null
 /** The address with all that was chosen, while a page is on its way. */
 let wanted: string | null = null
+/** What was asked before there was a way to go. */
+let unsent: { address: string; id: number; step: Step } | null = null
 const drops = new Map<string, () => void>(), listeners = new Set<() => void>(), routes = new Set<Going>()
 
 /** The same page with the same choices, at whichever of its chapters. */
@@ -91,8 +96,17 @@ function go(next: string, step: Step, whole = false) {
     return window.location.replace(next)
   }
   const { pathname, search, hash } = new URL(next)
+  unsent = { address: `${pathname}${search}${hash}`, id, step }
+  send()
+}
+function send() {
   // The control that has stood longest: one in a menu or a list goes when that closes, and would not hear that its page has come.
-  ;[...routes][0]?.(`${pathname}${search}${hash}`, id, step)
+  const [route] = routes
+  if (!route || !unsent) return
+  const { address, id, step } = unsent
+  unsent = null
+  // Of a turn that has ended since, the reader has gone elsewhere.
+  if (turn?.id === id) route(address, id, step)
 }
 
 /** Asks the server for the page of a changed address, now or once the one on its way is drawn. `change` is given the query with all that was chosen so far. `step`: for a choice to go back through. */
@@ -144,6 +158,8 @@ export function turnEnded(id: number): void {
 /** The page has something that asks: `route` goes to an address. With the last one gone the reader has left, unless others take its place in the same step, as on a page that is drawn. */
 export function takeTurns(route: Going): () => void {
   routes.add(route)
+  // After the start of the one that brings it, which would take the turn for one that the router is done with.
+  queueMicrotask(send)
   return () => {
     routes.delete(route)
     queueMicrotask(() => { if (!routes.size && turn) drop() })
