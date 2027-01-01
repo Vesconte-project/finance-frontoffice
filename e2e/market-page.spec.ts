@@ -171,8 +171,13 @@ test('when the level of an index in points does not come, its falls and changes 
   await expect(chapter(page, 'returns').getByRole('heading', { level: 2 })).toHaveText('Change by period')
   await expect(chapter(page, 'returns').getByRole('table', { name: 'Change by period' })).toHaveCount(1)
   for (const id of ['related', 'beside', 'map', 'due', 'moved', 'moved-with', 'positions']) await expect(anywhere(page, id).filter({ visible: true })).toHaveCount(0)
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Fund holdings', exact: true })).toHaveCount(0)
   await expect(page.getByText(/^Falls of 20% or more and Change by period · Source: /)).toHaveCount(1)
+  // The holdings hang on the level alone: their tab asks for no falls, and does not wait for any.
+  const asked = async () => (await (await fetch(`http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}/__qa/calls?instrument=index:qa-lost-swings`)).json() as string[]).filter((read) => read.includes('/times'))
+  expect(await asked()).toHaveLength(1)
+  await open(page, '/indices/qa-lost-swings/members')
+  await expect(waiting(page).first()).toBeVisible()
+  expect(await asked()).toEqual([])
   // Nothing says what this one is: it stays as an index of shares.
   await open(page, '/indices/qa-down')
   await expect(chapter(page, 'study').getByRole('heading', { level: 2 })).toHaveText('Growth')

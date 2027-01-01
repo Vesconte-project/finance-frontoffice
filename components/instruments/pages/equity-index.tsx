@@ -121,8 +121,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   return unread ? {
     ...page,
     awaited: { overview: [{ param: 'figure', label: 'Dividends', options: [{ value: '', label: 'Without dividends' }] }] },
-    // Its falls are asked for only when the level cannot tell: another tab has no other use for them.
-    unsure: { members: first.then((came) => levelSays(came) ?? timesOf('index', id).then(timesSay)).then((points) => !points) },
+    // By its level alone: the holdings do not wait for its falls, which their tab has no use for.
+    unsure: { members: first.then((came) => !levelSays(came)) },
     later: first.then((came): TabChoices => { const choice = came.state === 'ready' ? dividendsChoice(came.data.lines) : null; return choice ? { overview: [choice] } : {} }),
   } : page
 }

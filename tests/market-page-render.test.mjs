@@ -277,7 +277,7 @@ test('a level that does not come says nothing of what the index is: its falls an
   const LEFT = ['Fund holdings by size', 'World markets', 'Events, next four weeks', 'Correlation', 'Return breakdown'], shown = (html) => headings(html).filter((title) => !LEFT.includes(title))
   for (const state of [{ state: 'failed' }, { state: 'refused' }, { state: 'limit', wait: 'in about 4 minutes', signedIn: false }]) {
     const study = () => onward(state), { html, content } = await draw('index', 'qa-swings', { late: true, study })
-    assert.deepEqual([shown(html), content.unsure.members.settled], [['Level', 'Falls of 20% or more', 'Change by period'], false], state.state)
+    assert.deepEqual([shown(html), content.unsure.members.settled], [['Level', 'Falls of 20% or more', 'Change by period'], true], state.state)
     assert.match(textOf(html), /Falls of 20% or more and Change by period · Source: /)
     const unsaid = await draw('index', 'qa-swings', { late: true, study, times: () => onward({ state: 'failed' }) })
     assert.deepEqual([shown(unsaid.html).slice(0, 2), headings(unsaid.html).includes('Returns by period'), unsaid.content.unsure.members.settled], [['Growth', 'Falls of 20% or more'], true, true], state.state)

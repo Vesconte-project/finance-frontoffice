@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { findInstrument } from '@/components/instruments/InstrumentRoute'
 import funds from '@/components/instruments/pages/fund'
 import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNotice'
@@ -6,6 +7,7 @@ import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerCorporateActions, getTickerDisclosures, getTickerEvents } from '@/lib/canonical-research'
 import { getClosesIn } from '@/lib/finance'
 import { inHand } from '@/lib/instruments/events-source'
+import { instrumentHref } from '@/lib/instruments/href'
 import { timesOf } from '@/lib/instruments/times-source'
 import { tickerFromParam } from '@/lib/page-title'
 import { barDays } from '@/lib/price-basis'
@@ -22,9 +24,9 @@ function isoDate(value: Date): string {
 const TIMELINE_DAYS = 1826
 
 export default async function EventsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[] }> }) {
-  const { ticker } = await params
-  // A fund with a page of its own has no such tab: the layout opens that page, and nothing is asked for here.
-  if (await findInstrument(funds, tickerFromParam(ticker))) return null
+  const { ticker } = await params, code = tickerFromParam(ticker)
+  // A fund with a page of its own has no such tab, and nothing is asked for here. The layout opens that page too, but one that was drawn before the server knew of the fund is a company's, and stays.
+  if (await findInstrument(funds, code)) redirect(instrumentHref('fund', code))
   // `?currency=`: amounts in that currency, converted by the backend at each value's date (founder, 2026-11-05).
   const displayCurrency = await resolveDisplayCurrency((await searchParams).currency).catch(() => null)
   // One window, fetched once: ten years back for the events that happened, one ahead for those to come.
