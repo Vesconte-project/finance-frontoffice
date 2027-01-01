@@ -9,8 +9,9 @@ import { expect, type Page } from '@playwright/test'
  * also matches (CI saw `[data-run-report]` resolve to two elements, one inside `#S:0`).
  * Readers never see that copy. A segment that stays hidden fails here, and a copy that stays
  * in the page still fails the strict locator that follows.
+ * One that holds nothing but the place of a part is no copy: a page that turns out not to exist leaves it there.
  */
 export async function streamed(page: Page) {
   await page.waitForLoadState()
-  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0)
+  await expect(page.locator('div[hidden][id^="S:"]:has(> :not(template))')).toHaveCount(0)
 }
