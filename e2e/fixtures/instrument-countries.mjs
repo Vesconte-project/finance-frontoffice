@@ -32,6 +32,8 @@ import { linkAll } from './links.mjs'
  */
 const PERCENT = { kind: 'percent', currency: null }, DOLLARS = { kind: 'money-compact', currency: 'USD' }, PEOPLE = { kind: 'count', currency: null }
 const TODAY = '2026-12-25'
+/** Five months before it: how far back the page of a government's bonds looks (lib/instruments/country-source.ts). */
+const LAST_MONTHS = '2026-07-01'
 const round = (value, digits = 4) => Number(value.toFixed(digits))
 const two = (value) => String(value).padStart(2, '0')
 
@@ -258,8 +260,10 @@ const STANDS = { month: 4, quarter: 9, year: 24 }
 const monthsFrom = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
 function values(query) {
   const one = query.get('instrument')?.split(':')[1], lands = one ? [one] : Object.keys(COUNTRIES), figures = query.get('figures').split(','), every = query.get('every')
-  const from = Number((query.get('from') ?? '1960').slice(0, 4)), months = every === 'month' ? monthsFrom(query.get('from'), TODAY) + 1 : 0
-  const dates = months ? Array.from({ length: months }, (_, index) => new Date(Date.UTC(from, Number(query.get('from').slice(5, 7)) - 1 + index, 1)).toISOString().slice(0, 10)) : every ? Array.from({ length: 2026 - from + 1 }, (_, index) => `${from + index}-01-01`) : query.get('dates').split(',')
+  // The last months a page asks for are counted from the day these figures are of, or they would hold none once the tests run long after it.
+  const sent = query.get('from') ?? '1960', since = every === 'month' && sent > LAST_MONTHS ? LAST_MONTHS : sent
+  const from = Number(since.slice(0, 4)), months = every === 'month' ? monthsFrom(since, TODAY) + 1 : 0
+  const dates = months ? Array.from({ length: months }, (_, index) => new Date(Date.UTC(from, Number(since.slice(5, 7)) - 1 + index, 1)).toISOString().slice(0, 10)) : every ? Array.from({ length: 2026 - from + 1 }, (_, index) => `${from + index}-01-01`) : query.get('dates').split(',')
   const moves = figures.filter((figure) => Object.hasOwn(CHANGES, figure)).flatMap((figure) => lands.filter((slug) => LANDS[slug].market).flatMap((slug) => marketRow(slug, figure, dates, query.get('currency'))))
   const rows = lands.flatMap((slug) => figures.filter((figure) => linesOf(LANDS[slug]).includes(figure)).map((figure) => {
     const land = LANDS[slug], held = points(land, figure), rate = figure === 'policy_rate', often = everyOf(land, figure)
