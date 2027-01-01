@@ -14,12 +14,12 @@ import { INSTRUMENT_KINDS, type InstrumentKind } from '@/lib/instruments/kinds'
  * Usage: through `instrumentLayout`, for a place that two kinds share.
  */
 export default function OwnTabs({ kind, slug, children }: { kind: InstrumentKind; slug: string; children: ReactNode }) {
-  const segment = useSelectedLayoutSegment(), ownTabs = kind !== 'company', { tabs, moved = {} } = INSTRUMENT_KINDS[kind]
+  const segment = useSelectedLayoutSegment(), ownTabs = kind !== 'company', { tabs } = INSTRUMENT_KINDS[kind]
   useLayoutEffect(() => {
     if (!ownTabs) return
     setJumpState({ ownTabs: true })
     return () => setJumpState({ ownTabs: false })
   }, [ownTabs])
-  if (segment !== null && !tabs.some(({ key }) => key === segment) && !Object.hasOwn(moved, segment)) redirect(instrumentHref(kind, slug))
+  if (segment !== null && !tabs.some(({ key }) => key === segment)) redirect(instrumentHref(kind, slug))
   return children
 }

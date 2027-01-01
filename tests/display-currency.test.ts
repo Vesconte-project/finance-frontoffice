@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   convertedAmountOf,
@@ -167,8 +167,8 @@ test('the tabs read their amounts in the display currency; indicators and signal
   }
   // Earnings figures carry no currency: they are in that of the revenue the company reports, never the listing's.
   assert.match(readFileSync('components/stocks/StockEventsResearch.tsx', 'utf8'), /EarningsAgainstEstimate rows=\{history\} currency=\{data\.revenueCurrency\}/)
-  // Signals and the bars that feed the technical readings are read as reported.
-  assert.doesNotMatch(readFileSync('app/(app)/stocks/[ticker]/signals/page.tsx', 'utf8'), /display-currency|displayCurrency/)
+  // Signals have no page. One that comes back reads them as reported, and is checked here.
+  assert.equal(existsSync('app/(app)/stocks/[ticker]/signals'), false)
   const overview = readFileSync('components/instruments/pages/company-overview.tsx', 'utf8')
   // The bars that feed the technical readings are read as reported.
   assert.match(overview, /getOhlcData\(context\.ticker, periodDays, expectsPrices, requestCurrency\)/)

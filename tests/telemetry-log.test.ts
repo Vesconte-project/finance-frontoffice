@@ -16,14 +16,14 @@ import {
 const baseInput = {
   eventName: 'button_click',
   occurredAt: '2026-09-10T10:00:00.000Z',
-  pathname: '/stocks/AAPL/financials/income',
+  pathname: '/stocks/AAPL/financials',
   sessionId: 'sess_1',
   anonymousId: 'anon_1',
 }
 
 test('route pattern collapses dynamic segments so usage aggregates per route', () => {
   assert.equal(routePattern('/stocks/AAPL'), '/stocks/[ticker]')
-  assert.equal(routePattern('/stocks/BRK.B/financials/income'), '/stocks/[ticker]/financials/[statement]')
+  assert.equal(routePattern('/stocks/BRK.B/financials'), '/stocks/[ticker]/financials')
   assert.equal(routePattern('/dashboard/research/9f8c2a1b-77de-4a10-9d31-1a2b3c4d5e6f'), '/dashboard/research/[id]')
   assert.equal(routePattern('/'), '/')
   assert.equal(routePattern('/pricing'), '/pricing')
@@ -41,8 +41,8 @@ test('log line is a single flat JSON object with the fields Vercel can filter on
   assert.equal(line.event, 'button_click')
   assert.equal(line.category, 'interaction')
   assert.equal(line.level, 'info')
-  assert.equal(line.path, '/stocks/AAPL/financials/income')
-  assert.equal(line.route, '/stocks/[ticker]/financials/[statement]')
+  assert.equal(line.path, '/stocks/AAPL/financials')
+  assert.equal(line.route, '/stocks/[ticker]/financials')
 
   const parsed = JSON.parse(serializeLogLine(line)) as Record<string, unknown>
   for (const value of Object.values(parsed)) {
@@ -58,7 +58,7 @@ test('payload fields are promoted under a prefix and never shadow the envelope',
 
   assert.equal(line.p_control, 'watchlist_toggle')
   assert.equal(line.p_ticker, 'AAPL')
-  assert.equal(line.path, '/stocks/AAPL/financials/income')
+  assert.equal(line.path, '/stocks/AAPL/financials')
   assert.equal(line.p_path, 'should-not-win')
 })
 
@@ -74,7 +74,7 @@ test('serialized line stays inside the runtime-log budget by shedding payload fi
   const parsed = JSON.parse(serialized) as Record<string, unknown>
   assert.equal(parsed.truncated, true)
   assert.equal(parsed.event, 'button_click')
-  assert.equal(parsed.route, '/stocks/[ticker]/financials/[statement]')
+  assert.equal(parsed.route, '/stocks/[ticker]/financials')
 })
 
 test('client errors are logged at a level that separates them from ordinary usage', () => {

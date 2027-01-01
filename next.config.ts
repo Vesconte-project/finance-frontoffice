@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { contentPolicy } from "./lib/content-policy";
-import { SIGNALS_PUBLISHED } from "./lib/signals-publication";
+import { movedAddresses } from "./lib/instruments/href";
 import { LAB_REDIRECTS } from "./lib/model-lab/ia";
 
 const distDir = process.env.NEXT_DIST_DIR?.trim();
@@ -24,12 +24,10 @@ const nextConfig: NextConfig = {
   ],
   // Builds the page that ends the chat's login inside its own route (components/assistant/frame/document.ts).
   serverExternalPackages: ["esbuild"],
-  // While Signals are unpublished (lib/signals-publication.ts), a company's Signals
-  // URLs, old and current, open its overview. Here rather than in the pages, so the
-  // reader gets a real 307 before the ticker layout starts streaming.
-  // The Model Lab's old addresses (lib/model-lab/ia.ts) open their new place too.
+  // The old addresses of an instrument's page (lib/instruments/kinds.ts) and of the Model Lab (lib/model-lab/ia.ts) open
+  // their new place. Here rather than in a page, so that the answer is a real redirect.
   async redirects() {
-    return [...LAB_REDIRECTS, ...LEGAL_REDIRECTS, ...signalsRedirects()];
+    return [...LAB_REDIRECTS, ...LEGAL_REDIRECTS, ...movedAddresses()];
   },
   // The page that ends the chat's login sends its own policy (components/assistant/frame/document.ts), so it
   // is left out here. The match ignores letter case; proxy.ts has the names with a capital letter.
@@ -42,16 +40,5 @@ const nextConfig: NextConfig = {
     ];
   },
 };
-
-function signalsRedirects() {
-    if (SIGNALS_PUBLISHED) return [];
-    return [
-      {
-        source: "/stocks/:ticker/:path(signals|signal-history|performance|indicators)",
-        destination: "/stocks/:ticker",
-        permanent: false,
-      },
-    ];
-}
 
 export default nextConfig;

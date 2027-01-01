@@ -6,7 +6,7 @@
  * the overview's "Indicator details" link are hidden), and every URL that would
  * open one (`/stocks/{ticker}/signals` and the old `signal-history`,
  * `performance` and `indicators` paths) opens the company overview instead
- * (a 307 in `next.config.ts`, and the pages themselves for client navigations).
+ * (`movedAddresses`, in `next.config.ts`).
  * Publishing Signals means building that page and turning this on, which brings
  * the tab, the link and the old paths' permanent redirects back.
  */

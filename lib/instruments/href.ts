@@ -1,4 +1,3 @@
-import { SIGNALS_PUBLISHED } from '../signals-publication'
 import { tabHref } from '../research-tabs'
 import { INSTRUMENT_KINDS, type InstrumentKind, type InstrumentTab } from './kinds'
 
@@ -22,12 +21,18 @@ export function instrumentHref(kind: InstrumentKind, slug: string, tab?: string)
 /** The address of a company's page. */
 export const companyHref = (symbol: string, tab?: string): string => instrumentHref('company', symbol, tab)
 
-/** Where a company's Signals URL leads: the Signals tab once published, else the overview. */
-export function companySignalsHref(ticker: string, query?: URLSearchParams): string {
-  if (!SIGNALS_PUBLISHED) return companyHref(ticker)
-  const search = query?.toString()
-  return `${companyHref(ticker, 'signals')}${search ? `?${search}` : ''}`
-}
+/**
+ * Where the old ends of an address lead, for `next.config.ts`, which answers before a page is asked for and keeps the query.
+ * A tab that is hidden opens the page itself until it is shown, so what leads there is not for ever.
+ */
+export const movedAddresses = () =>
+  Object.values(INSTRUMENT_KINDS).flatMap(({ basePath, tabs, moved = {} }) => {
+    const page = `${basePath}/:slug`, hidden = tabs.filter((tab) => tab.hidden).map(({ key }) => key)
+    return [...Object.entries(moved), ...hidden.map((key) => [key, key] as const)].map(([old, now]) => {
+      const gone = hidden.includes(now)
+      return { source: `${page}/${old}`, destination: gone ? page : tabHref(tabs, page, now), permanent: !gone }
+    })
+  })
 
 /** The ticker in a company address, as the company pages write it. */
 export function tickerFromParam(param: string): string {

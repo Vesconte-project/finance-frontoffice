@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { companyHref, companySignalsHref, instrumentHref, readInstrumentPath, tabAt } from '../lib/instruments/href'
+import { companyHref, instrumentHref, movedAddresses, readInstrumentPath, tabAt } from '../lib/instruments/href'
 import { companyTabs, INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { SIGNALS_PUBLISHED } from '../lib/signals-publication'
 
@@ -156,23 +156,9 @@ test('Relationships reads the weekly atlas: the company\'s region and the compan
 })
 
 test('legacy ticker detail routes resolve to stable research destinations', () => {
-  const expectedRedirects: Array<[string, string]> = [
-    ['app/(app)/stocks/[ticker]/financials/[statement]/page.tsx', 'financials'],
-    ['app/(app)/stocks/[ticker]/holdings-dividends/page.tsx', 'fundamentals'],
-  ]
-
-  for (const [file, anchor] of expectedRedirects) {
-    const source = readRepoFile(file)
-    assert.ok(source.includes(`permanentRedirect(companyHref(ticker, '${anchor}'))`), `${file} should redirect to ${anchor}`)
-  }
-  // The old Signals paths follow the publication switch (see the Signals test below).
-  for (const file of ['signal-history', 'performance', 'indicators']) {
-    const source = readRepoFile(`app/(app)/stocks/[ticker]/${file}/page.tsx`)
-    assert.match(source, /if \(SIGNALS_PUBLISHED\) permanentRedirect\(companySignalsHref\(/)
-    assert.match(source, /\n  redirect\(companySignalsHref\(/)
-  }
-  // Profile was renamed Business (Spec PRD-78); the old path redirects.
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/profile/page.tsx'), /permanentRedirect\(companyHref\(ticker, 'business'\)\)/)
+  const places = new Map(movedAddresses().map(({ source, destination, permanent }) => [source, { destination, permanent }]))
+  for (const [old, now] of [['financials/:statement', 'financials'], ['holdings-dividends', 'fundamentals'], ['profile', 'business']])
+    assert.deepEqual(places.get(`/stocks/:slug/${old}`), { destination: `/stocks/:slug/${now}`, permanent: true }, old)
   assert.match(readRepoFile('components/instruments/pages/company-business.tsx'), /StockBusinessResearch/)
   assert.match(readRepoFile('components/instruments/pages/company-fundamentals.tsx'), /StockFundamentalsResearch/)
   assert.match(readRepoFile('components/instruments/pages/company-financials.tsx'), /StockFinancialsResearch/)
@@ -461,7 +447,6 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   const flow = readRepoFile('components/stocks/financials/SalesFlowChapter.tsx')
   const loading = readRepoFile('components/instruments/ResearchLoading.tsx')
   const methodology = readRepoFile('components/stocks/StockMethodologyResearch.tsx')
-  const signalsTab = readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx')
   const ask = readRepoFile('components/stocks/ai/AskQuestion.tsx')
 
   // Questions worth asking: the take buttons are visible and answer explicitly; nothing is saved.
@@ -488,7 +473,6 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.doesNotMatch(loading, /<h\d|<header/)
   // No section numbering, no dashes in place of values, no silent disabled controls.
   assert.doesNotMatch(methodology, />0[0-9]</)
-  assert.doesNotMatch(signalsTab, /\?\? '—'|\? '—' :/)
   assert.doesNotMatch(ask, /<(input|button)[^>]*\bdisabled\b/)
 })
 
@@ -512,9 +496,8 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
     assert.ok(positions.every((index) => index >= 0), `${name}: every chapter is rendered (${tokens.join(', ')})`)
     assert.deepEqual([...positions].sort((a, b) => a - b), positions, `${name}: chapters follow the set order`)
   }
-  const retiredSignals = readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx')
-  assert.match(retiredSignals, /redirect\(companySignalsHref\(ticker\)\)/)
-  assert.doesNotMatch(retiredSignals, /getSignalResearchData|fetch\(/)
+  // No page while Signals are unpublished: their addresses lead to the overview (see the Signals test below).
+  assert.equal(fs.existsSync('app/(app)/stocks/[ticker]/signals'), SIGNALS_PUBLISHED)
 
   const events = readRepoFile('components/stocks/StockEventsResearch.tsx')
   inOrder(events, ['id="next-event"', 'id="timeline"', 'id="reported-against-estimate"', 'chapter="falls"', 'chapter="returns"', 'id="documents"'], 'Events')
@@ -576,16 +559,19 @@ test('the company Signals tab follows the one Signals publication switch', () =>
   assert.equal(INSTRUMENT_KINDS.company.tabs.find(({ key }) => key === 'signals')?.hidden, SIGNALS_PUBLISHED ? undefined : true)
   assert.match(overview, /\{SIGNALS_PUBLISHED \? \(\s*<Link[^>]*companyHref\(ticker, 'signals'\)/)
   assert.match(readRepoFile('app/(app)/screener/page.tsx'), /SIGNALS_PUBLISHED/)
-  // Every Signals URL answers 307 to the overview before the ticker layout streams.
-  assert.match(readRepoFile('next.config.ts'), /if \(SIGNALS_PUBLISHED\) return \[\];[\s\S]*source: "\/stocks\/:ticker\/:path\(signals\|signal-history\|performance\|indicators\)",\s*destination: "\/stocks\/:ticker",\s*permanent: false/)
-  // The tab's own URL opens the overview while Signals are hidden.
-  assert.match(readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx'), /if \(!SIGNALS_PUBLISHED\) redirect\(companySignalsHref\(ticker\)\)/)
+  // Every Signals URL, old and current, answers 307 to the overview before anything of the page is sent.
+  const moved = movedAddresses(), signals = SIGNALS_PUBLISHED ? { destination: '/stocks/:slug/signals', permanent: true } : { destination: '/stocks/:slug', permanent: false }
+  for (const old of ['signal-history', 'performance', 'indicators']) assert.deepEqual(moved.find(({ source }) => source === `/stocks/:slug/${old}`), { source: `/stocks/:slug/${old}`, ...signals })
+  assert.deepEqual(moved.find(({ source }) => source === '/stocks/:slug/signals'), SIGNALS_PUBLISHED ? undefined : { source: '/stocks/:slug/signals', ...signals })
 })
 
-test('a company Signals URL leads to the overview while Signals are unpublished', () => {
-  assert.equal(SIGNALS_PUBLISHED, false)
-  assert.equal(companySignalsHref('qas'), '/stocks/QAS')
-  assert.equal(companySignalsHref('BRK.B', new URLSearchParams({ family: 'trend' })), '/stocks/BRK.B')
+test('every old address of an instrument is answered before a page is asked for, and leads to a tab that is there', () => {
+  assert.match(readRepoFile('next.config.ts'), /async redirects\(\) \{\s*return \[[^\]]*\.\.\.movedAddresses\(\)\]/)
+  // None leads to another old one, nor to a tab that is not there.
+  for (const { moved: names = {}, tabs } of Object.values(INSTRUMENT_KINDS)) for (const [old, now] of Object.entries(names)) {
+    assert.ok(tabs.some(({ key }) => key === now), now)
+    assert.ok(!tabs.some(({ key }) => key === old), old)
+  }
 })
 
 test('the old move of the price beside an event does not come back', () => {

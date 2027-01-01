@@ -34,7 +34,7 @@ export type InstrumentKindInfo = {
   tabs: readonly InstrumentTab[]
   /** The tab row of the kind, where it is not the usual one: the name its presses are counted by, and what it is called to a screen reader. */
   row?: { analytics: string; label: string }
-  /** Old ends of an address, each with the tab that took its place. */
+  /** Old ends of an address, as Next matches them, each with the tab that took its place (`movedAddresses`). */
   moved?: Readonly<Record<string, string>>
 }
 
@@ -47,7 +47,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
     tabs: tabs(['fundamentals', 'Fundamentals'], ['financials', 'Financials'], ['valuation', 'Valuation'], ['signals', 'Signals'], ['rankings', 'Rankings'], ['events', 'Events'], ['relationships', 'Relationships'], ['business', 'Business'], ['ownership', 'Ownership & Capital'], ['ai-research', 'AI Research'], ['methodology', 'Methodology'])
       .map((tab) => (tab.key === 'signals' && !SIGNALS_PUBLISHED ? { ...tab, hidden: true } : tab.key === 'ownership' ? { ...tab, title: 'Ownership' } : tab)),
     row: { analytics: 'ticker_research_nav', label: 'Ticker research' },
-    moved: { profile: 'business', 'holdings-dividends': 'fundamentals', 'signal-history': 'signals', performance: 'signals', indicators: 'signals' },
+    moved: { profile: 'business', 'holdings-dividends': 'fundamentals', 'financials/:statement': 'financials', 'signal-history': 'signals', performance: 'signals', indicators: 'signals' },
   },
   fund: {
     label: 'Fund', basePath: '/stocks',

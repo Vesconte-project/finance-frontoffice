@@ -42,7 +42,7 @@ test('an address takes the class of the page Next opens for it', () => {
   assert.equal(surfaceOf('/stocks/AAPL'), 'public')
   // A written segment wins over a named one, and a catch-all takes the rest.
   assert.equal(surfaceOf('/dashboard/research/synthetic'), PAGE_SURFACES['/dashboard/research/synthetic'])
-  assert.equal(surfaceOf('/stocks/AAPL/financials/income'), PAGE_SURFACES['/stocks/[ticker]/financials/[statement]'])
+  assert.equal(surfaceOf('/stocks/AAPL/financials'), PAGE_SURFACES['/stocks/[ticker]/financials'])
   assert.equal(surfaceOf('/account'), 'account')
   assert.equal(surfaceOf('/account/security/keys'), 'account')
   assert.equal(surfaceOf('/account/closing'), PAGE_SURFACES['/account/closing'])
@@ -60,7 +60,7 @@ test('every menu, footer, ticker tab and sitemap entry opens a classified page',
     ...HEADER_LINKS.map((link) => link.href),
     ...ACCOUNT_MENU_TILES.map((tile) => tile.href),
     ...FOOTER_LINKS.map((link) => link.href),
-    ...INSTRUMENT_KINDS.company.tabs.map(({ key }) => companyHref('AAPL', key)),
+    ...INSTRUMENT_KINDS.company.tabs.filter(({ hidden }) => !hidden).map(({ key }) => companyHref('AAPL', key)),
     ...Object.values(FEATURE_LINKS).map((link) => link.href),
   ]
   for (const href of entries) assert.notEqual(surfaceOf(href), null, href)
