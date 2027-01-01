@@ -51,7 +51,7 @@
   line-height: 1.5rem;
 }
 
-/* A panel's address starts reading here. The lit edge says so; a ring would read as a button. */
+/* A panel's address starts reading here. The lit edge says so, beside the site's own ring. */
 .title:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
