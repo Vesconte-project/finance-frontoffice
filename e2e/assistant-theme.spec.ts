@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { THEME_STORAGE_KEY } from '../lib/theme'
 import { aiToolsFixture } from './fixtures/ai-access.mjs'
 import { openFeatures } from './fixtures/features'

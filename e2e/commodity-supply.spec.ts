@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /** What the world makes, uses, stores and trades of a commodity (e2e/fixtures/instrument-commodity-supply.mjs). */
 

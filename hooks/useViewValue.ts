@@ -1,16 +1,17 @@
 'use client'
 
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useHeard, type News } from '@/hooks/useNews'
 import { displayCurrencyCode } from '@/lib/display-currency'
 import { heldIn, viewValue, type TabChoices, type ViewChoice } from '@/lib/view-params'
 
 /** The page-wide choices of the page, by tab, from `OfferedChoices`. Null outside an instrument page. */
-export const PageChoices = createContext<TabChoices | null>(null)
+export const PageChoices = createContext<News<TabChoices> | null>(null)
 
 /** The address as the page reads it, the same on every tab (`heldIn`). Needs a `Suspense` around it. */
 export function useViewParams(): { get(name: string): string | null } | null {
-  const searchParams = useSearchParams(), choices = useContext(PageChoices)
+  const searchParams = useSearchParams(), choices = useHeard(PageChoices)
   return useMemo(() => (choices ? heldIn(choices, searchParams) : searchParams), [choices, searchParams])
 }
 

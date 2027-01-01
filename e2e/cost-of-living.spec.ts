@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The Cost of living tab of a country: its figures, the states of each block and the choice of measure (e2e/fixtures/instrument-property.mjs). */
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })

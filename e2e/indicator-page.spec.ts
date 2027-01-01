@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The page of an indicator on a backend's answers (e2e/fixtures/instrument-indicators.mjs). */
 

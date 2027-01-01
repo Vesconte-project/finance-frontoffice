@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 

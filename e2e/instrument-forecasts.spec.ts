@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** What was expected of an indicator and of a bank's rate, on a backend's answers (e2e/fixtures/instrument-forecasts.mjs). */
 

@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /** Who holds a country's listed shares, and what shops charge for a commodity's goods and what they add to inflation (e2e/fixtures/instrument-study-lines.mjs). */
 
@@ -19,21 +19,24 @@ const watched = (context: BrowserContext) => context.addInitScript(() => {
   const kept = window as unknown as Watch
   kept.tops = {}
   kept.waited = []
-  let currencies = false
+  let currencies = false, placed = false
   const look = () => {
     const before = currencies
     currencies = Boolean(document.querySelector('[data-research-chapter="currencies"] [aria-busy="true"]'))
+    // Kept until a frame is read: a font can be on its way in that one.
+    placed ||= before && !currencies
     if (document.fonts.status === 'loaded') {
       for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
         if (!node.offsetParent) continue
         const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
-        if (before && !currencies && ['inflation', 'rules'].includes(id) && tops.length === 1) tops.pop()
+        if (placed && ['inflation', 'rules'].includes(id) && tops.length === 1) tops.pop()
         if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
       }
       for (const node of document.querySelectorAll<HTMLElement>('[aria-busy="true"]')) {
         const place = node.closest<HTMLElement>('[data-research-chapter]')?.dataset.researchChapter ?? 'lead'
         if (node.offsetParent && !kept.waited.includes(place)) kept.waited.push(place)
       }
+      placed = false
     }
     requestAnimationFrame(look)
   }
@@ -117,7 +120,8 @@ test('ownership is read by year, by keyboard and as a table, and a range that cr
   await expect(years).toHaveAttribute('aria-valuetext', /^1995: Holders abroad 28\.9%, /)
   await block.getByRole('radio', { name: '5Y' }).or(block.getByRole('button', { name: '5Y' })).click()
   await expect(block.getByText(/^€\S+ · [+\u2212]\d+\.\d pts, 2019 to 2024$/)).toHaveCount(5)
-  await expect(block.locator('[data-apart]')).toHaveCount(1)
+  // Under an answer that came late lies the room it was given, unseen, with a mark of its own (components/instruments/InPlaceOf.tsx).
+  await expect(block.locator('svg').filter({ visible: true }).locator('[data-apart]')).toHaveCount(1)
   await page.goto(companies('qa-recount'))
   await block.getByRole('radio', { name: '5Y' }).or(block.getByRole('button', { name: '5Y' })).click()
   await expect(block).toContainText('No change since the end of 2020: counted in another way since 2021.')
@@ -131,8 +135,8 @@ test('two years of another count do not touch, and a finger reads the year under
   await page.goto(companies('qa-holders'))
   const block = chapter(page, 'owners')
   await block.getByRole('slider').scrollIntoViewIfNeeded()
-  const line = (await block.locator('[data-apart]').boundingBox())!
-  const bars = await block.locator('svg rect[data-shade]').evaluateAll((all) => all.map((one) => { const { left, right } = one.getBoundingClientRect(); return [left, right] }))
+  const line = (await block.locator('svg').filter({ visible: true }).locator('[data-apart]').boundingBox())!
+  const bars = await block.locator('svg').filter({ visible: true }).locator('rect[data-shade]').evaluateAll((all) => all.map((one) => { const { left, right } = one.getBoundingClientRect(); return [left, right] }))
   const middle = line.x + line.width / 2
   expect(bars.filter(([left, right]) => left < middle && right > middle)).toEqual([])
   const years = block.getByRole('slider'), plot = (await years.boundingBox())!, last = bars.filter(([left]) => left > middle)
@@ -148,8 +152,8 @@ test('behind a new count in the middle of the years, a finger still reads the ye
   await page.goto(companies('qa-recount'))
   const block = chapter(page, 'owners'), years = block.getByRole('slider')
   await years.scrollIntoViewIfNeeded()
-  await expect(block.locator('svg rect[data-shade]')).toHaveCount(21 * 5)
-  const plot = (await years.boundingBox())!, places = await block.locator('svg rect[data-shade]').evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return Math.round((left + right) / 2) }))].sort((a, b) => a - b))
+  await expect(block.locator('svg').filter({ visible: true }).locator('rect[data-shade]')).toHaveCount(21 * 5)
+  const plot = (await years.boundingBox())!, places = await block.locator('svg').filter({ visible: true }).locator('rect[data-shade]').evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return Math.round((left + right) / 2) }))].sort((a, b) => a - b))
   expect(places).toHaveLength(21)
   // Every column from the first year to the last, five of them behind the gap.
   for (const [at, x] of places.entries()) {

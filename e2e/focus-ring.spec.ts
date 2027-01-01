@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The ring of what has the focus: a component that draws its own keeps it, and one that only takes the outline away does not lose the site's. */
 

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { FRAME } from './fixtures/frame'
 import { hydrated } from './fixtures/hydrated'
 

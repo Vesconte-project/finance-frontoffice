@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator } from './fixtures/test'
 
 async function expectMark(link: Locator, format: 'logo' | 'simbolo', theme: 'light' | 'dark') {
   await expect(link).toHaveAccessibleName(/^Vesconte( home)?$/)

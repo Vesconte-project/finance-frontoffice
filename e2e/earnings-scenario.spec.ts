@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test} from './fixtures/test'
 test('reader sets a thirty-year discounted scenario, sensitivity and history beyond thirty years',async({page},info)=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
  await page.goto('/stocks/QA30/valuation')

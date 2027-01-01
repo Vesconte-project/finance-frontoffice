@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { hydrated } from './fixtures/hydrated'
 
 /* The compact (scrolled) header: where the reader is, a readable search with

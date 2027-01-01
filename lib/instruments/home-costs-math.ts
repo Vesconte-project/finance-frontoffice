@@ -209,20 +209,27 @@ export const evenLetting = (home: Home, letting: Letting, path: Years, years: nu
 
 /* ---------- Past years ---------- */
 
-/** A whole year of a country. `price` and `rent` are indexes. Rates are fractions. */
-export type PastYear = { year: number; price: number; rent: number; loanRate: number | null; bondYield: number }
+/** A whole year of a country. `price` and `rent` are indexes. Rates are fractions, and null where there is none: 0% is a rate. */
+export type PastYear = { year: number; price: number; rent: number; loanRate: number | null; bondYield: number | null }
 
+/** For how long the money is in the bonds of one year. */
+export const BOND_YEARS = 10
 /**
  * Bought in a past year. The rent of the first year is that of today, moved back as rents and prices moved until `now`, the newest figure of both indexes.
- * The loan keeps its first rate; a ten-year bond is repaid after ten years and bought again.
+ * The loan keeps its first rate; a ten-year bond is repaid after ten years and bought again. Null where a bond that is bought before the home is sold has no yield.
  */
-export function boughtIn(years: ReadonlyMap<number, PastYear>, bought: number, home: Home, now: { price: number; rent: number }): { home: Home; path: Years } | null {
-  const first = years.get(bought)
+export function boughtIn(years: ReadonlyMap<number, PastYear>, bought: number, home: Home, now: { price: number; rent: number }, held: number): { home: Home; path: Years } | null {
+  const first = years.get(bought), yields: number[] = []
   if (!first) return null
+  for (let after = 0; after < held; after += BOND_YEARS) {
+    const own = years.get(bought + after)?.bondYield ?? null
+    if (own === null) return null
+    yields.push(own)
+  }
   const at = (year: number) => years.get(bought + year) ?? first
   return {
     home: { ...home, rent: (home.rent * (first.rent / now.rent)) / (first.price / now.price), loanRate: first.loanRate ?? 0, own: first.loanRate === null ? 1 : home.own },
-    path: { value: (year) => at(year).price / first.price, rent: (year) => at(year).rent / first.rent, invested: (year) => at(Math.floor(year / 10) * 10).bondYield },
+    path: { value: (year) => at(year).price / first.price, rent: (year) => at(year).rent / first.rent, invested: (year) => yields[Math.floor(year / BOND_YEARS)] },
   }
 }
 /** A year, of the same money in the bonds alone. */

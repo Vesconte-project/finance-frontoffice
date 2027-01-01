@@ -24,7 +24,7 @@ test('what a country begins with says of each value whose it is', () => {
   assert.equal(came.average, null)
   assert.ok('holds' in came.past && came.past.withLoan)
   // Rates of the past are fractions, as the arithmetic takes them.
-  assert.ok('holds' in came.past && came.past.years.every(({ bondYield }) => bondYield < 0.2))
+  assert.ok('holds' in came.past && came.past.years.every(({ bondYield }) => bondYield !== null && bondYield < 0.2))
   assert.deepEqual(came.sources.today.map(({ figures, ours }) => [figures, ours]), [[['average price', 'average rent', 'changes in home prices'], ['changes in home prices']], [['government bonds', 'loan rate'], []]])
   assert.deepEqual(came.sources.past.map(({ figures }) => figures), [[], [], ['inflation']])
   // Letting rests on fewer: no average rent, no price changes and no inflation.
@@ -107,4 +107,27 @@ test('a backend without the question, a country without home prices and a failur
     assert.ok(asked.includes('/v1/instruments/country:qa-homes/home-costs?known_on=2020-06-30'))
     assert.deepEqual(await homeCosts('country:qa-homes-old', '2026-12-28'), ready(NOT_YET))
   } finally { globalThis.fetch = before; console.error = error; if (url === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = url }
+})
+
+test('years without a loan rate come with why, and what is counted in another way with since when', () => {
+  const past = (slug: string, change?: (body: Json) => void) => { const found = read(slug, change)!.past; assert.ok('years' in found); return found }, why = (found: ReturnType<typeof past>, year: number) => found.years.find((one) => one.year === year)!.noLoanRate
+  const anew = past('qa-homes-anew')
+  assert.deepEqual([1995, 2005, 2006].map((year) => why(anew, year)), ['not_published', 'counted_anew', null])
+  assert.deepEqual(anew.breaks, { loans: ['2005-09', '2007-01', '2007-10', '2017-07', '2019-04'], rents: [], prices: [], bonds: [] })
+  // Both lines of loans are one thing to the reader.
+  const all = past('qa-homes', (sent) => { sent.history.breaks = [{ figure: 'house_price_index', breaks: ['1977-01-01'] }, { figure: 'rent_index', breaks: ['1977-07-01'] }, { figure: 'ten_year_yield', breaks: ['2009-06-01'] }, { figure: 'new_home_loan_rate', breaks: ['2005-09-01'] }, { figure: 'earlier_home_loan_rate', breaks: ['1999-01-01', '2005-09-01'] }] })
+  assert.deepEqual(all.breaks, { loans: ['1999-01', '2005-09'], rents: ['1977-07'], prices: ['1977-01'], bonds: ['2009-06'] })
+  // A backend that does not say either.
+  const old = past('qa-homes')
+  assert.deepEqual([old.breaks, why(old, 2005)], [{ loans: [], rents: [], prices: [], bonds: [] }, null])
+  for (const change of [(sent: Json) => { sent.history.years[0].noLoanRate = 'lost' }, (sent: Json) => { sent.history.breaks = [{ figure: 'wages', breaks: ['2005-09-01'] }] }, (sent: Json) => { sent.history.breaks = [{ figure: 'rent_index', breaks: [] }] }]) assert.throws(() => read('qa-homes', change))
+})
+
+test('a rate of 0% or below is a rate, and one that there is not stays so', () => {
+  const { past } = read('qa-homes', (sent) => {
+    const at = (year: number) => sent.history.years.find((one: Json) => one.year === year)
+    Object.assign(at(1990), { bondYield: 0, loanRate: 0 }); Object.assign(at(1991), { bondYield: -0.5, loanRate: -0.1 }); Object.assign(at(2024), { bondYield: null, loanRate: null })
+  })!
+  assert.ok('years' in past)
+  assert.deepEqual([1990, 1991, 2024].map((year) => past.years.find((one) => one.year === year)!).map(({ bondYield, loanRate }) => [bondYield, loanRate]), [[0, 0], [-0.005, -0.001], [null, null]])
 })

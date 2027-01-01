@@ -31,10 +31,10 @@ try {
  * It also counts them, for what must not act on a reader who is leaving.
  */
 export function onRouterTransitionStart(
-  _url: string,
+  url: string,
   navigationType: 'push' | 'replace' | 'traverse'
 ) {
-  countNavigation()
+  countNavigation(url)
   try {
     recordNavigationType(navigationType)
   } catch {

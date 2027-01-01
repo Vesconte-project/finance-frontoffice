@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 const viewports = [
   { name: 'small-mobile', width: 320, height: 568 },

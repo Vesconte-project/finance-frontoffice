@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 /*
  * The ticker hero's line chart must read prices on touch as it does on mouse

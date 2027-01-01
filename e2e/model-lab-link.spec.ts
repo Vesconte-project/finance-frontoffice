@@ -1,6 +1,7 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Page, type Request } from './fixtures/test'
 import { PREPARED_LINK } from '../lib/model-lab/fixtures/prepared'
 import { companyAt } from './fixtures/outside-hosts'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * Arriving by the link of a prepared test (docs/features/model-lab-composer.md). While prepared tests
@@ -14,8 +15,11 @@ const ARRIVED = `${BASE}/lab/new?from=link`
 const SECOND = LINK.replace('FXA1,', '')
 
 async function preview(page: Page, state: string) {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE }])
 }
+
+// A run that one test starts, and what it costs, is in that test's own world.
+test.beforeEach(({ page }) => preview(page, ''))
 
 function sent(page: Page, path: string): Request[] {
   const requests: Request[] = []

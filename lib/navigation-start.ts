@@ -4,5 +4,11 @@
  * Counted by `instrumentation-client.ts`.
  */
 let begun = 0
-export const countNavigation = () => { begun += 1 }
+const listeners = new Set<(to: string) => void>()
+export function countNavigation(to: string) {
+  begun += 1
+  for (const tell of listeners) tell(to)
+}
 export const navigationsBegun = () => begun
+/** `tell` hears of each that begins, with where it goes. */
+export const onNavigation = (tell: (to: string) => void) => { listeners.add(tell) }

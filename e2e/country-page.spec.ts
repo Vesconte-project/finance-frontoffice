@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { countryPoints } from './fixtures/instrument-countries.mjs'
 import { hydrated } from './fixtures/hydrated'
 import { DRAWN, topsOf } from './fixtures/late-room'

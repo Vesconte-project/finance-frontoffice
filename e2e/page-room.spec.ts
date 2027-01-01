@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { ANSWER } from './fixtures/companies-page'
 import { hydrated } from './fixtures/hydrated'
 

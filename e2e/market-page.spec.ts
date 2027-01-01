@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { createServer, request as ask } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 import { BEING_BUILT, blocksOf } from '../lib/instruments/being-built'
 import { levelOn } from './fixtures/instrument-markets.mjs'
 import { heightOf } from './fixtures/late-room'
@@ -140,6 +142,51 @@ test('figures that come after the band are said in it when they come, with the c
   await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Growth', exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(band(page)).toContainText('without dividends', { timeout: 15_000 })
+})
+
+/** When the sign-in starts, React draws a part whose piece of the page is still to come from its figures, if those are here. It is put in once, and the copy that comes late is never seen: here the copies count. */
+const withoutSignIn = (context: BrowserContext) => context.route(/\/npm\/@clerk\//, (route) => route.abort())
+
+test('the chart that the server sends is the one that stays, when the choice that comes with it is there first', async ({ context, page }) => {
+  await withoutSignIn(context)
+  // The same site, with the piece of the page that has the chart a second and a half after the figures it is drawn from.
+  const site = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100')
+  let late = false
+  // It is asked for under its own address: a new browser is sent to the sign-in first, and comes back to the one the site was asked under.
+  const proxy = createServer((asked, answer) => {
+    const going = ask({ hostname: site.hostname, port: site.port, path: asked.url, method: asked.method, headers: { ...asked.headers, 'accept-encoding': 'identity' } }, (came) => {
+      answer.writeHead(came.statusCode ?? 502, came.headers)
+      if (!came.headers['content-type']?.startsWith('text/html')) return void came.pipe(answer)
+      // The mark of the chart's piece can come in two halves: the end of what came waits for what follows it.
+      let kept = '', sent = Promise.resolve()
+      const mark = /<div hidden(="")? id="S:[^"]*"><section id="study"/, longest = 80
+      came.setEncoding('utf8').on('data', (piece: string) => { sent = sent.then(async () => {
+        kept += piece
+        const at = late ? -1 : kept.search(mark)
+        if (at >= 0) { late = true; answer.write(kept.slice(0, at)); kept = kept.slice(at); await new Promise((done) => { setTimeout(done, 1500) }) }
+        const ready = late ? kept.length : Math.max(0, kept.length - longest)
+        answer.write(kept.slice(0, ready))
+        kept = kept.slice(ready)
+      }) }).on('end', () => { void sent.then(() => answer.end(kept)) })
+    })
+    going.on('error', () => answer.destroy())
+    asked.pipe(going)
+  })
+  await new Promise<void>((done) => { proxy.listen(0, done) })
+  try {
+    await page.addInitScript(() => {
+      const charts: Element[] = []
+      Object.assign(window, { charts })
+      new MutationObserver(() => { for (const one of document.querySelectorAll('section#study [role="slider"][aria-label="Growth"]')) if (!charts.includes(one)) charts.push(one) }).observe(document, { childList: true, subtree: true })
+    })
+    await page.goto(`http://${site.hostname}:${(proxy.address() as AddressInfo).port}/indices/qa-slow`)
+    expect(late, 'the chart came in a piece of its own').toBe(true)
+    const chart = chapter(page, 'study').getByRole('slider', { name: 'Growth', exact: true })
+    // React holds it: what it would throw away is gone by then.
+    await expect.poll(() => chart.evaluate((one) => Object.keys(one).some((key) => key.startsWith('__reactProps')))).toBe(true)
+    await expect(band(page)).toContainText('without dividends')
+    expect(await page.evaluate(() => (window as unknown as { charts: Element[] }).charts.length), 'charts that were ever in the page').toBe(1)
+  } finally { proxy.closeAllConnections(); proxy.close() }
 })
 
 // The level comes while the falls are still out, or have just not come: what says which index it is then comes a moment after the chart.

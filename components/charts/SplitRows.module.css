@@ -100,7 +100,7 @@
   background: repeating-linear-gradient(135deg, var(--shade) 0 4px, var(--line-strong) 4px 5px);
 }
 
-.part[data-on] {
+.part[data-on]:not(:focus-visible) {
   outline: 2px solid var(--text);
   outline-offset: -1px;
 }
