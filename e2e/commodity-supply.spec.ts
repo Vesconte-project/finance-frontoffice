@@ -155,7 +155,12 @@ test('the weeks of the US are read by keyboard beside their usual range, and a w
   await expect(line).toHaveAttribute('aria-valuetext', /^Dec 25, 2026: .*Usual range \d+\.\d to \d+\.\d/)
   await weeks.focus()
   await page.keyboard.press('End')
-  for (let back = 0; back < 6; back++) await page.keyboard.press('ArrowLeft')
+  await expect(weeks).toHaveAttribute('aria-valuetext', /^Week to Dec 25, 2026: /)
+  // Each press is read before the next one.
+  for (const day of ['Dec 18', 'Dec 11', 'Dec 4', 'Nov 27', 'Nov 20', 'Nov 13']) {
+    await page.keyboard.press('ArrowLeft')
+    await expect(weeks).toHaveAttribute('aria-valuetext', new RegExp(`^Week to ${day}, 2026: `))
+  }
   await expect(weeks).toHaveAttribute('aria-valuetext', /^Week to Nov 13, 2026: .*Not known/)
   await storage.getByRole('radio', { name: 'Strategic reserve' }).first().click()
   await expect(storage).toContainText('Qa crude in the strategic reserve of the United States, end of the week.')

@@ -48,10 +48,11 @@ function usualNote({ usual, series }: NationalStocks): string[] {
 }
 
 /** The line of every week beside its usual range, and the change of the newest weeks beside the usual one. */
-export function storageOf(stocks: NationalStocks): StocksView & { gaps: readonly SeriesGap[]; note: string } {
+export function storageOf(stocks: NationalStocks, alone = false): StocksView & { gaps: readonly SeriesGap[]; note: string } {
   const { series, ranges, gaps, usual, weeks, title } = stocks, anew = series.breaks ?? []
   return {
-    series: [series], ranges, gaps,
+    // The one kind there is needs no name to be told from another.
+    series: [alone ? { ...series, label: 'In storage' } : series], ranges, gaps,
     usual: { label: 'Usual range', points: usual.map(({ date, low, high }) => ({ date, low, high })), exact: true },
     weeks: weeks.map(({ date, change, usual: same }): ColumnItem => ({
       key: date, label: formatInstrumentDate(date).replace(/, \d+$/, ''), name: `Week to ${formatInstrumentDate(date)}`, values: [change], ...(change === null ? { missing: 'Not known' } : {}), ...(same ? { tick: same.change } : {}), ...(anew.includes(date) ? { apart: RECOUNTED } : {}),

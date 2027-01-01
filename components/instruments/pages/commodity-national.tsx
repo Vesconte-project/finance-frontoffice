@@ -19,7 +19,7 @@ type At = { name: string; national: National }
 
 /** How much is stored, beside the usual for the time of year, and how it changed each week. */
 export function StorageBlock({ name, national: { place, stocks } }: At) {
-  const views = stocks.map((one) => ({ one, view: storageOf(one) })), by = <T,>(of: (item: (typeof views)[number]) => T) => Object.fromEntries(views.map((item) => [item.one.key, of(item)]))
+  const views = stocks.map((one) => ({ one, view: storageOf(one, stocks.length === 1) })), by = <T,>(of: (item: (typeof views)[number]) => T) => Object.fromEntries(views.map((item) => [item.one.key, of(item)]))
   return (
     <SwitchPanel
       title={`${name} in storage`}

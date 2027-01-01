@@ -1238,6 +1238,8 @@ test('months are a chart of their own, and one kind of stocks is no choice', asy
   assert.match(text, /US, billion cubic feet, total of each month/)
   assert.doesNotMatch(html, /role="radiogroup" aria-label="Stocks"/)
   assert.match(text, /Produced.*Used/)
+  assert.match(text, /Usual range In storage/)
+  assert.doesNotMatch(text, /Commercial/)
 })
 
 test('a commodity with the years of the world and the weeks of one country shows both, and loses neither', async () => {
