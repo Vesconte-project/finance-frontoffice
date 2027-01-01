@@ -130,3 +130,18 @@ export function sourcesOf(answers: readonly IndicatorSources[]): IndicatorSource
   }
   return [...found.values()]
 }
+
+/** What each tab of an indicator is drawn from. */
+export type MacroTab = {
+  id: string
+  name: string
+  /** What its rate is called, or its own name until that is known. */
+  label: string
+  /** Its own address. */
+  page: string
+  /** The address the reader is at: the tab, and the day. */
+  here: string
+  /** The day of the address, and the past day that it is: null for today. */
+  option: string
+  on: string | null
+}
