@@ -98,6 +98,7 @@
   "components/instruments/fund/FundPart.tsx": 1,
   "components/instruments/fund/FundPrices.tsx": 2,
   "components/instruments/homes/HomeMovers.tsx": 3,
+  "components/instruments/pages/commodity-national.tsx": 1,
   "components/instruments/pages/company-overview.tsx": 1,
   "components/instruments/pages/country-regions.tsx": 1,
   "components/instruments/pages/paged-list.tsx": 2,

@@ -16,6 +16,9 @@ export const PositionsChapter = dynamic(ofTab('commodity', 'overview', () => imp
 export const BalanceBlock = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.BalanceBlock)))
 export const ProducersBlock = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.ProducersBlock)))
 export const StocksBlock = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.StocksBlock)))
+export const StorageBlock = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.StorageBlock)))
+export const FlowsBlock = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.FlowsBlock)))
+export const NationalCredit = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.NationalCredit)))
 export const SupplyCredit = dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.SupplyCredit)))
 
 export const SellersBlock = dynamic(ofTab('commodity', 'companies', () => import('./commodity-companies').then((tab) => tab.SellersBlock)))

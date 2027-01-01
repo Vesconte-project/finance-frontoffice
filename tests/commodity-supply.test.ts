@@ -4,7 +4,11 @@ import { areaPlace } from '../lib/instruments/area-places'
 import { creditOf } from '../lib/instruments/indicator'
 import { amountUnit, balanceOf, countryViews, eachIs, hasStocks, hasTrade, hasUse, metaOf, placesOf, producerRows, stocksOf, tradeRows, workedOut, type Supply } from '../lib/instruments/commodity-supply'
 import { readSupply } from '../lib/instruments/commodity-supply-reader'
-import { supplyOf } from '../lib/instruments/commodity-supply-source'
+import { nationalOf, supplyOf } from '../lib/instruments/commodity-supply-source'
+import { GET } from '../app/api/instruments/[id]/national/route'
+import { flowsOf, linesOf, openingOf, storageOf, withLines, type National } from '../lib/instruments/commodity-national'
+import { readNational } from '../lib/instruments/commodity-national-reader'
+import { bandRuns, timeOf } from '../lib/instruments/series'
 import { AnswerError } from '../lib/instruments/contract'
 import { COUNTRY_PLACES } from '../lib/instruments/country-places'
 // The answers of the stub backend.
@@ -296,5 +300,102 @@ test('whatever goes wrong is told to the log, and the page has no supply', async
     answer(200, { ...sent('qa-maize'), world: 'none' })
     assert.equal(await supplyOf('commodity:qa-maize'), null)
     assert.ok(logged.some((line) => line.includes('[supply] commodity:qa-maize did not come: failed')))
+    // What is wrong with the world leaves the weeks of the country.
+    answer(200, { ...sent('qa-crude'), missing: null, world: 'none' })
+    assert.equal((await nationalOf('commodity:qa-crude'))?.stocks.length, 2)
+    answer(200, sent('qa-maize'))
+    assert.equal(await nationalOf('commodity:qa-maize'), null)
   } finally { globalThis.fetch = fetched; console.error = log; if (url === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = url }
+})
+
+/* ---------- The weeks and months of one country ---------- */
+
+const weeksOf = (slug: string, change: (national: Json) => void = () => {}): National => { const body = sent(slug); change(body.national); return readNational(body)! }
+
+test('a backend that does not know the weeks of a country has none, and neither has one that says so', () => {
+  const older = sent('qa-crude')
+  delete older.national
+  assert.equal(readNational(older), null)
+  assert.equal(readNational({ ...older, national: null }), null)
+  assert.equal(readSupply(sent('qa-crude'), 'commodity:qa-crude'), null)
+})
+
+test('every week is drawn as sent, a missing one is a gap with no change, and zero is a figure', () => {
+  const { stocks: [crude] } = weeksOf('qa-crude', ({ stocks: [one] }) => { one.points.at(-1).value = 0; one.weeks.at(-1).change = 0 }), view = storageOf(crude)
+  assert.equal(view.series[0].points.at(-1)!.value, 0)
+  assert.deepEqual(view.weeks.at(-1)!.values, [0])
+  assert.deepEqual(crude.gaps, [{ from: '2026-11-07', to: '2026-11-19', reason: 'Not published', series: 'stocks' }])
+  const gone = view.weeks.find(({ key }) => key === '2026-11-13')!
+  assert.deepEqual([gone.values, gone.missing, gone.label, gone.name], [[null], 'Not known', 'Nov 13', 'Week to Nov 13, 2026'])
+  assert.deepEqual(view.weeks.find(({ key }) => key === '2026-11-20')!.values, [null])
+})
+
+test('the usual range says how many years it holds, and nothing where there are too few', () => {
+  const said = (change: (one: Json) => void) => storageOf(weeksOf('qa-crude', ({ stocks: [one] }) => change(one)).stocks[0]).note
+  assert.match(said((one) => { one.usual = one.usual.filter(({ years }: Json) => years === 5) }), /same week in the 5 years before\.$/)
+  assert.match(said((one) => { one.usual = [{ ...one.usual.at(-1), years: 4 }] }), /same week in 4 of the 5 years before\.$/)
+  assert.match(said((one) => { one.usual.pop() }), /Not known for Dec 25, 2026\.$/)
+  assert.doesNotMatch(said((one) => { one.usual = [] }), /[Uu]sual/)
+})
+
+test('nothing is shaded or read between two weeks with a range of their own', () => {
+  const week = (date: string) => ({ date, low: 1, high: 2 }), days = ['2026-12-04', '2026-12-11', '2026-12-18', '2026-12-25', '2027-01-01'], points = days.map((date) => ({ time: timeOf(date), value: 1, date }))
+  const runs = (own: readonly string[], gaps: Parameters<typeof bandRuns>[2] = []) => bandRuns(own.map(week), points, gaps).map((run) => run.length)
+  assert.deepEqual(runs(days), [5])
+  assert.deepEqual(runs([...days.slice(0, 2), ...days.slice(3)]), [2, 2])
+  assert.deepEqual(runs(days.slice(3).concat()), [2])
+  assert.deepEqual(runs(days, [{ from: '2026-12-12', to: '2026-12-17', reason: 'Not published' }]), [2, 3])
+  assert.deepEqual(runs([days[0], days[2]]), [])
+})
+
+test('lines of one unit and one rhythm share a chart, and none is left out', () => {
+  const [week, refineries] = flowsOf(weeksOf('qa-crude')), gas = flowsOf(weeksOf('qa-methane'))
+  assert.deepEqual([week.meta, week.charts.map(({ series }) => series.length)], ['US, million barrels a day, average of each week', [4]])
+  assert.deepEqual(gas.map(({ meta }) => meta), ['US, billion cubic feet, total of each month'])
+  // Products of all kinds stand beside crude alone, and the page says so; by themselves there is nothing to say.
+  assert.match(week.note, /Products supplied are of all oil products, not of crude alone\.$/)
+  assert.doesNotMatch(flowsOf(weeksOf('qa-crude', (own) => { own.flows = own.flows.filter(({ key }: Json) => key === 'supplied') }))[0].note, /crude alone/)
+  // A part of a capacity is on a scale of its own, and changes by points.
+  assert.deepEqual([refineries.label, refineries.meta, refineries.charts[0].ranges[0].changes[0].unit], ['Refineries', 'US, share of refinery capacity, average of each week', 'points'])
+  assert.equal(refineries.note, 'Part of the capacity of refineries in use in the United States, week.')
+  const six = flowsOf(weeksOf('qa-crude', (own) => { own.flows.push({ ...own.flows[0], key: 'use', every: 'month', holes: undefined, breaks: undefined, points: own.flows[0].points.slice(0, 1).map((one: Json) => ({ ...one, date: '2026-10-01' })), ranges: [{ key: 'All', from: '2026-10-01', change: null }] }) }))
+  assert.deepEqual(six.map(({ label, charts }) => [label, charts.map(({ series }) => series.length)]), [['By week', [4]], ['Refineries', [1]], ['By month', [1]]])
+  assert.deepEqual(week.charts[0].ranges.at(-1)!.changes.map(({ series }) => series), ['production', 'imports', 'exports', 'supplied'])
+})
+
+test('an answer that is not the contract’s is refused, and never half drawn', () => {
+  for (const change of [(own: Json) => { own.stocks[0].key = 'gold' }, (own: Json) => { own.stocks[0].points[3].value = null }, (own: Json) => { own.stocks[0].usual[0].low = 1e9 }, (own: Json) => { own.flows[0].every = 'day' }]) assert.throws(() => weeksOf('qa-crude', change), AnswerError)
+})
+
+test('a page carries the two ends of each line and says the same as with all of it, and the rest puts every point back', () => {
+  const whole = weeksOf('qa-crude', ({ stocks: [one] }) => { one.usual.at(-1).years = 4 }), opening = openingOf(whole)
+  assert.ok(opening.stocks.every(({ series, usual }) => series.points.length === 6 && usual.length <= 3) && opening.flows.every(({ series }) => series.points.length === 6))
+  opening.stocks.forEach((one, at) => assert.equal(storageOf(one).note, storageOf(whole.stocks[at]).note))
+  assert.deepEqual(flowsOf(opening).map(({ note, meta }) => [note, meta]), flowsOf(whole).map(({ note, meta }) => [note, meta]))
+  assert.ok(JSON.stringify(opening).length < JSON.stringify(whole).length / 20)
+  assert.deepEqual(withLines(opening.stocks, linesOf(whole, 'stocks')), whole.stocks)
+  assert.deepEqual(withLines(opening.flows, linesOf(whole, 'flows')), whole.flows)
+  assert.deepEqual(withLines(opening.flows, null), opening.flows)
+})
+
+test('the site’s own address sends the lines of one part, and says what went wrong', async (t) => {
+  const url = process.env.BACKEND_BASE_URL, get = (id: string, search: string) => GET(new Request(`https://x.test/api/instruments/${encodeURIComponent(id)}/national${search}`), { params: Promise.resolve({ id }) })
+  process.env.BACKEND_BASE_URL = 'https://backend.test'
+  let status = 200, asked = 0, body = sent('qa-crude')
+  t.mock.method(console, 'error', () => {})
+  t.mock.method(globalThis, 'fetch', async () => { asked += 1; return Response.json(status === 200 ? body : {}, { status, headers: status === 429 ? { 'retry-after': '240' } : {} }) })
+  try {
+    for (const [part, keys] of [['stocks', ['stocks', 'strategicReserve']], ['flows', ['production', 'refineryUse', 'imports', 'exports', 'supplied']]] as const) {
+      const came = await get('commodity:qa-crude', `?part=${part}`)
+      assert.deepEqual([came.status, Object.keys(await came.json())], [200, [...keys]])
+    }
+    const count = asked
+    for (const [id, search] of [['country:qa-north', '?part=stocks'], ['commodity:../x', '?part=stocks'], ['commodity:qa-crude', ''], ['commodity:qa-crude', '?part=all']]) assert.equal((await get(id, search)).status, 400, `${id} ${search}`)
+    assert.equal(asked, count, 'nothing is asked')
+    status = 429
+    assert.equal((await get('commodity:qa-crude', '?part=stocks')).status, 429)
+    status = 200
+    body = sent('qa-maize')
+    assert.equal((await get('commodity:qa-crude', '?part=stocks')).status, 502)
+  } finally { if (url === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = url }
 })
