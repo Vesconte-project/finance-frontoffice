@@ -91,7 +91,8 @@ function go(next: string, step: Step, whole = false) {
     return window.location.replace(next)
   }
   const { pathname, search, hash } = new URL(next)
-  ;[...routes].at(-1)?.(`${pathname}${search}${hash}`, id, step)
+  // The control that has stood longest: one in a menu or a list goes when that closes, and would not hear that its page has come.
+  ;[...routes][0]?.(`${pathname}${search}${hash}`, id, step)
 }
 
 /** Asks the server for the page of a changed address, now or once the one on its way is drawn. `change` is given the query with all that was chosen so far. `step`: for a choice to go back through. */

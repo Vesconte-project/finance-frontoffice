@@ -106,6 +106,29 @@ test('another page of a company, opened while a currency is on its way, is in th
   await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals\?currency=EUR$/, { timeout: 15_000 })
 })
 
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  /** The currency stands in the menu there, and goes with it while it is on its way. */
+  const fromMenu = async (page: Page) => {
+    await page.getByRole('button', { name: 'Menu', exact: true }).filter({ visible: true }).tap()
+    await page.getByRole('button', { name: /^Listings and currency/ }).filter({ visible: true }).tap()
+    await page.getByRole('dialog').locator('[data-currency-option="EUR"]').tap()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(0)
+  }
+  test('another page of a company, and its quarters, with a currency chosen in the menu', async ({ page }) => {
+    await page.goto('/stocks/QAQ')
+    await hydrated(page)
+    await meanwhile(page, of('currency', 'EUR'), () => fromMenu(page), () => page.locator('a[href^="/stocks/QAQ/fundamentals"]').filter({ visible: true }).first().tap())
+    await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals\?currency=EUR$/, { timeout: 15_000 })
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.goto('/stocks/QAQ/fundamentals')
+    await hydrated(page)
+    await meanwhile(page, of('currency', 'EUR'), () => fromMenu(page), () => page.getByRole('radio', { name: 'Quarters', exact: true }).tap())
+    await expect.poll(() => param(page), { timeout: 15_000 }).toEqual({ currency: 'EUR', period: 'quarters' })
+  })
+})
+
 test('the currency and the idle money of a run, and its tab', async ({ page, baseURL }) => {
   await lab(page, baseURL!, 'role=investor;detail=v2;')
   await page.goto(`/lab/runs/${fixtureId('test:one-3')}`)
