@@ -12,7 +12,7 @@ import { placeReading } from '@/lib/chart-measure'
 import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
-import { gapAt, gapsOf, heldFrom, lastTime, logTicks, manyGaps, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
+import { bandRuns, gapAt, gapsOf, heldFrom, lastTime, logTicks, manyGaps, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
 import { RECOUNTED, RECOUNTED_ALONE } from '@/lib/instruments/recounted'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
@@ -240,7 +240,8 @@ export default function SeriesChart({
   const bandAt = (index: number) => {
     const stop = stops[index]
     if (!areaBand || !stop) return null
-    const point = areaBand.reduce<(typeof areaBand)[number] | null>((found, item) => (timeOf(item.date) <= stop.time ? item : found), null)
+    const point = areaBand.reduce<(typeof areaBand)[number] | null>((found, item) => (timeOf(item.date) <= stop.time ? item : found), null), exact = area && 'points' in area && area.exact
+    if (point && exact && timeOf(point.date) !== stop.time) return null
     return point ? `${formatInstrumentValue(point.low, unit)} to ${formatInstrumentValue(point.high, unit)}` : null
   }
   /** What happened nearest a stop, within `reach` of it. */
@@ -375,6 +376,10 @@ export default function SeriesChart({
               const upper = areaBand ? areaBand.map((point) => ({ time: timeOf(point.date), value: point.high })) : 'between' in area ? edge(area.between[0]) : []
               const lower = areaBand ? areaBand.map((point) => ({ time: timeOf(point.date), value: point.low })) : 'between' in area ? edge(area.between[1]) : []
               if (upper.length < 2 || lower.length < 2) return null
+              if (areaBand && 'points' in area && area.exact) {
+                const pieces = bandRuns(areaBand, lines[0], gapsOf(shownGaps, series[0].key)).map((run) => `M${place(run.map(({ time, high }) => ({ time, value: high }))).join('L')}L${place(run.map(({ time, low }) => ({ time, value: low })).reverse()).join('L')}Z`)
+                return pieces.length ? { all: pieces.join(''), underUpper: '', underLower: '' } : null
+              }
               // The whole plot under a line: each half of a crossing pair is cut to it.
               const under = (points: typeof upper) => `M${place(points).join('L')}V${box.top + box.height}H${xOf(points[0].time).toFixed(1)}Z`
               return { all: `M${place(upper).join('L')}L${place([...lower].reverse()).join('L')}Z`, underUpper: under(upper), underLower: under(lower) }

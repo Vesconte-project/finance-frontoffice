@@ -6,7 +6,7 @@ import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
 const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
-const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], METALS = ['qa-nuggets', 'qa-flakes', 'qa-ingots'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
+const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], METALS = ['qa-nuggets', 'qa-flakes', 'qa-ingots'], ENERGY = ['qa-crude', 'qa-methane'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
 const WIDTHS = [1440, 1024, 768, 390, 320]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (context: BrowserContext) => context.addInitScript(() => {
@@ -42,7 +42,7 @@ for (const [tab, addressOf] of [['supply', supplyTab], ['economy', economyTab]] 
     const seen: string[] = []
     page.on('pageerror', (error) => seen.push(error.message))
     await wider(context)
-    for (const path of [...CROPS, ...METALS].map(addressOf)) {
+    for (const path of [...CROPS, ...METALS, ...ENERGY].map(addressOf)) {
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
       // The longer names and amounts are those of the reserves.
@@ -143,6 +143,23 @@ test('the four blocks have the figures of one crop year, and the rest of both ta
   await expect(trade.getByRole('listitem')).toHaveCount(9)
   await expect(trade.getByRole('listitem').first()).toContainText('US39.3% of world trade+81.0')
   await expect(page.getByText('Source: Qa Farm Office')).toHaveCount(1)
+})
+
+test('the weeks of the US are read by keyboard beside their usual range, and a week without a figure says so', async ({ page }) => {
+  await page.goto(supplyTab('qa-crude'))
+  const storage = page.getByRole('region', { name: 'Qa crude in storage' }), line = storage.getByRole('slider', { name: 'Qa crude in storage, US', exact: true }), weeks = storage.getByRole('slider', { name: /change by week/ })
+  await expect(storage).toContainText('US, million barrels, each week')
+  await expect(page.locator('[data-being-built]')).toHaveCount(2)
+  await line.focus()
+  await page.keyboard.press('End')
+  await expect(line).toHaveAttribute('aria-valuetext', /^Dec 25, 2026: .*Usual range \d+\.\d to \d+\.\d/)
+  await weeks.focus()
+  await page.keyboard.press('End')
+  for (let back = 0; back < 6; back++) await page.keyboard.press('ArrowLeft')
+  await expect(weeks).toHaveAttribute('aria-valuetext', /^Week to Nov 13, 2026: .*Not known/)
+  await storage.getByRole('radio', { name: 'Strategic reserve' }).first().click()
+  await expect(storage).toContainText('US strategic reserve of crude oil.')
+  await expect(chapter(page, 'balance')).toContainText('US, million barrels a day, each week')
 })
 
 test('a phone shows every row of both lists without a press', async ({ page }) => {

@@ -1,11 +1,12 @@
+import type { ReactNode } from 'react'
 import { findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { BalanceBlock, CompaniesMovedBlock, ConsumerPricesBlock, CurrenciesBlock, DeliveriesChapter, InflationPartBlock, NetExportsBlock, PositionsChapter, PriceChapter, PriceFallsBlock, PriceReturnsBlock, ProducersBlock, QuartersBlock, RelatedChapter, SellersBlock, StocksBlock, SupplyCredit, TabCode, TradeCredit } from '@/components/instruments/tabs/commodity'
+import { BalanceBlock, CompaniesMovedBlock, ConsumerPricesBlock, CurrenciesBlock, DeliveriesChapter, FlowsBlock, InflationPartBlock, NationalCredit, NetExportsBlock, PositionsChapter, PriceChapter, PriceFallsBlock, PriceReturnsBlock, ProducersBlock, QuartersBlock, RelatedChapter, SellersBlock, StocksBlock, StorageBlock, SupplyCredit, TabCode, TradeCredit } from '@/components/instruments/tabs/commodity'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
 import { hasNothing, mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { hasStocks, hasTrade, hasUse } from '@/lib/instruments/commodity-supply'
-import { supplyOf } from '@/lib/instruments/commodity-supply-source'
+import { nationalOf, supplyOf } from '@/lib/instruments/commodity-supply-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { inHand } from '@/lib/instruments/events-source'
 import { coinMoney, companiesAround, companiesMoved, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
@@ -17,6 +18,7 @@ import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
 import { timesOf } from '@/lib/instruments/times-source'
 import { consumerPricesOf, inflationPartOf } from '@/lib/instruments/study-lines-source'
 import type { PageViews } from '@/lib/view-params'
+import styles from './CommoditySupply.module.css'
 
 const front = ({ basis }: MarketLine) => basis === 'front contract'
 /** The average of a month stays in its own money, so one that has nothing else takes no other. */
@@ -52,16 +54,18 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }
     return { real, foot: <SourceLines answers={[moved]} /> }
   }
-  /** One answer decides the tab: without it every block says what it will show, and so does one that it has no figure for. */
+  /** One answer decides the tab: without it every block says what it will show, and so does one that it has no figure for. Where it has the years of the world and the weeks of one country, both stand in the block. */
   const supplyDemand: OtherTab = async ({ name }) => {
-    const supply = await supplyOf(id)
-    if (!supply) return { real: {}, foot: null }
-    const at = { name, supply }, real: RealBlocks = {
-      ...(hasStocks(supply) ? { lead: { blocks: { '{name} in storage': () => <StocksBlock {...at} /> } } } : {}),
-      producers: { blocks: { 'Producing countries': () => <ProducersBlock {...at} /> } },
-      ...(hasUse(supply) ? { balance: { blocks: { 'Supply and use': () => <BalanceBlock {...at} /> } } } : {}),
+    const [supply, national] = await Promise.all([supplyOf(id), nationalOf(id)])
+    const both = (ofCountry: ReactNode, ofWorld: ReactNode) => (ofCountry && ofWorld ? <div className={styles.both}>{ofCountry}{ofWorld}</div> : ofCountry || ofWorld)
+    const storage = both(national?.stocks.length ? <StorageBlock name={name} national={national} /> : null, supply && hasStocks(supply) ? <StocksBlock name={name} supply={supply} /> : null)
+    const balance = both(national?.flows.length ? <FlowsBlock name={name} national={national} /> : null, supply && hasUse(supply) ? <BalanceBlock name={name} supply={supply} /> : null)
+    const real: RealBlocks = {
+      ...(storage ? { lead: { blocks: { '{name} in storage': () => storage } } } : {}),
+      ...(supply ? { producers: { blocks: { 'Producing countries': () => <ProducersBlock name={name} supply={supply} /> } } } : {}),
+      ...(balance ? { balance: { blocks: { 'Supply and use': () => balance } } } : {}),
     }
-    return { real, foot: <SupplyCredit supply={supply} /> }
+    return { real, foot: supply || national ? <>{national ? <NationalCredit national={national} /> : null}{supply ? <SupplyCredit supply={supply} /> : null}</> : null }
   }
   const economy: OtherTab = async ({ name, page }) => {
     // Asked for together, before any is waited for.
