@@ -144,9 +144,9 @@ export default function EquityChart({ dates, items, label, height: fullHeight = 
       </ul>
       <div
         ref={ref}
-        // The width is measured in whole pixels: 479.5 is 480 there.
-        className="relative mb-0 h-(--chart-height) touch-pan-y rounded-sm @max-[479.5px]:h-(--chart-phone-height) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-        style={{ '--chart-height': `${fullHeight}px`, '--chart-phone-height': `${Math.min(fullHeight, PHONE_HEIGHT)}px` } as CSSProperties}
+        // The width is measured in whole pixels: 479.5 is 480 there. Paper has another width and the drawing stays as it is: there the box has its height.
+        className="relative mb-0 h-(--chart-height) touch-pan-y rounded-sm @max-[479.5px]:h-(--chart-phone-height) print:h-(--chart-drawn-height) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        style={{ '--chart-height': `${fullHeight}px`, '--chart-phone-height': `${Math.min(fullHeight, PHONE_HEIGHT)}px`, '--chart-drawn-height': `${height}px` } as CSSProperties}
         tabIndex={0}
         role="group"
         aria-label={`${label}. Arrow keys read each day.`}

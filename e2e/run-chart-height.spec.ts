@@ -44,5 +44,15 @@ for (const [what, path, state, shortest] of PAGES) test(`the growth chart keeps 
   // The drawing fills its box.
   await page.setViewportSize({ width: 390, height: 900 })
   await expect.poll(() => charts(page).evaluateAll((boxes) => boxes.every((box) => { const svg = box.querySelector('svg')!, { width, height } = svg.viewBox.baseVal; return height === Math.round(box.getBoundingClientRect().height) && width === Math.round(box.getBoundingClientRect().width) }))).toBe(true)
+  // Printed from a phone's window, the box is wider and the script does not measure it again: it keeps the height of its drawing.
+  await page.emulateMedia({ media: 'print' })
+  const printed = await charts(page).evaluateAll((boxes) => boxes.map((box) => {
+    const block = box.parentElement!, screen = box.getBoundingClientRect().height
+    block.style.width = '900px'
+    const paper = box.getBoundingClientRect()
+    block.style.width = ''
+    return { wide: paper.width, grew: paper.height - screen }
+  }))
+  expect(printed).toEqual(printed.map(() => ({ wide: 900, grew: 0 })))
   expect(Math.min(...Object.values(before).flat()), 'the shortest').toBe(shortest)
 })
