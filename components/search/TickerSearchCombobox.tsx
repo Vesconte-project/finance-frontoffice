@@ -1,7 +1,5 @@
 'use client'
 
-import { browserRead } from '@/lib/read-client'
-
 import { History, Loader2, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
@@ -9,22 +7,15 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import Input from '@/components/ui/Input'
 import { buttonClass } from '@/components/ui/Button'
 import {
-  getFeaturedIndexItems,
   isListing,
-  listingsOnly,
-  normalizeTickerIndexPayload,
   normalizeTickerSearchQuery,
-  prepareSearchSoon,
-  searchIndexItems,
-  TICKER_INDEX_STORAGE_KEY,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
-  type CachedTickerIndex,
   type SearchIndexItem,
   type SearchMatch,
   type TickerIndexItem,
-  type TickerIndexPayload,
 } from '@/lib/ticker-search'
+import { useSearch } from '@/lib/search/use-search'
 import { trackEvent } from '@/lib/analytics'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { searchHref } from '@/lib/search/href'
@@ -62,14 +53,12 @@ type DisplayItem = SearchMatch & {
 
 const NO_RECENT: string[] = []
 
+const rowKey = (row: DisplayItem) => `${row.displaySource}-${row.item.id}`
+
 type DisplaySection = {
   items: DisplayItem[]
   label: string
 }
-
-let memoryTickerIndex: CachedTickerIndex | null = null
-let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
-const tickerIndexListeners = new Set<() => void>()
 
 /* Paths compared as the reader would read them (`%5EGSPC` is `^GSPC`). */
 function readablePath(path: string): string {
@@ -81,127 +70,7 @@ function readablePath(path: string): string {
   }
 }
 
-function announceTickerIndex() {
-  for (const listener of tickerIndexListeners) listener()
-}
-
-/* Every search on the page shares one copy of the index; the compact header
-   reads the current company's name from the same copy (`useIndexedTicker`). */
-function keepTickerIndex(next: CachedTickerIndex) {
-  if (memoryTickerIndex === next) return
-  memoryTickerIndex = next
-  announceTickerIndex()
-}
-
-function subscribeTickerIndex(listener: () => void) {
-  tickerIndexListeners.add(listener)
-  return () => {
-    tickerIndexListeners.delete(listener)
-  }
-}
-
-const heldTickerIndex = () => memoryTickerIndex
-const tickerIndexIsLoading = () => memoryTickerIndexPromise !== null
-const noTickerIndex = () => null
 const never = () => () => undefined
-
-/**
- * The index entry for a symbol, from the copy the header search already loaded
- * (it is fetched once and filtered locally; this makes no request of its own).
- * A sibling listing (SAP.DE for the collapsed SAP row) finds its entity's row.
- */
-export function useIndexedTicker(symbol: string | null): TickerIndexItem | null {
-  const index = useSyncExternalStore(subscribeTickerIndex, heldTickerIndex, noTickerIndex)
-  return useMemo(() => {
-    if (!symbol || !index) return null
-    const listings = listingsOnly(index.items)
-    return (
-      listings.find((item) => item.symbol === symbol) ??
-      listings.find((item) => item.siblingSymbols?.includes(symbol)) ??
-      null
-    )
-  }, [index, symbol])
-}
-
-function readSessionTickerIndex(): CachedTickerIndex | null {
-  if (typeof window === 'undefined') return null
-
-  try {
-    const raw = window.sessionStorage.getItem(TICKER_INDEX_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    const normalized = normalizeTickerIndexPayload(parsed, typeof parsed.etag === 'string' ? parsed.etag : null)
-    return normalized
-  } catch {
-    return null
-  }
-}
-
-function writeSessionTickerIndex(value: CachedTickerIndex): void {
-  if (typeof window === 'undefined') return
-
-  try {
-    window.sessionStorage.setItem(TICKER_INDEX_STORAGE_KEY, JSON.stringify(value))
-  } catch {
-    // Ignore session storage errors.
-  }
-}
-
-async function fetchTickerIndex(
-  existing: CachedTickerIndex | null
-): Promise<CachedTickerIndex | null> {
-  const response = await browserRead('/api/tickers/index', {
-    cache: 'no-store',
-    // Include the response body and any retry delays in the loading deadline.
-    signal: AbortSignal.timeout(6000),
-    headers: existing?.etag ? { 'If-None-Match': existing.etag } : undefined,
-  })
-
-  if (response.status === 304) {
-    return existing
-  }
-  if (!response.ok) {
-    let errorCode = ''
-    try {
-      const payload = (await response.clone().json()) as { error?: unknown }
-      if (typeof payload.error === 'string' && payload.error.trim()) {
-        errorCode = `: ${payload.error.trim()}`
-      }
-    } catch {
-      // Keep the status-only error when the proxy response is not JSON.
-    }
-    throw new Error(`ticker index request failed (${response.status})${errorCode}`)
-  }
-
-  const payload = (await response.json()) as TickerIndexPayload
-  return normalizeTickerIndexPayload(payload, response.headers.get('etag'))
-}
-
-async function loadTickerIndex(): Promise<CachedTickerIndex | null> {
-  if (memoryTickerIndexPromise) return memoryTickerIndexPromise
-
-  const existing = memoryTickerIndex ?? readSessionTickerIndex()
-  if (!memoryTickerIndex && existing) {
-    keepTickerIndex(existing)
-  }
-
-  memoryTickerIndexPromise = fetchTickerIndex(existing)
-    .then((next) => {
-      if (next) {
-        keepTickerIndex(next)
-        writeSessionTickerIndex(next)
-        return next
-      }
-      return existing
-    })
-    .finally(() => {
-      memoryTickerIndexPromise = null
-      announceTickerIndex()
-    })
-  announceTickerIndex()
-
-  return memoryTickerIndexPromise
-}
 
 function statusChipClass({ readiness, hasSignals }: TickerIndexItem): string {
   if (readiness?.label === 'Rejected') {
@@ -290,31 +159,27 @@ export default function TickerSearchCombobox({
     runtime.scrollTo(0, { smooth: false })
   }, [pathname, runtime])
   const [search, setSearch] = useState(initialValue)
-  const [highlightedIndex, setHighlightedIndex] = useState(-1)
+  // The marked row by its own id, so rows that arrive later never move the mark to another one.
+  const [highlighted, setHighlighted] = useState<string | null>(null)
   // A new starting value replaces what the field holds.
   const [startedFrom, setStartedFrom] = useState(initialValue)
   if (startedFrom !== initialValue) {
     setStartedFrom(initialValue)
     setSearch(initialValue)
-    setHighlightedIndex(-1)
+    setHighlighted(null)
   }
   const [typedHint, setTypedHint] = useState<string | null>(null)
   const [caretOn, setCaretOn] = useState(true)
   const lastKeystrokeAt = useRef(0)
-  const tickerIndex = useSyncExternalStore(subscribeTickerIndex, heldTickerIndex, noTickerIndex)
-  const indexLoading = useSyncExternalStore(subscribeTickerIndex, tickerIndexIsLoading, () => false)
   // This browser's recent picks, read once per field, and only after hydration: the server has none.
   const inBrowser = useSyncExternalStore(never, () => true, () => false)
   const [storedRecent, setRecentTickers] = useState<string[] | null>(null)
   if (inBrowser && storedRecent === null) setRecentTickers(readRecentTickers())
   const recentTickers = storedRecent ?? NO_RECENT
   const [isOpen, setIsOpen] = useState(false)
-  // Each field asks for the index when it mounts, then again when it is used while there is none.
-  const [attempt, setAttempt] = useState(0)
-  const [settled, setSettled] = useState<{ attempt: number; error: string | null } | null>(null)
-  const hasUsableIndex = Boolean(tickerIndex?.items.length)
-  const isLoading = indexLoading && settled?.attempt !== attempt
-  const loadError = !hasUsableIndex && settled?.attempt === attempt ? settled.error : null
+  const { answer, shown, loading, failed, pausedFor, retry, settle } = useSearch({ words: search, recent: recentTickers, on: inBrowser && isOpen })
+  // Which press of Enter is still waiting for its answer: other words, Escape or a row picked give it up.
+  const submission = useRef(0)
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [maxPanelHeight, setMaxPanelHeight] = useState<number | null>(null)
@@ -390,32 +255,6 @@ export default function TickerSearchCombobox({
   }, [hintsActive])
 
   useEffect(() => {
-    // The copy this tab already holds serves without a request.
-    const cached = memoryTickerIndex ?? readSessionTickerIndex()
-    if (cached) keepTickerIndex(cached)
-    if (cached?.items.length && !memoryTickerIndexPromise) return
-
-    let isCurrent = true
-    void (async () => {
-      let error: string | null = null
-      try {
-        await loadTickerIndex()
-      } catch (problem) {
-        if (!isCurrent) return
-        error = 'Search isn’t working right now.'
-        console.warn('[TickerSearchCombobox] ticker index unavailable; autocomplete suggestions may be limited.', {
-          message: problem instanceof Error ? problem.message : 'Unknown ticker index error',
-        })
-      }
-      if (isCurrent) setSettled({ attempt, error })
-    })()
-
-    return () => {
-      isCurrent = false
-    }
-  }, [attempt])
-
-  useEffect(() => {
     return () => {
       if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current)
     }
@@ -447,61 +286,38 @@ export default function TickerSearchCombobox({
     }
   }, [isOpen])
 
-  // Made ready in short slices once the field has opened; a key typed before that finishes the rest.
-  useEffect(() => {
-    if (!isOpen || !tickerIndex) return
-    return prepareSearchSoon(tickerIndex.items)
-  }, [isOpen, tickerIndex])
-
-  const featuredBase = useMemo(() => {
-    if (tickerIndex) return getFeaturedIndexItems(tickerIndex.items, 8)
-    return []
-  }, [tickerIndex])
-
-  const indexById = useMemo(
-    () => new Map((tickerIndex?.items ?? []).map((item) => [item.id, item])),
-    [tickerIndex],
+  const resultSuggestions = useMemo<DisplayItem[]>(
+    () => (normalizedSearch && shown ? shown.matches.map((match) => ({ ...match, displaySource: 'result' as const })) : []),
+    [normalizedSearch, shown],
   )
 
-  const resultSuggestions = useMemo<DisplayItem[]>(() => {
-    if (!tickerIndex || !normalizedSearch) return []
-    return searchIndexItems(tickerIndex.items, search, { limit: 8, recent: recentTickers })
-      .map((match) => ({ ...match, displaySource: 'result' as const }))
-  }, [normalizedSearch, recentTickers, search, tickerIndex])
-
-  // A settled query, not a keystroke. The index is already in memory, so this
-  // is the only network call the autocomplete makes while suggesting, and it
-  // carries telemetry only — never a lookup, enrichment, or per-symbol fetch.
+  // A settled query, not a keystroke: how long it was and how many rows it found, never the words.
+  const found = normalizedSearch && answer ? answer.matches.length : null
   useEffect(() => {
     const query = normalizedSearch
-    if (query.length < 2) return
+    if (query.length < 2 || found === null) return
 
     const timer = setTimeout(() => {
       trackEvent('search_query', {
         query_length: query.length,
-        result_count: resultSuggestions.length,
-        has_results: resultSuggestions.length > 0,
+        result_count: found,
+        has_results: found > 0,
         variant,
       })
     }, 900)
 
     return () => clearTimeout(timer)
-  }, [normalizedSearch, resultSuggestions.length, variant])
+  }, [normalizedSearch, found, variant])
 
-  const recentSuggestions = useMemo<DisplayItem[]>(() => {
-    return recentTickers.flatMap((id) => {
-      const item = indexById.get(id)
-      return item ? [{ item, displaySource: 'recent' }] : []
-    })
-  }, [indexById, recentTickers])
+  const recentSuggestions = useMemo<DisplayItem[]>(
+    () => (shown?.recent ?? []).map((item) => ({ item, displaySource: 'recent' as const })),
+    [shown],
+  )
 
-  const featuredSuggestions = useMemo<DisplayItem[]>(() => {
-    const recentSet = new Set(recentTickers)
-    return featuredBase
-      .filter((item) => !recentSet.has(item.id))
-      .slice(0, 8)
-      .map((item) => ({ item, displaySource: 'featured' as const }))
-  }, [featuredBase, recentTickers])
+  const featuredSuggestions = useMemo<DisplayItem[]>(
+    () => (shown?.featured ?? []).map((item) => ({ item, displaySource: 'featured' as const })),
+    [shown],
+  )
 
   const sections = useMemo<DisplaySection[]>(() => {
     if (normalizedSearch.length > 0) {
@@ -549,12 +365,9 @@ export default function TickerSearchCombobox({
   const selectableItems = useMemo(() => visibleSections.flatMap((section) => section.items), [visibleSections])
   // Logos belong to the internal header's search only (the homepage hero and
   // pill, the phone sheet and the ticker controls keep the plate), and follow the
-  // index, not the rows on show, so the column and the panel's width do not come
+  // list, not the rows on show, so the column and the panel's width do not come
   // and go while the reader types.
-  const withLogos = useMemo(
-    () => logos && listingsOnly(tickerIndex?.items ?? []).some((item) => item.logo),
-    [logos, tickerIndex],
-  )
+  const withLogos = logos && shown?.logos === true
   const shouldShowDropdown = isOpen && (sections.length > 0 || normalizedSearch.length > 0)
   const onOpenChangeRef = useRef(onOpenChange)
   useEffect(() => {
@@ -563,17 +376,11 @@ export default function TickerSearchCombobox({
   useEffect(() => {
     onOpenChangeRef.current?.(shouldShowDropdown)
   }, [shouldShowDropdown])
+  const highlightedIndex = selectableItems.findIndex((row) => rowKey(row) === highlighted)
   const highlightedItem = highlightedIndex >= 0 ? selectableItems[highlightedIndex] : undefined
   const activeDescendantId = highlightedItem
     ? `${listboxId}-option-${highlightedItem.displaySource}-${highlightedItem.item.id}`
     : undefined
-
-  function queueTickerIndexLoad() {
-    const cached = memoryTickerIndex ?? readSessionTickerIndex()
-    if (cached) keepTickerIndex(cached)
-    if (cached?.items.length || isLoading) return
-    setAttempt((value) => value + 1)
-  }
 
   function pushRecent(id: string) {
     setRecentTickers((prev) => {
@@ -585,30 +392,28 @@ export default function TickerSearchCombobox({
 
   function handleSearchChange(nextValue: string) {
     setSearch(nextValue)
+    submission.current += 1
     // Other results: the row marked among the old ones is not chosen in the new ones.
-    if (normalizeTickerSearchQuery(nextValue) !== normalizedSearch) setHighlightedIndex(-1)
+    if (normalizeTickerSearchQuery(nextValue) !== normalizedSearch) setHighlighted(null)
     setIsOpen(true)
-
-    if (nextValue.trim().length > 0) {
-      queueTickerIndexLoad()
-    }
   }
 
-  function openRow(match: SearchMatch, source = 'suggestion') {
+  function openRow(match: SearchMatch, source = 'suggestion', found = resultSuggestions.length) {
     const { item, tab } = match
     const symbol = isListing(item) ? item.symbol : null
+    submission.current += 1
     trackEvent('search_result_select', {
       ticker: item.id,
       kind: item.kind,
       source,
       variant,
       query_length: search.trim().length,
-      result_count: resultSuggestions.length,
+      result_count: found,
     })
     pushRecent(item.id)
     setSearch(symbol ?? item.name)
     setIsOpen(false)
-    setHighlightedIndex(-1)
+    setHighlighted(null)
     if (onPickTicker && symbol) {
       onPickTicker(symbol)
       return
@@ -623,9 +428,15 @@ export default function TickerSearchCombobox({
     router.push(route)
   }
 
-  function submitSearch() {
-    const firstResult = resultSuggestions[0]
-    if (firstResult) openRow(firstResult, 'submit')
+  /* The first row for the words as they are now, never for the ones before: when it is not here yet it opens as it arrives. */
+  async function submitSearch() {
+    if (!normalizedSearch) return
+    const turn = ++submission.current
+    if (failed) retry()
+    const now = answer ?? await settle()
+    if (turn !== submission.current) return
+    if (now?.matches[0]) openRow(now.matches[0], 'submit', now.matches.length)
+    else setIsOpen(true)
   }
 
   function cancelBlurClose() {
@@ -639,7 +450,7 @@ export default function TickerSearchCombobox({
       if (!selectableItems.length) return
       event.preventDefault()
       setIsOpen(true)
-      setHighlightedIndex((prev) => (prev + 1) % selectableItems.length)
+      setHighlighted(rowKey(selectableItems[(highlightedIndex + 1) % selectableItems.length]))
       return
     }
 
@@ -647,13 +458,14 @@ export default function TickerSearchCombobox({
       if (!selectableItems.length) return
       event.preventDefault()
       setIsOpen(true)
-      setHighlightedIndex((prev) => (prev <= 0 ? selectableItems.length - 1 : prev - 1))
+      setHighlighted(rowKey(selectableItems[highlightedIndex <= 0 ? selectableItems.length - 1 : highlightedIndex - 1]))
       return
     }
 
     if (event.key === 'Escape') {
+      submission.current += 1
       setIsOpen(false)
-      setHighlightedIndex(-1)
+      setHighlighted(null)
       return
     }
 
@@ -665,7 +477,7 @@ export default function TickerSearchCombobox({
         return
       }
 
-      submitSearch()
+      void submitSearch()
     }
   }
 
@@ -781,7 +593,7 @@ export default function TickerSearchCombobox({
         onFocus={() => {
           cancelBlurClose()
           setIsOpen(true)
-          queueTickerIndexLoad()
+          if (failed) retry()
         }}
         onBlur={() => {
           cancelBlurClose()
@@ -811,14 +623,14 @@ export default function TickerSearchCombobox({
       {submitLabel ? (
         <button
           type="button"
-          onClick={submitSearch}
+          onClick={() => void submitSearch()}
           className={cn(buttonClass({ variant: 'primary', size: 'sm' }), 'absolute right-1.5 top-1.5 h-8')}
         >
           {submitLabel}
         </button>
       ) : null}
 
-      {isLoading ? (
+      {loading ? (
         <div
           className={cn(
             'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-muted',
@@ -838,7 +650,7 @@ export default function TickerSearchCombobox({
         className={cn('absolute left-0 right-0 top-full z-50 overflow-clip', panelClassName)}
         role="listbox"
         aria-label="Suggestions"
-        aria-busy={isLoading}
+        aria-busy={loading}
         data-open={shouldShowDropdown ? 'true' : 'false'}
         data-query={normalizedSearch.length > 0 ? 'true' : 'false'}
         aria-hidden={!shouldShowDropdown}
@@ -877,22 +689,41 @@ export default function TickerSearchCombobox({
               )
             })}
 
-            {isLoading && normalizedSearch.length > 0 ? (
+            {loading && normalizedSearch.length > 0 && !shown ? (
               <div role="status" className="flex items-center gap-2 border-t border-border/70 px-4 py-4 text-body-sm text-content-secondary">
                 <Loader2 className="h-4 w-4 animate-spin text-brand-spark" aria-hidden="true" />
                 Loading…
               </div>
             ) : null}
 
-            {!isLoading && loadError && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
-              <div className="border-t border-border/70 px-4 py-4">
-                <div className="text-body-sm text-content-primary">{loadError}</div>
-                <div className="mt-1 text-caption text-content-muted">Try again in a moment.</div>
+            {failed && normalizedSearch.length > 0 ? (
+              <div role="status" className="border-t border-border/70 px-4 py-4">
+                <div className="text-body-sm text-content-primary">Search isn’t working right now.</div>
+                {/* The field keeps the keyboard: Enter there does the same. */}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={retry}
+                  className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'mt-2')}
+                >
+                  Try again
+                </button>
+                <span className="sr-only">Press Enter to try again.</span>
               </div>
             ) : null}
 
-            {!isLoading && !loadError && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
-              <div className="border-t border-border/70 px-4 py-4">
+            {pausedFor !== null && normalizedSearch.length > 0 ? (
+              <div role="status" className="border-t border-border/70 px-4 py-4">
+                <div className="text-body-sm text-content-primary">That was a lot of searches in a short time.</div>
+                <div className="mt-1 text-caption text-content-muted">
+                  Search continues by itself in {pausedFor === 1 ? '1 second' : `${pausedFor} seconds`}.
+                </div>
+              </div>
+            ) : null}
+
+            {shown && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
+              <div role="status" className="border-t border-border/70 px-4 py-4">
                 <div className="text-body-sm text-content-primary">No match found.</div>
                 <div className="mt-1 text-caption text-content-muted">Try another name or code.</div>
               </div>

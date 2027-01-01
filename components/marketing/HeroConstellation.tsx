@@ -8,7 +8,7 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { scrollMotionTokens } from '@/components/motion/scroll-tokens'
 import { parseCompanyPanel } from '@/lib/atlas-model'
 import { PICK_READING_CONTENT, PICK_READING_KEYS } from '@/lib/picks-content'
-import { TICKER_INDEX_STORAGE_KEY } from '@/lib/ticker-search'
+import { askListings } from '@/lib/search/ask'
 import { provideUniverse, startFlight } from '@/lib/universe-flight'
 import { createHomeStory, homeStoryProgress, homeStoryScrollProgress, type StoryFieldNode } from './home-story-field'
 import { companyHref } from '@/lib/instruments/href'
@@ -895,15 +895,17 @@ export default function HeroConstellation() {
     let focusGeneration = 0
     let closingFocus = false
     const neighborhoodCache = new Map<string, string[]>()
-    const tickerName = (ticker: string) => {
+    const nameCache = new Map<string, string>()
+    // The company's name from the search list; the card opens with its ticker alone when it does not come.
+    const showName = async (ticker: string, generation: number) => {
+      const known = nameCache.get(ticker)
+      $('hc-fcN').textContent = known ?? ''
+      if (known !== undefined) return
       try {
-        const raw = window.sessionStorage.getItem(TICKER_INDEX_STORAGE_KEY)
-        const payload = raw ? JSON.parse(raw) as { items?: Array<{ symbol?: unknown; name?: unknown }> } : null
-        const item = payload?.items?.find((entry) => String(entry.symbol ?? '').trim().toUpperCase() === ticker)
-        return typeof item?.name === 'string' && item.name.trim() && item.name.trim() !== ticker ? item.name.trim() : ''
-      } catch {
-        return ''
-      }
+        const name = (await askListings([ticker]))[ticker]?.name ?? ''
+        nameCache.set(ticker, name === ticker ? '' : name)
+      } catch { return }
+      if (generation === focusGeneration) $('hc-fcN').textContent = nameCache.get(ticker)!
     }
     const renderConnections = (connections: string[]) => {
       focusConnections.replaceChildren()
@@ -954,7 +956,7 @@ export default function HeroConstellation() {
       focusAbort = null
       focus.ticker = ticker
       $('hc-fcT').textContent = ticker
-      $('hc-fcN').textContent = tickerName(ticker)
+      void showName(ticker, generation)
       renderConnections(neighborhoodCache.get(ticker) ?? [])
       ;($('hc-fcO') as HTMLAnchorElement).href = companyHref(ticker)
       const returnRect = pressFocus?.getBoundingClientRect()

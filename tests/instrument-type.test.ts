@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import test from 'node:test'
 import { assetMetadata } from '../lib/asset-metadata'
-import { fundsOf } from '../lib/instruments/listed-funds'
+import { fundsOf } from '../lib/instruments/listed-rows'
 import { absenceCopy } from '../lib/ticker-readings'
 
 // Spec "Instrument type as the single source V1", accepted Snapshot

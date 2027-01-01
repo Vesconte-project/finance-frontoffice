@@ -13,7 +13,6 @@ import {
   getFeaturedIndexItems,
   listingsOnly,
   normalizeTickerIndexPayload,
-  prepareSearchSoon,
   searchIndexItems,
 } from '../lib/ticker-search'
 import { examplePages } from './fixtures/example-pages'
@@ -103,7 +102,7 @@ test('6. things that are not companies, and pairs of currencies', () => {
 
 test('a word many currencies end in is the one the index calls by it alone, in every pair and language', async () => {
   // Through the site's own route, which writes each currency's code, and with no ranks: as a reader's browser gets them.
-  const listed = async (rows: readonly { name: string }[]) => normalizeTickerIndexPayload(await (await withPagesBeingBuilt(new Request('https://site.test/api'), async () => Response.json({ items: rows }))).json(), null)!.items.filter(({ kind }) => kind === 'currency')
+  const listed = async (rows: readonly { name: string }[]) => normalizeTickerIndexPayload({ items: withPagesBeingBuilt(rows) }, null)!.items.filter(({ kind }) => kind === 'currency')
   const served = await listed(SERVED_CURRENCIES), all = await listed([...SERVED_CURRENCIES, ...MORE_CURRENCIES].sort((a, b) => (a.name < b.name ? -1 : 1)))
   assert.deepEqual([served.length, all.length], [31, 58])
   const page = (slug: string, money?: string) => `/currencies/${slug}${money ? `?currency=${money}` : ''}`
@@ -235,19 +234,16 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
   assert.deepEqual(getFeaturedIndexItems(mixed.items).map(({ id }) => id), ['currency:euro', 'QAF'])
 })
 
-/** The index as the site sends it, over what the backend answers to the question it is asked. */
-const asSent = (answer: (asked: string | null) => Response, held?: string) =>
-  withPagesBeingBuilt(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
+/** The list as the site's server ranks it, over the rows the backend sends. */
+const asRanked = (rows: readonly unknown[]) => normalizeTickerIndexPayload({ items: withPagesBeingBuilt(rows) }, null)!
 
 test('the search lists every page that is being built, whether or not its kind already asks for figures', async () => {
-  const body = await (await asSent(() => Response.json({ version: 'v', items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }] }))).json()
-  assert.equal(body.version, 'v')
-  const { items } = normalizeTickerIndexPayload(body, null)!
+  const { items } = asRanked([{ id: 'QAA', kind: 'company', name: 'Qa A' }])
   assert.equal(items.length, WITHOUT_FIGURES.length + 1)
   // One whose kind asks for figures keeps its row and its page until the backend lists it. Indicators have no drawn page.
   const pages = [...Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug))), '/economy/us-inflation', '/economy/euro-area-inflation', '/economy/us-unemployment', '/economy/euro-area-unemployment']
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
-  // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
+  // The row says so as it is ranked, and as it is sent to the reader.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
   // None of them is a listing, so no list that works with symbols takes one.
@@ -267,35 +263,20 @@ test('unemployment has the names of the catalogue, so its row says the same once
 
 test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
   const sent = [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'QAF', kind: 'fund', name: 'Qa Fund' }, ...(Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => kind !== 'company' && kind !== 'fund').map((kind) => ({ id: `${kind}:qa`, kind, slug: 'qa', name: 'Qa' }))]
-  const items = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!.items.slice(0, sent.length)
+  const items = asRanked(sent).items.slice(0, sent.length)
   assert.deepEqual(items.filter((item) => !item.beingBuilt).map(({ id }) => id).sort(), ['QAA', 'QAF', ...KINDS_READ.map((kind) => `${kind}:qa`)].sort())
 })
 
 test('the backend’s own row of a country takes the place of ours, and no longer says «Being built»', async () => {
-  const { items } = await (await asSent(() => Response.json({ items: [{ id: 'country:portugal', kind: 'country', slug: 'portugal', name: 'Portugal' }] }))).json() as { items: { id: string; beingBuilt?: true }[] }
+  const items = withPagesBeingBuilt([{ id: 'country:portugal', kind: 'country', slug: 'portugal', name: 'Portugal' }]) as { id: string; beingBuilt?: true }[]
   assert.deepEqual(items.filter(({ id }) => id.startsWith('country:')).map(({ id, beingBuilt }) => [id, beingBuilt]), [['country:portugal', undefined], ['country:japan', true]])
 })
 
-test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {
+test("the backend's own row wins over one of a page being built", () => {
   const real = { id: 'commodity:gold', kind: 'commodity', slug: 'gold', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
-  const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
-  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
+  const items = withPagesBeingBuilt([real]) as { id: string }[]
+  assert.deepEqual(items.filter(({ id }) => id === 'commodity:gold'), [real])
   assert.equal(items.length, WITHOUT_FIGURES.length)
-  const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
-  assert.equal(await asSent(() => refused), refused)
-  assert.equal(await (await asSent(() => new Response('not json'))).text(), 'not json')
-})
-
-test('a reader who holds other rows of ours is sent the index again', async () => {
-  const backend = (asked: string | null) => (asked === '"v"' ? new Response(null, { status: 304, headers: { etag: '"v"' } }) : Response.json({ items: [] }, { headers: { etag: '"v"' } }))
-  const first = await asSent(backend), etag = first.headers.get('etag')!
-  assert.equal(first.status, 200)
-  assert.notEqual(etag, '"v"')
-  const again = await asSent(backend, etag)
-  assert.deepEqual([again.status, again.headers.get('etag'), await again.text()], [304, etag, ''])
-  // The backend's own etag, from before the rows were added, and one with rows that have changed since.
-  for (const held of ['"v"', '"v+00000000"']) assert.equal((await asSent(backend, held)).status, 200, held)
-  assert.equal((await asSent((asked) => { assert.equal(asked, 'W/"v"'); return new Response(null, { status: 304 }) }, `W/${etag}`)).status, 304)
 })
 
 test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () => {
@@ -507,7 +488,7 @@ test('a registry row of another kind reaches the search and opens its page, with
     { id: 'currency:qa-crown', kind: 'currency', slug: 'qa-crown', name: 'Qa crown', aliases: ['QAK'] },
     { id: 'macro:qa-prices', kind: 'macro', slug: 'qa-prices', name: 'Qa prices' },
   ]
-  const { items } = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!
+  const { items } = asRanked(sent)
   for (const [typed, href] of [['qa crown', '/currencies/qa-crown'], ['qak', '/currencies/qa-crown'], ['qa prices', '/economy/qa-prices'], ['qa crown rates', '/currencies/qa-crown/rates']]) {
     assert.equal(opens(items, typed), href, typed)
   }
@@ -519,16 +500,10 @@ test('a word names a kind or a topic, never both', () => {
   assert.deepEqual(topics.filter((word) => Object.hasOwn(KIND_WORDS, word)), [])
 })
 
-test('the list is made ready in slices, and a key typed early gets the same answer', async () => {
+test('the list is made ready in short steps', () => {
   const rows = every.map((item) => ({ ...item }))
   const steps = prepareSteps(rows)
   let pauses = 0
   while (!steps.next().done) pauses += 1
   assert.ok(pauses > 50, `${pauses} pauses`)
-
-  const early = every.slice()
-  const stop = prepareSearchSoon(early)
-  await new Promise((resolve) => setTimeout(resolve, 5))
-  assert.deepEqual(searchIndexItems(early, 'apple').map(({ item }) => item.id), searchIndexItems(every, 'apple').map(({ item }) => item.id))
-  stop()
 })

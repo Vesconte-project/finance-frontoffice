@@ -45,7 +45,7 @@ test('unit tests keep verification and documentation needs no runtime check', ()
 })
 
 test('a file of lib that a route reads through others asks for the browser: the files of PR 414', () => {
-  assert.deepEqual(classifyChanges(['lib/instruments/without-figures.ts', 'tests/ticker-index-route.test.ts']), ALL)
+  assert.deepEqual(classifyChanges(['lib/instruments/without-figures.ts', 'tests/search-route.test.ts']), ALL)
 })
 
 test('what the pages for robots alone read asks for a build and no browser', () => {

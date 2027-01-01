@@ -287,15 +287,14 @@ test('an orbit in another money than the one asked for is refused', () => {
 })
 
 test('the search gets the code of every currency, so a pair of codes finds one', async () => {
-  const read = async () => Response.json({ items: [...instrumentCurrenciesRows(), { id: 'commodity:gold', kind: 'commodity', slug: 'gold', name: 'Gold', aliases: ['XAU'] }] })
-  const { items } = await (await withPagesBeingBuilt(new Request('https://site.example.test/api/tickers/index'), read)).json() as { items: Json[] }
+  const items = withPagesBeingBuilt([...instrumentCurrenciesRows(), { id: 'commodity:gold', kind: 'commodity', slug: 'gold', name: 'Gold', aliases: ['XAU'] }]) as Json[]
   assert.deepEqual(items.filter(({ kind }) => kind === 'currency').map(({ code }) => code).slice(0, 4), ['USD', 'EUR', 'JPY', 'HKD'])
   assert.deepEqual(items.filter(({ id, beingBuilt }) => id.startsWith('currency:qa-') && beingBuilt), [])
   assert.equal('code' in items.find(({ id }) => id === 'commodity:gold'), false)
 })
 
 test('the euro is found, being built, until the backend lists it, and then the row is the backend’s', async () => {
-  const euro = async (items: unknown[]) => ((await (await withPagesBeingBuilt(new Request('https://x.test/index'), async () => Response.json({ items }))).json()) as { items: { id: string; code?: string; beingBuilt?: boolean }[] }).items.filter(({ id }) => id === 'currency:euro')
+  const euro = async (items: unknown[]) => (withPagesBeingBuilt(items) as { id: string; code?: string; beingBuilt?: boolean }[]).filter(({ id }) => id === 'currency:euro')
   assert.deepEqual((await euro([])).map(({ code, beingBuilt }) => [code, beingBuilt]), [['EUR', true]])
   const row = { id: 'currency:euro', kind: 'currency', slug: 'euro', name: 'Euro', aliases: ['EUR', 'EUR/USD'] }
   assert.deepEqual(await euro([row]), [{ ...row, code: 'EUR' }])

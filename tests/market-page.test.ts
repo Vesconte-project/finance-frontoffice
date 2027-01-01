@@ -486,7 +486,7 @@ test('each way an answer can fail is its own state, and the page is there all th
 }))
 
 test('the search says none of the three kinds is being built once the backend lists one, and keeps our own rows until it does', async () => {
-  const rows = async (items: unknown[]) => ((await (await withPagesBeingBuilt(new Request('https://x.test/index'), async () => Response.json({ items }))).json()) as { items: { id: string; code?: string; beingBuilt?: boolean }[] }).items
+  const rows = async (items: unknown[]) => withPagesBeingBuilt(items) as { id: string; code?: string; beingBuilt?: boolean }[]
   assert.deepEqual((await rows(instrumentMarketsRows())).filter(({ id, beingBuilt }) => id.includes(':qa-') && beingBuilt), [])
   assert.deepEqual((await rows([])).filter(({ id }) => ['index:sp-500', 'crypto:bitcoin', 'credit:united-states'].includes(id)).map(({ id, beingBuilt }) => [id, beingBuilt]), [['index:sp-500', true], ['crypto:bitcoin', true], ['credit:united-states', true]])
 })
