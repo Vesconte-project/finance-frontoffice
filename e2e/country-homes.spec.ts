@@ -78,9 +78,12 @@ test('a figure is changed with its buttons, the arrows or by writing it, and put
   await rate.fill('')
   await rate.blur()
   await expect(rate).toHaveValue('3.20%')
-  await reset.click()
+  await reset.focus()
+  await page.keyboard.press('Enter')
   await expect(headline).toContainText('Both have the same in year 10')
   await expect(reset).toBeHidden()
+  // The button is gone, and the keyboard goes on from the first figure under it.
+  await expect(chapter(page, 'buying').locator('li button:enabled').first()).toBeFocused()
 })
 
 test('a year without a loan rate has an empty place that is pressed or reached with the arrows, and says why', async ({ page }) => {
