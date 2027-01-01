@@ -743,7 +743,7 @@ for (const width of [1440, 768, 360]) test(`a price by month that is late holds 
 
 for (const path of ['/commodities/qa-many', '/commodities/qa-late-corn', '/central-banks/qa-calm', '/indices/qa-small', '/indices/qa-late-paid', '/countries/qa-south', '/yields/qa-coast']) test(`the falls and the changes that come after the page hardly push it down at any width, in letters a little narrower or wider, ${path}`, async ({ page }) => {
   test.setTimeout(60_000)
-  const widths = [320, 344, 360, 375, 380, 390, 412, 430, 768, 850, 900, 960, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
+  const widths = [320, 344, 360, 375, 380, 390, 412, 430, 744, 768, 850, 900, 960, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
   const tall = (waits: boolean) => page.waitForFunction(({ ids, waits }) => {
     const blocks = ids.map((id) => [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
     return document.fonts.status === 'loaded' && blocks.every((one) => one && (one.querySelector('[aria-busy="true"]') !== null) === waits) && blocks.map((one) => one!.getBoundingClientRect().height)
