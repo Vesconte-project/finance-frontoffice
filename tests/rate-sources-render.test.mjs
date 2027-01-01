@@ -90,7 +90,7 @@ test('the day keeps its own point where the line is evened, so that it can be re
 })
 
 test('where a return came from says it once, under the parts', () => {
-  const { ReturnPartsBlock } = load('components/instruments/pages/return-parts.tsx'), { partsOfCountry } = load('lib/instruments/return-parts.ts'), { readCountryMarket } = load('lib/instruments/country-market-reader.ts')
+  const { ReturnPartsBlock } = load('components/instruments/blocks/return-parts.tsx'), { partsOfCountry } = load('lib/instruments/return-parts.ts'), { readCountryMarket } = load('lib/instruments/country-market-reader.ts')
   const drawn = (body) => { const here = partsOfCountry({ state: 'ready', data: readCountryMarket(body, 'country:qa-two-rates', 'USD') }); return textOf(html(ReturnPartsBlock, { title: 'Return by source', name: 'Qa', page: '/', first: here, answer: here, here, rate: true, waiting: null })) }
   const body = sent('country:qa-two-rates/study', 'line=market&currency=USD')
   assert.equal(drawn(body).split('Exchange rates from two sources.').length, 2)

@@ -26,7 +26,7 @@ const WORDS = new Set(`
 /** Every custom property its stylesheets may read. The accent and the ink have no good or bad side. */
 const TOKENS = [
   '--accent', '--after', '--at', '--before', '--bg', '--chapter-dock', '--close', '--digits', '--font-body', '--font-display', '--font-mono', '--from', '--ground', '--headings', '--height', '--line', '--line-strong',
-  '--motion-ease-standard', '--motion-fast', '--motion-normal', '--motion-slow', '--row', '--stem', '--surface', '--text', '--text-body', '--text-small', '--thread', '--to', '--x',
+  '--motion-ease-standard', '--motion-fast', '--motion-normal', '--motion-slow', '--row', '--stem', '--stop-under', '--surface', '--text', '--text-body', '--text-small', '--thread', '--to', '--x',
 ]
 const SHEETS = ['TechnicalReadings', 'TechnicalHistoryPanel']
 

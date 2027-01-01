@@ -26,6 +26,8 @@ export type PriceOf = 'front contract' | 'average of the month'
  */
 export type MonthOf = { front: boolean; ours: boolean }
 export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null; /** Only of a line by month, where the backend says it. */ month?: MonthOf }
+/** Whether it is the price of the next contract of a commodity. */
+export const isFront = ({ basis }: MarketLine): boolean => basis === 'front contract'
 /** A month worked out from the price of each day is sent under the title of that price. */
 export const monthTitle = (title: string, month?: MonthOf) => (month?.ours ? `${title.replace(/, daily close$/, '')}, average of the month’s daily closes` : title)
 /** What a price by month is, beside its unit; and, of one that is of no contract, the goods it is of: another grade or place than the contract's, which its title names. A title that is the name of the page says nothing more. */
@@ -247,3 +249,14 @@ export type BlockAt = {
   first: Promise<Answer<unknown>>
 }
 export type StudyAnswer = Promise<Answer<MarketStudy>>
+
+/** Whether an index is in points, by its level: null from an answer that did not come. */
+export const levelSays = (came: Answer<{ shares: boolean }>): boolean | null => (came.state === 'ready' ? !came.data.shares : null)
+
+/** Which prices a commodity has, as its first answer said. */
+export type CommodityLines = {
+  /** It has the average of each month, or may have it. */
+  byMonth: boolean
+  /** The line by month of a grade, or null without one. Undefined while the lines are not known. */
+  monthOf: (grade?: string) => MarketLine | null | undefined
+}

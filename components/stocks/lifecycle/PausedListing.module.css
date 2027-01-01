@@ -29,7 +29,7 @@
 
 .price {
   min-width: 0;
-  scroll-margin-top: calc(var(--ticker-header-offset, 72px) + 1rem);
+  scroll-margin-top: var(--stop-under, 88px);
 }
 
 .chart {

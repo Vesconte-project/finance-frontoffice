@@ -1,2 +1,2 @@
-export { Holdings } from '@/components/instruments/pages/fund-holdings'
+export { Holdings } from '@/components/instruments/blocks/fund-holdings'
 export { Here } from './here'

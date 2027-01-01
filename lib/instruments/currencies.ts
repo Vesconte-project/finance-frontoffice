@@ -76,3 +76,11 @@ export type CurrencyShares = { markets: readonly ShareMarket[]; none: { reason: 
 
 /** The countries whose money it is. */
 export type CurrencyUsers = readonly { name: string; href: string }[]
+
+/** The money a currency is read in when the reader names none. */
+export const OWN_MONEY = 'USD'
+/** Read in itself, a currency stands beside the dollar, and the dollar beside the euro. */
+export const besideOf = (code: string | null, money: string): string => (code !== money ? money : code === OWN_MONEY ? 'EUR' : OWN_MONEY)
+
+/** What each tab of a currency is drawn from. `money` is the reader's, the same on all of them. */
+export type CurrencyTab = { id: string; name: string; code: string | null; money: string; page: string }

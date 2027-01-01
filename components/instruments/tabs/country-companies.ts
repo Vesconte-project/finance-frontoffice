@@ -1,4 +1,4 @@
-export { AllCompaniesBlock, ConcentrationBlock, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
-export { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
-export { OwnersBlock } from '@/components/instruments/pages/owners'
+export { AllCompaniesBlock, ConcentrationBlock, MarketTilesBlock } from '@/components/instruments/blocks/country-companies'
+export { ForeignCompaniesBlock } from '@/components/instruments/blocks/companies'
+export { OwnersBlock } from '@/components/instruments/blocks/owners'
 export { Here } from './here'

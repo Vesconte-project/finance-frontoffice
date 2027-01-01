@@ -237,3 +237,6 @@ export type IndexMembers = {
 }
 
 export type { SeriesPoint }
+
+/** What each tab of a fund is drawn from: its ticker, its own address and the currency it trades in. */
+export type FundTab = { code: string; page: string; traded: string | null; /** What it is: "ETF". */ line: string | null }

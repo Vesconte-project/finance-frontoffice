@@ -147,6 +147,7 @@ export function arrive(path: string, target: ArrivalTarget, glide?: Glide): { ou
     cancelAnimationFrame(frame)
     mutations.disconnect()
     sizes.disconnect()
+    folds.disconnect()
     for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.removeEventListener(type, onInput)
     if (stopCurrent === cancel) stopCurrent = null
     if (stopLate === stop) stopLate = null
@@ -257,6 +258,9 @@ export function arrive(path: string, target: ArrivalTarget, glide?: Glide): { ou
   mutations.observe(document.body, { childList: true, subtree: true })
   const sizes = new ResizeObserver(placeOnFrame)
   sizes.observe(document.body)
+  // The band of a phone folds as the page scrolls, and what stops under it then has another place: `SiteChromeMotion` writes its height there.
+  const folds = new MutationObserver(placeOnFrame)
+  folds.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, onInput, { passive: true })
   stopCurrent = cancel
   placeOnFrame()

@@ -93,7 +93,7 @@ test('every destination is on a company tab, under the tab\'s own address', () =
 })
 
 test('every place of a fund is on a tab of its page, which has it', () => {
-  const code = ['overview', 'holdings', 'exposure', 'returns', 'income'].map((tab) => source(`components/instruments/pages/fund-${tab}.tsx`)).join('\n') + ['FundParts', 'FundPrices', 'FundGrowth'].map((file) => { try { return source(`components/instruments/fund/${file}.tsx`) } catch { return '' } }).join('\n')
+  const code = ['overview', 'holdings', 'exposure', 'returns', 'income'].map((tab) => source(`components/instruments/blocks/fund-${tab}.tsx`)).join('\n') + ['FundParts', 'FundPrices', 'FundGrowth'].map((file) => { try { return source(`components/instruments/fund/${file}.tsx`) } catch { return '' } }).join('\n')
   for (const destination of ofFund) {
     const { tab, chapter } = placeOn(destination, 'fund')
     assert.ok(INSTRUMENT_KINDS.fund.tabs.some(({ key }) => key === tab), destination.id)

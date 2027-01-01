@@ -1,12 +1,14 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { Suspense, type CSSProperties, type ReactNode } from 'react'
 import ChapterPair from '@/components/instruments/ChapterPair'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
 import PanelPair from '@/components/instruments/PanelPair'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { builtTabs, isChapter, named, type BeingBuiltKind, type BuiltChapter, type BuiltPanel, type BuiltTab } from '@/lib/instruments/being-built'
+import { inHand } from '@/lib/instruments/events-source'
 import { listedPage } from '@/lib/instruments/listed-page'
-import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
+import type { InstrumentContent, InstrumentSource, TabDraw } from '@/lib/instruments/page'
 import styles from './BeingBuiltPage.module.css'
 
 /** One block's place. `title` is left out where the chapter over it has the same. */
@@ -94,6 +96,26 @@ export function BeingBuiltTab({ tab: { lead, rail, chapters }, name, real = {}, 
 }
 
 /**
+ * The tabs of a page, from their descriptions and in their order: each as its file `pages/<kind>-<tab>.tsx` draws it (`own`), and one
+ * without a file says what it will show.
+ */
+export function tabsOfKind(tabs: Readonly<Record<string, BuiltTab>>, name: string, own: Readonly<Record<string, TabDraw>> = {}): Readonly<Record<string, TabDraw>> {
+  for (const key of Object.keys(own)) if (!Object.hasOwn(tabs, key)) throw new Error(`No tab «${key}» on this page`)
+  return Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, own[key] ?? (() => <BeingBuiltTab tab={tab} name={name} />)]))
+}
+
+/** What is on its way, in the `Suspense` that keeps its room. */
+export const Late = ({ drawn }: { drawn: Promise<ReactNode> }) => drawn
+
+/**
+ * A tab whose first answer decides what is on it: at once when that is here, else whole behind the site's loading, so that nothing
+ * being read moves. The band and its figures do not wait for it.
+ */
+export async function whole(drawn: Promise<ReactNode>): Promise<ReactNode> {
+  return await inHand(drawn) ?? <Suspense fallback={<div className={styles.awaited}><InstrumentLoading /></div>}><Late drawn={drawn} /></Suspense>
+}
+
+/**
  * The page of an instrument without figures: its name, what it is and its code are true, and every block says what it
  * will show. Null for a slug nobody knows. The `find` of a kind with figures asks this one about an instrument that has none.
  */
@@ -104,7 +126,7 @@ export async function findBeingBuilt(kind: BeingBuiltKind, slug: string): Promis
   return {
     // A country's code is how it is found, and its band has none.
     identity: { kind, name, code: kind === 'country' ? null : code, line, value: null, change: null },
-    tabs: Object.fromEntries(Object.entries(builtTabs(kind, slug)).map(([key, tab]) => [key, () => <BeingBuiltTab tab={tab} name={name} />])),
+    tabs: tabsOfKind(builtTabs(kind, slug), name),
     mark: <BeingBuiltBadge />,
     description: `${name}: this page is being built.`,
   }

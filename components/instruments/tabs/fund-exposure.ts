@@ -1,2 +1,2 @@
-export { Exposure } from '@/components/instruments/pages/fund-exposure'
+export { Exposure } from '@/components/instruments/blocks/fund-exposure'
 export { Here } from './here'

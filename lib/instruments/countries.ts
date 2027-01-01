@@ -220,3 +220,6 @@ export function changeShade(period: string, inMoney: string): CountryShade {
   const [width, name] = REACH[period]
   return { key: period, label: period, name, note: `${name}, ${inMoney}`, unit: { kind: 'percent' }, signed: true, steps: [[-width, '-2', `Below −${width}%`], [0, '-1', `−${width}% to 0%`], [width, '1', `0% to ${width}%`], [2 * width, '2', `${width}% to ${2 * width}%`], [Infinity, '3', `Above ${2 * width}%`]] }
 }
+
+/** What each tab of a country is drawn from. */
+export type CountryTab = { id: string; name: string; page: string; /** The past day it is read on. */ known: string | null; /** The money of the address. */ money: string | null }

@@ -3,6 +3,8 @@
    other page's does. */
 .page {
   --ticker-header-offset: 72px;
+  /* Where what a reader is brought to stops: clear of the site's header, and on a phone of the folded band. */
+  --stop-under: calc(var(--ticker-header-offset) + 1rem);
   /* The ticker universe (TickerUniverse) paints behind everything in here. */
   position: relative;
   isolation: isolate;
@@ -43,8 +45,14 @@
 
 /* Phone (PRD-84): the ticker band carries the site header's brand, search and
    menu, so the site header steps aside on ticker pages. The band sits at the
-   top of the page instead of under the header (BandShell). */
+   top of the page instead of under the header (BandShell). Its folded height is as
+   many lines as its figures take, so it is measured (SiteChromeMotion): until then,
+   that of three lines. */
 @media (max-width: 767.98px) {
+  .page {
+    --stop-under: var(--band-folded, 8rem);
+  }
+
   :global(.app-shell:has([data-stock-ticker-layout]) .site-header) {
     display: none;
   }

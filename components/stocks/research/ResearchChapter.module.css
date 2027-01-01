@@ -9,7 +9,7 @@
   /* Size containment gives the chapter no intrinsic width; it always takes the
      width it is offered, even inside a shrink-to-fit parent. */
   width: 100%;
-  scroll-margin-top: calc(var(--ticker-header-offset, 72px) + 1rem);
+  scroll-margin-top: var(--stop-under, calc(var(--ticker-header-offset, 72px) + 1rem));
 }
 
 /* Alternate chapters sit on a slightly lifted surface that runs to the edges of

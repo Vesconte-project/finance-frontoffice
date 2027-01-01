@@ -1,0 +1,242 @@
+/* While the line is read its place is as high as the chart, which follows the height of the screen (`.main` of InstrumentHero), and its readings, which stand under it until the page is wide. */
+.study {
+  --study-chart: clamp(13rem, 100svh - 36rem, 24rem);
+  --study-height: calc(var(--study-chart) + 21.75rem);
+}
+
+@media (max-width: 767.98px) {
+  .study {
+    --study-chart: 14rem;
+    --study-height: 42rem;
+  }
+}
+
+/* No readings under it. On a phone it says over the chart what takes two lines less once there is room. */
+.study[data-bare] {
+  --study-height: 24.5rem;
+}
+
+@container research-chapter (width >= 32.5rem) {
+  .study[data-bare] {
+    --study-height: 21.75rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .study[data-bare] {
+    --study-height: 35rem;
+  }
+}
+
+@container research-chapter (width >= 56rem) {
+  .study {
+    --study-height: calc(var(--study-chart) + 14.75rem);
+  }
+}
+
+/* What a commodity says over and under its chart stands here unseen, and with it is what is as tall for all: the chart and, until the page is wide, its two readings, or the one of a price by month. */
+.priced {
+  --priced-chart: calc(var(--study-chart) + 12.625rem);
+  --priced-readings: 14.1875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.priced[data-monthly] {
+  --priced-readings: 11.3125rem;
+}
+
+.priced::after {
+  height: calc(var(--priced-chart) + var(--priced-readings));
+  content: '';
+}
+
+@media (max-width: 767.98px) {
+  .priced {
+    --priced-chart: calc(var(--study-chart) + 11.125rem);
+  }
+}
+
+/* The readings are beside the chart: their width and the space before it, as `ResearchChapter` has them. */
+@container research-chapter (width >= 56rem) {
+  .priced {
+    margin-right: 21.25rem;
+  }
+
+  .priced::after {
+    height: var(--priced-chart);
+  }
+}
+
+@container research-chapter (width >= 72rem) {
+  .priced {
+    margin-right: 24.75rem;
+  }
+}
+
+/* Beside the chapter's name, which is less tall than it on a phone: one that comes late moves nothing. */
+.prices {
+  display: flex;
+  margin-block: -0.875rem -0.625rem;
+}
+
+/* The market of a country without a line in the money asked for: its place is as high as the chart of another. The figures of its companies are beside it or, where the card is under the chart, `--under` of it. */
+.told {
+  --under: 0rem;
+  --study-height: 36.66rem;
+}
+
+@container research-chapter (width < 56rem) {
+  .told {
+    --under: 22rem;
+    --study-height: 62rem;
+  }
+}
+
+@container research-chapter (width < 32.5rem) {
+  .told {
+    --study-height: 61.5rem;
+  }
+}
+
+.stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.stat strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* What a figure says, over it or in its place. */
+.said {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.said > p,
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Small charts of the same few things, one question each. */
+.questions {
+  display: grid;
+  gap: 1.5rem 2.5rem;
+  min-width: 0;
+}
+
+.questions > section {
+  min-width: 0;
+}
+
+.questions h3 {
+  margin: 0 0 0.25rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.questions p {
+  margin: 0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+@container research-chapter (width >= 40rem) {
+  .questions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+ * While they are read, the blocks measured from our own figures keep the room they end with: the
+ * heights here are those of the drawn blocks, by the width that changes what stands in them.
+ * Currencies are five rows on a phone and eight on a wide screen, however many were compared.
+ */
+.mixesRoom,
+.quartersRoom,
+.currenciesRoom {
+  --mixes-room: 76.5rem;
+  --quarters-room: 34.25rem;
+  --currencies-room: 47rem;
+  display: grid;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .currenciesRoom {
+    --currencies-room: 61rem;
+  }
+}
+
+@container research-chapter (width >= 32.5rem) {
+  .mixesRoom {
+    --mixes-room: 73.5rem;
+  }
+
+  .quartersRoom {
+    --quarters-room: 32.75rem;
+  }
+
+  .currenciesRoom {
+    --currencies-room: 35.5rem;
+  }
+}
+
+/* The height of a ScatterPath, and what is written around it. */
+@container research-chapter (width >= 40rem) {
+  .mixesRoom {
+    --mixes-room: 42.5rem;
+  }
+
+  .quartersRoom {
+    --quarters-room: calc(clamp(20rem, 16rem + 10vw, 27rem) + 12.5rem);
+  }
+}
+
+/* The line that says what the dots are takes three rows here. */
+@container research-chapter (40rem <= width < 56rem) {
+  .quartersRoom {
+    --quarters-room: calc(clamp(20rem, 16rem + 10vw, 27rem) + 15rem);
+  }
+}
+
+@media (min-width: 768px) {
+  @container research-chapter (width >= 32.5rem) {
+    .currenciesRoom {
+      --currencies-room: 46.75rem;
+    }
+  }
+}
+
+/* The room stays when the figures come: they can take a row less, as without an early estimate. It is that of the panel inside its own border. */
+.quartersHeld > *,
+.currenciesHeld > * {
+  box-sizing: content-box;
+  min-height: var(--quarters-room);
+}
+
+.currenciesHeld > * {
+  min-height: var(--currencies-room);
+}
+
+/* The place of the card beside a wheel, while the wheel is read. */
+.unseen {
+  display: grid;
+  visibility: hidden;
+}
