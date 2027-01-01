@@ -3,18 +3,9 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from 'react'
 import { usePathname } from 'next/navigation'
-import {
-  stockResearchHref,
-  stockResearchKeyFromPath,
-  stockResearchTabs,
-  TICKER_TAB_SWIPE_EVENT,
-  type TickerTabSwipeDetail,
-} from '@/components/stocks/stock-nav-config'
-import { useStandingCurrency } from '@/hooks/useDisplayCurrency'
 import { useViewHref } from '@/hooks/useViewHref'
-import { withDisplayCurrency } from '@/lib/display-currency'
-import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
-import styles from './StockResearchNav.module.css'
+import { tabHref, tabKeyFromPath, TAB_SWIPE_EVENT, type ResearchTab, type TabSwipeDetail } from '@/lib/research-tabs'
+import styles from './ResearchTabBar.module.css'
 
 type ActiveRail = {
   left: number
@@ -33,14 +24,14 @@ const stillOnItsWay = (chosen: Chosen | null, activeKey: string) => !!chosen && 
 
 /**
  * The tab bar of a research page: the row of tabs, the rail under the current one and
- * the rail's answer to a sideways swipe (TICKER_TAB_SWIPE_EVENT, sent by ResearchTabSwipe
+ * the rail's answer to a sideways swipe (TAB_SWIPE_EVENT, sent by ResearchTabSwipe
  * for the same `items`). The active tab is read from the address, by `keyOf`.
  *
  * Usage: `<ResearchTabBar items={tabs} basePath="/currencies/euro" aria-label="Euro pages" />`.
  * The page-wide choices in the address (lib/view-params.ts) go along to the next tab.
  * `hrefOf` and `keyOf` are only for addresses that are not `basePath/key`.
  */
-export function ResearchTabBar<T extends ResearchTab>({
+export default function ResearchTabBar<T extends ResearchTab>({
   items,
   basePath,
   hrefOf: hrefOfTab,
@@ -134,7 +125,7 @@ export function ResearchTabBar<T extends ResearchTab>({
       const rail = railRef.current
       const scroller = scrollerRef.current
       if (!rail || !scroller) return
-      const { progress, from: start, committed } = (event as CustomEvent<TickerTabSwipeDetail>).detail
+      const { progress, from: start, committed } = (event as CustomEvent<TabSwipeDetail>).detail
       // A committed swipe selects its tab now, not when the tab arrives.
       const { items: tabs, keyOf: keyAt } = tabsRef.current
       const committedKey = committed === undefined ? undefined : tabs[committed]?.key
@@ -165,8 +156,8 @@ export function ResearchTabBar<T extends ResearchTab>({
       rail.style.setProperty('--active-rail-left', `${left}px`)
       rail.style.setProperty('--active-rail-width', `${width}px`)
     }
-    window.addEventListener(TICKER_TAB_SWIPE_EVENT, onSwipe)
-    return () => window.removeEventListener(TICKER_TAB_SWIPE_EVENT, onSwipe)
+    window.addEventListener(TAB_SWIPE_EVENT, onSwipe)
+    return () => window.removeEventListener(TAB_SWIPE_EVENT, onSwipe)
   }, [])
 
   useEffect(() => {
@@ -214,20 +205,5 @@ export function ResearchTabBar<T extends ResearchTab>({
         </div>
       </nav>
     </div>
-  )
-}
-
-/** A company's tabs. The display currency travels with the reader from tab to tab. */
-export default function StockResearchNav({ ticker, assistant }: { ticker: string; assistant: boolean }) {
-  const displayCurrency = useStandingCurrency()
-  return (
-    <ResearchTabBar
-      items={stockResearchTabs(assistant)}
-      basePath={`/stocks/${ticker}`}
-      hrefOf={(item) => withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
-      keyOf={stockResearchKeyFromPath}
-      analyticsSurface="ticker_research_nav"
-      aria-label="Ticker research"
-    />
   )
 }

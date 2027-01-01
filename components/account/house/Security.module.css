@@ -22,8 +22,8 @@
 }
 
 /* Name and place, thirty days, the day, the verb: the caption stands on the same four. */
-.row,
-.caption {
+.row.row,
+.caption.caption {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) 6.5rem 4rem;
   column-gap: 20px;
@@ -127,7 +127,7 @@
   }
 
   /* The verb stands beside the title while both fit, and under it with larger text. */
-  .caption {
+  .caption.caption {
     display: flex;
     flex-wrap: wrap;
   }
@@ -144,7 +144,7 @@
     padding-bottom: 6px;
   }
 
-  .row {
+  .row.row {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 16px;
     padding-block: 10px 14px;

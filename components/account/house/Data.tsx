@@ -16,6 +16,7 @@ import { PANEL_TITLES, companies } from './panels'
 import type { Reached } from './useReach'
 import rows from './Rows.module.css'
 import styles from './Data.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 const copy = ACCOUNT_COPY.watchlist
 /** Companies drawn by name; the rest are counted, and one press away. */
@@ -167,7 +168,7 @@ function Companies({ watchlist, onRetry }: Readonly<{ watchlist: Watchlist; onRe
       {value.length > 0 ? (
         <ul className={styles.plates} aria-label="Your companies">
           {value.slice(0, SHOWN).map((ticker) => (
-            <li key={ticker}><Link href={`/stocks/${encodeURIComponent(ticker)}`} prefetch={false} className={styles.plate}>{ticker}</Link></li>
+            <li key={ticker}><Link href={companyHref(ticker)} prefetch={false} className={styles.plate}>{ticker}</Link></li>
           ))}
           {more > 0 ? <li className={styles.more}>and {more.toLocaleString('en-US')} more</li> : null}
         </ul>

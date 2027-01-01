@@ -1,3 +1,4 @@
+import { companyHref } from './instruments/href'
 import { DESTINATIONS, type CompanyKind, type Destination } from './page-map'
 import { fold, letterMask, typingDistance } from './search/text'
 
@@ -9,7 +10,7 @@ export function destinationById(id: string): Destination | null {
 
 /** The address of a destination. */
 export function destinationHref(ticker: string, { tab, chapter }: Pick<Destination, 'tab' | 'chapter'>): string {
-  return `/stocks/${encodeURIComponent(ticker.toUpperCase())}${tab === 'overview' ? '' : `/${tab}`}#${chapter}`
+  return `${companyHref(ticker, tab)}#${chapter}`
 }
 
 /** Words that carry no subject: "is it expensive" is about "expensive". */

@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo, useState, type CSSProperties, type 
 import Link from 'next/link'
 import { X } from 'lucide-react'
 import styles from './RelationshipOrbit.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 export type OrbitZone = { label: string; hue: number }
 export type OrbitCompany = {
@@ -23,7 +24,7 @@ export type OrbitCompany = {
   detail?: ReactNode
 }
 
-export const orbitHref = (tie: OrbitCompany | undefined, symbol: string) => (tie?.href === undefined ? `/stocks/${encodeURIComponent(symbol)}/relationships` : tie.href)
+export const orbitHref = (tie: OrbitCompany | undefined, symbol: string) => (tie?.href === undefined ? companyHref(symbol, 'relationships') : tie.href)
 export const orbitValue = (tie: OrbitCompany) => `${tie.opposite ? '\u2212' : ''}${tie.correlation.toFixed(2)}`
 
 type Focus = {

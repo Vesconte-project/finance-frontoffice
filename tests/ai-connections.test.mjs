@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { after, before, test } from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -37,7 +38,9 @@ const scenario = async (name) => assert.equal((await fetch(`${base}/__qa/ai?scen
 const toolNames = load('lib/assistant/tool-names.ts')
 const closing = load('lib/account/closing.ts')
 const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts'), './account/closing': closing, './assistant/tool-names': toolNames })
-const tools = load('lib/assistant/tools-client.ts', { './tool-names': toolNames, '../platform-client': platform, './unseen': load('lib/assistant/unseen.ts') })
+const tools = load('lib/assistant/tools-client.ts', { './tool-names': toolNames, '../platform-client': platform, './unseen': load('lib/assistant/unseen.ts'),
+  // Compiled by `npm test` before this file runs.
+  '../instruments/kinds': createRequire(import.meta.url)('../.test-build/lib/instruments/kinds.js') })
 const request = () => platform.createPlatformClient({ baseUrl: base, getToken: async () => 'fixture' })
 const plain = (value) => JSON.parse(JSON.stringify(value))
 

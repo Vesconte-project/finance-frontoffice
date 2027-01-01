@@ -40,7 +40,7 @@ const labMode = { modelLabMode: () => 'backend' }
 
 /** The site's reading of the AI routes, over the platform client of a test. */
 const toolsClient = platform => load('lib/assistant/tools-client.ts', { './tool-names': load('lib/assistant/tool-names.ts', {}),
-  '../platform-client': platform, './unseen': load('lib/assistant/unseen.ts', {}) }, {})
+  '../platform-client': platform, './unseen': load('lib/assistant/unseen.ts', {}), '../instruments/kinds': built('../.test-build/lib/instruments/kinds.js') }, {})
 
 function setup(options = {}) {
   const account = randomUUID(), user = randomUUID(), runId = randomUUID()

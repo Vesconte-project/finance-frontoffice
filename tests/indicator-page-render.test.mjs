@@ -320,7 +320,7 @@ test('releases that are still coming leave their tab unsure', async () => {
 test('a row of tabs that waits for its second one keeps its place, unread, and a page that can only have one has no row', () => {
   const Offered = load('components/instruments/OfferedChoices.tsx').default, Tabs = load('components/instruments/InstrumentTabs.tsx').default
   const TABS = [{ key: 'overview', label: 'Overview', path: '' }, { key: 'expected', label: 'Forecasts', path: '/expected' }, { key: 'releases', label: 'Releases', path: '/releases' }], coming = new Promise(() => {})
-  const row = (tabs, unsure) => draw(Offered, { choices: {}, tabs, unsure, basePath: '/economy/qa', children: React.createElement(Tabs, { name: 'Qa', basePath: '/economy/qa' }) })
+  const row = (tabs, unsure) => draw(Offered, { choices: {}, tabs, unsure, basePath: '/economy/qa', children: React.createElement(Tabs, { kind: 'macro', name: 'Qa', basePath: '/economy/qa' }) })
   assert.match(row(TABS, { expected: coming, releases: coming }), /^<div class="InstrumentBand\.tabsPlace" aria-hidden="true">.*Overview/)
   assert.doesNotMatch(row(TABS, { expected: coming, releases: coming }), /Forecasts|Releases/)
   assert.equal(row(TABS.slice(0, 1), {}), '')

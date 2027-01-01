@@ -19,6 +19,7 @@ import EventTimeline from '@/components/stocks/events/EventTimeline'
 import EarningsAgainstEstimate from '@/components/stocks/events/EarningsAgainstEstimate'
 import FilingsList, { type Filing } from '@/components/stocks/events/FilingsList'
 import type { Answer } from '@/lib/instruments/answer'
+import { companyHref } from '@/lib/instruments/href'
 import type { Times } from '@/lib/instruments/times'
 import type { StockResearchIdentity } from '@/lib/stock-research'
 import styles from './StockEventsResearch.module.css'
@@ -67,7 +68,7 @@ export default function StockEventsResearch({
     earnings?.revenueEstimate === null || earnings?.revenueEstimate === undefined ? null : { label: 'Revenue estimate', value: formatCompactMoney(earnings.revenueEstimate, data.revenueCurrency) },
   ].filter((fact): fact is { label: string; value: string } => fact !== null)
 
-  const both = { name: data.ticker, page: `/stocks/${encodeURIComponent(data.ticker)}/events`, limit: 'company', times, here: timesHere } as const
+  const both = { name: data.ticker, page: companyHref(data.ticker, 'events'), limit: 'company', times, here: timesHere } as const
   const shown = withNext(happenings, next)
 
   // Every filed document, newest first, with plain names.

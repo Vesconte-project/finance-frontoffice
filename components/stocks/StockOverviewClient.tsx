@@ -1,16 +1,10 @@
 'use client'
 
-import { browserRead } from '@/lib/read-client'
-
-import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
-import { ChartCandlestick, ChartLine, Maximize2 } from 'lucide-react'
-import SegmentedControl from '@/components/ui/SegmentedControl'
-import TemporalLineChart, { type TemporalLinePoint } from '@/components/charts/TemporalLineChart'
-import { ADJUSTED_PRICE_LABEL, ADJUSTED_CHART_VERSION } from '@/lib/price-basis'
-import { barsForRange, chartCurrencySeries } from '@/lib/expanded-chart'
-import { canExpandHistory, conversionNotice, fullHistoryState, longRangeNotice, technicalBaseNotice, type ConversionState } from '@/lib/stock-history-state'
+import { Suspense, use, useMemo, useState } from 'react'
+import PriceChart from '@/components/charts/price/PriceChart'
+import { usePriceHistory, type HistoricalChartState } from '@/components/charts/price/usePriceHistory'
+import { technicalBaseNotice } from '@/lib/stock-history-state'
 import type { MarketResolution, OhlcLoadResult } from '@/lib/ohlc-data'
 import type { OhlcPoint } from '@/lib/finance'
 import type { Scorecard } from '@/lib/scorecard-types'
@@ -19,19 +13,12 @@ import type { ScorecardAxis } from '@/lib/scorecard-types'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import MiniBars from '@/components/stocks/research/MiniBars'
 import type { AtlasMove } from '@/lib/atlas-model'
-import { currencyUnit, formatCompactMoney } from '@/lib/currency'
-import {
-  currencyDecomposition,
-  DISPLAY_CURRENCY_PARAM,
-  parseConvertedCloses,
-  type ConvertedClose,
-} from '@/lib/display-currency'
+import { formatCompactMoney } from '@/lib/currency'
 import { shortYear, type ReportedPoint } from '@/lib/statement-reading'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { hasUsableMaterializedScorecard } from '@/lib/ticker-page-scorecard'
 import { cn } from '@/lib/utils'
 import styles from './StockOverviewClient.module.css'
-import expandedChartStyles from './ExpandedChart.module.css'
 import ScorecardDisc from './ScorecardDisc'
 import CurrencyStory from './CurrencyStory'
 import CompanyFigures from './figures/CompanyFigures'
@@ -47,13 +34,7 @@ import { formatDayMonth, formatFullDay } from '@/lib/format-date'
 import { whenWords, type When } from '@/lib/when'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
-import { dailyYearIsWholeHistory, rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
-
-// The expanded chart's code loads only when a reader opens it.
-const ExpandedChartDialog = dynamic(() => import('./ExpandedChartDialog'), { ssr: false })
-
-type ChartTimeframe = '1D' | '5D' | '1M' | '3M' | 'YTD' | '1Y' | '5Y' | '10Y' | 'ALL'
-type HistoricalChartState = 'loaded' | 'empty' | 'error'
+import { companyHref } from '@/lib/instruments/href'
 
 type OverviewStat = {
   label: string
@@ -132,8 +113,6 @@ type StockOverviewClientProps = {
   netCashReason?: string | null
 }
 
-const HERO_TIMEFRAMES: ChartTimeframe[] = ['1D', '5D', '1M', '3M', 'YTD', '1Y', '5Y', '10Y', 'ALL']
-
 function formatCompactPercent(value: number): string {
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(2)}%`
 }
@@ -152,96 +131,6 @@ function directionToneClass(value: number | null): string {
   if (value > 0) return styles.deltaPositive
   if (value < 0) return styles.deltaNegative
   return styles.deltaNeutral
-}
-
-function parseChartDate(value: string): number {
-  return new Date(`${value}T00:00:00Z`).getTime()
-}
-
-function startDateForHeroTimeframe(timeframe: ChartTimeframe, latestDate: Date): number | null {
-  if (timeframe === 'ALL') return null
-  if (timeframe === '1D') return latestDate.getTime() - 1 * 24 * 60 * 60 * 1000
-  if (timeframe === '5D') return latestDate.getTime() - 5 * 24 * 60 * 60 * 1000
-  if (timeframe === '1M') return latestDate.getTime() - 30 * 24 * 60 * 60 * 1000
-  if (timeframe === '3M') return latestDate.getTime() - 90 * 24 * 60 * 60 * 1000
-  if (timeframe === 'YTD') return Date.UTC(latestDate.getUTCFullYear(), 0, 1)
-  if (timeframe === '1Y') return latestDate.getTime() - 365 * 24 * 60 * 60 * 1000
-  if (timeframe === '5Y') return latestDate.getTime() - 1825 * 24 * 60 * 60 * 1000
-  return latestDate.getTime() - 3650 * 24 * 60 * 60 * 1000
-}
-
-function filterChartData<T extends { date: string }>(data: readonly T[], timeframe: ChartTimeframe): T[] {
-  if (timeframe === 'ALL') return [...data]
-  if (data.length <= 2) return [...data]
-  if (timeframe === '1D') return data.slice(-2)
-  if (timeframe === '5D') return data.slice(-5)
-
-  const latest = data[data.length - 1]
-  if (!latest) return [...data]
-  const start = startDateForHeroTimeframe(timeframe, new Date(`${latest.date}T00:00:00Z`))
-  if (start === null) return [...data]
-
-  const filtered = data.filter((point) => parseChartDate(point.date) >= start)
-  return filtered.length >= 2 ? filtered : [...data]
-}
-
-// The expand and candle buttons over the chart's top-left corner, with a margin.
-const HERO_TOOLS_CORNER = { width: 102, height: 54 }
-
-function HeroPriceChart({
-  ticker,
-  points,
-  mode,
-  state,
-  className,
-  currency,
-  onMeasureActiveChange,
-  reservedCorner,
-}: {
-  ticker: string
-  points: TemporalLinePoint[]
-  mode: 'line' | 'candles'
-  onMeasureActiveChange: (active: boolean) => void
-  reservedCorner?: { width: number; height: number }
-  state: HistoricalChartState
-  className?: string
-  currency: string | null
-}) {
-  return (
-    <TemporalLineChart
-      className={cn(styles.heroChart, className)}
-      points={points}
-      mode={mode}
-      measurable
-      onMeasureActiveChange={onMeasureActiveChange}
-      reservedCorner={reservedCorner}
-      ariaLabel={mode === 'candles' ? 'Daily price candles' : 'Historical closing price'}
-      valueFormat="currency"
-      currency={currency}
-      showRangeChange
-      emptyState={state === 'error' ? (
-        <StatePrompt
-          id="company.prices.failed"
-          params={{ ticker }}
-          actions={(copy) => (
-            <RetryButton feedback={false} variant="primary" size="sm" analyticsId="ticker_prices_retry">
-              {copy.primary}
-            </RetryButton>
-          )}
-        />
-      ) : (
-        <StatePrompt
-          id="company.prices.empty"
-          params={{ ticker }}
-          actions={(copy) => (
-            <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
-              {copy.primary}
-            </Link>
-          )}
-        />
-      )}
-    />
-  )
 }
 
 /** "Moves with it" for a positive association; a negative one moves the other way. */
@@ -273,7 +162,7 @@ function RelatedAssetsContent({
       id="relationships"
       label="Relationships"
       band
-      actions={<Link prefetch={false} href={`/stocks/${ticker}/relationships`} className={styles.inlineArrow}>View all →</Link>}
+      actions={<Link prefetch={false} href={companyHref(ticker, 'relationships')} className={styles.inlineArrow}>View all →</Link>}
     >
       {rankedAssets.length > 0 ? (
         <ul className={styles.relatedAssets} aria-label={`Companies related to ${ticker}`}>
@@ -282,7 +171,7 @@ function RelatedAssetsContent({
             const moves = movesCopy(strength)
             return (
               <li key={asset.symbol}>
-                <Link prefetch={false} href={`/stocks/${asset.symbol}`} className={styles.relatedRow} data-related-row="">
+                <Link prefetch={false} href={companyHref(asset.symbol)} className={styles.relatedRow} data-related-row="">
                   <span className={styles.relatedIdentity}>
                     <span className={styles.chipTicker}>{asset.symbol}</span>
                     {asset.name ? <span className={styles.relatedName}>{asset.name}</span> : null}
@@ -308,7 +197,7 @@ function RelatedAssetsContent({
         </ul>
       ) : gate === 'signedOut' ? (
         <p className={styles.chartStatus}>
-          <Link prefetch={false} href={`/sign-up?redirect_url=/stocks/${ticker}`}>Create a free account</Link> to see the companies that move most closely with {ticker}.
+          <Link prefetch={false} href={`/sign-up?redirect_url=${companyHref(ticker)}`}>Create a free account</Link> to see the companies that move most closely with {ticker}.
         </p>
       ) : (
         <BeingBuilt size="inline">The companies that move most closely with {ticker} are being added.</BeingBuilt>
@@ -473,134 +362,13 @@ export default function StockOverviewClient({
   netCashReason = null,
   displayCurrency = null,
 }: StockOverviewClientProps) {
-  // Until the complete history arrives, the chart draws the last year and says so on long ranges;
-  // a failed or pending history is never presented as loaded (ENG-272 review).
-  type FullHistory = Pick<OhlcLoadResult, 'rows' | 'status' | 'resolution'>
-  const [historyResult, setHistoryResult] = useState<{ source: typeof fullOhlc; value: FullHistory | null; failed: boolean } | null>(null)
-  useEffect(() => {
-    let active = true
-    fullOhlc.then(
-      (value) => { if (active) setHistoryResult({ source: fullOhlc, value, failed: false }) },
-      () => { if (active) setHistoryResult({ source: fullOhlc, value: null, failed: true }) },
-    )
-    return () => { active = false }
-  }, [fullOhlc])
-  // A refreshed server render supplies a new promise. Its predecessor's data/error must not
-  // masquerade as the new request while the new history is still pending.
-  const currentHistory = historyResult?.source === fullOhlc ? historyResult : null
-  const fullHistory = currentHistory?.value ?? null
-  const fullState = fullHistoryState(fullHistory, currentHistory?.failed ?? false)
-  const fullLoaded = fullState === 'loaded' && fullHistory !== null
-  // Reported prices only: the technical readings never use the display-currency bars.
-  // The complete history as served (weekly over long spans): the expanded chart's own source.
-  const completeOhlcData = fullLoaded ? fullHistory.rows : dailyOhlcData
-  // A newly listed company: the last year of daily prices already holds its whole history,
-  // so the hero chart and the technical readings keep those daily bars rather than the
-  // complete history's weekly ones (docs/operations/listing-lifecycle.md, "Newly listed").
-  // A listing resumed after a long suspension has a recent daily year but an old complete
-  // history: it is not new, so the complete history's first row must fall inside that year too.
-  const dailyIsWholeHistory = dailyResolution === 'daily'
-    && dailyYearIsWholeHistory(
-      { first: dailyOhlcData[0]?.date ?? null, last: dailyOhlcData.at(-1)?.date ?? null },
-      fullLoaded ? fullHistory.rows[0]?.date ?? null : null,
-    )
-  const ohlcData = dailyIsWholeHistory ? dailyOhlcData : completeOhlcData
-  const fullResolution: MarketResolution = fullLoaded ? fullHistory.resolution ?? null : dailyResolution
-  const historicalChartState: HistoricalChartState = fullLoaded ? 'loaded' : firstChartState
-  // The display-currency bars: undefined while loading, null when the conversion failed.
-  type DisplaySeries = { full: OhlcPoint[]; daily: OhlcPoint[] }
-  const [displayResult, setDisplayResult] = useState<{ source: typeof displayOhlc; value: DisplaySeries | null } | null>(null)
-  useEffect(() => {
-    if (!displayOhlc) return
-    let active = true
-    displayOhlc.then(
-      (value) => { if (active) setDisplayResult({ source: displayOhlc, value }) },
-      () => { if (active) setDisplayResult({ source: displayOhlc, value: null }) },
-    )
-    return () => { active = false }
-  }, [displayOhlc])
-  const displaySeries = displayResult?.source === displayOhlc ? displayResult?.value : undefined
-  const displayBars = displaySeries?.full ?? null
-  const dailyDisplayBars = displaySeries?.daily ?? null
-  const [heroTimeframe, setHeroTimeframe] = useState<ChartTimeframe>('1Y')
-  // A newly listed company (a history shorter than a year): the ranges that would draw
-  // the same line as ALL are not offered, and ALL stands in for the default 1Y
-  // (docs/operations/listing-lifecycle.md). Before the complete history arrives this
-  // reads the last year, which is the whole history when the history is short.
-  const historyFirst = ohlcData[0]?.date ?? null
-  const historyLast = ohlcData.at(-1)?.date ?? null
-  const heroRanges = useMemo(
-    () => rangesForHistory(HERO_TIMEFRAMES, { first: historyFirst, last: historyLast, sessions: ohlcData.length }),
-    [historyFirst, historyLast, ohlcData.length],
-  )
-  const heroRange: ChartTimeframe = heroRanges.includes(heroTimeframe) ? heroTimeframe : 'ALL'
-  const historySince = shortHistoryStart(historyFirst, historyLast)
+  const history = usePriceHistory({ ticker, currency, displayCurrency, firstState: firstChartState, fullOhlc, dailyOhlcData, dailyResolution, displayOhlc })
+  const { fullState, fullLoaded, fullResolution, completeOhlcData, dailyIsWholeHistory } = history
   const [signalTimeframe, setSignalTimeframe] = useState<TechnicalTimeframe>('1D')
   const [selectedAxis, setSelectedAxis] = useState<ScorecardAxis['key'] | null>(null)
-  const [chartExpanded, setChartExpanded] = useState(false)
-  // Line or candles, shared by the hero and the expanded chart for this visit.
-  const [chartKind, setChartKind] = useState<'line' | 'candles'>('line')
-  // The corner buttons step aside while a measurement is on the chart.
-  const [heroMeasuring, setHeroMeasuring] = useState(false)
-  const expandButtonRef = useRef<HTMLButtonElement>(null)
-  // The expanded chart offers ALL: it opens only over the loaded complete history.
-  const canExpandChart = historicalChartState === 'loaded' && canExpandHistory(fullState, completeOhlcData.length)
   const scorecardMessage = scorecard && scorecardReadinessMessage(scorecard)
 
-  // The chart in the display currency: chosen once, in the header, for the whole page.
-  const [convertedSeries, setConvertedSeries] = useState<ConvertedClose[] | null>(null)
-  const [convertedState, setConvertedState] = useState<'loading' | 'loaded' | 'error'>('loading')
-  useEffect(() => {
-    if (!displayCurrency) return
-    let active = true
-    void browserRead(`/api/stocks/${encodeURIComponent(ticker)}/history?${DISPLAY_CURRENCY_PARAM}=${encodeURIComponent(displayCurrency)}&price_basis=${ADJUSTED_CHART_VERSION}`, { cache: 'no-store' })
-      .then(async (response) => {
-        const points = parseConvertedCloses(await response.json().catch(() => null))
-        if (!response.ok || points.length < 2) throw new Error('Converted history unavailable.')
-        if (!active) return
-        setConvertedSeries(points)
-        setConvertedState('loaded')
-      })
-      .catch(() => { if (active) setConvertedState('error') })
-    return () => { active = false }
-  }, [ticker, displayCurrency])
-  const showConverted = Boolean(displayCurrency) && convertedSeries !== null
-  // Every day of the visible range, with or without a conversion; days without one are left out of the line.
-  const convertedRange = useMemo(
-    () => (showConverted && convertedSeries ? filterChartData(convertedSeries, heroRange) : []),
-    [showConverted, convertedSeries, heroRange],
-  )
-  const decomposition = useMemo(() => currencyDecomposition(convertedRange), [convertedRange])
-
-  // Use one currency for both resolutions, including after a failed conversion.
-  const { full: fullChartBars, recent: recentChartBars, converted: barsConverted } = chartCurrencySeries(
-    completeOhlcData, dailyOhlcData,
-    displayCurrency && convertedState !== 'error' ? displayBars : null,
-    displayCurrency && convertedState !== 'error' ? dailyDisplayBars : null,
-  )
-  const chartBars = dailyIsWholeHistory && recentChartBars.length > 0
-    ? recentChartBars
-    : barsForRange(heroRange, fullChartBars, recentChartBars, dailyResolution)
-  const chartCurrency = barsConverted && displayCurrency ? displayCurrency : currency
-  const listingName = currencyUnit(currency)?.currency ?? currency
-  const chartConversion: ConversionState = !displayCurrency
-    ? 'none'
-    : convertedState === 'error' || displaySeries === null ? 'error'
-      : barsConverted ? 'loaded'
-        : displaySeries === undefined ? 'loading' : 'error'
-  const currencyNotice = conversionNotice(chartConversion, displayCurrency, listingName)
-  // The last year is the whole history of a newly listed company: nothing more is on its way.
-  const historyNotice = historicalChartState === 'loaded' && !dailyIsWholeHistory ? longRangeNotice(fullState, heroRange) : null
   const technicalNotice = dailyIsWholeHistory ? null : technicalBaseNotice(fullState, signalTimeframe)
-  const showCandles = chartKind === 'candles' && canExpandChart
-  const heroPoints = useMemo<TemporalLinePoint[]>(
-    () => filterChartData(chartBars, heroRange).map((bar) => ({
-      date: bar.date,
-      value: bar.close,
-      ...(showCandles ? { open: bar.open, high: bar.high, low: bar.low } : {}),
-    })),
-    [showCandles, chartBars, heroRange],
-  )
   const technicalPrices = useMemo(
     () => technicalBars(signalTimeframe, fullLoaded ? { rows: completeOhlcData, resolution: fullResolution } : null, { rows: dailyOhlcData, resolution: dailyResolution }),
     [signalTimeframe, fullLoaded, completeOhlcData, fullResolution, dailyOhlcData, dailyResolution],
@@ -618,15 +386,12 @@ export default function StockOverviewClient({
   const selectedAxisData = selectedAxis ? scorecard?.axes.find((axis) => axis.key === selectedAxis) ?? null : null
   const toggleAxis = (key: ScorecardAxis['key']) => setSelectedAxis((current) => (current === key ? null : key))
 
-  // Full history and daily bars are already loaded; range changes are local.
-  const selectHeroTimeframe = (timeframe: ChartTimeframe) => setHeroTimeframe(timeframe)
-
   const next = nextResults && whenWords(nextResults, 'results')
   /** Once our score is gone a company has its figures under the chart; a fund has none. */
   const hasFigures = !scorecard && !isFund
   const referenceFacts = [
     // A newly listed company: when its prices start, so a short line reads as a short history.
-    historySince ? { label: 'Prices since', value: formatFullDay(historySince) } : null,
+    history.since ? { label: 'Prices since', value: formatFullDay(history.since) } : null,
     marketCap && !hasFigures ? { label: 'Market cap', value: marketCap } : null,
     next ? { label: 'Next earnings', value: next.line } : null,
   ].filter((fact): fact is OverviewStat => fact !== null)
@@ -654,7 +419,7 @@ export default function StockOverviewClient({
         <StatePrompt
           id="company.technicals.short"
           actions={(copy) => (
-            <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+            <Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
               {copy.primary}
             </Link>
           )}
@@ -663,7 +428,7 @@ export default function StockOverviewClient({
     >
       {technicalNotice ? <p className={styles.chartStatus} role="status" data-technical-base="">{technicalNotice}</p> : null}
       {SIGNALS_PUBLISHED ? (
-        <Link prefetch={false} href={`/stocks/${ticker}/signals`} className={styles.inlineArrow}>Indicator details →</Link>
+        <Link prefetch={false} href={companyHref(ticker, 'signals')} className={styles.inlineArrow}>Indicator details →</Link>
       ) : null}
     </TechnicalsChapter>
   )
@@ -694,7 +459,7 @@ export default function StockOverviewClient({
     <ResearchChapter
       id="fundamentals"
       label="Fundamentals"
-      actions={<Link prefetch={false} href={`/stocks/${ticker}/fundamentals`} className={styles.inlineArrow}>Full fundamentals →</Link>}
+      actions={<Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={styles.inlineArrow}>Full fundamentals →</Link>}
     >
       <div className={styles.fundamentalCards} data-fundamental-cards="">
         {isFund ? fundCards.map((card) => (
@@ -752,91 +517,13 @@ export default function StockOverviewClient({
         <div className={cn(styles.heroBody, !scorecard && styles.heroBodyWhole)}>
           <div id="price" className={styles.heroChartColumn}>
             <h2 id="price-label" className="sr-only">Quick Read</h2>
-            <p className={styles.chartStatus}>{ADJUSTED_PRICE_LABEL}</p>
-            <div className={styles.heroChartWrap}>
-              <HeroPriceChart
-                ticker={ticker}
-                points={heroPoints}
-                mode={showCandles ? 'candles' : 'line'}
-                onMeasureActiveChange={setHeroMeasuring}
-                reservedCorner={canExpandChart ? HERO_TOOLS_CORNER : undefined}
-                state={historicalChartState}
-                currency={chartCurrency}
-              />
-              {canExpandChart ? (
-                <div className={expandedChartStyles.heroTools} hidden={heroMeasuring}>
-                  <button
-                    ref={expandButtonRef}
-                    type="button"
-                    className={expandedChartStyles.heroToolButton}
-                    aria-haspopup="dialog"
-                    aria-label="Expand chart"
-                    data-expand-chart=""
-                    onClick={() => setChartExpanded(true)}
-                  >
-                    <Maximize2 size={16} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={expandedChartStyles.heroToolButton}
-                    aria-pressed={showCandles}
-                    aria-label={showCandles ? 'Show line' : 'Show candles'}
-                    data-chart-kind-toggle=""
-                    onClick={() => setChartKind((kind) => (kind === 'candles' ? 'line' : 'candles'))}
-                  >
-                    {showCandles ? <ChartLine size={16} aria-hidden="true" /> : <ChartCandlestick size={16} aria-hidden="true" />}
-                  </button>
-                </div>
-              ) : null}
-              {chartExpanded ? (
-                <Suspense fallback={null}>
-                  <ExpandedChartDialog
-                    open
-                    onClose={() => setChartExpanded(false)}
-                    ticker={ticker}
-                    currency={chartCurrency}
-                    bars={fullChartBars}
-                    dailyBars={recentChartBars}
-                    dailyResolution={dailyResolution}
-                    fullResolution={fullResolution}
-                    dailyListingBars={dailyOhlcData}
-                    listingCurrency={listingName ?? 'Listing'}
-                    listingBars={completeOhlcData}
-                    displayCurrency={barsConverted ? displayCurrency : null}
-                    wholeIsDaily={dailyIsWholeHistory}
-                    initialRange={heroRange === '1D' || heroRange === '5D' ? undefined : heroRange}
-                    kind={chartKind}
-                    onKindChange={setChartKind}
-                    returnFocusRef={expandButtonRef}
-                  />
-                </Suspense>
-              ) : null}
-
-            </div>
-            <div className={styles.chartFooter} data-chart-footer="">
-              {hasFigures
+            <PriceChart
+              ticker={ticker}
+              history={history}
+              facts={hasFigures
                 ? <ReferenceLineOverFigures ticker={ticker} marketCap={marketCap} facts={referenceFacts} />
                 : <ReferenceLine facts={referenceFacts} />}
-              <div className={styles.chartFooterControl} data-chart-range="">
-                <SegmentedControl
-                  options={heroRanges}
-                  value={heroRange}
-                  onChange={selectHeroTimeframe}
-                  ariaLabel="Chart timeframe"
-                  analyticsId="ticker_hero_timeframe"
-                  fill
-                />
-              </div>
-            </div>
-            {historyNotice ? (
-              <p className={styles.chartStatus} role="status" data-full-history={fullState}>{historyNotice}</p>
-            ) : null}
-            {currencyNotice ? (
-              <p className={styles.chartStatus} role="status"
-                {...(chartConversion === 'error' ? { 'data-chart-currency-error': '' } : { 'data-chart-currency-loading': '' })}>
-                {currencyNotice}
-              </p>
-            ) : null}
+            />
           </div>
 
           {scorecard ? (
@@ -899,13 +586,13 @@ export default function StockOverviewClient({
         {displayCurrency ? (
           <CurrencyStory
             ticker={ticker}
-            listing={listingName ?? 'the reported currency'}
+            listing={history.listingName ?? 'the reported currency'}
             display={displayCurrency}
-            range={heroRange}
-            points={convertedRange}
-            split={decomposition.result}
-            excludedDays={decomposition.excludedDays}
-            state={convertedState}
+            range={history.range}
+            points={history.convertedRange}
+            split={history.decomposition.result}
+            excludedDays={history.decomposition.excludedDays}
+            state={history.convertedState}
           />
         ) : null}
         {sinceSection}

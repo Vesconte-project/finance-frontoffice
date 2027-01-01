@@ -1,10 +1,6 @@
-import type { Metadata } from 'next'
-import { fundTabMetadata, fundTabPage, type FundProps } from '@/components/instruments/InstrumentRoute'
-import source from '@/components/instruments/pages/fund'
+import source from '@/components/instruments/pages/stocks'
+import { tickerTab } from '@/components/instruments/InstrumentRoute'
 
-export async function generateMetadata({ params }: FundProps): Promise<Metadata> {
-  const { title, robots } = await fundTabMetadata(source, 'returns', params)
-  return { title, robots }
-}
-
-export default fundTabPage(source, 'returns')
+const tab = tickerTab(source, 'returns')
+export const generateMetadata = tab.metadata
+export default tab.Page

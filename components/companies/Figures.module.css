@@ -63,6 +63,10 @@
 .remove svg {
   width: 11px;
   height: 11px;
+}
+
+.choose.choose svg,
+.remove.remove svg {
   stroke-width: 2.4;
 }
 
@@ -216,7 +220,7 @@
   background: var(--bg);
 }
 
-.direction [role='radio'] {
+.direction.direction [role='radio'] {
   color: var(--text-body);
 }
 

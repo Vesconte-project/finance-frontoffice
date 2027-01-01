@@ -98,6 +98,9 @@
   .ranges {
     --segmented-option-height: 44px;
     margin-left: 0;
+  }
+
+  .ranges.ranges {
     padding: 1px;
   }
 

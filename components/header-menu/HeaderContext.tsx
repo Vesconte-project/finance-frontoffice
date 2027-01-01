@@ -10,7 +10,7 @@ import {
   type HeaderMenuTileData,
 } from '@/components/header-menu/header-menus'
 import { headerPlace, subscribeHeaderPlace } from '@/components/header-menu/header-place'
-import { allStockResearchItems, stockResearchKeyFromPath } from '@/components/stocks/stock-nav-config'
+import { readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
 import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
@@ -27,18 +27,8 @@ const DESTINATIONS = [...HEADER_MENUS.flatMap((menu) => menu.tiles), ...ACCOUNT_
   .sort((a, b) => b.href.length - a.href.length)
 
 function placeFor(pathname: string, named: HeaderMenuTileData | null): Place | null {
-  const company = /^\/stocks\/([^/]+)/.exec(pathname)
-  if (company) {
-    let symbol = company[1]
-    try {
-      symbol = decodeURIComponent(symbol)
-    } catch {
-      // Keep the raw segment.
-    }
-    const key = stockResearchKeyFromPath(pathname)
-    const tab = allStockResearchItems.find((item) => item.key === key)?.label ?? 'Overview'
-    return { kind: 'company', symbol: symbol.toUpperCase(), tab }
-  }
+  const path = readInstrumentPath(pathname)
+  if (path?.kinds.includes('company')) return { kind: 'company', symbol: path.slug, tab: tabNameAt(path) }
   const here = (item: { href: string }) => pathname === item.href || pathname.startsWith(`${item.href}/`)
   // A page behind a feature names itself: the menus written here do not carry it.
   const destination = named && here(named) ? named : DESTINATIONS.find(here)

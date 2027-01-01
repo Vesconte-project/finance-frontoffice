@@ -1,0 +1,46 @@
+.wrap {
+  position: relative;
+  container: hero-chart / inline-size;
+}
+
+.chart.chart {
+  height: 340px;
+  width: 100%;
+}
+
+/* Spec PRD-78: in narrow space the chart uses its compact, proportionally
+   taller drawing, chosen by its own width (519px or less). */
+@container hero-chart (max-width: 519px) {
+  .chart.chart {
+    height: 260px;
+  }
+}
+
+/*
+ * Market facts sit left and the timeframe control right while both fit one
+ * line. When they do not, the facts come first and the periods follow (Spec
+ * PRD-78: chart, facts, periods). The available width decides, not a breakpoint.
+ */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 10px;
+}
+
+.control {
+  display: flex;
+  flex: 0 1 24rem;
+  justify-content: flex-end;
+  min-width: min(100%, 17rem);
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.status {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}

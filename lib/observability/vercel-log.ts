@@ -15,6 +15,7 @@
  * Nothing here throws. Telemetry must never take down a product path.
  */
 
+import { INSTRUMENT_KINDS } from '../instruments/kinds'
 import {
   analyticsCategory,
   normalizePayload,
@@ -64,7 +65,7 @@ export type TelemetryLogLine = {
 } & Record<string, AnalyticsPayloadValue | undefined>
 
 /**
- * Collapses `/stocks/AAPL/financials/income` to `/stocks/[ticker]/financials/[statement]`
+ * Collapses `/stocks/AAPL/financials` to `/stocks/[ticker]/financials`
  * so per-route usage aggregates instead of fanning out into one row per ticker.
  * The concrete path is still logged separately as `path`.
  */
@@ -74,10 +75,9 @@ export function routePattern(pathname: string): string {
 
   const patterned = segments.map((segment, index) => {
     const previous = segments[index - 1]
-    if (previous === 'stocks' && index === 1) return '[ticker]'
+    if (`/${previous}` === INSTRUMENT_KINDS.company.basePath && index === 1) return '[ticker]'
     if (previous === 'models' && /^[0-9a-f-]{6,}$/i.test(segment)) return '[id]'
     if (previous === 'research' || previous === 'ai-research') return '[id]'
-    if (previous === 'financials' && index === segments.length - 1) return '[statement]'
     // Anything that is mostly digits, or a long opaque id, is a parameter.
     if (/^\d+$/.test(segment)) return '[id]'
     if (segment.length > 24 && !segment.includes('-')) return '[id]'

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import * as JSXRuntime from 'react/jsx-runtime'
@@ -177,11 +178,13 @@ test('what is the same for every reader is drawn as not yet when the released li
   const { default: Faq } = load('app/(marketing)/faq/page.tsx', { ...imports,
     '@/components/analytics/TrackEventOnMount': 'track', '@/components/marketing/FaqPage': 'faq', '@/lib/page-title': { brandedTitle: String },
     '@/lib/faq-content': { faqGroups: (assistant) => ({ assistant }), faqPageJsonLd: JSON.stringify } })
-  const { default: AiResearch } = load('app/(app)/stocks/[ticker]/ai-research/page.tsx', { ...imports,
+  const { default: AiResearch } = load('components/instruments/pages/company-ai-research.tsx', { ...imports,
     'next/navigation': { redirect: () => assert.fail('no answer sends nobody away') },
-    '@/components/stocks/StockAiResearch': 'research', '@/components/stocks/ResearchFailed': 'failed', '@/lib/stock-research': { getStockResearchData: async (ticker) => ticker } })
+    '@/components/stocks/StockAiResearch': 'research', '@/components/stocks/ResearchFailed': 'failed', '@/lib/stock-research': { getStockResearchData: async (ticker) => ticker },
+    // Compiled by `npm test` before this file runs.
+    '@/lib/instruments/href': createRequire(import.meta.url)('../.test-build/lib/instruments/href.js') })
   const soon = (page) => Promise.race([page, new Promise((resolve) => setTimeout(resolve, 2_000, null))])
-  const [faq, research] = await Promise.all([soon(Faq()), soon(AiResearch({ params: Promise.resolve({ ticker: 'acme' }), searchParams: Promise.resolve({}) }))])
+  const [faq, research] = await Promise.all([soon(Faq()), soon(AiResearch({ ticker: 'ACME', searchParams: Promise.resolve({}) }))])
   assert.ok(faq, 'the FAQ waits for the list')
   assert.deepEqual(plain(faq.props.children.find(({ type }) => type === 'faq').props), { groups: { assistant: false } })
   assert.ok(research, 'the AI Research page waits for the list')

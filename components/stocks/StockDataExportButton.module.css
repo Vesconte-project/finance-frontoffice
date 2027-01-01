@@ -47,13 +47,13 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px 8px 4px;
-  border: 0;
   background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
+.row.row { border: 0; }
 .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rowLabel { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .rowTitle { font-size: 15px; font-weight: 500; }

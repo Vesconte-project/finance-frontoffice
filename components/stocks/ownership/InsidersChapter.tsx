@@ -12,6 +12,7 @@ import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { insiderNames, insiderRole, shareWords, tradeWords, type InsiderPeriod, type InsiderSide, type InsiderTrade, type InsiderTrades } from '@/lib/insider-trades'
 import { MISSING_REASON } from '@/lib/missing-value'
 import styles from './Insiders.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /**
  * What insiders bought and sold: how many filed, who and for how much, and the newest trades with their form.
@@ -28,7 +29,7 @@ export default function InsidersChapter({ ticker, trades }: { ticker: string; tr
       {trades.state === 'read' ? <Periods {...trades} /> : trades.state === 'failed' ? (
         <StatePrompt id="company.insiders.failed" actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="company_insiders_retry">{copy.primary}</RetryButton>} />
       ) : trades.state === 'not_there' ? (
-        <StatePrompt id="company.insiders.none" params={{ ticker }} actions={(copy) => <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/events`} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+        <StatePrompt id="company.insiders.none" params={{ ticker }} actions={(copy) => <Link prefetch={false} href={companyHref(ticker, 'events')} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
       ) : (
         <BeingBuilt size="chart">How many directors, officers and large owners bought or sold, and each trade, are being added.</BeingBuilt>
       )}

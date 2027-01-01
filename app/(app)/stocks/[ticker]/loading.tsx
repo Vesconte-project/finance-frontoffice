@@ -1,5 +1,1 @@
-import TickerResearchLoading from '@/components/stocks/TickerResearchLoading'
-
-export default function StockTickerLoading() {
-  return <TickerResearchLoading />
-}
+export { InstrumentLoading as default } from '@/components/instruments/InstrumentTabs'

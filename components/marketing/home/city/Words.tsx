@@ -5,6 +5,7 @@ import Clock from './Clock'
 import { Arrives } from './Line'
 import Reading from './Reading'
 import { greatOf } from './words'
+import { companyHref } from '@/lib/instruments/href'
 
 /** The city, what its names in gold are, and one company's amount, where that company's line ends (Line.tsx). `hour`: the title begins with the hour there. */
 export default function Words({ city, at, id, hour }: { city: City; at: number; id: string; hour?: boolean }) {
@@ -19,7 +20,7 @@ export default function Words({ city, at, id, hour }: { city: City; at: number; 
       </Reading>
       <p className={styles.number}>
         <strong>{amount}<Arrives city={city} /></strong>{' '}
-        <span>{waits ? name : <Link href={`/stocks/${symbol}`} prefetch={false}>{name}</Link>}{name.endsWith('s') ? '’' : '’s'} {what}</span>
+        <span>{waits ? name : <Link href={companyHref(symbol)} prefetch={false}>{name}</Link>}{name.endsWith('s') ? '’' : '’s'} {what}</span>
       </p>
     </div>
   )

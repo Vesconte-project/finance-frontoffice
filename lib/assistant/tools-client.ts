@@ -1,3 +1,4 @@
+import { INSTRUMENT_KINDS } from '../instruments/kinds'
 import { asOf, PlatformError, type createPlatformClient } from '../platform-client'
 import { MAX_TOOL_ANSWER, TOOL_NAMES, type ToolName } from './tool-names'
 import { UNSEEN } from './unseen'
@@ -75,11 +76,13 @@ const recorded: Parser<string> = (value) => typeof value === 'string' && value.l
 
 const SITE_ORIGINS = ['https://vesconte.com', 'https://www.vesconte.com']
 
+const COMPANY_PATH = new RegExp(`^${INSTRUMENT_KINDS.company.basePath}/(?:[A-Za-z0-9._=-]|%5E|%3D){1,32}(?:/[a-z-]{1,40})?(?:#[a-z0-9-]{1,60})?$`)
+
 /** The path a Vesconte company link opens inside the site, or null for any other address. */
 export function vesconteLinkPath(value: string): string | null {
   const origin = SITE_ORIGINS.find((candidate) => value.startsWith(`${candidate}/`))
   const path = origin ? value.slice(origin.length) : ''
-  return /^\/stocks\/(?:[A-Za-z0-9._=-]|%5E|%3D){1,32}(?:\/[a-z-]{1,40})?(?:#[a-z0-9-]{1,60})?$/.test(path) && !path.includes('..') ? path : null
+  return COMPANY_PATH.test(path) && !path.includes('..') ? path : null
 }
 const vesconteUrl: Parser<string> = (value) => typeof value === 'string' && vesconteLinkPath(value) ? value : refuse()
 const sourceUrl: Parser<string> = (value) =>

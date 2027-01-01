@@ -203,10 +203,10 @@
   font-size: 0.875rem;
 }
 
-.change[data-tone='up'] {
+.change.change[data-tone='up'] {
   color: var(--up);
 }
 
-.change[data-tone='down'] {
+.change.change[data-tone='down'] {
   color: var(--down);
 }

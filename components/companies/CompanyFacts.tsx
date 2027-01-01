@@ -13,6 +13,7 @@ import { useShared } from './shared'
 import StoppedPrice from './StoppedPrice'
 import YearLine, { yearLabel } from './YearLine'
 import styles from './OpenCompany.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /** Beside the figures of an open company: its price and year, what it is, and the way to its page. */
 export default function CompanyFacts({ company, withMarketCap = false, children }: { company: Company; withMarketCap?: boolean; children?: ReactNode }) {
@@ -25,7 +26,7 @@ export default function CompanyFacts({ company, withMarketCap = false, children 
         {read.status === 'loading' ? null : <Quote card={read.status === 'ready' ? read.company : null} />}
       </div>
       <Facts company={company} withMarketCap={withMarketCap} />
-      <Link prefetch={false} className={cn(buttonClass(), styles.toPage)} href={`/stocks/${encodeURIComponent(company.symbol)}`}>Open company page</Link>
+      <Link prefetch={false} className={cn(buttonClass(), styles.toPage)} href={companyHref(company.symbol)}>Open company page</Link>
     </div>
   )
 }

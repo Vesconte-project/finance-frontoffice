@@ -15,6 +15,7 @@ import { PLANS_HREF, formatCap, strength } from './atlas-format'
 import AtlasTieOrbit from './AtlasTieOrbit'
 import base from './AtlasExplorer.module.css'
 import styles from './AtlasPro.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 export type PanelState =
   | { status: 'idle' }
@@ -114,7 +115,7 @@ function CompanyLinks({ items }: { items: Array<{ symbol: string; name: string |
     <ul className={base.refs}>
       {items.map((item) => (
         <li key={item.symbol}>
-          <Link prefetch={false} href={`/stocks/${encodeURIComponent(item.symbol)}`}><b>{item.symbol}</b>{item.name ? ` ${item.name}` : ''}</Link>
+          <Link prefetch={false} href={companyHref(item.symbol)}><b>{item.symbol}</b>{item.name ? ` ${item.name}` : ''}</Link>
         </li>
       ))}
     </ul>
@@ -307,7 +308,7 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
             <ul className={base.refs}>
               {zone.members.map((member) => (
                 <li key={member.symbol}>
-                  <Link prefetch={false} href={`/stocks/${encodeURIComponent(member.symbol)}`}><b>{member.symbol}</b>{member.name ? ` ${member.name}` : ''}</Link>
+                  <Link prefetch={false} href={companyHref(member.symbol)}><b>{member.symbol}</b>{member.name ? ` ${member.name}` : ''}</Link>
                   {member.share !== null ? <span className={base.share}>{Math.round(member.share * 100)}% here</span> : null}
                 </li>
               ))}
@@ -359,7 +360,7 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
             <ul className={base.refs}>
               {ties.map((neighbour) => (
                 <li key={neighbour.symbol}>
-                  <Link prefetch={false} href={`/stocks/${encodeURIComponent(neighbour.symbol)}`}><b>{neighbour.symbol}</b>{neighbour.name ? ` ${neighbour.name}` : ''}</Link>
+                  <Link prefetch={false} href={companyHref(neighbour.symbol)}><b>{neighbour.symbol}</b>{neighbour.name ? ` ${neighbour.name}` : ''}</Link>
                   <span className={base.share}>{strength(neighbour.correlation)}<small className={styles.tieNumbers}> {neighbour.correlation.toFixed(2)}</small></span>
                 </li>
               ))}
@@ -370,7 +371,7 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
           <StatePrompt id="atlas.company.signed-out" params={{ ticker: company.symbol, count: company.neighbourCount }}
             actions={(copy) => <AuthActions primary={copy.primary} secondary={copy.secondary} view={view} />} />
         </div>
-        <Link prefetch={false} className={base.more} href={`/stocks/${encodeURIComponent(company.symbol)}`}>Open {company.symbol}</Link>
+        <Link prefetch={false} className={base.more} href={companyHref(company.symbol)}>Open {company.symbol}</Link>
       </div>
     )
   }
@@ -426,7 +427,7 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
           <ul className={base.refs}>
             {company.neighbours.slice(0, 10).map((neighbour) => (
               <li key={neighbour.symbol}>
-                <Link prefetch={false} href={`/stocks/${encodeURIComponent(neighbour.symbol)}`}><b>{neighbour.symbol}</b>{neighbour.name ? ` ${neighbour.name}` : ''}</Link>
+                <Link prefetch={false} href={companyHref(neighbour.symbol)}><b>{neighbour.symbol}</b>{neighbour.name ? ` ${neighbour.name}` : ''}</Link>
                 <span className={base.share}>
                   {strength(neighbour.correlation)}
                   <small className={styles.tieNumbers}> {neighbour.correlation.toFixed(2)}{totals && neighbour.total !== null ? ` · ${neighbour.total.toFixed(2)}` : ''}</small>
@@ -438,7 +439,7 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
           </ul>
         </>
       ) : null}
-      <Link prefetch={false} className={base.more} href={`/stocks/${encodeURIComponent(company.symbol)}`}>Open {company.symbol}</Link>
+      <Link prefetch={false} className={base.more} href={companyHref(company.symbol)}>Open {company.symbol}</Link>
     </div>
   )
 }

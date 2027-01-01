@@ -1,10 +1,11 @@
 import { currencyUnit } from '@/lib/currency'
 import { mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
-import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
+import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked, type FoundFund } from '@/lib/instruments/fund-source'
 import { inHand } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { hadPart } from '@/lib/instruments/listed-funds'
 import type { InstrumentSource, TabView } from '@/lib/instruments/page'
+import { companyTitle } from '@/lib/page-title'
 import { Exposure, Holdings, Income, Overview, TabCode } from '@/components/instruments/tabs/fund'
 import { timesOf } from '@/lib/instruments/times-source'
 
@@ -56,6 +57,9 @@ function FundIncomeTab({ code, page, traded, view }: Fund & { view: TabView }) {
   return <Income code={code} page={page} income={moneyAsked(view.currency, traded).then((asked) => fundIncome(code, asked))} />
 }
 
+/** The money of its price, for a fund that the search list has without one. */
+const moneyOf = (band: FoundFund['band']) => band.then(({ value }) => (value && 'currency' in value.unit ? value.unit.currency : null))
+
 /** Funds, from the backend. A fund that never paid has no Income; the tabs of its kind that no fund has wait for their figures. */
 const source: InstrumentSource = {
   kind: 'fund',
@@ -64,11 +68,11 @@ const source: InstrumentSource = {
     const found = await findFund(slug)
     if (!found) return null
     const { fund, band, has } = found, code = fund.symbol, page = instrumentHref('fund', code)
-    const traded = currencyUnit(fund.currency ?? (band.value && 'currency' in band.value.unit ? band.value.unit.currency : null))?.currency ?? null
+    const traded = currencyUnit(fund.currency ?? await moneyOf(band))?.currency ?? null
     const unsure = Object.fromEntries(Object.entries(has).flatMap(([key, answer]) => (typeof answer === 'boolean' ? [] : [[key, answer]])))
     const own: Fund = { code, page, traded }, money = traded ? [{ param: 'currency' as const, own: traded, note: 'Traded price' }] : null
     return {
-      identity: { kind: 'fund', name: fund.name, code, line: fund.line ?? 'Fund', ...band },
+      identity: { kind: 'fund', name: fund.name, code, line: fund.line ?? 'Fund', value: null, change: null, soon: band },
       // On Exposure the main chart is of weights: the block that a currency changes has the choice, and starts from this one.
       ...(money ? { choices: { overview: money, income: money } } : {}),
       tabs: {
@@ -78,6 +82,8 @@ const source: InstrumentSource = {
         ...(has.income !== false ? { income: (view) => <FundIncomeTab {...own} view={view} /> } : {}),
       },
       unsure,
+      // The overview leads with the ticker, as a company's does: "SPY · SPDR S&P 500 ETF Trust". The layout puts it before the other tabs.
+      meta: ({ key, label }) => ({ title: key === 'overview' ? companyTitle({ ticker: code, name: fund.name }) : label }),
     }
   },
 }

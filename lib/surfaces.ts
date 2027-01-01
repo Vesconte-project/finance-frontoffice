@@ -62,18 +62,11 @@ export const PAGE_SURFACES = {
   '/stocks/[ticker]/business': 'public',
   '/stocks/[ticker]/events': 'public',
   '/stocks/[ticker]/financials': 'public',
-  '/stocks/[ticker]/financials/[statement]': 'redirect',
   '/stocks/[ticker]/fundamentals': 'public',
-  '/stocks/[ticker]/holdings-dividends': 'redirect',
-  '/stocks/[ticker]/indicators': 'redirect',
   '/stocks/[ticker]/methodology': 'public',
   '/stocks/[ticker]/ownership': 'public',
-  '/stocks/[ticker]/performance': 'redirect',
-  '/stocks/[ticker]/profile': 'redirect',
   '/stocks/[ticker]/rankings': 'public',
   '/stocks/[ticker]/relationships': 'public',
-  '/stocks/[ticker]/signal-history': 'redirect',
-  '/stocks/[ticker]/signals': 'redirect',
   '/stocks/[ticker]/valuation': 'public',
 
   // A fund, at its ticker: the tabs a company does not have.

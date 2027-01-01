@@ -26,7 +26,7 @@ test('mixing metadata with any UI path retains complete candidate QA', () => {
 })
 
 test('dependency, build and harness changes cannot escape browser QA', () => {
-  for (const file of ['package-lock.json', 'next.config.ts', 'playwright.config.ts', 'proxy.ts', 'instrumentation-client.ts', 'vercel.json',
+  for (const file of ['package-lock.json', '.npmrc', 'next.config.ts', 'playwright.config.ts', 'proxy.ts', 'instrumentation-client.ts', 'vercel.json',
     'scripts/ci-scope.mjs', 'scripts/e2e-backend-stub.mjs', 'scripts/check-browser-qa.mjs',
     '.github/workflows/frontend-qa.yml', '.github/workflows/ci.yml']) {
     assert.equal(classifyChanges([file]).browser, true, file)
@@ -66,7 +66,7 @@ test('a file is followed through each way to name it, and one that no page reads
 })
 
 test('a file that is gone asks for the browser, unless it was a unit test or a document', () => {
-  for (const file of ['lib/gone.ts', 'data/gone.csv']) assert.deepEqual(classifyChanges([file]), ALL, file)
+  for (const file of ['lib/gone.ts', 'data/gone.csv', 'tests/fixtures/gone.json']) assert.deepEqual(classifyChanges([file]), ALL, file)
   assert.deepEqual(classifyChanges(['tests/gone.test.ts']), TESTS_ALONE)
   assert.deepEqual(classifyChanges(['docs/gone.md']), { verify: false, build: false, browser: false })
 })

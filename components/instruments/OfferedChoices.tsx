@@ -54,6 +54,13 @@ function useNamed(later: Promise<Labels> | undefined, here: string): Labels | nu
   return named.labels
 }
 
+/** The same list while its tabs and their names are the same, so that a swipe under way outlives the change of address of the one before. */
+function useKept(tabs: readonly ResearchTab[]): readonly ResearchTab[] {
+  const [kept, keep] = useState(tabs), same = kept.length === tabs.length && kept.every(({ key, label }, at) => key === tabs[at]!.key && label === tabs[at]!.label)
+  if (!same) keep(tabs)
+  return same ? kept : tabs
+}
+
 /** The choices as they are now: whole once those that come after the page are here. */
 function useWhole(choices: TabChoices, later: Promise<TabChoices> | undefined): TabChoices {
   const [came, setCame] = useState<{ of: Promise<TabChoices>; whole: TabChoices } | null>(null)
@@ -73,8 +80,8 @@ function useHere({ tabs, basePath }: Offer): string {
 /** The page's tabs, for its row and its swipe: more come as the answers do (`tabsInRow`). Usage: inside `OfferedChoices`. */
 export function useShownTabs(): readonly ResearchTab[] {
   const offer = useContext(Offered), here = useHere(offer), has = useHeard(FoundTabs), labels = useHeard(NamedTabs), { tabs, unsure } = offer
-  return useMemo(() => tabsInRow(tabs, (key) => (unsure && Object.hasOwn(unsure, key) ? has?.[key] : true), here)
-    .map((tab) => (labels && Object.hasOwn(labels, tab.key) ? { ...tab, label: labels[tab.key] } : tab)), [tabs, unsure, here, has, labels])
+  return useKept(useMemo(() => tabsInRow(tabs, (key) => (unsure && Object.hasOwn(unsure, key) ? has?.[key] : true), here)
+    .map((tab) => (labels && Object.hasOwn(labels, tab.key) ? { ...tab, label: labels[tab.key] } : tab)), [tabs, unsure, here, has, labels]))
 }
 
 /** Whether the page may have more than one tab, with those that are not sure yet. Usage: the row keeps its place. */

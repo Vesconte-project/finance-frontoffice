@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from 'react'
 import type { City, Place } from './city'
 import styles from './City.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /** When each name comes, in milliseconds: in order along the shore, and those in gold after all the others. */
 function comesAt(names: readonly Place[], along: City['along']) {
@@ -74,7 +75,7 @@ export default function Names({ city, cut, walks = false }: { city: City; cut: k
         }
         return waits
           ? <g key={symbol} {...mark} role="img" tabIndex={0} {...tab(symbol)} aria-label={line} data-waits="" />
-          : <Link key={symbol} {...mark} href={`/stocks/${symbol}`} prefetch={false} {...tab(symbol)} aria-label={line} />
+          : <Link key={symbol} {...mark} href={companyHref(symbol)} prefetch={false} {...tab(symbol)} aria-label={line} />
       })}
     </svg>
   )

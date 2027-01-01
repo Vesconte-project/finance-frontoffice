@@ -1,3 +1,5 @@
+import { readInstrumentPath } from './instruments/href'
+
 /**
  * What a browser tab says. A tab shows a title's first few characters, so the page comes
  * first and the brand last, and the brand is added here only: the root layout's template
@@ -17,19 +19,10 @@ export function brandedTitle(page: string): string {
   return `${page} · Vesconte`
 }
 
-/** The ticker in a company address, as the company pages write it. */
-export function tickerFromParam(param: string): string {
-  try {
-    return decodeURIComponent(param).trim().toUpperCase()
-  } catch {
-    return param.trim().toUpperCase()
-  }
-}
-
 /** What the tab says until a page's own title arrives: the ticker on a company's pages, the brand elsewhere. */
 export function waitingTitle(pathname: string): string {
-  const ticker = /^\/stocks\/([^/]+)/.exec(pathname)?.[1]
-  return ticker ? brandedTitle(tickerFromParam(ticker)) : HOME_TITLE
+  const path = readInstrumentPath(pathname)
+  return path?.kinds.includes('company') ? brandedTitle(path.slug) : HOME_TITLE
 }
 
 /** A company's tabs: "AMZN Financials · Vesconte". The page's title is only the tab's name. */

@@ -8,6 +8,7 @@ import Button, { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import StatePrompt from '@/components/ui/StatePrompt'
 import styles from './StockDataExportButton.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 export default function StockDataExportButton({ ticker, signedIn, appearance = 'icon' }: {
   ticker: string
@@ -72,7 +73,7 @@ export default function StockDataExportButton({ ticker, signedIn, appearance = '
       if (!attempt.signal.aborted) setMessage(error instanceof Error ? error.message : 'Export failed. Try again.')
     } finally { if (!attempt.signal.aborted) setPending(false) }
   }
-  const signInHref = `/sign-in?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`
+  const signInHref = `/sign-in?redirect_url=${encodeURIComponent(companyHref(ticker))}`
   // Signed out, or refused for the plan: the Pro prompt. An empty file: the empty prompt.
   const state = !signedIn || recovery === 'upgrade' ? 'pro-only' : recovery === 'no-rows' ? 'no-rows' : null
   return <>

@@ -1,5 +1,5 @@
-import { stockResearchHref, stockResearchTabs } from '../../components/stocks/stock-nav-config'
-import { instrumentHref } from '../instruments/href'
+import { companyHref, instrumentHref } from '../instruments/href'
+import { companyTabs } from '../instruments/kinds'
 import { withViewParam } from '../view-params'
 import { isListing, type SearchMatch } from '../ticker-search'
 
@@ -9,9 +9,7 @@ import { isListing, type SearchMatch } from '../ticker-search'
  */
 export function searchHref({ item, tab, against }: SearchMatch): string {
   if (isListing(item) && item.kind !== 'fund') {
-    const symbol = encodeURIComponent(item.symbol)
-    const view = stockResearchTabs(false).find(({ key }) => key === tab)
-    return stockResearchHref(symbol, view ?? { slug: '' })
+    return companyHref(item.symbol, companyTabs(false).find(({ key }) => key === tab)?.key)
   }
   const href = isListing(item) ? instrumentHref('fund', item.symbol, tab) : instrumentHref(item.kind, item.slug, tab)
   return against ? withViewParam(href, 'currency', against) : href

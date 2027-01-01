@@ -11,6 +11,7 @@ import { PICK_READING_CONTENT, PICK_READING_KEYS } from '@/lib/picks-content'
 import { TICKER_INDEX_STORAGE_KEY } from '@/lib/ticker-search'
 import { provideUniverse, startFlight } from '@/lib/universe-flight'
 import { createHomeStory, homeStoryProgress, homeStoryScrollProgress, type StoryFieldNode } from './home-story-field'
+import { companyHref } from '@/lib/instruments/href'
 
 
 type HcNode = StoryFieldNode & {
@@ -913,7 +914,7 @@ export default function HeroConstellation() {
       for (const connection of connections) {
         const item = document.createElement('li')
         const link = document.createElement('a')
-        link.href = '/stocks/' + encodeURIComponent(connection)
+        link.href = companyHref(connection)
         link.textContent = connection
         item.append(link)
         list.append(item)
@@ -955,7 +956,7 @@ export default function HeroConstellation() {
       $('hc-fcT').textContent = ticker
       $('hc-fcN').textContent = tickerName(ticker)
       renderConnections(neighborhoodCache.get(ticker) ?? [])
-      ;($('hc-fcO') as HTMLAnchorElement).href = '/stocks/' + encodeURIComponent(ticker)
+      ;($('hc-fcO') as HTMLAnchorElement).href = companyHref(ticker)
       const returnRect = pressFocus?.getBoundingClientRect()
       const returnChapter = pressFocus?.closest('[data-market-scene]')
       focusReturn = returnRect && returnRect.bottom > 0 && returnRect.top < window.innerHeight
@@ -1056,7 +1057,7 @@ export default function HeroConstellation() {
         focusLinks: 1,
         createdAt: Date.now(),
       })
-      routerRef.current.push(openLink.getAttribute('href') ?? '/stocks/' + encodeURIComponent(focus.ticker))
+      routerRef.current.push(openLink.getAttribute('href') ?? companyHref(focus.ticker))
     }
     // A search from the homepage carries the network too: a node with no
     // ticker of its own, picked at random among those on screen, becomes the

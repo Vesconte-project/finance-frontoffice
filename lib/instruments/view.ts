@@ -104,6 +104,8 @@ export type InstrumentIdentity = {
    * tells it with no choice to follow, when the figures came too late for the band.
    */
   follows?: PageView | PageViews | 'tab'
+  /** The figures of the band, where the page does not wait for them: it keeps their place until they come. */
+  soon?: Promise<Pick<InstrumentIdentity, 'value' | 'change'>>
   /** The default's figures came too late for the band: it keeps their place. Without it, no value means there is none. */
   late?: boolean
 }

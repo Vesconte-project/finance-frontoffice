@@ -389,6 +389,9 @@
   .panelButton svg {
     width: 13px;
     height: 13px;
+  }
+
+  .panelButton.panelButton svg {
     stroke-width: 2.4;
   }
 
