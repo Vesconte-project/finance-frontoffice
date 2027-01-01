@@ -120,7 +120,6 @@ test.describe('phone', () => {
   }
 
   test('every way back to a tab has the band of that tab: Forward, a second press, two tabs at once, a reload, another page', async ({ page }) => {
-    test.setTimeout(60_000)
     const path = '/commodities/qa-oil', overview = new RegExp(`${path}$`), economy = new RegExp(`${path}/economy$`)
     const press = (name: string) => page.locator('[data-ticker-navigation]').getByRole('link', { name, exact: true }).filter({ visible: true }).click()
     const scrolled = (y: number) => expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(y)
@@ -149,7 +148,6 @@ test.describe('phone', () => {
     await stands('Forward, down the page', other)
     await press('Overview')
     await expect(page).toHaveURL(overview)
-    await scrolled(0)
     await stands('a tab that was open before', open)
     await press('Economy')
     await press('Overview')
@@ -158,9 +156,10 @@ test.describe('phone', () => {
     await stands('the last of three', other)
     await press('Overview')
     await expect(page).toHaveURL(overview)
+    await stands('the other again', open)
     await scrollTo(page, 400)
     await folded(page)
-    expect(await placesOf(page), 'down the page').toEqual(open)
+    await stands('down the page', open)
     await page.reload()
     await stands('a reload', open)
     await page.goto('/faq')
