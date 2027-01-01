@@ -66,14 +66,20 @@ test.describe('the Runs page', () => {
   test('a first answer that fails leaves a step for it all the same', async ({ page }) => {
     await page.goto('/lab/runs?job=beat')
     await hydrated(page)
-    let fail = () => {}
-    const held = new Promise<void>((resolve) => { fail = resolve }), rise = of('job', 'rise')
-    await page.route(rise, async (route) => { await held; await route.fulfill({ status: 500, body: '' }) }, { times: 1 })
-    const asked = page.waitForRequest((request) => rise(new URL(request.url())))
+    // The page's own `fetch` answers, and no route: the browser then opens the address whole, and that request was once never sent in CI, as happens now and then while Playwright intercepts.
+    await page.evaluate(() => {
+      const own = window.fetch
+      window.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input, window.location.href)
+        if (url.searchParams.get('job') !== 'rise' || !url.searchParams.has('_rsc')) return own(input, init)
+        window.fetch = own
+        return new Promise((resolve) => { Object.assign(window, { fail: () => resolve(Object.defineProperty(new Response(null, { status: 500 }), 'url', { value: url.href })) }) })
+      }
+    })
     await page.getByRole('radiogroup', { name: 'Job' }).getByRole('radio', { name: /^Go up/ }).click()
-    await asked
+    await page.waitForFunction(() => 'fail' in window)
     await kept(page)()
-    fail()
+    await page.evaluate(() => { setTimeout((window as unknown as { fail: () => void }).fail) })
     await expect.poll(() => param(page), { timeout: 15_000 }).toEqual({ job: 'rise', kept: 'true' })
     await hydrated(page)
     await page.goBack()
