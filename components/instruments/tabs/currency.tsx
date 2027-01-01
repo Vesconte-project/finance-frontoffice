@@ -22,7 +22,7 @@ export const YieldsBlock = dynamic(ofTab('currency', 'rates', () => import('./cu
 export const DebtChapter = dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.DebtChapter)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('currency', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.Here))),
   rates: dynamic(ofTab('currency', 'rates', () => import('./currency-rates').then((tab) => tab.Here))),
 })

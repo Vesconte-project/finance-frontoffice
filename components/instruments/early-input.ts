@@ -37,7 +37,7 @@ function keep(part: Early['part'], event: Heard) {
   timer ??= setTimeout(tryAgain)
 }
 
-/** React has a press, of a button or a key: nothing of that part is left to pass on. */
+/** React has a press: nothing of that button is left to pass on. A key that something did take is told by `defaultPrevented`. */
 export function heard(event: { type: string; target: EventTarget | null }) {
   const part = passing ? null : partOf(event)
   if (part) early = early.filter((one) => one.part !== part || !one.press)
@@ -53,11 +53,8 @@ export function answers() { answered = true }
 function pass({ part, value, event }: Early) {
   passing = true
   if (event.type === 'keydown') {
-    const { key, code, shiftKey, altKey, ctrlKey, metaKey } = event, from = document.activeElement
+    const { key, code, shiftKey, altKey, ctrlKey, metaKey } = event
     part.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, altKey, ctrlKey, metaKey, bubbles: true, cancelable: true }))
-    // In a row of choices a key takes the focus along: the next one was meant for where it is by then.
-    const to = document.activeElement
-    if (from === part && to !== from && (to instanceof HTMLElement || to instanceof SVGElement)) early = early.map((one) => (one.part === part && one.event.type === 'keydown' ? { ...one, part: to } : one))
   } else if (isTicked(part)) { part.checked = value !== true; part.click() } else if (value === null) (part as HTMLElement).click()
   else if (part instanceof HTMLSelectElement) { part.value = String(value); part.dispatchEvent(new Event('change', { bubbles: true })) } else if (part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement) {
     // React passes over a value that it has seen: it sees another, and then the reader's written past it.

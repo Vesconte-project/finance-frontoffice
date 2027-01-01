@@ -11,12 +11,10 @@ function here<Value>(value: Value) {
   return { then: (next: (value: Value) => unknown) => here(next(value)) } as unknown as Promise<Value>
 }
 
-/** The tab that an address is of: the end of it, or the first one. Null where the address is of another kind, or of a ticker, which can be a company and has none of a fund's. */
-export function openedTab(kind: InstrumentKind, pathname: string): string | null {
-  const [, place, , tab = 'overview'] = pathname.split('/')
-  return kind !== 'fund' && `/${place}` === INSTRUMENT_KINDS[kind].basePath ? tab : null
-}
-const isOpened = (kind: InstrumentKind, key: string) => typeof window !== 'undefined' && openedTab(kind, window.location.pathname) === key
+/** The tab that the address of an instrument is of: the end of it, or the first one. */
+export const openedTab = (pathname: string) => pathname.split('/')[3] ?? 'overview'
+/** False of a fund: its address is a ticker, which can be a company, and a company has no tab of a fund. */
+const isOpened = (kind: InstrumentKind, key: string) => typeof window !== 'undefined' && kind !== 'fund' && window.location.pathname.startsWith(`${INSTRUMENT_KINDS[kind].basePath}/`) && openedTab(window.location.pathname) === key
 
 /** The page and its choices, without the place on it. */
 const address = () => (typeof window === 'undefined' ? '' : `${window.location.pathname}${window.location.search}`)

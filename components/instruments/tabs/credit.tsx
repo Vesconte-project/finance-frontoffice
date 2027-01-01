@@ -18,7 +18,7 @@ export const DebtProfitBlock = dynamic(ofTab('credit', 'companies', () => import
 export const BondFundsBlock = dynamic(ofTab('credit', 'companies', () => import('./credit-companies').then((tab) => tab.BondFundsBlock)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('credit', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('credit', 'overview', () => import('./credit-overview').then((tab) => tab.Here))),
   refinancing: dynamic(ofTab('credit', 'refinancing', () => import('./credit-refinancing').then((tab) => tab.Here))),
   companies: dynamic(ofTab('credit', 'companies', () => import('./credit-companies').then((tab) => tab.Here))),

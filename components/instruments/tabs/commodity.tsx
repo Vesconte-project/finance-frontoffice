@@ -28,7 +28,7 @@ export const NetExportsBlock = dynamic(ofTab('commodity', 'economy', () => impor
 export const TradeCredit = dynamic(ofTab('commodity', 'economy', () => import('./commodity-economy').then((tab) => tab.TradeCredit)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('commodity', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('commodity', 'overview', () => import('./commodity-overview').then((tab) => tab.Here))),
   'supply-demand': dynamic(ofTab('commodity', 'supply-demand', () => import('./commodity-supply-demand').then((tab) => tab.Here))),
   companies: dynamic(ofTab('commodity', 'companies', () => import('./commodity-companies').then((tab) => tab.Here))),

@@ -12,7 +12,7 @@ export const ForecastsTab = dynamic(ofTab('macro', 'expected', () => import('./m
 export const Releases = dynamic(ofTab('macro', 'releases', () => import('./macro-releases').then((tab) => tab.Releases)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('macro', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('macro', 'overview', () => import('./macro-overview').then((tab) => tab.Here))),
   expected: dynamic(ofTab('macro', 'expected', () => import('./macro-expected').then((tab) => tab.Here))),
   releases: dynamic(ofTab('macro', 'releases', () => import('./macro-releases').then((tab) => tab.Here))),

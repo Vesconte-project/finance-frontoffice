@@ -13,11 +13,11 @@ const Quiet = catchError(() => null)
  * with the tab itself they are asked for only once the tab has come, and the browser keeps it out of sight until they are here.
  * In the browser the list of blocks runs with the frame, so that the code is on its way when React comes to the tab.
  */
-export function tabCode(kind: Parameters<typeof openedTab>[0], tabs: Readonly<Record<string, ComponentType>>) {
+export function tabCode(tabs: Readonly<Record<string, ComponentType>>) {
   return function TabCode() {
     const pathname = usePathname()
     // Drawn once: drawn anew on the way to another tab, it would hold the reader until the code of this one has come.
-    const [opened] = useState(() => { const Opened = tabs[openedTab(kind, pathname) ?? '']; return Opened ? <Quiet><Suspense><Opened /></Suspense></Quiet> : null })
+    const [opened] = useState(() => { const tab = openedTab(pathname), Opened = Object.hasOwn(tabs, tab) ? tabs[tab] : null; return Opened ? <Quiet><Suspense><Opened /></Suspense></Quiet> : null })
     return opened
   }
 }

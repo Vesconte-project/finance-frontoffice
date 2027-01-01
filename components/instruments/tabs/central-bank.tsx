@@ -23,7 +23,7 @@ export const RatePaths = dynamic(ofTab('central-bank', 'path', () => import('./c
 export const RateProbabilities = dynamic(ofTab('central-bank', 'path', () => import('./central-bank-path').then((tab) => tab.RateProbabilities)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('central-bank', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('central-bank', 'overview', () => import('./central-bank-overview').then((tab) => tab.Here))),
   'rate-changes': dynamic(ofTab('central-bank', 'rate-changes', () => import('./central-bank-rate-changes').then((tab) => tab.Here))),
   path: dynamic(ofTab('central-bank', 'path', () => import('./central-bank-path').then((tab) => tab.Here))),

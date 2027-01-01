@@ -19,7 +19,7 @@ export const CoinCompaniesBlock = dynamic(ofTab('crypto', 'funds-companies', () 
 export const CoinFundsBlock = dynamic(ofTab('crypto', 'funds-companies', () => import('./crypto-funds-companies').then((tab) => tab.CoinFundsBlock)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('crypto', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('crypto', 'overview', () => import('./crypto-overview').then((tab) => tab.Here))),
   'funds-companies': dynamic(ofTab('crypto', 'funds-companies', () => import('./crypto-funds-companies').then((tab) => tab.Here))),
 })

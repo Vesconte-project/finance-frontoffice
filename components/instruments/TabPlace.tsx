@@ -9,5 +9,5 @@ import { answers, changed, heard } from '@/components/instruments/early-input'
  * here is not lost (`early-input.ts`). Usage: through `InstrumentFrame`.
  */
 export default function TabPlace({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={className} data-arrival-part="content" data-tab-place="" onClickCapture={heard} onKeyDownCapture={heard} onChangeCapture={changed} onAuxClickCapture={answers}><TabFailed>{children}</TabFailed></div>
+  return <div className={className} data-arrival-part="content" data-tab-place="" onClickCapture={heard} onChangeCapture={changed} onAuxClickCapture={answers}><TabFailed>{children}</TabFailed></div>
 }

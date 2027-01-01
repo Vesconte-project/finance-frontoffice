@@ -5,6 +5,19 @@ import { DRAWN } from './fixtures/late-room'
 
 /** A title of the Curve tab of a bond, and of no other. */
 const CURVE = 'Break-even yield rise'
+/** Every tab of each kind. Which of them have styles of their own is up to how the build packs them. */
+const PAGES = [
+  '/countries/qa-north', '/countries/qa-north/companies', '/countries/qa-north/property', '/countries/qa-north/cost-of-living', '/countries/qa-north/calendar',
+  '/yields/qa-land', '/yields/qa-land/curve', '/yields/qa-land/stocks',
+  '/central-banks/qa-reserve', '/central-banks/qa-reserve/rate-changes', '/central-banks/qa-reserve/path',
+  '/currencies/qa-mark', '/currencies/qa-mark/rates',
+  '/commodities/qa-oil', '/commodities/qa-corn/supply-demand', '/commodities/qa-oil/companies', '/commodities/qa-oil/economy',
+  '/indices/qa-followed', '/indices/qa-followed/members',
+  '/crypto/qa-bit', '/crypto/qa-bit/funds-companies',
+  '/credit/qa-bonds', '/credit/qa-bonds/refinancing',
+  '/economy/qa-prices', '/economy/qa-prices/releases', '/economy/qa-jobs/expected',
+  '/stocks/QAFLC', '/stocks/QAFLC/holdings', '/stocks/QAFLC/exposure', '/stocks/QAFLC/income',
+]
 const row = (page: Page, name: string) => page.getByRole('navigation', { name: `${name} pages` })
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 /** The script files asked for from now on. */
@@ -91,7 +104,7 @@ test('the first tab is in the page that the server sends, which asks for its cod
 })
 
 test('the styles of the opened tab are named with the first bytes, so that the tab does not wait for them', async ({ page }) => {
-  for (const path of ['/countries/qa-north', '/economy/qa-year/releases', '/yields/qa-land/curve']) {
+  for (const path of PAGES) {
     // The first answer after a start of the server can still be fetching the code.
     await page.request.get(path)
     const sent = await (await page.request.get(path)).text()
@@ -285,6 +298,9 @@ test('the keys pressed in a drawing and in a row of choices before any script ha
   come()
   await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2027, /, { timeout: 15_000 })
   await page.keyboard.press('ArrowRight')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2028, /)
+  // Passed on once, and a key that is heard is not passed on again.
+  await page.waitForTimeout(300)
   await expect(chart).toHaveAttribute('aria-valuetext', /^Due in 2028, /)
 
   await page.unrouteAll({ behavior: 'ignoreErrors' })

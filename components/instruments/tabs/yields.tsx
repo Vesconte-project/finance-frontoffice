@@ -33,7 +33,7 @@ export const HigherYieldsBlock = dynamic(ofTab('yields', 'stocks', () => import(
 export const ProfitYieldsBlock = dynamic(ofTab('yields', 'stocks', () => import('./yields-stocks').then((tab) => tab.ProfitYieldsBlock)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('yields', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('yields', 'overview', () => import('./yields-overview').then((tab) => tab.Here))),
   curve: dynamic(ofTab('yields', 'curve', () => import('./yields-curve').then((tab) => tab.Here))),
   stocks: dynamic(ofTab('yields', 'stocks', () => import('./yields-stocks').then((tab) => tab.Here))),

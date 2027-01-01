@@ -47,7 +47,7 @@ export const DecisionsBlock = dynamic(ofTab('country', 'calendar', () => import(
 export const AllEvents = dynamic(ofTab('country', 'calendar', () => import('./country-calendar').then((tab) => tab.AllEvents)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('country', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('country', 'overview', () => import('./country-overview').then((tab) => tab.Here))),
   companies: dynamic(ofTab('country', 'companies', () => import('./country-companies').then((tab) => tab.Here))),
   property: dynamic(ofTab('country', 'property', () => import('./country-property').then((tab) => tab.Here))),

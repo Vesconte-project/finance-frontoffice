@@ -26,7 +26,7 @@ export const ConcentrationBlock = dynamic(ofTab('index', 'members', () => import
 export const PastBlock = dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.PastBlock)))
 
 /** For the frame of the page: what it has of the tab it is opened on. */
-export const TabCode = tabCode('index', {
+export const TabCode = tabCode({
   overview: dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.Here))),
   members: dynamic(ofTab('index', 'members', () => import('./index-members').then((tab) => tab.Here))),
 })
