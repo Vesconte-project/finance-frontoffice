@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 const directory = join(process.cwd(), 'artifacts', 'visual-feedback')
 
@@ -9,9 +10,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     mkdirSync(directory, { recursive: true })
     await page.emulateMedia({ colorScheme })
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.route('**/api/tickers/index', (route) => route.fulfill({
-      status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }),
-    }))
+    await serveSearch(page, [])
     await page.goto('/', { waitUntil: 'load' })
     await page.evaluate(() => document.fonts.ready)
     await expect(page.locator('[data-dock-search][data-reveal-ready="true"]')).toBeVisible()
@@ -56,9 +55,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('explicit dark theme keeps typed homepage search readable', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
-  await page.route('**/api/tickers/index', (route) => route.fulfill({
-    status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }),
-  }))
+  await serveSearch(page, [])
   await page.goto('/', { waitUntil: 'load' })
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

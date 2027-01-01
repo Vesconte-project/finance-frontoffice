@@ -30,7 +30,7 @@ test('search engines can crawl every sitemap URL, and rendering assets', () => {
 })
 
 test('APIs, personal routes, placeholders, all ticker subpages and filters are excluded', () => {
-  for (const path of ['/api', '/api/tickers/index', '/dashboard', '/dashboard/watchlist', '/sign-in', '/sign-up',
+  for (const path of ['/api', '/api/tickers/search', '/dashboard', '/dashboard/watchlist', '/sign-in', '/sign-up',
     '/models/new', '/lab', '/lab/new', '/alerts', '/calendar?month=2026-10', '/stocks/AAPL?month=2026-10',
     ...['events', 'ownership', 'relationships', 'signals', 'financials', 'profile', 'financials/income-statement'].map(tab => `/stocks/AAPL/${tab}`),
     '/funds/SPY/holdings', '/funds/SPY?currency=EUR']) {
@@ -40,7 +40,7 @@ test('APIs, personal routes, placeholders, all ticker subpages and filters are e
 
 test('training, on-demand and unapproved AI tokens refuse every page', () => {
   assert.ok(BLOCKED_AI_ROBOTS.includes('Google-Extended'))
-  for (const agent of BLOCKED_AI_ROBOTS) for (const path of ['/', '/product', '/stocks/AAPL', '/api/tickers/index']) {
+  for (const agent of BLOCKED_AI_ROBOTS) for (const path of ['/', '/product', '/stocks/AAPL', '/api/tickers/search']) {
     assert.equal(allowed(path, agent), false, `${agent}: ${path}`)
   }
   for (const rule of [crawlRules()].flat()) assert.equal('crawlDelay' in rule, false)
@@ -52,7 +52,7 @@ test('approved AI search reaches institutional pages and ticker overviews only',
       assert.equal(allowed(path, agent), true, `${agent}: ${path}`)
     }
     for (const path of ['/markets', '/picks/weekly', '/picks/long-term', '/picks/income', '/picks/short-term',
-      '/product?export=1', '/product/private', '/api', '/api/tickers/index', '/dashboard', '/sign-in', '/sign-up',
+      '/product?export=1', '/product/private', '/api', '/api/tickers/search', '/dashboard', '/sign-in', '/sign-up',
       '/stocks/AAPL?month=2026-10', '/stocks/AAPL/',
       ...['events', 'ownership', 'relationships', 'signals', 'financials'].map(tab => `/stocks/AAPL/${tab}`)]) {
       assert.equal(allowed(path, agent), false, `${agent}: ${path}`)
@@ -115,7 +115,7 @@ function opensPagesToSearch() {
 function refusesTraining() {
   const pages = publicSitemap('https://www.vesconte.com', companies('AAPL')).map(({ url }) => new URL(url).pathname)
   for (const agent of TRAINING_ROBOTS) {
-    for (const path of [...pages, '/legal/terms', '/api/tickers/index', '/_next/static/app.js', '/.well-known/tdmrep.json']) assert.equal(allowed(path, agent), false, `${agent} may open ${path}`)
+    for (const path of [...pages, '/legal/terms', '/api/tickers/search', '/_next/static/app.js', '/.well-known/tdmrep.json']) assert.equal(allowed(path, agent), false, `${agent} may open ${path}`)
   }
 }
 

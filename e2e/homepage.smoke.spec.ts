@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 const viewports = [
   { name: 'small-mobile', width: 320, height: 568 },
@@ -42,13 +43,7 @@ for (const viewport of viewports) {
     page.on('console', (message) => {
       if (message.type() === 'error') runtimeErrors.push(`console: ${message.text()}`)
     })
-    await page.route('**/api/tickers/index', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [] }),
-      })
-    )
+    await serveSearch(page, [])
     await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 
     await page.setViewportSize(viewport)
@@ -84,13 +79,7 @@ for (const viewport of viewports) {
 }
 
 test('homepage turns the field while the sections scroll over it, reversibly', async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [] }),
-    })
-  )
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/', { waitUntil: 'load' })
@@ -122,13 +111,7 @@ test('homepage turns the field while the sections scroll over it, reversibly', a
 
 test('reduced motion keeps the homepage narrative in native static flow', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [] }),
-    })
-  )
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/', { waitUntil: 'load' })

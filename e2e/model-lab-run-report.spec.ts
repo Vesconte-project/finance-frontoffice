@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed } from '../lib/model-lab/fixtures/source'
 import { pageLength } from './fixtures/page-length'
@@ -25,7 +26,7 @@ const BARRIER = `/lab/runs/${fixtureId('test:board-barrier-1')}`
 const SET = `/lab/runs/${fixtureId('results:set-1')}`
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 

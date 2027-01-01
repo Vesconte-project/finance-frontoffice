@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 const mobileContext = {
   viewport: { width: 390, height: 844 },
@@ -7,19 +8,11 @@ const mobileContext = {
 } as const
 
 async function stubBackends(page: import('@playwright/test').Page) {
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        items: [
+  await serveSearch(page, [
           { id: 'AAPL', kind: 'company', name: 'Apple Inc.' },
           { id: 'MSFT', kind: 'company', name: 'Microsoft Corporation' },
           { id: 'GOOGL', kind: 'company', name: 'Alphabet Inc.' },
-        ],
-      }),
-    })
-  )
+        ])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   // Nothing behind a feature is released: Today keeps its own length under the taps below it.
   await page.route('**/api/navigation', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"links":[]}' }))
