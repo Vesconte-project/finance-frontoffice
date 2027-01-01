@@ -11,8 +11,10 @@ import RunsByBenchmark from '@/components/model-lab/runs/RunsByBenchmark'
 import type { ThesisFacts } from '@/components/model-lab/runs/RunsTable'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import FilterChip from '@/components/ui/FilterChip'
 import Skeleton from '@/components/ui/Skeleton'
+import StandingFields from '@/components/ui/StandingFields'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { capabilityTag, type Capabilities } from '@/lib/model-lab/capabilities'
 import { labContext, load } from '@/lib/model-lab/context'
@@ -142,6 +144,7 @@ async function RunsBody({ view }: { view: RunsView }) {
           family: thesisFamily(t),
           stocks: t ? stocksLabel(t.assets) : null,
           onlyHref: shown.thesisId ? null : runsHref(withFilters(shown, { thesisId: g.thesisId })),
+          from: runsHref(shown),
           total: whole ? { runs: g.runs.length, kept: g.runs.filter((r) => r.kept).length } : null,
           compareHref: pair ? labHref.compare({ testId: pair.a.testId }, { testId: pair.b.testId }) : null,
         },
@@ -195,7 +198,7 @@ async function RunsBody({ view }: { view: RunsView }) {
       <Filters view={shown} caps={caps.ok ? caps.data : null} thesisTitle={thesisTitle} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="hidden text-caption text-content-muted sm:inline" aria-hidden="true">Job</span>
-        {choices.length > 1 ? <JobSwitch options={jobOptions} value={job} control={control} /> : null}
+        {choices.length > 1 ? <JobSwitch from={runsHref(shown)} options={jobOptions} value={job} control={control} /> : null}
         {notOpen.length > 0 ? (
           <span
             className="hidden h-8 items-center rounded-[var(--radius-pill)] border border-dashed border-[var(--line-strong)] px-3 text-label-sm text-content-secondary sm:inline-flex"
@@ -232,7 +235,7 @@ async function RunsBody({ view }: { view: RunsView }) {
           {items.length > 0 ? (
             <span className="inline-flex items-center gap-2" {...boardElement('runs.group-by')}>
               <span className="text-caption text-content-muted" aria-hidden="true">Group by</span>
-              <GroupSwitch options={groupOptions} value={shown.flat ? 'none' : 'thesis'} />
+              <GroupSwitch from={runsHref(shown)} options={groupOptions} value={shown.flat ? 'none' : 'thesis'} />
             </span>
           ) : null}
         </div>
@@ -327,10 +330,7 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
     <div className="space-y-2 sm:space-y-3" data-runs-filters="">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-y-3">
         <RunSearchBox action={RUNS_PATH} value={view.q} label="Search runs" placeholder="Search theses, tickers or dates" className="basis-full sm:basis-72">
-          {view.job ? <input type="hidden" name="job" value={view.job} /> : null}
-          {view.kept !== null ? <input type="hidden" name="kept" value={String(view.kept)} /> : null}
-          {view.universeKind ? <input type="hidden" name="universe_kind" value={view.universeKind} /> : null}
-          {view.thesisId ? <input type="hidden" name="thesis" value={view.thesisId} /> : null}
+          <StandingFields names={['job', 'kept', 'universe_kind', 'thesis', 'group']} from={runsHref(view)} />
         </RunSearchBox>
         {/* Round-3 Runs: the search, Stocks and Kept share one line from 640 px. */}
         <StocksMenu view={view} others={others} />
@@ -338,14 +338,14 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
           <span className="hidden text-caption text-content-muted sm:inline" aria-hidden="true">
             Kept
           </span>
-          <KeptSwitch options={keptOptions} value={view.kept === null ? 'all' : view.kept ? 'kept' : 'not'} />
+          <KeptSwitch from={runsHref(view)} options={keptOptions} value={view.kept === null ? 'all' : view.kept ? 'kept' : 'not'} />
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {view.thesisId ? (
-            <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
+            <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active chooses="thesis" from={runsHref(view)} href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
           ) : null}
-          {searchChip ? <FilterChip label={searchChip} active href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
+          {searchChip ? <FilterChip label={searchChip} active chooses="q" from={runsHref(view)} href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
       </div>
     </div>
   )
@@ -367,11 +367,11 @@ function StocksMenu({ view, others }: { view: RunsView; others: readonly string[
       </summary>
       <ul className="absolute left-0 top-11 z-20 w-64 space-y-0.5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-1 shadow-none" role="list">
         <li>
-          <Link href={runsHref(withFilters(view, { universeKind: null }))} aria-current={view.universeKind === null ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>Any</Link>
+          <ChoiceLink chooses="universe_kind" from={runsHref(view)} href={runsHref(withFilters(view, { universeKind: null }))} aria-current={view.universeKind === null ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>Any</ChoiceLink>
         </li>
         {RUN_FILTER_KINDS.map((kind) => (
           <li key={kind}>
-            <Link href={runsHref(withFilters(view, { universeKind: kind }))} aria-current={view.universeKind === kind ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>{KIND_WORD[kind]}</Link>
+            <ChoiceLink chooses="universe_kind" from={runsHref(view)} href={runsHref(withFilters(view, { universeKind: kind }))} aria-current={view.universeKind === kind ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>{KIND_WORD[kind]}</ChoiceLink>
           </li>
         ))}
         {others.map((k) => (

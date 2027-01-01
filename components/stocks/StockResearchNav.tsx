@@ -10,7 +10,7 @@ import {
   TICKER_TAB_SWIPE_EVENT,
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
-import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useStandingCurrency } from '@/hooks/useDisplayCurrency'
 import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
@@ -210,7 +210,7 @@ export function ResearchTabBar<T extends ResearchTab>({
 
 /** A company's tabs. The display currency travels with the reader from tab to tab. */
 export default function StockResearchNav({ ticker, assistant }: { ticker: string; assistant: boolean }) {
-  const displayCurrency = useDisplayCurrencyParam()
+  const displayCurrency = useStandingCurrency()
   return (
     <ResearchTabBar
       items={stockResearchTabs(assistant)}

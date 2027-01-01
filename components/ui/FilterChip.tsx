@@ -1,12 +1,11 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import ChoiceLink from '@/components/ui/ChoiceLink'
+import type { Chosen } from '@/lib/added-choice'
 import { cn } from '@/lib/utils'
 
 type FilterChipProps = {
   label: string
   active?: boolean
-  onClick?: () => void
-  href?: string
   className?: string
   type?: 'button' | 'submit' | 'reset'
   title?: string
@@ -20,7 +19,11 @@ type FilterChipProps = {
    * identity is whatever the label currently says.
    */
   analyticsId?: string
-}
+} & (
+  | { onClick?: () => void; href?: undefined; chooses?: undefined; from?: undefined }
+  /** A link that changes a choice of this page (`ChoiceLink`). */
+  | { href: string; chooses: Chosen; from?: string; onClick?: undefined }
+)
 
 /**
  * Liquid-glass filter chip — shared theme component.
@@ -31,6 +34,8 @@ export default function FilterChip({
   active = false,
   onClick,
   href,
+  chooses,
+  from,
   className,
   type = 'button',
   title,
@@ -65,9 +70,9 @@ export default function FilterChip({
 
   if (href) {
     return (
-      <Link href={href} className={sharedClass} title={title} {...analyticsAttrs}>
+      <ChoiceLink chooses={chooses} href={href} from={from} className={sharedClass} title={title} {...analyticsAttrs}>
         {content}
-      </Link>
+      </ChoiceLink>
     )
   }
 

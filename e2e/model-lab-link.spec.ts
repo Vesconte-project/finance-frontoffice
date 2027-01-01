@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from './fixtures/test'
 import { PREPARED_LINK } from '../lib/model-lab/fixtures/prepared'
+import { companyAt } from './fixtures/outside-hosts'
 import { inOwnWorld } from './fixtures/own-world'
 
 /*
@@ -66,13 +67,32 @@ function everyRequest(page: Page): Sent[] {
 }
 /** The site measures nothing of a visit in the browser (`BROWSER_MEASUREMENT` in lib/analytics.ts). */
 const isUsageEvent = ({ url }: Sent) => new URL(url).pathname.startsWith('/api/analytics/')
+/** An address to Clerk without the value of its own browser token: some hundred random letters, which now and then read like one of the made-up stocks. */
+const withoutToken = (url: string) => companyAt(new URL(url).hostname) === 'Clerk, Inc.' ? url.replace(/([?&]__clerk_db_jwt=)[^&#]*/g, '$1') : url
 /** The test is in the body of the Lab's own requests, and in nothing else that left the page. */
 function expectNoTestIn(requests: readonly Sent[]) {
   for (const r of requests) {
-    expect(`${decodeURIComponent(r.url)} ${decodeURIComponent(r.referer)}`).not.toMatch(OF_THE_TEST)
+    expect(`${decodeURIComponent(withoutToken(r.url))} ${decodeURIComponent(r.referer)}`).not.toMatch(OF_THE_TEST)
     if (!new URL(r.url).pathname.startsWith('/api/model-lab/')) expect(r.body).not.toMatch(OF_THE_TEST)
   }
 }
+test('only the value of the token that Clerk gives a browser is not read for the test, and only on its way to Clerk', () => {
+  const clerk = 'https://made-up.clerk.accounts.dev/v1/client?__clerk_db_jwt=', plain = { url: `${clerk}dvb_0FXA1&_method=GET`, body: '', referer: `${BASE}/pricing` }
+  const found = (change: Partial<Sent>) => { try { expectNoTestIn([{ ...plain, ...change }]) } catch { return true } return false }
+  expect(found({})).toBe(false)
+  for (const [where, change] of Object.entries({
+    'another parameter after it': { url: `${clerk}dvb_0&redirect_url=%2Flab%2Fnew%3Fstocks%3DFXA1` },
+    'another parameter before it': { url: `${clerk.replace('?', '?redirect_url=FXB2&')}dvb_0` },
+    'the part after the address': { url: `${clerk}dvb_0#FXA1` },
+    'the path': { url: `${clerk.replace('client', 'FXA1')}dvb_0` },
+    'a parameter with a longer name': { url: `${clerk.replace('__clerk', 'x__clerk')}FXA1` },
+    'the same parameter to another host': { url: `https://clerk.accounts.dev.example/?__clerk_db_jwt=FXA1` },
+    'the same parameter to the site': { url: `${BASE}/lab?__clerk_db_jwt=FXA1` },
+    'the page it came from': { referer: `${BASE}/lab/new?stocks=FXA1` },
+    'the body': { body: 'stocks=FXA1' },
+  })) expect(found(change), where).toBe(true)
+})
+
 /** The addresses of this tab's history, as the browser keeps them. */
 const history = (page: Page) => page.evaluate(() => (window as unknown as { navigation: { entries(): { url: string }[] } }).navigation.entries().map(({ url }) => decodeURIComponent(url)))
 /** No storage for the site, as a browser set to keep nothing. */

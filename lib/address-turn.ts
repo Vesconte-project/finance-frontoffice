@@ -12,19 +12,21 @@
 
 /** What a choice changes in the address: null takes the name out. */
 type Changes = Readonly<Record<string, string | null>>
+/** A step to go back through: the new page is read from its top, or stays where the reader is. Null adds none, and stays. */
+export type Step = 'top' | 'here' | null
 type Turn = {
   id: number
   /** The address that asked, and the one of the page on its way. */
   from: string
   ahead: string
-  /** One of what is asked adds a step to go back through. */
-  steps: boolean
+  /** The step that one of what is asked adds. */
+  step: Step
   /** Chosen since: what the browser holds, and what is asked of the server. */
   held: Changes
   asked: Changes
 }
 /** `id`: of the turn, to say with `turnEnded` that the router is done with it. */
-type Going = (address: string, id: number, step: boolean) => void
+type Going = (address: string, id: number, step: Step) => void
 
 const KEPT = 'vesconte:address-turn'
 /** A page that did not come is opened whole at once: a choice older than this is of an earlier visit. */
@@ -79,19 +81,24 @@ function set(next: Turn | null) {
 }
 const write = (changes: Changes) => window.history.replaceState(null, '', changed(window.location.href, changes))
 /** `whole`: as a new page, for one that has only just come. The router would hold back all of it that does not answer yet until the next one is here. */
-function go(next: string, step: boolean, whole = false) {
+function go(next: string, step: Step, whole = false) {
   if (isSame(next, window.location.href)) return
   const id = turns += 1
-  set({ id, from: window.location.href, ahead: next, steps: false, held: {}, asked: {} })
-  if (whole) return step ? window.location.assign(next) : window.location.replace(next)
+  set({ id, from: window.location.href, ahead: next, step: null, held: {}, asked: {} })
+  if (whole) {
+    // A page that leaves before it has come whole leaves no step behind: the step is made first. Not with the router's own, which would read the page too.
+    if (step) History.prototype.pushState.call(window.history, null, '', next)
+    return window.location.replace(next)
+  }
   const { pathname, search, hash } = new URL(next)
-  ;[...routes].at(-1)?.(`${pathname}${search}${hash}`, id, step)
+  // The control that has stood longest: one in a menu or a list goes when that closes, and would not hear that its page has come.
+  ;[...routes][0]?.(`${pathname}${search}${hash}`, id, step)
 }
 
-/** Asks the server for the page of a changed address, now or once the one on its way is drawn. `change` is given the query with all that was chosen so far. `step`: the choice is one to go back through. */
-export function askInTurn(change: (query: string) => string, step = false): void {
+/** Asks the server for the page of a changed address, now or once the one on its way is drawn. `change` is given the query with all that was chosen so far. `step`: for a choice to go back through. */
+export function askInTurn(change: (query: string) => string, step: Step = null): void {
   const now = wanted ?? window.location.href, next = new URL(change(new URL(now).search), now).href
-  if (turn) set({ ...turn, steps: turn.steps || step, asked: { ...turn.asked, ...between(now, next) } })
+  if (turn) set({ ...turn, step: step ?? turn.step, asked: { ...turn.asked, ...between(now, next) } })
   else go(next, step)
 }
 
@@ -117,7 +124,7 @@ function settle(found: Turn, again: boolean) {
   drops.clear()
   set(null)
   if (Object.keys(found.held).length) write(found.held)
-  go(changed(window.location.href, { ...lost, ...found.asked }), found.steps, again)
+  go(changed(window.location.href, { ...lost, ...found.asked }), found.step, again)
 }
 
 /** The address may have changed: the page on its way is drawn, or the reader is on another. The first look of a new page finds what waited in the one before it. */
