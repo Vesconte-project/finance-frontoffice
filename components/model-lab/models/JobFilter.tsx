@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
 import SegmentedControl from '@/components/ui/SegmentedControl'
+import { useAskedParams } from '@/hooks/useAskedParams'
 import { ALL_JOBS } from '@/lib/model-lab/model-groups'
 
 /**
@@ -13,22 +13,13 @@ import { ALL_JOBS } from '@/lib/model-lab/model-groups'
 const SHORT: Readonly<Record<string, string>> = { [ALL_JOBS]: 'All', beat: 'Beat', rise: 'Go up', barrier: 'Gain first' }
 
 export default function JobFilter({ choices, value }: { choices: readonly Readonly<{ value: string; label: string }>[]; value: string }) {
-  const router = useRouter()
-  const params = useSearchParams()
-  const onChange = (next: string) => {
-    // The search stays as typed.
-    const query = new URLSearchParams(params.toString())
-    if (next === ALL_JOBS) query.delete('job')
-    else query.set('job', next)
-    const text = query.toString()
-    router.replace(text ? `/lab/models?${text}` : '/lab/models', { scroll: false })
-  }
+  const [chosen, ask] = useAskedParams(), asked = chosen('job')
   const control = (short: boolean) => (
     <SegmentedControl
       options={choices.map((c) => c.value)}
       optionDetails={Object.fromEntries(choices.map((c) => [c.value, short ? { label: SHORT[c.value] ?? c.label, title: c.label } : { label: c.label }]))}
-      value={value}
-      onChange={onChange}
+      value={asked === undefined ? value : asked ?? ALL_JOBS}
+      onChange={(next) => ask({ job: next === ALL_JOBS ? null : next })}
       ariaLabel="Job"
       analyticsId="model-lab-models-job"
     />

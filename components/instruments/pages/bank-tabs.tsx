@@ -21,7 +21,7 @@ type At = { name: string; page: string; first: Promise<Answer<unknown>> }
 export function StudyChapter({ name, page, study, label, waiting }: Omit<At, 'first'> & { study: Promise<Answer<BankStudy>>; /** What its rate is called, once that is known. */ label: string; /** The place of its readings, which few banks have. */ waiting: ReactNode }) {
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
-      {(data) => <InstrumentHero label={data.label} view={data.view} level="The rate" context={data.note ?? undefined} defaultRange="10Y" readings={waiting} />}
+      {(data) => <InstrumentHero label={data.label} view={data.view} level="The rate" context={data.note ?? undefined} readings={waiting} />}
     </Answered>
   )
 }

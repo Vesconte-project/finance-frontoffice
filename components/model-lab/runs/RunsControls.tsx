@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useTransition } from 'react'
+import { BareSelect } from '@/components/ui/Select'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
 
@@ -29,14 +30,14 @@ export function JobSwitch({ options, value, control }: { options: readonly Choic
     return (
       <span className={cn('inline-flex items-center gap-2', pending && 'opacity-70')} data-job-switch="select">
         <label htmlFor={id} className="text-caption text-content-muted">Job</label>
-        <select
+        <BareSelect
           id={id}
           value={value}
           onChange={(e) => go(e.target.value)}
           className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
         >
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        </BareSelect>
       </span>
     )
   }

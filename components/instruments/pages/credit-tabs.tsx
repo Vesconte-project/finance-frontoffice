@@ -19,7 +19,7 @@ function Breakdown(parts: YieldBreakdown) {
   const { series, unit, ranges, gaps } = parts
   return (
     <InstrumentPanel title={BREAKDOWN} note={breakdownNote(parts)}>
-      <SeriesChart ariaLabel="Extra yield in two parts" unit={unit} headline="level" fill="none" series={series} ranges={ranges} defaultRange={ranges.find(({ key }) => key === '10Y')?.key} gaps={gaps} />
+      <SeriesChart ariaLabel="Extra yield in two parts" unit={unit} headline="level" fill="none" series={series} ranges={ranges} gaps={gaps} />
     </InstrumentPanel>
   )
 }

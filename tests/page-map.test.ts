@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { destinationById, destinationHref, findDestinations, namedDestination } from '../lib/destinations'
+import { FALLS_TITLE, RETURNS_TITLE } from '../lib/instruments/times'
 import { DESTINATIONS } from '../lib/page-map'
 
 // Compiled into .test-build/tests, so the sources are two levels up.
@@ -62,6 +63,8 @@ function chaptersOf(tab: string): Map<string, string | null> {
     const fund = code.slice(code.indexOf('function FundChapters'))
     for (const [, id, label] of fund.matchAll(/\{ key: '([^']+)', label: '([^']+)' \}/g)) found.set(id!, label!)
   }
+  // Two blocks that every kind of page has, each with its own title.
+  for (const [, block, id] of code.matchAll(/<(Falls|Returns)Block [^>]*chapter="([^"]+)"/g)) found.set(id!, block === 'Falls' ? FALLS_TITLE : RETURNS_TITLE)
   for (const id of ['price', 'next-event']) if (new RegExp(`<(div|section) id="${id}"`).test(code)) found.set(id, null)
   return found
 }
@@ -98,7 +101,7 @@ test('a published id stays: links in other systems carry it', () => {
     'overview.price', 'overview.technicals', 'fundamentals.revenue', 'fundamentals.operating-margin', 'fundamentals.cash-and-debt',
     'fundamentals.free-cash-flow', 'fundamentals.dividends', 'fundamentals.portfolio', 'fundamentals.exposure', 'fundamentals.distributions',
     'fundamentals.risk', 'financials.sales-flow', 'financials.fund-financials', 'valuation.multiples', 'valuation.price-assumes',
-    'rankings.standings', 'events.timeline', 'events.next-event', 'events.reported-against-estimate', 'events.documents',
+    'rankings.standings', 'events.timeline', 'events.next-event', 'events.reported-against-estimate', 'events.falls', 'events.returns', 'events.documents',
     'relationships.related-companies', 'business.how-it-works', 'business.what-it-holds', 'business.exposure', 'business.distributions-risk',
     'ownership.who-owns', 'ownership.insiders', 'ownership.buybacks', 'ownership.shares-outstanding', 'ownership.price-pays-for', 'ownership.price-got-here',
     'methodology.evidence', 'methodology.relationships', 'methodology.data', 'methodology.coverage', 'methodology.limits', 'methodology.assets',

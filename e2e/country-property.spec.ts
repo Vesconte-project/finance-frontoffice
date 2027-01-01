@@ -22,7 +22,7 @@ test('the tab is reached from the page of the country, and each block is real or
     await expect(chapter(page, id), id).toContainText(id === 'companies' ? 'Source: company filings' : id === 'average' ? 'Source: BIS, Detailed residential property prices (WS_DPP), from: Statistics Netherlands (CBS)' : 'Source: Qa')
   }
   const prices = chapter(page, 'prices'), change = prices.locator('[data-chart-headline]')
-  await expect(change).toContainText('in 20 years')
+  await expect(change).toContainText('since Q1 1988')
   await prices.getByRole('radio', { name: '5Y' }).or(prices.getByRole('button', { name: '5Y' })).first().click()
   await expect(change).toContainText('in 5 years')
   await chapter(page, 'others').getByRole('button', { name: /Show all/ }).click()
@@ -51,7 +51,7 @@ test('types of loans that end months before the euro area’s are set beside it 
   await page.goto(homes('denmark'))
   const types = chapter(page, 'types')
   await expect(types.locator('[data-chart-headline]')).toContainText(/Qa Behind Homes.*Euro area.*Jul 2026/)
-  await expect(types).toContainText('Qa Behind Homes: 77 of 121 months not published')
+  await expect(types).toContainText('Qa Behind Homes: 102 of 283 months not published')
   await expect(types.locator('[data-series-gap]')).toHaveCount(0)
   await expect(types).toContainText(/Fixed for more than 1 year at first, Qa Behind Homes: [\d.]+% in Jul 2026/)
   await expect(types).toContainText('in euros and in the country’s own money, renegotiated ones included')
@@ -102,7 +102,7 @@ for (const width of [1440, 1024, 390]) test(`types of loans with many months mis
   await page.setViewportSize({ width, height: 900 })
   await page.goto(homes('czechia'), { waitUntil: 'commit' })
   const before = await heightOf(page, 'types', true), after = await heightOf(page, 'types', false)
-  await expect(chapter(page, 'types')).toContainText('Qa Late Behind Homes: 77 of 121 months not published')
+  await expect(chapter(page, 'types')).toContainText('Qa Late Behind Homes: 102 of 283 months not published')
   expect(Math.abs(after - before), `${before} ${after}`).toBeLessThanOrEqual(8)
 })
 

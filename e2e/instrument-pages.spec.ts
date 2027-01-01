@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { BEING_BUILT, blocksOf, builtTabs } from '../lib/instruments/being-built'
 import { examplePath, OPEN_PAGES } from '../lib/instruments/examples/open'
 import { instrumentHref } from '../lib/instruments/href'
+import { FALLS_TITLE } from '../lib/instruments/times'
 import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 import { instrumentListedRows } from './fixtures/instrument-listed.mjs'
 
@@ -35,8 +36,8 @@ for (const { path, name, blocks } of BUILT) {
       await expect(places.locator('[data-being-built-badge]')).toHaveCount(blocks)
       // The page's own says so too, beside the name.
       await expect(page.locator('[data-being-built-badge]')).toHaveCount(blocks + 1)
-      // The name of the index and the maturity of a bond or a rate have a number in them, and nothing else has.
-      const words = (await page.locator('main').innerText()).replaceAll('S&P 500', '').replace(/\b(1|10)-year\b/gi, '')
+      // The name of the index, the maturity of a bond or a rate and the title of the falls have a number in them, and nothing else has.
+      const words = (await page.locator('main').innerText()).replaceAll('S&P 500', '').replaceAll(FALLS_TITLE, '').replace(/\b(1|10)-year\b/gi, '')
       expect(words).not.toMatch(/\d/)
       await expect(page.locator('main svg[role="img"], main canvas[role="img"], main table, [data-example]')).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)

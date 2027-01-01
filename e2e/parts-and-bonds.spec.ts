@@ -74,8 +74,8 @@ for (const width of [1440, 768, 390, 320]) {
 test('the reader chooses the period of the parts, by hand and with the keys, and nothing under them moves', async ({ page }) => {
   await page.goto('/countries/qa-north?currency=USD')
   const parts = chapter(page, 'sources'), height = async () => (await parts.boundingBox())!.height
-  await expect(parts).toContainText('Dec 23, 2016 to Dec 24, 2026')
-  await expect(parts.getByRole('radio', { name: '10Y' })).toBeChecked()
+  await expect(parts).toContainText('Jan 2, 1990 to Dec 24, 2026')
+  await expect(parts.getByRole('radio', { name: 'All' })).toBeChecked()
   const before = await height()
   await parts.getByRole('radio', { name: '1Y', exact: true }).click()
   await expect(parts).toContainText('Return over 1 year, with dividends, in US dollars')

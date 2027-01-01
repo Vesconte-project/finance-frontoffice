@@ -34,7 +34,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
   const places = data.places[term].filter((item) => group === 'all' || item.group === group || item.group === 'us')
 
   return (
-    <InstrumentPage lead={<InstrumentHero key={term} label={`${own.label} yield`} view={data.studies[term]} context="US government bonds" defaultRange="10Y" />}>
+    <InstrumentPage lead={<InstrumentHero key={term} label={`${own.label} yield`} view={data.studies[term]} context="US government bonds" />}>
       <ResearchChapter id="pay" label="Yields by maturity" measure={RATE}>
         <PanelPair inside>
           <Interest currency="USD" items={data.pay.map(({ key, label, name, earns }) => ({ key, label, name, value: earns }))} selected={term} />

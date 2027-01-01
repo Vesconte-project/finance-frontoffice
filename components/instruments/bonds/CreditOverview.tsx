@@ -33,7 +33,7 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
   const latest = own.points[own.points.length - 1].value
 
   return (
-    <InstrumentPage lead={<InstrumentHero key={grade} label="Extra yield" view={study} context="over government bonds" defaultRange="10Y" />}>
+    <InstrumentPage lead={<InstrumentHero key={grade} label="Extra yield" view={study} context="over government bonds" />}>
       <ResearchChapter id="earned" label="Extra yield history" measure={EXTRA}>
         <PanelPair inside>
           <InstrumentPanel title="Yield breakdown" meta="Yield, percent a year">

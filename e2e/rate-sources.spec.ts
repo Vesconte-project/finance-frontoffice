@@ -51,6 +51,8 @@ test('the first day at the other rate is read with the keyboard, the pointer and
   await page.goto('/crypto/qa-two-rates?currency=EUR')
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
   const study = page.locator('[data-research-chapter="study"]').filter({ visible: true }), days = study.getByRole('slider').first()
+  // Over all its years a finger covers weeks.
+  await study.getByRole('radio', { name: '1Y', exact: true }).click()
   const at = async () => (await days.getAttribute('aria-valuetext'))!
   await days.focus()
   await page.keyboard.press('End')
@@ -101,32 +103,6 @@ for (const width of [1440, 390]) {
   })
 }
 
-test('the change of a commodity by period says it once under its bars', async ({ page }) => {
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/commodities/qa-two-rates?currency=EUR')
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
-    const periods = page.locator('[data-research-chapter="returns"]').filter({ visible: true })
-    await expect(periods.getByText(/Exchange rates from two sources\.$/).filter({ visible: true })).toHaveCount(1)
-    await expect(periods.getByText(/two sources/).filter({ visible: true })).toHaveCount(1)
-  }
-})
-
-for (const [slug, notes] of [['qa-two-rates-late', 1], ['qa-one-rate-late', 0]] as const) for (const width of [1440, 768, 430, 390, 360, 320]) {
-  test(`the change by period of ${slug} keeps the room of its place when it comes late, ${width} wide`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await wider(page)
-    await page.goto(`/commodities/${slug}?currency=EUR`, { waitUntil: 'commit' })
-    const periods = page.locator('[data-research-chapter="returns"]').filter({ visible: true }), tall = async () => (await periods.boundingBox())!.height
-    await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
-    await page.evaluate(() => document.fonts.ready)
-    const before = await tall()
-    await expect(periods.getByText(/over more than a month/).filter({ visible: true })).toHaveCount(1, { timeout: 15_000 })
-    await expect(periods.getByText(/two sources/).filter({ visible: true })).toHaveCount(notes)
-    expect(Math.abs(await tall() - before)).toBeLessThanOrEqual(1)
-  })
-}
-
 test('the funds that hold a coin say it once under them', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto('/crypto/qa-two-rates-funds/funds-companies?currency=EUR')
@@ -155,3 +131,32 @@ test('the year that goes over the day says so in its reading', async ({ page }) 
     await expect(years).toHaveAttribute('aria-valuetext', /^2025: /, { timeout: 300 })
   }).toPass()
 })
+
+test('the change of a commodity by period says it once under its bars', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/commodities/qa-two-rates?currency=EUR')
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    const periods = page.locator('[data-research-chapter="returns"]').filter({ visible: true })
+    await periods.getByRole('radio', { name: 'As traded' }).click()
+    await expect(periods.getByText(/Exchange rates from two sources\.$/).filter({ visible: true })).toHaveCount(1)
+    await expect(periods.getByText(/two sources/).filter({ visible: true })).toHaveCount(1)
+  }
+})
+
+for (const [slug, notes] of [['qa-two-rates-late', 1], ['qa-one-rate-late', 0]] as const) for (const width of [1440, 768, 430, 390, 360, 320]) {
+  test(`the change by period of ${slug} keeps the room of its place when it comes late, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await wider(page)
+    await page.goto(`/commodities/${slug}?currency=EUR`, { waitUntil: 'commit' })
+    const periods = page.locator('[data-research-chapter="returns"]').filter({ visible: true }), tall = async () => (await periods.boundingBox())!.height
+    // A press before the page listens is lost: it is made until it is heard.
+    await expect(async () => { const one = periods.getByRole('radio', { name: 'As traded' }); await one.click(); await expect(one).toBeChecked({ timeout: 500 }) }).toPass({ timeout: 8_000 })
+    await expect(periods.locator('[aria-busy="true"]')).toHaveCount(1)
+    await page.evaluate(() => document.fonts.ready)
+    const before = await tall()
+    await expect(periods.getByText(/over more than a month/).filter({ visible: true })).toHaveCount(1, { timeout: 15_000 })
+    await expect(periods.getByText(/two sources/).filter({ visible: true })).toHaveCount(notes)
+    expect(Math.abs(await tall() - before)).toBeLessThanOrEqual(1)
+  })
+}

@@ -40,7 +40,7 @@ export default function InstrumentGallery() {
       </header>
 
       <Piece title="First chapter">
-        <InstrumentHero label="Exchange rate" view={euro.study} context="US dollars for 1 euro" defaultRange="5Y" />
+        <InstrumentHero label="Exchange rate" view={euro.study} context="US dollars for 1 euro" />
       </Piece>
 
       <Piece title="Chart: one line, below zero for a day">

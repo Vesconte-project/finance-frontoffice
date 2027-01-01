@@ -283,3 +283,11 @@ export function logTicks(floor: number, ceiling: number, limit = 4): number[] {
 export function lastTime(series: readonly InstrumentSeries[]): number {
   return Math.max(...series.flatMap((one) => [timeOf(one.points.at(-1)?.at ?? one.points.at(-1)?.date ?? ''), ...recountsOf(one).map(({ time }) => time)]).filter(Number.isFinite))
 }
+
+const MANY_TIMES = 10
+/** The highest value drawn is many times the lowest: on an even scale the first years of such a price are one flat line. */
+export function manyTimes(lines: readonly (readonly TimedPoint[])[]): boolean {
+  let low = Infinity, high = -Infinity
+  for (const line of lines) for (const { value } of line) { if (value < low) low = value; if (value > high) high = value }
+  return low > 0 && high >= low * MANY_TIMES
+}

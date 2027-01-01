@@ -26,7 +26,7 @@ function troubles(page: Page) {
 const mark = (money: string) => rateOn('currency:qa-mark', money, '2026-12-24')!
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/currencies/qa-mark', 0], ['/currencies/qa-mark?currency=EUR', 0], ['/currencies/qa-mark?currency=JPY', 0], ['/currencies/qa-mark/rates', 0], ['/currencies/qa-plain/rates', 2], ['/currencies/qa-sen/rates', 3], ['/currencies/qa-dollar', 0], ['/currencies/qa-dollar/rates', 0], ['/currencies/qa-sen', 0], ['/currencies/qa-peg', 0], ['/currencies/qa-plain?currency=ISK', 0]] as const
+const PAGES = [['/currencies/qa-mark', 0], ['/currencies/qa-mark?currency=EUR', 0], ['/currencies/qa-mark?currency=JPY', 0], ['/currencies/qa-mark/rates', 0], ['/currencies/qa-plain/rates', 2], ['/currencies/qa-sen/rates', 3], ['/currencies/qa-dollar', 2], ['/currencies/qa-dollar/rates', 0], ['/currencies/qa-sen', 2], ['/currencies/qa-peg', 2], ['/currencies/qa-plain?currency=ISK', 2]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -187,6 +187,7 @@ test('a rate set years before the range is drawn over all of it, and read on any
   await open(page, '/currencies/qa-late/rates')
   const policy = page.getByRole('region', { name: 'Policy rates', exact: true }), chart = policy.getByRole('slider', { name: 'Policy rates', exact: true })
   await expect(policy).toContainText('Qa Calm Bank policy rate')
+  await policy.getByRole('radio', { name: '10Y', exact: true }).click()
   const wide = (await chart.boundingBox())!.width, drawn = policy.locator('path[class*="line"][data-line]')
   // The chart is measured first and its lines come after.
   await expect(drawn).toHaveCount(2, { timeout: 20_000 })
