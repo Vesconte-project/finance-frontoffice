@@ -21,7 +21,7 @@ for (const width of [1440, 390, 320]) {
     await expect(falls(page)).toContainText('No price before Jun 1988: not through 1973–74 or 1987')
     await expect(returns(page).getByRole('row', { name: /^10 years/ })).toContainText('+13.1%')
     await expect(returns(page)).toContainText('To Nov 2026')
-    await expect(page.locator('[data-events-research]')).toContainText('Source: Qa Exchange.')
+    await expect(page.locator('[data-events-research]')).toContainText('Source: Qa Exchange')
     expect(await overflow(page)).toBeLessThanOrEqual(1)
     expect(errors).toEqual([])
   })
