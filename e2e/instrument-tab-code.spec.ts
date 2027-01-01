@@ -15,7 +15,7 @@ const PAGES = [
   '/indices/qa-followed', '/indices/qa-followed/members',
   '/crypto/qa-bit', '/crypto/qa-bit/funds-companies',
   '/credit/qa-bonds', '/credit/qa-bonds/refinancing',
-  '/economy/qa-prices', '/economy/qa-prices/releases', '/economy/qa-jobs/expected',
+  '/economy/qa-prices', '/economy/qa-year/releases', '/economy/qa-jobs/expected',
   '/stocks/QAFLC', '/stocks/QAFLC/holdings', '/stocks/QAFLC/exposure', '/stocks/QAFLC/income',
 ]
 const row = (page: Page, name: string) => page.getByRole('navigation', { name: `${name} pages` })
