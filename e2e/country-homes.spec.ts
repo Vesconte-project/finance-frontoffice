@@ -207,6 +207,21 @@ for (const width of [320, 360, 390, 768, 1440]) test(`house, flat and room stay 
   }
 })
 
+for (const width of [320, 360, 390]) test(`no name of a figure touches its buttons at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await open(page, 'qa-homes')
+  await ready(page)
+  for (const [id, title] of [['buying', 'Effect of each figure'], ['letting', 'Effect on the return']]) {
+    const near = await panel(page, id, title).locator('li:has([role="group"])').evaluateAll((rows) => rows.flatMap((row) => {
+      const range = document.createRange()
+      range.selectNodeContents(row.firstElementChild!)
+      const words = range.getBoundingClientRect(), buttons = row.querySelector('[role="group"]')!.getBoundingClientRect()
+      return words.right > buttons.left - 4 && words.bottom > buttons.top ? [row.textContent!.slice(0, 30)] : []
+    }))
+    expect(near, id).toEqual([])
+  }
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test('nothing is wider than the screen, the buttons are as large as a finger, and a finger drags across', async ({ page }) => {

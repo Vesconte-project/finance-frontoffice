@@ -55,9 +55,11 @@ const runsOf = ({ years }) => years.filter(({ highInflation }) => highInflation)
 const NO_PAST = { missing: 'no_rents', from: null, to: null, now: null, rentsOf: null, withLoan: false, loans: [], holds: [], years: [] }
 
 /** `price`: of an average home. `loan`: the rate of new loans. `rents`: whether they are known, and so the past. */
-export function homeCostsAnswer(id, name, { price = null, loan = null, bonds = 3.1, first = 1978, swing = 0.09, rents = true }) {
+export function homeCostsAnswer(id, name, { price = null, loan = null, bonds = 3.1, first = 1978, swing = 0.09, rents = true, inflationApart = true }) {
   const points = indexFrom(first, swing), history = rents ? historyOf(points, first, loan !== null) : NO_PAST, buying = starts(price, loan, bonds), source = (provider, attribution, figures, ours = null) => ({ provider, attribution, figures, ours, updatedOn: null })
   const past = rents ? ['home_history'] : []
+  // The inflation of past years has a name of its own, or as before that of all that a past year rests on.
+  const inflationOf = inflationApart ? 'home_inflation' : 'home_history'
   return {
     instrument: { id, kind: 'country', name }, knownFrom: '2026-12-27', knownOn: null, missing: null, currency: 'EUR', buying, letting: LETTING, byRoom: { emptyMonths: 1.5, upkeep: 1.3 },
     investments: [{ key: 'government_bonds', value: bonds, origin: 'figure', date: '2026-11-01', missing: null }, ...['shares', 'savings'].map((key) => ({ key, value: null, origin: 'none', date: null, missing: 'no_source' }))],
@@ -69,14 +71,14 @@ export function homeCostsAnswer(id, name, { price = null, loan = null, bonds = 3
     sources: [
       source('qa_offices', 'Source: Qa Offices, prices of homes and rents, from national sources.', ['average_home_price', ...(price ? ['average_rent'] : []), 'home_price_changes', ...past], ['home_price_changes', ...past]),
       source('qa_bank', 'Source: Qa Bank, bank interest rates.', ['ten_year_yield', ...(loan ? ['new_home_loan_rate'] : []), ...past], past.length ? past : null),
-      ...(rents ? [source('qa_statistics', 'Source: Qa Statistics, prices of what people buy.', ['inflation_runs'], ['inflation_runs'])] : []),
+      ...(rents ? [source('qa_statistics', 'Source: Qa Statistics, prices of what people buy.', ['inflation_runs', inflationOf], ['inflation_runs', inflationOf])] : []),
     ].map(({ updatedOn, ours, ...rest }) => ({ ...rest, ...(ours ? { ours } : {}), ...(updatedOn ? { updatedOn } : {}) })),
   }
 }
 
 const COUNTRIES = {
   'qa-homes-asked': { price: 412_000, loan: 3.9, bonds: 3.4, first: 1992, rents: false },
-  'qa-homes-few': { first: 1996, swing: 0.12 },
+  'qa-homes-few': { inflationApart: false, first: 1996, swing: 0.12 },
 }
 /** What the backend answers, or null for another question. */
 export function instrumentHomesFixture(id, slug, name, query) {

@@ -32,6 +32,18 @@ test('what a country begins with says of each value whose it is', () => {
   assert.deepEqual(came.sources.letPast.map(({ figures, ours }) => [figures, ours.length]), [[[], 1], [[], 1]])
 })
 
+test('the inflation of past years is credited beside buying alone, whichever name it comes with', () => {
+  const words = (sources: readonly { words: string }[]) => sources.map((source) => source.words.match(/Qa \w+/)![0]), apart = read('qa-homes')!.sources, before = read('qa-homes-few')!.sources
+  assert.deepEqual([words(apart.past), words(apart.letPast)], [['Qa Offices', 'Qa Bank', 'Qa Statistics'], ['Qa Offices', 'Qa Bank']])
+  assert.deepEqual(words(before.past), ['Qa Offices', 'Qa Bank', 'Qa Statistics'])
+  // Of a source that gives rents and inflation, the line does not say inflation alone.
+  const both = read('qa-homes', (sent) => { for (const list of ['figures', 'ours']) sent.sources[0][list].push('home_inflation') })!.sources
+  assert.deepEqual([both.past[0].figures, words(both.letPast)], [[], ['Qa Offices', 'Qa Bank']])
+  // Without the runs, its own name is enough.
+  const alone = read('qa-homes', (sent) => { for (const list of ['figures', 'ours']) sent.sources[2][list] = ['home_inflation'] })!.sources
+  assert.deepEqual(alone.past[2].figures, ['inflation'])
+})
+
 test('a source whose name is long, or that is not said, is left out of the row and not cut', () => {
   const came = read('qa-homes', (sent) => { sent.sources[1].attribution = 'Source: The central bank of the invented country and its islands.'; sent.sources[0].figures = [] })!
   assert.equal(came.buying.find(({ key }) => key === 'loan_rate')!.published, 'New and renegotiated home loans, Oct 2026')

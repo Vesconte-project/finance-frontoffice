@@ -174,7 +174,9 @@ test('of when the newest prices and rents are is said where they end more than t
   const past = ALL.past as Extract<HomeCosts['past'], { now: unknown }>, notes = (priceDate: string, rentDate: string) => { const costs = { ...ALL, past: { ...past, now: { ...past.now, priceDate, rentDate } } } as HomeCosts; return [pastView(costs, UNCHANGED, 10, null)!.note, letPastView(costs, UNCHANGED, 10)!.note] }
   for (const note of notes('2026-Q3', '2025')) assert.match(note, /The newest figures are rents of 2025 and home prices of Q3 2026\./)
   for (const note of notes('2026-Q2', '2026-10')) assert.match(note, /rents of Oct 2026 and home prices of Q2 2026/)
-  for (const [price, rent] of [['2026-Q3', '2026-10'], ['2026-Q2', '2026-09'], ['2025', '2025-Q4'], ['2026-Q2', '2026-Q2']]) assert.ok(notes(price, rent).every((note) => !/newest figures/.test(note)), price)
+  // A half-year ends in June or December.
+  for (const [price, rent] of [['2026-S1', '2025-Q4'], ['2026-04', '2025-S2']]) assert.ok(notes(price, rent).every((note) => /newest figures/.test(note)), price)
+  for (const [price, rent] of [['2026-Q3', '2026-10'], ['2026-Q2', '2026-09'], ['2025', '2025-Q4'], ['2026-Q2', '2026-Q2'], ['2026-Q2', '2026-S1'], ['2026-Q1', '2025-S2'], ['2025', '2025-S2']]) assert.ok(notes(price, rent).every((note) => !/newest figures/.test(note)), price)
 })
 
 test('a past year without a loan rate is bought with own money only, though there is a loan rate today', () => {

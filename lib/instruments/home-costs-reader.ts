@@ -8,9 +8,9 @@ import { averageRentWords, averageWords, BUYING_KEYS, HOMES_LET, INVESTMENTS, KI
 const FIGURES = { average_home_price: 'average price', new_home_loan_rate: 'home loans', earlier_home_loan_rate: 'home loans', ten_year_yield: 'ten-year government bonds' } as const
 const TODAY = { average_home_price: 'average price', average_rent: 'average rent', new_home_loan_rate: 'loan rate', earlier_home_loan_rate: 'loan rate', ten_year_yield: 'government bonds', home_price_changes: 'changes in home prices' }
 const FIRST = { average_home_price: TODAY.average_home_price, new_home_loan_rate: TODAY.new_home_loan_rate, earlier_home_loan_rate: TODAY.earlier_home_loan_rate, ten_year_yield: TODAY.ten_year_yield }
-const PAST = { home_history: 'past years', inflation_runs: 'inflation' }
-/** All that a past year rests on is one figure of the answer, so its name says nothing of a source that the source does not. */
-const pastSources = (sources: unknown, names: Partial<typeof PAST>) => sourcesIn(sources, names).map((source) => ({ ...source, figures: source.figures.filter((figure) => figure !== PAST.home_history) }))
+const PAST = { home_history: 'past years', inflation_runs: 'inflation', home_inflation: 'inflation' }
+/** All that a past year rests on is one figure of the answer, so its name says nothing of a source that the source does not. One that gives inflation too is not named for that alone. */
+const pastSources = (sources: unknown, names: Partial<typeof PAST>) => sourcesIn(sources, names).map((source) => ({ ...source, figures: source.figures.includes(PAST.home_history) ? [] : source.figures }))
 const LOAN = oneOf(...(Object.keys(LOANS_OF) as LoanKind[]))
 const EVERY = oneOf<Every>('day', 'month', 'quarter', 'half_year', 'year')
 const units = oneOf('percent', 'money', 'years', 'months', 'rooms', 'yes_no'), groups = oneOf('home', 'growth', 'costs', 'letting', 'tax')

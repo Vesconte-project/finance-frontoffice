@@ -606,6 +606,17 @@
   }
 }
 
+/* On the narrowest, a word of a name is wider than what the buttons leave it. */
+@container instrument-panel (width < 17.5rem) {
+  .mover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mover .stepper {
+    justify-content: start;
+  }
+}
+
 /* On a narrow one, words as long as an amount stand beside the longest bar. */
 @container instrument-panel (width < 52rem) {
   .scale,
