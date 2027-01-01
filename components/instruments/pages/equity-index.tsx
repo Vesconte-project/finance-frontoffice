@@ -66,7 +66,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     tabs: study && !study.shares ? { overview: INDEX_IN_POINTS } : BEING_BUILT.index,
     others: { members: holdingsTab },
     overview: async ({ name, page, asked, study: answer }): Promise<DrawnTab> => {
-      const here = { name, page, first: answer }, times = timesOf('index', id), timesSoon = inHand(times)
+      const here = { name, page, first: answer }, times = timesOf('index', id, null, study && !study.shares ? CHANGES_TITLE : undefined), timesSoon = inHand(times)
       if (study && !study.shares) {
         const timesHere = await timesSoon
         return {
@@ -99,7 +99,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
         },
-        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, times, ofShares(world), ...(undated ? [] : [events]), ofShares(links), held, related]} /></>,
+        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, ofShares(times), ofShares(world), ...(undated ? [] : [events]), ofShares(links), held, related]} /></>,
       }
     },
   })

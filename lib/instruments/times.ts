@@ -2,6 +2,7 @@ import type { FallsData } from './charts-time'
 import type { Every } from './contract'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue, listed } from './format'
 import type { IndicatorSources } from './indicator'
+import type { InstrumentKind } from './kinds'
 import { moneyWords } from './money-words'
 import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
@@ -9,6 +10,9 @@ import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './v
 /** The falls of shares of 20% or more, and what an instrument did over each period, once `times-reader.ts` has read the backend's answer. */
 
 export const FALLS_TITLE = 'Falls of 20% or more', RETURNS_TITLE = 'Returns by period', CHANGES_TITLE = 'Change by period'
+const WITH_RETURNS: readonly InstrumentKind[] = ['company', 'fund', 'index', 'country', 'crypto']
+/** What the block of periods is called on the page of a kind. An index in points is the exception, and its page says so. */
+export const periodsTitle = (kind: InstrumentKind) => (WITH_RETURNS.includes(kind) ? RETURNS_TITLE : CHANGES_TITLE)
 
 export type Basis = 'with_dividends' | 'without_dividends' | 'front_contract' | 'month_average' | 'after_inflation' | null
 /** Which line a row is of. */

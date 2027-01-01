@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
+import { BEING_BUILT } from '../lib/instruments/being-built'
 import type { InstrumentKind } from '../lib/instruments/kinds'
-import { fallName, fallsNone, periodsNone, fallsBefore, fallsDrawn, fallsMeta, fallsSaid, fallWords, inflationName, inflationOf, linesOf, noInflation, noRuns, ownBack, ownChange, ownNone, periodName, periodNone, periodsWords, runsBefore, runsName, sharesName, sideOf, todayName, type OwnFall, type Times } from '../lib/instruments/times'
+import { CHANGES_TITLE, fallName, fallsNone, periodsNone, periodsTitle, RETURNS_TITLE, fallsBefore, fallsDrawn, fallsMeta, fallsSaid, fallWords, inflationName, inflationOf, linesOf, noInflation, noRuns, ownBack, ownChange, ownNone, periodName, periodNone, periodsWords, runsBefore, runsName, sharesName, sideOf, todayName, type OwnFall, type Times } from '../lib/instruments/times'
 import { readTimes } from '../lib/instruments/times-reader'
 import { sentences, words } from './copy-scan'
 
@@ -118,7 +119,7 @@ test('a country without a main index says that, and is not said to lack prices',
 })
 
 test('each part of the answer has its own source', () => {
-  assert.deepEqual(read(COIN).sources.map(({ figures }) => figures), [['Falls of shares', 'Changes by period'], ['Inflation']])
+  assert.deepEqual(read(COIN).sources.map(({ figures }) => figures), [['Falls of 20% or more', 'Returns by period'], ['Inflation']])
 })
 
 test('a row of another line than the first says which', () => {
@@ -188,4 +189,18 @@ test('the first coin of the stub fell as its line falls', () => {
     for (const { date, value } of line) if (date >= from! && date <= to!) { top = Math.max(top, value); deepest = Math.min(deepest, (value / top - 1) * 100) }
     assert.ok(Math.abs(deepest - fall!) < 0.1, `${from} ${deepest}`)
   }
+})
+
+test('the source line calls each block what it is called on its page', () => {
+  const figures = (id: string, kind: InstrumentKind, title?: string) => readTimes(instrumentTimesFixture(`/v1/instruments/${id}/times`)!.body, id, kind, title).sources[0]!.figures
+  assert.deepEqual(figures(MARK, 'currency'), ['Falls of 20% or more', 'Change by period'])
+  // An index in points has no return, whatever the others of its kind have.
+  assert.deepEqual(figures(INDEX, 'index'), ['Falls of 20% or more', 'Returns by period'])
+  assert.deepEqual(figures(INDEX, 'index', CHANGES_TITLE), ['Falls of 20% or more', 'Change by period'])
+  // By kind, the title is the one of the block that waits on that page.
+  for (const [kind, tabs] of Object.entries(BEING_BUILT)) {
+    const said = JSON.stringify(tabs), titles = [RETURNS_TITLE, CHANGES_TITLE].filter((title) => said.includes(`"${title}"`))
+    if (titles.length) assert.deepEqual(titles, [periodsTitle(kind as InstrumentKind)], kind)
+  }
+  assert.deepEqual([periodsTitle('company'), periodsTitle('fund')], [RETURNS_TITLE, RETURNS_TITLE])
 })

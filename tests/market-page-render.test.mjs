@@ -87,11 +87,11 @@ const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ st
 let untimed = false
 /** The lines that the falls and the periods were asked of. */
 const linesAsked = []
-const times = (kind, id, line = null) => {
+const times = (kind, id, line = null, title) => {
   linesAsked.push(line)
   if (untimed) return ready(null)
   const { body } = instrumentTimesFixture(`/v1/instruments/${instrumentTimesFixture(`/v1/instruments/${id}/times`).status === 200 ? id : { index: 'index:qa-prices', crypto: 'crypto:qa-bit', commodity: 'commodity:qa-oil', credit: 'credit:qa-bonds' }[kind]}/times`)
-  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id } }, id, kind))
+  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id } }, id, kind, title))
 }
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -251,6 +251,7 @@ test('an index in points has its level and the days at each, and no block that i
   assert.match(text, /% of days lower/)
   // The shares beside it have dividends; it has none, and no return.
   for (const never of ['Return', 'Related', 'World markets', 'Growth']) assert.ok(!text.includes(never), never)
+  assert.match(text, /Falls of 20% or more and Change by period · Source: /)
   assert.ok(!/data-tone/.test(html), 'points have no colour')
 })
 
@@ -259,7 +260,7 @@ test('when the figures of an index in points come late, what is only of shares l
   assert.deepEqual(headings(html).filter((title) => ['Related indexes', 'Growth'].includes(title)), [])
   assert.deepEqual(waiting(html), [])
   assert.ok(headings(html).includes('Days at each level'))
-  assert.equal(textOf(html).match(/Source: /g).length, 3, 'nothing that is not on the page is credited')
+  assert.equal(textOf(html).match(/Source: /g).length, 1, 'nothing that is not on the page is credited')
   assert.deepEqual([content.identity.late, content.identity.follows, content.identity.value, content.unsure.members.settled, Object.keys(content.later.settled)], [true, 'tab', null, false, []])
   const shares = await draw('index', 'qa-prices', { late: true })
   assert.deepEqual([waiting(shares.html).length, shares.content.unsure.members.settled, shares.content.later.settled.overview.length], [1, true, 1])
