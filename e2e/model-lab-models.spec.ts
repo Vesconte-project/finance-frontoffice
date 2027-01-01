@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * Models, a panel built from member 1, and Ratings vs models on the fixtures
@@ -10,8 +11,11 @@ import { expect, test, type Page } from '@playwright/test'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 
 async function preview(page: Page, state: string) {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE }])
 }
+
+// A model that one test proposes is in that test's own world.
+test.beforeEach(({ page }) => preview(page, ''))
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))

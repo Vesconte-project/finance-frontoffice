@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { hydrated } from './fixtures/hydrated'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * The Model Lab alerts inbox on its synthetic fixtures (MODEL_LAB_FIXTURES=true).
@@ -24,7 +25,7 @@ type Scenario = 'some' | 'many' | 'none' | 'fail' | 'closed'
 
 /** Picks the inbox through the fixture state cookie, encoded as the States switcher writes it. */
 async function scenario(page: Page, alerts: Scenario, extra = '') {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`alerts=${alerts}${extra}`), url: ORIGIN }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(`alerts=${alerts}${extra}`)), url: ORIGIN }])
 }
 
 /** Words a reader can see in the first viewport: rendered text nodes inside it, whole page and main alone. */
@@ -55,17 +56,8 @@ async function visibleWords(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+  await scenario(page, 'some')
 })
-
-/*
- * The review capture runs first, before the inbox tests below mark alerts read:
- * the fixture world lives in the app server, so read state stays read for every
- * later test on that server. Run after them, the capture found no "Mark read"
- * button and waited on it until the suite's global timeout (CI, PR #156). The
- * file runs in order in one worker, and so in one shard; a bounded action
- * timeout turns any missing control into a prompt failure.
- */
-test.describe.configure({ mode: 'default' })
 
 test.describe('review capture', () => {
   test.use({ actionTimeout: 15_000 })
@@ -75,10 +67,7 @@ test.describe('review capture', () => {
     test.setTimeout(3 * 60_000)
     await scenario(page, 'some')
     await page.goto('/alerts')
-    await expect(
-      page.getByRole('button', { name: 'Mark read' }).first(),
-      'the fixture inbox starts with unread alerts; a test that marks them read ran first on this server'
-    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Mark read' }).first(), 'the fixture inbox starts with unread alerts').toBeVisible()
     const screens: Array<{ name: string; alerts: Scenario }> = [
       { name: 'populated', alerts: 'some' },
       { name: 'many', alerts: 'many' },
@@ -131,9 +120,6 @@ test.describe('review capture', () => {
 })
 
 test.describe('the inbox', () => {
-  // The fixture world is shared by the run: the test that marks alerts read goes last.
-  test.describe.configure({ mode: 'serial' })
-
   test('says what fired, where, how strong and when', async ({ page }) => {
     await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()

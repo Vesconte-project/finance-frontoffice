@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { inOwnWorld } from './fixtures/own-world'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -27,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 async function cookies(page: Page, state: string) {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
@@ -81,12 +82,9 @@ test('keep is offered only when every guard holds; kept, it becomes the thesis s
   await expect(page.locator('[data-keep-needs]')).toHaveText('Needs every guard to hold')
 
   await open(page, KEEP_RUN, 'role=investor;plan=internal;detail=v2')
-  // The fixture world lives as long as the server: a rerun finds the keep already standing.
-  if (!(await page.locator('[data-kept-mark]').count())) {
-    const keep = page.locator('[data-keep-variant]')
-    await expect(keep).toBeEnabled()
-    await keep.click()
-  }
+  const keep = page.locator('[data-keep-variant]')
+  await expect(keep).toBeEnabled()
+  await keep.click()
   await expect(page.locator('[data-kept-mark]')).toHaveText('Kept')
   await page.goto(`/lab/theses/${fixtureId('thesis:cheap')}`)
   await expect(page.locator('[data-standing-variant="v001"]')).toBeVisible()

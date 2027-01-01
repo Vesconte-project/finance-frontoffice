@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { testedDay } from './fixtures/run-day'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * The Model Lab home unit on its synthetic fixtures: the Lab frame, /lab and
@@ -11,12 +12,12 @@ import { testedDay } from './fixtures/run-day'
 
 /**
  * Sets the fixture state cookie the way the States switcher writes it, for this test's origin, in
- * this spec's own fixture world (`world=home`): other specs' writes never change its counts.
+ * the test's own fixture world: what another test writes never changes its counts.
  */
 async function preview(page: Page, state: string) {
   // Cookies do not carry a port: this reaches the app on whichever local port the run uses.
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
-  const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=home`), url }]
+  const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url }]
   await page.context().addCookies(cookies)
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * FO-5: the Runs index on its synthetic fixtures (MODEL_LAB_FIXTURES=true). One job at a
@@ -6,10 +7,10 @@ import { expect, test, type Page } from '@playwright/test'
  * (486 runs) checks the scale. Nothing lists every run; two runs of one job compare.
  */
 
-/** The fixture state cookie, in this spec's own fixture world (`world=runs`): other specs' writes never change its counts. */
+/** The fixture state cookie, in this test's own fixture world: what another test writes never changes its counts. */
 async function preview(page: Page, state: string) {
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=runs`), url }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url }])
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
