@@ -89,7 +89,9 @@ test('an index without a list, or whose figures do not name their fund, waits as
 
 test('a newest filing that does not say what is a share leaves the older lists where they are', async ({ page }) => {
   await open(page, '/indices/qa-followed-turn/members')
-  await expect(page.getByText(/^Held by QAFLC, lists to Jun 30, 2026$/)).toHaveCount(2)
+  // A list drawn in place of the newest has its own age, in days of today (lib/instruments/fund-reader.ts).
+  const old = Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse('2026-06-30') > 366 * 86_400_000
+  await expect(page.getByText(`Held by QAFLC, lists to Jun 30, 2026${old ? ', more than 12 months ago' : ''}`, { exact: true })).toHaveCount(2)
   await expect(page.getByText('The filing of Sep 30, 2026 does not say which lines are shares.')).toHaveCount(2)
   await expect(chapter(page, 'concentration').getByText('of QAFLC in its 10 largest shares')).toBeVisible()
   await expect(page.locator('main').getByText('Not in the latest list')).toHaveCount(0)

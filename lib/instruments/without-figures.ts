@@ -69,9 +69,25 @@ function toBackend(request: Request): Request {
   return new Request(request, { headers })
 }
 
+const PIECE_BYTES = 64 * 1024
+
+/** A body sent as a stream: Vercel refuses an answer of more than 4.5 MB that is not one. */
+function streamed(text: string): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(text)
+  let sent = 0
+  return new ReadableStream({
+    pull(controller) {
+      if (sent < bytes.length) controller.enqueue(bytes.subarray(sent, sent + PIECE_BYTES))
+      sent += PIECE_BYTES
+      if (sent >= bytes.length) controller.close()
+    },
+  })
+}
+
 /**
  * The index the backend sends, with a row for each page being built that it does not list yet, and the mark of one on
  * each row of a kind without figures. The row of a currency gets its code, which its page and a pair of codes are found by. The backend's own row always wins, so an instrument it starts to list needs no change here. An error goes through as it came.
+ * The list is read whole before its first byte leaves, so a connection that breaks on the way here is an error and never a part of a list.
  */
 export async function withPagesBeingBuilt(request: Request, read: (request: Request) => Promise<Response>): Promise<Response> {
   const response = await read(toBackend(request))
@@ -81,10 +97,10 @@ export async function withPagesBeingBuilt(request: Request, read: (request: Requ
   if (text === null) return new Response(null, { status: 304, headers })
   let sent: { items?: unknown } | null = null
   try { sent = JSON.parse(text) } catch { /* Not JSON: the reader of the index says so. */ }
-  if (!sent || !Array.isArray(sent.items)) return new Response(text, { status: 200, headers })
+  if (!sent || !Array.isArray(sent.items)) return new Response(streamed(text), { status: 200, headers })
   const listed = new Set(sent.items.map(idOf)), rows = sent.items.map((item) => {
     const code = item?.kind === 'currency' ? currencyCode(item) : null
     return WAITING.includes(item?.kind) ? { ...item, beingBuilt: true } : code ? { ...item, code } : item
   })
-  return new Response(JSON.stringify({ ...sent, items: [...rows, ...WITHOUT_FIGURES.filter(({ id }) => !listed.has(id))] }), { status: 200, headers })
+  return new Response(streamed(JSON.stringify({ ...sent, items: [...rows, ...WITHOUT_FIGURES.filter(({ id }) => !listed.has(id))] })), { status: 200, headers })
 }
