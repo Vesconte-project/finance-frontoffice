@@ -55,11 +55,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return { real, foot: <SourceLines answers={[moved]} /> }
   }
   /** One answer decides the tab: without it every block says what it will show, and so does one that it has no figure for. Where it has the years of the world and the weeks of one country, both stand in the block. */
-  const supplyDemand: OtherTab = async ({ name }) => {
+  const supplyDemand: OtherTab = async ({ name, page }) => {
     const [supply, national] = await Promise.all([supplyOf(id), nationalOf(id)])
     const both = (ofCountry: ReactNode, ofWorld: ReactNode) => (ofCountry && ofWorld ? <div className={styles.both}>{ofCountry}{ofWorld}</div> : ofCountry || ofWorld)
-    const storage = both(national?.stocks.length ? <StorageBlock name={name} national={national} /> : null, supply && hasStocks(supply) ? <StocksBlock name={name} supply={supply} /> : null)
-    const balance = both(national?.flows.length ? <FlowsBlock name={name} national={national} /> : null, supply && hasUse(supply) ? <BalanceBlock name={name} supply={supply} /> : null)
+    const storage = both(national?.stocks.length ? <StorageBlock id={id} page={page} name={name} national={national} /> : null, supply && hasStocks(supply) ? <StocksBlock name={name} supply={supply} /> : null)
+    const balance = both(national?.flows.length ? <FlowsBlock id={id} page={page} name={name} national={national} /> : null, supply && hasUse(supply) ? <BalanceBlock name={name} supply={supply} /> : null)
     const real: RealBlocks = {
       ...(storage ? { lead: { blocks: { '{name} in storage': () => storage } } } : {}),
       ...(supply ? { producers: { blocks: { 'Producing countries': () => <ProducersBlock name={name} supply={supply} /> } } } : {}),

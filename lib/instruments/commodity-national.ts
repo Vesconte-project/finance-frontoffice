@@ -30,6 +30,30 @@ export const USUAL_YEARS = 5
 const OVER = { week: 'average of each week', month: 'total of each month' } as const
 export const PERCENT = 'percent'
 
+/** Every point of some lines, by key, as the site's own address sends them once the page is open. */
+export type NationalLines = Readonly<Record<string, { points: InstrumentSeries['points']; usual?: readonly NationalUsual[] }>>
+/** The newest weeks that go with the page: enough to tell a line of weeks from one of days. */
+const NEWEST = 5
+const ends = (points: InstrumentSeries['points']) => [...points.slice(0, 1), ...points.slice(1).slice(-NEWEST)]
+/** What a page carries: all but the long lines, of which it has the two ends. What is said under and over a chart needs no more, so it is as tall without them. */
+export function openingOf(national: National): National {
+  const short = <T extends Line>(line: T): T => ({ ...line, series: { ...line.series, points: ends(line.series.points) } })
+  return {
+    ...national, flows: national.flows.map(short),
+    stocks: national.stocks.map((one) => {
+      const byYears = [...one.usual].sort((a, b) => a.years - b.years), said = [byYears[0], byYears[byYears.length - 1], one.usual[one.usual.length - 1]]
+      return { ...short(one), usual: one.usual.filter((week) => said.includes(week)) }
+    }),
+  }
+}
+export const linesOf = (national: National, part: 'stocks' | 'flows'): NationalLines => Object.fromEntries(part === 'stocks'
+  ? national.stocks.map(({ key, series, usual }) => [key, { points: series.points, usual }]) : national.flows.map(({ key, series }) => [key, { points: series.points }]))
+/** The lines of a page with all their points. */
+export const withLines = <T extends Line & { key: string }>(some: readonly T[], lines: NationalLines | null): T[] => some.map((one) => {
+  const own = lines?.[one.key]
+  return own ? { ...one, series: { ...one.series, points: own.points }, ...(own.usual ? { usual: own.usual } : {}) } : one
+})
+
 /** "US, million barrels, end of each week". */
 export const stocksMeta = (place: string, { unit, every }: Pick<Line, 'unit' | 'every'>) => `${place}, ${unit}, end of each ${every}`
 /** "US, million barrels a day, average of each week", "US, share of refinery capacity, average of each week". */

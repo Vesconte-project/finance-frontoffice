@@ -5,7 +5,8 @@ import { creditOf } from '../lib/instruments/indicator'
 import { amountUnit, balanceOf, countryViews, eachIs, hasStocks, hasTrade, hasUse, metaOf, placesOf, producerRows, stocksOf, tradeRows, workedOut, type Supply } from '../lib/instruments/commodity-supply'
 import { readSupply } from '../lib/instruments/commodity-supply-reader'
 import { nationalOf, supplyOf } from '../lib/instruments/commodity-supply-source'
-import { flowsOf, storageOf, type National } from '../lib/instruments/commodity-national'
+import { GET } from '../app/api/instruments/[id]/national/route'
+import { flowsOf, linesOf, openingOf, storageOf, withLines, type National } from '../lib/instruments/commodity-national'
 import { readNational } from '../lib/instruments/commodity-national-reader'
 import { bandRuns, timeOf } from '../lib/instruments/series'
 import { AnswerError } from '../lib/instruments/contract'
@@ -361,4 +362,37 @@ test('lines of one unit and one rhythm share a chart, and none is left out', () 
 
 test('an answer that is not the contract’s is refused, and never half drawn', () => {
   for (const change of [(own: Json) => { own.stocks[0].key = 'gold' }, (own: Json) => { own.stocks[0].points[3].value = null }, (own: Json) => { own.stocks[0].usual[0].low = 1e9 }, (own: Json) => { own.flows[0].every = 'day' }]) assert.throws(() => weeksOf('qa-crude', change), AnswerError)
+})
+
+test('a page carries the two ends of each line and says the same as with all of it, and the rest puts every point back', () => {
+  const whole = weeksOf('qa-crude', ({ stocks: [one] }) => { one.usual.at(-1).years = 4 }), opening = openingOf(whole)
+  assert.ok(opening.stocks.every(({ series, usual }) => series.points.length === 6 && usual.length <= 3) && opening.flows.every(({ series }) => series.points.length === 6))
+  opening.stocks.forEach((one, at) => assert.equal(storageOf(one).note, storageOf(whole.stocks[at]).note))
+  assert.deepEqual(flowsOf(opening).map(({ note, meta }) => [note, meta]), flowsOf(whole).map(({ note, meta }) => [note, meta]))
+  assert.ok(JSON.stringify(opening).length < JSON.stringify(whole).length / 20)
+  assert.deepEqual(withLines(opening.stocks, linesOf(whole, 'stocks')), whole.stocks)
+  assert.deepEqual(withLines(opening.flows, linesOf(whole, 'flows')), whole.flows)
+  assert.deepEqual(withLines(opening.flows, null), opening.flows)
+})
+
+test('the site’s own address sends the lines of one part, and says what went wrong', async (t) => {
+  const url = process.env.BACKEND_BASE_URL, get = (id: string, search: string) => GET(new Request(`https://x.test/api/instruments/${encodeURIComponent(id)}/national${search}`), { params: Promise.resolve({ id }) })
+  process.env.BACKEND_BASE_URL = 'https://backend.test'
+  let status = 200, asked = 0, body = sent('qa-crude')
+  t.mock.method(console, 'error', () => {})
+  t.mock.method(globalThis, 'fetch', async () => { asked += 1; return Response.json(status === 200 ? body : {}, { status, headers: status === 429 ? { 'retry-after': '240' } : {} }) })
+  try {
+    for (const [part, keys] of [['stocks', ['stocks', 'strategicReserve']], ['flows', ['production', 'refineryUse', 'imports', 'exports', 'supplied']]] as const) {
+      const came = await get('commodity:qa-crude', `?part=${part}`)
+      assert.deepEqual([came.status, Object.keys(await came.json())], [200, [...keys]])
+    }
+    const count = asked
+    for (const [id, search] of [['country:qa-north', '?part=stocks'], ['commodity:../x', '?part=stocks'], ['commodity:qa-crude', ''], ['commodity:qa-crude', '?part=all']]) assert.equal((await get(id, search)).status, 400, `${id} ${search}`)
+    assert.equal(asked, count, 'nothing is asked')
+    status = 429
+    assert.equal((await get('commodity:qa-crude', '?part=stocks')).status, 429)
+    status = 200
+    body = sent('qa-maize')
+    assert.equal((await get('commodity:qa-crude', '?part=stocks')).status, 502)
+  } finally { if (url === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = url }
 })

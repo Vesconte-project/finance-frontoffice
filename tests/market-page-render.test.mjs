@@ -112,7 +112,9 @@ const companies = (id) => { const { status, body } = instrumentCompaniesFixture(
 /** What the stub has of a commodity's supply: nothing for one that no answer knows. */
 const supply = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? load('lib/instruments/commodity-supply-reader.ts').readSupply(structuredClone(came.body), id) : null }
 /** And of the weeks of one country. */
-const national = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? load('lib/instruments/commodity-national-reader.ts').readNational(structuredClone(came.body)) : null }
+const national = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? opening(load('lib/instruments/commodity-national-reader.ts').readNational(structuredClone(came.body))) : null }
+/** As the page has it: without the long lines. */
+const opening = (came) => came && load('lib/instruments/commodity-national.ts').openingOf(came)
 /** A line of `/study` that no page opens on, of one the stub has it of. */
 const lineOf = (line, reader) => (slug) => { const id = `commodity:${slug}`; return ready(load('lib/instruments/consumer-prices-reader.ts')[reader](instrumentStudyLinesFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body, id)) }
 const shopsOf = lineOf('consumer_prices_euro_area', 'readConsumerPrices'), partOf = lineOf('inflation_part_euro_area', 'readInflationPart'), NOTHING = ready(null)
@@ -1228,6 +1230,9 @@ test('the weeks of the US fill the storage and the supply and use of an energy, 
   assert.match(text, /Qa crude in stock in the United States without the strategic reserve, end of the week\. Usual range: lowest and highest of the same week in the 5 years before\. For some weeks only 3 of those years are known\./)
   for (const name of ['Produced', 'Imported', 'Exported', 'Products supplied', 'Refineries', 'They stand in for demand, which is not measured.', 'Imports include those for the strategic reserve.']) assert.ok(text.includes(name), name)
   assert.match(html, /<h3>Weekly change<\/h3>/)
+  // The newest figures come with the page, and the long lines after it, in their place.
+  assert.match(text, /410\.2 Dec 25, 2026/)
+  assert.equal(html.match(/aria-label="Loading the weeks and months"/g).length, 2)
   assert.match(text, /Source: Qa Energy Office · our calculation: usual range and weekly change ?Last change in these figures read on Dec 28, 2026\./)
   assert.match(html, /<a href="https:\/\/example\.test\/energy"/)
   assert.doesNotMatch(text, /\bworld\b.*each week|\bwe\b|\?|surplus|shortage/i)

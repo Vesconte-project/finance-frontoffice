@@ -167,6 +167,29 @@ test('the weeks of the US are read by keyboard beside their usual range, and a w
   await expect(chapter(page, 'balance')).toContainText('US, million barrels a day, average of each week')
 })
 
+for (const width of [1440, 390, 320]) test(`the long lines come after the page and move nothing, and one that fails is asked for again, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  let go = () => {}, turn = 0
+  const held = new Promise<void>((done) => { go = done })
+  await page.route('**/national?part=stocks', async (route) => { turn += 1; await held; if (turn === 1) await route.fulfill({ status: 502, json: { error: 'backend_unavailable' } }); else await route.continue() })
+  await page.route('**/national?part=flows', async (route) => { await held; await route.continue() })
+  await page.goto(supplyTab('qa-crude'))
+  const storage = page.getByRole('region', { name: 'Qa crude in storage' }), heights = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-series-chart], [data-research-chapter]')].filter((one) => one.offsetParent).map((one) => Math.round(one.getBoundingClientRect().height)))
+  await expect(storage.getByRole('status', { name: 'Loading the weeks and months' })).toBeVisible()
+  await expect(storage).toContainText('410.2')
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+  const before = await heights()
+  go()
+  await expect(storage.getByText('This chart didn’t load')).toBeVisible()
+  await expect(chapter(page, 'balance').getByRole('slider')).toBeVisible()
+  expect(await heights()).toEqual(before)
+  await storage.getByRole('button', { name: 'Try again' }).click()
+  await expect(storage.getByRole('slider', { name: 'Qa crude in storage, US', exact: true })).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(await heights()).toEqual(before)
+})
+
 test('a phone shows every row of both lists without a press', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const [path, id, rows] of [[supplyTab('qa-maize'), 'producers', 8], [economyTab('qa-maize'), 'net-exports', 9]] as const) {

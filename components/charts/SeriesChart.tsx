@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartHeadline, { LINE_LOOKS as LINES } from '@/components/charts/ChartHeadline'
 import { useSharedLabels } from '@/components/charts/SharedPlot'
@@ -79,6 +79,7 @@ export default function SeriesChart({
   domain,
   fill,
   height = 'clamp(15rem, 12rem + 12vw, 20rem)',
+  instead,
 }: {
   /** One to four. The first is the subject. */
   series: readonly InstrumentSeries[]
@@ -125,6 +126,8 @@ export default function SeriesChart({
   fill?: 'floor' | 'zero' | 'none'
   /** Least height of the plot; it grows with its panel. */
   height?: string
+  /** What stands in the place of the drawing, in its room, while the points of its lines are on their way or did not come. The head needs the newest ones alone. */
+  instead?: ReactNode
 }) {
   const [ownRange, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
   const rangeKey = givenRange ?? ownRange
@@ -326,7 +329,7 @@ export default function SeriesChart({
       {sides ? <p className={styles.side}><span aria-hidden="true">↑ </span>{sides[0]}</p> : null}
       {/* The sentence takes its lines from the drawing: a chart that comes late is as tall with it as without. */}
       <div className={styles.frame} style={{ minHeight: `calc(${height} * var(--plot-scale, 1))` }}>
-      <div
+      {instead ? <div className={styles.instead}>{instead}</div> : <div
         ref={plotRef}
         className={styles.plot}
         role="slider"
@@ -522,7 +525,7 @@ export default function SeriesChart({
             )
           }}
         </ChartContainer>
-      </div>
+      </div>}
       <RecountNotes lines={series.map(({ key, label }, line) => ({ key, of: series.length > 1 ? label : undefined, from: recounts[line].map(({ date }) => date) }))} />
       </div>
       {sides ? <p className={styles.side}><span aria-hidden="true">↓ </span>{sides[1]}</p> : null}
