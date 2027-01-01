@@ -102,6 +102,8 @@ test('what a commodity did in the falls of shares and by period is of its line, 
 
 test('the readings under a price after inflation say that they are as traded and keep their place, and one that did not load moves nothing', async ({ page }) => {
   test.setTimeout(90_000)
+  // A reading that is pressed brings its pane into view: at once, so that the next press is not on a page that moves.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const price = chapter(page, 'study'), aside = price.locator('[data-chapter-aside]')
   // Letters a fiftieth of their size further apart, because they are wider on some machines: a wording that just fits there is where the other one does not.
   await page.addInitScript(() => {
@@ -408,51 +410,87 @@ for (const colorScheme of ['light', 'dark'] as const) test(`each kind of price b
   expect(seen).toEqual([])
 })
 
-for (const width of WIDTHS) test(`a price by month of the front contract that comes late, alone or after its price, moves nothing, ${width} wide`, async ({ page }) => {
-  test.setTimeout(90_000)
+/** The window at a size, once the page has it: nothing is measured at the one before. */
+async function resized(page: Page, width: number, height = 900) {
+  await page.setViewportSize({ width, height })
+  await page.waitForFunction(([wide, high]) => innerWidth === wide && innerHeight === high, [width, height])
+}
+
+const OVERVIEW = ['returns', 'when-others-fall', 'falls']
+for (const [path, waits, ids] of [['qa-tardy-month', 'when-others-fall', OVERVIEW], ['qa-late-month', 'when-others-fall', OVERVIEW], ['qa-late-month?grade=monthly', 'when-others-fall', OVERVIEW], ['qa-tardy-month/economy', 'currencies', ['currencies']]] as const) test(`a price by month of the front contract that comes late, alone or after its price, moves nothing at any width, ${path}`, async ({ page }) => {
+  test.setTimeout(60_000)
   await widened(page)
-  await page.setViewportSize({ width, height: 900 })
   // The blocks that say what the month is of. What has come and is not in its place yet is hidden.
-  const tall = async (ids: readonly string[]) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, Math.round((await chapter(page, id).boundingBox())!.height)] as const)))
-  const OVERVIEW = ['when-others-fall']
-  for (const [path, waits, ids] of [['qa-tardy-month', 'when-others-fall', OVERVIEW], ['qa-late-month', 'when-others-fall', OVERVIEW], ['qa-late-month?grade=monthly', 'when-others-fall', OVERVIEW], ['qa-tardy-month/economy', 'currencies', ['currencies']]] as const) {
-    await page.goto(`/commodities/${path}`, { waitUntil: 'commit' })
-    await expect(chapter(page, waits).locator('[aria-busy="true"]').first(), path).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    const before = await tall(ids)
-    await expect(page.getByText(/^The monthly price is of the front contract/).filter({ visible: true }).first(), path).toBeVisible({ timeout: 15_000 })
-    await streamed(page)
-    const after = await tall(ids)
-    for (const id of ids) expect(Math.abs(after[id] - before[id]), `${path} ${id} ${before[id]} ${after[id]}`).toBeLessThan(2)
+  const tall = async () => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, Math.round((await chapter(page, id).boundingBox())!.height)] as const)))
+  const said = page.getByText(/^The monthly price is of the front contract/).filter({ visible: true }), before: Record<string, number>[] = []
+  await page.goto(`/commodities/${path}`, { waitUntil: 'commit' })
+  await expect(chapter(page, waits).locator('[aria-busy="true"]').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of WIDTHS) {
+    await resized(page, width)
+    before.push(await tall())
+  }
+  expect(await said.count(), 'it is still on its way at the last width').toBe(0)
+  await expect(said.first()).toBeVisible({ timeout: 15_000 })
+  await streamed(page)
+  for (const [at, width] of WIDTHS.entries()) {
+    await resized(page, width)
+    const after = await tall()
+    for (const id of ids) expect(Math.abs(after[id] - before[at][id]), `${width} ${id} ${before[at][id]} ${after[id]}`).toBeLessThan(2)
   }
 })
 
-for (const height of [900, 700]) test(`a first chart that comes late has the room it was kept, by month too, ${height} high`, async ({ page }) => {
-  test.setTimeout(90_000)
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height })
-    // Its title is its own name, which is not said again.
-    await page.goto('/commodities/qa-late-metal?grade=monthly', { waitUntil: 'commit' })
-    const [from, to] = await topsOf(page, ['study', 'falls'], true, 'study'), [start, end] = await topsOf(page, ['study', 'falls'], false, 'study')
-    expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
-    await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toHaveText(/since .*, average of the month, in US dollars a tonne$/)
+/**
+ * How tall the first chapter is at each width, in one visit: while its price is on its way, and once it is here. Its height is of the
+ * style sheet alone, so a window that changes says what a new visit would. Looked at only while it waits (`topsOf`), so a price that
+ * comes before the last width fails. `most`: how far the two may be from one another. `each`: what else holds at every width.
+ */
+async function keepsFirst(page: Page, path: string, sizes: readonly (readonly [width: number, height: number])[], most: number, each?: (at: string) => Promise<void>) {
+  const tall = async (waits: boolean) => { const [from, to] = await topsOf(page, ['study', 'falls'], waits, 'study'); return to - from }, kept: number[] = []
+  await page.goto(`/commodities/${path}`, { waitUntil: 'commit' })
+  for (const [width, height] of sizes) {
+    await resized(page, width, height)
+    kept.push(await tall(true))
   }
+  await tall(false)
+  for (const [at, [width, height]] of sizes.entries()) {
+    await resized(page, width, height)
+    const came = await tall(false)
+    expect(Math.abs(came - kept[at]), `${width} by ${height}: ${kept[at]} ${came}`).toBeLessThanOrEqual(most)
+    await each?.(`${width} by ${height}`)
+  }
+}
+
+test('a first chart that comes late has the room it was kept, by month too, in a high window and a low one', async ({ page }) => {
+  // Its title is its own name, which is not said again.
+  await keepsFirst(page, 'qa-late-metal?grade=monthly', [900, 700].flatMap((height) => WIDTHS.map((width) => [width, height] as const)), 6, async (at) => {
+    await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true }), at).toHaveText(/since .*, average of the month, in US dollars a tonne$/)
+  })
+})
+
+// The words under the chart take one line or two, by the unit they end in.
+for (const path of ['qa-last-month', 'qa-late-month?grade=monthly', 'qa-late-metal?grade=monthly', 'qa-late-goods?grade=monthly']) test(`what is under a price that comes late stays where it is from a phone to a tablet, ${path}`, async ({ page }) => {
+  await keepsFirst(page, path, [390, 450, 480, 500, 530, 552, 560, 640, 767, 768].map((width) => [width, 900] as const), 1)
 })
 
 for (const [slug, of] of [['qa-late-hogs', 'before the page knows them'], ['qa-late-goods', 'once the page knows them']] as const) test(`a price by month that comes late has room for the goods it is of, ${of}`, async ({ page }) => {
-  test.setTimeout(120_000)
-  for (const width of [...WIDTHS, 600, 320]) {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto(`/commodities/${slug}?grade=monthly`, { waitUntil: 'commit' })
-    const [from, to] = await topsOf(page, ['study', 'falls'], true, 'study'), [start, end] = await topsOf(page, ['study', 'falls'], false, 'study')
-    expect(Math.abs((end - start) - (to - from)), `${width}: ${to - from} ${end - start}`).toBeLessThanOrEqual(6)
-    const lead = chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true }), plot = chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })
-    await expect(lead).toContainText('Hogs in live weight, sold by US producers, cash price')
+  const lead = chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true }), plot = chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })
+  await keepsFirst(page, `${slug}?grade=monthly`, [...WIDTHS, 600, 320].map((width) => [width, 900] as const), 6, async (at) => {
+    await expect(lead, at).toContainText('Hogs in live weight, sold by US producers, cash price')
     // They take it from the chart, which stands clear of them and is still one.
     const [words, drawn] = [(await lead.boundingBox())!, (await plot.boundingBox())!]
-    expect(drawn.y, `${width}`).toBeGreaterThanOrEqual(words.y + words.height + 8)
-    expect(drawn.height, `${width}`).toBeGreaterThan(150)
-  }
+    expect(drawn.y, at).toBeGreaterThanOrEqual(words.y + words.height + 8)
+    expect(drawn.height, at).toBeGreaterThan(150)
+  })
+})
+
+test('a price with no reading has no room for one: its chart is as tall as one by itself', async ({ page }) => {
+  await open(page, '/commodities/qa-bare')
+  const plot = chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })
+  // What the style sheet gives a chart without a pane under it, in a window of this height.
+  await resized(page, 1440)
+  await expect(chapter(page, 'study').getByText(/^Below the last high/)).toHaveCount(0)
+  expect(Math.abs((await plot.boundingBox())!.height - (900 - 27 * 16))).toBeLessThanOrEqual(1)
 })
 
 test('a price by month of other goods than the page says which', async ({ page }) => {

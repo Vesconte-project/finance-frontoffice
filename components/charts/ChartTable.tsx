@@ -3,6 +3,9 @@
 import { useState, type ReactNode } from 'react'
 import styles from './ChartTable.module.css'
 
+/** A reader can open it before the page's scripts are there to hear of it: looked at once they are. */
+export const openedBefore = (set: (open: true) => void) => (root: HTMLDetailsElement | null) => { if (root?.open) set(true) }
+
 /**
  * A chart's figures as a table behind a disclosure: the text equivalent for a screen reader,
  * and the exact values for anyone. The first cell of a row names it. The rows are built when
@@ -19,7 +22,7 @@ export default function ChartTable({ caption, label = 'Table', head, rows }: {
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <details className={styles.root} data-chart-table="" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details ref={openedBefore(setOpen)} className={styles.root} data-chart-table="" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className={styles.summary}>{label}</summary>
       {open ? (
         <div className={styles.scroll} tabIndex={0} role="region" aria-label={caption} data-swipe-ignore="" data-lenis-prevent="">

@@ -4,7 +4,7 @@ import { Suspense, use, useState } from 'react'
 import Answered from '@/components/instruments/Answered'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InRoomOf from '@/components/instruments/InRoomOf'
-import InstrumentHero, { MovedLead, type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
+import InstrumentHero, { MovedLead, UnderRoom, type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
 import { PRICES, REAL, TRADED } from '@/components/instruments/pages/commodity-tabs'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
@@ -47,10 +47,15 @@ function PriceHero({ name, page, byMonth, ...given }: InstrumentHeroProps & Afte
   return <InstrumentHero {...own} leadRoom={undefined} note={note} actions={actions} view={{ ...own.view, marks: undefined, next: undefined, measures, ...line.view }} context={line.context} about={line.about} counted={AS_TRADED} firstLeads />
 }
 
-/** What every price has over its chart, of no commodity. The goods that one by month is of are named only by its answer, in words of any length: they take their room from the chart. */
-const PriceLead = ({ monthly }: { monthly: boolean }) => <MovedLead inLine value="+10.5%" says={['since Jan 2, 1986', monthly ? 'average of the month' : 'front contract', 'in US dollars a tonne']} />
+/** What every price has over and under its chart, of no commodity. The goods that one by month is of are named only by its answer, in words of any length: they take their room from the chart. */
+const PriceRoom = ({ monthly }: { monthly: boolean }) => (
+  <>
+    <MovedLead inLine value="+10.5%" says={['since Jan 2, 1986', monthly ? 'average of the month' : 'front contract', 'in US dollars a tonne']} />
+    <UnderRoom words={`Below the last high, ${monthly ? 'average of the month' : 'across front contracts'}, in US dollars a tonne`} />
+  </>
+)
 
 /** The first chapter of a commodity. The line after inflation has an answer of its own, and holds nothing back. */
 export function PriceChapter({ byMonth, monthly, ...study }: Omit<Parameters<typeof StudyChapter>[0], 'label' | 'room' | 'hero'> & Pick<AfterInflation, 'byMonth'> & { /** It is a price by month. */ monthly: boolean }) {
-  return <StudyChapter {...study} label="Price" room={<div className={styles.priced} data-monthly={monthly || undefined}><PriceLead monthly={monthly} /></div>} hero={(own) => <PriceHero {...own} leadRoom={<PriceLead monthly={monthly} />} name={study.name} page={study.page} byMonth={byMonth} />} />
+  return <StudyChapter {...study} label="Price" room={<div className={styles.priced} data-monthly={monthly || undefined}><PriceRoom monthly={monthly} /></div>} hero={(own) => <PriceHero {...own} leadRoom={<PriceRoom monthly={monthly} />} name={study.name} page={study.page} byMonth={byMonth} />} />
 }

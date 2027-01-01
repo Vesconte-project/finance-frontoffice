@@ -1,4 +1,5 @@
 import { instrumentCountriesFixture } from './instrument-countries.mjs'
+import { instrumentHomesFixture } from './instrument-homes.mjs'
 import { instrumentRegionsFixture } from './instrument-regions.mjs'
 
 /**
@@ -190,6 +191,7 @@ export function restOf(id, name, end, query) {
   return came && { ...came, body: JSON.parse(JSON.stringify(came.body).replaceAll('"country:qa-north"', `"${id}"`).replaceAll('"Qa North"', `"${name}"`)) }
 }
 
+const isLate = (slug) => slug.endsWith('-late') || ['portugal', 'czechia', 'spain', 'united-states'].includes(slug)
 /** What the backend answers on homes, or null for an address that is not here. */
 export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
   if (path === '/v1/instruments/values') {
@@ -201,11 +203,12 @@ export function instrumentPropertyFixture(path, query = new URLSearchParams()) {
   if (!Object.hasOwn(NAMES, slug) || end === 'market-companies') return null
   const name = NAMES[slug], regions = instrumentRegionsFixture(slug, name, end, query)
   if (regions) return regions
+  if (end === 'home-costs') { const homes = instrumentHomesFixture(id, slug, name, query); return isLate(slug) ? { ...homes, delayMs: LATE_MS } : homes }
   if (end !== 'study' || !Object.hasOwn(ANSWERS, key)) return restOf(id, name, end, query)
   if (FAILS[slug]) return FAILS[slug]
   if (query.has('known_on') && query.get('known_on') < '2026-12-27') return { status: 404, body: { detail: { code: 'not_known', knownFrom: '2026-12-27' } } }
   const body = slug.startsWith('qa-homes-none') ? null : ANSWERS[key](id, name, slug === 'qa-homes-few')
-  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(slug.endsWith('-late') || ['portugal', 'czechia', 'spain', 'united-states'].includes(slug) ? { delayMs: LATE_MS } : {}) }
+  return { status: 200, body: body ?? { instrument: headOf(id, name), value: null, missing: 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], line: key, lines: [], sources: [] }, ...(isLate(slug) ? { delayMs: LATE_MS } : {}) }
 }
 
 /** Their rows in the search list. */

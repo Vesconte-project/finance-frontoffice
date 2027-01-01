@@ -160,9 +160,9 @@ test('what a fund owes is not followed, and is said', () => {
 test('what moves a fund: the figures of the answer, under the site’s names', () => {
   const answer = sent('QAFLC', 'exposure', 'currency=EUR'), { link, currency } = readMoves(answer, 'QAFLC')
   assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/stocks/SPY'], ['Long US government bonds', 'TLT', '/stocks/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/stocks/QAFXC']])
-  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.link)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
+  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.windows)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
   assert.equal(link!.basis, 'with payouts, in euros')
-  assert.deepEqual([link!.factors[1].link['3Y'], link!.factors[1].weeks.other], [answer.others[1].windows[1].link, answer.others[1].weeks.other])
+  assert.deepEqual(link!.factors[1].windows['3Y'].link, answer.others[1].windows[1].link)
   assert.deepEqual(currency!.views.map((view) => view.key), ['EUR', 'GBP', 'JPY'])
   assert.deepEqual(currency!.series, [{ key: 'own', name: 'In US dollars' }, { key: 'rate', name: 'Exchange rate' }])
   const last = currency!.views[0].columns.at(-1)!, year = answer.effects[0].years.at(-1)
@@ -206,8 +206,7 @@ test('a year that cannot be measured leaves the note of the open one, and a year
 
 test('answers on moves and payouts that are not the contract’s are refused', () => {
   const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), AnswerError) }
-  broken('exposure', readMoves, (answer) => { answer.others[0].weeks.own.pop() })
-  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].link.rows = 9999 })
+  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].worst = null })
   broken('exposure', readMoves, (answer) => { answer.instrument.id = 'QAX' })
   broken('exposure', readMoves, (answer) => { delete answer.effects[0].years[0].to })
   broken('income', readIncome, (answer) => { answer.years[0].quarters.pop() })

@@ -39,7 +39,7 @@ export type InstrumentHeroProps = {
   about?: ReactNode
   /** The change, what it counts and `about` are one line where the chapter is wide, so that how much there is to say moves nothing. */
   inLine?: boolean
-  /** The figure over the chart as it is known before its line is here, unseen: with it and the chart at its full height the two keep one height, and what has more to say takes it from the chart. */
+  /** The figure over the chart, and after it the words under it (`UnderRoom`), as they are known before its line is here, unseen: with them and the chart at its full height the three keep one height, and what has more to say takes it from the chart. */
   leadRoom?: ReactNode
   /** The quiet line at the foot, across from the ranges: who published it, where the tab does not say it for all. */
   note?: ReactNode
@@ -166,6 +166,9 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
     </ResearchChapter>
   )
 }
+
+/** The words under the chart, unseen, for the place of those that are on their way. Usage: after the figure, in `leadRoom` and in the place of the whole chapter. */
+export const UnderRoom = ({ words }: { words: string }) => <p className={styles.underRoom} data-room={words} />
 
 /** The figure over the chart of a subject that is read by its change, with its period, what it counts and `about`. By itself, for the place of one that is on its way. */
 export const MovedLead = ({ inLine, value, says, about }: Pick<InstrumentHeroProps, 'inLine' | 'about'> & { value: string | null; says: readonly (string | null | undefined)[] }) => (

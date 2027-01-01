@@ -27,9 +27,9 @@
   }
 }
 
-/* What a commodity says over its chart stands here unseen, and under it is what is as tall for all: the chart and, until the page is wide, its two readings, or the one of a price by month. */
+/* What a commodity says over and under its chart stands here unseen, and with it is what is as tall for all: the chart and, until the page is wide, its two readings, or the one of a price by month. */
 .priced {
-  --priced-chart: calc(var(--study-chart) + 14.9375rem);
+  --priced-chart: calc(var(--study-chart) + 12.625rem);
   --priced-readings: 14.1875rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -47,13 +47,7 @@
 
 @media (max-width: 767.98px) {
   .priced {
-    --priced-chart: calc(var(--study-chart) + 13.8125rem);
-  }
-
-  @container research-chapter (width < 32.5rem) {
-    .priced {
-      --priced-chart: calc(var(--study-chart) + 14.75rem);
-    }
+    --priced-chart: calc(var(--study-chart) + 11.125rem);
   }
 }
 
