@@ -15,6 +15,7 @@ const marks = (file: string) => source(file).match(/data-in-person=/g)?.length ?
  * reader's own press: they delete, pay, spend, sign out, send or stop something, copy or download. Each carries `data-in-person`.
  */
 const IN_PERSON: Readonly<Record<string, [marks: number, what: string]>> = {
+  'components/WatchlistButton.tsx': [1, 'takes the company out of the watchlist; to put it in can wait'],
   'components/account/AccountPlanActions.tsx': [1, 'the billing portal'],
   'components/account/parts/Trigger.tsx': [1, 'every control of the account that acts at once: signs out here or on a device, keeps the account'],
   'components/model-lab/Composer.tsx': [1, 'starts a run, which spends'],
@@ -25,12 +26,14 @@ const IN_PERSON: Readonly<Record<string, [marks: number, what: string]>> = {
   'components/model-lab/run/KeepVariant.tsx': [1, 'keeps a variant'],
   'components/model-lab/thesis/ShareWithAdmins.tsx': [1, 'shares a thesis'],
   'components/research/NativeComparison.tsx': [4, 'subscribes, opens the subscription, cancels a comparison, downloads'],
+  'components/watched/OpenCompany.tsx': [1, 'takes the company out of the watchlist'],
 }
 /** These act too, and carry no mark: why a press can wait for them. */
 const CAN_WAIT: Readonly<Record<string, string>> = {
-  'components/WatchlistButton.tsx': 'the star can be taken back with the same button',
+  'components/account/AccountContainer.tsx': 'has no button of its own: those of the account are the marked ones of Trigger',
   'components/model-lab/AlertsInbox.tsx': 'says that alerts were read',
   'components/model-lab/LinkArrival.tsx': 'opens the prepared test of a link, and starts nothing',
+  'components/model-lab/RemovalNotice.tsx': 'brings back what was deleted; what deletes is in a dialog',
   'components/model-lab/run/AskHoldOut.tsx': 'its button opens a dialog, which asks',
   'components/model-lab/run/OpenHoldOut.tsx': 'its button opens a dialog, which asks',
   'components/stocks/StockDataExportButton.tsx': 'its button opens a dialog, whose form downloads',
@@ -40,10 +43,11 @@ test('every button that acts at once for good carries the mark, and only those',
   assert.ok(files.length > 300, `scanned ${files.length} files`)
   assert.deepEqual(Object.fromEntries(files.filter(marks).map((file) => [file, marks(file)])), Object.fromEntries(Object.entries(IN_PERSON).map(([file, [count]]) => [file, count])))
   assert.match(source('components/account/parts/Trigger.tsx'), /data-in-person=\{opens \? undefined : ''\}/, 'what opens a dialog can wait')
+  assert.match(source('components/WatchlistButton.tsx'), /data-in-person=\{inWatchlist \? '' : undefined\}/, 'the star of a company that is not in the list can wait')
 })
 
 test('a file that sends, copies, downloads or opens a window says whether its button can be pressed early', () => {
-  const ACTS = /method: '(POST|PUT|PATCH|DELETE)'|navigator\.clipboard|window\.open\(|\.download = /
+  const ACTS = /method: '(POST|PUT|PATCH|DELETE)'|navigator\.clipboard|window\.open\(|\.download = |actions\.takeOut\(|\b(changeWatchlist|deleteThing|bringBack|keepAccount)\(/
   assert.deepEqual(files.filter((file) => !file.startsWith('components/assistant/frame/') && ACTS.test(source(file)) && !IN_PERSON[file]).sort(), Object.keys(CAN_WAIT).sort())
 })
 
