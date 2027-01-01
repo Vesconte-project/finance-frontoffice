@@ -39,7 +39,7 @@ test('a young company of another country says since when it has prices, and each
 
 for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room that was kept for them, at any width, in letters a little narrower or wider (${ticker})`, async ({ page }) => {
   test.setTimeout(60_000)
-  const widths = [320, 344, 360, 375, 380, 390, 412, 430, 768, 850, 900, 960, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
+  const widths = [320, 344, 360, 375, 380, 390, 412, 430, 640, 680, 744, 768, 860, 868, 900, 960, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
   const at = async (width: number) => { await page.setViewportSize({ width, height: 900 }); await page.waitForFunction((wide) => innerWidth === wide, width) }
   const tall = (waits: boolean) => page.waitForFunction(({ ids, waits }) => {
     const blocks = ids.map((id) => [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
@@ -53,7 +53,7 @@ for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room t
   await streamed(page)
   const off: string[] = []
   // Two browsers do not draw a line of text as wide as each other: no height may hang on one that only just fits.
-  for (const spacing of [-0.1, 0, 0.1]) {
+  for (const spacing of [-0.4, -0.2, 0, 0.2, 0.4]) {
     await page.addStyleTag({ content: `[data-research-chapter] * { letter-spacing: ${spacing}px !important; }` })
     for (const [index, width] of widths.entries()) {
       await at(width)
@@ -63,8 +63,8 @@ for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room t
   expect(off).toEqual([])
 })
 
-// The same figures late and in hand: a company, and a fund that has no page of its own. The room is that of six falls, and these have five.
-for (const [width, falling] of [[1440, 72], [768, 96], [390, 120]] as const) test(`late figures leave no hole under them (${width}px)`, async ({ page }) => {
+// The same figures late and in hand: a company, and a fund that has no page of its own. The room is that of six falls with every line that a font may break, and these have five.
+for (const [width, falling] of [[1440, 72], [768, 116], [390, 156]] as const) test(`late figures leave no hole under them (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   for (const [late, soon] of [['QAL', 'QAS'], ['QAFILED', 'QAFNL']] as const) {
     const tall: number[][] = []
