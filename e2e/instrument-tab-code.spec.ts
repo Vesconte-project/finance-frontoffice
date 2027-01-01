@@ -232,3 +232,54 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     expect(first).toBeGreaterThanOrEqual(second)
   })
 }
+
+/** Holds every script of the site until it is let go. */
+async function withoutScripts(page: Page) {
+  let go = () => {}
+  const scripts = new Promise<void>((resolve) => { go = resolve })
+  await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => { await scripts; await route.continue() })
+  return () => go()
+}
+
+test('what is pressed and chosen before any script has come is done once the tab answers, as often as it was pressed', async ({ page }) => {
+  let come = await withoutScripts(page)
+  await page.goto('/countries/qa-north', { waitUntil: 'commit' })
+  const span = chapter(page, 'study').getByRole('radio', { name: '5Y', exact: true })
+  await span.click()
+  await expect(span).toHaveAttribute('aria-checked', 'false')
+  come()
+  await expect(span).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 })
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  come = await withoutScripts(page)
+  await page.goto('/yields/qa-land/curve', { waitUntil: 'commit' })
+  const slider = page.locator('input[type="range"]').filter({ visible: true }).first(), earlier = page.getByRole('button', { name: 'Earlier date' }).filter({ visible: true }).first(), last = Number(await slider.inputValue())
+  for (let press = 0; press < 3; press += 1) await earlier.click()
+  come()
+  await expect(slider).toHaveValue(String(last - 3), { timeout: 15_000 })
+  // Passed on once, and a press that is heard is not passed on again.
+  await earlier.click()
+  await expect(slider).toHaveValue(String(last - 4))
+  await page.waitForTimeout(300)
+  await expect(slider).toHaveValue(String(last - 4))
+})
+
+test('on a slow processor a choice made just after the page shows is not lost', async ({ page }) => {
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  // Made in the page: an order from outside waits until the page has time for it, and that is what is measured here.
+  await page.addInitScript(() => {
+    const look = () => {
+      const list = [...document.querySelectorAll<HTMLSelectElement>('[data-research-chapter="countries"] select')].find((one) => one.getClientRects().length)
+      if (!list) return void setTimeout(look, 10)
+      setTimeout(() => {
+        list.value = [...list.options].find(({ text }) => text === 'Qa Iceland')!.value
+        for (const type of ['input', 'change']) list.dispatchEvent(new Event(type, { bubbles: true }))
+      }, 200)
+    }
+    look()
+  })
+  for (let visit = 0; visit < 3; visit += 1) {
+    await page.goto('/yields/qa-land')
+    await expect(chapter(page, 'countries').getByRole('heading', { name: /minus Qa Iceland$/ }).filter({ visible: true }).first(), `visit ${visit}`).toBeVisible({ timeout: 15_000 })
+  }
+})

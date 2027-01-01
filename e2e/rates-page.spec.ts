@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { hydrated } from './fixtures/hydrated'
 import { impliedOn, yieldOn } from './fixtures/instrument-rates.mjs'
 import { DRAWN, heightOf } from './fixtures/late-room'
 
@@ -145,7 +144,6 @@ test('a country held back by the limit is asked for again when it is chosen agai
   let asked = 0
   page.on('request', (request) => { if (request.url().includes('romania')) asked += 1 })
   await page.goto('/yields/qa-land')
-  await hydrated(page)
   for (const times of [1, 2]) {
     await against(page).selectOption('romania')
     await expect(gapPlace(page)).toContainText('in about 4 minutes')
