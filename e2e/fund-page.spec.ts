@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 import { streamed } from './fixtures/streaming'
 
 /** A fund's page as a reader meets it, from the stub's invented funds (`e2e/fixtures/instrument-funds.mjs`). */
@@ -464,17 +465,33 @@ test('prices being checked leave where the money goes on the page', async ({ pag
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1)
 })
 
-test('a fund is drawn and styled before any script file arrives', async ({ page }) => {
-  await page.goto('/stocks/QAFLB')
-  const styled = () => heads(page).evaluateAll((all) => all.map((head) => `${head.textContent} ${getComputedStyle(head).fontSize}`))
-  await expect(chapter(page, 'Holdings')).toBeVisible()
-  // The chapters come into the page a few at a time: one still on its way is in neither list.
-  await streamed(page)
-  const whole = await styled()
-  // What draws a fund is fetched on its own (components/instruments/pages/fund-lazy.tsx): its styles must come with the page.
-  await page.route('**/*.js', (route) => route.abort())
-  await page.goto('/stocks/QAFLB', { waitUntil: 'domcontentloaded' })
-  await expect(chapter(page, 'Holdings')).toBeVisible()
-  await streamed(page)
-  expect(await styled()).toEqual(whole)
+/** Each tab with its blocks. Their styles come with the page that the server sends: none is another height once the page's script starts. */
+for (const [tab, blocks] of [['', 5], ['/holdings', 2], ['/exposure', 2], ['/income', 1]] as const) test(`every block has its height before the page's script, ${tab || 'the overview'}`, async ({ page }) => {
+  test.setTimeout(90_000)
+  const tall = async (on: Page) => {
+    // One behind another is drawn about once a second.
+    await on.bringToFront()
+    const heights: Record<string, Record<string, number>> = {}
+    for (const [width, letters] of [[390, '0'], [390, '0.4px'], [390, '-0.4px'], [320, '0'], [768, '0'], [1440, '0']] as const) {
+      await on.setViewportSize({ width, height: 900 })
+      heights[`${width} wide, letters ${letters}`] = await on.evaluate(async ([wide, space]) => {
+        document.documentElement.style.setProperty('--qa-letters', String(space))
+        if (!document.getElementById('qa-letters')) document.head.append(Object.assign(document.createElement('style'), { id: 'qa-letters', textContent: '* { letter-spacing: var(--qa-letters) !important }' }))
+        while (innerWidth !== wide) await new Promise(requestAnimationFrame)
+        for (let k = 0; k < 2; k++) await new Promise(requestAnimationFrame)
+        return Object.fromEntries([...document.querySelectorAll('main [data-research-chapter]')].filter((block) => block.getClientRects().length).map((block) => [block.getAttribute('data-research-chapter')!, Math.round(block.getBoundingClientRect().height)]))
+      }, [width, letters] as const)
+    }
+    return heights
+  }
+  // What draws a fund is fetched on its own (components/instruments/pages/fund-lazy.tsx).
+  const sent = await page.context().newPage()
+  await sent.route(/\/_next\/static\/.*\.js/, (route) => route.abort())
+  for (const code of ['QAFLC', 'QAFLB']) {
+    for (const on of [sent, page]) { await on.goto(`/stocks/${code}${tab}`); await streamed(on) }
+    await hydrated(page)
+    const before = await tall(sent)
+    expect(Object.keys(Object.values(before)[0]).length, `${code}: its blocks`).toBeGreaterThanOrEqual(blocks)
+    expect(await tall(page), code).toEqual(before)
+  }
 })
