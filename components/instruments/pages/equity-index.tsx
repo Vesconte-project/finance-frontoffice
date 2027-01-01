@@ -94,7 +94,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       return {
         tab: withoutChapters(BEING_BUILT.index.overview, [...(undated ? ['due'] : []), ...(partless ? ['moved'] : [])]),
         real: {
-          study: { whole: (waiting) => <StudyChapter name={name} page={page} label={points === true ? 'Level' : 'Growth'} study={answer} waiting={waiting} bare={points === true} /> },
+          // Its main chart too, as soon as either answer tells: else the page would move a second time, when the level comes.
+          study: { whole: (waiting) => <InPoints known={points} shares={<StudyChapter name={name} page={page} label="Growth" study={answer} waiting={waiting} />} points={<StudyChapter name={name} page={page} label="Level" study={answer} bare />} /> },
           falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock usual="index" {...here} times={times} here={timesHere} waiting={inPoints('falls', waiting)} /> } },
           returns: {
             heading: <InPoints known={points} shares={RETURNS_TITLE} points={CHANGES_TITLE} />,

@@ -15,8 +15,8 @@ const WORLD = 7
 /** Long enough to look at the page at every width before it comes, on a slow machine too. */
 const LATE_MS = 6000
 const LATE = { QAL: 'QAS', QAFILED: 'QAFNL', 'commodity:qa-many': 'commodity:qa-oil', 'central-bank:qa-calm': 'central-bank:qa-reserve', 'commodity:qa-late-corn': 'commodity:qa-corn', 'index:qa-small': 'index:qa-prices', 'index:qa-late-paid': 'index:qa-paid', 'country:qa-south': 'country:qa-north', 'yields:qa-coast': 'yields:qa-land' }
-/** An index in points under a name whose level is late: its times at once, and later than that. */
-const SWINGS = { 'index:qa-slow-swings': 0, 'index:qa-late-swings': 7500 }
+/** An index in points under a name whose level is late: its times at once, after the page is laid out but well before the level, and later than that. */
+const SWINGS = { 'index:qa-slow-swings': 0, 'index:qa-soon-swings': 1500, 'index:qa-late-swings': 7500 }
 const HIGH = [[2022, 2022, 7.6], [1990, 1990, 5.9], [1973, 1982, 8.4], [1969, 1970, 5.6], [1946, 1948, 9.1], [1941, 1943, 6.7]]
 
 const US = { key: 'US', name: 'United States' }, NORTH = { key: 'QN', name: 'Qa North' }, LAND = { key: 'QL', name: 'Qa Land' }
