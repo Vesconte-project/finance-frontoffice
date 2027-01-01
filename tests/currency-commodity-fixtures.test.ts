@@ -76,14 +76,17 @@ test('the oil page agrees with itself in both grades and both kinds of money', (
     const identity = { ...OIL_IDENTITY, ...identityView(OIL_IDENTITY, new URLSearchParams({ grade })) }
     assert.deepEqual(disagreements({ identity, ...page.price.asTraded, connections: page.connections }), [])
     assert.deepEqual(disagreements({ identity: { ...identity, change: null }, ...page.price.afterInflation }), [])
-    for (const falls of Object.values(page.falls)) for (const fall of falls.falls) assert.equal(falls.points.find((point) => point.date === fall.low)!.value, fall.depth)
   }
 })
 
-test('returns by period are the changes of the price', () => {
+test('what oil did in the falls of shares and over each period is of its own price', () => {
   for (const grade of GRADES) {
-    const { returns, price } = oilOverview(grade)
-    for (const [key, range] of [['1M', '1M'], ['3M', '3M'], [returns.at(-1)!.key, '1Y']]) assert.equal(returns.find((row) => row.key === key)!.value, price.asTraded.ranges.find((item) => item.key === range)!.changes[0].value)
+    const { times: { falls, periods }, price } = oilOverview(grade), on = new Map(price.asTraded.series[0].points.map(({ date, value }) => [date, value]))
+    assert.equal(falls.rows.length + (falls.before?.falls.length ?? 0), falls.list!.count)
+    const drawn = falls.rows.filter(({ from, low, own }) => own!.change !== null && on.has(from) && on.has(low))
+    assert.ok(drawn.length > 0, grade)
+    for (const { from, low, own } of drawn) assert.ok(Math.abs(own!.change! - (on.get(low)! / on.get(from)! - 1) * 100) < 0.06, from)
+    assert.deepEqual(periods.today.map(({ key }) => key), ['1Y', '3Y', '10Y', 'All'])
   }
 })
 

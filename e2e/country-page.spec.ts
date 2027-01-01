@@ -117,8 +117,10 @@ for (const width of [1440, 1024, 768, 390, 360]) test(`a country with few figure
 test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
   const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
   expect(body).toContain('data-research-chapter="sectors"')
+  /** The chapter alone: up to the next one, or to where what is sent after it begins. */
+  const chapterOf = (id: string) => { const [, own] = body.slice(body.lastIndexOf(`data-research-chapter="${id}"`)).split(/data-research-chapter=|<template id="P:/); return own }
   // A place that waits is a template with the block sent after the page: a slow browser draws it, and then moves.
-  for (const id of ['study', 'sectors']) expect(body.slice(body.lastIndexOf(`data-research-chapter="${id}"`)), id).not.toMatch(/<template id="B:|aria-busy="true"/)
+  for (const id of ['study', 'falls', 'returns', 'sectors']) expect(chapterOf(id), id).not.toMatch(/<template id="B:|aria-busy="true"/)
 })
 
 test('the picture behind the page waits while the page has something to do, and never stops', async ({ page }) => {

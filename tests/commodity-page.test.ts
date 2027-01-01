@@ -5,7 +5,7 @@ import { BEING_BUILT } from '../lib/instruments/being-built'
 import { readCommodityBeside } from '../lib/instruments/beside-reader'
 import type { Answer } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
-import { formatInstrumentValue } from '../lib/instruments/format'
+import { formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { creditOf, sourcesOf } from '../lib/instruments/indicator'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
@@ -297,7 +297,7 @@ test('the falls of a price by month are drawn as sent, with their months, and sa
   // Below the high of the fall itself, from its peak to its end.
   assert.deepEqual([drawn.path![0], Math.min(...drawn.path!.map(({ value }) => value)).toFixed(1)], [{ step: 0, value: 0 }, first.change.toFixed(1)])
   // One that goes on says where it stands.
-  const open = (list: readonly { recovered: string | null; now: number | null; path?: unknown }[]) => list.filter(({ recovered }) => recovered === null)
+  const open = (list: readonly { recovered: string | null; now?: number | null; path?: unknown }[]) => list.filter(({ recovered }) => recovered === null)
   assert.ok([falls!, real!.falls!].every((list) => open(list.falls).length === 1 && open(list.falls).every(({ now }) => typeof now === 'number')))
   assert.ok(real!.falls!.falls.every(({ path }) => path))
 })
@@ -436,11 +436,11 @@ test('falls that are not what the contract says did not load, and cost nothing e
 })
 
 test('one that goes on is counted to the last month of its own line, sent or not', () => {
-  const ends = (change?: (answer: Json) => void) => { const { falls, real } = byMonth(OIL, change)!; return [falls!, real!.falls!].map((list) => [...new Set(list.falls.filter(({ recovered }) => !recovered).map(({ until }) => until))]) }
-  assert.deepEqual(ends(), [['2026-11'], ['2026-10']])
-  assert.deepEqual(ends((answer) => { for (const fall of [...answer.falls, ...answer.afterInflation.falls]) delete fall.until }), [['2026-11'], ['2026-10']], 'an older backend')
-  assert.deepEqual(ends((answer) => { for (const fall of answer.falls) if (fall.until) fall.until = '2026-09-01' })[0], ['2026-09'])
-  assert.ok(byMonth(OIL)!.falls!.falls.every(({ recovered, until }) => !recovered || until === undefined))
+  const ends = (change?: (answer: Json) => void) => { const { falls, real } = byMonth(OIL, change)!; return [falls!, real!.falls!].map((list) => [...new Set(list.falls.filter(({ recovered }) => !recovered).map(({ dates }) => dates.split(' to ')[1]))]) }
+  assert.deepEqual(ends(), [['Nov 2026'], ['Oct 2026']])
+  assert.deepEqual(ends((answer) => { for (const fall of [...answer.falls, ...answer.afterInflation.falls]) delete fall.until }), [['Nov 2026'], ['Oct 2026']], 'an older backend')
+  assert.deepEqual(ends((answer) => { for (const fall of answer.falls) if (fall.until) fall.until = '2026-09-01' })[0], ['Sep 2026'])
+  assert.ok(byMonth(OIL)!.falls!.falls.every(({ recovered, dates }) => !recovered || dates.endsWith(formatInstrumentDate(recovered))))
 })
 
 test('the drawn line of 803 months reaches the depth that the list says, in its peak and in its low', () => {

@@ -20,7 +20,7 @@ type Props<T> = {
   ticker: string
   /** The address the reader is at, with its choices: where one over the limit comes back to, and one on a past day finds today. */
   page: string
-  /** The tab's first block: when both reached the limit, or have nothing of that day, it says so once, for the page. */
+  /** The tab's first block: when both reached the limit, have nothing of that day or may not show their prices, it says so once, for the page. */
   first?: Promise<Answer<unknown>>
   /** What the reader's limit counts, for its words. */
   limit?: 'company' | 'instrument'
@@ -45,8 +45,8 @@ type Props<T> = {
  */
 export default function Answered<T>(props: Props<T>) {
   const { around = (inside) => inside, minHeight, quiet, waits } = props
-  // One in hand waits for nothing, but a limit and a day without figures wait for what the first block says of them.
-  if ('state' in props.answer && !(props.first && (props.answer.state === 'limit' || props.answer.state === 'unkept'))) return <Came {...props} around={around} />
+  // One in hand waits for nothing, but a limit, a day without figures and refused prices wait for what the first block says of them.
+  if ('state' in props.answer && !(props.first && (props.answer.state === 'limit' || props.answer.state === 'unkept' || props.answer.state === 'refused'))) return <Came {...props} around={around} />
   return (
     <Suspense fallback={quiet ? null : waits ?? around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
       <Came {...props} around={around} />
@@ -65,6 +65,8 @@ function Came<T>({ answer, name, ticker, page, first, limit, minHeight, compact,
       <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
     </InstrumentPanel>,
   )
+  // Prices that may not be shown are those of the whole page: the first block says it.
+  if (came.state === 'refused' && first && use(first).state === 'refused') return null
   return around(
     <InstrumentPanel state="notice" minHeight={minHeight}>
       <StatePrompt

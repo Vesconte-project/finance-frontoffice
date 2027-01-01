@@ -62,7 +62,7 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   const name = countryFigures(slug).name, study = countryStudy(slug, choice), ranking = countryRanking(slug, choice.currency), map = countryMap(slug, choice)
   return (
     <InstrumentPage
-      lead={<InstrumentHero label="Stock market" view={study} context={`with dividends, in ${MONEY_NAMES[choice.currency]}`} defaultRange="10Y" onRange={(key) => setChosen({ from: start(key as WindowKey), to: '' })} />}
+      lead={<InstrumentHero label="Stock market" view={study} context={`with dividends, in ${MONEY_NAMES[choice.currency]}`} onRange={(key) => setChosen({ from: start(key as WindowKey), to: '' })} />}
     >
       <MarketMap label="Market map" name={name} value={map.value} currency={choice.currency} industries={map.industries} line={view.lastYear} />
       <ResearchChapter id="sources" label="Return by source">

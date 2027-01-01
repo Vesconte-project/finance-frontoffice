@@ -1,5 +1,6 @@
 import type { CompanyAsk, CompanyPage } from './country-companies'
 import { countryFigure, lineFigure, type ByCountry, type CountryFigure, type CountryLine, type LineFigure } from './country-figures'
+import { formatInstrumentDate } from './format'
 import type { IndicatorSources } from './indicator'
 import { OUTLINES } from './outlines'
 import { AFTER_INFLATION, BEFORE_INFLATION, COMMERCIAL_KINDS, HOMES, HOMES_PRICED, LOANS, LOAN_TYPES, PERCENT, type AveragePrice, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from './property'
@@ -22,7 +23,7 @@ const GAPS = (from: InstrumentDate, to: InstrumentDate) => [{ from, to, reason: 
 const line = (key: string, label: string, from: InstrumentDate, to: InstrumentDate, value: number, first = value): InstrumentSeries => ({ key, label, points: [{ date: from, value: first }, { date: to, value }] })
 /** Each range with a change of every line. */
 const ranges = (keys: readonly string[], series: readonly InstrumentSeries[], unit: 'percent' | 'points'): SeriesRange[] => keys.map((key) => ({
-  key, from: series[0].points[0].date, series, changes: series.map((one) => ({ series: one.key, value: 100.5, unit, decimals: 1, tone: 'neutral', period: key === 'All' ? 'since 2000' : `in ${parseInt(key, 10)} years` })),
+  key, from: series[0].points[0].date, series, changes: series.map((one) => ({ series: one.key, value: 100.5, unit, decimals: 1, tone: 'neutral', period: key === 'All' ? `since ${formatInstrumentDate(series[0].points[0].date)}` : `in ${parseInt(key, 10)} years` })),
 }))
 
 /* ---------- Property ---------- */

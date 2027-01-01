@@ -6,6 +6,7 @@ import { BreakdownBlock, MonthsBlock } from '@/components/instruments/pages/cred
 import { DebtProfitBlock, MaturitiesBlock, type DebtAhead } from '@/components/instruments/pages/company-debt'
 import { LendingBlock } from '@/components/instruments/pages/lending'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { bondFunds } from '@/lib/instruments/bond-funds-source'
@@ -15,6 +16,8 @@ import { lacksPremium, PREMIUM, withPremium } from '@/lib/instruments/extra-yiel
 import { inHand } from '@/lib/instruments/events-source'
 import { lendingStandards } from '@/lib/instruments/lending-source'
 import { findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
+import { timesOf } from '@/lib/instruments/times-source'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 
 /** What banks said of their loans stands across the page, over the new bonds that still wait. Without it the two places share a row. */
@@ -38,17 +41,19 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         if (came.state !== 'ready' || !lacksPremium(came.data)) return came
         const line = await marketStudy({ id, kind: 'credit', money: OWN_MONEY, line: PREMIUM })
         return line.state === 'ready' ? ready(withPremium(came.data, line.data)) : line
-      }), here = await inHand(parted)
+      }), times = timesOf('credit', id), [here, timesHere] = await Promise.all([inHand(parted), inHand(times)]), at = { name, page, first: study }
       return {
         real: {
-          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} range="10Y" waiting={waiting} /> },
+          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Extra yield" study={study} waiting={waiting} /> },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock {...at} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
           earned: { blocks: {
             'Extra yield breakdown': (waiting) => <BreakdownBlock name={name} page={page} first={study} answer={parted} here={here} waiting={waiting} />,
             'Months by extra yield': () => <MonthsBlock name={name} page={page} first={study} study={study} />,
           } },
         },
         // Without that line the page still says who published the rest.
-        foot: <SourceLines answers={[study, parted]} />,
+        foot: <SourceLines answers={[study, times, parted]} />,
       }
     },
     others: {

@@ -272,8 +272,8 @@ const fallsOf = (value: unknown, where: string, { since, to, below, gaps, span }
       ...(place > 0 && gaps?.some((gap) => gap.from > all[place - 1].date && gap.from <= date) ? { opens: true as const } : {}),
     }))
     return {
-      key: from, label: `Low in ${formatInstrumentDate(low)}`, depth, from, low, recovered, monthsDown: monthsTo(from, low), monthsBack: recovered === null ? null : monthsTo(low, recovered),
-      ...(until ? { until } : {}), now: recovered === null ? below.at(-1)?.value ?? null : null, ...(path.length ? { path } : {}),
+      key: from, label: `Low in ${formatInstrumentDate(low)}`, dates: `${formatInstrumentDate(from)} to ${formatInstrumentDate(recovered ?? until ?? to)}`, depth, from, low, recovered, monthsDown: monthsTo(from, low), monthsBack: recovered === null ? null : monthsTo(low, recovered),
+      now: recovered === null ? below.at(-1)?.value ?? null : null, ...(path.length ? { path } : {}),
     }
   })(value, where),
 })
