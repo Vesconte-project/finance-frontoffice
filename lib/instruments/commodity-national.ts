@@ -96,6 +96,8 @@ export function flowsOf({ place, stocks, flows }: National): FlowView[] {
       ...(lines.length === 1 ? [said(lines[0].title)] : []),
       ...(lines.some((line) => line.key === 'imports') && stocks.some((one) => one.key === 'strategicReserve') ? ['Imports include those for the strategic reserve.'] : []),
       ...(lines.some((line) => line.key === 'supplied') ? ['Products supplied are what left refineries and stores. They stand in for demand, which is not measured.'] : []),
+      // Beside what is of crude alone, on one scale with it.
+      ...(lines.some((line) => line.key === 'supplied') && lines.some((line) => line.key !== 'supplied') ? ['Products supplied are of all oil products, not of crude alone.'] : []),
     ].join(' '),
     charts: Array.from({ length: Math.ceil(lines.length / MOST) }, (_, at) => lines.slice(at * MOST, (at + 1) * MOST)).map((some) => ({
       key: some[0].key, unit: some[0].unit, series: some.map(({ series }) => series), gaps: some.flatMap(({ gaps }) => gaps), ranges: together(some),

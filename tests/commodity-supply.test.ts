@@ -352,6 +352,9 @@ test('lines of one unit and one rhythm share a chart, and none is left out', () 
   const [week, refineries] = flowsOf(weeksOf('qa-crude')), gas = flowsOf(weeksOf('qa-methane'))
   assert.deepEqual([week.meta, week.charts.map(({ series }) => series.length)], ['US, million barrels a day, average of each week', [4]])
   assert.deepEqual(gas.map(({ meta }) => meta), ['US, billion cubic feet, total of each month'])
+  // Products of all kinds stand beside crude alone, and the page says so; by themselves there is nothing to say.
+  assert.match(week.note, /Products supplied are of all oil products, not of crude alone\.$/)
+  assert.doesNotMatch(flowsOf(weeksOf('qa-crude', (own) => { own.flows = own.flows.filter(({ key }: Json) => key === 'supplied') }))[0].note, /crude alone/)
   // A part of a capacity is on a scale of its own, and changes by points.
   assert.deepEqual([refineries.label, refineries.meta, refineries.charts[0].ranges[0].changes[0].unit], ['Refineries', 'US, share of refinery capacity, average of each week', 'points'])
   assert.equal(refineries.note, 'Part of the capacity of refineries in use in the United States, week.')
