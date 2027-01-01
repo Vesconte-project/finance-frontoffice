@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * A page's choices (components/charts/ViewControls.tsx), on the parts gallery: each capsule opens its own list,
@@ -50,4 +51,38 @@ test('phone: one capsule opens every choice and stays open on one, then takes fo
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)
   await expect(all).toBeFocused()
+})
+
+for (const [base, tab] of [['/commodities/qa-oil', 'economy'], ['/currencies/qa-mark', 'rates'], ['/countries/qa-north', 'calendar']]) for (const width of [1440, 390]) test(`a list is of the page it was opened on, ${base}, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`${base}/${tab}`)
+  await hydrated(page)
+  await page.locator('[data-instrument-band]').getByRole('link', { name: 'Overview', exact: true }).filter({ visible: true }).click()
+  await expect(page).toHaveURL(new RegExp(`${base}$`))
+  await hydrated(page)
+  await page.locator('[data-instrument-band] [data-view-controls] > button').filter({ visible: true }).first().click()
+  const list = page.locator('dialog[open]')
+  await expect(list).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`${base}/${tab}$`))
+  await expect(list).toHaveCount(0)
+  // Nor does it open by itself on the way back to its page.
+  await page.goForward()
+  await expect(page).toHaveURL(new RegExp(`${base}$`))
+  await hydrated(page)
+  await expect(list).toHaveCount(0)
+})
+
+test('phone: a list that is open stays open when another choice comes, and the sheet then has both', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/commodities/qa-last-month', { waitUntil: 'commit' })
+  const band = page.locator('[data-instrument-band]'), list = page.getByRole('dialog', { name: 'Currency' })
+  await expect(async () => { if (!await list.isVisible()) await band.getByRole('button', { name: /^Currency: / }).filter({ visible: true }).click({ timeout: 500 }); await expect(list).toBeVisible({ timeout: 500 }) }).toPass({ timeout: 15_000 })
+  await expect(band.locator('[data-view-controls="1"]')).toHaveCount(1)
+  await expect(band.locator('[data-view-controls="2"]')).toHaveCount(1, { timeout: 15_000 })
+  await expect(list).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  await band.getByRole('button', { name: /^View: / }).click()
+  await expect(page.getByRole('dialog', { name: 'View' }).locator('details')).toHaveCount(2)
 })

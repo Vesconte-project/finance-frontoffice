@@ -66,8 +66,10 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const asked = useDisplayCurrencyParam()
   const views = given.flatMap<View>((view) => (isCurrency(view) ? [view] : [withAsked(view, searchParams?.get(view.param))].filter(drawn)))
   const places = kept.filter(({ param }) => !views.some((view) => view.param === param))
-  // Which list is open: one choice's, or `all` for the phone's sheet.
-  const [open, setOpen] = useState<string | null>(null)
+  // Which list is open: one choice's, or `all` for the phone's sheet. It is of the page it was opened on, and of a choice that is there.
+  const [opened, setOpened] = useState<{ what: string; on: string | null } | null>(null)
+  const open = opened && opened.on === pathname && (opened.what === 'all' ? views.length > 1 : views.some((view) => view.param === opened.what)) ? opened.what : null
+  const setOpen = (what: string | null) => setOpened(what === null ? null : { what, on: pathname })
   const opener = useRef<HTMLButtonElement | null>(null)
   const titleId = useId(), groupId = useId()
 

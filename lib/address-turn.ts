@@ -8,9 +8,6 @@
  *
  * A turn ends when the address becomes that of its page, and also when the router is done with it and the address did not: a link to
  * the page that is open, or a move to one of its chapters, calls the other one off. So no page is ever waited for that will not come.
- *
- * The control that asked can be made again while its page is on its way, as when another choice comes beside it. Nobody hears then what
- * becomes of that page, so it is asked for again by a control that is there, and what is chosen next waits for it like any other.
  */
 
 /** What a choice changes in the address: null takes the name out. */
@@ -110,11 +107,11 @@ function drop() {
   for (const one of dropped) one()
 }
 /** Ends the turn at the address that is here, and lets what waited go on: from its page, or from this one if the other was called off. */
-function settle(found: Turn, again: boolean, unheard = false) {
+function settle(found: Turn, again: boolean) {
   const here = window.location.href, drawn = isSame(here, found.ahead)
   if (!routes.size || !(drawn || (!again && isSame(here, found.from)))) return drop()
-  // A move to a chapter calls off a page that the reader still wants, and nobody hears of one whose control is gone. One that never comes, as an address that leads back here, is not asked for again.
-  const lost = !drawn && (unheard || new URL(here).hash !== new URL(found.from).hash) ? between(found.from, found.ahead) : {}
+  // A move to a chapter calls off a page that the reader still wants. One that never comes, as an address that leads back here, is not asked for again.
+  const lost = !drawn && new URL(here).hash !== new URL(found.from).hash ? between(found.from, found.ahead) : {}
   drops.clear()
   set(null)
   if (Object.keys(found.held).length) write(found.held)
@@ -130,9 +127,9 @@ export function lookAtAddress(): void {
   const found = kept()
   if (found) settle(found, true)
 }
-/** The router is done with the page of a turn, whether or not it came. `unheard`: the control that asked is gone, and will not hear of it. */
-export function turnEnded(id: number, unheard = false): void {
-  if (turn?.id === id) settle(turn, false, unheard)
+/** The router is done with the page of a turn, whether or not it came. */
+export function turnEnded(id: number): void {
+  if (turn?.id === id) settle(turn, false)
 }
 
 /** The page has something that asks: `route` goes to an address. With the last one gone the reader has left, unless others take its place in the same step, as on a page that is drawn. */
