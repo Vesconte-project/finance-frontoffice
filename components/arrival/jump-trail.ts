@@ -1,19 +1,16 @@
-import type { CompanyKind } from '../../lib/destinations'
-
 /** Where the reader was before a jump, and the address the jump left them at. */
 export type JumpStep = { from: string; top: number; to: string }
 
 /** What a page says of itself to the parts of the site outside its own layout. */
 export type PageFacts = {
-  company: { ticker: string; kind: CompanyKind | null; name: string } | null
+  /** The company or the fund it is of. `known`: its name is here. */
+  company: { ticker: string; known: boolean; name: string } | null
   /** The fund on the page, once its filings are known to have something to show. */
   filedBy: string | null
-  /** The page has tabs of its own at a company's kind of address: none of a company's places are on it. */
-  ownTabs: boolean
 }
 type JumpState = PageFacts & { trail: readonly JumpStep[] }
 
-let state: JumpState = { company: null, filedBy: null, ownTabs: false, trail: [] }
+let state: JumpState = { company: null, filedBy: null, trail: [] }
 let facts: PageFacts = state
 const listeners = new Set<() => void>()
 

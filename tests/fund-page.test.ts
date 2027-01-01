@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
-import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { AROUND, CLOSE_FROM, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough as readHistory, ROWS_FIRST } from '../lib/instruments/fund-reader'
 import { findFund, fundChanges, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, fundThrough, moneyAsked } from '../lib/instruments/fund-source'
@@ -161,7 +159,7 @@ test('what a fund owes is not followed, and is said', () => {
 
 test('what moves a fund: the figures of the answer, under the site’s names', () => {
   const answer = sent('QAFLC', 'exposure', 'currency=EUR'), { link, currency } = readMoves(answer, 'QAFLC')
-  assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/stocks/SPY'], ['Long US government bonds', 'TLT', '/stocks/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/stocks/QAFXC']])
+  assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/funds/SPY'], ['Long US government bonds', 'TLT', '/funds/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/funds/QAFXC']])
   assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.windows)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
   assert.equal(link!.basis, 'with payouts, in euros')
   assert.deepEqual(link!.factors[1].windows['3Y'].link, answer.others[1].windows[1].link)
@@ -496,17 +494,22 @@ async function withBackend(reply: (path: string, search: URLSearchParams) => Rep
 }
 const INDEX = '/v1/instruments/index'
 const index = (): Sent => ({ status: 200, body: { items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'currency:euro', kind: 'currency', name: 'Euro' }, ...instrumentFundRows()] } })
-const whole = (path: string, search: URLSearchParams): Reply => (path === INDEX ? index() : path === '/v1/currencies' ? { status: 200, body: currenciesFixture() } : instrumentFundFixture(path, search) ?? { status: 503, body: {} })
+const whole = (path: string, search: URLSearchParams): Reply => (path === INDEX ? index() : path === '/v1/currencies' ? { status: 200, body: currenciesFixture() } : path.startsWith('/v1/tickers/') ? { status: 404, body: { detail: 'not_found' } } : instrumentFundFixture(path, search) ?? { status: 503, body: {} })
 const down = (status: number, headers?: Record<string, string>): Sent => ({ status, body: { detail: 'no' }, headers })
 
-test('a fund with holdings has the page; a company, a fund without them and an unknown ticker do not', () => withBackend(whole, async (asked) => {
+test('every fund of the list has the page, also one whose holdings are not held; a company and an unknown ticker do not', () => withBackend(whole, async (asked) => {
   const found = await findFund('qaflc')
   assert.equal(found!.fund.name, 'Qa Large Companies ETF')
   assert.equal((await found!.band).value!.date, '2026-12-18')
-  assert.equal(await findFund('QAFNL'), null)
+  const without = await findFund('QAFNL')
+  assert.equal(without!.fund.name, 'Qa Unlisted Holdings ETF')
+  assert.ok((await without!.band).value, 'it has its price')
+  // Its Exposure has what its source says of its holdings, or their places.
+  assert.equal(await without!.has.exposure, true)
+  await without!.has.income
   asked.length = 0
-  // Neither asks for anything: the list is remembered, and so is the fund without one.
-  for (const ticker of ['QAA', 'QAZZ', 'QAFNL']) assert.equal(await findFund(ticker), null)
+  // Neither asks for anything: the list is remembered.
+  for (const ticker of ['QAA', 'QAZZ']) assert.equal(await findFund(ticker), null)
   assert.deepEqual(asked, [])
 }))
 
@@ -538,7 +541,7 @@ test('a backend without the two new reads leaves out the tabs that have nothing 
     assert.deepEqual(await fundIncome('QAFLC', 'EUR'), { state: 'ready', data: null })
     assert.deepEqual(await fundMoves('QAFLC', 'EUR', 'USD'), { state: 'ready', data: { missing: false, link: null, currency: null } })
     asked.length = 0
-    assert.deepEqual((await findFund('QAFLB'))!.has, { exposure: false, income: false })
+    assert.deepEqual(await tabsHad('QAFLB'), { exposure: false, income: false })
     assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [], 'one fund’s answer is enough for all')
     here = true
     const now = Date.now
@@ -547,25 +550,20 @@ test('a backend without the two new reads leaves out the tabs that have nothing 
   })
 })
 
-test('a page does not wait for what moves the fund, nor for what it paid', () => withBackend(whole, async (asked) => {
+test('a page does not wait for what moves the fund, nor for what it paid', () => withBackend(whole, async () => {
   const quick = globalThis.fetch, held: (() => void)[] = []
   globalThis.fetch = (input, init) => (/\/(exposure|income)/.test(String(input)) ? new Promise<Response>((resolve, reject) => { held.push(() => { quick(input, init).then(resolve, reject) }) }) : quick(input, init))
   const soon = (ticker: string) => Promise.race([findFund(ticker), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
   const found = await soon('QAFLC')
-  // What its list draws stands at once, on a server that has only just started too: nothing waits for the links to know that there is a tab.
-  assert.ok((await found!.band).value && found!.has.exposure === true && found!.has.income instanceof Promise)
+  // What its list draws needs no link, on a server that has only just started too.
+  assert.ok((await found!.band).value && await Promise.race([found!.has.exposure, new Promise((resolve) => { setTimeout(resolve, 1_500, 'waited').unref() })]) === true && found!.has.income instanceof Promise)
   // One country and no sectors: only the links can say.
   const bonds = await soon('QAFLB')
   assert.ok(bonds!.has.exposure instanceof Promise)
+  while (held.length < 3) await new Promise((resolve) => { setTimeout(resolve, 5) })
   assert.equal(held.length, 3)
   for (const send of held) send()
   assert.deepEqual([await found!.has.income, await bonds!.has.exposure], [true, true])
-  // A fund without a list is known before either is asked for.
-  held.length = 0
-  asked.length = 0
-  forgetListedFunds()
-  assert.equal(await findFund('QAFNL'), null)
-  assert.deepEqual([held.length, asked.filter((path) => /exposure|income/.test(path))], [0, []])
 }))
 
 test('a tab is there while nobody knows that it has nothing', async () => {
@@ -590,7 +588,7 @@ test('moves and payouts follow the reader’s currency, and stay in the fund’s
   }
 }))
 
-test('a list that cannot be read leaves every ticker its company page, and is not asked for again at once', () => withBackend((path) => (path === INDEX ? down(503) : whole(path, new URLSearchParams())), async (asked) => {
+test('a list that cannot be read makes no ticker a fund, and is not asked for again at once', () => withBackend((path) => (path === INDEX ? down(503) : whole(path, new URLSearchParams())), async (asked) => {
   assert.equal(await findFund('QAFLC'), null)
   assert.equal(await findFund('QAA'), null)
   assert.deepEqual(asked, [INDEX])
@@ -677,7 +675,7 @@ test('issuers still being added up do not hold back the page or the map, and tak
   }
 })
 
-test('a fund whose holdings do not come has its page at once, and one without a list is asked for again after a minute', async () => {
+test('a fund whose holdings do not come has its page at once, and one without a list has its list as soon as there is one', async () => {
   for (const reply of [down(500), down(503), down(429, { 'retry-after': '60' }), new Error('timeout')]) {
     await withBackend((path, search) => (path.endsWith('/members') ? reply : whole(path, search)), async () => {
       assert.equal((await findFund('QAFLC'))!.fund.symbol, 'QAFLC')
@@ -688,14 +686,15 @@ test('a fund whose holdings do not come has its page at once, and one without a 
   const now = Date.now
   await withBackend((path, search) => (lost && path.endsWith('/members') ? down(404) : whole(path, search)), async (asked) => {
     try {
-      assert.equal(await findFund('QAFLC'), null)
+      assert.ok(await findFund('QAFLC'))
+      assert.deepEqual(await fundMembers('QAFLC'), { state: 'ready', data: null })
+      assert.equal((await tabsHad('QAFLC')).exposure, true)
       lost = false
       asked.length = 0
-      Date.now = () => now() + 50_000
-      assert.equal(await findFund('QAFLC'), null)
-      assert.deepEqual(asked, [])
       Date.now = () => now() + 61_000
-      assert.ok(await findFund('QAFLC'))
+      const members = await fundMembers('QAFLC')
+      assert.ok(members.state === 'ready' && members.data)
+      assert.equal(asked.filter((path) => path.endsWith('/members')).length, 1)
     } finally { Date.now = now }
   })
 })
@@ -796,7 +795,7 @@ const listsOf = (slug: string, date: string) => [0, 1].map((page) => seen(slug, 
 
 test('an index has the list of the fund that follows it, under the fund’s name and its day', () => {
   const answer = seen('qa-followed', 'members'), { map, holdings } = readMembers(answer, 'index:qa-followed', TODAY)!, { through } = holdings.list
-  assert.deepEqual(through, { code: 'QAFLC', name: 'Qa Large Companies ETF', href: '/stocks/QAFLC', published: '2026-11-24', others: { count: 2, share: answer.others.weight * 100 } })
+  assert.deepEqual(through, { code: 'QAFLC', name: 'Qa Large Companies ETF', href: '/funds/QAFLC', published: '2026-11-24', others: { count: 2, share: answer.others.weight * 100 } })
   assert.deepEqual([holdings.list.date, holdings.list.old, holdings.itemName, holdings.table.symbol, holdings.table.count], ['2026-09-30', false, 'Share', 'index:qa-followed', 1230])
   assert.equal(map.ariaLabel, 'Shares held by QAFLC, by sector')
   // Two kinds of shares of one company are two lines, told apart by their tickers.
@@ -882,7 +881,13 @@ test('an index asks for its lists once each, and has none where the backend does
   })
 })
 
-test('the page of a fund waits for a list of holdings only while funds and companies share an address', () => {
-  const waits = /if \(hadPart\(code, 'list'\) === undefined\) \{\s*const members = await/.test(readFileSync('lib/instruments/fund-source.ts', 'utf8'))
-  assert.equal(waits, INSTRUMENT_KINDS.fund.basePath === INSTRUMENT_KINDS.company.basePath)
-})
+test('no page of a fund waits for its list of holdings', () => withBackend(whole, async () => {
+  const quick = globalThis.fetch
+  let send = () => {}
+  const gate = new Promise<void>((resolve) => { send = resolve })
+  globalThis.fetch = (input, init) => (/\/members/.test(String(input)) ? gate.then(() => quick(input, init)) : quick(input, init))
+  const found = await Promise.race([findFund('QAFLC'), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
+  assert.ok((await found!.band).value)
+  send()
+  assert.equal(await found!.has.exposure, true)
+}))

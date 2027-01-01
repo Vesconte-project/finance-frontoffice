@@ -1,27 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { PageFacts } from '../components/arrival/jump-trail'
-import { companyPage } from '../components/assistant/pages/company'
-import { OFFERS, offerFor } from '../lib/assistant-suggestions'
+import { companyPage, fundPage } from '../components/assistant/pages/company'
+import { FUND, OFFERS, offerFor } from '../lib/assistant-suggestions'
 import { findDestinations, namedDestination } from '../lib/destinations'
+import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { hasFilings } from '../lib/event-research'
 import { DESTINATIONS, type CompanyKind, type DestinationTab } from '../lib/page-map'
 
-const tabs = (Object.entries(OFFERS) as [CompanyKind, typeof OFFERS.equity][]).flatMap(([kind, offers]) =>
-  (Object.keys(offers) as DestinationTab[]).map((tab) => ({ kind, tab, ...offers[tab] })))
+const tabs: { kind: CompanyKind; tab: string; places: readonly string[]; questions: readonly string[] }[] = [
+  ...(Object.keys(OFFERS) as DestinationTab[]).map((tab) => ({ kind: 'equity' as const, tab, ...OFFERS[tab] })), { kind: 'fund', tab: 'overview', ...FUND },
+]
 
-/** The chapters of a fund that hold something. The others say "Being built". */
-const FUND_HOLDS = new Set(['overview.price', 'overview.technicals', 'rankings.standings', 'events.documents'])
-
-test('a fund is offered only places that hold something, on every tab', () => {
-  for (const tab of Object.keys(OFFERS.fund)) {
-    const { places, questions } = offerFor(tab, 'fund', null, true)
-    assert.deepEqual([places.length, questions.length], [4, 2], tab)
-    for (const { name, destination } of places) assert.ok(FUND_HOLDS.has(destination.id), `${tab}: ${name}`)
+test('a fund is offered places of its own page on every tab, and its filings only when it has some', () => {
+  for (const { key: tab } of INSTRUMENT_KINDS.fund.tabs) {
+    const { places, questions } = offerFor(tab, 'fund', null, { filed: true })
+    assert.deepEqual([places.length, questions.length], [5, 2], tab)
+    const ids = DESTINATIONS.filter(({ kinds }) => kinds.includes('fund')).map(({ id }) => id)
+    for (const { name, destination } of places) assert.ok(ids.includes(destination.id), `${tab}: ${name}`)
     // One that filed nothing, or is not known to have, is offered nothing about filings.
     const without = offerFor(tab, 'fund', null)
-    assert.deepEqual([without.places.map(({ name }) => name), without.questions], [['Price', 'Technicals', 'Rankings'], []], tab)
+    assert.deepEqual([without.places.map(({ name }) => name), without.questions], [['Price', 'Technicals', 'Holdings', 'Exposure', 'Distributions'], []], tab)
   }
+  // At one of the others, its filings take the free place.
+  assert.ok(offerFor('overview', 'fund', namedDestination('Price', 'fund'), { filed: true }).places.some(({ name }) => name === 'Filings'))
 })
 
 test('a company tab offers five short names that the field finds, and never the top of that tab', () => {
@@ -64,9 +66,9 @@ test('each tab has questions that the tools can answer, and none asks for advice
   }
 })
 
-test('until the kind is known, only what every company has', () => {
-  const { places, questions } = offerFor('overview', null, null)
-  assert.deepEqual(places.map(({ name }) => name), ['Valuation', 'Filings'])
+test('until the page has said who it is of, its places and no question', () => {
+  const { places, questions } = offerFor('overview', 'equity', null, { known: false })
+  assert.equal(places.length, 5)
   assert.deepEqual(questions, [])
   assert.deepEqual(offerFor('signals', 'equity', null), offerFor('overview', 'equity', null))
 })
@@ -77,11 +79,11 @@ test('a fund has filings to show once one was filed and has an address', () => {
   for (const rows of [[], [{ ...filed, domain: 'dividends' }], [{ ...filed, documentUrl: null }], [{ ...filed, occursAt: null }], [{ ...filed, occursAt: '2999-01-01' }]]) assert.equal(hasFilings(rows), false)
 })
 
-const nothing: PageFacts = { company: null, filedBy: null, ownTabs: false }
+const nothing: PageFacts = { company: null, filedBy: null }
 
 test('a company page is read from its address and from what it has said of itself so far', () => {
   const read = (path: string, facts: Partial<PageFacts>) => companyPage.read(path, { ...nothing, ...facts })!
-  const known = { company: { ticker: 'QAS', kind: 'equity' as const, name: 'Qa Short Inc.' }, filedBy: null }
+  const known = { company: { ticker: 'QAS', known: true, name: 'Qa Short Inc.' }, filedBy: null }
   // An address with no tab of its own is the overview.
   for (const [path, tab, where] of [['/stocks/qas', 'overview', 'QAS · Overview'], ['/stocks/QAS/valuation', 'valuation', 'QAS · Valuation'], ['/stocks/QAS/elsewhere', 'overview', 'QAS · Overview']] as const) {
     const page = read(path, known)
@@ -92,12 +94,18 @@ test('a company page is read from its address and from what it has said of itsel
   assert.ok(read('/stocks/QAS', { company: null, filedBy: null }).places.every(({ absent }) => absent))
   assert.ok(read('/stocks/QAS', known).places.every(({ absent }) => !absent))
   // Filings known of another fund say nothing of this one.
-  const fund = (filedBy: string | null) => read('/stocks/QAF', { company: { ticker: 'QAF', kind: 'fund', name: 'Qa Fund' }, filedBy }).offer(null).questions.length
+  const fund = (filedBy: string | null) => fundPage.read('/funds/QAF', { ...nothing, company: { ticker: 'QAF', known: true, name: 'Qa Fund' }, filedBy })!.offer(null).questions.length
   assert.ok(fund('QAF') > 0)
   assert.equal(fund('OTHF'), 0)
 })
 
-test('a page with tabs of its own at a company’s address has nothing of the assistant', () => {
-  assert.ok(companyPage.address.test('/stocks/QAFLC'))
-  for (const path of ['/stocks/QAFLC', '/stocks/QAFLC/holdings']) assert.equal(companyPage.read(path, { ...nothing, ownTabs: true }), null)
+test('a fund has its own places, all on its own page, its filings among them', () => {
+  assert.ok(!companyPage.address.test('/funds/QAFLC') && !fundPage.address.test('/stocks/QAS'))
+  const page = fundPage.read('/funds/qaflc/holdings', { ...nothing, company: { ticker: 'QAFLC', known: true, name: 'Qa Large Companies ETF' }, filedBy: 'QAFLC' })!
+  assert.equal(page.where, 'QAFLC · Holdings')
+  assert.deepEqual([page.context.subject, page.context.noun], ['fund:QAFLC', 'fund'])
+  for (const { href, part } of page.places) assert.ok(part && href.startsWith('/funds/QAFLC'), href)
+  for (const words of ['filings', 'sec filings', '10-K']) assert.equal(page.find(words)[0]?.href, '/funds/QAFLC#documents', words)
+  assert.equal(page.named('holdings')?.href, '/funds/QAFLC/holdings#all')
+  assert.ok(page.offer(null).questions.includes('What did it file last?'))
 })

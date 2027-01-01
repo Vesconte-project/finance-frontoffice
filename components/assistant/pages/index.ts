@@ -1,6 +1,6 @@
 import type { PageFacts } from '../../arrival/jump-trail'
 import type { ChatContext } from '../frame/protocol'
-import { companyPage } from './company'
+import { companyPage, fundPage } from './company'
 
 /** A place of a page the reader can be taken to. */
 export type PagePlace = {
@@ -40,4 +40,4 @@ export type AssistantPage = {
 }
 
 /** Every kind of page with the assistant. The rest of it reads these and names none. */
-export const ASSISTANT_PAGES: readonly AssistantPage[] = [companyPage]
+export const ASSISTANT_PAGES: readonly AssistantPage[] = [companyPage, fundPage]

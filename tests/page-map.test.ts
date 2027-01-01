@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { destinationById, destinationHref, findDestinations, namedDestination } from '../lib/destinations'
 import { companyHref } from '../lib/instruments/href'
-import { companyTabs } from '../lib/instruments/kinds'
+import { companyTabs, INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { FALLS_TITLE, RETURNS_TITLE } from '../lib/instruments/times'
-import { DESTINATIONS } from '../lib/page-map'
+import { DESTINATIONS, placeOn } from '../lib/page-map'
 
 // Compiled into .test-build/tests, so the sources are two levels up.
 const root = join(__dirname, '..', '..')
@@ -28,6 +28,8 @@ const TAB_SOURCES: Record<string, string[]> = {
   methodology: ['StockMethodologyResearch.tsx'],
 }
 
+const ofCompany = DESTINATIONS.filter(({ kinds }) => kinds.includes('equity')), ofFund = DESTINATIONS.filter(({ kinds }) => kinds.includes('fund'))
+
 /** Chapters no destination leads to, and why. A chapter that gets its data moves to the map. */
 const LEFT_OUT: Record<string, string> = {
   'overview.since-last-visit': 'Being built',
@@ -40,8 +42,6 @@ const LEFT_OUT: Record<string, string> = {
   'signals.signal-timeline': 'Signals are not published',
   'relationships.atlas-region': 'only signed in; related-companies is there for everyone',
   'business.depends-on': 'only for a company whose annual report was read',
-  'ownership.fund-structure': 'Being built',
-  'ownership.fund-units': 'Being built',
   'ai-research.ask': 'Being built',
   'ai-research.brief': 'Being built',
 }
@@ -61,10 +61,6 @@ function chaptersOf(tab: string): Map<string, string | null> {
   for (const [, id, rest] of code.matchAll(/<ResearchChapter\s+id="([^"]+)"\s*([^>]*)/g)) {
     found.set(id!, rest!.match(/^label="([^"]+)"/)?.[1] ?? found.get(id!) ?? null)
   }
-  if (tab === 'fundamentals') {
-    const fund = code.slice(code.indexOf('function FundChapters'))
-    for (const [, id, label] of fund.matchAll(/\{ key: '([^']+)', label: '([^']+)' \}/g)) found.set(id!, label!)
-  }
   // Two blocks that every kind of page has, each with its own title.
   for (const [, block, id] of code.matchAll(/<(Falls|Returns)Block [^>]*chapter="([^"]+)"/g)) found.set(id!, block === 'Falls' ? FALLS_TITLE : RETURNS_TITLE)
   for (const id of ['price', 'next-event']) if (new RegExp(`<(div|section) id="${id}"`).test(code)) found.set(id, null)
@@ -73,7 +69,7 @@ function chaptersOf(tab: string): Map<string, string | null> {
 
 test('the map holds exactly the chapters the company tabs draw, besides the named ones left out', () => {
   const drawn = Object.keys(TAB_SOURCES).flatMap((tab) => [...chaptersOf(tab).keys()].map((id) => `${tab}.${id}`)).sort()
-  const known = [...DESTINATIONS.map(({ tab, chapter }) => `${tab}.${chapter}`), ...Object.keys(LEFT_OUT)].sort()
+  const known = [...ofCompany.map(({ tab, chapter }) => `${tab}.${chapter}`), ...Object.keys(LEFT_OUT)].sort()
   assert.deepEqual(known, drawn)
   // Every chapter in the company code belongs to a tab above.
   const all = readdirSync(join(root, 'components/stocks'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && /<ResearchChapter\b/.test(source(join('components/stocks', file))))
@@ -86,14 +82,25 @@ test('the map holds exactly the chapters the company tabs draw, besides the name
 test('a destination is called what its chapter is called', () => {
   // Labels the page writes differently for each company, and two names that say more out of context.
   const own = new Set(['overview.price', 'events.next-event', 'rankings.standings', 'methodology.evidence', 'methodology.relationships', 'relationships.related-companies'])
-  for (const { id, tab, chapter, label } of DESTINATIONS) if (!own.has(id)) assert.equal(chaptersOf(tab).get(chapter), label, id)
+  for (const { id, tab, chapter, label } of ofCompany) if (!own.has(id)) assert.equal(chaptersOf(tab).get(chapter), label, id)
 })
 
 test('every destination is on a company tab, under the tab\'s own address', () => {
-  for (const { tab } of DESTINATIONS) {
+  for (const { tab } of ofCompany) {
     assert.ok(companyTabs(false).some(({ key }) => key === tab), tab)
     assert.equal(companyHref('QAS', tab), `/stocks/QAS${tab === 'overview' ? '' : `/${tab}`}`)
   }
+})
+
+test('every place of a fund is on a tab of its page, which has it', () => {
+  const code = ['overview', 'holdings', 'exposure', 'returns', 'income'].map((tab) => source(`components/instruments/pages/fund-${tab}.tsx`)).join('\n') + ['FundParts', 'FundPrices', 'FundGrowth'].map((file) => { try { return source(`components/instruments/fund/${file}.tsx`) } catch { return '' } }).join('\n')
+  for (const destination of ofFund) {
+    const { tab, chapter } = placeOn(destination, 'fund')
+    assert.ok(INSTRUMENT_KINDS.fund.tabs.some(({ key }) => key === tab), destination.id)
+    assert.equal(destinationHref('spy', destination, 'fund'), `/funds/SPY${tab === 'overview' ? '' : `/${tab}`}#${chapter}`)
+    assert.match(code, new RegExp(`(?:id[:=] ?|chapter=|ids=\\{\\[.*)['"]${chapter}['"]`), `${destination.id}: ${chapter}`)
+  }
+  assert.ok(ofFund.length > 10)
 })
 
 test('a published id stays: links in other systems carry it', () => {

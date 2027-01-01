@@ -44,9 +44,7 @@ export default async function StockAiResearch({ data }: { data: StockResearchDat
         </ResearchChapter>
         <ResearchChapter id="brief" label="Research brief" band>
           <BeingBuilt size="chart">
-            {data.kind === 'fund'
-              ? `A short brief on ${data.name}, built from its holdings, signals and events, with a citation for each point, is being added.`
-              : `A short brief on ${data.name}, built from its signals, fundamentals and events, with a citation for each point, is being added.`}
+            {`A short brief on ${data.name}, built from its signals, fundamentals and events, with a citation for each point, is being added.`}
           </BeingBuilt>
         </ResearchChapter>
       </div>

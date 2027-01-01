@@ -24,6 +24,7 @@ const baseInput = {
 test('route pattern collapses dynamic segments so usage aggregates per route', () => {
   assert.equal(routePattern('/stocks/AAPL'), '/stocks/[ticker]')
   assert.equal(routePattern('/stocks/BRK.B/financials'), '/stocks/[ticker]/financials')
+  assert.equal(routePattern('/funds/SPY/holdings'), '/funds/[ticker]/holdings')
   assert.equal(routePattern('/dashboard/research/9f8c2a1b-77de-4a10-9d31-1a2b3c4d5e6f'), '/dashboard/research/[id]')
   assert.equal(routePattern('/'), '/')
   assert.equal(routePattern('/pricing'), '/pricing')

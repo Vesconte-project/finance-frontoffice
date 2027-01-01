@@ -111,15 +111,6 @@ test('the header knows of the score as long as the Overview shows it', async () 
   }
 })
 
-test('a fund has no figures and no score once open, and what it has today until then', async () => {
-  const open = await overview(answers('open'), 'QAFUND')
-  assert.equal(open.sent.isFund, true)
-  assert.doesNotMatch(open.html, OLD)
-  assert.doesNotMatch(open.html, /data-company-figures/)
-  const closed = await overview(answers('closed'), 'QAFUND')
-  assert.match(closed.html, /Funds are not scored as companies/)
-})
-
 test('the switch is asked beside the summary, and an answer that takes too long is one that was not read', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { page, asked } = site(() => new Promise(() => {}), summaryOf('QAS'))

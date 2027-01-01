@@ -17,6 +17,9 @@ export type TabDraw = (view: TabView) => ReactNode | Promise<ReactNode>
  */
 export type TickerTabProps = { ticker: string; searchParams: Promise<Record<string, string | string[] | undefined>> }
 
+/** The controls at the end of the band's line; the one beside the search and the menu of a phone; and a line of that menu. */
+export type BandActions = { wide: ReactNode; phone: ReactNode; row: ReactNode }
+
 /** One instrument's page: its band, and what each of its tabs draws. */
 export type InstrumentContent = {
   identity: InstrumentIdentity
@@ -24,6 +27,8 @@ export type InstrumentContent = {
   tabs: Readonly<Record<string, TabDraw | null>>
   /** The band, where the kind has one of its own. It is drawn inside the frame, so it can stream. */
   band?: ReactNode
+  /** What a reader can do with it, in the shared band. Given by the source, so that no other kind sends its code. */
+  actions?: BandActions
   /** What has to be known before any tab is shown, around the tab. */
   gate?: (tab: ReactNode) => ReactNode
   /** What the frame has of the tab the page is opened on, where its source has no one answer (`code` of the source). */
@@ -78,6 +83,8 @@ export type InstrumentContents = Readonly<Record<string, InstrumentContent>>
 export type InstrumentSource = {
   kind: InstrumentKind
   find: (slug: string) => Promise<InstrumentContent | null>
+  /** The kind an address of this place really names, when it is another: its page is there. Null too while nobody can tell. */
+  elsewhere?: (slug: string) => Promise<InstrumentKind | null>
   /** What fetches the code of the tab the page is opened on, for the frame: a part of the page that is drawn before any tab. */
   code?: ReactNode
 }

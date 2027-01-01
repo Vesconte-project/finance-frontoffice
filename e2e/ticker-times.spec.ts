@@ -4,7 +4,7 @@ import { streamed } from './fixtures/streaming'
 /**
  * The falls of shares and the returns by period on the Events tab of a company (made-up answers of the stub):
  * QAS has both, QAK is young and of another country, QAL's come seconds late and QAM has none.
- * QAFNL and QAFILED are funds without a page of their own, the second one late.
+ * QAFILED is a fund whose figures come late; the page of a fund has both blocks on its Overview.
  */
 
 const falls = (page: Page) => page.locator('#falls'), returns = (page: Page) => page.locator('#returns')
@@ -37,7 +37,7 @@ test('a young company of another country says since when it has prices, and each
   await expect(returns(page)).toContainText('in South Korean won')
 })
 
-for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room that was kept for them, at any width, in letters a little narrower or wider (${ticker})`, async ({ page }) => {
+for (const [ticker, path] of [['QAL', '/stocks/QAL/events'], ['QAFILED', '/funds/QAFILED']] as const) test(`late figures come into the room that was kept for them, at any width, in letters a little narrower or wider (${ticker})`, async ({ page }) => {
   test.setTimeout(60_000)
   const widths = [320, 344, 360, 375, 380, 390, 412, 430, 640, 680, 744, 768, 860, 868, 900, 960, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
   const at = async (width: number) => { await page.setViewportSize({ width, height: 900 }); await page.waitForFunction((wide) => innerWidth === wide, width) }
@@ -46,7 +46,7 @@ for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room t
     return document.fonts.status === 'loaded' && blocks.every((one) => one && (one.querySelector('[aria-busy="true"]') !== null) === waits) && blocks.map((one) => one!.getBoundingClientRect().height)
   }, { ids, waits }, { timeout: 15_000 }).then((seen) => seen.jsonValue() as Promise<number[]>)
   await at(widths[0]!)
-  await page.goto(`/stocks/${ticker}/events`, { waitUntil: 'commit' })
+  await page.goto(path, { waitUntil: 'commit' })
   await tall(true)
   for (const width of widths) { await at(width); kept.push(await tall(true)) }
   await tall(false)
@@ -63,13 +63,13 @@ for (const ticker of ['QAL', 'QAFILED']) test(`late figures come into the room t
   expect(off).toEqual([])
 })
 
-// The same figures late and in hand: a company, and a fund that has no page of its own. The room is that of six falls with every line that a font may break, and these have five.
+// The same figures late and in hand: of a company and of a fund. The room is that of six falls with every line that a font may break, and these have five.
 for (const [width, falling] of [[1440, 72], [768, 116], [390, 156]] as const) test(`late figures leave no hole under them (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
-  for (const [late, soon] of [['QAL', 'QAS'], ['QAFILED', 'QAFNL']] as const) {
+  for (const [late, soon] of [['/stocks/QAL/events', '/stocks/QAS/events'], ['/funds/QAFILED', '/funds/QAFNL']] as const) {
     const tall: number[][] = []
-    for (const ticker of [late, soon]) {
-      await page.goto(`/stocks/${ticker}/events`)
+    for (const path of [late, soon]) {
+      await page.goto(path)
       await expect(falls(page).getByRole('table')).toBeVisible({ timeout: 15_000 })
       await expect(returns(page).getByRole('table')).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
@@ -88,12 +88,12 @@ test('a place without figures is being built, and keeps its heading', async ({ p
   }
 })
 
-test('a fund with a page of its own opens there from the address of a company’s events, and its falls are asked for once', async ({ page }) => {
+test('a fund opens its own page from the address of a company’s events, and its falls are asked for once', async ({ page }) => {
   // No other test opens the overview or the events of this fund.
   const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`, asked = async () => (await (await fetch(`${stub}/__qa/calls?instrument=QAFEO`)).json() as string[]).filter((read) => read.includes('/times'))
   await asked()
   await page.goto('/stocks/QAFEO/events')
-  await expect(page).toHaveURL(/\/stocks\/QAFEO$/)
+  await expect(page).toHaveURL(/\/funds\/QAFEO$/)
   await expect(falls(page)).toBeVisible()
   await streamed(page)
   expect(await asked()).toHaveLength(1)

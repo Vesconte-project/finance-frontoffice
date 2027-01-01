@@ -74,7 +74,7 @@ test('the name of the fund leads to its page, and what is new or gone is read fr
   const link = changes.getByRole('link', { name: 'QAFLC', exact: true })
   await link.focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/stocks\/QAFLC$/)
+  await expect(page).toHaveURL(/\/funds\/QAFLC$/)
 })
 
 test('an index without a list, or whose figures do not name their fund, waits as before', async ({ page }) => {

@@ -42,8 +42,11 @@ const FIXTURE_TICKERS = {
   QAQP: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
-  // In the search list, with no list of holdings: it keeps this page (instrument-funds.mjs).
+  QAFLC: { name: 'Qa Large Companies ETF', price: 135.55, change: 0.57, changePercent: 0.42, marketCapText: null, assetType: 'etf' },
+  // In the search list, with no list of holdings: its page says what its source does of them (instrument-funds.mjs).
   QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
+  // A fund whose prices are in pence: what its page reads bar by bar is as the exchange quotes it.
+  QAFGB: { name: 'Qa Pence Fund ETF', price: 7500, change: 120, changePercent: 1.63, marketCapText: null, assetType: 'etf', exchange: 'LSE', currency: 'GBp', region: 'GB' },
   QAFILED: { name: 'Qa Filing Fund ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '4980000000000' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '1030000000000' },
@@ -328,12 +331,24 @@ export function tickerSummaryFixture(ticker) {
       returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [],
       profile: [], portfolio: [], distributions: [], risk: [],
     } } : {}),
+    ...(FUND_PROFILES[ticker] ? { profile: { ticker, aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance', aboutFetchedAt: '2026-10-30T23:55:00Z', returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [], profile: [], portfolio: [], distributions: [], risk: [], ...FUND_PROFILES[ticker] } } : {}),
     componentMissingInputs: [],
     ...(ticker === 'QAPART' ? { scorecard: partialScorecardFixture() } : {}),
     // A newly listed company's score is not built yet (as in e2e/fixtures/personal.mjs).
     ...(ticker === 'QANEW' ? { scorecard: pendingScorecardFixture() } : {}),
     ...listingsFixture(ticker),
   }
+}
+
+/** What the source of a fund says of it. QAFNL's whole list is not held, so its largest holdings and its sectors are these. */
+const FUND_PROFILES = {
+  QAFLC: { about: 'An invented fund that holds the largest companies of an invented market, each by its size.', profile: [{ label: 'Fund family', value: 'Qa Funds' }, { label: 'Category', value: 'Large Blend' }] },
+  QAFNL: {
+    about: 'An invented fund whose holdings are not in any filing that is read. It buys shares of companies of every size.',
+    profile: [{ label: 'Fund family', value: 'Qa Funds' }, { label: 'Website', value: 'https://funds.example.test' }],
+    holdings: [['QAS', 'Qa Short Inc.', 7.25], ['QAM', 'Quality Assurance Micro Devices, Inc.', 5.5], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', null]].map(([symbol, name, weightPercent]) => ({ symbol, name, weightPercent })),
+    sectorWeights: [['Technology', 41.2], ['Healthcare', 18.75], ['Energy', 3.1]].map(([sector, weightPercent]) => ({ sector, weightPercent })),
+  },
 }
 
 const SCORE_LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
@@ -983,6 +998,7 @@ export function tickerCorporateActionsFixture(ticker) {
 const FIGURE_UNITS = {
   operating_margin: 'fraction', net_margin: 'fraction', dividend_yield: 'fraction', payout_ratio: 'fraction',
   market_cap: 'amount', net_cash: 'amount', dividend_rate: 'amount', trailing_annual_dividend_rate: 'amount',
+  expense_ratio: 'fraction', total_assets: 'amount', beta_3y: 'ratio', turnover_rate: 'fraction',
 }
 
 /** Latest fundamentals for the summary: the figures the Overview and Fundamentals share. */
@@ -994,6 +1010,8 @@ export function tickerLatestFundamentalsFixture(ticker) {
     QAP: [['operating_margin', 'Operating Margin', 0.214], ['net_cash', 'Net Cash', 2e9]],
     // It paid nothing in the last year, and its source gives no payout ratio now.
     QAFUND: [['dividend_rate', 'Dividend Rate', 0], ['dividend_yield', 'Dividend Yield', 0], ['payout_ratio', 'Payout Ratio', null, 'not_in_reply']],
+    QAFLC: [['total_assets', 'Total Assets', 41e9], ['dividend_yield', 'Dividend Yield', 0.013], ['beta_3y', 'Beta 3y', 1.02], ['expense_ratio', 'Expense Ratio', 0.0009]],
+    QAFNL: [['total_assets', 'Total Assets', 2.1e9], ['dividend_rate', 'Dividend Rate', 0.62], ['dividend_yield', 'Dividend Yield', 0.015], ['beta_3y', 'Beta 3y', 0.94], ['turnover_rate', 'Turnover Rate', 0.21]],
     QAYIELD: [['dividend_rate', 'Dividend Rate', 1.04], ['dividend_yield', 'Dividend Yield', 0.12], ['payout_ratio', 'Payout Ratio', 2.5],
       ['trailing_annual_dividend_yield', 'Trailing Annual Dividend Yield', 0.12], ['trailing_annual_dividend_rate', 'Trailing Annual Dividend Rate', 1.04]],
   }[ticker] ?? []

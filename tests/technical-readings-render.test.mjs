@@ -41,7 +41,7 @@ const STANDINS = {
   'next/dynamic': { default: () => () => null },
   'next/navigation': { usePathname: () => '/', useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
 }
-const PAGE = 'components/stocks/StockOverviewClient.tsx', PAGE_HOOKS = new Set([PAGE, 'components/charts/price/usePriceHistory.ts'])
+const PAGE = 'components/stocks/StockOverviewClient.tsx', PAGE_HOOKS = new Set([PAGE, 'components/stocks/ListingTechnicals.tsx', 'components/charts/price/usePriceHistory.ts'])
 /** The hooks of the company page while `companyPage` runs it, and React's own for the parts it draws. */
 let running = null
 const PAGE_STANDINS = {
@@ -71,7 +71,7 @@ function load(file) {
 }
 
 const { differenceRows, otherLevels, priceUnit, RsiLine, scaledRows } = load('components/stocks/TechnicalReadings.tsx')
-const { default: TechnicalsChapter } = load('components/stocks/TechnicalsChapter.tsx')
+const { default: TechnicalsChapter } = load('components/stocks/TechnicalsChapter.tsx'), { default: ListingTechnicals } = load('components/stocks/ListingTechnicals.tsx')
 const { default: TechnicalHistoryPanel, drawnFor } = load('components/stocks/TechnicalHistoryPanel.tsx')
 const { latestReadings, technicalHistory } = load('lib/technical-readings.ts')
 const { formatDay } = load('lib/format-date.ts')
@@ -317,10 +317,10 @@ async function companyPage(first) {
     const html = renderToStaticMarkup(tree)
     return { chapter: part(html, '<section id="signals"', '</section>'), line: part(html, '<dl class="TechnicalReadings.line"', '</dl>'), related: part(html, '<section id="relationships"', '</section>') }
   }
-  const chapterOf = (node) => (Array.isArray(node) ? node.map(chapterOf).find(Boolean) : node?.type === TechnicalsChapter ? node : node?.props ? chapterOf(node.props.children) : undefined)
+  const chapterOf = (node) => (Array.isArray(node) ? node.map(chapterOf).find(Boolean) : node?.type === ListingTechnicals ? node : node?.props ? chapterOf(node.props.children) : undefined)
   return {
     draw: (more = {}) => { props = { ...props, ...more }; return draw() },
-    press: (timeframe) => { chapterOf(tree).props.onTimeframe(timeframe); return draw() },
+    press: (timeframe) => { chapterOf(tree).props.technicals.setTimeframe(timeframe); return draw() },
   }
 }
 
@@ -397,14 +397,14 @@ test('the readings change with the prices: a refreshed year, and the complete hi
   assert.deepEqual(await waiting.draw({ fullOhlc: history(full) }), await fresh(year, '1W'))
 })
 
-test('the company page hands the readings over and never reads one', () => {
-  const page = readFileSync(PAGE, 'utf8').replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, '')
-  for (const part of ['TechnicalsChapter', 'RsiLine']) assert.match(page, new RegExp(`<${part}[^>]*?\\sreadings=\\{readings\\}`))
+test('the page hands the readings over and never reads one', () => {
+  const codeOf = (file) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, '').replace(/^import .*/gm, '').replace(/'[^'\n]*'|"[^"\n]*"/g, '')
   // Made once, passed on as a prop, and nothing else: no helper may take them all and answer with a word.
-  const left = page
-    .replace('const technicals = useMemo(() => technicalHistory(technicalPrices.rows, signalTimeframe, technicalPrices.midway), [technicalPrices, signalTimeframe])', '')
-    .replace('const readings = useMemo(() => latestReadings(technicals), [technicals])', '')
-    .replace(/\s(readings|history)=\{(readings|technicals)\}/g, '')
-    .replace(/'[^'\n]*'|"[^"\n]*"/g, '')
-  assert.doesNotMatch(left, /\b(readings|technicals)\b/)
+  const block = codeOf('components/stocks/ListingTechnicals.tsx'), page = codeOf(PAGE)
+  const made = ['const history = useMemo(() => technicalHistory(prices.rows, timeframe, prices.midway), [prices, timeframe])', 'const readings = useMemo(() => latestReadings(history), [history])', 'history, readings, timeframe, setTimeframe, currency,']
+  for (const line of made) assert.ok(block.includes(line), line)
+  assert.doesNotMatch(made.reduce((left, line) => left.replace(line, ''), block), /\b(readings|history)\b/)
+  const given = ['const technicals = useTechnicals(history)', '<RsiLine readings={technicals.readings} history={technicals.history} timeframe={technicals.timeframe} through={technicals.through} weekly={technicals.weekly} failed={technicals.failed} />', 'technicals={technicals}']
+  for (const line of given) assert.ok(page.includes(line), line)
+  assert.doesNotMatch(given.reduce((left, line) => left.replace(line, ''), page), /\b(readings|technicals)\b/)
 })

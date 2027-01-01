@@ -84,14 +84,22 @@ function HeroPriceChart({
  * Usage: `<PriceChart ticker={ticker} history={usePriceHistory(…)} facts={…} />`, inside a column. `facts` stand under the chart,
  * across from the ranges.
  */
-export default function PriceChart({ ticker, history, facts }: { ticker: string; history: PriceHistory; facts?: ReactNode }) {
+export default function PriceChart({ ticker, history, facts, opens = 'line', onLine, onClose }: {
+  ticker: string; history: PriceHistory; facts?: ReactNode
+  /** What it shows first. */
+  opens?: 'line' | 'candles' | 'expanded'
+  /** Where the page has a line of its own: the reader goes back to that one. */
+  onLine?: () => void
+  /** After the expanded chart, where that is all the reader asked for. */
+  onClose?: () => void
+}) {
   const {
     state, fullState, fullResolution, completeOhlcData, dailyOhlcData, dailyResolution, dailyIsWholeHistory, ranges, range, chooseRange, canExpand,
     chartBars, fullChartBars, recentChartBars, barsConverted, chartCurrency, listingName, displayCurrency, chartConversion, currencyNotice, historyNotice,
   } = history
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(opens === 'expanded')
   // Line or candles, shared with the expanded chart for this visit.
-  const [kind, setKind] = useState<'line' | 'candles'>('line')
+  const [kind, setKind] = useState<'line' | 'candles'>(opens === 'candles' ? 'candles' : 'line')
   // The corner buttons step aside while a measurement is on the chart.
   const [measuring, setMeasuring] = useState(false)
   const expandButtonRef = useRef<HTMLButtonElement>(null)
@@ -137,7 +145,7 @@ export default function PriceChart({ ticker, history, facts }: { ticker: string;
             aria-pressed={showCandles}
             aria-label={showCandles ? 'Show line' : 'Show candles'}
             data-chart-kind-toggle=""
-            onClick={() => setKind((kind) => (kind === 'candles' ? 'line' : 'candles'))}
+            onClick={() => (kind === 'candles' && onLine ? onLine() : setKind(kind === 'candles' ? 'line' : 'candles'))}
           >
             {showCandles ? <ChartLine size={16} aria-hidden="true" /> : <ChartCandlestick size={16} aria-hidden="true" />}
           </button>
@@ -147,7 +155,7 @@ export default function PriceChart({ ticker, history, facts }: { ticker: string;
         <Suspense fallback={null}>
           <ExpandedChartDialog
             open
-            onClose={() => setExpanded(false)}
+            onClose={() => { setExpanded(false); onClose?.() }}
             ticker={ticker}
             currency={chartCurrency}
             bars={fullChartBars}

@@ -20,13 +20,14 @@ const chart = ({ children }) => children({ width: 900, height: 320 })
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/read-client': { browserRead: () => new Promise(() => {}) },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   '@/components/instruments/Related': { default: ({ label, connections }) => React.createElement('section', null, `${label} ${connections.length}`) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
   // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
   'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
-  'next/navigation': { usePathname: () => '/stocks/QAFLC', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
+  'next/navigation': { usePathname: () => '/funds/QAFLC', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
 }
 function load(file) {
   if (loaded.has(file)) return loaded.get(file)
@@ -45,7 +46,7 @@ function load(file) {
   return exports
 }
 
-const [{ Exposure }, { Holdings }, { Income }, { Overview }] = ['exposure', 'holdings', 'income', 'overview'].map((tab) => load(`components/instruments/pages/fund-${tab}.tsx`))
+const [{ Exposure }, { Holdings }, { Income }, { Overview }, { Returns }] = ['exposure', 'holdings', 'income', 'overview', 'returns'].map((tab) => load(`components/instruments/pages/fund-${tab}.tsx`))
 const read = load('lib/instruments/fund-reader.ts')
 const FilterChip = load('components/ui/FilterChip.tsx').default
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
@@ -57,14 +58,23 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 
 const today = '2026-12-19'
 const timesOf = (id) => { const { status, body } = instrumentTimesFixture(`/v1/instruments/${id}/times`); return ready(status === 200 ? load('lib/instruments/times-reader.ts').readTimes(body, id, 'fund') : null) }
-const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, times: timesOf(id), timesHere: timesOf(id).settled, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false, today)), ...other })
-const holdingsOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready(read.readOverlap(answer(id, 'overlap'), id)), ...other })
+const figure = (key, label, value) => ({ key, label, value, reason: null })
+/** What the source of a fund says of it. */
+const ABOUT = { description: 'It holds the largest companies.', source: 'Source: Yahoo Finance · retrieved Oct 30, 2026', facts: [{ label: 'Type', value: 'ETF' }, { label: 'Website', value: 'funds.example.test' }], portfolio: [figure('total_assets', 'Total Assets', '$41.00B')], exposure: [figure('largest', 'Largest Sector', 'Technology (41.20%)')], distributions: [figure('dividend_yield', 'Dividend Yield', '1.30%')], risk: [figure('beta', 'Beta 3y', null)], holdings: [{ key: 'QAS', name: 'QAS · Qa Short Inc.', weight: 7.25 }], sectors: [{ name: 'Technology', weight: 41.2 }] }
+const NOTHING = { description: null, source: null, facts: [], portfolio: [], exposure: [], distributions: [], risk: [], holdings: [], sectors: [] }
+const about = ready(ABOUT)
+const overviewOf = (id, other = {}) => ({ code: id, about, page: `/funds/${id}`, times: timesOf(id), timesHere: timesOf(id).settled, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false, today)), ...other })
+const holdingsOf = (id, other = {}) => ({ code: id, page: `/funds/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready({ overlap: read.readOverlap(answer(id, 'overlap'), id) }), ...other })
+
+const ON_OVERVIEW = ['Growth', 'About the fund', 'Falls of 20% or more', 'Returns by period', 'Technicals', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC', 'Related companies']
 
 test('a real fund draws the blocks it has figures for, and no empty one', () => {
   const overview = draw(Overview, overviewOf('QAFLC'))
-  assert.deepEqual(headings(overview), ['Growth', 'Falls of 20% or more', 'Returns by period', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
+  assert.deepEqual(headings(overview), ON_OVERVIEW)
   assert.match(textOf(overview), /Related funds/)
   assert.doesNotMatch(textOf(overview), /Return breakdown|soon/i)
+  // Our score and the figures of a company are of companies.
+  assert.doesNotMatch(overview, /data-company-figures|\bscored?\b/i)
   const holdings = draw(Holdings, holdingsOf('QAFLC'))
   assert.deepEqual(headings(holdings), ['Largest holdings', 'Concentration', 'All holdings', 'Fund overlap'])
   assert.doesNotMatch(textOf(holdings), /Valuation|Yield/)
@@ -83,7 +93,7 @@ test('a fund of bonds starts with the years they fall due, and says when no fund
 
 test('a block that did not come says so in its own place, and the others are drawn', () => {
   const page = draw(Overview, overviewOf('QAFLC', { inside: FAILED }))
-  assert.deepEqual(headings(page), ['Growth', 'Falls of 20% or more', 'Returns by period', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
+  assert.deepEqual(headings(page), ON_OVERVIEW)
   assert.match(textOf(page), /Related funds 1\d/)
   assert.equal(textOf(page).match(/Try again/g).length, 1)
 })
@@ -118,7 +128,7 @@ test('a fund without prices says so where its growth stands, and one fund compar
   const text = textOf(draw(Overview, overviewOf('QAFMI')))
   assert.match(text, /Growth .*No prices for QAFMI/)
   assert.doesNotMatch(text, /Try again/)
-  const one = draw(Holdings, holdingsOf('QAFLB', { overlap: ready({ data: null, compared: 1, floor: 5 }) }))
+  const one = draw(Holdings, holdingsOf('QAFLB', { overlap: ready({ overlap: { data: null, compared: 1, floor: 5 } }) }))
   assert.match(textOf(one), /The one other fund compared shares less than 5% with QAFLB\./)
 })
 
@@ -200,8 +210,8 @@ test('a measure the fund has no figure for is not there, and without any there i
   assert.equal(textOf(draw(Overview, overviewOf('QAFLC', { related: LIMIT }))).match(/in about 4 minutes/g).length, 1)
 })
 
-const exposureOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, river: ready(read.readMembers(answer(id, 'members'), id, today).river), moves: ready(read.readMoves(answer(id, 'exposure'), id)), ...other })
-const incomeOf = (id) => ({ code: id, page: `/stocks/${id}`, income: ready(read.readIncome(answer(id, 'income'), id)) })
+const exposureOf = (id, other = {}) => ({ code: id, about: ready(NOTHING), hasList: settled(true), page: `/funds/${id}`, river: ready(read.readMembers(answer(id, 'members'), id, today).river), moves: ready(read.readMoves(answer(id, 'exposure'), id)), ...other })
+const incomeOf = (id) => ({ code: id, about, page: `/funds/${id}`, income: ready(read.readIncome(answer(id, 'income'), id)) })
 
 test('exposure says how much of the fund has a sector, and draws only what is known', () => {
   const shares = draw(Exposure, exposureOf('QAFLC')), text = textOf(shares)
@@ -229,13 +239,15 @@ test('what a fund is known not to have is given no place while the rest comes', 
 test('the page of a fund asks for nothing of Exposure that the fund is known not to have', async () => {
   const asked = [], source = 'lib/instruments/fund-source', tabs = 'components/instruments/tabs/fund', nothing = () => null
   const wait = (name) => async () => { asked.push(name); return { state: 'ready', data: null } }
-  STANDINS[`@/${source}`] = { findFund: async () => ({ fund: { symbol: 'QAFLB', name: 'Qa Bonds ETF', currency: 'USD', line: null }, band: Promise.resolve({ value: null, change: null }), has: { exposure: true, income: Promise.resolve(false) } }), fundMembers: wait('members'), fundMoves: wait('exposure'), moneyAsked: async () => null }
+  STANDINS[`@/${source}`] = { findFund: async () => ({ fund: { symbol: 'QAFLB', name: 'Qa Bonds ETF', currency: 'USD', line: null }, band: Promise.resolve({ value: null, change: null }), has: { exposure: true, income: Promise.resolve(false) } }), fundAbout: wait('about'), fundMembers: wait('members'), fundMoves: wait('exposure'), moneyAsked: async () => null }
   STANDINS[`@/${tabs}`] = { Exposure: nothing, Holdings: nothing, Income: nothing, Overview: nothing }
+  STANDINS['@/lib/stock-ticker-chrome'] = { savedBy: async () => null }
   const content = await load('components/instruments/pages/fund.tsx').default.find('QAFLB'), { sawPart } = load('lib/instruments/listed-funds.ts')
   // One tab is known; the other comes with its answer.
-  assert.deepEqual([Object.keys(content.tabs), Object.keys(content.unsure)], [['overview', 'holdings', 'exposure', 'income'], ['income']])
-  const drawn = async () => { asked.length = 0; const { type, props } = content.tabs.exposure({}), { river, moves } = type(props).props; await new Promise((resolve) => { setTimeout(resolve) }); return [river !== null, moves !== null, [...asked].sort().join()] }
+  assert.deepEqual([Object.keys(content.tabs), Object.keys(content.unsure)], [['overview', 'holdings', 'exposure', 'returns', 'income'], ['income']])
+  const drawn = async () => { asked.length = 0; const { type, props } = content.tabs.exposure({}), { river, moves } = type(props).props; await new Promise((resolve) => { setTimeout(resolve) }); return [river !== null, moves !== null, [...new Set(asked)].filter((name) => name !== 'about').sort().join()] }
   assert.deepEqual(await drawn(), [true, true, 'exposure,members'])
+  sawPart('QAFLB', 'list', true)
   sawPart('QAFLB', 'spread', false)
   assert.deepEqual(await drawn(), [false, true, 'exposure'])
   sawPart('QAFLB', 'spread', true)
@@ -245,11 +257,12 @@ test('the page of a fund asks for nothing of Exposure that the fund is known not
 
 test('income leads with the last whole year, and says how far the open one goes', () => {
   const page = draw(Income, incomeOf('QAFLC')), text = textOf(page)
-  assert.deepEqual(headings(page), ['Payouts by year', 'Value and payouts'])
+  assert.deepEqual(headings(page), ['Payouts by year', 'Value and payouts', 'Distributions'])
   assert.match(text, /\$2\.62 a share in 2025/)
   assert.match(text, /2026 goes to Dec 18, 2026 \. A payout counts on the first day the share trades without it\./)
   assert.match(text, /With payouts as cash \+/)
-  assert.doesNotMatch(text, /Next payout|[Yy]ield|came from dividends/)
+  // A yield is only the one its source gives, under its own title.
+  assert.doesNotMatch(text.slice(0, text.indexOf('Distributions')), /Next payout|[Yy]ield|came from dividends/)
   // The newest payout has not come: the page says once where its figures end, and not that the year goes on.
   const late = textOf(draw(Income, incomeOf('QAFIS')))
   assert.equal(late.match(/These figures end on Dec 16, 2026 , before a payout that is not confirmed yet\./g).length, 1)
@@ -269,4 +282,30 @@ test('both tabs say each way an answer can fail once, and keep what came', () =>
     // Prices are the fund's, whatever the block is called.
     if (state === REFUSED) for (const text of [textOf(exposure), income]) assert.match(text, / QAFLC prices didn’t load/)
   }
+})
+
+test('what the source of a fund says of it has its place on each tab', () => {
+  const overview = draw(Overview, overviewOf('QAFLC')), income = draw(Income, incomeOf('QAFLC')), returns = draw(Returns, { code: 'QAFLC', page: '/funds/QAFLC', about })
+  for (const words of ['It holds the largest companies.', 'Source: Yahoo Finance · retrieved Oct 30, 2026', 'Fund facts', 'Total Assets', '$41.00B']) assert.ok(textOf(overview).includes(words), words)
+  assert.match(overview, /<a href="https:\/\/funds\.example\.test\/" target="_blank" rel="noreferrer">/)
+  assert.match(textOf(income), /Distributions .*Dividend Yield 1\.30%/)
+  // A figure that is missing keeps its name.
+  assert.match(textOf(returns), /Risk .*Beta 3y/)
+  // Its holdings and sectors stand only where the whole list is not held: they would be said twice.
+  const held = draw(Exposure, exposureOf('QAFLC', { about })), without = draw(Exposure, exposureOf('QAFLC', { about, hasList: settled(false), river: ready(null) }))
+  assert.ok(headings(held).includes('Exposure figures') && !headings(held).includes('Sectors'))
+  assert.match(textOf(without), /Largest holdings .*QAS · Qa Short Inc\. 7\.3%.*Sectors .*Technology 41\.2%/)
+})
+
+test('a fund without a list keeps every block and says that it is being built; one that did not load says so', () => {
+  const none = draw(Holdings, holdingsOf('QAFLC', { holdings: ready(null), through: ready(null), overlap: ready(null) }))
+  for (const name of ['Concentration', 'All holdings', 'Fund overlap']) assert.ok(headings(none).includes(name), name)
+  assert.equal(none.match(/Being built/g).length, 4)
+  assert.doesNotMatch(textOf(none), /didn.t load/)
+  const failed = draw(Holdings, holdingsOf('QAFLC', { holdings: FAILED, through: FAILED, overlap: FAILED }))
+  assert.doesNotMatch(failed, /Being built/)
+  assert.match(textOf(failed), /didn.t load/)
+  assert.match(draw(Overview, overviewOf('QAFLC', { inside: ready(null) })), /each as large as its part of the fund/)
+  // Nothing said of it: the places say what will be there.
+  assert.match(textOf(draw(Overview, overviewOf('QAFLC', { about: ready(NOTHING) }))), /What the fund invests in, and why, is being added\./)
 })

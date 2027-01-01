@@ -6,17 +6,16 @@ import { priceLabel } from '@/lib/currency'
 import { parseTrackedListings, type TrackedListings } from '@/lib/display-currency'
 import { figuresAreOpen } from '@/lib/figures-open'
 import { isAccountClosing } from '@/lib/platform-client'
-import { resolveStockAsset, type StockAssetBadge, type StockAssetKind } from '@/lib/stock-asset-kind'
 import { getTickerPageSummary } from '@/lib/ticker-data'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
+import type { Saved } from '@/lib/instruments/view'
 import { isTickerInWatchlist } from '@/lib/watchlist'
 
 export type StockTickerChromeData = {
   ticker: string
   displayName: string
-  assetBadgeLabel: StockAssetBadge
-  /** Company or fund, as the tabs draw it; null when the summary did not load. */
-  kind: StockAssetKind | null
+  /** Whether the summary came: without it nothing is known of the company. */
+  loaded: boolean
   /** The label of the listing's prices (`priceLabel`). */
   currency: string | null
   exchange: string | null
@@ -35,11 +34,13 @@ export type StockTickerChromeData = {
   listings: TrackedListings | null
   /** Whether the Overview still shows our score: until the companies' figures are open. */
   hasScore: boolean
-  watchlist: {
-    signedIn: boolean
-    initialInWatchlist: boolean
-    unavailable?: boolean
-  }
+  watchlist: Saved
+}
+
+/** Whether a listing is on the watchlist of the reader, as the star takes it. */
+export async function savedBy(ticker: string): Promise<Saved> {
+  const saved = await readSaved(ticker)
+  return { signedIn: saved !== 'visitor', initialInWatchlist: saved === true, unavailable: saved === null }
 }
 
 /** Whether the company is on the reader's watchlist; null when that could not be read. */
@@ -57,27 +58,18 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
   const ticker = tickerRaw.trim().toUpperCase()
   const [summary, saved, figuresOpen] = await Promise.all([
     getTickerPageSummary(ticker).catch(() => null),
-    readSaved(ticker),
+    savedBy(ticker),
     figuresAreOpen(),
   ])
 
   const quote = summary?.quote
   const displayName = quote?.name?.trim() || ticker
-  const asset = summary
-    ? resolveStockAsset({
-        assetType: summary.asset?.assetType,
-        ticker,
-        name: displayName,
-        latestFundamentals: summary.latestFundamentals,
-      })
-    : null
   const lifecycle = lifecycleView(summary)
   const current = lifecycle.state === 'available'
   return {
     ticker,
     displayName,
-    assetBadgeLabel: asset?.badge ?? 'Equity',
-    kind: asset?.kind ?? null,
+    loaded: summary !== null,
     currency: priceLabel(ticker, summary?.asset?.currency),
     exchange: summary?.asset?.exchange ?? null,
     price: current ? quote?.price ?? summary?.marketStats?.lastPrice ?? null : null,
@@ -87,10 +79,6 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     listingMark: listingMark(lifecycle, calendarDay(summary?.coverage?.lastPriceDate)),
     listings: parseTrackedListings(summary?.listings),
     hasScore: !figuresOpen,
-    watchlist: {
-      signedIn: saved !== 'visitor',
-      initialInWatchlist: saved === true,
-      unavailable: saved === null,
-    },
+    watchlist: saved,
   }
 }

@@ -25,8 +25,6 @@ import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 import {
   getConvertedOhlc,
   getOhlcData,
-  getTickerFundamentals,
-  type TickerFundamentals,
 } from '@/lib/finance'
 import {
   ohlcBackendFailureResult,
@@ -44,7 +42,6 @@ import {
 import { nextResults } from '@/lib/event-research'
 import { scorecardFromTickerSummary } from '@/lib/ticker-page-scorecard'
 import { canonicalTickerStats, marketCapCurrency, marketCapFromText } from '@/lib/ticker-page-stats'
-import { resolveStockAsset } from '@/lib/stock-asset-kind'
 import type { TickerTabProps } from '@/lib/instruments/page'
 
 function singleSearchParam(value: string | string[] | undefined): string | null {
@@ -279,21 +276,8 @@ export default async function CompanyOverview({ ticker, searchParams }: TickerTa
       return income.available ? annualSeries(income.rows, 'revenue') : null
     })
   )
-  const [dailyOhlcResult, fundamentals] = await runWithBackendRequestLogContext(
-    requestLogContext,
-    () =>
-      Promise.all([
-        // Reported prices: the first paint's chart and the technical readings. The display-currency
-        // bars are a separate, streamed read below (ENG-272 review).
-        loadStockOhlcDataset(requestLogContext, tickerSummary.coverage, 365),
-        loadOptionalStockDataset<TickerFundamentals | null>(
-          requestLogContext,
-          `/tickers/${ticker}/profile`,
-          null,
-          () => getTickerFundamentals(ticker)
-        ),
-      ])
-  )
+  // Reported prices: the first paint's chart and the technical readings. The display-currency bars are a separate, streamed read below.
+  const dailyOhlcResult = await runWithBackendRequestLogContext(requestLogContext, () => loadStockOhlcDataset(requestLogContext, tickerSummary.coverage, 365))
 
   logStockPageEvent('info', 'render data ready', requestLogContext, {
     hasOhlc: dailyOhlcResult.rows.length > 0,
@@ -352,14 +336,6 @@ export default async function CompanyOverview({ ticker, searchParams }: TickerTa
   const displayName = marketQuote?.name ?? quote?.name ?? ticker
   // Spec "Instrument type as the single source V1": the registry decides; the old
   // name-and-list guess applies only when the registry type is unknown.
-  const resolvedAsset = resolveStockAsset({
-    assetType: tickerSummary.asset?.assetType,
-    ticker,
-    name: displayName,
-    latestFundamentals,
-  })
-  const isEtf = resolvedAsset.kind === 'fund'
-
   const canonicalStats = canonicalTickerStats({
     snapshotProfileMarketCap: tickerSummary.profile?.marketCap,
     fundamentalsMarketCap: fundamentalsSummary?.marketCap,
@@ -399,7 +375,6 @@ export default async function CompanyOverview({ ticker, searchParams }: TickerTa
     : marketCapNumeric !== null
       ? formatCompactMoney(marketCapNumeric, marketCapCurrency(tickerSummary))
       : canonicalStats.marketCapText ?? null
-  const holdings = isEtf ? fundamentals?.holdings ?? [] : []
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -426,15 +401,12 @@ export default async function CompanyOverview({ ticker, searchParams }: TickerTa
         ticker={ticker}
         companyName={displayName}
         currency={currency}
-        isFund={isEtf}
         historicalChartState={historicalChartState}
         fullOhlc={fullOhlcPromise}
         dailyOhlcData={dailyOhlcResult.rows}
         dailyResolution={dailyOhlcResult.resolution ?? null}
         displayOhlc={displayOhlcPromise}
         marketCap={marketCapValue}
-        holdings={holdings}
-        sectorWeights={fundamentals?.sectorWeights ?? []}
         nextResults={nextResults(tickerSummary.nextEarnings)}
         relatedAssets={relatedAssetsPromise}
         relationshipsGate={relationshipsGate}

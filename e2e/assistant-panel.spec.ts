@@ -3,7 +3,8 @@ import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 import { readyMessage } from '../components/assistant/frame/protocol'
 import { ASSISTANT_COPY } from '../lib/assistant-copy'
 import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
-import { DESTINATIONS } from '../lib/page-map'
+import { DESTINATIONS, placeOn } from '../lib/page-map'
+import { destinationHref } from '../lib/destinations'
 import { searchHref } from '../lib/search/href'
 import { normalizeTickerIndexPayload } from '../lib/ticker-search'
 import { openFeatures } from './fixtures/features'
@@ -102,20 +103,19 @@ for (const path of ['/stocks/QAS', '/calendar']) test(`closed, ${path} carries n
 test.describe('finding a part', () => {
   test.beforeEach(({ context, baseURL }) => openFeatures(context, baseURL))
 
-  test('a fund found in the search leaves the panel behind, and Back to the company brings the star again', async ({ page }) => {
+  test('a fund found in the search keeps the panel, with the places of a fund, and Back brings those of the company', async ({ page }) => {
     await openPanel(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('qaflc')
     await expect(page.locator('.site-header').getByRole('option').first()).toContainText('QAFLC')
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/stocks\/QAFLC$/)
+    await expect(page).toHaveURL(/\/funds\/QAFLC$/)
     await expect(page.locator('[data-instrument-page="fund"]')).toBeVisible()
-    await expect(panel(page)).toBeHidden()
-    await expect(launch(page)).toBeHidden()
-    await expect(page.locator('html')).not.toHaveAttribute('data-page-room')
+    const go = panel(page).getByRole('list', { name: 'Go to' }).getByRole('button')
+    await expect(go).toHaveText(['Price', 'Technicals', 'Holdings', 'Exposure', 'Distributions'])
     await page.goBack()
     await expect(page.locator('[data-ticker-chrome="ready"]')).toBeVisible()
-    await expect(launch(page)).toBeVisible()
+    await expect(go.first()).toHaveText('Revenue')
   })
 
   test('the page of the companies has its whole width and nothing of the panel, and Back to the company brings the star again', async ({ page, context }) => {
@@ -163,36 +163,36 @@ test.describe('finding a part', () => {
 
   // The headings with other words than the list of places, and the places that have nothing to show of these two.
   const HEADINGS: Record<string, string> = {
-    'equity overview.price': 'Quick Read', 'fund overview.price': 'Quick Read',
-    'equity rankings.standings': 'Where QAS stands', 'fund rankings.standings': 'Where QAFUND stands',
-    'equity relationships.related-companies': 'Related companies', 'fund relationships.related-companies': 'Related companies',
-    'equity methodology.relationships': 'Relationships', 'fund methodology.relationships': 'Relationships',
-    'fund methodology.evidence': 'Signal and technical readings',
+    'equity overview.price': 'Quick Read', 'equity rankings.standings': 'Where QAS stands', 'equity relationships.related-companies': 'Related companies',
+    'equity methodology.relationships': 'Relationships',
+    'fund overview.price': 'Growth', 'fund fundamentals.portfolio': 'About the fund', 'fund financials.fund-financials': 'About the fund', 'fund valuation.multiples': 'Price to earnings',
+    'fund fundamentals.exposure': 'Exposure per $100', 'fund business.exposure': 'Exposure per $100', 'fund events.timeline': 'Payout dates', 'fund relationships.related-companies': 'Related companies', 'fund business.what-it-holds': 'All holdings', 'fund business.distributions-risk': 'Risk',
   }
   const BEING_ADDED = 'not on Vesconte yet'
   const NOT_HERE = 'not on this page'
   const NOTHING: Record<string, string> = {
     'equity relationships.related-companies': BEING_ADDED,
-    'fund fundamentals.portfolio': BEING_ADDED, 'fund fundamentals.risk': BEING_ADDED,
-    'fund valuation.multiples': BEING_ADDED, 'fund events.timeline': BEING_ADDED, 'fund events.documents': NOT_HERE,
-    'fund relationships.related-companies': BEING_ADDED, 'fund business.what-it-holds': BEING_ADDED,
+    // The made-up answers have none of these of this fund: a block that it does not have is not on its page.
+    'fund valuation.multiples': NOT_HERE, 'fund events.timeline': NOT_HERE, 'fund events.documents': NOT_HERE,
+    'fund relationships.related-companies': BEING_ADDED,
   }
-  for (const figures of ['open', 'closed']) for (const [kind, ticker] of [['equity', 'QAS'], ['fund', 'QAFUND']] as const) {
+  for (const figures of ['open', 'closed']) for (const [kind, ticker] of [['equity', 'QAS'], ['fund', 'QAFLC']] as const) {
     test(`with the companies’ figures ${figures}, every place of ${kind === 'fund' ? 'a fund' : 'a company'} is on its tab, by its name`, async ({ page, context, baseURL }) => {
       test.setTimeout(240_000)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await context.addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`access=${figures};qa=open`), url: baseURL! }])
-      await openPanel(page, `/stocks/${ticker}`)
+      await openPanel(page, `${kind === 'fund' ? '/funds' : '/stocks'}/${ticker}`)
       await expect(page.locator('[data-company-figures]')).toHaveCount(figures === 'open' && kind === 'equity' ? 1 : 0)
-      await expect(page.locator('[data-overview-grade]')).toHaveCount(figures === 'open' ? 0 : 1)
-      for (const { id, tab, chapter, label } of DESTINATIONS.filter(({ kinds }) => (kinds as readonly string[]).includes(kind))) {
-        const nothing = NOTHING[`${kind} ${id}`]
+      await expect(page.locator('[data-overview-grade]')).toHaveCount(figures === 'closed' && kind === 'equity' ? 1 : 0)
+      for (const destination of DESTINATIONS.filter(({ kinds }) => (kinds as readonly string[]).includes(kind))) {
+        const { id, label } = destination, { chapter } = placeOn(destination, kind), [path] = destinationHref(ticker, destination, kind).split('#'), nothing = NOTHING[`${kind} ${id}`]
         await field(page).fill(label)
         await page.getByRole('option').filter({ hasText: label }).first().click()
         await expect(place(page), id).toContainText(nothing ? `${label}: ${nothing}` : `Showing ${label}`, { timeout: 30_000 })
-        await expect(page, id).toHaveURL((url) => url.pathname === `/stocks/${ticker}${tab === 'overview' ? '' : `/${tab}`}`)
+        await expect(page, id).toHaveURL((url) => url.pathname === path)
         if (nothing === NOT_HERE) continue
-        await expect(page.locator(`#${chapter}-label`), id).toHaveText(HEADINGS[`${kind} ${id}`] ?? label)
+        // The first block of a tab has its title inside its panel.
+        await expect(page.locator(`#${chapter}-label`).or(page.locator(`div#${chapter} h2`)).first(), id).toHaveText(HEADINGS[`${kind} ${id}`] ?? label)
         await expect(page.locator(`#${chapter}`), id).toBeInViewport()
       }
     })
@@ -557,20 +557,18 @@ test.describe('finding a part', () => {
 
   test('a fund is offered its filings only when it has some', async ({ page }) => {
     const offered = panel(page).getByRole('button', { name: 'Filings', exact: true })
-    await openPanel(page, '/stocks/QAFILED')
+    await openPanel(page, '/funds/QAFILED')
     await expect(offered).toBeVisible()
     await offered.click()
-    await expect(page).toHaveURL(/\/stocks\/QAFILED\/events#documents$/)
-    // One the search lists too: without a list of holdings it has a company's page, and its places are there.
-    await openPanel(page, '/stocks/QAFNL')
+    await expect(page).toHaveURL(/\/funds\/QAFILED#documents$/)
+    await expect(place(page)).toContainText('Showing Filings and documents', { timeout: 30_000 })
+    await openPanel(page, '/funds/QAFNL')
     const technicals = panel(page).getByRole('button', { name: 'Technicals', exact: true })
     await expect(technicals).toBeVisible()
     await expect(offered).toHaveCount(0)
     await field(page).fill('exposure')
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/stocks\/QAFNL\/(?:fundamentals|business)#exposure$/)
-    // Nothing is served about what it holds, and the panel says so there.
-    await expect(place(page)).toContainText('Exposure: not on Vesconte yet')
+    await expect(page).toHaveURL(/\/funds\/QAFNL\/exposure#exposure$/)
   })
 
   test('the start offers places, which go there and give way to others, and questions', async ({ page }) => {
@@ -819,16 +817,14 @@ test.describe('finding a part', () => {
     await expect(page.locator('[data-assistant]')).toHaveCount(0)
   })
 
-  test('the pages being built, an indicator and the funds with a page of their own have no star and their whole width', async ({ page }) => {
+  test('the pages being built, and an indicator, have no star and their whole width', async ({ page }) => {
     test.setTimeout(240_000)
     await page.setViewportSize({ width: 1440, height: 900 })
     const beingBuilt = normalizeTickerIndexPayload({ items: WITHOUT_FIGURES }, null)!.items.map((item) => searchHref({ item }))
     expect(beingBuilt.length).toBeGreaterThan(9)
-    // Shares, bonds, and one whose holdings did not come: its page is a fund's all the same.
-    const funds = ['/stocks/QAFLC', '/stocks/QAFLB', '/stocks/QAFUN']
     await openPanel(page)
     await expect.poll(() => page.evaluate(() => document.body.clientWidth)).toBeLessThan(1440)
-    for (const href of [...beingBuilt, '/economy/qa-prices', '/economy/qa-year/releases', ...funds, ...['holdings', 'exposure', 'income'].map((tab) => `/stocks/QAFLC/${tab}`), '/countries']) {
+    for (const href of [...beingBuilt, '/economy/qa-prices', '/economy/qa-year/releases', '/countries']) {
       await page.evaluate((to) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(to), href)
       await expect(page).toHaveURL(new RegExp(`${href}$`), { timeout: 30_000 })
       await expect(page.locator(href === '/countries' ? 'h1' : '[data-instrument-page]').first(), href).toBeVisible()
@@ -836,7 +832,7 @@ test.describe('finding a part', () => {
       await expect(panel(page), href).toBeHidden()
       expect(await page.evaluate(() => document.body.clientWidth), href).toBe(1440)
     }
-    for (const href of ['/stocks/QAFLC', '/indices/sp-500']) {
+    for (const href of ['/commodities/qa-oil', '/indices/sp-500']) {
       await page.goto(href)
       await expect(page.locator('[data-instrument-page]')).toBeVisible()
       await quiet(page)

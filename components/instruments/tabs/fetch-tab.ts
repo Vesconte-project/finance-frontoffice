@@ -14,8 +14,7 @@ function here<Value>(value: Value) {
 
 /** The tab that the address of an instrument is of: the end of it, or the first one. */
 export const openedTab = (pathname: string) => pathname.split('/')[3] ?? 'overview'
-/** False of a fund: its address is a ticker, which can be a company, and a company has no tab of a fund. */
-const isOpened = (kind: InstrumentKind, key: string) => typeof window !== 'undefined' && kind !== 'fund' && window.location.pathname.startsWith(`${INSTRUMENT_KINDS[kind].basePath}/`) && openedTab(window.location.pathname) === key
+const isOpened = (kind: InstrumentKind, key: string) => typeof window !== 'undefined' && window.location.pathname.startsWith(`${INSTRUMENT_KINDS[kind].basePath}/`) && openedTab(window.location.pathname) === key
 
 /** Ends the wait of each block that waits for its code now. */
 const WAITING = new Set<() => void>()

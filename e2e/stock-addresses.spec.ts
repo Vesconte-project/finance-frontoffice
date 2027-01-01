@@ -1,8 +1,8 @@
 import { expect, test, type APIRequestContext } from './fixtures/test'
 
 /**
- * What the server answers at every address under a ticker: of a company, of a fund with a page of its own and of one without, of a
- * listing that is paused or not tracked, and of a ticker that did not load. A change of how these pages are made changes none of it.
+ * What the server answers at every address of a listing: of a company, of a fund, whose page is under `/funds`, of a listing that is
+ * paused or not tracked, and of a ticker that did not load. A change of how these pages are made changes none of it.
  */
 type Answer = {
   status: number
@@ -42,47 +42,71 @@ const related = (code: string) => `Where ${code} sits on the weekly market atlas
 const overviewOf = (code: string, name = code) => `Price history, technical readings, fundamentals and relationships for ${name} (${code}).`
 const from = <Value>(entries: [string, Value][]) => Object.fromEntries(entries) as Record<string, Value>
 
-/** The same under every ticker. `as` is the ticker as the address writes it. */
+/** The same under every ticker of `/stocks`. `as` is the ticker as the address writes it. */
 const common = (as: string): Record<string, Answer> => ({
+  // Only funds have these tabs: the address leads to their place, which knows who is one.
+  ...from(FUND_TABS.map((tab) => [`/${tab}?currency=EUR`, { status: 308, to: `/funds/${as}/${tab}?currency=EUR`, by: 'header', forgotten: false }])),
   // An old address leads on before the page is asked for, so it is the same for a fund and for a ticker that does not load.
   ...from(Object.entries(OLD_TABS).map(([tab, now]) => [`/${tab}?currency=EUR`, { status: 308, to: `/stocks/${as}/${now}?currency=EUR`, by: 'header', forgotten: false }])),
   ...from(SIGNALS.map((tab) => [`/${tab}?family=trend`, { status: 307, to: `/stocks/${as}?family=trend`, by: 'header', forgotten: false }])),
-  ...from(['nothing-here', 'rankings/more', 'Financials', 'Holdings'].map((tab) => [`/${tab}`, { status: 404, title: 'Not found · Vesconte', robots: 'noindex | noindex, nofollow' }])),
+  ...from(['nothing-here', 'rankings/more', 'Financials'].map((tab) => [`/${tab}`, { status: 404, title: 'Not found · Vesconte', robots: 'noindex | noindex, nofollow' }])),
 })
 
 /** A page with a company's tabs. */
-const withCompanyTabs = (code: string, { title, name, as = code }: { title: string; name?: string; as?: string }): Record<string, Answer> => ({
+const withCompanyTabs = (code: string, { title, name }: { title: string; name?: string }): Record<string, Answer> => ({
   '': { status: 200, title: `${title} · Vesconte`, description: overviewOf(code, name) },
   ...from(Object.entries(COMPANY_TABS).map(([tab, label]) => [`/${tab}`, { status: 200, title: `${code} ${label} · Vesconte`, ...(tab === 'relationships' ? { description: related(code) } : {}) }])),
-  ...from(FUND_TABS.map((tab) => [`/${tab}?currency=EUR`, { status: 307, to: `/stocks/${code}`, by: 'header', forgotten: true }])),
+  ...common(code),
+})
+
+/** A fund asked for as a company: every tab leads to its page, and the browser is told to forget it, as a list decides who is a fund. */
+const fundAsCompany = (code: string, as = code): Record<string, Answer> => ({
+  ...from(['', ...Object.keys(COMPANY_TABS).map((tab) => `/${tab}`)].map((end) => [`${end}?currency=EUR`, { status: 308, to: `/funds/${code}?currency=EUR`, by: 'header', forgotten: true }])),
   ...common(as),
 })
 
-const fundPage = (code: string, title: string, as = code): Record<string, Answer> => ({
+const fundPage = (code: string, title: string): Record<string, Answer> => ({
   '': { status: 200, title: `${title} · Vesconte` },
-  ...from(Object.entries({ holdings: 'Holdings', exposure: 'Exposure', income: 'Income' }).map(([tab, label]) => [`/${tab}`, { status: 200, title: `${code} ${label} · Vesconte` }])),
-  // Tabs that no fund has figures for yet.
-  ...from(Object.entries({ returns: 'Returns', cost: 'Cost & trading' }).map(([tab, label]) => [`/${tab}?currency=EUR`, { status: 200, to: `/stocks/${code}?currency=EUR`, by: 'page', permanent: false, title: `${code} ${label} · Vesconte` }])),
-  ...from(Object.keys(COMPANY_TABS).map((tab) => [`/${tab}?currency=EUR`, { status: 307, to: `/stocks/${code}`, by: 'header', forgotten: true }])),
-  ...common(as),
+  ...from(Object.entries({ holdings: 'Holdings', exposure: 'Exposure', returns: 'Returns', income: 'Income' }).map(([tab, label]) => [`/${tab}`, { status: 200, title: `${code} ${label} · Vesconte` }])),
+  // A tab that no fund has figures for yet.
+  '/cost?currency=EUR': { status: 200, to: `/funds/${code}?currency=EUR`, by: 'page', permanent: false, title: `${title.split(' · ')[1]} · Vesconte` },
 })
 
-const LISTINGS: readonly [what: string, as: string, answers: Record<string, Answer>][] = [
-  ['a company', 'QAS', withCompanyTabs('QAS', { title: 'QAS · Qa Short stock', name: 'Qa Short Inc.' })],
-  ['a company in small letters', 'qas', withCompanyTabs('QAS', { title: 'QAS · Qa Short stock', name: 'Qa Short Inc.', as: 'qas' })],
-  ['a company with a dot in its ticker', 'QA.B', withCompanyTabs('QA.B', { title: 'QA.B · Qa Second Shares', name: 'Qa Second Shares Inc.' })],
-  ['a paused company', 'QASUSP', withCompanyTabs('QASUSP', { title: 'QASUSP · Qa Suspended Company stock', name: 'Qa Suspended Company' })],
-  ['a company that is not tracked', 'QAENDED', withCompanyTabs('QAENDED', { title: 'QAENDED · Qa Retired Holdings stock', name: 'Qa Retired Holdings Inc.' })],
-  ['a fund without a page of its own', 'QAFUND', withCompanyTabs('QAFUND', { title: 'QAFUND · Qa World Shares', name: 'Qa World Shares' })],
-  ['a ticker that did not load', 'NO.NE', withCompanyTabs('NO.NE', { title: 'NO.NE' })],
-  ['a fund', 'QAFLC', fundPage('QAFLC', 'QAFLC · Qa Large Companies ETF')],
-  ['a fund in small letters', 'qaflc', fundPage('QAFLC', 'QAFLC · Qa Large Companies ETF', 'qaflc')],
+/** Another listing asked for as a fund. */
+const notAFund = (code: string): Record<string, Answer> => ({
+  ...from(['', ...FUND_TABS.map((tab) => `/${tab}`)].map((end) => [`${end}?currency=EUR`, { status: 308, to: `/stocks/${code}?currency=EUR`, by: 'header', forgotten: true }])),
+  '/valuation?currency=EUR': { status: 308, to: `/stocks/${code}/valuation?currency=EUR`, by: 'header', forgotten: true },
+})
+
+/** A ticker in small letters: each tab leads to the one address that has it. */
+const inCapitals = (to: string, tabs: string[]) => from(['', ...tabs.map((tab) => `/${tab}`)].map((end) => [`${end}?currency=EUR`, { status: 308, to: `${to}${end}?currency=EUR`, by: 'header', forgotten: true } as Answer]))
+
+const LISTINGS: readonly [what: string, at: string, answers: Record<string, Answer>][] = [
+  ['a company', '/stocks/QAS', withCompanyTabs('QAS', { title: 'QAS · Qa Short stock', name: 'Qa Short Inc.' })],
+  ['a company in small letters', '/stocks/qas', inCapitals('/stocks/QAS', Object.keys(COMPANY_TABS))],
+  ['a company with a dot in its ticker', '/stocks/QA.B', withCompanyTabs('QA.B', { title: 'QA.B · Qa Second Shares', name: 'Qa Second Shares Inc.' })],
+  ['a paused company', '/stocks/QASUSP', withCompanyTabs('QASUSP', { title: 'QASUSP · Qa Suspended Company stock', name: 'Qa Suspended Company' })],
+  ['a company that is not tracked', '/stocks/QAENDED', withCompanyTabs('QAENDED', { title: 'QAENDED · Qa Retired Holdings stock', name: 'Qa Retired Holdings Inc.' })],
+  ['a ticker that did not load', '/stocks/NO.NE', withCompanyTabs('NO.NE', { title: 'NO.NE' })],
+  ['a fund', '/funds/QAFLC', fundPage('QAFLC', 'QAFLC · Qa Large Companies ETF')],
+  ['a fund in small letters', '/funds/qaflc', inCapitals('/funds/QAFLC', ['holdings', 'exposure', 'returns', 'income'])],
+  ['a fund whose holdings are not held', '/funds/QAFUND', fundPage('QAFUND', 'QAFUND · Qa World Shares')],
+  ['a fund at the place of a company', '/stocks/QAFLC', fundAsCompany('QAFLC')],
+  ['a fund at the place of a company, in small letters', '/stocks/qaflc', fundAsCompany('QAFLC', 'qaflc')],
+  ['a company at the place of a fund', '/funds/QAS', notAFund('QAS')],
 ]
 
-for (const [what, as, answers] of LISTINGS) {
-  test(`every address of ${what} answers as it did`, async ({ request }) => {
+for (const [what, at, answers] of LISTINGS) {
+  test(`every address of ${what} gives its answer`, async ({ request }) => {
     const found: Record<string, Answer> = {}
-    for (const end of Object.keys(answers)) found[end] = await answerAt(request, `/stocks/${as}${end}`)
+    for (const end of Object.keys(answers)) found[end] = await answerAt(request, `${at}${end}`)
     expect(found).toEqual(answers)
   })
 }
+
+test('a page names its one address for search engines, without the choices of its query', async ({ request }) => {
+  for (const [path, address] of [['/stocks/QAS?currency=EUR', '/stocks/QAS'], ['/stocks/QAS/events', '/stocks/QAS/events'], ['/funds/QAFLC/holdings?currency=EUR', '/funds/QAFLC/holdings'], ['/countries/qa-north/companies', '/countries/qa-north/companies'], ['/stocks/QAS/nothing-here', null]] as const) {
+    const named = [...(await (await request.get(path)).text()).matchAll(/<link rel="canonical" href="([^"]*)"/g)].map(([, href]) => new URL(href!).pathname + new URL(href!).search)
+    expect([...new Set(named)], path).toEqual(address ? [address] : [])
+  }
+})

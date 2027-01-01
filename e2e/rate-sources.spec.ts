@@ -8,7 +8,7 @@ const PAGES: [path: string, marks: number, own: string][] = [
   ['/countries/qa-two-rates?currency=USD', 1, '/countries/qa-two-rates'],
   ['/crypto/qa-two-rates?currency=EUR', 1, '/crypto/qa-two-rates'],
   ['/commodities/qa-two-rates?currency=EUR', 1, '/commodities/qa-two-rates'],
-  ['/stocks/QAFTR?currency=EUR', 1, '/stocks/QAFTR'],
+  ['/funds/QAFTR?currency=EUR', 1, '/funds/QAFTR'],
 ]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (page: Page) => page.addInitScript(() => {
@@ -121,7 +121,7 @@ test('a shorter range that starts after the day has neither the mark nor the not
 })
 
 test('the year that goes over the day says so in its reading', async ({ page }) => {
-  await page.goto('/stocks/QAFTR/exposure?currency=EUR')
+  await page.goto('/funds/QAFTR/exposure?currency=EUR')
   const years = page.getByRole('slider').filter({ visible: true }).and(page.locator('[aria-valuetext*="Exchange rate"]')).first()
   await expect(years).toHaveAttribute('aria-valuetext', new RegExp(`^2026, to .+, ${ACROSS}: `))
   // The chart can be drawn a moment before it hears a key.

@@ -116,3 +116,10 @@
     font-size: 1.75rem;
   }
 }
+
+/* On a phone the price of a fund can take three lines of its band: a heading that a reader arrives at stands clear of them. */
+@media (max-width: 767.98px) {
+  [data-instrument-page='fund'] .page [data-research-chapter] {
+    scroll-margin-top: 8rem;
+  }
+}

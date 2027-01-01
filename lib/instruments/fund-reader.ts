@@ -218,7 +218,8 @@ function toldApart<Item extends Held>(items: readonly Item[]): Item[] {
 }
 const shortName = (item: Held) => (isBond(item) ? [couponOf(item), item.maturity!.slice(0, 4)].filter(Boolean).join(' ') : item.listing ?? undefined)
 /** A listing's page: a company's and a fund's share an address. */
-const pageOf = (item: Held) => (item.listing ? instrumentHref('fund', item.listing) : undefined)
+/** Its own page: a company's, or that of a fund in the fund. */
+const pageOf = (item: Held) => (item.listing ? instrumentHref(/\bfund\b/i.test(item.kind ?? '') ? 'fund' : 'company', item.listing) : undefined)
 
 function listOf({ list: raw, contracts: held, through }: Pick<Members, 'list' | 'contracts' | 'through'>, today: string): FundList {
   const age = (Date.parse(today) - Date.parse(raw.date)) / 86_400_000

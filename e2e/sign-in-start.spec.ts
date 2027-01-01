@@ -41,7 +41,7 @@ const PAGES = [
   ['/yields/qa-land/curve', 'Break-even yield rise', 'Break-even yield rise'],
   ['/commodities/qa-oil', 'Change by period', 'Change by period'],
   ['/indices/qa-followed', 'Returns by period', '"data-table":"falls"'],
-  ['/stocks/QAFLC/holdings', 'Largest holdings', 'Largest holdings'],
+  ['/funds/QAFLC/holdings', 'Largest holdings', 'Largest holdings'],
   ['/stocks/QAS', 'Quick Read', 'Quick Read'],
 ] as const
 

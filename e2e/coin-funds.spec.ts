@@ -85,7 +85,7 @@ test('each figure is read out with its name, one with a page is a link, and a mi
   await expect(rows(page).filter({ hasText: 'Qa Bit Trust' })).toMatchAriaSnapshot(`
     - listitem:
       - link "Qa Bit Trust":
-        - /url: /stocks/QCWAI
+        - /url: /funds/QCWAI
       - text: /Size \\$12\\.64B Yahoo, Dec 22, 2026 Yearly cost 0\\.25% after waiver 1 year, with payouts/
       - strong: −12.1%
   `)

@@ -3,7 +3,7 @@
 The sitemap and robots policy share `lib/crawl-policy.ts`. Index the canonical
 institutional pages (`/`, `/product`, `/pricing`, `/faq`, `/about`), `/markets`,
 the four public Picks landing pages (including their anonymous previews), and
-only `/stocks/{ticker}`. A `/legal/*` document joins the list when it is in force,
+only `/stocks/{ticker}` and `/funds/{ticker}`. A `/legal/*` document joins the list when it is in force,
 except the ones that print the operator's identity: those carry `noindex` and stay out
 of the sitemap (`searchableLegalPaths()` in `lib/legal/index.ts`). Redirect aliases, models/research, calendars and
 personal/authenticated pages are absent.
@@ -18,7 +18,7 @@ Googlebot, Bingbot and Applebot get the full ordinary public allowlist above. Th
 AI search agents that cite sources and, per their operators, do not train
 (`AI_SEARCH_ROBOTS`: OAI-SearchBot, Claude-SearchBot, PerplexityBot, DuckAssistBot,
 MistralAI-Index, Amzn-SearchBot and meta-webindexer) may crawl only `/`, `/product`,
-`/pricing`, `/faq`, `/about` and `/stocks/{ticker}`; static assets and
+`/pricing`, `/faq`, `/about` and `/stocks/{ticker}` and `/funds/{ticker}`; static assets and
 robots/sitemap stay accessible. Their group repeats every exclusion because it
 replaces the wildcard group. Markets and Picks are in the general sitemap but
 excluded for these agents. The one sitemap advertises the general public indexable

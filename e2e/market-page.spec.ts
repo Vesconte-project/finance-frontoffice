@@ -348,7 +348,7 @@ test('the reader chooses the period of the correlations with the keyboard, and o
   await expect(first).toContainText('Qa New Fund')
   await expect(first).toContainText('+0.55Together')
   await expect(first.getByRole('img', { name: /3 years: Both since Aug 2025/ })).toBeVisible()
-  await expect(first.getByRole('link', { name: 'Qa New Fund' })).toHaveAttribute('href', '/stocks/QANEW')
+  await expect(first.getByRole('link', { name: 'Qa New Fund' })).toHaveAttribute('href', '/funds/QANEW')
   await part.getByText('Exact figures').focus()
   await page.keyboard.press('Enter')
   const table = part.getByRole('table')
@@ -422,7 +422,7 @@ test('a link through time that is late, fails or has no point says so in its pla
 
 for (const width of [320, 390, 768, 1100, 1280, 1440]) test(`no words of the correlations cover others or a dot, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
-  for (const path of ['/indices/qa-prices', '/stocks/QAFLC/exposure', '/crypto/qa-bit']) {
+  for (const path of ['/indices/qa-prices', '/funds/QAFLC/exposure', '/crypto/qa-bit']) {
     await open(page, path)
     const block = page.locator('[data-correlation]').filter({ visible: true })
     for (const span of ['1 year', '3 years', '10 years']) {
@@ -453,7 +453,7 @@ for (const width of [320, 390, 768, 1100, 1280, 1440]) test(`no words of the cor
   }
 })
 
-for (const [path, id, rows] of [['/crypto/qa-late-ties', 'others', 5], ['/indices/qa-late-ties', 'moved-with', 4], ['/stocks/QAFEO/exposure', 'moved-with', 8]] as const) for (const width of [320, 390, 1440]) test(`the correlations of ${path} that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
+for (const [path, id, rows] of [['/crypto/qa-late-ties', 'others', 5], ['/indices/qa-late-ties', 'moved-with', 4], ['/funds/QAFEO/exposure', 'moved-with', 8]] as const) for (const width of [320, 390, 1440]) test(`the correlations of ${path} that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await page.goto(path, { waitUntil: 'commit' })
   const kept = await heightOf(page, id, true)
@@ -462,7 +462,7 @@ for (const [path, id, rows] of [['/crypto/qa-late-ties', 'others', 5], ['/indice
   await expect.poll(async () => Math.abs(await heightOf(page, id, false) - kept)).toBeLessThanOrEqual(24)
 })
 
-for (const [path, id] of [['/crypto/qa-late-ties', 'others'], ['/indices/qa-late-ties', 'moved-with'], ['/stocks/QAFEO/exposure', 'moved-with']] as const) test(`the room for the correlations of ${path} is right at every width, and in letters a little narrower or wider`, async ({ page }) => {
+for (const [path, id] of [['/crypto/qa-late-ties', 'others'], ['/indices/qa-late-ties', 'moved-with'], ['/funds/QAFEO/exposure', 'moved-with']] as const) test(`the room for the correlations of ${path} is right at every width, and in letters a little narrower or wider`, async ({ page }) => {
   const widths = [320, 360, 375, 384, 390, 404, 412, 430, 480, 600, 1266, 1280], kept: number[] = []
   const at = (width: number) => page.setViewportSize({ width, height: 900 })
   await at(widths[0])

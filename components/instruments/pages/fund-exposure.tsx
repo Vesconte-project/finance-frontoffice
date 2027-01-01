@@ -1,9 +1,11 @@
+import { use } from 'react'
 import Answered from '@/components/instruments/Answered'
 import River from '@/components/charts/River'
 import Columns from '@/components/charts/Columns'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
+import { FigureRows, WeightRows } from '@/components/instruments/fund/FundFacts'
 import ListNote from '@/components/instruments/fund/ListNote'
 import Correlation from '@/components/instruments/Correlation'
 import { correlationRoom } from '@/components/instruments/pages/correlation'
@@ -12,6 +14,8 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
+import BeingBuilt from '@/components/ui/BeingBuilt'
+import type { FundAbout } from '@/lib/instruments/fund-about'
 import { rowsBeside } from '@/lib/instruments/links'
 import type { FundMoves, FundRiver } from '@/lib/instruments/fund'
 import { PERCENT, BY_YEAR, chapter, type From, OpenYear } from '@/components/instruments/pages/fund-chapter'
@@ -23,9 +27,10 @@ const sectorNote = ({ share, drawn }: NonNullable<FundRiver['sectors']>) => {
   return drawn ? `Sectors are known for ${part} of the fund. ` : `Sectors are known for only ${part} of the fund, so they are left out. `
 }
 
-export function Exposure({ code, page, river, moves }: From & { /** Null for a fund known to have none of it, as `moves`. */ river: Promise<Answer<FundRiver | null>> | null; moves: Promise<Answer<FundMoves>> | null }) {
-  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }, room = correlationRoom({ rows: rowsBeside(code) })
+export function Exposure({ code, page, river, moves, about, hasList }: From & { about: Promise<Answer<FundAbout>>; /** False for a fund whose list is not held: the largest holdings and the sectors are then those its source names. */ hasList: Promise<boolean>; /** Null for a fund known to have none of it, as `moves`. */ river: Promise<Answer<FundRiver | null>> | null; moves: Promise<Answer<FundMoves>> | null }) {
+  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }, figures = { id: 'figures', label: 'Exposure figures' }, room = correlationRoom({ rows: rowsBeside(code) })
   return (
+    <div id="exposure">
     <InstrumentPage
       lead={river && (
         <Answered answer={river} name={`${code} holdings`} ticker={code} page={page} minHeight="34rem">
@@ -37,6 +42,9 @@ export function Exposure({ code, page, river, moves }: From & { /** Null for a f
         </Answered>
       )}
     >
+      <Answered answer={about} name={figures.label} ticker={code} page={page} first={river ?? undefined} around={() => null}>
+        {(data) => <Known hasList={hasList} about={data} figures={figures} />}
+      </Answered>
       {moves && (
         <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight={room.minHeight} around={(inside) => chapter(link)(room.around(inside))}>
           {(data) => (
@@ -48,6 +56,23 @@ export function Exposure({ code, page, river, moves }: From & { /** Null for a f
         </Answered>
       )}
     </InstrumentPage>
+    </div>
+  )
+}
+
+/** What the source of the fund says of its exposure. Its holdings and sectors stand where the whole list is not held; with the list they would be said twice. */
+function Known({ hasList, about: { exposure, holdings, sectors }, figures }: { hasList: Promise<boolean>; about: FundAbout; figures: { id: string; label: string } }) {
+  const listed = use(hasList), largest = { id: 'largest', label: 'Largest holdings' }, parts = { id: 'sectors', label: 'Sectors' }
+  return (
+    <>
+      {listed ? null : (
+        <>
+          <ResearchChapter {...largest}>{holdings.length ? <WeightRows label={largest.label} rows={holdings} /> : <BeingBuilt height={240}>The fund’s holdings and their weights are being added.</BeingBuilt>}</ResearchChapter>
+          <ResearchChapter {...parts}>{sectors.length ? <WeightRows label={parts.label} rows={sectors} /> : <BeingBuilt height={200}>The fund’s sector and industry exposure is being added.</BeingBuilt>}</ResearchChapter>
+        </>
+      )}
+      {exposure.length ? <ResearchChapter {...figures}><FigureRows figures={exposure} /></ResearchChapter> : null}
+    </>
   )
 }
 

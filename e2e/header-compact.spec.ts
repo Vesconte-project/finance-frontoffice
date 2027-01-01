@@ -104,7 +104,7 @@ test.describe('compact header', () => {
     await expect(page.locator('.site-header__context')).toBeHidden()
   })
 
-  for (const [path, tab] of [['/stocks/QAFLC/holdings', 'Holdings'], ['/stocks/QAFLC', 'Overview'], ['/stocks/QAM/ownership', 'Ownership & Capital']] as const) {
+  for (const [path, tab] of [['/funds/QAFLC/holdings', 'Holdings'], ['/funds/QAFLC', 'Overview'], ['/stocks/QAM/ownership', 'Ownership & Capital']] as const) {
     test(`the place names the tab the reader is on: ${path}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto(path)

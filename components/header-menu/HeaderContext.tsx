@@ -10,7 +10,7 @@ import {
   type HeaderMenuTileData,
 } from '@/components/header-menu/header-menus'
 import { headerPlace, subscribeHeaderPlace } from '@/components/header-menu/header-place'
-import { readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
+import { isListing, readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
 import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
@@ -28,7 +28,7 @@ const DESTINATIONS = [...HEADER_MENUS.flatMap((menu) => menu.tiles), ...ACCOUNT_
 
 function placeFor(pathname: string, named: HeaderMenuTileData | null): Place | null {
   const path = readInstrumentPath(pathname)
-  if (path?.kinds.includes('company')) return { kind: 'company', symbol: path.slug, tab: tabNameAt(path) }
+  if (path && isListing(path.kind)) return { kind: 'company', symbol: path.slug, tab: tabNameAt(path) }
   const here = (item: { href: string }) => pathname === item.href || pathname.startsWith(`${item.href}/`)
   // A page behind a feature names itself: the menus written here do not carry it.
   const destination = named && here(named) ? named : DESTINATIONS.find(here)
@@ -106,7 +106,7 @@ function focusPageTop() {
 
 /**
  * Where the reader is, for the compact header once the page's own heading has
- * scrolled away: the company (its ticker as listed, its name, the tab) or the
+ * scrolled away: the company or the fund (its ticker as listed, its name, the tab) or the
  * header destination (its menu mark and name). A press returns to the top of
  * the page. Pages the header menus do not name show nothing.
  */

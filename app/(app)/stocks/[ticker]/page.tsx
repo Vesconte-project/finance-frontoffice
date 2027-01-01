@@ -1,5 +1,5 @@
 import CompanyOverview from '@/components/instruments/pages/company-overview'
-import source from '@/components/instruments/pages/stocks'
+import source from '@/components/instruments/pages/company'
 import { tickerTab } from '@/components/instruments/InstrumentRoute'
 
 const tab = tickerTab(source, 'overview', CompanyOverview)

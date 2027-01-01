@@ -424,7 +424,7 @@ test('the funds of a coin stand first on their tab, each with its size and day, 
   assert.match(text, /Each fund holds only the coin, and cash\. Not every such fund is listed\. Size is the net assets of every share class, as of Sep 30, 2026\. Where it says Yahoo, size is Yahoo’s figure, on each fund’s date: Dec 1, 2026 to Dec 23, 2026\. A fee waiver can end\./)
   assert.match(text, /\$11\.02B Sep 30, 2026/)
   assert.equal(html.match(/data-size-bar/g).length, 5)
-  assert.deepEqual([...html.matchAll(/<a href="(\/stocks\/[^"]+)"/g)].map(([, href]) => href), ['/stocks/QCLNG', '/stocks/QCWAI', '/stocks/QCNEW', '/stocks/QCNOS'])
+  assert.deepEqual([...html.matchAll(/<a href="(\/funds\/[^"]+)"/g)].map(([, href]) => href), ['/funds/QCLNG', '/funds/QCWAI', '/funds/QCNEW', '/funds/QCNOS'])
   // What it must not say: that these are all, that they only follow the price, or how far each is from the coin.
   assert.doesNotMatch(text, /\ball (the )?funds\b|\bfollows?\b|\bflows?\b|nothing else|\b[Ww]e\b|\$0\b/)
 })
@@ -1075,7 +1075,7 @@ test('an index says where a year of its return came from, and one that cannot ha
 test('the two funds of company credit say which companies they lend to, and wait where the backend has no years for them', async () => {
   const { html } = await draw('credit', 'qa-loans', { tab: 'companies' }), text = textOf(html), { html: before } = await draw('credit', 'qa-bonds', { tab: 'companies' })
   assert.match(text, /Bond funds .*Qa Safer Company Bond ETF Safer companies .*Average years 12\.8 .*Qa Riskier Company Bond ETF Riskier companies .*Average years 4\.3 /)
-  assert.match(html, /<a href="\/stocks\/QLSAF"/)
+  assert.match(html, /<a href="\/funds\/QLSAF"/)
   assert.doesNotMatch(html, /href="\/stocks\/QLRSK"/)
   assert.doesNotMatch(text, /inflation|these bonds/)
   assert.equal(waiting(before).length, waiting(html).length + 1)
@@ -1361,7 +1361,7 @@ test('what an index is made of is the list of the fund that follows it: every bl
   assert.match(own, /Tiles show weight, not return\./)
   // The one that waits is of the index itself.
   for (const html of [own, said(tab.html).replaceAll('The index against a copy of it that kept its old members.', '')]) assert.doesNotMatch(html, /\bmembers?\b|\bcompanies (of|in) the index\b|\b(joined|left the index)\b/i)
-  assert.match(tab.html, /<a href="\/stocks\/QAFLC"[^>]*>QAFLC<\/a>/)
+  assert.match(tab.html, /<a href="\/funds\/QAFLC"[^>]*>QAFLC<\/a>/)
   // What is new and what is gone, each with its weight in the list that has it.
   const changes = between(text, 'Fund holding changes', 'Index without changes')
   assert.match(changes, /New in the list .*Weight, Sep 30, 2026.*Qa Company 9 .*Gone from the list .*Weight, Jun 30, 2026.*Qa Left Company .*0\.31%/)

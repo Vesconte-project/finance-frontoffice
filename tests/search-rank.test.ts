@@ -177,7 +177,7 @@ test('7. an ambiguous word shows its meanings first', () => {
 })
 
 test('8. a second word opens the tab that answers it', () => {
-  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'], ['spy dividends', '/stocks/SPY/income'], ['spy exposure', '/stocks/SPY/exposure'],
+  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/funds/SPY/holdings'], ['spy dividends', '/funds/SPY/income'], ['spy exposure', '/funds/SPY/exposure'],
     ['germany inflation', '/countries/germany/economy'], ['euro rates', '/currencies/euro/rates'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
@@ -193,7 +193,7 @@ test('every tab a second word can open is a tab of that kind of page', () => {
   }
   // A fund's page draws only some of its kind's tabs, and the search offers no other.
   const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ !== false \? \{ )?([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
-  assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'income'])
+  assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'returns', 'income'])
   for (const [topic, { tabs }] of Object.entries(TOPICS)) if (tabs.fund) assert.ok(drawn.includes(tabs.fund), topic)
 })
 
@@ -348,11 +348,11 @@ test('the full name of every company and fund opens its own first page', () => {
   const twins = new Set(['TM', '7203.T'])
   for (const [shape, items] of SHAPES) {
     const listed = new Set(items.map(({ id }) => id))
-    const wrong = LISTED.flatMap(([, symbol, , name]) => {
+    const wrong = LISTED.flatMap(([kind, symbol, , name]) => {
       if (!listed.has(symbol)) return []
       const page = opens(items, name)
       const right = twins.has(symbol) ? [...twins] : [symbol]
-      return right.some((code) => page === `/stocks/${encodeURIComponent(code)}`) ? [] : [`${shape}: "${name}" opens ${page}, not ${symbol}`]
+      return right.some((code) => page === `/${kind === 'fund' ? 'funds' : 'stocks'}/${encodeURIComponent(code)}`) ? [] : [`${shape}: "${name}" opens ${page}, not ${symbol}`]
     })
     assert.deepEqual(wrong, [])
   }
@@ -366,7 +366,7 @@ test('searches that went wrong once open the right page on both shapes', () => {
     ['Apple Inc.', '/stocks/AAPL'], ['Apple Inc. (AAPL)', '/stocks/AAPL'], ['AAPL.US', '/stocks/AAPL'], ['NASDAQ:AAPL', '/stocks/AAPL'],
     ['Capital One', '/stocks/COF'], ['Realty Income', '/stocks/O'],
     ['eon', '/stocks/EOAN.DE'], ['e.on', '/stocks/EOAN.DE'], ['E.ON SE', '/stocks/EOAN.DE'],
-    ['State Street SPDR S&P Bank ETF', '/stocks/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
+    ['State Street SPDR S&P Bank ETF', '/funds/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
     ['micro', '/stocks/MSFT'], ['tsmc', '/stocks/TSM'], ['sales force', '/stocks/CRM'], ['energy t', '/stocks/ET'], ['space ex', '/stocks/SPCX'],
     ['aplle', '/stocks/AAPL'], ['tsela', '/stocks/TSLA'], ['nividia', '/stocks/NVDA'], ['mircosoft', '/stocks/MSFT'], ['addidas', '/stocks/ADS.DE'],
     ['luis vuitton', '/stocks/MC.PA'], ['microsoft earnings date', '/stocks/MSFT/events'], ['tesla stock today', '/stocks/TSLA'], ['maersk', '/stocks/MAERSK-B.CO'],
@@ -374,7 +374,7 @@ test('searches that went wrong once open the right page on both shapes', () => {
   ]
   for (const [shape, items] of SHAPES) for (const [query, page] of both) assert.equal(opens(items, query), page, `${shape}: ${query}`)
 
-  for (const [query, page] of [['ON', '/stocks/ON'], ['msci world', '/stocks/URTH'], ['world', '/stocks/URTH'], ['bund', null]] as const) assert.equal(opens(today, query), page, query)
+  for (const [query, page] of [['ON', '/stocks/ON'], ['msci world', '/funds/URTH'], ['world', '/funds/URTH'], ['bund', null]] as const) assert.equal(opens(today, query), page, query)
   assert.deepEqual(new Set(searchIndexItems(today, 's&p 500 ucits').map(({ item }) => item.id)), new Set(['CSPX.L', 'VUAA.DE', 'VUSA.AS']))
 
   for (const [query, page] of [
@@ -414,7 +414,7 @@ test('a question with several extra words finds its subject and the tab that ans
     ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'], ['portugal mortgage', '/countries/pt/property'], ['casas em portugal', '/countries/pt/property'], ['us housing', '/countries/us/property'], ['cost of living portugal', '/countries/pt/cost-of-living'], ['custo de vida em portugal', '/countries/pt/cost-of-living'], ['portugal electricity', '/countries/pt/cost-of-living'], ['portugal gas', '/countries/pt/cost-of-living'], ['price level portugal', '/countries/pt/cost-of-living'], ['portugal price level', '/countries/pt/cost-of-living'], ['gas portugal', '/countries/pt/cost-of-living'],
     ['gas price portugal', '/countries/pt/cost-of-living'], ['us price level', '/countries/us/cost-of-living'],
     // A cost by itself is a fund's, and gas is a commodity.
-    ['cost of debt portugal', '/countries/pt'], ['portugal fees', '/countries/pt'], ['gas', '/commodities/natgas'], ['oil gas stocks', '/stocks/XOP'], ['us gas price', '/stocks/UNG'],
+    ['cost of debt portugal', '/countries/pt'], ['portugal fees', '/countries/pt'], ['gas', '/commodities/natgas'], ['oil gas stocks', '/funds/XOP'], ['us gas price', '/funds/UNG'],
     ['ienes para euros', '/currencies/jpy?currency=EUR'], ['libras em reais', '/currencies/gbp?currency=BRL'],
   ])
   const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)

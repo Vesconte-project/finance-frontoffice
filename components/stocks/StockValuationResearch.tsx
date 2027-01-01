@@ -20,27 +20,22 @@ export default function StockValuationResearch({
   data: StockResearchData
   multiples: Record<MultipleKey, MultipleReading>
 }) {
-  const isFund = data.kind === 'fund'
   const lastSession = showsLastSession(lifecycleView(data.summary))
   return (
     <ResearchViewShell data={data} title="Valuation" showHeader={false}>
       <div className={styles.chapters} data-valuation="">
         <MultiplesChapter multiples={multiples} ticker={data.ticker} lastSession={lastSession} />
-        {isFund ? null : (
-          <>
-            <ResearchChapter
-              id="peers"
-              label="Against its peers"
-              band
-              aside={<BeingBuilt label="The chosen peer">A peer’s P/E, its expected growth and how it sits against the trend are being added.</BeingBuilt>}
-            >
-              <BeingBuilt size="chart">
-                {data.ticker}’s P/E against expected growth over three years, beside its peers and their trend, is being added.
-              </BeingBuilt>
-            </ResearchChapter>
-            <PriceAssumesChapter ticker={data.ticker} inputs={data.summary.asset?.assetType === 'equity' ? data.summary.earningsModelInputs : null} lastSession={lastSession} />
-          </>
-        )}
+        <ResearchChapter
+          id="peers"
+          label="Against its peers"
+          band
+          aside={<BeingBuilt label="The chosen peer">A peer’s P/E, its expected growth and how it sits against the trend are being added.</BeingBuilt>}
+        >
+          <BeingBuilt size="chart">
+            {data.ticker}’s P/E against expected growth over three years, beside its peers and their trend, is being added.
+          </BeingBuilt>
+        </ResearchChapter>
+        <PriceAssumesChapter ticker={data.ticker} inputs={data.summary.asset?.assetType === 'equity' ? data.summary.earningsModelInputs : null} lastSession={lastSession} />
       </div>
       <ResearchAdPlacement />
     </ResearchViewShell>

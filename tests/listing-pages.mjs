@@ -206,11 +206,25 @@ export async function pages(names, over = {}) {
   return tabsOf(site(backend(listing)), listing.ticker, names)
 }
 
-/** What a share of a fund pays in a year, on its Business tab. */
-export async function fundDividend(dividend, units) {
-  const [page] = await tabsOf(site(backend({ ...LONDON, dividend, units, assetType: 'etf' })), LONDON.ticker, ['business'])
-  return only(page, /Dividend Rate\|([^|]+)/g)
+/** The whole text of what the source of a fund says of it, a part for each place of its page: what it is, what it pays and its risk. */
+export async function fundParts(over = {}) {
+  const listing = { ...LONDON, assetType: 'etf', ...over }, load = site(backend(listing))
+  const about = load('lib/instruments/fund-about.ts').fundAboutOf(await load('lib/stock-research.ts').getStockResearchData(listing.ticker, null, 'fund'), 'ETF', null)
+  const { FactRows, FigureRows } = load('components/instruments/fund/FundFacts.tsx')
+  const drawn = (...rows) => text(React.createElement(React.Fragment, null, ...rows)), figures = (of) => React.createElement(FigureRows, { figures: of })
+  return { facts: drawn(React.createElement(FactRows, about), figures(about.portfolio)), pays: drawn(figures(about.distributions)), risk: drawn(figures(about.risk)) }
 }
+
+/** The last close of a fund in its technicals, drawn from the answer of the site's own route. `given`: props besides. */
+export async function fundClose(over = {}, given = {}) {
+  const listing = { ...LONDON, assetType: 'etf', ...over }, load = site(backend(listing))
+  const bars = JSON.parse(JSON.stringify(await load('lib/instruments/fund-parts.ts').fundPart('bars', listing.ticker, null)))
+  const page = text(React.createElement(load('components/instruments/fund/FundTechnicals.tsx').default, { code: listing.ticker, bars, ...given }))
+  return only(page, /Last close, \|[^|]+\|([^|]+)/g)
+}
+
+/** What a share of a fund pays in a year. */
+export const fundDividend = async (dividend, units) => only((await fundParts({ dividend, units })).pays, /Dividend Rate\|([^|]+)/g)
 
 /** The last close of a listing that is paused, and the note under its history. */
 export async function pausedFigures(over = {}) {

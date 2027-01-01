@@ -1,14 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, use, useMemo, useState } from 'react'
+import { Suspense, use, useState } from 'react'
 import PriceChart from '@/components/charts/price/PriceChart'
 import { usePriceHistory, type HistoricalChartState } from '@/components/charts/price/usePriceHistory'
-import { technicalBaseNotice } from '@/lib/stock-history-state'
 import type { MarketResolution, OhlcLoadResult } from '@/lib/ohlc-data'
 import type { OhlcPoint } from '@/lib/finance'
 import type { Scorecard } from '@/lib/scorecard-types'
-import { latestReadings, technicalBars, technicalHistory, type TechnicalTimeframe } from '@/lib/technical-readings'
 import type { ScorecardAxis } from '@/lib/scorecard-types'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import MiniBars from '@/components/stocks/research/MiniBars'
@@ -25,11 +23,8 @@ import CompanyFigures from './figures/CompanyFigures'
 import { useCompanyFigures } from '@/components/companies/useCompanyFigures'
 import { companyOf, valueOf } from '@/lib/companies/contract'
 import { RsiLine } from './TechnicalReadings'
-import TechnicalsChapter from './TechnicalsChapter'
+import ListingTechnicals, { useTechnicals } from './ListingTechnicals'
 import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
-import StatePrompt from '@/components/ui/StatePrompt'
-import RetryButton from '@/components/ui/RetryButton'
-import { buttonClass } from '@/components/ui/Button'
 import { formatDayMonth, formatFullDay } from '@/lib/format-date'
 import { whenWords, type When } from '@/lib/when'
 import MissingValue from '@/components/ui/MissingValue'
@@ -55,24 +50,11 @@ type OverviewFigure = {
   asOf: string | null
 }
 
-type OverviewHolding = {
-  symbol: string
-  name: string
-  weightPercent: number | null
-}
-
-type OverviewSectorWeight = {
-  sector: string
-  weightPercent: number | null
-}
-
 type StockOverviewClientProps = {
   ticker: string
   companyName: string
   /** The label of the listing's prices, or null when they have none. Company amounts carry their own. */
   currency: string | null
-  /** From the registry's instrument type (Spec "Instrument type as the single source V1"). */
-  isFund: boolean
   /** The first paint's chart state, from the last year. */
   historicalChartState: HistoricalChartState
   /**
@@ -95,8 +77,6 @@ type StockOverviewClientProps = {
    * request; everything else on the page stays in `currency`.
    */
   displayCurrency?: string | null
-  holdings: OverviewHolding[]
-  sectorWeights: OverviewSectorWeight[]
   nextResults: When | null
   relatedAssets: Promise<OverviewRelatedAsset[]>
   /** `signedOut` when the atlas keeps a company's ties for signed-in readers. */
@@ -342,15 +322,12 @@ export default function StockOverviewClient({
   ticker,
   companyName,
   currency,
-  isFund,
   historicalChartState: firstChartState,
   fullOhlc,
   dailyOhlcData,
   dailyResolution,
   displayOhlc,
   marketCap,
-  holdings,
-  sectorWeights,
   nextResults,
   relatedAssets: relatedAssetsPromise,
   relationshipsGate = null,
@@ -363,32 +340,17 @@ export default function StockOverviewClient({
   displayCurrency = null,
 }: StockOverviewClientProps) {
   const history = usePriceHistory({ ticker, currency, displayCurrency, firstState: firstChartState, fullOhlc, dailyOhlcData, dailyResolution, displayOhlc })
-  const { fullState, fullLoaded, fullResolution, completeOhlcData, dailyIsWholeHistory } = history
-  const [signalTimeframe, setSignalTimeframe] = useState<TechnicalTimeframe>('1D')
+  const technicals = useTechnicals(history)
   const [selectedAxis, setSelectedAxis] = useState<ScorecardAxis['key'] | null>(null)
   const scorecardMessage = scorecard && scorecardReadinessMessage(scorecard)
 
-  const technicalNotice = dailyIsWholeHistory ? null : technicalBaseNotice(fullState, signalTimeframe)
-  const technicalPrices = useMemo(
-    () => technicalBars(signalTimeframe, fullLoaded ? { rows: completeOhlcData, resolution: fullResolution } : null, { rows: dailyOhlcData, resolution: dailyResolution }),
-    [signalTimeframe, fullLoaded, completeOhlcData, fullResolution, dailyOhlcData, dailyResolution],
-  )
-  const technicals = useMemo(() => technicalHistory(technicalPrices.rows, signalTimeframe, technicalPrices.midway), [technicalPrices, signalTimeframe])
-  const readings = useMemo(() => latestReadings(technicals), [technicals])
-  const listingPrices = {
-    currency,
-    through: technicalPrices.rows.at(-1)?.date ?? null,
-    weekly: fullResolution === 'weekly' && dailyResolution !== 'daily',
-  }
-  // What a timeframe reads did not load: its readings are missing for that, not for a short history.
-  const technicalsFailed = (technicalPrices.rows.length === 0 && firstChartState === 'error') || (signalTimeframe !== '1D' && fullState === 'error')
   const availableScorecardAxes = scorecard?.axes.filter((axis) => axis.available && axis.score !== null).length
   const selectedAxisData = selectedAxis ? scorecard?.axes.find((axis) => axis.key === selectedAxis) ?? null : null
   const toggleAxis = (key: ScorecardAxis['key']) => setSelectedAxis((current) => (current === key ? null : key))
 
   const next = nextResults && whenWords(nextResults, 'results')
-  /** Once our score is gone a company has its figures under the chart; a fund has none. */
-  const hasFigures = !scorecard && !isFund
+  /** Once our score is gone a company has its figures under the chart. */
+  const hasFigures = !scorecard
   const referenceFacts = [
     // A newly listed company: when its prices start, so a short line reads as a short history.
     history.since ? { label: 'Prices since', value: formatFullDay(history.since) } : null,
@@ -397,40 +359,11 @@ export default function StockOverviewClient({
   ].filter((fact): fact is OverviewStat => fact !== null)
 
   const timingSection = (
-    <TechnicalsChapter
-      history={technicals}
-      readings={readings}
-      timeframe={signalTimeframe}
-      onTimeframe={setSignalTimeframe}
-      {...listingPrices}
-      olderWeekly={fullResolution === 'weekly'}
-      failed={technicalsFailed}
-      unavailable={technicalsFailed ? (
-        <StatePrompt
-          id="company.prices.failed"
-          params={{ ticker }}
-          actions={(copy) => (
-            <RetryButton feedback={false} variant="primary" size="sm" analyticsId="ticker_technicals_retry">
-              {copy.primary}
-            </RetryButton>
-          )}
-        />
-      ) : (
-        <StatePrompt
-          id="company.technicals.short"
-          actions={(copy) => (
-            <Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
-              {copy.primary}
-            </Link>
-          )}
-        />
-      )}
-    >
-      {technicalNotice ? <p className={styles.chartStatus} role="status" data-technical-base="">{technicalNotice}</p> : null}
+    <ListingTechnicals ticker={ticker} technicals={technicals} short={companyHref(ticker, 'fundamentals')}>
       {SIGNALS_PUBLISHED ? (
         <Link prefetch={false} href={companyHref(ticker, 'signals')} className={styles.inlineArrow}>Indicator details →</Link>
       ) : null}
-    </TechnicalsChapter>
+    </ListingTechnicals>
   )
 
   const sinceSection = (
@@ -450,11 +383,6 @@ export default function StockOverviewClient({
     </ResearchChapter>
   )
 
-  const fundCards = [
-    { key: 'holdings', label: 'Holdings', value: holdings.length ? String(holdings.length) : null, context: 'holdings covered' },
-    { key: 'exposures', label: 'Sector exposure', value: sectorWeights.length ? String(sectorWeights.length) : null, context: 'sectors covered' },
-  ]
-
   const fundamentalsSection = (
     <ResearchChapter
       id="fundamentals"
@@ -462,45 +390,25 @@ export default function StockOverviewClient({
       actions={<Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={styles.inlineArrow}>Full fundamentals →</Link>}
     >
       <div className={styles.fundamentalCards} data-fundamental-cards="">
-        {isFund ? fundCards.map((card) => (
-          <div key={card.key} className={styles.fundamentalCard} data-fundamental-card={card.key}>
-            <div className={styles.fundamentalHead}>
-              <h3>{card.label}</h3>
-              {card.value ? null : <BeingBuiltBadge />}
-            </div>
-            {card.value ? (
-              <p className={styles.fundamentalValue}>
-                <strong>{card.value}</strong>
-                <span>{card.context}</span>
-              </p>
-            ) : null}
-            <p className={styles.fundamentalNote}>
-              {card.value ? <><BeingBuiltBadge />{' '}How this changed over time is being added.</> : `The ${card.label.toLowerCase()} and how it changed over time are being added.`}
-            </p>
-          </div>
-        )) : (
-          <>
-            <Suspense fallback={<FundamentalCard label="Revenue" figure={null} context="" pending="Ten years of reported revenue is being added." />}>
-              <RevenueCard revenuePromise={revenuePromise} />
-            </Suspense>
-            <FundamentalCard
-              label="Operating margin"
-              figure={operatingMargin ? `${Math.round(operatingMargin.value)}%` : null}
-              tone={operatingMargin && operatingMargin.value < 0 ? 'down' : undefined}
-              context={`operating profit per dollar of sales${operatingMargin?.asOf ? ` · as of ${formatDay(operatingMargin.asOf)}` : ''}`}
-              pending="The margin history is being added."
-              missing={{ reason: operatingMarginReason }}
-            />
-            <FundamentalCard
-              label="Net cash"
-              figure={netCash ? formatCompactMoney(netCash.value, netCash.currency) : null}
-              tone={netCash && netCash.value < 0 ? 'down' : undefined}
-              context={`cash minus debt${netCash?.asOf ? ` · as of ${formatDay(netCash.asOf)}` : ''}`}
-              pending="The cash and debt history is being added."
-              missing={{ reason: netCashReason }}
-            />
-          </>
-        )}
+        <Suspense fallback={<FundamentalCard label="Revenue" figure={null} context="" pending="Ten years of reported revenue is being added." />}>
+          <RevenueCard revenuePromise={revenuePromise} />
+        </Suspense>
+        <FundamentalCard
+          label="Operating margin"
+          figure={operatingMargin ? `${Math.round(operatingMargin.value)}%` : null}
+          tone={operatingMargin && operatingMargin.value < 0 ? 'down' : undefined}
+          context={`operating profit per dollar of sales${operatingMargin?.asOf ? ` · as of ${formatDay(operatingMargin.asOf)}` : ''}`}
+          pending="The margin history is being added."
+          missing={{ reason: operatingMarginReason }}
+        />
+        <FundamentalCard
+          label="Net cash"
+          figure={netCash ? formatCompactMoney(netCash.value, netCash.currency) : null}
+          tone={netCash && netCash.value < 0 ? 'down' : undefined}
+          context={`cash minus debt${netCash?.asOf ? ` · as of ${formatDay(netCash.asOf)}` : ''}`}
+          pending="The cash and debt history is being added."
+          missing={{ reason: netCashReason }}
+        />
       </div>
     </ResearchChapter>
   )
@@ -528,55 +436,43 @@ export default function StockOverviewClient({
 
           {scorecard ? (
             <aside className={styles.snapshotEditorial} aria-label="Research score and readings" data-overview-grade="" data-page-room-part="">
-              {isFund ? (
-                // A fund is not scored on company measures: no score, no disc, and no
-                // company dimensions presented as a fund's grade.
+              <div className={styles.snapshotGradeBlock}>
                 <div className={styles.snapshotScorecard}>
+                  {/* Each slice is the button for its axis; the axis names are page text around the disc. */}
+                  <div className={styles.discFrame}>
+                    <ScorecardDisc
+                      scorecard={scorecard}
+                      size={124}
+                      compact
+                      className={styles.overviewScorecardDisc}
+                      selectedAxis={selectedAxis}
+                      onSelectAxis={toggleAxis}
+                      textLabels
+                    />
+                  </div>
                   <div className={styles.snapshotSummary}>
                     <span>Research score</span>
-                    <strong>Not scored</strong>
-                    <p>Funds are not scored as companies. Their composition and exposures are below.</p>
+                    {scorecardMessage === MISSING_REASON.notScored || scorecardMessage === MISSING_REASON.notKnown ? (
+                      // Not built or not readable: one missing value, never a word in the score's place (FV-19).
+                      <strong><MissingValue reason={scorecardMessage} subject="Research score" variant="label" /></strong>
+                    ) : (
+                      <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
+                    )}
+                    <p>{availableScorecardAxes} of {scorecard.axes.length} dimensions observed</p>
                   </div>
                 </div>
-              ) : (
-                <div className={styles.snapshotGradeBlock}>
-                  <div className={styles.snapshotScorecard}>
-                    {/* Each slice is the button for its axis; the axis names are page text around the disc. */}
-                    <div className={styles.discFrame}>
-                      <ScorecardDisc
-                        scorecard={scorecard}
-                        size={124}
-                        compact
-                        className={styles.overviewScorecardDisc}
-                        selectedAxis={selectedAxis}
-                        onSelectAxis={toggleAxis}
-                        textLabels
-                      />
+                {selectedAxisData ? (
+                  <div className={styles.axisCard} data-axis-card={selectedAxisData.key}>
+                    <div className={styles.axisCardHead}>
+                      <h3>{selectedAxisData.label}</h3>
+                      {selectedAxisData.available && selectedAxisData.score !== null ? <span>{Math.round(selectedAxisData.score)}/100</span> : <BeingBuiltBadge />}
+                      <button type="button" className={styles.axisCardClose} aria-label={`Close ${selectedAxisData.label}`} onClick={() => setSelectedAxis(null)}>×</button>
                     </div>
-                    <div className={styles.snapshotSummary}>
-                      <span>Research score</span>
-                      {scorecardMessage === MISSING_REASON.notScored || scorecardMessage === MISSING_REASON.notKnown ? (
-                        // Not built or not readable: one missing value, never a word in the score's place (FV-19).
-                        <strong><MissingValue reason={scorecardMessage} subject="Research score" variant="label" /></strong>
-                      ) : (
-                        <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
-                      )}
-                      <p>{availableScorecardAxes} of {scorecard.axes.length} dimensions observed</p>
-                    </div>
+                    <BeingBuilt size="inline">What this score means, and the three measures behind it, are being added.</BeingBuilt>
                   </div>
-                  {selectedAxisData ? (
-                    <div className={styles.axisCard} data-axis-card={selectedAxisData.key}>
-                      <div className={styles.axisCardHead}>
-                        <h3>{selectedAxisData.label}</h3>
-                        {selectedAxisData.available && selectedAxisData.score !== null ? <span>{Math.round(selectedAxisData.score)}/100</span> : <BeingBuiltBadge />}
-                        <button type="button" className={styles.axisCardClose} aria-label={`Close ${selectedAxisData.label}`} onClick={() => setSelectedAxis(null)}>×</button>
-                      </div>
-                      <BeingBuilt size="inline">What this score means, and the three measures behind it, are being added.</BeingBuilt>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-              <RsiLine readings={readings} history={technicals} timeframe={signalTimeframe} through={listingPrices.through} weekly={listingPrices.weekly} failed={technicalsFailed} />
+                ) : null}
+              </div>
+              <RsiLine readings={technicals.readings} history={technicals.history} timeframe={technicals.timeframe} through={technicals.through} weekly={technicals.weekly} failed={technicals.failed} />
             </aside>
           ) : hasFigures ? <CompanyFigures ticker={ticker} name={companyName} /> : null}
         </div>

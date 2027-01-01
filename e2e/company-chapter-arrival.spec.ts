@@ -4,7 +4,7 @@ import { hydrated } from './fixtures/hydrated'
 /**
  * An address with a chapter's id (`/stocks/QAS/valuation#price-assumes`) opens on that chapter, both
  * loaded and reached inside the app, and stays there while the rest of the page comes in.
- * QAWAIT's summary and QASLOW's full history are late (scripts/e2e-backend-stub.mjs); QAFUND is a fund.
+ * QAWAIT's summary and QASLOW's full history are late (scripts/e2e-backend-stub.mjs); QAFLC is a fund.
  */
 const SIZES = {
   desktop: { viewport: { width: 1440, height: 900 } },
@@ -47,17 +47,22 @@ for (const [size, use] of Object.entries(SIZES)) {
         // The summary is late: the chapter does not exist when the page first shows.
         await page.goto('/stocks/QAWAIT/ownership#shares-outstanding')
         await expectAt(page, 'shares-outstanding')
-        await page.goto('/stocks/QAFUND/business#exposure')
-        await expectAt(page, 'exposure')
+        await page.goto('/funds/QAFLC#returns')
+        await expectAt(page, 'returns')
       })
 
       test('an address opened inside the app reaches its chapter', async ({ page }) => {
-        await page.goto('/stocks/QAFUND/fundamentals')
-        await expect(page.locator(HEADER)).toBeVisible()
+        await page.goto('/funds/QAFLC/exposure')
+        await expect(page.locator('[data-instrument-page]')).toBeVisible()
+        await openInApp(page, '/funds/QAFLC#returns')
+        await expect(page.locator('#falls')).toBeAttached()
+        await expectAt(page, 'returns')
         // The tab left behind has a chapter with the same id.
-        await openInApp(page, '/stocks/QAFUND/business#exposure')
-        await expect(page.locator('#what-it-holds')).toBeAttached()
-        await expectAt(page, 'exposure')
+        await page.goto('/stocks/QAS')
+        await expect(page.locator(HEADER)).toBeVisible()
+        await openInApp(page, '/stocks/QAS/methodology#relationships')
+        await expect(page.locator('#evidence')).toBeAttached()
+        await expectAt(page, 'relationships')
         await openInApp(page, '/stocks/QAWAIT/valuation#price-assumes')
         await expectAt(page, 'price-assumes')
       })
@@ -204,15 +209,17 @@ test('every chapter of the page map is on its tab', async ({ page, request }) =>
   test.setTimeout(120_000)
   const { default: map } = await import('../lib/page-map.json', { with: { type: 'json' } })
   const tabs = new Map<string, string[]>()
-  for (const { tab, chapter, kinds, id } of map.destinations) {
+  for (const { tab: ofCompany, chapter: inCompany, kinds, id, fund = {} } of map.destinations as { tab: string; chapter: string; kinds: string[]; id: string; fund?: { tab?: string; chapter?: string } }[]) {
     for (const kind of kinds) {
-      if (id === 'events.documents' && kind === 'fund') continue // Only a listing with filings has it, and QAFUND has none.
-      const path = `/stocks/${kind === 'fund' ? 'QAFUND' : 'QAS'}${tab === 'overview' ? '' : `/${tab}`}`
+      // These come when the reader is near them, and only for a fund that has them: e2e/fund-page.spec.ts.
+      if (kind === 'fund' && ['events.documents', 'events.timeline', 'valuation.multiples'].includes(id)) continue
+      const { tab, chapter } = { tab: ofCompany, chapter: inCompany, ...(kind === 'fund' ? fund : {}) }
+      const path = `${kind === 'fund' ? '/funds/QAFLC' : '/stocks/QAS'}${tab === 'overview' ? '' : `/${tab}`}`
       tabs.set(path, [...(tabs.get(path) ?? []), chapter])
     }
   }
   for (const [path, chapters] of tabs) {
     await page.setContent(await (await request.get(path)).text(), { waitUntil: 'commit' })
-    for (const chapter of chapters) await expect.soft(page.locator(`[id="${chapter}"]`), `${path}#${chapter}`).toBeAttached()
+    for (const chapter of chapters) await expect.soft(page.locator(`[id="${chapter}"]`).first(), `${path}#${chapter}`).toBeAttached()
   }
 })

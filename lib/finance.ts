@@ -156,8 +156,6 @@ function buildPortfolioRows(
   sectorWeights: TickerSectorWeight[]
 ): TickerFinancialRow[] {
   const rows: TickerFinancialRow[] = []
-  rows.push({ label: 'Number of Holdings', value: holdings.length.toLocaleString() })
-
   const top10 = holdings
     .slice()
     .sort((a, b) => (b.weightPercent ?? -1) - (a.weightPercent ?? -1))
@@ -175,7 +173,6 @@ function buildPortfolioRows(
   }
 
   if (sectorWeights.length > 0) {
-    rows.push({ label: 'Sector Exposures Available', value: `${sectorWeights.length}` })
     const dominantSector = sectorWeights
       .slice()
       .sort((a, b) => (b.weightPercent ?? -1) - (a.weightPercent ?? -1))[0]

@@ -52,7 +52,6 @@ export default async function CompanyFundamentals({ ticker, searchParams }: Tick
     getTickerCorporateActions(ticker, { actionType: 'dividend', limit: 200, displayCurrency }).catch(() => null),
   ])
   if (!data) return <ResearchFailed ticker={ticker} />
-  const fund = data.kind === 'fund'
   const statements = (statementType: 'income_statement' | 'balance_sheet' | 'cash_flow', periodType: 'annual' | 'quarterly', lineItemId?: string) =>
     getTickerFinancialStatements(ticker, { statementType, periodType, lineItemId, limit: 500, displayCurrency }).catch(() => null)
   // Quarterly revenue and cash flow feed both views: Years splits revenue and dividends paid into
@@ -62,9 +61,7 @@ export default async function CompanyFundamentals({ ticker, searchParams }: Tick
   // costs pages. The quarterly cash flow likewise reads only free cash flow and dividends paid
   // (ENG-404). Quarter-end balance sheets and quarterly growth are drawn only in Quarters, so
   // only Quarters reads them (e2e/fundamentals-periods.spec.ts counts). All in parallel.
-  const [balance, cashflow, quarterlyIncome, quarterlyGrowthRead, quarterlyFcfRead, quarterlyDividendsRead, quarterlyBalance, tier] = fund
-    ? [null, null, null, null, null, null, null, 'anonymous' as const]
-    : await Promise.all([
+  const [balance, cashflow, quarterlyIncome, quarterlyGrowthRead, quarterlyFcfRead, quarterlyDividendsRead, quarterlyBalance, tier] = await Promise.all([
       statements('balance_sheet', 'annual'),
       statements('cash_flow', 'annual'),
       statements('income_statement', 'quarterly', 'revenue'),
@@ -111,7 +108,7 @@ export default async function CompanyFundamentals({ ticker, searchParams }: Tick
   // change and fiscal-year transition. Without served quarterly growth rows the Growth block says
   // "Years only" in Quarters; when that read failed it says nothing (a failed read is not "none").
   const quarterlyGrowth = growthPeriods(rowsOf(quarterlyGrowthRead), rowsOf(quarterlyIncome), 'quarterly')
-  const periods = fund ? undefined : periodViews({
+  const periods = periodViews({
     period,
     quarters,
     ticker,
@@ -120,7 +117,7 @@ export default async function CompanyFundamentals({ ticker, searchParams }: Tick
     quarterly: { revenue: quarterlyRevenue, cashDebt: quarterlyCapital.cashDebt, fcf: quarterlyFcf, dividendsPaid: quarterlyCapital.dividends },
     growth: growthPeriods(rowsOf(income), rowsOf(income), 'annual'),
     quarterGrowth: quarterlyGrowth,
-    quarterGrowthFailed: period === 'quarterly' && !fund && failedRead(quarterlyGrowthRead),
+    quarterGrowthFailed: period === 'quarterly' && failedRead(quarterlyGrowthRead),
     tier,
     today,
     windows,

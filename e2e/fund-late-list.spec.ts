@@ -56,5 +56,5 @@ test('a fund that a server drew as a company opens its own page from Events, onc
   await events.click()
   await expect(page.getByRole('heading', { level: 2, name: 'Returns by period', exact: true }).filter({ visible: true })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('heading', { level: 2, name: 'Holdings', exact: true }).filter({ visible: true })).toBeVisible()
-  await expect(page).toHaveURL(`${origin}/stocks/QAFLC`)
+  await expect(page).toHaveURL(`${origin}/funds/QAFLC`)
 })

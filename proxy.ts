@@ -35,6 +35,7 @@ export const config = {
     '/api/stocks(.*)',
     '/api/tickers(.*)',
     '/api/instruments(.*)',
+    '/api/funds(.*)',
     '/api/atlas(.*)',
     '/api/calendar(.*)',
     '/api/market(.*)',
@@ -44,6 +45,7 @@ export const config = {
     // The account page and its sections, signed in only.
     '/account(.*)',
     '/stocks(.*)',
+    '/funds(.*)',
     // The other instrument pages, by the place of their kind (lib/instruments/kinds.ts): public, and what they
     // read forwards an optional session, as on a ticker page.
     '/indices(.*)',

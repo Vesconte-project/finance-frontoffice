@@ -408,7 +408,7 @@ test('in the reader\'s money the chart says that the change holds the change of 
   assert.equal(headings(html)[0], 'Inflation')
   assert.match(textOf(chapter((await country('hungary')).html, 'stock-market')), /with dividends Qa Paid/)
   const fund = chapter((await country('egypt')).html, 'stock-market')
-  assert.match(fund, /href="\/stocks\/QAEF"/)
+  assert.match(fund, /href="\/funds\/QAEF"/)
   assert.match(textOf(fund), /with dividends Fund Qa Egypt Shares Fund \$[\d.,]+, Dec 24, 2026 The price of a fund in US dollars, not the country’s own index\./)
   // One that has no page of its own is said, and is no link.
   const plain = readMarket('egypt'), unlisted = chapter((await country('egypt', '', { market: ready({ ...plain, follows: { ...plain.follows, href: null } }) })).html, 'stock-market')

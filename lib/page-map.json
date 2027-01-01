@@ -1,11 +1,15 @@
 {
   "version": 1,
-  "sha256": "ef2d9d10158a1cb6c3b33ee060e6a99d038e66b8c0a4eac5d1a8b4699a8bfb30",
+  "sha256": "29f7654f49d0933f2cbabd211d5cf0c2fd7665f9f6e617ce156d37dd30b55ef2",
   "destinations": [
     {
       "id": "overview.price",
       "tab": "overview",
       "chapter": "price",
+      "fund": {
+        "tab": "overview",
+        "chapter": "study"
+      },
       "label": "Price",
       "kinds": [
         "equity",
@@ -16,6 +20,10 @@
       "id": "overview.technicals",
       "tab": "overview",
       "chapter": "signals",
+      "fund": {
+        "tab": "overview",
+        "chapter": "signals"
+      },
       "label": "Technicals",
       "kinds": [
         "equity",
@@ -69,8 +77,8 @@
     },
     {
       "id": "fundamentals.portfolio",
-      "tab": "fundamentals",
-      "chapter": "portfolio",
+      "tab": "overview",
+      "chapter": "fund",
       "label": "Portfolio",
       "kinds": [
         "fund"
@@ -78,7 +86,7 @@
     },
     {
       "id": "fundamentals.exposure",
-      "tab": "fundamentals",
+      "tab": "exposure",
       "chapter": "exposure",
       "label": "Exposure",
       "kinds": [
@@ -87,7 +95,7 @@
     },
     {
       "id": "fundamentals.distributions",
-      "tab": "fundamentals",
+      "tab": "income",
       "chapter": "distributions",
       "label": "Distributions",
       "kinds": [
@@ -96,7 +104,7 @@
     },
     {
       "id": "fundamentals.risk",
-      "tab": "fundamentals",
+      "tab": "returns",
       "chapter": "risk",
       "label": "Risk",
       "kinds": [
@@ -114,8 +122,8 @@
     },
     {
       "id": "financials.fund-financials",
-      "tab": "financials",
-      "chapter": "fund-financials",
+      "tab": "overview",
+      "chapter": "fund",
       "label": "Fund figures",
       "kinds": [
         "fund"
@@ -125,6 +133,10 @@
       "id": "valuation.multiples",
       "tab": "valuation",
       "chapter": "multiples",
+      "fund": {
+        "tab": "overview",
+        "chapter": "multiples"
+      },
       "label": "Multiples over time",
       "kinds": [
         "equity",
@@ -146,14 +158,17 @@
       "chapter": "standings",
       "label": "Where it stands",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
       "id": "events.timeline",
       "tab": "events",
       "chapter": "timeline",
+      "fund": {
+        "tab": "income",
+        "chapter": "payout-dates"
+      },
       "label": "Events on the price",
       "kinds": [
         "equity",
@@ -182,6 +197,10 @@
       "id": "events.falls",
       "tab": "events",
       "chapter": "falls",
+      "fund": {
+        "tab": "overview",
+        "chapter": "falls"
+      },
       "label": "Falls of 20% or more",
       "kinds": [
         "equity",
@@ -192,6 +211,10 @@
       "id": "events.returns",
       "tab": "events",
       "chapter": "returns",
+      "fund": {
+        "tab": "overview",
+        "chapter": "returns"
+      },
       "label": "Returns by period",
       "kinds": [
         "equity",
@@ -202,6 +225,10 @@
       "id": "events.documents",
       "tab": "events",
       "chapter": "documents",
+      "fund": {
+        "tab": "overview",
+        "chapter": "documents"
+      },
       "label": "Filings and documents",
       "kinds": [
         "equity",
@@ -212,6 +239,10 @@
       "id": "relationships.related-companies",
       "tab": "relationships",
       "chapter": "related-companies",
+      "fund": {
+        "tab": "overview",
+        "chapter": "related-companies"
+      },
       "label": "Moves most with",
       "kinds": [
         "equity",
@@ -229,8 +260,8 @@
     },
     {
       "id": "business.what-it-holds",
-      "tab": "business",
-      "chapter": "what-it-holds",
+      "tab": "holdings",
+      "chapter": "all",
       "label": "What the fund holds",
       "kinds": [
         "fund"
@@ -238,7 +269,7 @@
     },
     {
       "id": "business.exposure",
-      "tab": "business",
+      "tab": "exposure",
       "chapter": "exposure",
       "label": "Sector exposure",
       "kinds": [
@@ -247,8 +278,8 @@
     },
     {
       "id": "business.distributions-risk",
-      "tab": "business",
-      "chapter": "distributions-risk",
+      "tab": "returns",
+      "chapter": "risk",
       "label": "Distributions and risk",
       "kinds": [
         "fund"
@@ -314,8 +345,7 @@
       "chapter": "evidence",
       "label": "Score, signal and technical readings",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
@@ -324,8 +354,7 @@
       "chapter": "relationships",
       "label": "How relationships are measured",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
@@ -334,8 +363,7 @@
       "chapter": "data",
       "label": "Data and timestamps",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
@@ -344,8 +372,7 @@
       "chapter": "coverage",
       "label": "Coverage states",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
@@ -354,8 +381,7 @@
       "chapter": "limits",
       "label": "Limitations",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
@@ -364,8 +390,7 @@
       "chapter": "assets",
       "label": "Equities and funds",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     },
     {
@@ -374,8 +399,7 @@
       "chapter": "disclosures",
       "label": "Disclosures",
       "kinds": [
-        "equity",
-        "fund"
+        "equity"
       ]
     }
   ]

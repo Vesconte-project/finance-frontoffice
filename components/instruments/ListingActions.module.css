@@ -1,0 +1,42 @@
+/* Two buttons of 36px and the room between them, held before they come. */
+.wide {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: flex-end;
+  min-width: 80px;
+  min-height: 36px;
+}
+
+.phone {
+  display: none;
+}
+
+/* One of three equal controls, the size of the search and the menu, and like them without a box. */
+@media (max-width: 767.98px) {
+  .wide {
+    display: none;
+  }
+
+  .phone {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: var(--band-button);
+    min-height: 44px;
+  }
+
+  .phone > div > button {
+    width: var(--band-button);
+    height: 44px;
+    border-color: transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+  }
+
+  .phone > div > button svg {
+    width: 20px;
+    height: 20px;
+  }
+}

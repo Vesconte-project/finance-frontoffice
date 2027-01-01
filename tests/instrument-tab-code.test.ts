@@ -8,9 +8,9 @@ import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
 /** A page of an instrument is sent the code of the tab it draws, and of no other. */
 
 const FOLDER = 'components/instruments/tabs', read = (file: string) => readFileSync(file, 'utf8')
-const PLACES = ['countries', 'yields', 'central-banks', 'currencies', 'commodities', 'indices', 'crypto', 'credit', 'economy'] as const
-/** The files of the routes. A fund is on the routes of a company. */
-const ROUTES = [...PLACES.flatMap((place) => [`app/(app)/${place}/[slug]/layout.tsx`, `app/(app)/${place}/[slug]/[[...tab]]/page.tsx`]), 'app/(app)/stocks/[ticker]/page.tsx', 'app/(app)/stocks/[ticker]/holdings/page.tsx', 'app/(app)/stocks/[ticker]/layout.tsx']
+const PLACES = ['countries', 'yields', 'central-banks', 'currencies', 'commodities', 'indices', 'crypto', 'credit', 'economy', 'funds'] as const
+/** The files of the routes. */
+const ROUTES = [...PLACES.flatMap((place) => [`app/(app)/${place}/[slug]/layout.tsx`, `app/(app)/${place}/[slug]/[[...tab]]/page.tsx`]), 'app/(app)/stocks/[ticker]/page.tsx', 'app/(app)/stocks/[ticker]/layout.tsx']
 
 function fileOf(from: string, name: string): string | null {
   const base = name.startsWith('@/') ? name.slice(2) : name.startsWith('.') ? normalize(join(dirname(from), name)) : null
@@ -95,7 +95,7 @@ test('the tab a page is opened on is fetched with the first scripts, and no othe
   try {
     assert.deepEqual(know('/countries/portugal', 'country', ['overview', 'companies']), ['country/overview'])
     assert.deepEqual(know('/yields/italy/curve', 'yields', ['overview', 'curve']), ['yields/curve'])
-    // Another kind's page, a drawn page of the gallery and a company, which shares its address with the funds.
+    // Another kind's page, a drawn page of the gallery and a company.
     assert.deepEqual(know('/yields/italy', 'credit', ['overview']), [])
     assert.deepEqual(know('/qa/instruments/crypto', 'crypto', ['overview']), [])
     assert.deepEqual(know('/stocks/AAPL', 'fund', ['overview', 'holdings']), [])
