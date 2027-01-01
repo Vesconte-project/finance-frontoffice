@@ -2,14 +2,16 @@ import '@/lib/early-input'
 
 /**
  * What the reader presses or chooses in a tab before React holds that part of it. The server's page shows the controls
- * at once, and the code of the tab comes after: React drops what is pressed until then, and a list would show a choice
- * that nothing follows. Here it is kept, and passed on when the part answers.
+ * at once, and the code of the tab comes after: React drops what is pressed until then, and a slider would stand at a
+ * place that nothing follows. Here it is kept, and passed on when the part answers.
  *
  * The listener is in the head of the page (`lib/early-input.ts`), before every other script: this file takes over what it
  * has heard so far, and hears the rest through it.
  *
  * React can also take a part over within the reader's own event: it then puts the old value back and sees no change. So a
  * value is kept as it was chosen, and is heard only when React says that it changed to it.
+ *
+ * A list keeps its own choice (`BareSelect`), so none is heard here.
  *
  * Usage: `TabPlace`, which is around every tab, gives `heard`, `changed` and `answers` to React; nothing else of a tab takes part.
  */
@@ -18,7 +20,7 @@ type Early = { part: HTMLElement | SVGElement; /** A press is passed on as often
 
 /** Milliseconds between two tries, and how long a press is worth keeping: later, it would surprise. */
 const AGAIN = 50, WORTH = 10_000
-const PARTS = '[data-tab-place] :is(button, select, input, textarea)'
+const PARTS = '[data-tab-place] :is(button, input, textarea)'
 /** The keys that move within a drawing or a row of choices. What the others do, the browser says by a click or a new value. */
 const KEYS = /^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/
 const TICKED = ['checkbox', 'radio']
@@ -28,7 +30,7 @@ let early: Early[] = [], passing = false, answered = false, timer: ReturnType<ty
 const partOf = ({ type, target }: { type: string; target: EventTarget | null }) => (!(target instanceof Element) ? null : type !== 'keydown' ? target.closest<HTMLElement>(PARTS) : target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || !target.closest('[data-tab-place]') ? null : target as HTMLElement | SVGElement)
 const isTicked = (part: Element): part is HTMLInputElement => part instanceof HTMLInputElement && TICKED.includes(part.type)
 
-const valueOf = (part: Element) => (isTicked(part) ? part.checked : part instanceof HTMLSelectElement || part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement ? part.value : null)
+const valueOf = (part: Element) => (isTicked(part) ? part.checked : part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement ? part.value : null)
 
 function keep(part: Early['part'], event: Heard) {
   const value = valueOf(part), press = value === null
@@ -56,7 +58,7 @@ function pass({ part, value, event }: Early) {
     const { key, code, shiftKey, altKey, ctrlKey, metaKey } = event
     part.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, altKey, ctrlKey, metaKey, bubbles: true, cancelable: true }))
   } else if (isTicked(part)) { part.checked = value !== true; part.click() } else if (value === null) (part as HTMLElement).click()
-  else if (part instanceof HTMLSelectElement) { part.value = String(value); part.dispatchEvent(new Event('change', { bubbles: true })) } else if (part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement) {
+  else if (part instanceof HTMLInputElement || part instanceof HTMLTextAreaElement) {
     // React passes over a value that it has seen: it sees another, and then the reader's written past it.
     const kind = part instanceof HTMLInputElement ? HTMLInputElement : HTMLTextAreaElement
     part.value = part.defaultValue
