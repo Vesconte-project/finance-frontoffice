@@ -110,13 +110,13 @@
     --plan-lines-narrow-x0: calc(7rem - var(--plan-lines-narrow-step));
   }
 
-  .lines [data-years='all'] {
+  .lines.lines [data-years='all'] {
     bottom: calc(100% - 1.5rem);
     display: flex;
     gap: 0.4em;
   }
 
-  .lines [data-years='all'] > span {
+  .lines.lines [data-years='all'] > span {
     width: auto;
     white-space: nowrap;
   }
