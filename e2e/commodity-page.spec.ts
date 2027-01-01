@@ -786,10 +786,12 @@ test('on a phone a bar on both sides of zero has the width of its column, and it
   }
 })
 
-test('a late price without a line by month stops offering it, and says so to a reader who chose it', async ({ page }) => {
+test('a late price without a line by month stops offering it, and says so to a reader who chose it', async ({ page, request }) => {
   await page.goto('/commodities/qa-tardy-ore', { waitUntil: 'commit' })
   const periods = chapter(page, 'returns'), falls = chapter(page, 'falls'), monthly = (block: Locator) => block.getByRole('radio', { name: 'After inflation' })
   await expect(async () => { await monthly(periods).click({ timeout: 500 }); await expect(monthly(periods)).toBeChecked({ timeout: 300 }) }).toPass({ timeout: 4_000 })
+  const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
+  expect((await (await request.post(`${stub}/__qa/held?instrument=commodity:qa-tardy-ore`)).json()).released, 'its price was still on its way').toBe(1)
   await expect(periods.getByText('This price has no monthly figures.')).toBeVisible({ timeout: 10_000 })
   await expect(periods.getByText('Being built')).toHaveCount(0)
   await own(falls)

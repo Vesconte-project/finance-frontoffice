@@ -1437,8 +1437,9 @@ test.describe('asking', () => {
     await log.evaluate((node) => { node.querySelector('article:last-child .answer')!.appendChild(document.createElement('span')).id = 'grown' })
     const grow = async (words: number) => { if (growing) await log.evaluate((node, more) => { node.querySelector('#grown')!.append('and '.repeat(more)) }, words) }
     // It is longer than the view from the start: the start of its question, where a reader is kept too, is not on the way.
-    if (growing) { await grow(400); await log.press('End') }
-    await expect.poll(async () => (await at()).left).toBeLessThanOrEqual(1)
+    if (growing) await grow(400)
+    // One press can stop a line short where the answer has just grown.
+    await expect(async () => { if (growing) await log.press('End'); expect((await at()).left).toBeLessThanOrEqual(1) }).toPass({ intervals: [100], timeout: 5_000 })
     const steps = {
       keys: async (away: boolean) => { await log.press(away ? 'ArrowUp' : 'ArrowDown') },
       wheel: async (away: boolean) => { await page.mouse.wheel(0, away ? -10 : 10) },
