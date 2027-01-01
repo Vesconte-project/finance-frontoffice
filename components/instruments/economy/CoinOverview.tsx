@@ -28,7 +28,7 @@ export default function CoinOverview({ data, name, own, connections }: { data: O
   const currency = useReaderCurrency(own, Object.keys(data.currencies))
   const view = data.currencies[currency]
   return (
-    <InstrumentPage lead={<InstrumentHero label="Price" view={view.study} context={`in ${MONEY[currency] ?? currency}`} defaultRange="5Y" />}>
+    <InstrumentPage lead={<InstrumentHero label="Price" view={view.study} context={`in ${MONEY[currency] ?? currency}`} />}>
       <Slice data={data.slice} name={name} />
       <ResearchChapter id="entry" label="Returns by holding period" measure={FUNDAMENTALS_MEASURES.revenue}>
         <InstrumentPanel title="Return per year" meta={`In ${currency}`}>

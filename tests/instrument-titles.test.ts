@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import ts from 'typescript'
 import { BEING_BUILT, blocksOf, isChapter, named } from '../lib/instruments/being-built'
+import { FALLS_TITLE } from '../lib/instruments/times'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 
 /**
@@ -92,11 +93,12 @@ test('every title of the instrument pages is a plain name (FV-102)', () => {
   assert.deepEqual(TITLES.flatMap(({ where, text }) => (fault(text) ? [`${where} "${text}" is ${fault(text)}`] : [])), [])
 })
 
+/** Its five words are the founder's. */
 test('a heading has at most four words, values aside', () => {
   const headings = TITLES.filter((title) => title.heading)
   assert.ok(headings.length > 100, `only ${headings.length} headings read`)
   const words = (text: string) => text.split(/\s+/).filter((word) => !/^…/.test(word)).length
-  assert.deepEqual(headings.filter(({ text }) => words(text) > 4).map(({ where, text }) => `${where} "${text}"`), [])
+  assert.deepEqual(headings.filter(({ text }) => words(text) > 4 && text !== FALLS_TITLE).map(({ where, text }) => `${where} "${text}"`), [])
 })
 
 test('every tab of every kind is a plain name', () => {

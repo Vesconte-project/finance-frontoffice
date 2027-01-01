@@ -19,9 +19,11 @@
   min-width: 0;
 }
 
-/* One that has nothing to say draws nothing, and a chapter of such blocks alone would be a heading over nothing. */
+/* One that has nothing to say draws nothing, and a chapter of such blocks alone would be a heading over nothing.
+   A panel with other views (times/TimesBlocks.tsx) is never empty: it is marked as stopped, and is alone in its chapter. */
 .real:empty,
-.tab [data-research-chapter]:has(.real):not(:has(.real:not(:empty))) {
+.tab [data-research-chapter]:has(.real):not(:has(.real:not(:empty))),
+.tab [data-research-chapter]:has(.real [data-stopped]) {
   display: none;
 }
 

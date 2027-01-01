@@ -9,6 +9,7 @@ import { BondFundsBlock } from '@/components/instruments/pages/bond-funds'
 import { AboveBondsBlock, HigherYieldsBlock } from '@/components/instruments/pages/above-bonds'
 import { ProfitYieldsBlock } from '@/components/instruments/pages/profit-yields'
 import { GapBlock, RelatedBonds } from '@/components/instruments/pages/yield-gap'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import { BEING_BUILT, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
 import { isFundless } from '@/lib/instruments/bond-funds'
@@ -26,6 +27,8 @@ import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments
 import type { BondsRelated, GapCountries, YieldGaps } from '@/lib/instruments/yield-gap'
 import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
 import { SHARES_AND_BONDS, WITH_AUCTIONS } from '@/lib/instruments/shares-and-bonds'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
+import { timesOf } from '@/lib/instruments/times-source'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
 /** What the answer of one maturity has for other tabs than the one of the companies: of its figures only the yield is there. */
@@ -77,14 +80,16 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const tabs: Record<string, (view: TabView) => DrawnTab | Promise<DrawnTab>> = {
     overview: async (view) => {
       const { line, at: said, answer } = from(view), at = { ...said, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
-      const ranking = rankingOf(id), related = bondsRelated(id), gaps = gapsOf(answer, ranking, related)
+      const times = timesOf('yields', id, line === viewDefault(maturity) ? null : line), ranking = rankingOf(id), related = bondsRelated(id), gaps = gapsOf(answer, ranking, related)
       // Those of the months that the daily chart has, and what is due. Without a chart they are asked for as the other events are, from no day on.
       const sold = WITH_AUCTIONS[id] ? answer.then((came) => instrumentAuctions(id, came.state === 'ready' && came.data.months.length ? `${came.data.months[0].key}-01` : null)) : null
-      const [ranked, near, gap, dated, here] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps), sold && inHand(events), sold && inHand(sold)]), auctions = here ?? sold ?? ready(null), known = !(ranked?.state === 'ready' && !ranked.data)
+      const [ranked, near, gap, dated, here, timesHere] = await Promise.all([inHand(ranking), inHand(related), inHand(gaps), sold && inHand(events), sold && inHand(sold), inHand(times)]), auctions = here ?? sold ?? ready(null), known = !(ranked?.state === 'ready' && !ranked.data)
       return {
         ...(known ? { tab: ACROSS } : {}),
         real: {
           study: { whole: (waiting) => <StudyChapter {...said} study={answer} line={line} auctions={auctions} waiting={waiting} /> },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock usual="long" {...at} chosen={line !== viewDefault(maturity)} times={times} here={timesHere} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock usual="long" {...at} chosen={line !== viewDefault(maturity)} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
           pay: { measure: RATE, blocks: {
             'Interest by maturity': (waiting) => <InterestBlock {...at} now={now} line={line} waiting={waiting} />,
             'Change in yields': () => <ChangesBlock {...at} now={now} line={line} />,
@@ -97,7 +102,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
           related: { whole: (_, waiting) => <RelatedBonds {...at} related={near ?? related} waiting={waiting} /> },
         },
-        foot: <SourceLines answers={[answer, now, events, ...(sold ? [sold] : []), held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[answer, times, now, events, ...(sold ? [sold] : []), held, ranking, related]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {

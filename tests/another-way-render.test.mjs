@@ -145,12 +145,12 @@ test('a reading in force says nothing between the new way and its first figure',
 
 test('a range over a new way of counting has no change, and says the value as it stands', () => {
   const { readCurrencyStudy } = load('lib/instruments/currency-reader.ts'), { chapter } = readCurrencyStudy(sent('currency:qa-anew/study', 'currency=USD'), 'currency:qa-anew', { code: 'QAA', money: 'USD' })
-  const drawn = (range) => { address = `range=${range}`; return html(Hero, { id: 'study', label: 'Qa anew', view: chapter.view, context: chapter.context, defaultRange: range }) }
+  // It opens on the last of its ranges.
+  const drawn = (range) => { const { ranges } = chapter.view; return html(Hero, { id: 'study', label: 'Qa anew', view: { ...chapter.view, ranges: ranges.slice(0, ranges.findIndex(({ key }) => key === range) + 1) }, context: chapter.context }) }, said = (text) => textOf(text).split('Key readings')[0]
   const long = drawn('5Y'), short = drawn('1Y')
-  address = ''
-  assert.match(textOf(short).slice(0, 400), /[+−]\d+\.\d+%/)
-  assert.doesNotMatch(textOf(long).slice(0, 400), /[+−]\d|0\.0+%/)
-  assert.match(textOf(long).slice(0, 400), /0\.95/)
+  assert.match(said(short), /[+−]\d+\.\d+%/)
+  assert.doesNotMatch(said(long), /[+−]\d|0\.0+%/)
+  assert.match(said(long), /0\.95/)
 })
 
 test('an indicator and the prices in shops with no figure for it say so in the place of the chart', () => {

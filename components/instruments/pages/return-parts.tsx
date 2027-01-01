@@ -15,12 +15,10 @@ import { NO_PARTS, partNotes, partRows, partScale, type PartsAnswer, type PartsO
 import styles from './Figure.module.css'
 
 const PERCENT = { kind: 'percent' } as const
-/** The long horizon it opens on, or the longest there is. */
-const OPENS_ON = '10Y'
 
 /** Where the return of a market came from, one period at a time: a bar for each part, all of them from one zero and on one scale. */
 function ReturnParts({ title, periods, fund, own, money }: Omit<PartsOf, 'parts'> & { title: string; periods: readonly ReturnPeriod[] }) {
-  const [key, choose] = useState(OPENS_ON), period = periods.find((one) => one.key === key) ?? periods[periods.length - 1]
+  const [key, choose] = useState(''), period = periods.find((one) => one.key === key) ?? periods[periods.length - 1]
   const { from, to, yearly, basis, total, currency } = period, rows = partRows(period, { own, money }), notes = partNotes(period), written = formatSignedInstrumentValue(total, PERCENT)
   return (
     <InstrumentPanel

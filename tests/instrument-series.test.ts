@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
 import { formatInstrumentDate } from '../lib/instruments/format'
-import { gapAt, gapsOf, heightAt, manyGaps, NAMED_GAPS, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '../lib/instruments/series'
+import { gapAt, gapsOf, heightAt, manyGaps, manyTimes, NAMED_GAPS, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '../lib/instruments/series'
 
 test('a line of two figures of a year has the two years under it, and no month', () => {
   const [from, to] = ['2024', '2025'].map(timeOf)
@@ -159,4 +159,13 @@ test('half a year is written, placed on the axis and kept whole in a gap', () =>
   const gaps = [{ from: '2025-S1', to: '2025-S1', reason: 'Not published' }]
   assert.equal(gapAt(gaps, timeOf('2025-06-30')), gaps[0])
   assert.equal(gapAt(gaps, timeOf('2025-07-01')), null)
+})
+
+test('a scale of even percents is for a line that is ten times its lowest or more, and never for one at zero or under', () => {
+  const of = (...lines: number[][]) => manyTimes(lines.map((values) => values.map((value, time) => ({ date: '', time, value }))))
+  assert.deepEqual([of([1, 10]), of([1, 9.99]), of([10, 1]), of([5, 5])], [true, false, true, false])
+  assert.deepEqual([of([0, 100]), of([-1, 100]), of([0.01, 100])], [false, false, true])
+  // Of all the lines together.
+  assert.deepEqual([of([1, 2], [5, 12]), of([1, 2], [-3, 12])], [true, false])
+  assert.equal(of(), false)
 })

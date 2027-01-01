@@ -149,11 +149,11 @@
     grid-template-rows: minmax(3.425rem, auto);
   }
 
-  /* The lines of the scale end above it, also where one line of it is empty. */
+  /* The lines of the scale end above it, also where one line of it is empty. The first and the last stand half outside it. */
   .lanes .under {
     min-height: calc(2 * 1.4em + 0.25rem);
     background: var(--surface);
-    box-shadow: 0 1px var(--surface);
+    box-shadow: 0 0 0 1px var(--surface);
   }
 
   .key {

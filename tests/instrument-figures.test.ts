@@ -182,41 +182,20 @@ test('a weekly figure appears once it has been published', () => {
 test('a fall ends the day its own high is seen again, on every page', () => {
   const euro = marketIn('portugal', 'EUR'), yen = marketIn('japan', 'JPY')
   const daily: Record<string, readonly SeriesPoint[]> = { oil: OIL_PRICE, fund: FUND_PRICE, portugal: euro, japan: yen }
-  const check = (name: string, points: readonly SeriesPoint[], falls: readonly Omit<Fall, 'path'>[]) => {
+  const check = (name: string, points: readonly SeriesPoint[], falls: readonly Fall[]) => {
     assert.ok(falls.length > 0, name)
     for (const fall of falls) {
       const at = (date: string) => points.findIndex((point) => point.date === date), top = points[at(fall.from)].value
       const end = fall.recovered === null ? points.length : at(fall.recovered)
       for (let index = at(fall.from) + 1; index < end; index += 1) assert.ok(points[index].value < top, `${name}: ${fall.from} was back by ${points[index].date}`)
-      if (fall.recovered) assert.ok(points[end].value >= top && fall.now === null, `${name}: ${fall.recovered}`)
-      else assert.ok(Math.abs(fall.now! - (last(points).value / top - 1) * 100) < 0.06 && fall.monthsBack === null, `${name}: today's distance`)
+      if (fall.recovered) assert.ok(points[end].value >= top, `${name}: ${fall.recovered}`)
+      else assert.equal(fall.monthsBack, null, name)
       assert.ok(Math.abs(fall.depth - (points[at(fall.low)].value / top - 1) * 100) < 0.06, `${name}: ${fall.low}`)
     }
   }
   for (const [name, points] of Object.entries(daily)) check(name, points, fallsOf(points, { most: Infinity, beyond: -5 }).falls)
   // Bitcoin's page draws fewer days, and never leaves out the start or the end of a deep fall.
   for (const [code, { study }] of Object.entries(crypto.BITCOIN_OVERVIEW.currencies)) check(`bitcoin in ${code}`, study.series[0].points, fallsOf(study.series[0].points).falls)
-})
-
-test('oil: each crash is a fall of its own, over once half of it was regained', () => {
-  const { asTraded, afterInflation } = commodity.oilOverview('WTI').falls, on = new Map(OIL_PRICE.map((point) => [point.date, point.value]))
-  for (const { falls, back } of [asTraded, afterInflation]) {
-    assert.equal(back, 'half')
-    // No two share a day, and none begins under the end of the one before.
-    const inOrder = [...falls].sort((a, b) => a.from.localeCompare(b.from))
-    inOrder.slice(1).forEach((fall, index) => assert.ok(inOrder[index].recovered !== null && fall.from >= inOrder[index].recovered!, fall.from))
-  }
-  for (const fall of asTraded.falls) {
-    const high = on.get(fall.from)!, low = on.get(fall.low)!
-    assert.ok(Math.abs(fall.depth - (low / high - 1) * 100) < 0.06, fall.low)
-    if (fall.recovered) assert.ok(on.get(fall.recovered)! >= (high + low) / 2, `${fall.recovered}: half of the loss`)
-    // Deeper than 100% only where the price itself went below zero, and the page says so.
-    assert.equal(fall.belowZero === true, low < 0)
-    assert.equal(fall.depth < -100, low < 0)
-  }
-  const years = asTraded.falls.map((fall) => fall.low.slice(0, 4))
-  for (const year of ['2016', '2020']) assert.ok(years.includes(year), `${year} in ${years}`)
-  assert.ok(years.includes('2008') || years.includes('2009'), `the banking crisis in ${years}`)
 })
 
 test('the coloured bars add up to the count said beside them', () => {

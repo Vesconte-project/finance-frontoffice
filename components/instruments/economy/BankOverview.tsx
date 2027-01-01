@@ -20,7 +20,7 @@ const CHANCE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 /** Where the rate is, what the next meeting may do, who moves with it and how past turns went. */
 export default function BankOverview({ data, connections }: { data: Overview; /** Other central banks. */ connections: readonly Connection[] }) {
   return (
-    <InstrumentPage lead={<InstrumentHero label="Policy rate" view={data.study} context="middle of the target" defaultRange="10Y" />}>
+    <InstrumentPage lead={<InstrumentHero label="Policy rate" view={data.study} context="middle of the target" />}>
       <ResearchChapter id="decisions" label="Rate decisions">
         <PanelPair inside wide="last">
           <Meeting data={data} />

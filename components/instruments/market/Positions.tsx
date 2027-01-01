@@ -51,7 +51,7 @@ function Positions({ data: { title, open, date, released, years, holders }, long
         <ChoiceRow><ChoiceControl label="Holder" listed options={holders.map(({ key, name }) => ({ key, label: name }))} value={shown.key} onChange={choose} analyticsId="positions_holder" /></ChoiceRow>
         <Sides holder={shown} />
         <SeriesChart
-          key={shown.key} ariaLabel={`${shown.name}, long less short in percent of open contracts`} headline="level" unit={SHARE} series={[{ key: shown.key, label: shown.name, points: shown.points }]} ranges={shown.ranges} defaultRange="5Y" gaps={shown.gaps}
+          key={shown.key} ariaLabel={`${shown.name}, long less short in percent of open contracts`} headline="level" unit={SHARE} series={[{ key: shown.key, label: shown.name, points: shown.points }]} ranges={shown.ranges} gaps={shown.gaps}
           fill="none" reference={{ value: 0, label: 'As many long as short' }} {...(shown.usual && usual ? { band: { ...shown.usual, label: usual } } : {})}
         />
       </InstrumentPanel>

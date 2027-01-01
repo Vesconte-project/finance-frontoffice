@@ -71,14 +71,7 @@ export const HOLDING: HoldingRange[] = [
   { key: '25', label: '25 years', worst: null, middle: null, best: null, belowZero: null, periods: 12, tooFew: 'Only 12 periods' },
 ]
 
-const FALLS_OF_FUND = fallsOf(FUND, { names: { 2020: 'Pandemic', 2022: 'Rate rises' }, beyond: -4 })
-const SECOND = dailySeries('2000-12-29', { seed: 12, noise: 0.018, memory: 0.98, decimals: 4, through: [['2000-12-29', 100], ['2003-03-12', 88], ['2007-07-16', 126], ['2009-03-09', 96], ['2015-06-22', 170], ['2020-02-19', 214], ['2020-03-23', 178], ['2021-11-16', 246], ['2022-10-12', 201], [LAST_DAY, 292]] })
-
-export const FALLS: FallsData = {
-  points: FALLS_OF_FUND.points,
-  falls: FALLS_OF_FUND.falls,
-  compare: { label: 'Qa Balanced Fund', points: fallsOf(SECOND).points },
-}
+export const FALLS: FallsData = fallsOf(FUND, { beyond: -4 })
 
 /* ---------- Curves ---------- */
 

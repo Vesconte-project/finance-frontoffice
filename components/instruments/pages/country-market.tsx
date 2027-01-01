@@ -46,7 +46,7 @@ export function StockMarketChapter({ name, page, first, market, here, readings, 
         if (view && value) {
           return inRoom(
             <InstrumentHero
-              id="stock-market" label={label} view={view} context={context ?? undefined} counted={counted ?? undefined} defaultRange="10Y" readings={readings} more={more}
+              id="stock-market" label={label} view={view} context={context ?? undefined} counted={counted ?? undefined} readings={readings} more={more}
               about={<>
                 {follows ? <span>{follows.fund ? 'Fund ' : ''}{follows.href ? <Link prefetch={false} href={follows.href} data-analytics-id="country_market_index">{follows.name}</Link> : follows.name} {formatInstrumentValue(value.value!, value.unit)}, {formatInstrumentDate(value.date)}</span> : null}
                 {apart ? <span>{apart}</span> : null}

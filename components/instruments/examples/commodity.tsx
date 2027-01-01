@@ -1,7 +1,9 @@
 import CostCurve from '@/components/charts/CostCurve'
 import DotRows from '@/components/charts/DotRows'
 import EventLanes from '@/components/charts/EventLanes'
-import FallsChart from '@/components/charts/FallsChart'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
+import { ready } from '@/lib/instruments/answer'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
 import HeatStrip from '@/components/charts/HeatStrip'
 import MarginPanels from '@/components/charts/MarginPanels'
 import Columns from '@/components/charts/Columns'
@@ -50,24 +52,13 @@ const cross = (first: readonly string[], second: readonly string[]) => first.fla
 function Overview({ view }: { view: TabView }) {
   const grade = viewValue(GRADE_VIEW, view.grade) as Grade
   const page = oilOverview(grade), study = oilStudy(grade)
-  const money: PanelChoice = { key: 'money', label: 'Prices', options: options(['asTraded', 'Price'], ['afterInflation', 'After inflation']) }
-  const kinds = ['asTraded', 'afterInflation'] as const
+  const times = { name: 'Oil', page: '/qa/instruments/oil', times: Promise.resolve(ready(page.times)), here: ready(page.times), waiting: null }
   return (
     <InstrumentPage
-      lead={<InstrumentHero label="Price" view={study} context={`${grade}, US$ a barrel`} defaultRange="5Y" />}
+      lead={<InstrumentHero label="Price" view={study} context={`${grade}, US$ a barrel`} />}
     >
-      <ResearchChapter id="returns" label="Change by period">
-        <InstrumentPanel meta={`${grade} spot, to ${formatInstrumentDate(LAST_DAY)}`}>
-          <RankedBars ariaLabel="Change of the price by period" unit={PERCENT} signed="price" rows={page.returns} />
-        </InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="falls" label="Deepest falls">
-        <SwitchPanel
-          metas={{ asTraded: `${grade} spot, daily closes`, afterInflation: `${grade} spot, in Nov 2026 US$` }}
-          choices={[money]}
-          views={views(kinds, (kind) => <FallsChart ariaLabel="Below the last high" data={page.falls[kind as typeof kinds[number]]} />)}
-        />
-      </ResearchChapter>
+      <ResearchChapter id="falls" label={FALLS_TITLE}><FallsBlock {...times} /></ResearchChapter>
+      <ResearchChapter id="returns" label={CHANGES_TITLE}><ReturnsBlock {...times} title={CHANGES_TITLE} /></ResearchChapter>
       <ResearchChapter id="when-others-fall" label="Oil and other assets">
         <SwitchPanel
           meta="One dot a quarter"

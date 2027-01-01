@@ -83,7 +83,7 @@ export default function ChartsOfTime() {
       </div>
 
       <InstrumentPanel title="Falls and recoveries" meta="Percent below the last high">
-        <FallsChart ariaLabel="Distance below the last high" subject="Qa World Fund" data={FALLS} />
+        <FallsChart ariaLabel="Distance below the last high" data={FALLS} />
       </InstrumentPanel>
 
       <InstrumentPanel title="Growth and inflation" meta="38 countries, latest year">
