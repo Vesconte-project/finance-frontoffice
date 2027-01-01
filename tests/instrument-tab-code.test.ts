@@ -86,7 +86,7 @@ test('the tab a page is opened on is fetched with the first scripts, and no othe
   const site = globalThis as unknown as { window?: unknown }, fetched: string[] = []
   const { ofTab, fetchTab } = await import('../components/instruments/tabs/fetch-tab')
   const know = (path: string, kind: InstrumentKind, keys: readonly string[]) => {
-    site.window = { location: { pathname: path } }
+    site.window = { location: { pathname: path, href: path } }
     fetched.length = 0
     for (const key of keys) ofTab(kind, key, async () => { fetched.push(`${kind}/${key}`) })
     return [...fetched]
@@ -104,16 +104,56 @@ test('the tab a page is opened on is fetched with the first scripts, and no othe
   } finally { delete site.window }
 })
 
-test('a block whose code is here is drawn at once, and one that did not come is asked for again', async () => {
+/** The milliseconds go by, a second at a time, with what was waiting for each. */
+async function pass(timers: { tick: (ms: number) => void }, seconds: number) {
+  for (let second = 0; second < seconds; second += 1) { for (let turn = 0; turn < 8; turn += 1) await null; timers.tick(1_000) }
+  for (let turn = 0; turn < 8; turn += 1) await null
+}
+
+test('a block whose code is here is drawn at once, and one that did not come is asked for again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const { ofTab } = await import('../components/instruments/tabs/fetch-tab')
   let asked = 0
   const ask = ofTab('fund', 'cost', async () => { asked += 1; if (asked === 1) throw new Error('offline'); return 'drawn' })
-  await assert.rejects(ask())
-  assert.equal(await ask(), 'drawn')
+  const first = ask()
+  assert.equal(ask(), first, 'asked for once by all who wait for it')
+  await pass(t.mock.timers, 1)
+  assert.equal(await first, 'drawn')
   // As React and `dynamic()` read it: within the call, and through one more step.
   const seen: string[] = []
   ask().then((block) => ({ default: block })).then(({ default: block }) => { seen.push(block) })
   assert.deepEqual(seen, ['drawn'])
   assert.equal(await ask(), 'drawn')
   assert.equal(asked, 2)
+})
+
+test('code that does not come twice has failed, and the next who asks begins again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { ofTab } = await import('../components/instruments/tabs/fetch-tab')
+  let asked = 0
+  const ask = ofTab('fund', 'gone', async () => { asked += 1; if (asked < 4) throw new Error(`offline ${asked}`); return 'drawn' })
+  const first = assert.rejects(ask(), /offline 2/)
+  await pass(t.mock.timers, 1)
+  await first
+  assert.equal(asked, 2)
+  const second = ask()
+  await pass(t.mock.timers, 1)
+  assert.equal(await second, 'drawn')
+})
+
+test('the tab a page was opened on is asked for while the reader is there, and has failed once they are elsewhere', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { ofTab } = await import('../components/instruments/tabs/fetch-tab')
+  const site = globalThis as unknown as { window?: { location: { pathname: string; href: string } } }
+  site.window = { location: { pathname: '/yields/italy/curve', href: 'https://site/yields/italy/curve' } }
+  try {
+    let asked = 0, ended = ''
+    ofTab('yields', 'curve', async () => { asked += 1; throw new Error('offline') })().catch(() => { ended = 'failed' })
+    await pass(t.mock.timers, 20)
+    assert.equal(ended, '')
+    assert.ok(asked > 3 && asked < 8, `${asked} times`)
+    site.window.location.href = 'https://site/yields/italy'
+    await pass(t.mock.timers, 9)
+    assert.equal(ended, 'failed')
+  } finally { delete site.window }
 })

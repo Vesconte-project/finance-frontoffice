@@ -3,6 +3,8 @@ import { DRAWN } from './fixtures/late-room'
 
 /** A tab brings its own code when the reader is about to open it, and a page that is being read leaves the processor alone. */
 
+/** A title of the Curve tab of a bond, and of no other. */
+const CURVE = 'Break-even yield rise'
 const row = (page: Page, name: string) => page.getByRole('navigation', { name: `${name} pages` })
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 /** The script files asked for from now on. */
@@ -100,11 +102,12 @@ test('a page that is being read asks for no frame, and nothing in a drawing move
   // The picture behind the band has its own pace (country-page.spec.ts).
   await page.evaluate(() => { document.querySelector<HTMLElement>('[data-ticker-universe]')!.style.display = 'none' })
   const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked)
-  await expect(async () => {
+  const rests = () => expect(async () => {
     const before = await asked()
     await page.waitForTimeout(500)
     expect(await asked() - before).toBeLessThanOrEqual(1)
   }).toPass({ timeout: 10_000 })
+  await rests()
   expect(await page.evaluate(() => document.getAnimations().filter((one) => one.effect!.getComputedTiming().iterations === Infinity && one.playState === 'running' && (one.effect as KeyframeEffect).target instanceof SVGElement).length)).toBe(0)
   await expect(page.locator('[data-orbit-halo]').filter({ visible: true })).toHaveCount(1)
   // And it moves again when the reader scrolls, over more than one frame.
@@ -113,6 +116,77 @@ test('a page that is being read asks for no frame, and nothing in a drawing move
   await page.mouse.wheel(0, 700)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400)
   expect(await asked() - still).toBeGreaterThan(5)
+  await rests()
+  // The scenes of the homepage have a clock of their own, which leaves with them, and is there again for who comes back.
+  const go = async (to: string) => {
+    await page.evaluate((path) => (window as unknown as { next: { router: { push: (path: string) => void } } }).next.router.push(path), to)
+    await page.waitForURL((url) => url.pathname === to, DRAWN)
+  }
+  for (let visit = 0; visit < 2; visit += 1) {
+    await go('/')
+    const before = await asked()
+    await expect.poll(async () => await asked() - before, 'the clock of the scenes').toBeGreaterThan(30)
+    await go('/faq')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await rests()
+  }
+})
+
+/** Keeps the file of the Curve tab from coming while `blocked`, and counts how often it is asked for. */
+async function withoutCurve(page: Page) {
+  const file = { blocked: true, asked: 0 }
+  await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
+    const answer = await route.fetch()
+    if (!(await answer.text()).includes(CURVE)) return route.fulfill({ response: answer })
+    file.asked += 1
+    return file.blocked ? route.abort() : route.fulfill({ response: answer })
+  })
+  return file
+}
+const failed = (page: Page) => page.getByRole('heading', { name: 'This page didn’t load' })
+
+test('a tab whose code does not come says so in its place, and comes when it is tried again', async ({ page }) => {
+  const file = await withoutCurve(page), tabs = row(page, 'Qa Land government bond yields')
+  await open(page, '/yields/qa-land')
+  await tabs.getByRole('link', { name: 'Curve' }).click()
+  await expect(failed(page)).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-instrument-band] [data-instrument-value]')).toBeVisible()
+  await expect(tabs.getByRole('link', { name: 'Curve' })).toHaveAttribute('aria-current', 'page')
+  // Another tab is not kept from the reader.
+  await tabs.getByRole('link', { name: 'Overview' }).click()
+  await expect(failed(page)).toHaveCount(0)
+  await expect(chapter(page, 'study')).toBeVisible()
+  await tabs.getByRole('link', { name: 'Curve' }).click()
+  await expect(failed(page)).toBeVisible({ timeout: 15_000 })
+  file.blocked = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText(CURVE).filter({ visible: true }).first()).toBeVisible(DRAWN)
+  await expect(failed(page)).toHaveCount(0)
+})
+
+test('a page opened on a tab whose code does not come keeps what the server sent, and answers once it comes', async ({ page }) => {
+  const file = await withoutCurve(page)
+  await page.goto('/yields/qa-land/curve')
+  const drawn = page.getByText(CURVE).filter({ visible: true }).first()
+  await expect.poll(() => file.asked, { message: 'asked for again', timeout: 15_000 }).toBeGreaterThan(3)
+  await expect(drawn).toBeVisible()
+  await expect(failed(page)).toHaveCount(0)
+  file.blocked = false
+  // It answers: the slider has another date once it is pressed.
+  const slider = page.getByRole('slider').filter({ visible: true }).first(), day = await slider.getAttribute('aria-valuetext')
+  await expect(async () => {
+    await slider.press('ArrowLeft', { timeout: 1_000 })
+    expect(await slider.getAttribute('aria-valuetext')).not.toBe(day)
+  }).toPass({ timeout: 20_000 })
+  await expect(failed(page)).toHaveCount(0)
+})
+
+test('a page opened on a tab whose code does not come still opens its other tabs', async ({ page }) => {
+  await withoutCurve(page)
+  await page.goto('/yields/qa-land/curve')
+  await row(page, 'Qa Land government bond yields').getByRole('link', { name: 'Overview' }).click()
+  await expect(chapter(page, 'study')).toBeVisible(DRAWN)
+  await expect(failed(page)).toHaveCount(0)
 })
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {

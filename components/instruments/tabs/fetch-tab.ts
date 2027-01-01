@@ -1,5 +1,8 @@
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../../../lib/instruments/kinds'
 
+/** Milliseconds until a file that did not come is asked for again, and the longest that grows to. */
+const AGAIN = 1_000, LONGEST = 8_000
+
 /** The blocks of a tab, by what fetches each: all of them are in one file. */
 const KNOWN = new Map<string, (() => Promise<unknown>)[]>()
 
@@ -14,6 +17,21 @@ const isOpened = (kind: InstrumentKind, key: string) => {
   return kind !== 'fund' && tab === key && `/${place}` === INSTRUMENT_KINDS[kind].basePath
 }
 
+const address = () => (typeof window === 'undefined' ? '' : window.location.href)
+
+/**
+ * The code of a block, asked for twice before it is said not to come. That of the tab the page was `opened` on is asked for as
+ * long as the reader stays at that address: what the server sent is there to read, and a failure would take it away.
+ */
+async function fetched<Block>(fetch: () => Promise<Block>, opened: string | null): Promise<Block> {
+  for (let wait = AGAIN, asked = 1; ; wait = Math.min(wait * 2, LONGEST), asked += 1) {
+    try { return await fetch() } catch (error) {
+      if (asked > 1 && address() !== opened) throw error
+      await new Promise((next) => setTimeout(next, wait))
+    }
+  }
+}
+
 /**
  * Remembers how a block of a tab is fetched, and gives it back for `dynamic()`: that is how the code of the tab is fetched ahead too.
  * The `import()` is the same one, because another of the same file is packed anew and the reader would be sent the tab twice.
@@ -23,10 +41,11 @@ const isOpened = (kind: InstrumentKind, key: string) => {
  */
 export function ofTab<Block>(kind: InstrumentKind, key: string, fetch: () => Promise<Block>): () => Promise<Block> {
   const tab = `${kind}/${key}`, blocks = KNOWN.get(tab) ?? []
-  let came: { block: Block } | null = null
-  const ask = () => (came ? here(came.block) : fetch().then((block) => { came = { block }; return block }))
+  const opened = isOpened(kind, key) ? address() : null
+  let came: { block: Block } | null = null, coming: Promise<Block> | null = null
+  const ask = () => (came ? here(came.block) : coming ??= fetched(fetch, opened).then((block) => { came = { block }; return block }).finally(() => { coming = null }))
   KNOWN.set(tab, [...blocks, ask])
-  if (isOpened(kind, key)) void ask().catch(() => undefined)
+  if (opened) void ask().catch(() => undefined)
   return ask
 }
 
