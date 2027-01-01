@@ -1,5 +1,5 @@
 import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { BankDecisions, CycleActions, CyclesBlock, MovesBlock, NextMeeting, RateHistory, RatePath, RatePaths, RateProbabilities, RatesBlock, SharesBlock, StudyChapter, TabCode } from '@/components/instruments/tabs/central-bank'
+import { BankDecisions, CycleActions, CyclesBlock, FallsBlock, MovesBlock, NextMeeting, RateHistory, RatePath, RatePaths, RateProbabilities, RatesBlock, ReturnsBlock, SharesBlock, StudyChapter, TabCode } from '@/components/instruments/tabs/central-bank'
 import SourceLines from '@/components/instruments/SourceLines'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
@@ -11,6 +11,8 @@ import { haveMeetings } from '@/lib/instruments/meetings'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { rateProbabilities } from '@/lib/instruments/probabilities-source'
 import { bankMoves, bankRates, bankStudy, findBank } from '@/lib/instruments/rates-source'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
+import { timesOf } from '@/lib/instruments/times-source'
 
 /** Every figure is the backend's. What it has nothing for yet says «Being built», in its place. */
 async function find(slug: string): Promise<InstrumentContent | null> {
@@ -24,8 +26,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     identity: { kind: 'central-bank', name, code: null, line: study?.line ?? 'Central bank', value: study?.value ?? null, change: study?.change ?? null, follows: 'tab', late },
     says: () => ({ option: null, study: bankStudy(id) }),
     tabs: {
-      overview: (view) => {
-        const answer = bankStudy(id), at = { ...here, first: answer }, moves = bankMoves(id), rates = bankRates(id)
+      overview: async (view) => {
+        const answer = bankStudy(id), at = { ...here, first: answer }, moves = bankMoves(id), rates = bankRates(id), times = timesOf('central-bank', id), timesHere = await inHand(times)
         // The name of a tab is of today; the day of the next meeting, of the day the page is read on.
         const coming = view.known ? { events: instrumentEvents(id, view.known, 'meetings') } : { events: next, here: due }
         return (
@@ -33,11 +35,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             tab={overview} name={name}
             real={{
               study: { whole: (waiting) => <StudyChapter {...here} study={answer} label={study?.label ?? 'Policy rate'} waiting={waiting} /> },
+              falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock {...at} times={times} here={timesHere} waiting={waiting} /> } },
+              returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock {...at} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
               decisions: { blocks: { 'Next meeting': (waiting) => <NextMeeting {...at} {...coming} waiting={waiting} />, 'Rate moves by bank': () => <MovesBlock {...at} moves={moves} /> } },
               turns: { measure: FUNDAMENTALS_MEASURES.revenue, actions: <CycleActions {...at} study={answer} />, blocks: { 'Policy rate': () => <CyclesBlock {...at} study={answer} />, 'World shares': (waiting) => <SharesBlock {...at} study={answer} waiting={waiting} /> } },
               related: { blocks: { 'Related central banks': () => <RatesBlock {...at} rates={rates} own={id} /> } },
             }}
-            foot={<SourceLines answers={[answer, moves, rates, coming.events]}>Changes are worked out from the published rates.</SourceLines>}
+            foot={<SourceLines answers={[answer, times, moves, rates, coming.events]}>Changes are worked out from the published rates.</SourceLines>}
           />
         )
       },

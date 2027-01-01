@@ -30,7 +30,7 @@ function Pair({ name, page, came, first, waiting, title, heading = false, meta, 
         const pair = places && view(places)
         return pair ? (
           <InstrumentPanel title={heading ? title : undefined} meta={meta} note={pair.note}>
-            <SeriesChart ariaLabel={title} headline="level" unit={pair.unit} series={pair.series} ranges={pair.ranges} defaultRange="10Y" gaps={pair.gaps} gap={pair.gap} reference={reference} />
+            <SeriesChart ariaLabel={title} headline="level" unit={pair.unit} series={pair.series} ranges={pair.ranges} gaps={pair.gaps} gap={pair.gap} reference={reference} />
           </InstrumentPanel>
         ) : waiting
       }}

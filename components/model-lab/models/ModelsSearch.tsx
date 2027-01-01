@@ -1,7 +1,7 @@
 'use client'
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useAskedParams } from '@/hooks/useAskedParams'
 
 /**
  * "Search models or stocks": filters the kept models by their statement or one of their
@@ -9,21 +9,13 @@ import { useEffect, useState } from 'react'
  * FV-35). Nothing is requested per keystroke beyond the page itself, after a short pause.
  */
 export default function ModelsSearch({ value }: { value: string }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
+  const [, ask] = useAskedParams()
   const [text, setText] = useState(value)
   useEffect(() => {
     if (text === value) return
-    const timer = window.setTimeout(() => {
-      const next = new URLSearchParams(params.toString())
-      if (text.trim()) next.set('q', text.trim())
-      else next.delete('q')
-      const query = next.toString()
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-    }, 250)
+    const timer = window.setTimeout(() => ask({ q: text.trim() }), 250)
     return () => window.clearTimeout(timer)
-  }, [text, value, params, pathname, router])
+  }, [text, value, ask])
   return (
     <label className="block w-full sm:w-[280px]" data-board-element="models.search">
       <span className="sr-only">Search models or stocks</span>

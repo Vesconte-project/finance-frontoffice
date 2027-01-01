@@ -1,6 +1,6 @@
 import type { ColumnItem, DotRow } from '../charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../charts-market'
-import type { FallsData, HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../charts-time'
+import type { HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, ForecastErrors, LinesView, MetalSupply, Producers, StocksView } from '../commodity'
 import { formatInstrumentDate, formatInstrumentValue } from '../format'
 import { asKnownOn } from '../known'
@@ -10,17 +10,18 @@ import type { ViewChoice, TabChoices } from '../../view-params'
 import { pageHref } from './open'
 import { priceOf } from './companies'
 import { marketFrame } from './country'
-import { beside, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangesFor, standing, trendOver, madeLink } from './derive'
+import { beside, changeOver, latest, PRICE_CHANGE, rangesFor, standing, trendOver, madeLink } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
 import { FUND } from './shell'
 import { average, monthEnds, monthsAfter, round } from './sums'
+import { timesOf } from './times'
 
 /**
  * Three commodities in one invented world: oil (energy), gold (a precious metal) and wheat (a
- * crop). Oil's price is the shell's own; stocks, balances, falls, seasons and inflation shares
+ * crop). Oil's price is the shell's own; stocks, balances, seasons and inflation shares
  * are worked out from one set of lines, so the tabs cannot disagree.
  * tests/currency-commodity-fixtures.test.ts checks the sums.
  */
@@ -128,25 +129,6 @@ export const US_CRUDE = allStocks[0][1].us
 
 /* ---------- Overview ---------- */
 
-/** The five deepest falls on daily closes, with fewer days of the older years to draw. */
-const deepest = (points: readonly SeriesPoint[]): FallsData => {
-  const { points: below, falls } = fallsOf(points, { back: 'half' })
-  return { back: 'half', points: fewerDays(below, datesOf(falls), 5), falls }
-}
-
-/** The spans of the returns block, in the days a market is open. */
-const SPANS = [['1W', '1 week', 5], ['1M', '1 month', 21], ['3M', '3 months', 63], ['6M', '6 months', 126], ['1Y', '12 months', 261]] as const
-/** The change over each span, and the size of a middling one over the same span in ten years. */
-function returnsOf(points: readonly SeriesPoint[]): RankedRow[] {
-  const last = latest(points)
-  return SPANS.map(([key, name, days]) => {
-    const change = key === '1W' ? round((last.value / points.filter((point) => point.date <= '2026-12-11').at(-1)!.value - 1) * 100) : changeOver(points, key, PRICE_CHANGE)!.value
-    const recent = points.slice(-2610).filter((point) => point.value > 0)
-    const sizes = recent.slice(days).map((point, index) => Math.abs(point.value / recent[index].value - 1) * 100).sort((a, b) => a - b)
-    return { key, name, value: change, basis: `usually ±${formatInstrumentValue(round(sizes[Math.floor(sizes.length / 2)], 1), PERCENT)}` }
-  })
-}
-
 const bonds = dailySeries('2007-03-01', { seed: 1051, noise: 0.007, through: [['2007-03-01', 71], ['2008-11-03', 69], ['2012-08-01', 92], ['2016-07-08', 101], ['2018-11-08', 97], ['2020-08-05', 113], ['2022-10-20', 86], ['2024-09-16', 96], [LAST_DAY, 99]] })
 const quarterEnds = (points: readonly SeriesPoint[]) => monthEnds(points).filter((point) => Number(point.date.slice(5)) % 3 === 0 && point.date < '2026-12')
 const quarterName = (month: string) => `Q${Number(month.slice(5)) / 3} ${month.slice(0, 4)}`
@@ -202,8 +184,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
         { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(DOLLAR_PRICE), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
       ],
     },
-    falls: { asTraded: deepest(price), afterInflation: deepest(real) },
-    returns: returnsOf(price),
+    times: timesOf(price, { id: 'commodity:crude-oil', kind: 'commodity' }),
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,
     lastYear: trendOver(price, '1Y', PRICE_CHANGE).mini,

@@ -13,7 +13,6 @@ import { NO_FIGURES, NO_FIGURES_HERE, NOT_YET } from '@/lib/instruments/country-
 import { ROOM_COMMERCIAL, ROOM_INCOMES, ROOM_LOANS, ROOM_PRICES, ROOM_RATES, roomAverage, roomTypes } from '@/lib/instruments/country-rooms'
 import { anewWords, averageName, averagePriceMeta, averagePriceNote, averageWords, commercialMeta, commercialNote, fallWords, loanColumns, INCOMES_NOTE, LOAN_TYPES, LOANS_NOTE, loanTypesNote, NO_QUARTER, NO_QUARTER_WHY, PERCENT, RATE, ratesNote, type AveragePrice, type CommercialPrices, type HomePrices, type HomesAndIncomes, type LoanRates, type LoansAgreed, type LoanTypes } from '@/lib/instruments/property'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import type { SeriesRange } from '@/lib/instruments/view'
 import styles from './CountryProperty.module.css'
 
 /**
@@ -35,26 +34,23 @@ function Prices({ id = 'prices', view, counts, anew, falls, sources, instead }: 
   const fall = falls && fallWords(falls), said = [counts && `${counts}.`, anewWords({ anew })].filter(Boolean).join(' ')
   return (
     <InstrumentHero
-      id={id} label={PRICES} view={view} defaultRange="20Y" note={<SourceWords sources={sources} />} instead={instead}
+      id={id} label={PRICES} view={view} note={<SourceWords sources={sources} />} instead={instead}
       about={fall || said ? <>{fall ? <span className={styles.fall}>{fall.before}{fall.size ? <strong>{fall.size}</strong> : null}{fall.after}</span> : null}{said ? <span className={styles.fall}>{said}</span> : null}</> : undefined}
     />
   )
 }
 
-/** Ten years, or all of a shorter line. */
-const opensOn = (ranges: readonly SeriesRange[]) => (ranges.find(({ key }) => key === '10Y') ?? ranges[ranges.length - 1])?.key
-
 /** Plain lines: a filled one that does not stand on zero looks like more than it is. */
 const Rates = ({ id, series, ranges, gaps, sources, withCommissions }: LoanRates) => (
   <InstrumentPanel note={<Foot note={ratesNote({ id, series, withCommissions })} sources={sources} />}>
-    <SeriesChart ariaLabel="Interest rates of home loans" unit={RATE} headline="level" fill="none" series={series} ranges={ranges} defaultRange={opensOn(ranges)} gaps={gaps} />
+    <SeriesChart ariaLabel="Interest rates of home loans" unit={RATE} headline="level" fill="none" series={series} ranges={ranges} gaps={gaps} />
   </InstrumentPanel>
 )
 export const LoanRatesBlock = ({ rates, ...at }: At & { rates: Came<LoanRates> }) => <Block answer={rates} title="Loan rates" room={<Rates {...ROOM_RATES} />} {...at}>{(came) => <Rates {...came} />}</Block>
 
 const Average = (came: AveragePrice) => (
   <InstrumentPanel meta={averagePriceMeta(came)} note={<Foot note={averagePriceNote(came)} sources={came.sources} />}>
-    <SeriesChart ariaLabel="Average price of homes" unit={came.unit} headline="level" named fill="none" series={came.series} ranges={came.ranges} defaultRange={opensOn(came.ranges)} gaps={came.gaps} />
+    <SeriesChart ariaLabel="Average price of homes" unit={came.unit} headline="level" named fill="none" series={came.series} ranges={came.ranges} gaps={came.gaps} />
   </InstrumentPanel>
 )
 export const AveragePriceBlock = ({ average, id, ...at }: At & { /** The country. */ id: string; average: Came<AveragePrice>; waiting: ReactNode }) => <Block answer={average} title="Average price" room={<Average {...roomAverage(id)} />} {...at}>{(came) => <Average {...came} />}</Block>
@@ -63,7 +59,7 @@ const Part = ({ words, value, name, month }: Pick<LoanTypes, 'name' | 'month'> &
 /** The chart is of the first part alone, as the two always make a whole. The second is said with its month, and so is the first where that month is the only one. */
 const Types = (came: LoanTypes) => (
   <InstrumentPanel meta={came.series.length ? LOAN_TYPES.short : undefined} note={<Foot note={loanTypesNote(came)} sources={came.sources} />}>
-    {came.series.length ? <SeriesChart ariaLabel={`New home loans: ${LOAN_TYPES.short.toLowerCase()}`} unit={PERCENT} headline="level" named fill="none" series={came.series} ranges={came.ranges} defaultRange={opensOn(came.ranges)} gaps={came.gaps} />
+    {came.series.length ? <SeriesChart ariaLabel={`New home loans: ${LOAN_TYPES.short.toLowerCase()}`} unit={PERCENT} headline="level" named fill="none" series={came.series} ranges={came.ranges} gaps={came.gaps} />
       : <Part {...came} words={LOAN_TYPES.short} value={came.share} />}
     <Part {...came} words={LOAN_TYPES.long} value={came.rest} />
   </InstrumentPanel>

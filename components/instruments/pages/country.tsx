@@ -1,11 +1,13 @@
 import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { AllCompaniesBlock, AllEvents, AveragePriceBlock, BuyingChapter, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, ForeignCompaniesBlock, HomeChoices, HomePricesChapter, HomesAndIncomesBlock, LettingChapter, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, SectorsBlock, StockMarketChapter, StudyChapter, TabCode } from '@/components/instruments/tabs/country'
+import { AllCompaniesBlock, AllEvents, AveragePriceBlock, BuyingChapter, CommercialPricesBlock, CompanyReadings, ConcentrationBlock, ConnectedBlock, CostInCountriesChapter, CostOfLivingBlock, CountryLineBlock, CountryLineRoom, DaysBlock, DecisionsBlock, FallsBlock, ForeignCompaniesBlock, HomeChoices, HomePricesChapter, HomesAndIncomesBlock, LettingChapter, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, MarketMapChapter, MarketTilesBlock, OtherCountriesChapter, OwnersBlock, PropertyCompaniesBlock, RecentEvents, RegionsChapter, RelatedChapter, ReturnPartsBlock, ReturnsBlock, SectorsBlock, StockMarketChapter, StudyChapter, TabCode } from '@/components/instruments/tabs/country'
 import SourceLines from '@/components/instruments/SourceLines'
 import { sectorOf, type ListIn } from '@/lib/instruments/country-companies'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, COST_OF_LIVING_ELSEWHERE, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { decisionMoves, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
+import { FALLS_TITLE, RETURNS_TITLE } from '@/lib/instruments/times'
+import { timesOf } from '@/lib/instruments/times-source'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { companiesInBrief, countryCompanies, countryCompaniesIn, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { COST_MEASURES, hasAny, PROPERTY_MEASURES } from '@/lib/instruments/country-figures'
@@ -72,9 +74,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
   const overview = async (view: TabView) => {
     const { figure, other, answer } = from(view), money = moneyIn(view)
-    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = companiesInBrief(id, view.known ?? null, money), at = { name, page, first: answer }
+    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = companiesInBrief(id, view.known ?? null, money), times = timesOf('country', id), at = { name, page, first: answer }
     // One that is here is in the page from the start: sent as a promise, a slow browser draws its waiting room first, and the page moves.
-    const [{ events, here }, firmsHere, marketHere, studyHere, latestHere, sectorsHere, relatedHere] = await Promise.all([asked, inHand(firms), inHand(market), inHand(answer), inHand(latest), inHand(sectors), inHand(related)])
+    const [{ events, here }, firmsHere, marketHere, studyHere, latestHere, sectorsHere, relatedHere, timesHere] = await Promise.all([asked, inHand(firms), inHand(market), inHand(answer), inHand(latest), inHand(sectors), inHand(related), inHand(times)])
     // Nothing of it is dated, and nothing will be: there is no place for it.
     const undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
     const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />
@@ -83,6 +85,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
       real: {
         study: { whole: () => <StudyChapter name={name} page={page} study={studyHere ?? answer} first={answer} lines={study?.lines ?? null} asked={figure} latest={latestHere ?? latest} /> },
+        falls: { blocks: { [FALLS_TITLE]: (waiting: React.ReactNode) => <FallsBlock usual="country" {...at} times={times} here={timesHere} waiting={waiting} /> } },
+        returns: { blocks: { [RETURNS_TITLE]: (waiting: React.ReactNode) => <ReturnsBlock usual="country" {...at} times={times} here={timesHere} waiting={waiting} /> } },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} answer={sectors} here={sectorsHere} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
         'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },
@@ -91,7 +95,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={here} waiting={waiting} /> } } }),
         related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={relatedHere ?? related} waiting={waiting} /> },
       },
-      foot: <SourceLines answers={[answer, latest, sectors, market, firms, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
+      foot: <SourceLines answers={[answer, times, latest, sectors, market, firms, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
     }
   }
   const calendar = async (view: TabView) => {

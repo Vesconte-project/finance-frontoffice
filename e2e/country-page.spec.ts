@@ -117,8 +117,10 @@ for (const width of [1440, 1024, 768, 390, 360]) test(`a country with few figure
 test('figures that are here with the page are in it, with no place that waits', async ({ page }) => {
   const sent = await (await page.request.get('/countries/egypt')).text(), body = sent.slice(0, sent.indexOf('data-research-chapter="connected"'))
   expect(body).toContain('data-research-chapter="sectors"')
+  /** The chapter alone: up to the next one, or to where what is sent after it begins. */
+  const chapterOf = (id: string) => { const [, own] = body.slice(body.lastIndexOf(`data-research-chapter="${id}"`)).split(/data-research-chapter=|<template id="P:/); return own }
   // A place that waits is a template with the block sent after the page: a slow browser draws it, and then moves.
-  for (const id of ['study', 'sectors']) expect(body.slice(body.lastIndexOf(`data-research-chapter="${id}"`)), id).not.toMatch(/<template id="B:|aria-busy="true"/)
+  for (const id of ['study', 'falls', 'returns', 'sectors']) expect(chapterOf(id), id).not.toMatch(/<template id="B:|aria-busy="true"/)
 })
 
 test('the picture behind the page waits while the page has something to do, and never stops', async ({ page }) => {
@@ -239,6 +241,39 @@ test('two choices of different blocks are both kept while the first is on its wa
     await expect(vertical, name).toHaveValue('unemployment')
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   }
+})
+
+test('a choice of a list made before the page answers is taken once it does', async ({ page }) => {
+  const vertical = page.getByRole('combobox', { name: 'Vertical' }).filter({ visible: true }), region = chapter(page, 'table').getByRole('combobox', { name: 'Region' })
+  const hungary = chapter(page, 'table').getByRole('link', { name: 'Qa Hungary' })
+  // The scripts of the page come only once both are chosen: one is kept in the address, the other by its block.
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve })
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await held; await route.continue().catch(() => undefined) })
+  await page.goto('/countries?columns=market', { waitUntil: 'commit' })
+  await vertical.selectOption({ label: 'Unemployment' })
+  await region.selectOption('Asia Pacific')
+  await expect(hungary, 'nothing answers yet').toBeVisible()
+  await expect(page).toHaveURL(/\?columns=market$/)
+  send()
+  await expect(page).toHaveURL(/\?columns=market&y=unemployment$/, { timeout: 15_000 })
+  await expect(hungary, 'of another region').toHaveCount(0)
+  await hydrated(page)
+  await expect(vertical).toHaveValue('unemployment')
+  await expect(region).toHaveValue('Asia Pacific')
+})
+
+test('a list of a page that the reader comes back to stands as its block, whatever was chosen in it before', async ({ page }) => {
+  const region = chapter(page, 'table').getByRole('combobox', { name: 'Region' }), hungary = chapter(page, 'table').getByRole('link', { name: 'Qa Hungary' })
+  await page.goto('/countries?columns=market')
+  await hydrated(page)
+  await region.selectOption('Asia Pacific')
+  await expect(hungary).toHaveCount(0)
+  await page.goto('/countries/qa-north')
+  await page.goBack()
+  await hydrated(page)
+  await expect(region).toHaveValue('All')
+  await expect(hungary).toBeVisible()
 })
 
 /** Requests for the page again, once it answers, as they are asked for. Each is held until the test lets it through or makes it fail; the page itself, asked for whole, always comes. */

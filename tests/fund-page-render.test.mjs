@@ -8,6 +8,7 @@ import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
+import { instrumentTimesFixture } from '../e2e/fixtures/instrument-times.mjs'
 
 /* The tabs of a fund, drawn as the page draws them, from the answers of a backend and in each way one can fail. */
 
@@ -55,12 +56,13 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 
 const today = '2026-12-19'
-const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false, today)), ...other })
+const timesOf = (id) => { const { status, body } = instrumentTimesFixture(`/v1/instruments/${id}/times`); return ready(status === 200 ? load('lib/instruments/times-reader.ts').readTimes(body, id, 'fund') : null) }
+const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, times: timesOf(id), timesHere: timesOf(id).settled, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false, today)), ...other })
 const holdingsOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready(read.readOverlap(answer(id, 'overlap'), id)), ...other })
 
 test('a real fund draws the blocks it has figures for, and no empty one', () => {
   const overview = draw(Overview, overviewOf('QAFLC'))
-  assert.deepEqual(headings(overview), ['Growth', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
+  assert.deepEqual(headings(overview), ['Growth', 'Falls of 20% or more', 'Returns by period', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
   assert.match(textOf(overview), /Related funds/)
   assert.doesNotMatch(textOf(overview), /Return breakdown|soon/i)
   const holdings = draw(Holdings, holdingsOf('QAFLC'))
@@ -81,7 +83,7 @@ test('a fund of bonds starts with the years they fall due, and says when no fund
 
 test('a block that did not come says so in its own place, and the others are drawn', () => {
   const page = draw(Overview, overviewOf('QAFLC', { inside: FAILED }))
-  assert.deepEqual(headings(page), ['Growth', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
+  assert.deepEqual(headings(page), ['Growth', 'Falls of 20% or more', 'Returns by period', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
   assert.match(textOf(page), /Related funds 1\d/)
   assert.equal(textOf(page).match(/Try again/g).length, 1)
 })

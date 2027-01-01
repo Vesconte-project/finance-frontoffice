@@ -5,6 +5,8 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of a coin, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('crypto', 'overview', () => import('./crypto-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('crypto', 'overview', () => import('./crypto-overview').then((tab) => tab.ReturnsBlock)))
 export const StudyChapter = dynamic(ofTab('crypto', 'overview', () => import('./crypto-overview').then((tab) => tab.StudyChapter)))
 export const LinksBlock = dynamic(ofTab('crypto', 'overview', () => import('./crypto-overview').then((tab) => tab.LinksBlock)))
 export const MovesBlock = dynamic(ofTab('crypto', 'overview', () => import('./crypto-overview').then((tab) => tab.MovesBlock)))

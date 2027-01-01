@@ -49,14 +49,14 @@ const ROOM_LATEST: readonly LatestRow[] = ([
 /** The first chapter of a figure, with the words and the length of most countries', of no country. */
 function roomOf(asked: FigureKey): { level: string; context: string; view: StudyView } {
   const { label, counts } = FIGURES[asked], like = ROOM_LATEST.find(({ key }) => key === asked), unit = like?.unit ?? { kind: 'percent' }
-  const range = (key: string) => ({ key, from: '2016', changes: [{ series: asked, value: -10.5, unit: 'points' as const, decimals: 1, tone: 'neutral' as const, period: 'in 10 years' }] })
+  const range = (key: string) => ({ key, from: '2016', changes: [{ series: asked, value: -10.5, unit: 'points' as const, decimals: 1, tone: 'neutral' as const, period: 'since Q1 1960' }] })
   return { level: label, context: like?.counts ?? counts, view: { series: [{ key: asked, label, points: [{ date: '2016', value: 0 }, { date: like?.of ?? '2026-11', value: like?.value ?? 10.5 }] }], unit, ranges: ['5Y', '10Y', 'All'].map(range), measures: [] } }
 }
 
 /** The figure of the address over the years, with the newest of every other beside it. */
 export function StudyChapter({ name, page, first, study, asked, latest, lines }: At & { study: MaybeHere<CountryStudy>; /** The figure of the address. */ asked: FigureKey; latest: MaybeHere<CountryLatest>; /** The figures it is known to have, null while that is not known. One with none says so at once, with nothing to wait for. */ lines: readonly FigureKey[] | null }) {
   // The chapter itself, unseen: its words take as many lines, and its chart is as tall.
-  const around = (label: string, inside: ReactNode, aside?: ReactNode) => <InstrumentHero label={label} {...roomOf(asked)} defaultRange="10Y" readings={aside} instead={inside} />
+  const around = (label: string, inside: ReactNode, aside?: ReactNode) => <InstrumentHero label={label} {...roomOf(asked)} readings={aside} instead={inside} />
   const card = (chosen: FigureKey | null, known = lines) => {
     const list = <LatestCard name={name} page={page} first={first} latest={latest} lines={known} chosen={chosen} />
     // The line can say which figures there are only once it comes, and the list then has their room alone. Beside the chart the chapter keeps the height it had.
@@ -69,7 +69,7 @@ export function StudyChapter({ name, page, first, study, asked, latest, lines }:
         const readings = known.length ? card(figure, known) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
-          ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />
+          ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} readings={readings} />
           : around(label, <NoFigure name={known.length ? label.toLowerCase() : name} page={page} some={known.length > 0} />, readings)
       }}
     </Answered>

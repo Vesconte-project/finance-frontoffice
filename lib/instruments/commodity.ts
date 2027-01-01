@@ -1,7 +1,8 @@
 import type { CostBlock, MapPlace, MarginPanel, PriceLane } from './charts-market'
 import type { ColumnItem, DotRow } from './charts-rows'
-import type { EventLane, FallsData, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterItem } from './charts-time'
+import type { EventLane, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterItem } from './charts-time'
 import type { SharesWhenMoved } from './currency'
+import type { Times } from './times'
 import type { Connection, InstrumentDate, InstrumentSeries, RankedRow, SeriesArea, SeriesMark, SeriesRange } from './view'
 
 /**
@@ -22,10 +23,8 @@ export type CommodityOverview = {
   lastYear: Connection['mini']
   /** The price and each thing that moves with it, on the same ranges. */
   drivers: { price: LinesView; by: readonly { key: string; label: string; unit: string; view: LinesView }[] }
-  /** Month ends, percent below the highest of the three years before. */
-  falls: { asTraded: FallsData; afterInflation: FallsData }
-  /** The change over 1 week, 1, 3, 6 and 12 months; `basis` says the usual size of one. */
-  returns: readonly RankedRow[]
+  /** What it did in the falls of shares and over each period. */
+  times: Times
   /** One dot a quarter; the ones with high inflation are `filled`. */
   withOthers: Readonly<Record<'shares' | 'bonds', readonly ScatterItem[]>>
   connections: readonly Connection[]

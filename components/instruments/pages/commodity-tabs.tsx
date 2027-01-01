@@ -5,13 +5,15 @@ import FallsChart from '@/components/charts/FallsChart'
 import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
+import InRoomOf from '@/components/instruments/InRoomOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import BeingBuilt from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
-import { Suspense, use, type ReactNode } from 'react'
+import { Suspense, use, useEffect, useState, type ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -20,6 +22,7 @@ import { ACROSS_RATES_ALONE } from '@/lib/instruments/rate-sources'
 import { recountedNote } from '@/lib/instruments/recounted'
 import { acrossPeriods, BETWEEN, earlyNote, noChangeShort, noChangeWords, SPAN, type BlockAt, type ByMonth, type CommodityBeside, type Deliveries, type Falls, type NoChange, type PeriodChange, type Periods } from '@/lib/instruments/markets'
 import { type Placed, Apart, APART } from '@/components/instruments/pages/commodity-apart'
+import { CHANGES_TITLE } from '@/lib/instruments/times'
 
 const PERCENT = { kind: 'percent' } as const
 export const TRADED = 'traded', REAL = 'real'
@@ -42,16 +45,6 @@ function Bars({ changes, across = [], noChanges = {} }: { changes: readonly Peri
 /** Several things said under one block, or nothing. */
 const together = (...said: readonly (string | null | undefined)[]) => said.filter(Boolean).join(' ') || undefined
 
-/** What is said beside the change after inflation, once it is here. */
-function OfReal({ beside }: { beside: Promise<Answer<ByMonth | null>> }) {
-  const came = use(beside), data = came.state === 'ready' ? came.data : null
-  return !data?.real?.to ? null : afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without)
-}
-/** The same under it. The line can end before the newest month of the price, and is then of no early estimate. */
-function UnderReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; note?: string }) {
-  const came = use(beside), data = came.state === 'ready' ? came.data : null
-  return data?.real?.to ? together(note, earlyNote(data, data.real.to)) ?? null : null
-}
 /** The daily price and the average of a month are two prices of one thing. */
 const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
 
@@ -71,44 +64,78 @@ function noteOf({ traded, noChange, noChanges, ofOne }: Periods): string {
   for (const { key, late } of shown) none(noChanges[key], late ?? `over ${SPAN[key]}`)
   return [!ofOne ? steps('These changes') : shown.some(({ key, value }) => value !== null && !['1W', '1M'].includes(key)) ? LONGER : '', ...[...over].map(([why, words]) => `${noChangeWords(words, why)}.`)].filter(Boolean).join(' ')
 }
-/** Its title, or while that is not known one as long as they come. */
-const titleOf = (name: string, line: Placed['line']) => line?.title ?? (line === undefined ? `${name} (NYMEX), front futures contract, average of the month’s daily closes` : `${name}, average of the month`)
-/** The block with nothing in it, as tall as it will be: a price by day has every period, and one by month none under six months. Read in a chosen money, its exchange rates can be from two sources. */
-function PeriodsPlace({ name, daily, line, converted }: Pick<Placed, 'line'> & { name: string; daily: boolean; converted: boolean }) {
-  const changes = Object.keys(SPAN).slice(daily ? 0 : 2).map((key) => ({ key, value: 0 }))
-  return <SwitchPanel meta={daily ? `${name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${titleOf(name, line)}, to ${formatInstrumentDate('2026-12')}`} note={together(daily ? LONGER : line === undefined || line?.month?.front ? canStep('These changes') : null, converted ? ACROSS_RATES_ALONE : null)} choices={[PRICES]} views={{ [TRADED]: <Bars changes={changes} /> }} />
+/** What is said over or under a view, once its answer is here. `words`: what it will be about as long as, for its room until then. `kept`: that could not be known, and what came takes that room and no less. */
+function Beside<T>({ of, words, kept, children }: { of: Promise<Answer<T>>; words?: string; kept?: boolean; children: (data: T) => ReactNode }) {
+  const said = <Suspense fallback={words && !kept ? <InRoomOf words={words} /> : null}><Once of={of}>{children}</Once></Suspense>
+  return words && kept ? <InRoomOf words={words}>{said}</InRoomOf> : said
+}
+function Once<T>({ of, children }: { of: Promise<Answer<T>>; children: (data: T) => ReactNode }) {
+  const came = use(of)
+  return came.state === 'ready' ? children(came.data) ?? null : null
 }
 
-/** What comes after the lines were not known takes the room that was kept for the longest of them, and no less. */
-const Kept = ({ place, children }: { place: ReactNode; children: ReactNode }) => <InPlaceOf place={place}><div className={styles.kept}>{children}</div></InPlaceOf>
+/** What is by month, for a price that came with no line by month. It is found out after the page is drawn when the price is late. */
+function useGone(periods: Promise<Answer<Periods>>): readonly string[] {
+  const [none, setNone] = useState(false)
+  useEffect(() => {
+    let here = true
+    void periods.then((came) => { if (here && came.state === 'ready') setNone(!came.data.monthly) })
+    return () => { here = false }
+  }, [periods])
+  return none ? [REAL] : []
+}
+/** No figure by month came: it has no such line and will have none, or has one and its figures are not sent yet, which `children` says. */
+function NoMonths({ periods, children }: { periods: Promise<Answer<Periods>>; children: ReactNode }) {
+  const came = use(periods)
+  return came.state === 'ready' && !came.data.monthly ? <p className={styles.none}>This price has no monthly figures.</p> : children
+}
 
-/** How far the price of a commodity moved over each period, and by month after inflation (`beside`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
- * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
-export function PeriodsBlock({ name, page, first, periods, beside: months, daily, converted, line }: BlockAt & Placed & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ beside: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean; /** It is read in a money that was chosen. */ converted: boolean }) {
-  const title = 'Change by period', place = <PeriodsPlace name={name} daily={daily} line={line} converted={converted} />
+const YEARLY = 'yearly'
+/** Its title, or while that is not known one as long as they come. */
+const titleOf = (name: string, line: Placed['line']) => line?.title ?? (line === undefined ? `${name} (NYMEX), front futures contract, average of the month’s daily closes` : `${name}, average of the month`)
+type TimesOf = Omit<Parameters<typeof ReturnsBlock>[0], 'beside' | 'title'>
+/** The periods with nothing in them, as tall as they will be: a price by day has every one, and one by month none under six months. */
+const PeriodsPlace = ({ daily }: { daily: boolean }) => <Bars changes={Object.keys(SPAN).slice(daily ? 0 : 2).map((key) => ({ key, value: 0 }))} />
+
+/**
+ * How far the price of a commodity moved each year over each period, after inflation, and as other views how far it moved over each: as traded, and by month
+ * after inflation (`months`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
+ * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it.
+ */
+export function PriceReturnsBlock({ periods, months, daily, converted, line, ...block }: TimesOf & Placed & { periods: Promise<Answer<Periods>>; /** Null for one known to have no price by month. */ months: Promise<Answer<ByMonth | null>> | null; /** The page is on a price by day. */ daily: boolean; /** It is read in a money that was chosen: its exchange rates can be from two sources. */ converted: boolean }) {
+  const at = { ticker: block.name, page: block.page, limit: 'instrument', compact: true } as const, place = <PeriodsPlace daily={daily} />, gone = useGone(periods), kept = converted || (!daily && line === undefined)
+  const over = daily ? `${block.name}, front futures contract, daily close, to ${formatInstrumentDate('2026-12-24')}` : `${titleOf(block.name, line)}, to ${formatInstrumentDate('2026-12')}`
+  const under = together(daily ? LONGER : line === undefined || line?.month?.front ? canStep('These changes') : null, converted ? ACROSS_RATES_ALONE : null)
+  const stepped = ({ month }: Pick<Periods, 'month'>) => (month?.front ? canStep('These changes') : undefined)
   return (
-    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
-      {(data) => {
-        const { title: of, traded, front, across, noChanges, ofOne, monthly, month } = data, beside = monthly ? months : null, stepped = month?.front ? canStep('These changes') : undefined
-        const own = traded ? !traded.changes.length ? <MissingValue variant="label" subject={title} reason="Only one month" /> : <Bars changes={traded.changes} across={ofOne ? [] : across} noChanges={noChanges} /> : <MissingValue variant="label" subject={title} reason="No rate" />
-        const panel = (
-          <SwitchPanel
-            metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
-            notes={{ [TRADED]: !traded?.changes.length ? undefined : together(...(front ? [noteOf(data)] : [stepped, earlyNote(traded, traded.to)]), acrossPeriods(traded.changes)), [REAL]: beside ? <Suspense><UnderReal beside={beside} note={!front ? stepped : month && !month.front ? OTHER_PRICE : together(TWO_PRICES, stepped)} /></Suspense> : undefined }}
-            choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
-            views={{
-              [TRADED]: own,
-              [REAL]: beside ? (
-                <Answered answer={beside} name="Change after inflation" ticker={name} page={page} limit="instrument" compact around={(inside) => <InPlaceOf place={own}>{inside}</InPlaceOf>}>
-                  {(data) => (!data ? <BeingBuilt size="inline">How far the price moved over each period once inflation is taken out.</BeingBuilt> : data.real ? <Bars changes={data.real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>)}
-                </Answered>
-              ) : null,
-            }}
-          />
-        )
-        return !converted && (daily || line !== undefined) ? panel : <Kept place={place}>{panel}</Kept>
+    <ReturnsBlock
+      usual="commodity"
+      {...block} title={CHANGES_TITLE}
+      beside={{
+        choices: [{ key: 'changes', label: 'Changes', options: [{ key: YEARLY, label: 'Yearly' }, ...PRICES.options.slice(0, months ? 2 : 1)], gone }],
+        metas: {
+          [TRADED]: <Beside of={periods} words={over} kept={kept}>{({ title, traded }) => (traded ? `${title}, to ${formatInstrumentDate(traded.to)}` : null)}</Beside>,
+          ...(months ? { [REAL]: <Beside of={months}>{(data) => (data?.real?.to ? afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without) : null)}</Beside> } : {}),
+        },
+        notes: {
+          [TRADED]: <Beside of={periods} words={under} kept={kept}>{(data) => (data.traded?.changes.length ? together(...(data.front ? [noteOf(data)] : [stepped(data), earlyNote(data.traded, data.traded.to)]), acrossPeriods(data.traded.changes)) : null)}</Beside>,
+          // The line can end before the newest month of the price, and is then of no early estimate.
+          ...(months ? { [REAL]: <Beside of={months}>{(after) => (after?.real?.to ? <><Beside of={periods}>{(data) => (!data.front ? stepped(data) : data.month && !data.month.front ? OTHER_PRICE : together(TWO_PRICES, stepped(data)))}</Beside>{' '}{earlyNote(after, after.real.to)}</> : null)}</Beside> } : {}),
+        },
+        views: {
+          [TRADED]: (
+            <Answered key={TRADED} answer={periods} name={CHANGES_TITLE} {...at} around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
+              {({ traded, across, noChanges, ofOne }) => (!traded ? <MissingValue variant="label" subject={CHANGES_TITLE} reason="No rate" /> : !traded.changes.length ? <MissingValue variant="label" subject={CHANGES_TITLE} reason="Only one month" /> : <Bars changes={traded.changes} across={ofOne ? [] : across} noChanges={noChanges} />)}
+            </Answered>
+          ),
+          ...(months ? { [REAL]: (
+            <Answered key={REAL} answer={months} name="Change after inflation" {...at} around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
+              {(data) => (!data ? <NoMonths periods={periods}><BeingBuilt size="inline">How far the price moved over each period once inflation is taken out.</BeingBuilt></NoMonths> : data.real ? <Bars changes={data.real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>)}
+            </Answered>
+          ) } : {}),
+        },
       }}
-    </Answered>
+    />
   )
 }
 
@@ -116,44 +143,57 @@ export function PeriodsBlock({ name, page, first, periods, beside: months, daily
 const FIVE: Falls = {
   since: '1960-01', points: [{ date: '1960-01', value: 0 }, { date: '2026-11', value: -20 }],
   falls: [1965, 1975, 1985, 1995, 2005].map((year, place) => ({
-    key: `${year}`, label: `Low in ${formatInstrumentDate(`${year + 2}-01`)}`, depth: -50, from: `${year}-01`, low: `${year + 2}-01`, monthsDown: 24, path: [{ step: 0, value: 0 }, { step: 24, value: -50 }],
+    key: `${year}`, label: `Low in ${formatInstrumentDate(`${year + 2}-01`)}`, dates: `${formatInstrumentDate(`${year}-01`)} to ${formatInstrumentDate(`${year + 5}-01`)}`, depth: -50, from: `${year}-01`, low: `${year + 2}-01`, monthsDown: 24, path: [{ step: 0, value: 0 }, { step: 24, value: -50 }],
     ...(place ? { recovered: `${year + 5}-01`, monthsBack: 36, now: null } : { recovered: null, monthsBack: null, now: -26.2 }),
   })),
 }
-const FallsPlace = ({ name, line }: Placed & { name: string }) => <SwitchPanel meta={`${titleOf(name, line)}, ${spanOf(FIVE, '2026-11')}`} note={line === undefined || line?.month?.front ? canStep('Falls') : undefined} choices={[PRICES]} views={{ [TRADED]: <FallsChart ariaLabel="Below the last high" data={FIVE} /> }} />
+const FivePlace = () => <FallsChart ariaLabel="Below the last high" data={FIVE} ranked />
 
 /** Fewer than five keep the room of five, so that they move nothing when they come late: a few rows are left empty, and never the room of a drawing. */
 function PriceFalls({ falls, of = 'Below the last high' }: { falls: Falls; /** What the line is, for who hears it. */ of?: string }) {
-  const drawn = <FallsChart ariaLabel={of} data={falls} />, many = falls.falls.length
-  return many && many < FIVE.falls.length && falls.points.length ? <InPlaceOf place={<FallsChart ariaLabel="Below the last high" data={FIVE} />}><div>{drawn}</div></InPlaceOf> : drawn
+  const drawn = <FallsChart ariaLabel={of} data={falls} ranked />, many = falls.falls.length
+  return many && many < FIVE.falls.length && falls.points.length ? <InPlaceOf place={<FivePlace />}><div>{drawn}</div></InPlaceOf> : drawn
 }
 
-const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
-/** The deepest falls of the price by month. The two lines begin in different months, and each says its own. */
-export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockAt & Placed & { byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
-  const title = 'Deepest falls', place = <FallsPlace name={name} line={line} />
-  return (
-    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={place}>{inside}</InPlaceOf>}>
-      {(data) => {
-        if (!data) return waiting
-        const { title: of, falls, real, to, month } = data, stepped = month?.front ? canStep('Falls') : undefined
-        const zero = <p className={styles.none}>The price was zero or less in one month, so its falls have no percentage.</p>
-        // A price with falls of its own was never zero: what is missing is on the side of the price index.
-        const none = falls ? <p className={styles.none}>{real?.breaks ? `No falls across a change of the index. ${recountedNote(real.breaks, real.index)}` : 'The falls after inflation are not calculated.'}</p> : zero
-        const panel = (
-          <SwitchPanel
-            metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
-            notes={{ [TRADED]: falls?.falls.length ? together(stepped, earlyNote(data, to)) : undefined, [REAL]: real?.falls?.falls.length ? together(stepped, earlyNote(data, real.to ?? to)) : undefined }}
-            choices={[PRICES]}
-            views={{
-              [TRADED]: falls ? <PriceFalls key={TRADED} falls={falls} /> : zero,
-              [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <PriceFalls key={REAL} falls={real.falls} of="Below the last high, after inflation" /> : none,
-            }}
-          />
-        )
-        return line !== undefined ? panel : <Kept place={place}>{panel}</Kept>
-      }}
+/** Its deepest falls stand under a title that says from what size those of shares are counted: these are of any. */
+const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}, falls of any size`
+const SHARES = 'shares', OWN = 'own', OWN_FALLS = 'Deepest falls'
+/** The falls of shares beside the price, and as another view the deepest falls of the price itself by month, before and after inflation. The two lines begin in different months, and each says its own. */
+export function PriceFallsBlock({ periods, months, line, ...block }: TimesOf & Placed & { periods: Promise<Answer<Periods>>; months: Promise<Answer<ByMonth | null>> | null }) {
+  const none = <BeingBuilt size="inline">The largest drops from a peak, how long each lasted and how long recovery took.</BeingBuilt>
+  const gone = useGone(periods)
+  const own = (key: string, draw: (data: ByMonth) => ReactNode) => months && (
+    <Answered key={key} answer={months} name={OWN_FALLS} ticker={block.name} page={block.page} limit="instrument" compact around={(inside) => <InPlaceOf place={<FivePlace />}>{inside}</InPlaceOf>}>
+      {(data) => (data ? draw(data) : key === REAL ? <NoMonths periods={periods}>{none}</NoMonths> : none)}
     </Answered>
+  )
+  const stepped = ({ month }: ByMonth) => (month?.front ? canStep('Falls') : undefined)
+  const said = (say: (data: ByMonth) => string | null | undefined, words?: string) => months && <Beside of={months} words={words} kept={line === undefined}>{(data) => (data ? say(data) : null)}</Beside>
+  const zero = <p className={styles.none}>The price was zero or less in one month, so its falls have no percentage.</p>
+  const traded = `${OWN}/${TRADED}`, real = `${OWN}/${REAL}`
+  return (
+    <FallsBlock
+      usual="commodity"
+      {...block}
+      beside={{
+        choices: [{ key: 'falls', label: 'Falls', options: [{ key: SHARES, label: 'Falls of shares' }, { key: OWN, label: 'Falls of the price' }] }, ...(months ? [{ ...PRICES, under: ['falls', OWN], gone } as const] : [])],
+        metas: {
+          [traded]: said(({ title, falls, to }) => (falls ? `${title}, ${spanOf(falls, to)}` : title), `${titleOf(block.name, line)}, ${spanOf(FIVE, '2026-11')}`),
+          [real]: said((data) => (data.real?.falls ? afterWords(data, data.real.index, spanOf(data.real.falls, data.real.to ?? data.to), data.real.without) : null)),
+        },
+        notes: {
+          [traded]: said((data) => (data.falls?.falls.length ? together(stepped(data), earlyNote(data, data.to)) : null), line === undefined || line?.month?.front ? canStep('Falls') : undefined),
+          [real]: said((data) => (data.real?.falls?.falls.length ? together(stepped(data), earlyNote(data, data.real.to ?? data.to)) : null)),
+        },
+        views: {
+          [OWN]: none,
+          [traded]: own(TRADED, ({ falls }) => (falls ? <PriceFalls falls={falls} /> : zero)),
+          // A price with falls of its own was never zero: what is missing is on the side of the price index.
+          [real]: own(REAL, ({ falls, real: after }) => (!after ? <p className={styles.none}>{NO_INDEX}</p> : after.falls ? <PriceFalls falls={after.falls} of="Below the last high, after inflation" />
+            : falls ? <p className={styles.none}>{after.breaks ? `No falls across a change of the index. ${recountedNote(after.breaks, after.index)}` : 'The falls after inflation are not calculated.'}</p> : zero)),
+        },
+      }}
+    />
   )
 }
 

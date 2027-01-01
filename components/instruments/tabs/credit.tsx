@@ -5,6 +5,8 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of company credit, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('credit', 'overview', () => import('./credit-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('credit', 'overview', () => import('./credit-overview').then((tab) => tab.ReturnsBlock)))
 export const StudyChapter = dynamic(ofTab('credit', 'overview', () => import('./credit-overview').then((tab) => tab.StudyChapter)))
 export const BreakdownBlock = dynamic(ofTab('credit', 'overview', () => import('./credit-overview').then((tab) => tab.BreakdownBlock)))
 export const MonthsBlock = dynamic(ofTab('credit', 'overview', () => import('./credit-overview').then((tab) => tab.MonthsBlock)))

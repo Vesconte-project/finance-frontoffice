@@ -5,6 +5,8 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of a central bank, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('central-bank', 'overview', () => import('./central-bank-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('central-bank', 'overview', () => import('./central-bank-overview').then((tab) => tab.ReturnsBlock)))
 export const CycleActions = dynamic(ofTab('central-bank', 'overview', () => import('./central-bank-overview').then((tab) => tab.CycleActions)))
 export const CyclesBlock = dynamic(ofTab('central-bank', 'overview', () => import('./central-bank-overview').then((tab) => tab.CyclesBlock)))
 export const MovesBlock = dynamic(ofTab('central-bank', 'overview', () => import('./central-bank-overview').then((tab) => tab.MovesBlock)))

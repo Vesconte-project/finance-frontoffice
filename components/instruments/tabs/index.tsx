@@ -5,7 +5,10 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of an index, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.ReturnsBlock)))
 export const StudyChapter = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.StudyChapter)))
+export const InPoints = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.InPoints)))
 export const LateLevels = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.LateLevels)))
 export const LevelsBlock = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.LevelsBlock)))
 export const OfShares = dynamic(ofTab('index', 'overview', () => import('./index-overview').then((tab) => tab.OfShares)))

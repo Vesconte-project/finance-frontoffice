@@ -5,6 +5,8 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of a country, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('country', 'overview', () => import('./country-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('country', 'overview', () => import('./country-overview').then((tab) => tab.ReturnsBlock)))
 export const ConnectedBlock = dynamic(ofTab('country', 'overview', () => import('./country-overview').then((tab) => tab.ConnectedBlock)))
 export const StockMarketChapter = dynamic(ofTab('country', 'overview', () => import('./country-overview').then((tab) => tab.StockMarketChapter)))
 export const CompanyReadings = dynamic(ofTab('country', 'overview', () => import('./country-overview').then((tab) => tab.CompanyReadings)))

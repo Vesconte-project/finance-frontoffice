@@ -1,3 +1,7 @@
+import SourceLines from '@/components/instruments/SourceLines'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
+import BeingBuilt from '@/components/ui/BeingBuilt'
+import type { Times } from '@/lib/instruments/times'
 import { Suspense, use } from 'react'
 import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
@@ -13,16 +17,18 @@ import type { Answer } from '@/lib/instruments/answer'
 import type { FundMap, FundMapSoon, FundOverview, RelatedFunds } from '@/lib/instruments/fund'
 import { chapter, type From } from '@/components/instruments/pages/fund-chapter'
 
-export function Overview({ code, page, study, inside, related }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>> }) {
-  const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
+export function Overview({ code, page, study, times, timesHere, inside, related }: From & { times: Promise<Answer<Times | null>>; /** The same, when it was here as the page was laid out. */ timesHere: Answer<Times | null> | null; study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>> }) {
+  const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }, both = { name: code, page, first: study, limit: 'company', times, here: timesHere } as const
   return (
-    <InstrumentPage lead={(
+    <InstrumentPage foot={<SourceLines answers={[times]} />} lead={(
       <Answered answer={study} name={code} ticker={code} page={page} minHeight="30rem" around={chapter(growth)}>
         {(data) => (data.study
-          ? <InstrumentHero label={growth.label} view={data.study} context={data.context} defaultRange="10Y" />
+          ? <InstrumentHero label={growth.label} view={data.study} context={data.context} />
           : <ResearchChapter {...growth}><InstrumentPanel><StatePrompt id="company.prices.empty" params={{ ticker: code }} actions={() => null} /></InstrumentPanel></ResearchChapter>)}
       </Answered>
     )}>
+      <FallsBlock {...both} chapter="falls" waiting={<BeingBuilt height={240}>Each large fall of shares, and what the fund did from the same high to the same low.</BeingBuilt>} />
+      <ReturnsBlock {...both} chapter="returns" waiting={<BeingBuilt height={280}>The return of the fund after inflation: in recent years, since the first one and in years of high inflation.</BeingBuilt>} />
       <Answered answer={inside} name={map.label} ticker={code} page={page} first={study} minHeight="26rem" around={chapter(map)}>
         {({ map: now, next }) => (
           <ResearchChapter {...map}>

@@ -5,6 +5,8 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of government bonds, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('yields', 'overview', () => import('./yields-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('yields', 'overview', () => import('./yields-overview').then((tab) => tab.ReturnsBlock)))
 export const ChangesBlock = dynamic(ofTab('yields', 'overview', () => import('./yields-overview').then((tab) => tab.ChangesBlock)))
 export const CountriesBlock = dynamic(ofTab('yields', 'overview', () => import('./yields-overview').then((tab) => tab.CountriesBlock)))
 export const DailyBlock = dynamic(ofTab('yields', 'overview', () => import('./yields-overview').then((tab) => tab.DailyBlock)))

@@ -9,6 +9,7 @@ import { instrumentHref } from '@/lib/instruments/href'
 import { TODAY } from '@/lib/instruments/indicator'
 import { findIndicator, indicatorCountries, indicatorLinks, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
+import { timesOf } from '@/lib/instruments/times-source'
 import { knownOnChoice } from '@/lib/instruments/view-choices'
 import { viewValue, withViewParam } from '@/lib/view-params'
 
@@ -32,7 +33,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     ...(days instanceof Promise ? { awaited: choices(known), later: days.then((offered) => choices(knownOf(offered))) } : {}),
     unsure: { ...(expected instanceof Promise ? { expected } : {}), ...(tab instanceof Promise ? { releases: tab } : {}) },
     tabs: {
-      overview: (view) => <Overview {...from('overview', view)} tab={tab} links={indicatorLinks(id)} waits={own && { title: own.title!, place: <Chapter chapter={own} name={name} /> }} />,
+      overview: async (view) => {
+        // What happened since is not of a past day: the falls and the periods are of today's page alone.
+        const given = from('overview', view), links = indicatorLinks(id), times = given.option === TODAY ? timesOf('macro', id) : null, timesHere = times && await inHand(times)
+        return <Overview {...given} tab={tab} links={links} times={times && { times, here: timesHere }} waits={own && { title: own.title!, place: <Chapter chapter={own} name={name} /> }} />
+      },
       ...(expected ? { expected: async (view: TabView) => {
         const { option, here } = from('expected', view), forecasts = instrumentForecasts(id, option === TODAY ? null : option), at = { name, page: here, forecasts, here: await inHand(forecasts) }
         return <InstrumentPage lead={<ForecastsTab {...at} />} foot={<SourceLines answers={[forecasts]} />} />

@@ -1,6 +1,8 @@
 /* Both wordings lie in one cell, so it is as tall as the one that takes more lines. The other one is of the style sheet: it is not found by text, and unseen it is not read aloud. */
 .root {
   display: inline-grid;
+  /* With nothing in it yet it has no line of text to stand on, and would be taller than when it has. */
+  vertical-align: top;
   max-width: 100%;
 }
 

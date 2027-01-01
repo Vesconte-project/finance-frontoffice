@@ -2,7 +2,8 @@ import type { Link } from '../links'
 import type {
   Connection, InstrumentChange, InstrumentDate, InstrumentRange, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange,
 } from '../view'
-import type { Fall, FallsData } from '../charts-time'
+import type { Fall } from '../charts-time'
+import { fallDates, fallName } from '../times'
 import type { HistogramBin } from '../charts-rows'
 import type { StudyMeasure } from '../study'
 import { seeded } from './seed'
@@ -209,36 +210,22 @@ const MONTH_MS = 30.4375 * 86_400_000
 const monthsBetween = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / MONTH_MS))
 
 /**
- * The falls of a daily series, for every page that shows one: a fall starts at a high and is
- * over on the day that same value is seen again. Until then it is "not back yet", with today's
- * distance (`now`). `points` is the distance below the last high on every day.
+ * The falls of a daily series, for every page that shows one: a fall starts at a high and is over on the day that same
+ * value is seen again. The deepest first. `points` is the distance below the last high on every day.
  *
- * The price of a commodity may never see an old high again, and all since would be one fall.
- * With `back: 'half'` a fall is over once half of what was lost is regained, six months or more
- * after the low (a rally on the way down ends nothing), and the next high counts from there.
- *
- * `fallsOf(price).falls`, or with names and a least depth:
- * `fallsOf(price, { names: { 2020: 'Pandemic' }, beyond: -20, most: Infinity })`
+ * `fallsOf(price, { beyond: -20, most: Infinity }).falls`
  */
-export function fallsOf(points: readonly SeriesPoint[], { names = {}, beyond = 0, most = 5, back = 'high' }: { names?: Readonly<Record<string, string>>; beyond?: number; most?: number; back?: FallsData['back'] } = {}): { points: SeriesPoint[]; falls: Fall[] } {
+export function fallsOf(points: readonly SeriesPoint[], { beyond = 0, most = 5 }: { beyond?: number; most?: number } = {}): { points: SeriesPoint[]; falls: Fall[] } {
   const under = (value: number, high: number) => round((value / high - 1) * 100, 1)
   const falls: Fall[] = [], below: SeriesPoint[] = []
   let top = 0, low = 0
   const close = (end: number | null) => {
-    const high = points[top], least = points[low], depth = under(least.value, high.value)
+    const high = points[top], least = points[low], depth = under(least.value, high.value), ends = { from: high.date, low: least.date }
     if (low === top || depth >= 0 || depth > beyond) return
-    const last = end ?? points.length - 1, every = Math.max(1, Math.ceil((last - top) / 120))
-    falls.push({
-      key: high.date, label: names[least.date.slice(0, 4)] ?? least.date.slice(0, 4), depth, from: high.date, low: least.date, recovered: end === null ? null : points[end].date,
-      monthsDown: monthsBetween(high.date, least.date), monthsBack: end === null ? null : monthsBetween(least.date, points[end].date), now: end === null ? under(points[last].value, high.value) : null,
-      ...(least.value < 0 ? { belowZero: true as const } : {}),
-      path: points.slice(top, last + 1).flatMap((point, index) => (index % every === 0 || top + index === low || top + index === last
-        ? [{ step: round((Date.parse(point.date) - Date.parse(high.date)) / MONTH_MS), value: under(point.value, high.value) }] : [])),
-    })
+    falls.push({ key: high.date, label: fallName(ends), dates: fallDates(ends), depth, ...ends, recovered: end === null ? null : points[end].date, monthsDown: monthsBetween(high.date, least.date), monthsBack: end === null ? null : monthsBetween(least.date, points[end].date) })
   }
   points.forEach((point, index) => {
-    const over = point.value >= points[top].value || (back === 'half' && point.value * 2 >= points[top].value + points[low].value && Date.parse(point.date) - Date.parse(points[low].date) >= 6 * MONTH_MS)
-    if (index > 0 && over) { close(index); top = index; low = index } else if (point.value < points[low].value) low = index
+    if (index > 0 && point.value >= points[top].value) { close(index); top = index; low = index } else if (point.value < points[low].value) low = index
     below.push({ date: point.date, value: under(point.value, points[top].value) })
   })
   close(null)

@@ -1,5 +1,5 @@
 import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
-import { AfterInflationBlock, ChangesBlock, DebtChapter, FundReturnBlock, LevelsBlock, PolicyRatesBlock, PositionsChapter, RateChapter, RelatedChapter, SharesBlock, TabCode, UsersChapter, YieldsBlock } from '@/components/instruments/tabs/currency'
+import { AfterInflationBlock, ChangesBlock, DebtChapter, FallsBlock, FundReturnBlock, LevelsBlock, PolicyRatesBlock, PositionsChapter, RateChapter, RelatedChapter, ReturnsBlock, SharesBlock, TabCode, UsersChapter, YieldsBlock } from '@/components/instruments/tabs/currency'
 import SourceLines from '@/components/instruments/SourceLines'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -12,6 +12,9 @@ import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instrum
 import { moneyWords, oneOfMoney } from '@/lib/instruments/money-words'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
+import { CHANGES_TITLE, FALLS_TITLE } from '@/lib/instruments/times'
+import { timesOf } from '@/lib/instruments/times-source'
+import { inHand } from '@/lib/instruments/events-source'
 import { ratesOfTwo } from '@/lib/instruments/two-places-source'
 import { viewValue, withViewParam, type CurrencyView } from '@/lib/view-params'
 
@@ -27,13 +30,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   /** The reader's money, the same on every tab. */
   const from = (view: TabView) => { const money = viewValue(choice, view.currency); return { money, answer: currencyStudy({ id, code, money }) } }
   const tabs: Record<string, (view: TabView) => DrawnTab | Promise<DrawnTab>> = {
-    overview: (view) => {
+    overview: async (view) => {
       const { money, answer } = from(view), home = instrumentHref('currency', slug), own = money === OWN_MONEY
       const here = { name, money, home: own ? null : home, page: withViewParam(home, 'currency', own ? null : money) }, at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money }), held = positionsOf(id), shares = currencyShares(id)
-      const users = currencyUsers(id), returned = fundInTwo(code, besideOf(code, money)), returns = users.then(() => returned)
+      const users = currencyUsers(id), returned = fundInTwo(code, besideOf(code, money)), returns = users.then(() => returned), times = timesOf('currency', id), timesHere = await inHand(times)
       return {
         real: {
           study: { whole: (waiting) => <RateChapter {...here} study={answer} none={code === money && study?.basket === false} waiting={waiting} /> },
+          falls: { blocks: { [FALLS_TITLE]: (waiting) => <FallsBlock usual="long" {...at} times={times} here={timesHere} waiting={waiting} /> } },
+          returns: { blocks: { [CHANGES_TITLE]: (waiting) => <ReturnsBlock usual="long" {...at} times={times} here={timesHere} title={CHANGES_TITLE} waiting={waiting} /> } },
           'against-others': { measure: MEASURES.revenue, blocks: {
             'Change by currency': () => <ChangesBlock {...at} changes={changes} code={code} />,
             'Days at each rate': () => <LevelsBlock {...at} study={answer} />,
@@ -44,7 +49,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           // Last, and drawn once it is known who uses the currency: a fund drawn before that would be pushed down by their list while it is read.
           'your-return': { measure: MEASURES.cash, blocks: { 'Fund return by currency': (waiting) => <FundReturnBlock {...at} answer={returns} waiting={waiting} /> } },
         },
-        foot: <SourceLines answers={[answer, changes, shares, held, related]} />,
+        foot: <SourceLines answers={[answer, times, changes, shares, held, related]} />,
       }
     },
     rates: async (view) => {

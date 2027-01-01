@@ -8,6 +8,7 @@ import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentIndicatorFixture } from '../e2e/fixtures/instrument-indicators.mjs'
+import { instrumentTimesFixture } from '../e2e/fixtures/instrument-times.mjs'
 
 /* The tabs of an indicator, drawn as the page draws them, from the answers of a backend and in each way one can fail. */
 
@@ -20,6 +21,12 @@ const COMING = new Promise(() => {})
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has at it. */
 let address = '', found = null, listed = null
+/** Whether the backend knows the falls and the periods: what the stub has of one indicator stands for every other. */
+let known = true
+const timesOf = (id) => {
+  const { body } = instrumentTimesFixture(`/v1/instruments/${instrumentTimesFixture(`/v1/instruments/${id}/times`).status === 200 ? id : 'macro:qa-jobs'}/times`)
+  return ready(known ? load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id } }, id, 'macro') : null)
+}
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
@@ -27,6 +34,7 @@ const STANDINS = {
   // Its forecasts have a test of their own (forecasts-render.test.mjs).
   '@/lib/instruments/forecasts-source': { hasForecasts: async () => false },
   '@/lib/instruments/events-source': { inHand: (answer) => answer },
+  '@/lib/instruments/times-source': { timesOf: (kind, id) => ({ ...timesOf(id), asked: [kind, id] }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -63,7 +71,7 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const rowsOf = (html) => [...html.matchAll(/<tr>(.*?)<\/tr>/g)].slice(1).map((match) => textOf(match[1]).trim())
 const from = (slug, { on = null, ...other } = {}) => ({
-  name: 'Qa', page: `/economy/${slug}`, here: `/economy/${slug}${on ? `?known=${on}` : ''}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
+  times: null, name: 'Qa', page: `/economy/${slug}`, here: `/economy/${slug}${on ? `?known=${on}` : ''}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
   study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), countries: ready(read.readIndicatorCountries(instrumentIndicatorFixture('/v1/instruments/values', new URLSearchParams(`instrument=macro:${slug}&every=month${on ? `&known_on=${on}` : ''}`)).body, `macro:${slug}`)), links: ready(readCountryLinks(answer(slug, 'links'), `macro:${slug}`)), ...other,
 })
 /** The pieces of the first line: each starts with its own move. */
@@ -180,7 +188,7 @@ test('a rate that is a level leads to its country, and has no reading or word of
   assert.deepEqual(headings(html), ['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
   assert.match(text, /Connected to Country Qa North The country of these figures/)
   assert.match(html, /href="\/countries\/qa-north"/)
-  assert.match(text, /\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts in 10 years/)
+  assert.match(text, /\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts since Apr 2010/)
   assert.doesNotMatch(text, /inflation|prices|key readings|our calculation/i)
   // Of many countries, it is tied to none: no heading over nothing.
   assert.deepEqual(headings(draw(Overview, from('qa-waits', { tab: true }))), ['Unemployment rate', 'Next release', 'Latest releases'])
@@ -214,11 +222,11 @@ test('what is true of a column is said in its head, and a row says only how it d
 
 test('the rate leads the first chapter, and its change says that it is the rate that changed', () => {
   const lead = (html) => textOf(/data-lead-stat[^>]*>([^]*?)<div class="InstrumentHero\.root/.exec(html)[1]).trim()
-  assert.match(lead(draw(Overview, from('qa-prices'))), /^\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts in 10 years$/)
+  assert.match(lead(draw(Overview, from('qa-prices'))), /^\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts since Apr 2010$/)
   assert.match(lead(draw(Overview, from('qa-gap'))), /^\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts since Dec 2021$/)
   const figures = read.readIndicatorStudy(answer('qa-prices', 'study'), 'macro:qa-prices')
-  figures.view.ranges.find(({ key }) => key === '10Y').changes[0].value = 0
-  assert.match(lead(draw(Overview, from('qa-prices', { study: ready(figures) }))), /The rate is unchanged in 10 years$/)
+  figures.view.ranges.find(({ key }) => key === 'All').changes[0].value = 0
+  assert.match(lead(draw(Overview, from('qa-prices', { study: ready(figures) }))), /The rate is unchanged since Apr 2010$/)
 })
 
 test('a day that is not kept is said once, with the way to today', () => {
@@ -230,7 +238,7 @@ test('a day that is not kept is said once, with the way to today', () => {
 
 test('today and an account both lead back to the tab the reader is on, the account to its day too', async () => {
   const at = async (tab, answers) => {
-    const { type, props } = (await contentOf({ tab: true })).tabs[tab]({ known: '2026-12-01' })
+    const { type, props } = await (await contentOf({ tab: true })).tabs[tab]({ known: '2026-12-01' })
     return draw(type, { ...props, tab: true, study: answers, releases: answers })
   }
   const unkept = settled({ state: 'unkept', day: '2026-12-01' })
@@ -255,17 +263,33 @@ test('a day in the address is the day that is asked for, whatever came of todayâ
     const { tabs, choices } = await contentOf({ ...more, tab: true })
     assert.ok(choices.overview.length && choices.releases.length, 'the page takes the day from the address')
     for (const tab of ['overview', 'releases']) {
-      const { props } = tabs[tab]({ known: '2026-12-01' })
+      const { props } = await tabs[tab]({ known: '2026-12-01' })
       assert.deepEqual([props.option, props.study.on, props.releases.on], ['2026-12-01', '2026-12-01', '2026-12-01'])
-      for (const not of [undefined, 'today', 'soon', '2026-13-40']) assert.deepEqual([tabs[tab]({ known: not }).props.option, tabs[tab]({ known: not }).props.study.on], ['today', null], String(not))
+      for (const not of [undefined, 'today', 'soon', '2026-13-40']) { const { props: now } = await tabs[tab]({ known: not }); assert.deepEqual([now.option, now.study.on], ['today', null], String(not)) }
     }
   }
 })
 
 test('the page asks for the ties of its own instrument', async () => {
   const { tabs } = await contentOf({})
-  assert.deepEqual({ ...tabs.overview({}).props.links }, { read: 'links', id: 'macro:qa' })
-  assert.deepEqual({ ...tabs.overview({ known: '2026-12-01' }).props.countries }, { read: 'countries', id: 'macro:qa', on: '2026-12-01' })
+  assert.deepEqual({ ...(await tabs.overview({})).props.links }, { read: 'links', id: 'macro:qa' })
+  assert.deepEqual({ ...(await tabs.overview({ known: '2026-12-01' })).props.countries }, { read: 'countries', id: 'macro:qa', on: '2026-12-01' })
+})
+
+test('an indicator has the falls of shares of its place and how far it moved today, and neither on a past day', async () => {
+  const drawn = async (slug, day) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = await (await macro.find(slug)).tabs.overview(day ? { known: day } : {}); return { asked: props.times?.times.asked, text: textOf(draw(type, { ...props, study: ready(here.study), releases: FAILED, links: ready({ links: [] }), countries: ready(null) })) } }
+  const jobs = await drawn('qa-jobs'), prices = await drawn('qa-prices'), past = await drawn('qa-jobs', '2026-12-01')
+  assert.deepEqual(jobs.asked, ['macro', 'macro:qa-jobs'])
+  for (const { text } of [jobs, prices]) assert.match(text, /Falls of 20% or more Qa Prices, in US dollars, high to low, .* Change by period .*Years of inflation above 5%, Qa Land/)
+  // What is an inflation has none beside it, and any other figure has.
+  assert.match(jobs.text, /Inflation a year/)
+  assert.match(jobs.text, /To Oct 2026 /)
+  assert.doesNotMatch(prices.text, /Inflation a year|inflation to/)
+  assert.equal(past.asked, undefined)
+  assert.doesNotMatch(past.text, /Falls of 20% or more|Change by period/)
+  // A backend that does not know the question: both say what they will show.
+  known = false
+  try { assert.match((await drawn('qa-jobs')).text, /Falls of 20% or more Being built .*Change by period Being built/) } finally { known = true }
 })
 
 test('the days that come after the page are offered when they come', async () => {
@@ -332,9 +356,10 @@ test('an indicator the backend does not know has no page, and one it knows is no
   const waiting = await macro.find('qa-jobs')
   listed = null
   assert.deepEqual([waiting.identity.name, waiting.identity.value, Object.keys(waiting.tabs), waiting.description], ['Qa Land jobs', null, ['overview'], 'Qa Land jobs: this page is being built.'])
-  const html = renderToStaticMarkup(waiting.tabs.overview({}))
-  assert.equal(html.split('data-being-built="true"').length - 1, 4)
-  assert.doesNotMatch(textOf(html), /\d/)
+  const html = renderToStaticMarkup(await waiting.tabs.overview({}))
+  assert.equal(html.split('data-being-built="true"').length - 1, 6)
+  // The title of the falls says from what size they are counted.
+  assert.doesNotMatch(textOf(html).replace('Falls of 20% or more', ''), /\d/)
   const { identity, mark } = await contentOf()
   assert.equal(identity.name, here.name)
   assert.equal(mark, undefined)
@@ -342,15 +367,15 @@ test('an indicator the backend does not know has no page, and one it knows is no
 
 test('the page of the euro area says that its countries are being built, and no other does', async () => {
   const PLACE = /Unemployment rate by country Being built The unemployment rate of each country of the euro area/
-  const pageOf = async (slug) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = (await macro.find(slug)).tabs.overview({}); return textOf(draw(type, { ...props, tab: false, study: ready(here.study), releases: FAILED, links: ready({ links: [] }), countries: ready(null) })) }
+  const pageOf = async (slug) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = await (await macro.find(slug)).tabs.overview({}); return textOf(draw(type, { ...props, tab: false, study: ready(here.study), releases: FAILED, links: ready({ links: [] }), countries: ready(null) })) }
   assert.match(await pageOf('euro-area-unemployment'), PLACE)
   for (const slug of ['us-unemployment', 'euro-area-inflation']) assert.doesNotMatch(await pageOf(slug), /Being built/, slug)
   // Before it has figures too, after the blocks of every indicator.
   found = null; listed = { name: 'Euro area unemployment', code: null, line: 'Indicator' }
-  const waiting = await macro.find('euro-area-unemployment'), html = renderToStaticMarkup(waiting.tabs.overview({}))
+  const waiting = await macro.find('euro-area-unemployment'), html = renderToStaticMarkup(await waiting.tabs.overview({}))
   listed = null
   assert.match(textOf(html), PLACE)
-  assert.equal(html.split('data-being-built="true"').length - 1, 5)
+  assert.equal(html.split('data-being-built="true"').length - 1, 7)
 })
 
 test('the countries stand side by side in one month, the whole among them, each with the way to its page', () => {

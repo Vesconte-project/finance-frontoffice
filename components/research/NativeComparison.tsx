@@ -1,6 +1,7 @@
 'use client'
 import { useAuth, OrganizationSwitcher } from '@clerk/nextjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BareSelect } from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import RunAuditEvidence from './RunAuditEvidence'
@@ -180,10 +181,10 @@ export default function NativeComparison() {
         <div><label htmlFor="native-comparison-name" className="mb-2 block">Comparison name</label>
           <Input id="native-comparison-name" value={name} maxLength={60} pattern="[a-z][a-z0-9_]{0,59}" required onChange={event => setName(event.target.value)} /></div>
         {['Baseline', 'Forest'].map((label, i) => <fieldset className="space-y-3" key={label}><legend className="font-medium">{label} variant</legend>
-          <label className="block">Model<select className="mt-2 block w-full rounded-md border border-current p-3" value={models[i]} onChange={event => setModels(values => values.map((value, j) => j === i ? event.target.value : value))}>
-            <option value="logistic_regression">Logistic regression</option><option value="random_forest_classifier">Random forest classifier</option></select></label>
-          <label className="block">Probability threshold<select className="mt-2 block w-full rounded-md border border-current p-3" value={thresholds[i]} onChange={event => setThresholds(values => values.map((value, j) => j === i ? Number(event.target.value) : value))}>
-            <option value={0.5}>0.5</option><option value={0.6}>0.6</option></select></label>
+          <label className="block">Model<BareSelect className="mt-2 block w-full rounded-md border border-current p-3" value={models[i]} onChange={event => setModels(values => values.map((value, j) => j === i ? event.target.value : value))}>
+            <option value="logistic_regression">Logistic regression</option><option value="random_forest_classifier">Random forest classifier</option></BareSelect></label>
+          <label className="block">Probability threshold<BareSelect className="mt-2 block w-full rounded-md border border-current p-3" value={thresholds[i]} onChange={event => setThresholds(values => values.map((value, j) => j === i ? Number(event.target.value) : value))}>
+            <option value={0.5}>0.5</option><option value={0.6}>0.6</option></BareSelect></label>
         </fieldset>)}
         <Button type="submit" disabled={busy || current.access.research_actions?.can_create !== true}>Submit synthetic comparison</Button>
         {researchOpen && current.access.research_actions?.can_create !== true && <p role="status">New comparisons are unavailable under the current account limits. Refresh for an updated balance.</p>}

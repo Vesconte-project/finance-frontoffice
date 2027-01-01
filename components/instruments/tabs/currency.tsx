@@ -5,6 +5,8 @@ import { ofTab } from './fetch-tab'
 import { tabCode } from './tab-code'
 
 /** The blocks of a currency, in the code of the tab they are on: a page fetches that of the tab it draws (`fetchTab` fetches it ahead). */
+export const FallsBlock = dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.FallsBlock)))
+export const ReturnsBlock = dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.ReturnsBlock)))
 export const ChangesBlock = dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.ChangesBlock)))
 export const LevelsBlock = dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.LevelsBlock)))
 export const RateChapter = dynamic(ofTab('currency', 'overview', () => import('./currency-overview').then((tab) => tab.RateChapter)))

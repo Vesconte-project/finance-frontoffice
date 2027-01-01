@@ -96,40 +96,36 @@ export type OverlayLine = {
 
 export type Fall = {
   key: string
-  /** "2008", or the name of the episode. */
+  /** Its years: "2022", "1973–74". */
   label: string
+  /** From the high to the low, "Jan 2022 to Oct 2022", or to where it is over, for a fall named by its low. */
+  dates: string
   /** Lowest point, percent below the high before it (negative). */
   depth: number
   from: InstrumentDate
   low: InstrumentDate
-  /** Date of the new high, or of half of it regained (`FallsData.back`); null while the fall goes on. */
+  /** Date of the old high again; null while the fall goes on. */
   recovered: InstrumentDate | null
-  /** The last month of the line, where the fall goes on and the line is not drawn or ends before it. */
-  until?: InstrumentDate
   monthsDown: number
   /** From the low to that date; null while the fall goes on. */
   monthsBack: number | null
-  /** Percent below the high today, while the fall goes on (negative); null once it is over. */
-  now: number | null
-  /** The price itself went under zero, which is how a fall can pass 100%. */
-  belowZero?: true
+  /** It had begun when the line does. */
+  running?: boolean
+  /** Percent below the high today, while the fall goes on (negative), where that is known. */
+  now?: number | null
   /** The same fall counted in months since its peak, for the overlay. Absent where only its ends are known. */
   path?: OverlayLine['path']
 }
 
 export type FallsData = {
-  /** What ends a fall: the old high again, or half of what was lost, for a price that may never see its high again. */
-  back?: 'high' | 'half'
   /** Percent below the last high, zero or less, oldest first. Empty where only the falls are known: they are then listed. */
   points: readonly SeriesPoint[]
   /** The first and the last month of the drawing, where the points do not reach both. */
   span?: readonly [from: InstrumentDate, to: InstrumentDate]
   /** Where the line has no value: it is broken there. */
   gaps?: readonly SeriesGap[]
-  /** The deepest first, at most five drawn. */
+  /** In the order they are listed. */
   falls: readonly Fall[]
-  /** A second line to compare with. */
-  compare?: { label: string; points: readonly SeriesPoint[] }
 }
 
 /* ---------- ScatterPath ---------- */
