@@ -211,8 +211,8 @@ export type FixtureState = Readonly<{
   view: RunViewFixture
 }>
 
-/** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
-export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
+/** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). `slow`: served, a second late. */
+export type RunIndexFixture = 'served' | 'paged' | 'slow' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
 export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', qa: 'closed', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', runs: 'open', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', holdoutStep: 'absent', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent', days: 'absent', inputs: 'same', engines: 'same', view: 'served' }
 
@@ -244,7 +244,7 @@ const CHOICES = {
   scale: ['normal', 'heavy'],
   universes: ['served', 'thin-history', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
   // FO-5.
-  runIndex: ['served', 'paged', 'absent', 'fail', 'timeout', 'unauthorized'],
+  runIndex: ['served', 'paged', 'slow', 'absent', 'fail', 'timeout', 'unauthorized'],
   // Feature Lab unit.
   catalogue: ['off', 'on'],
   featureUse: ['served', 'partial', 'off', 'absent', 'fail'],
@@ -507,6 +507,7 @@ export type { World as FixtureWorld }
 const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | null>> = {
   served: null,
   paged: null,
+  slow: null,
   absent: 'not-found',
   fail: 'upstream',
   timeout: 'unavailable',
@@ -662,6 +663,7 @@ export class FixtureSource implements ModelLabSource {
     // FO-5: the states a page reading the index must survive.
     const failure = RUN_INDEX_FAILURE[this.state.runIndex]
     if (failure) throw new ModelLabError(failure)
+    if (this.state.runIndex === 'slow') await new Promise((late) => setTimeout(late, 1_000))
     const rows = this.state.scale === 'heavy' ? withFailureReasons(heavyRunRows(this.now()), this.state.periods) : this.accountRunRows()
     return parseRunIndex(runIndexPage(rows, this.state.runIndex === 'paged' && query.limit === undefined ? { ...query, limit: 2 } : query))
   }

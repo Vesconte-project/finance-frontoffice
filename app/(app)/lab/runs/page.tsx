@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { ChevronDown } from 'lucide-react'
+import AddressTurns from '@/components/arrival/AddressTurns'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
-import { JobSwitch, KeptSwitch, LinkSwitch } from '@/components/model-lab/runs/RunsControls'
+import { GroupSwitch, JobSwitch, KeptSwitch } from '@/components/model-lab/runs/RunsControls'
 import RunsByBenchmark from '@/components/model-lab/runs/RunsByBenchmark'
 import type { ThesisFacts } from '@/components/model-lab/runs/RunsTable'
 import { PastDataNote } from '@/components/model-lab/ui'
@@ -67,6 +68,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
         </Link>
       }
     >
+      <AddressTurns />
       <Suspense key={runsHref(view)} fallback={<RunsSkeleton />}>
         <RunsBody view={view} />
       </Suspense>
@@ -230,7 +232,7 @@ async function RunsBody({ view }: { view: RunsView }) {
           {items.length > 0 ? (
             <span className="inline-flex items-center gap-2" {...boardElement('runs.group-by')}>
               <span className="text-caption text-content-muted" aria-hidden="true">Group by</span>
-              <LinkSwitch options={groupOptions} value={shown.flat ? 'none' : 'thesis'} label="Group by" analyticsId="model_lab_runs_group" />
+              <GroupSwitch options={groupOptions} value={shown.flat ? 'none' : 'thesis'} />
             </span>
           ) : null}
         </div>
