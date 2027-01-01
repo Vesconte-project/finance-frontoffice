@@ -898,7 +898,7 @@ test('the companies that sell a commodity lead their tab, those that buy it wait
   assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'companies', companies: async () => ({ state: 'failed' }) })).html), /Qa oil sellers didn’t load/)
   // One on its way holds the whole body, and nothing else.
   const late = (await draw('commodity', 'qa-oil', { tab: 'companies', companies: () => new Promise(() => {}) })).html
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
   assert.match(late, /role="status" aria-label="Loading /)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
   await draw('commodity', 'qa-oil', { companies: () => assert.fail('only its own tab asks') })
@@ -1232,7 +1232,7 @@ test('net exports on their way keep the room of a full list, and nothing in it i
   assert.match(block, /<div class="InPlaceOf\.place" aria-hidden="true">/)
   assert.match(block, /role="status" aria-label="Loading /)
   const late = (await draw('commodity', 'qa-maize', { tab: 'supply-demand', supply: () => new Promise(() => {}) })).html
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
 })
 
 test('a world without countries says so, and has no net exports to show, and what adds up to more than the world says that its shares are not worked out', async () => {
