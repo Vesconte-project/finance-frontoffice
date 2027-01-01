@@ -519,21 +519,37 @@ test('a price by month of less than five years opens on all it has', async ({ pa
   await expect(page.getByText(/Source: Insee, updated on Dec 17, 2026/).filter({ visible: true }).first()).toBeVisible()
 })
 
-for (const width of [1440, 768, 390, 320]) for (const slug of ['qa-many-early', 'qa-many']) test(`quarters and currencies keep the room of an early estimate, with and without one, ${slug}, ${width} wide`, async ({ page }) => {
+for (const slug of ['qa-many-early', 'qa-many']) test(`quarters and currencies keep the room of an early estimate, with and without one, at any width, ${slug}`, async ({ page }) => {
   test.setTimeout(60_000)
-  await page.setViewportSize({ width, height: 900 })
-  await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
-  const block = chapter(page, 'when-others-fall'), quarters = await heightOf(page, 'when-others-fall', true)
-  await expect(block.getByText(slug === 'qa-many' ? /^One dot for each quarter\. / : /^One dot for each quarter, the last with an early estimate\. /).filter({ visible: true })).toHaveCount(1, { timeout: 10_000 })
-  expect(Math.abs(await heightOf(page, 'when-others-fall', false) - quarters)).toBeLessThan(2)
+  const early = slug === 'qa-many-early', widths = [1440, 768, 390, 320], block = chapter(page, 'when-others-fall')
+  /** A block that comes late, in one visit: as tall once it is here as its room was, at each width. */
+  const keeps = async (path: string, id: string, says: RegExp) => {
+    const kept: number[] = [], said = chapter(page, id).getByText(says).filter({ visible: true })
+    await page.goto(path, { waitUntil: 'commit' })
+    for (const width of widths) {
+      await resized(page, width)
+      kept.push(await heightOf(page, id, true))
+    }
+    await expect(said).toHaveCount(1, { timeout: 10_000 })
+    for (const [at, width] of widths.entries()) {
+      await resized(page, width)
+      await expect(said, `${width}`).toHaveCount(1)
+      const came = await heightOf(page, id, false)
+      expect(Math.abs(came - kept[at]), `${width} ${id} ${kept[at]} ${came}`).toBeLessThan(2)
+    }
+  }
+  await keeps(`/commodities/${slug}`, 'when-others-fall', early ? /^One dot for each quarter, the last with an early estimate\. / : /^One dot for each quarter\. /)
   await block.getByText('Table', { exact: true }).click()
-  await expect(block.getByRole('row', { name: slug === 'qa-many' ? /^Q3 2026 / : /^Q3 2026, early estimate/ })).toBeVisible()
-  await expect(block.getByRole('row', { name: /early estimate/ })).toHaveCount(slug === 'qa-many' ? 0 : 1)
-  await page.goto(`/commodities/${slug}/economy`, { waitUntil: 'commit' })
-  const kept = await heightOf(page, 'currencies', true)
-  await expect(chapter(page, 'currencies').getByText(slug === 'qa-many' ? /to Nov 2026\. / : /to Nov 2026, early estimate\. /).filter({ visible: true })).toHaveCount(1, { timeout: 10_000 })
-  expect(Math.abs(await heightOf(page, 'currencies', false) - kept)).toBeLessThan(2)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  for (const width of widths) {
+    await resized(page, width)
+    await expect(block.getByRole('row', { name: early ? /^Q3 2026, early estimate/ : /^Q3 2026 / }), `${width}`).toBeVisible()
+    await expect(block.getByRole('row', { name: /early estimate/ }), `${width}`).toHaveCount(early ? 1 : 0)
+  }
+  await keeps(`/commodities/${slug}/economy`, 'currencies', early ? /to Nov 2026, early estimate\. / : /to Nov 2026\. /)
+  for (const width of widths) {
+    await resized(page, width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0)
+  }
 })
 
 for (const width of [390, 1440]) test(`quarters and many currencies that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
@@ -725,19 +741,29 @@ for (const width of [1440, 768, 360]) test(`a price by month that is late holds 
   expect(await tall(falls)).toBeLessThan(420)
 })
 
-for (const width of [1440, 1024, 768, 390, 320]) test(`the falls and the changes that come after the page hardly push it down, ${width} wide`, async ({ page }) => {
+for (const path of ['/commodities/qa-many', '/central-banks/qa-calm', '/indices/qa-small', '/countries/qa-south', '/yields/qa-coast']) test(`the falls and the changes that come after the page hardly push it down at any width, in letters a little narrower or wider, ${path}`, async ({ page }) => {
   test.setTimeout(60_000)
-  await page.setViewportSize({ width, height: 900 })
-  for (const [address, most] of [['/commodities/qa-many', 15], ['/central-banks/qa-calm', 15], ['/indices/qa-small', 40], ['/countries/qa-south', 40], ['/yields/qa-coast', 40]] as const) {
-    await page.goto(address, { waitUntil: 'commit' })
-    const blocks = [chapter(page, 'falls'), chapter(page, 'returns')], tall = async (block: Locator) => (await block.boundingBox())!.height
-    await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(1)
-    await page.evaluate(() => document.fonts.ready)
-    const before = [await tall(blocks[0]), await tall(blocks[1])]
-    await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(0, { timeout: 10_000 })
-    await streamed(page)
-    for (const [at, block] of blocks.entries()) expect(Math.abs(await tall(block) - before[at]), `${address} ${at}`).toBeLessThan(most)
+  const widths = [320, 344, 360, 375, 390, 412, 430, 768, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
+  const tall = (waits: boolean) => page.waitForFunction(({ ids, waits }) => {
+    const blocks = ids.map((id) => [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
+    return document.fonts.status === 'loaded' && blocks.every((one) => one && (one.querySelector('[aria-busy="true"]') !== null) === waits) && blocks.map((one) => one!.getBoundingClientRect().height)
+  }, { ids, waits }, { timeout: 10_000 }).then((seen) => seen.jsonValue() as Promise<number[]>)
+  await resized(page, widths[0])
+  await page.goto(path, { waitUntil: 'commit' })
+  await tall(true)
+  for (const width of widths) { await resized(page, width); kept.push(await tall(true)) }
+  await tall(false)
+  await streamed(page)
+  const off: string[] = []
+  // Two browsers do not draw a line of text as wide as each other: no height may hang on one that only just fits.
+  for (const spacing of [-0.1, 0, 0.1]) {
+    await page.addStyleTag({ content: `[data-research-chapter] * { letter-spacing: ${spacing}px !important; }` })
+    for (const [at, width] of widths.entries()) {
+      await resized(page, width)
+      for (const [which, height] of (await tall(false)).entries()) if (height - kept[at][which] > 24) off.push(`${ids[which]}, ${width} wide, letters ${spacing}px apart: ${Math.round(height - kept[at][which])}px`)
+    }
   }
+  expect(off).toEqual([])
 })
 
 test('on a phone a bar on both sides of zero has the width of its column, and its figure stands over it', async ({ page }) => {

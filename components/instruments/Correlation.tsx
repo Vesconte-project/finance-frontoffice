@@ -110,7 +110,7 @@ function Row({ factor, own, main, windows, span, reach: far }: { factor: Factor;
   const { name, code, href, standIn } = factor, chosen = factor.windows[span], way = chosen && directionWords(chosen), range = chosen && rangeWords(chosen.link)
   return (
     <li className={styles.row}>
-      <div className={styles.name}><Link prefetch={false} href={href}>{name}</Link><small>{code}{standIn ? `; ${standIn.name} before ${standIn.before}` : ''}</small></div>
+      <div className={styles.name} data-stood-in={standIn ? '' : undefined}><Link prefetch={false} href={href}>{name}</Link><small>{code}{standIn ? `; ${standIn.name} before ${standIn.before}` : ''}</small></div>
       {chosen ? <Bars own={own} main={main} moves={chosen.moves} reach={far} /> : <div className={styles.unbuilt}>{UNMEASURED}</div>}
       <Lanes factor={factor} windows={windows} span={span} />
       <div className={styles.value}>{chosen ? <><strong>{linkValue(chosen.link.value)}</strong>{way ? <span>{way}</span> : null}</> : <span>{UNMEASURED}</span>}</div>
