@@ -134,6 +134,37 @@ test('let by the room, and money in shares only with the return that the reader 
   await expect(today.getByRole('radio', { name: 'Shares' })).toBeChecked()
 })
 
+test('a reset puts back what another choice hides too, and is there while anything of its chapter is changed', async ({ page }) => {
+  await open(page, 'qa-homes')
+  await ready(page)
+  const first = panel(page, 'letting', 'First year'), today = panel(page, 'buying', 'Bought today'), reset = (id: string) => chapter(page, id).getByRole('button', { name: 'Reset figures' })
+  await first.getByRole('radio', { name: 'By room' }).click()
+  const rooms = field(page, 'letting', 'Rooms'), began = await rooms.inputValue()
+  await rooms.fill('8')
+  await rooms.press('Enter')
+  await rooms.blur()
+  await expect(rooms).toHaveValue('8')
+  await first.getByRole('radio', { name: 'Whole home' }).click()
+  await expect(rooms).toHaveCount(0)
+  await reset('letting').click()
+  await expect(reset('letting')).toBeHidden()
+  await first.getByRole('radio', { name: 'By room' }).click()
+  await expect(rooms).toHaveValue(began)
+  // A return on shares is not on the page while the money is in the bonds.
+  await today.getByRole('radio', { name: 'Shares' }).click()
+  await today.getByRole('button', { name: 'Add return on shares' }).click()
+  await page.keyboard.type('6')
+  await page.keyboard.press('Enter')
+  await today.getByRole('radio', { name: 'Government bonds' }).click()
+  await expect(reset('buying')).toBeVisible()
+  await reset('buying').click()
+  await expect(reset('buying')).toBeHidden()
+  await today.getByRole('radio', { name: 'Shares' }).click()
+  await expect(today).toContainText(/Return on shares.*Until then, government bonds\./)
+  // What was changed in the other chapter stays.
+  await expect(first.getByRole('radio', { name: 'By room' })).toBeChecked()
+})
+
 test('without the difference invested there is no such rent, and the charts wait for the reader’s', async ({ page }) => {
   await open(page, 'qa-homes')
   await ready(page)

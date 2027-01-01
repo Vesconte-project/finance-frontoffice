@@ -126,7 +126,7 @@ function Buying({ costs }: Homes) {
     <Panels>
       <Today costs={costs} view={view} />
       <Past costs={costs} home={view} />
-      <InstrumentPanel title="Effect of each figure" meta={view.moves.about}><Movers costs={costs} view={view} pick={({ moves }) => moves} sides={['Owner has more', 'Renter has more']} /></InstrumentPanel>
+      <InstrumentPanel title="Effect of each figure" meta={view.moves.about}><Movers costs={costs} view={view} chapter="buying" sides={['Owner has more', 'Renter has more']} /></InstrumentPanel>
       {view.rentIs === 'missing' ? <PanelPair inside><Waits costs={costs} view={view} title="Money not recovered" /><Waits costs={costs} view={view} title="House, flat and room" /></PanelPair> : <PanelPair inside><Gone view={view} /><Kinds view={view} /></PanelPair>}
     </Panels>
   )
@@ -190,7 +190,7 @@ function Letting({ costs }: Homes) {
       <LetPast costs={costs} home={view} />
       {view.rentIs === 'missing' ? <Waits costs={costs} view={view} title="First year" /> : <First costs={costs} view={view} />}
       {view.rentIs === 'missing' ? <Waits costs={costs} view={view} title="Return by price change" /> : <Others view={view} />}
-      <InstrumentPanel title="Effect on the return" meta={view.movesReturn.about} note="Home price, rent, rates and other costs as in Buying and renting."><Movers costs={costs} view={view} pick={({ movesReturn }) => movesReturn} /></InstrumentPanel>
+      <InstrumentPanel title="Effect on the return" meta={view.movesReturn.about} note="Home price, rent, rates and other costs as in Buying and renting."><Movers costs={costs} view={view} chapter="letting" /></InstrumentPanel>
     </Panels>
   )
 }

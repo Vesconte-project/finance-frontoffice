@@ -104,6 +104,21 @@ test('more lost than was put in has no yearly return', () => {
   assert.ok(Math.abs(returnOf([-100, 0, 121])! - 0.1) < 1e-9)
 })
 
+test('the one yearly return is found however large or small it is', () => {
+  const near = (flows: number[], rate: number) => { const found = returnOf(flows); assert.ok(found !== null && Math.abs(found - rate) < 1e-9 * (1 + Math.abs(rate)), `${flows}: ${found}`); assert.equal(withoutRate(flows), null) }
+  near([-2600, 60233.33], 60233.33 / 2600 - 1)
+  near([-1, 11], 10)
+  near([-1, 5_000_000], 4_999_999)
+  near([-2, 0, 2 * 400 ** 2], 399)
+  // Less than a hundredth of what was put in came back.
+  near([-100, 0.5], -0.995)
+  near([-1000, 0, 0.001], -0.999)
+  // Nothing put in, or nothing back: no rate at all, and an end to the search.
+  for (const flows of [[0, 500, 600], [-100, 0], [0, 0], [], [-1e-9, -5, 1e9, -1]]) assert.equal(returnOf(flows), null, String(flows))
+  // Put in a year later, as nothing was needed on the first day.
+  near([0, -10, 500], 49)
+})
+
 test('a past home has its own first loan rate, and bonds are bought again after ten years', () => {
   const years = new Map(Array.from({ length: 21 }, (_, at) => [2000 + at, { year: 2000 + at, price: 50 + at * 2.5, rent: 100, loanRate: at === 0 ? 0.07 : 0.01, bondYield: at < 10 ? 0.05 : 0.01 }]))
   const was = boughtIn(years, 2000, { ...HOME, own: 0.2, loanRate: 0.03 }, { price: 125, rent: 125 })!

@@ -125,7 +125,16 @@ export const investedIn = (costs: HomeCosts, changes: HomeChanges, invested: Inv
   if (value !== undefined) return { ...changed(costs, changes, investedId(invested), value), invested }
   return changes.set[investedId(invested)] !== undefined || invested === 'government_bonds' || costs.investments.some((one) => one.key === invested && one.value !== null) ? { ...changes, invested } : null
 }
-export const isChanged = ({ own, invested }: HomeChanges) => own.length > 0 || invested !== 'government_bonds'
+/** The ids of each chapter's own rows, seen or hidden by another choice. */
+const CHAPTER_ROWS = { buying: /^[bi]:/, letting: /^[lr]:/ } as const
+export type HomeChapter = keyof typeof CHAPTER_ROWS
+/** Whether anything of a chapter is not as it began, on the page or not. */
+export const isChanged = ({ own, invested }: HomeChanges, chapter: HomeChapter) => own.some((id) => CHAPTER_ROWS[chapter].test(id)) || (chapter === 'buying' && invested !== UNCHANGED.invested)
+/** Every value of a chapter as it began. What the reader changed in the other one stays. */
+export function resetIn({ set, own, invested }: HomeChanges, chapter: HomeChapter): HomeChanges {
+  const kept = (id: string) => !CHAPTER_ROWS[chapter].test(id)
+  return { set: Object.fromEntries(Object.entries(set).filter(([id]) => kept(id))), own: own.filter(kept), invested: chapter === 'buying' ? UNCHANGED.invested : invested }
+}
 
 /* ---------- How figures are written ---------- */
 

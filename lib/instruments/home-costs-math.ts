@@ -183,8 +183,22 @@ export function letHome(home: Home, letting: Letting, path: Years, years: number
   return { put, years: each, flows }
 }
 
-/** The yearly rate at which the flows are worth nothing today. Null where there is none. */
-export const returnOf = (flows: readonly number[]) => zeroOf((rate) => flows.reduce((sum, flow, year) => sum + flow / (1 + rate) ** year, 0), -0.99, 10)
+/**
+ * The yearly rate at which the flows are worth nothing today. Null where there is none, or no single one.
+ *
+ * It is looked for from -99% to 1,000% first, and then further out by steps. That has an end: where money grows fast
+ * enough only the first flow counts, and where nearly all of it is lost only the last one. Cauchy's bound says from
+ * where: the largest flow over the first, or over the last. With one sign at both ends no single rate is out there.
+ */
+export function returnOf(flows: readonly number[]): number | null {
+  const worth = (rate: number) => flows.reduce((sum, flow, year) => sum + flow / (1 + rate) ** year, 0), within = zeroOf(worth, -0.99, 10)
+  const some = flows.filter((flow) => flow !== 0), first = some[0], last = some[some.length - 1]
+  if (within !== null || !some.length || first < 0 === last < 0) return within
+  const largest = Math.max(...some.map(Math.abs)), most = 1 + largest / Math.abs(first), least = 1 / (1 + largest / Math.abs(last))
+  for (let kept = 11; kept < most; kept *= 10) { const over = zeroOf(worth, kept - 1, kept * 10 - 1); if (over !== null) return over }
+  for (let kept = 0.01; kept > least; kept /= 10) { const under = zeroOf(worth, kept / 10 - 1, kept - 1); if (under !== null) return under }
+  return null
+}
 const sumOf = (flows: readonly number[]) => flows.reduce((sum, flow) => sum + flow, 0)
 /** What there is in the place of a yearly rate: `all`, less than nothing came back after the first money; `several`, no one rate fits. Null where there is a rate. */
 export const withoutRate = (flows: readonly number[]): 'all' | 'several' | null => (returnOf(flows) !== null ? null : sumOf(flows.slice(1)) < 0 ? 'all' : 'several')

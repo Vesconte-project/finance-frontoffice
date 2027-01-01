@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChartLegend, type LegendItem } from '@/components/charts/chartKit'
 import { domainOf, niceTicks, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue } from '@/lib/instruments/format'
-import { changed, orderOf, settled, sharedView, UNCHANGED, type HomeCosts, type HomeView, type MoverRow } from '@/lib/instruments/home-costs'
+import { changed, isChanged, orderOf, resetIn, settled, sharedView, UNCHANGED, type HomeChapter, type HomeCosts, type HomeView, type MoverRow } from '@/lib/instruments/home-costs'
 import { useChoices } from './HomeChoices'
 import styles from './Homes.module.css'
 
@@ -53,8 +53,9 @@ const ENDS = 12
  * The figures that a result rests on, each with where the result goes between a low and a high one, on one scale. The
  * rows of a group begin with the one that moves it most, and keep their places while the reader changes them.
  */
-export function Movers({ costs, view, pick, sides, note }: { costs: HomeCosts; view: HomeView; pick: (view: HomeView) => HomeView['moves'] | HomeView['movesReturn']; /** What the two sides of zero are, where they are two things. */ sides?: readonly [string, string]; note?: ReactNode }) {
-  const { changes, change } = useChoices(), [order] = useState(() => orderOf(pick(sharedView(costs, UNCHANGED)).groups)), { groups, base, unit, now } = pick(view), changedBy = groups.some(({ rows }) => rows.some(({ id }) => changes.own.includes(id)))
+export function Movers({ costs, view, chapter, sides, note }: { costs: HomeCosts; view: HomeView; chapter: HomeChapter; /** What the two sides of zero are, where they are two things. */ sides?: readonly [string, string]; note?: ReactNode }) {
+  const pick = ({ moves, movesReturn }: HomeView) => (chapter === 'buying' ? moves : movesReturn)
+  const { changes, change } = useChoices(), [order] = useState(() => orderOf(pick(sharedView(costs, UNCHANGED)).groups)), { groups, base, unit, now } = pick(view), differs = isChanged(changes, chapter)
   const results = groups.flatMap(({ rows }) => rows.flatMap(({ ends, unsaid }) => (unsaid ? [] : ends ?? []).flatMap(({ result }) => (result === null ? [] : [result]))))
   const [low, high] = domainOf([0, ...results, ...(base === null ? [] : [base])], 0), x = scaleOf(low, high, ENDS, 100 - ENDS), ticks = results.length ? niceTicks(low, high, 3) : []
   const legend: LegendItem[] = [...(sides ? [{ key: 'more', label: sides[0], look: 'box' as const }, { key: 'less', label: sides[1], look: 'quietBox' as const }] : []), ...(view.rentIs === 'missing' ? [] : [{ key: 'now', label: now, look: 'ink' as const }])]
@@ -64,7 +65,7 @@ export function Movers({ costs, view, pick, sides, note }: { costs: HomeCosts; v
       <div className={styles.moversHead}>
         <ChartLegend label="Bars" items={legend} />
         {/* It keeps its place, so that a first change moves nothing. */}
-        <button type="button" className={styles.reset} data-off={!changedBy || undefined} disabled={!changedBy} data-analytics-id="home_costs_reset" onClick={() => change(groups.flatMap(({ rows }) => rows).filter(({ id }) => changes.own.includes(id)).reduce((left, { id }) => changed(costs, left, id, null), changes))}>Reset figures</button>
+        <button type="button" className={styles.reset} data-off={!differs || undefined} disabled={!differs} data-analytics-id="home_costs_reset" onClick={() => change(resetIn(changes, chapter))}>Reset figures</button>
       </div>
       {groups.map(({ title, rows }, index) => (
         <section key={title} aria-label={title}>
