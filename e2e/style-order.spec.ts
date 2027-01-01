@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { streamed } from './fixtures/streaming'
+import { expect, test } from './fixtures/test'
 
 /**
  * The bundler decides which style file of a page comes last, and it changes its mind when a file moves. So two files may not
@@ -18,7 +17,6 @@ const PAGES = [
 for (const path of PAGES) {
   test(`no style of ${path} depends on which file comes last`, async ({ page }) => {
     await page.goto(path)
-    await streamed(page)
     await page.waitForLoadState('networkidle')
     expect(await page.evaluate(ties)).toEqual([])
   })
@@ -31,7 +29,6 @@ for (const [what, path, open] of [
   test(`no style of ${what} depends on which file comes last`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(path)
-    await streamed(page)
     await page.waitForLoadState('networkidle')
     await page.locator(open).filter({ visible: true }).first().click()
     await expect(page.locator('dialog[open]')).toBeVisible()
