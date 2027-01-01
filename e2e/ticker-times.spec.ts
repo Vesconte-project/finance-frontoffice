@@ -87,3 +87,14 @@ test('a place without figures is being built, and keeps its heading', async ({ p
     await expect(block).toContainText('Being built')
   }
 })
+
+test('a fund with a page of its own opens there from the address of a company’s events, and its falls are asked for once', async ({ page }) => {
+  // No other test opens the overview or the events of this fund.
+  const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`, asked = async () => (await (await fetch(`${stub}/__qa/calls?instrument=QAFEO`)).json() as string[]).filter((read) => read.includes('/times'))
+  await asked()
+  await page.goto('/stocks/QAFEO/events')
+  await expect(page).toHaveURL(/\/stocks\/QAFEO$/)
+  await expect(falls(page)).toBeVisible()
+  await streamed(page)
+  expect(await asked()).toHaveLength(1)
+})

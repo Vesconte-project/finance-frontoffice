@@ -415,7 +415,7 @@ const searchRows = () => [
 ]
 
 // Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
-// ticker's), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
+// ticker's; `?instrument=` those of its /v1/instruments reads), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
 const tickerCalls = new Map()
 
 const server = createServer((request, response) => {
@@ -437,14 +437,14 @@ const server = createServer((request, response) => {
     return send(response, 200, { released: going.length })
   }
   if (path === '/__qa/calls') {
-    const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
+    const instrument = url.searchParams.get('instrument'), ticker = instrument === null ? String(url.searchParams.get('ticker') || '').toUpperCase() : `instrument ${instrument}`
     const calls = tickerCalls.get(ticker) ?? []
     tickerCalls.delete(ticker)
     return send(response, 200, calls)
   }
-  const called = path.match(/^\/v1\/tickers\/([^/]+)\//)
+  const called = path.match(/^\/v1\/(tickers|instruments)\/([^/]+)\//)
   if (called) {
-    const ticker = decodeURIComponent(called[1]).toUpperCase()
+    const ticker = called[1] === 'tickers' ? decodeURIComponent(called[2]).toUpperCase() : `instrument ${decodeURIComponent(called[2])}`
     tickerCalls.set(ticker, [...(tickerCalls.get(ticker) ?? []), `${path}${url.search}`].slice(-500))
   }
 

@@ -62,6 +62,28 @@ test.beforeAll(async () => { await statementWindow('QAQP', 0) })
 
 const periods = (page: Page) => page.getByRole('radiogroup', { name: 'Statement periods for the whole page' })
 
+for (const first of ['period', 'currency'] as const) test(`quarters and a currency chosen right after one another are both kept, the ${first} first`, async ({ page }) => {
+  await page.goto('/stocks/QAQP/fundamentals')
+  await hydrated(page)
+  const quarters = () => periods(page).getByRole('radio', { name: 'Quarters', exact: true }).click()
+  const euros = async () => {
+    await page.getByRole('button', { name: /^Listings and currency/ }).filter({ visible: true }).click()
+    await page.getByRole('dialog', { name: 'Listings and currency' }).locator('[data-currency-option="EUR"]').click()
+  }
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve }), of = (address: string) => new URL(address).pathname === '/stocks/QAQP/fundamentals' && new URL(address).searchParams.has(first)
+  await page.route((url) => of(url.href), async (route) => { await held; await route.continue().catch(() => undefined) })
+  const asked = page.waitForRequest((request) => of(request.url()))
+  await (first === 'period' ? quarters : euros)()
+  await asked
+  await (first === 'period' ? euros : quarters)()
+  await expect(periods(page).getByRole('radio', { name: 'Quarters', exact: true }), 'shown as chosen').toBeChecked()
+  send()
+  await expect(page).toHaveURL((url) => url.searchParams.get('period') === 'quarters' && url.searchParams.get('currency') === 'EUR', { timeout: 15_000 })
+  await expect(page.locator('[data-period-bar]')).toContainText('Each fiscal quarter')
+  await expect(page.locator('[data-display-currency="EUR"]').first()).toBeAttached()
+})
+
 test('Years is the default: split-year bars, the Growth block and free cash flow by year', async ({ page }, info) => {
   const errors = consoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
