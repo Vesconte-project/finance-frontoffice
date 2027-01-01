@@ -5,28 +5,16 @@ import DensityStrips from '@/components/charts/DensityStrips'
 import Answered from '@/components/instruments/Answered'
 import ChangesTables from '@/components/instruments/ChangesTables'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import { InPoints } from '@/components/instruments/pages/market-tabs'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { BlockAt, StudyAnswer, WorldMarkets } from '@/lib/instruments/markets'
 
-/** What only an index of shares has. Before the answer says that this is another, the place is kept. */
-export function OfShares({ study, children }: { study: StudyAnswer; children: ReactNode }) {
-  return <Suspense fallback={children}><Shares study={study}>{children}</Shares></Suspense>
-}
-function Shares({ study, children }: { study: StudyAnswer; children: ReactNode }) {
-  const came = use(study)
-  return came.state === 'ready' && !came.data.shares ? null : children
-}
-
-/** What an index in points has in place of the same of an index of shares. `known`: whether it is one, for a page laid out before anyone knew. */
-export function InPoints({ known, shares, points }: { known: Promise<boolean> | boolean; shares: ReactNode; points: ReactNode }) {
-  if (typeof known === 'boolean') return known ? points : shares
-  return <Suspense fallback={shares}><Which known={known} shares={shares} points={points} /></Suspense>
-}
-function Which({ known, shares, points }: { known: Promise<boolean>; shares: ReactNode; points: ReactNode }) {
-  return use(known) ? points : shares
+/** What only an index of shares has. Until it is known that this is another (`InPoints`), the place is kept. */
+export function OfShares({ points, children }: { points: Promise<boolean> | boolean; children: ReactNode }) {
+  return <InPoints known={points} shares={children} points={null} />
 }
 
 /** Every index of shares, one table for those that count dividends and one for those that do not. The page's own row is always there; the other line of the same index is a link. */
