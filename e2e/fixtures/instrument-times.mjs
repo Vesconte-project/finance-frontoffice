@@ -63,7 +63,7 @@ export function instrumentTimesFixture(path, asked = new URLSearchParams()) {
   if (decodeURIComponent(id) === 'commodity:qa-halved') return { status: 500, body: { detail: 'fixture failure' } }
   if (decodeURIComponent(id) === 'commodity:qa-limit') return { status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }
   const late = LATE[decodeURIComponent(id)]
-  if (late) { const own = instrumentTimesFixture(`/v1/instruments/${late}/times`); return { ...own, body: { ...own.body, instrument: { ...own.body.instrument, id: decodeURIComponent(id) } }, delayMs: 3000 } }
+  if (late) { const own = instrumentTimesFixture(`/v1/instruments/${late}/times`); return { ...own, body: { ...own.body, instrument: { ...own.body.instrument, id: decodeURIComponent(id) } }, delayMs: 4000 } }
   const page = PAGES[decodeURIComponent(id)]
   if (!page) return UNKNOWN
   const key = decodeURIComponent(id), kind = key.includes(':') ? key.split(':')[0] : 'fund', { own = false, open = false, points = false, since, currency = null, basis = null, place = US, shares = null, every = 'day', until = TO } = page, called = asked.get('line')

@@ -741,19 +741,29 @@ for (const width of [1440, 768, 360]) test(`a price by month that is late holds 
   expect(await tall(falls)).toBeLessThan(420)
 })
 
-for (const width of [1440, 1024, 768, 390, 320]) test(`the falls and the changes that come after the page hardly push it down, ${width} wide`, async ({ page }) => {
+for (const path of ['/commodities/qa-many', '/central-banks/qa-calm', '/indices/qa-small', '/countries/qa-south', '/yields/qa-coast']) test(`the falls and the changes that come after the page hardly push it down at any width, in letters a little narrower or wider, ${path}`, async ({ page }) => {
   test.setTimeout(60_000)
-  await page.setViewportSize({ width, height: 900 })
-  for (const [address, most] of [['/commodities/qa-many', 15], ['/central-banks/qa-calm', 15], ['/indices/qa-small', 40], ['/countries/qa-south', 40], ['/yields/qa-coast', 40]] as const) {
-    await page.goto(address, { waitUntil: 'commit' })
-    const blocks = [chapter(page, 'falls'), chapter(page, 'returns')], tall = async (block: Locator) => (await block.boundingBox())!.height
-    await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(1)
-    await page.evaluate(() => document.fonts.ready)
-    const before = [await tall(blocks[0]), await tall(blocks[1])]
-    await expect(blocks[0].locator('[aria-busy="true"]'), address).toHaveCount(0, { timeout: 10_000 })
-    await streamed(page)
-    for (const [at, block] of blocks.entries()) expect(Math.abs(await tall(block) - before[at]), `${address} ${at}`).toBeLessThan(most)
+  const widths = [320, 344, 360, 375, 390, 412, 430, 768, 1024, 1440], ids = ['falls', 'returns'], kept: number[][] = []
+  const tall = (waits: boolean) => page.waitForFunction(({ ids, waits }) => {
+    const blocks = ids.map((id) => [...document.querySelectorAll<HTMLElement>(`[data-research-chapter="${id}"]`)].find((one) => one.getClientRects().length > 0))
+    return document.fonts.status === 'loaded' && blocks.every((one) => one && (one.querySelector('[aria-busy="true"]') !== null) === waits) && blocks.map((one) => one!.getBoundingClientRect().height)
+  }, { ids, waits }, { timeout: 10_000 }).then((seen) => seen.jsonValue() as Promise<number[]>)
+  await resized(page, widths[0])
+  await page.goto(path, { waitUntil: 'commit' })
+  await tall(true)
+  for (const width of widths) { await resized(page, width); kept.push(await tall(true)) }
+  await tall(false)
+  await streamed(page)
+  const off: string[] = []
+  // Two browsers do not draw a line of text as wide as each other: no height may hang on one that only just fits.
+  for (const spacing of [-0.1, 0, 0.1]) {
+    await page.addStyleTag({ content: `[data-research-chapter] * { letter-spacing: ${spacing}px !important; }` })
+    for (const [at, width] of widths.entries()) {
+      await resized(page, width)
+      for (const [which, height] of (await tall(false)).entries()) if (height - kept[at][which] > 24) off.push(`${ids[which]}, ${width} wide, letters ${spacing}px apart: ${Math.round(height - kept[at][which])}px`)
+    }
   }
+  expect(off).toEqual([])
 })
 
 test('on a phone a bar on both sides of zero has the width of its column, and its figure stands over it', async ({ page }) => {

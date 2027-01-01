@@ -319,6 +319,16 @@
 
 /* On a phone a figure stands over its bar, which then has the whole width of its column. */
 @container times (max-width: 36rem) {
+  /* The words and the figure of a level stay on one line, in any font: a line more in every row is a page that moves. */
+  .table[data-table='periods'] .row:has(.levels) {
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+  }
+
+  .levels em,
+  .levels b {
+    white-space: nowrap;
+  }
+
   .track,
   .table[data-table='falls'] .track {
     --figure: 0rem;
@@ -412,9 +422,9 @@
   --falls-narrow: 62.25rem;
   --falls-lines: 55.75rem;
   --falls-wide: 37.125rem;
-  --returns-phone: 56.5rem;
-  --returns-lines: 52.75rem;
-  --returns-wide: 43rem;
+  --returns-phone: 57.5rem;
+  --returns-lines: 53.75rem;
+  --returns-wide: 44rem;
 }
 
 /* A currency and a country’s yields have longer histories. */
@@ -430,20 +440,20 @@
 /* The shares of an index, twelve falls and a chart of them. */
 .index {
   --falls-phone: 51.5rem;
-  --falls-narrow: 56rem;
-  --falls-lines: 62.5rem;
-  --falls-wide: 66.5rem;
-  --returns-phone: 54.25rem;
-  --returns-lines: 51.5rem;
-  --returns-wide: 41.25rem;
+  --falls-narrow: 57rem;
+  --falls-lines: 63.25rem;
+  --falls-wide: 67.5rem;
+  --returns-phone: 55.25rem;
+  --returns-lines: 52.5rem;
+  --returns-wide: 42.25rem;
 }
 
 /* Those of a country, seven. */
 .country {
   --falls-phone: 57.5rem;
-  --falls-narrow: 64rem;
+  --falls-narrow: 65rem;
   --falls-lines: 47.5rem;
-  --falls-wide: 51.5rem;
+  --falls-wide: 52rem;
   --returns-phone: 49.5rem;
   --returns-lines: 47.5rem;
   --returns-wide: 38.5rem;
