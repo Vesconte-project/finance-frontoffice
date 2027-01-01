@@ -576,6 +576,15 @@ for (const [slug, of] of [['qa-late-hogs', 'before the page knows them'], ['qa-l
   })
 })
 
+test('a price with no reading has no room for one: its chart is as tall as one by itself', async ({ page }) => {
+  await open(page, '/commodities/qa-bare')
+  const plot = chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })
+  // What the style sheet gives a chart without a pane under it, in a window of this height.
+  await resized(page, 1440)
+  await expect(chapter(page, 'study').getByText(/^Below the last high/)).toHaveCount(0)
+  expect(Math.abs((await plot.boundingBox())!.height - (900 - 27 * 16))).toBeLessThanOrEqual(1)
+})
+
 test('a price by month of other goods than the page says which', async ({ page }) => {
   await open(page, '/commodities/lean-hogs?grade=monthly')
   await expect(chapter(page, 'study').locator('[data-lead-stat]').filter({ visible: true })).toContainText('Hogs in live weight, sold by US producers, cash price')
