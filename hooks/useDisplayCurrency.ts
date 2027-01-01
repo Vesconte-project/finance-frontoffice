@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useStandingParams } from '@/hooks/useStandingParams'
 import {
   DISPLAY_CURRENCY_PARAM,
   displayCurrencyCode,
@@ -16,6 +17,11 @@ import {
 export function useDisplayCurrencyParam(): string | null {
   const searchParams = useSearchParams()
   return displayCurrencyCode(searchParams?.get(DISPLAY_CURRENCY_PARAM) ?? null)
+}
+
+/** The same with one that is being chosen: what a link to another page of the company takes along. */
+export function useStandingCurrency(): string | null {
+  return displayCurrencyCode(useStandingParams().get(DISPLAY_CURRENCY_PARAM))
 }
 
 export type CurrenciesState =

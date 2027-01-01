@@ -12,6 +12,7 @@ import type { RunsQuery } from '@/lib/model-lab/read-models'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import LabTabs from '@/components/model-lab/frame/LabTabs'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import BeingBuilt from '@/components/ui/BeingBuilt'
 import BlockFrame from '@/components/model-lab/frame/BlockFrame'
 import Fold from '@/components/model-lab/results/Fold'
@@ -305,7 +306,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
             <div className="space-y-2">
               <ol className="flex flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-3" aria-label="Runs compared">
                 <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} job={sa.job} periods={periodsView(c.a)} variant={va} removed={c.a.status === 'expired'} benchmark={benchmark} href={sa.href} /></li>
-                <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
+                <li className="self-center"><ChoiceLink chooses="runs" href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></ChoiceLink></li>
                 <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} job={sb.job} periods={periodsView(c.b)} variant={vb} removed={c.b.status === 'expired'} benchmark={benchmark} href={sb.href} /></li>
               </ol>
               {periodsDiffer ? <p className="text-caption text-content-secondary md:text-body-sm" data-periods-differ="">{periodsDiffer}</p> : null}

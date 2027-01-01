@@ -63,7 +63,7 @@ const runStrip = load('lib/model-lab/run-strip.ts', { './run-index': runIndex, '
 const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 
 const common = {
-  ...react, 'next/link': Link, 'lucide-react': lucide, '@/lib/utils': { cn }, '@/components/ui/MissingValue': Missing,
+  ...react, 'next/link': Link, '@/components/ui/ChoiceLink': Link, 'lucide-react': lucide, '@/lib/utils': { cn }, '@/components/ui/MissingValue': Missing,
   '@/lib/format-date': formatDate, '@/lib/missing-value': missingValue, '@/lib/model-lab/ia': ia, '@/lib/model-lab/runs-view': runsView,
 }
 // The real run strip and its numbers (the strip draws no text; its value cell does).

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import MissingValue from '@/components/ui/MissingValue'
 import { TableBase, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableShell } from '@/components/ui/DataTable'
 import type { NamedEpisodes, RegimeBlock, SeedVariance } from '@/lib/model-lab/contract'
@@ -120,7 +120,7 @@ export function ComparedWith({ view, hrefFor, onlyOfficial }: { view: RunView; h
               const label = (
                 <span className="inline-flex flex-wrap items-center gap-x-2" data-comparison={id} data-official={line.official ? '' : undefined}>
                   {line.official || line.totalReturn === null ? <span className={line.kind === 'fund' ? 'font-mono' : undefined}>{name}</span> : (
-                    <Link href={hrefFor(marked ? null : id)} replace scroll={false} prefetch={false} className={cn('inline-flex min-h-6 items-center underline underline-offset-2', line.kind === 'fund' && 'font-mono')} aria-label={marked ? `Take ${name} off the chart` : `Show ${name} on the chart`} aria-current={marked ? 'true' : undefined} data-view-choice={id}>{name}</Link>
+                    <ChoiceLink chooses="against" href={hrefFor(marked ? null : id)} replace scroll={false} prefetch={false} className={cn('inline-flex min-h-6 items-center underline underline-offset-2', line.kind === 'fund' && 'font-mono')} aria-label={marked ? `Take ${name} off the chart` : `Show ${name} on the chart`} aria-current={marked ? 'true' : undefined} data-view-choice={id}>{name}</ChoiceLink>
                   )}
                   {line.official ? <span className="text-caption text-content-primary">Official comparison</span> : marked ? <span className="text-caption text-content-secondary">{line.totalReturn === null ? 'Added' : 'On the chart'}</span> : null}
                 </span>
@@ -131,7 +131,7 @@ export function ComparedWith({ view, hrefFor, onlyOfficial }: { view: RunView; h
                   {line.totalReturn === null ? (
                     <td colSpan={3} className="px-4 py-1.5 text-right text-caption text-content-secondary max-sm:px-1.5 max-sm:text-[13px]" data-comparison-why="">
                       {!line.unavailable ? reasonText(undefined) : line.unavailable.reason === 'currency_choice_needed' ? reasonWord(line.unavailable.reason) : missingText(line.unavailable)}
-                      {marked ? <Link href={hrefFor(null)} replace scroll={false} prefetch={false} className="ml-2 inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" aria-label={`Remove ${name}`} data-view-choice="remove">Remove</Link> : null}
+                      {marked ? <ChoiceLink chooses="against" href={hrefFor(null)} replace scroll={false} prefetch={false} className="ml-2 inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" aria-label={`Remove ${name}`} data-view-choice="remove">Remove</ChoiceLink> : null}
                     </td>
                   ) : (
                     <>

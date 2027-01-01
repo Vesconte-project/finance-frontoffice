@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Answered from '@/components/instruments/Answered'
 import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
@@ -36,11 +36,11 @@ const Latest = ({ rows, page, chosen }: { rows: readonly LatestRow[]; page: stri
   <ul className={styles.latest} aria-label="Latest figures">
     {rows.map(({ key, label, value, unit, of, counts }) => (
       <li key={key}>
-        <Link prefetch={false} replace scroll={false} href={withViewParam(page, 'figure', key === 'output' ? null : key)} aria-current={key === chosen ? 'true' : undefined} data-analytics-id="country_figure">
+        <ChoiceLink chooses="figure" prefetch={false} replace scroll={false} href={withViewParam(page, 'figure', key === 'output' ? null : key)} aria-current={key === chosen ? 'true' : undefined} data-analytics-id="country_figure">
           <strong>{label}</strong>
           <span className={styles.value}>{formatInstrumentValue(value, unit)}</span>
           <small><time>{formatInstrumentDate(of)}</time>{counts ? ` · ${counts}` : null}</small>
-        </Link>
+        </ChoiceLink>
       </li>
     ))}
   </ul>
@@ -85,7 +85,7 @@ export function StudyChapter({ name, page, first, study, asked, latest, lines }:
 function NoFigure({ name, page, some }: { name: string; page: string; some: boolean }) {
   return (
     <InstrumentPanel state={some ? 'notice' : undefined}>
-      <StatePrompt id={some ? 'country.figure.none' : 'country.figures.none'} params={{ name }} actions={(copy) => <Link prefetch={false} href={some ? withViewParam(page, 'figure', null) : '/countries'} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_without_figure">{copy.primary}</Link>} />
+      <StatePrompt id={some ? 'country.figure.none' : 'country.figures.none'} params={{ name }} actions={(copy) => <ChoiceLink chooses="figure" prefetch={false} href={some ? withViewParam(page, 'figure', null) : '/countries'} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_without_figure">{copy.primary}</ChoiceLink>} />
     </InstrumentPanel>
   )
 }

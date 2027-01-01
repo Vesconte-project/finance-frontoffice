@@ -17,7 +17,7 @@ export function useAddressTurn(): [wanted: string | null, ask: typeof askInTurn]
   const [busy, start] = useTransition(), asked = useRef<number | null>(null)
   useEffect(() => takeTurns((address, id, step) => {
     asked.current = id
-    start(() => step ? router.push(address) : router.replace(address, { scroll: false }))
+    start(() => step ? router.push(address, { scroll: step === 'top' }) : router.replace(address, { scroll: false }))
   }), [router])
   // After the one above, so that what waited has a way to go, and after the router's own, which comes last on a new page: what is written into the address before it is not heard of.
   useEffect(() => queueMicrotask(lookAtAddress), [pathname, query])

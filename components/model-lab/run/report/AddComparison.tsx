@@ -30,7 +30,7 @@ export default function AddComparison() {
               onChange={([symbol]) => {
                 if (!symbol) return
                 setOpen(false)
-                choose(withChoice(address, { against: symbol }))
+                choose('against', withChoice(address, { against: symbol }))
               }}
             />
           ) : null}

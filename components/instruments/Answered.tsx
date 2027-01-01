@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, use, type ReactNode } from 'react'
-import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MarketLimit from '@/components/stocks/MarketLimit'
 import { buttonClass } from '@/components/ui/Button'
@@ -62,7 +62,7 @@ function Came<T>({ answer, name, ticker, page, first, limit, minHeight, compact,
   )
   if (came.state === 'unkept') return first && use(first).state === 'unkept' ? null : around(
     <InstrumentPanel state="notice" minHeight={minHeight}>
-      <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
+      <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <ChoiceLink chooses="known" prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</ChoiceLink>} />
     </InstrumentPanel>,
   )
   // Prices that may not be shown are those of the whole page: the first block says it.
