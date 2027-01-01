@@ -93,6 +93,7 @@
   "components/instruments/SortHead.tsx": 1,
   "components/instruments/SortTable.tsx": 1,
   "components/instruments/TopRanked.tsx": 1,
+  "components/instruments/blocks/commodity-national.tsx": 1,
   "components/instruments/blocks/country-regions.tsx": 1,
   "components/instruments/blocks/paged-list.tsx": 2,
   "components/instruments/blocks/yield-gap.tsx": 1,

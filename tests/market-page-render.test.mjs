@@ -44,7 +44,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/times-source': { timesOf: (...asked) => { const came = (answers.times ?? times)(...asked); return 'settled' in came && !('then' in came) ? Object.assign(onward(came.settled), came) : came } },
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
-  '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
+  '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id), nationalOf: async (id) => answers.national(id) },
   '@/lib/instruments/fund-source': { fundMembers: (id) => onward(answers.members(id).settled), fundThrough: (id) => onward(answers.through(id).settled), fundChanges: (id) => answers.changes(id) },
   '@/lib/instruments/study-lines-source': { consumerPricesOf: answer('shops'), inflationPartOf: answer('part') },
   '@/lib/instruments/dependence-source': { companiesOf: (id) => { const asked = answers.companies(id); return 'settled' in asked ? Object.assign(Promise.resolve(asked.settled), { settled: asked.settled }) : Promise.resolve(asked).then((came) => came.settled ?? came) } },
@@ -111,6 +111,10 @@ const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShow
 const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
 /** What the stub has of a commodity's supply: nothing for one that no answer knows. */
 const supply = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? load('lib/instruments/commodity-supply-reader.ts').readSupply(structuredClone(came.body), id) : null }
+/** And of the weeks of one country. */
+const national = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? opening(load('lib/instruments/commodity-national-reader.ts').readNational(structuredClone(came.body))) : null }
+/** As the page has it: without the long lines. */
+const opening = (came) => came && load('lib/instruments/commodity-national.ts').openingOf(came)
 /** A line of `/study` that no page opens on, of one the stub has it of. */
 const lineOf = (line, reader) => (slug) => { const id = `commodity:${slug}`; return ready(load('lib/instruments/consumer-prices-reader.ts')[reader](instrumentStudyLinesFixture(`/v1/instruments/${id}/study`, new URLSearchParams({ line })).body, id)) }
 const shopsOf = lineOf('consumer_prices_euro_area', 'readConsumerPrices'), partOf = lineOf('inflation_part_euro_area', 'readInflationPart'), NOTHING = ready(null)
@@ -123,7 +127,7 @@ const lists = (id) => { const from = fund.listBefore(sent(`${id}/members`), id),
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, { times: null,
-    events, companies, supply, positions: held, members: (one) => listed(one, 'members', fund.readMembers), through: (one) => listed(one, 'members/history', fund.readThrough), changes: (one) => (instrumentIndexFundsFixture(`/v1/instruments/${one}/members`)?.body.list ? lists(one) : ready(null)), shops: () => NOTHING, part: () => NOTHING,
+    events, companies, supply, national, positions: held, members: (one) => listed(one, 'members', fund.readMembers), through: (one) => listed(one, 'members/history', fund.readThrough), changes: (one) => (instrumentIndexFundsFixture(`/v1/instruments/${one}/members`)?.body.list ? lists(one) : ready(null)), shops: () => NOTHING, part: () => NOTHING,
     around: (one) => ready(industry.readCompaniesAround(sent(`${one}/related`), one)), moved: (one) => ready(industry.readCompaniesMoved(sent(`${one}/exposure`), one)),
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     indexLinks: (one) => { const came = instrumentMarketsFixture(`/v1/instruments/${one}/exposure`); return ready(came?.status === 200 ? readIndexBeside(structuredClone(came.body), one) : null) },
@@ -1214,6 +1218,39 @@ test('without supply, for whatever reason, the four blocks say what they will sh
     assert.match(textOf(economy), /Which countries sell more than they buy, and what part of world trade that is\./, slug)
     assert.doesNotMatch(economy, /Farm Office/, slug)
   }
+})
+
+test('the weeks of the US fill the storage and the supply and use of an energy, each with its country, and the world keeps its places', async () => {
+  const { html } = await draw('commodity', 'qa-crude', { tab: 'supply-demand' }), text = textOf(html)
+  assert.deepEqual(headings(html), ['Qa crude in storage', 'Producing countries', 'Supply and use', 'Demand forecasts'])
+  assert.deepEqual(waiting(html).length, 2)
+  assert.match(text, /US, million barrels, end of each week/)
+  assert.match(text, /US, million barrels a day, average of each week/)
+  assert.match(text, /Commercial.*Strategic reserve/)
+  assert.match(text, /Qa crude in stock in the United States without the strategic reserve, end of the week\. Usual range: lowest and highest of the same week in the 5 years before\. For some weeks only 3 of those years are known\./)
+  for (const name of ['Produced', 'Imported', 'Exported', 'Products supplied', 'Refineries', 'They stand in for demand, which is not measured.', 'Imports include those for the strategic reserve.']) assert.ok(text.includes(name), name)
+  assert.match(html, /<h3>Weekly change<\/h3>/)
+  // The newest figures come with the page, and the long lines after it, in their place.
+  assert.match(text, /410\.2 Dec 25, 2026/)
+  assert.equal(html.match(/aria-label="Loading the weeks and months"/g).length, 2)
+  assert.match(text, /Source: Qa Energy Office · our calculation: usual range and weekly change ?Last change in these figures read on Dec 28, 2026\./)
+  assert.match(html, /<a href="https:\/\/example\.test\/energy"/)
+  assert.doesNotMatch(text, /\bworld\b.*each week|\bwe\b|\?|surplus|shortage/i)
+})
+
+test('months are a chart of their own, and one kind of stocks is no choice', async () => {
+  const { html } = await draw('commodity', 'qa-methane', { tab: 'supply-demand' }), text = textOf(html)
+  assert.match(text, /US, billion cubic feet, total of each month/)
+  assert.doesNotMatch(html, /role="radiogroup" aria-label="Stocks"/)
+  assert.match(text, /Produced.*Used/)
+  assert.match(text, /Usual range In storage/)
+  assert.doesNotMatch(text, /Commercial/)
+})
+
+test('a commodity with the years of the world and the weeks of one country shows both, and loses neither', async () => {
+  const { html } = await draw('commodity', 'qa-maize', { tab: 'supply-demand', national: () => national('commodity:qa-crude') }), text = textOf(html)
+  assert.deepEqual(headings(html), ['Qa maize in storage', 'Stocks at year end', 'Producing countries', 'Supply and use', 'Demand forecasts'])
+  assert.match(text, /Qa Energy Office.*Qa Farm Office/)
 })
 
 test('who sells and who buys stand on the tab of the economy, in the unit of the crop and as a part of world trade', async () => {

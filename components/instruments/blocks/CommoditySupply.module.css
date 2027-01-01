@@ -71,3 +71,11 @@
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 }
+
+/* The weeks of one country over the years of the world, each in its own panel. */
+.both {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  min-width: 0;
+}

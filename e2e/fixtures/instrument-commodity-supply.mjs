@@ -10,6 +10,8 @@ import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
  * - `commodity:qa-fibre`   in bales of 480 lb; its newest year is past, so nothing is an estimate; the US holds the most, and no country has more than a tenth
  * - `commodity:qa-tubers`  a small crop in calendar years; nobody holds a third of the stocks, an area without a place on the map, and fewer countries than a list has rows
  * - `commodity:qa-husks`   the world alone, and a year without stocks
+ * - `commodity:qa-crude`   nothing of the world: what the US keeps, makes and uses by week, with one week missing
+ * - `commodity:qa-methane` the same with months beside the weeks
  * - `commodity:qa-chaff`   a source that adds up to more than the world: its output and its net exports have no share and no rest
  * - `commodity:qa-canes`   stocks under zero: of the world in one year, and of Brazil in the newest, which then have no share and no part of use
  * - `commodity:qa-nuggets` a metal: only what is mined, by country, in a world that its source rounds; one country is withheld and one is no estimate. Reserves in a unit of their own, and two countries without a figure
@@ -109,7 +111,56 @@ function metal({ name, unit, what, content, world, step, areas, states = {}, oth
 }
 const WEIGHT = { name: 'tonnes', one: null, kilograms: null, asPublished: 'tonnes' }, KILOGRAMS = { name: 'kilograms', one: null, kilograms: null, asPublished: 'kilograms' }
 const none = (name, missing) => ({ instrument: { id: `commodity:${name.toLowerCase().replace(' ', '-')}`, kind: 'commodity', name }, knownFrom: null, knownOn: null, missing, unit: null, yearIs: null, changedOn: null, world: [], usual: null, largestHolder: null, withoutLargest: null, countries: null, sources: [], links: [] })
+/* ---------- The newest weeks and months of one country ---------- */
+
+const DAY_MS = 86_400_000, LAST_WEEK = '2026-12-25', dayAfter = (date, days) => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10), before = (date, years) => `${Number(date.slice(0, 4)) - years}${date.slice(4)}`
+const exact = (value) => Math.round(value * 1e6) / 1e6 + 0
+/** A level of each Friday with a season of its own, but the weeks that are `gone`. */
+const fridays = ({ first, level, swing, peak, gone = [] }) => {
+  const points = []
+  for (let date = LAST_WEEK, back = 0; date >= first; date = dayAfter(date, -7), back += 1) {
+    const season = Math.cos(((Date.parse(date) - Date.parse(`${date.slice(0, 4)}-01-01`)) / DAY_MS - peak) / 365 * 2 * Math.PI)
+    if (!gone.includes(date)) points.unshift({ date, value: exact(Math.max(0, level * (1 + 0.1 * Math.sin(back / 130) + 0.012 * Math.sin(back * 1.7)) + swing * season)) })
+  }
+  return points
+}
+const near = (values, date) => [0, 1, -1, 2, -2, 3, -3].map((away) => dayAfter(date, away)).find((day) => values.has(day))
+const rangesIn = (points, unit) => {
+  const last = points.at(-1), values = new Map(points.map(({ date, value }) => [date, value])), since = (value) => Math.round((unit === 'percent' ? last.value - value : (last.value / value - 1) * 100) * 10) / 10
+  return [...[1, 5, 10].filter((years) => before(last.date, years) > points[0].date).map((years) => { const there = near(values, before(last.date, years)); return { key: `${years}Y`, from: there ?? points.find(({ date }) => date >= before(last.date, years)).date, change: there && values.get(there) > 0 ? since(values.get(there)) : null } }),
+    { key: 'All', from: points[0].date, change: points[0].value > 0 ? since(points[0].value) : null }]
+}
+const lineIn = (key, title, unit, points, every = 'week') => {
+  const holes = points.slice(1).flatMap(({ date }, at) => (Date.parse(date) - Date.parse(points[at].date) > (every === 'week' ? 7 : 31) * DAY_MS ? [{ from: points[at].date, to: date }] : []))
+  return { key, title, unit, every, points, ranges: rangesIn(points, unit), ...(holes.length ? { holes } : {}) }
+}
+const storedIn = (key, title, unit, points) => {
+  const values = new Map(points.map(({ date, value }) => [date, value])), change = (date) => (values.has(date) && values.has(dayAfter(date, -7)) ? exact(values.get(date) - values.get(dayAfter(date, -7))) : null)
+  const same = (date) => [1, 2, 3, 4, 5].flatMap((years) => near(values, before(date, years)) ?? [])
+  return {
+    ...lineIn(key, title, unit, points),
+    usual: points.flatMap(({ date }) => { const found = same(date).map((week) => values.get(week)); return found.length < 3 ? [] : [{ date, low: Math.min(...found), high: Math.max(...found), years: found.length }] }),
+    weeks: Array.from({ length: 26 }, (_, at) => dayAfter(LAST_WEEK, (at - 25) * 7)).map((date) => { const moved = same(date).map(change).filter((one) => one !== null); return { date, change: change(date), usual: moved.length < 3 ? null : { change: exact(moved.reduce((sum, one) => sum + one, 0) / moved.length), years: moved.length } } }),
+  }
+}
+const monthsOf = ({ level, swing, peak }) => Array.from({ length: 300 }, (_, at) => ({ date: new Date(Date.UTC(2001, 9 + at, 1)).toISOString().slice(0, 10), value: exact(level * (0.7 + at / 1000) + swing * Math.cos((((at + 9) % 12) - peak) / 12 * 2 * Math.PI)) }))
+/** Nothing of the world, and the weeks of the US. */
+const national = (name, stocks, flows) => ({
+  ...none(name, 'no_supply'), knownFrom: '2026-12-28',
+  national: {
+    area: 'US', country: { id: 'country:united-states', kind: 'country', name: 'United States', hasPage: false }, changedOn: '2026-12-28', stocks, flows,
+    sources: [{ provider: 'qa_energy', attribution: 'Source: Qa Energy Office.', figures: ['national_stocks', 'national_flows', 'usual_stocks', 'week_change'], ours: ['usual_stocks', 'week_change'] }],
+    links: [{ kind: 'source', url: 'https://example.test/energy' }],
+  },
+})
+const BARRELS = 'million barrels', A_DAY = 'million barrels a day', CUBIC = 'billion cubic feet'
 const ANSWERS = {
+  'qa-crude': () => national('Qa crude', [
+    storedIn('stocks', 'Qa crude in stock in the United States without the strategic reserve, end of the week', BARRELS, fridays({ first: '1990-01-05', level: 420, swing: 17, peak: 120, gone: ['2026-11-13'] })),
+    storedIn('strategicReserve', 'Qa crude in the strategic reserve of the United States, end of the week', BARRELS, fridays({ first: '1990-01-05', level: 560, swing: 0, peak: 0 })),
+  ], [['production', 11.2, 0.2], ['refineryUse', 86, 4, 'Part of the capacity of refineries in use in the United States, week'], ['imports', 6.4, 0.3], ['exports', 3.9, 0.2], ['supplied', 19.8, 0.5]].map(([key, level, swing, title], at) => lineIn(key, title ?? `Qa crude, ${key}, United States`, key === 'refineryUse' ? 'percent' : A_DAY, fridays({ first: '1995-01-06', level, swing, peak: 180 + at * 20 })))),
+  'qa-methane': () => national('Qa methane', [storedIn('stocks', 'Qa methane in underground storage in the United States, end of the week', CUBIC, fridays({ first: '2010-01-01', level: 2600, swing: 950, peak: 300 }))],
+    [['production', 3000, 40, 6], ['use', 2500, 500, 0]].map(([key, level, swing, peak]) => lineIn(key, `US natural gas, ${key}`, CUBIC, monthsOf({ level, swing, peak }), 'month'))),
   'qa-maize': () => supply({ name: 'Qa maize', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES }),
   'qa-berries': () => supply({ name: 'Qa berries', areas: BERRIES, rest: [24, 68, 32, 65, 1], unit: BAGS, seed: 2 }),
   'qa-fibre': () => supply({ name: 'Qa fibre', areas: FIBRE, rest: [57, 13, 14, 9, 14], unit: BALES, seed: 3, states: { estimate: 0, projection: 0 } }),

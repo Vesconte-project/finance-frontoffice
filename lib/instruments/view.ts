@@ -187,7 +187,7 @@ export type SeriesRange = {
 /** A shaded stretch between two of the chart's own lines, or between a low and a high of its own. */
 export type SeriesArea = { label: string; /** Between two lines that cross: what the stretch means where the second is above the first. */ crossed?: string } & (
   | { between: readonly [upper: string, lower: string] }
-  | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+  | { points: readonly { date: InstrumentDate; low: number; high: number }[]; /** Each date of the line has one of its own or none: nothing is drawn or read between two dates with one. */ exact?: true }
 )
 
 /** A named stretch of dates shaded behind the lines: a long fall. */
