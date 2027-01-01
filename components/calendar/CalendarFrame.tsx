@@ -9,7 +9,7 @@ import Button from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { useReaderDay } from '@/hooks/useNow'
 import { boardDays, countKinds, filterDays, namedCompany, type BoardEvent, type BoardKind } from '@/lib/calendar-board'
-import { calendarFocus, calendarHorizon, calendarHref, humanWeek, shiftDay, shiftMonth, weekStart, type CalendarCategory, type CalendarView, type SectorKey } from '@/lib/calendar-model'
+import { calendarFocus, calendarHorizon, calendarHref, humanWeek, shiftDay, shiftMonth, weekStart, type CalendarCategory, type CalendarFocusQuery, type CalendarView, type SectorKey } from '@/lib/calendar-model'
 import { formatMonth } from '@/lib/format-date'
 import styles from './CalendarWeek.module.css'
 
@@ -70,12 +70,15 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
   const pathname = usePathname()
   const search = useSearchParams()
   const [moving, startMoving] = useTransition()
-  const [target, setTarget] = useState<Target | null>(null)
+  const [asked, setAsked] = useState<Target & { kind: BoardKind; focus: CalendarFocusQuery } | null>(null)
+  // Where the reader is going, with all that was chosen on the way: each choice is added to it.
+  const target = moving ? asked : null
   const [find, setFind] = useState('')
 
   const segment = pathname.split('/')[2] ?? ''
-  const kind: BoardKind = KINDS.has(segment) ? segment as BoardKind : 'all'
-  const focus = useMemo(() => calendarFocus({ list: search.get('list'), around: search.get('around'), sector: search.get('sector') }), [search])
+  const kind: BoardKind = target?.kind ?? (KINDS.has(segment) ? segment as BoardKind : 'all')
+  const drawnFocus = useMemo(() => calendarFocus({ list: search.get('list'), around: search.get('around'), sector: search.get('sector') }), [search])
+  const focus = target?.focus ?? drawnFocus
   const own = signedIn && focus.list === 'watchlist'
   // A list that did not load, or is empty, narrows nothing: the note says why.
   const ownOnly = own && watchlist !== 'unavailable' && watchlist !== 'empty'
@@ -83,7 +86,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
   const sector = sectors ? focus.sector ?? null : null
   const inSector = focus.sector ? { sector: focus.sector } : {}
 
-  const shown = moving && target ? target : { view, week, month }
+  const shown: Target = target ?? { view, week, month }
   const isMonth = shown.view === 'month'
   const loading = events === null || moving
 
@@ -97,16 +100,17 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     return counted
   }, [days, failed, ownOnly, find, sector, missingKinds])
 
-  const hrefTo = (to: Target, overrides: { kind?: BoardKind; focus?: typeof focus } = {}) => calendarHref({
+  const hrefTo = (to: Target, overrides: { kind?: BoardKind; focus?: CalendarFocusQuery } = {}) => calendarHref({
     category: overrides.kind ?? kind,
     view: to.view,
     week: to.view === 'week' && to.week !== thisWeek ? to.week : null,
     month: to.month,
     focus: overrides.focus ?? focus,
   })
-  const move = (to: Target, href = hrefTo(to)) => {
-    setTarget(to)
-    startMoving(() => router.push(href, { scroll: false }))
+  const move = ({ view, week, month }: Target, overrides: { kind?: BoardKind; focus?: CalendarFocusQuery } = {}) => {
+    const to = { view, week, month, kind, focus, ...overrides }
+    setAsked(to)
+    startMoving(() => router.push(hrefTo(to, overrides), { scroll: false }))
   }
   /** The view of the week already here, written in the address without a request. */
   const show = (next: { kind?: BoardKind; own?: boolean; sector?: SectorKey | null; day?: string | null }, step = false) => {
@@ -169,12 +173,12 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
           current={link(steps.current)}
           kind={kind}
           counts={loading ? null : counts}
-          onKind={(next) => view === 'week' && !moving ? show({ kind: next }) : move(shown, hrefTo(shown, { kind: next }))}
+          onKind={(next) => view === 'week' && !moving ? show({ kind: next }) : move(shown, { kind: next })}
           own={signedIn ? own : null}
           onOwn={() => {
             // Around one company the server sent only that group, so the list needs a new read.
             if (view === 'week' && !moving && !focus.around) show({ own: !own })
-            else move(shown, hrefTo(shown, { focus: own ? inSector : { ...inSector, list: 'watchlist' } }))
+            else move(shown, { focus: own ? inSector : { ...inSector, list: 'watchlist' } })
           }}
           find={isMonth || failed ? null : find}
           onFind={setFind}
@@ -182,11 +186,11 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
             symbol: related,
             go: () => {
               setFind('')
-              move(here, hrefTo(here, { focus: { around: related } }))
+              move(here, { focus: { around: related } })
             },
           } : null}
         />
-        {isMonth && sectors ? <SectorKeys sector={sector} onSector={(next) => move(shown, hrefTo(shown, { focus: { ...focus, sector: next ?? undefined } }))} /> : null}
+        {isMonth && sectors ? <SectorKeys sector={sector} onSector={(next) => move(shown, { focus: { ...focus, sector: next ?? undefined } })} /> : null}
         {note}
         {own && watchlist === 'unavailable' ? <p className={styles.note}>Your watchlist didn’t load. Every company is shown.</p> : null}
         {own && watchlist === 'empty' ? <p className={styles.note}>Your watchlist is empty. Add companies with the star on their page.</p> : null}
@@ -203,7 +207,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
               <StatePrompt
                 id="calendar.no-event"
                 headingLevel="h2"
-                actions={(copy) => <Button variant="primary" size="sm" onClick={() => move(shown, hrefTo(shown, { kind: 'all', focus: {} }))}>{copy.primary}</Button>}
+                actions={(copy) => <Button variant="primary" size="sm" onClick={() => move(shown, { kind: 'all', focus: {} })}>{copy.primary}</Button>}
               />
             ) : children}
             {visible && nothing && !partial && (find || ownOnly || sector) ? (

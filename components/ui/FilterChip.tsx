@@ -1,12 +1,14 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import { cn } from '@/lib/utils'
 
 type FilterChipProps = {
   label: string
   active?: boolean
   onClick?: () => void
+  /** A link that changes a choice of this page (`ChoiceLink`), made from the address `from`. */
   href?: string
+  from?: string
   className?: string
   type?: 'button' | 'submit' | 'reset'
   title?: string
@@ -31,6 +33,7 @@ export default function FilterChip({
   active = false,
   onClick,
   href,
+  from,
   className,
   type = 'button',
   title,
@@ -65,9 +68,9 @@ export default function FilterChip({
 
   if (href) {
     return (
-      <Link href={href} className={sharedClass} title={title} {...analyticsAttrs}>
+      <ChoiceLink href={href} from={from} className={sharedClass} title={title} {...analyticsAttrs}>
         {content}
-      </Link>
+      </ChoiceLink>
     )
   }
 

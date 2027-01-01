@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import { cn } from '@/lib/utils'
 
 export type TabItem = {
@@ -90,9 +90,9 @@ export default function Tabs({
 
           if (item.href && !item.disabled) {
             return (
-              <Link key={item.key} href={item.href} className={sharedClass} aria-current={active ? 'page' : undefined}>
+              <ChoiceLink key={item.key} href={item.href} className={sharedClass} aria-current={active ? 'page' : undefined}>
                 {item.label}
-              </Link>
+              </ChoiceLink>
             )
           }
 

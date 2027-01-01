@@ -34,6 +34,7 @@ const cn = (...args) => args.flat().filter((a) => typeof a === 'string' && a).jo
 const Link = ({ href, children, ...rest }) => h('a', { href, ...rest }, children)
 const Icon = () => h('svg')
 const lucide = new Proxy({}, { get: () => Icon })
+const ChoiceLink = { default: ({ from, ...props }) => h(Link, props) }
 const Leaf = ({ children }) => h('span', null, children)
 const Missing = ({ reason, subject }) => h('span', { 'data-missing': subject }, reason)
 const styles = new Proxy({}, { get: (_, key) => String(key) })
@@ -63,7 +64,7 @@ const runStrip = load('lib/model-lab/run-strip.ts', { './run-index': runIndex, '
 const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 
 const common = {
-  ...react, 'next/link': Link, 'lucide-react': lucide, '@/lib/utils': { cn }, '@/components/ui/MissingValue': Missing,
+  ...react, 'next/link': Link, '@/components/ui/ChoiceLink': ChoiceLink, 'lucide-react': lucide, '@/lib/utils': { cn }, '@/components/ui/MissingValue': Missing,
   '@/lib/format-date': formatDate, '@/lib/missing-value': missingValue, '@/lib/model-lab/ia': ia, '@/lib/model-lab/runs-view': runsView,
 }
 // The real run strip and its numbers (the strip draws no text; its value cell does).

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import Answered from '@/components/instruments/Answered'
 import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero, { type InstrumentHeroProps } from '@/components/instruments/InstrumentHero'
@@ -26,7 +26,7 @@ export function StudyChapter({ name, page, label, study, money, waiting, bare, r
         : around(
           <InstrumentPanel minHeight="20rem">
             {missing === 'no_rate' && money
-              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</Link>} />
+              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <ChoiceLink prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</ChoiceLink>} />
               : <MissingValue variant="label" subject={label} reason={value ? 'Only one month' : 'Not published'} />}
           </InstrumentPanel>,
         ))}

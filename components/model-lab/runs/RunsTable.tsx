@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Check } from 'lucide-react'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { MeasureValue, RunStrip } from '@/components/model-lab/home/RunStrip'
 import { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
@@ -26,6 +27,8 @@ export type ThesisFacts = Readonly<{
   family: string
   stocks: string | null
   onlyHref: string | null
+  /** The address that `onlyHref` was made from. */
+  from?: string
   /** Runs and kept runs of the thesis, when the read holds all of them; null: only what this page holds is known. */
   total?: Readonly<{ runs: number; kept: number }> | null
   /** The thesis's newest two finished single runs, compared. */
@@ -224,9 +227,9 @@ export default function RunsTable({
                       </span>
                       <span className="ml-auto flex shrink-0 items-center gap-4">
                         {fact?.onlyHref ? (
-                          <Link href={fact.onlyHref} aria-label={`Show all runs of ${group.title}`} className="inline-flex min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2" data-show-all="">
+                          <ChoiceLink from={fact.from} href={fact.onlyHref} aria-label={`Show all runs of ${group.title}`} className="inline-flex min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2" data-show-all="">
                             Show all{total ? ` ${total.runs}` : ''}
-                          </Link>
+                          </ChoiceLink>
                         ) : null}
                         {fact?.compareHref ? (
                           <Link href={fact.compareHref} aria-label={`Compare the latest two runs of ${group.title}`} className="hidden min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2 sm:inline-flex" data-thesis-compare="">

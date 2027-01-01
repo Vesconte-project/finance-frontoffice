@@ -11,7 +11,7 @@ import {
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
 import { pageWidth } from '@/components/page-room/page-width'
-import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useStandingCurrency } from '@/hooks/useDisplayCurrency'
 import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
@@ -496,7 +496,7 @@ export function ResearchTabSwipe<T extends ResearchTab>({
 export default function TickerTabSwipe({ assistant }: { assistant: boolean }) {
   const pathname = usePathname()
   const ticker = decodeURIComponent(pathname.split('/').filter(Boolean)[1] ?? '').toUpperCase()
-  const displayCurrency = useDisplayCurrencyParam()
+  const displayCurrency = useStandingCurrency()
   return (
     <ResearchTabSwipe
       items={stockResearchTabs(assistant)}

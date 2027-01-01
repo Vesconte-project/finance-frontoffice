@@ -3,8 +3,7 @@
 import { useId } from 'react'
 import { BareSelect } from '@/components/ui/Select'
 import SegmentedControl from '@/components/ui/SegmentedControl'
-import { useAddressTurn } from '@/hooks/useAddressTurn'
-import { withChoice } from '@/lib/model-lab/runs-choice'
+import { useAddedChoice } from '@/hooks/useAddedChoice'
 import { cn } from '@/lib/utils'
 
 /*
@@ -15,8 +14,8 @@ import { cn } from '@/lib/utils'
 
 export type ChoiceOption = Readonly<{ value: string; label: string; href: string }>
 
-function useRunsChoice(name: 'job' | 'kept' | 'group', options: readonly ChoiceOption[], value: string): { shown: string; pending: boolean; choose: (next: string) => void } {
-  const [wanted, ask] = useAddressTurn()
+function useRunsChoice(name: 'job' | 'kept' | 'group', options: readonly ChoiceOption[], value: string, from: string): { shown: string; pending: boolean; choose: (next: string) => void } {
+  const [wanted, add] = useAddedChoice(from)
   const asked = wanted === null ? null : new URL(wanted).searchParams.get(name)
   const shown = wanted === null ? value : options.find(({ href }) => new URL(href, wanted).searchParams.get(name) === asked)?.value ?? value
   return {
@@ -24,7 +23,7 @@ function useRunsChoice(name: 'job' | 'kept' | 'group', options: readonly ChoiceO
     pending: shown !== value,
     choose: (next) => {
       const option = options.find((o) => o.value === next)
-      if (option && next !== shown) ask((query) => withChoice(query, option.href, name), true)
+      if (option && next !== shown) add(option.href, 'top')
     },
   }
 }
@@ -33,8 +32,8 @@ function useRunsChoice(name: 'job' | 'kept' | 'group', options: readonly ChoiceO
  * The job switcher: a segmented control while five jobs or fewer have runs, a select for
  * more (`jobChoices`). Each option is the job's name and its served count.
  */
-export function JobSwitch({ options, value, control }: { options: readonly ChoiceOption[]; value: string; control: 'segments' | 'select' }) {
-  const { shown, pending, choose } = useRunsChoice('job', options, value)
+export function JobSwitch({ options, value, from, control }: { options: readonly ChoiceOption[]; value: string; /** The address the options were made from. */ from: string; control: 'segments' | 'select' }) {
+  const { shown, pending, choose } = useRunsChoice('job', options, value, from)
   const id = useId()
   if (control === 'select') {
     return (
@@ -60,8 +59,8 @@ export function JobSwitch({ options, value, control }: { options: readonly Choic
 }
 
 /** Kept: All, Kept, Not kept. */
-export function KeptSwitch({ options, value }: { options: readonly ChoiceOption[]; value: string }) {
-  const { shown, pending, choose } = useRunsChoice('kept', options, value)
+export function KeptSwitch({ options, value, from }: { options: readonly ChoiceOption[]; value: string; from: string }) {
+  const { shown, pending, choose } = useRunsChoice('kept', options, value, from)
   const details = Object.fromEntries(options.map((o) => [o.value, { label: o.label }]))
   return (
     <span className={cn('inline-flex', pending && 'opacity-70')}>
@@ -78,8 +77,8 @@ export function KeptSwitch({ options, value }: { options: readonly ChoiceOption[
 }
 
 /** Group by: Thesis, None. */
-export function GroupSwitch({ options, value }: { options: readonly ChoiceOption[]; value: string }) {
-  const { shown, pending, choose } = useRunsChoice('group', options, value)
+export function GroupSwitch({ options, value, from }: { options: readonly ChoiceOption[]; value: string; from: string }) {
+  const { shown, pending, choose } = useRunsChoice('group', options, value, from)
   const details = Object.fromEntries(options.map((o) => [o.value, { label: o.label }]))
   return (
     <span className={cn('inline-flex', pending && 'opacity-70')}>

@@ -1,8 +1,8 @@
 'use client'
 
 import { useId, useRef, useState, type FormEvent } from 'react'
-import Link from 'next/link'
 import { Check } from 'lucide-react'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import styles from '@/components/stocks/DisplayCurrencySelect.module.css'
 import controls from '@/components/charts/ViewControls.module.css'
 import { buttonClass } from '@/components/ui/Button'
@@ -36,11 +36,11 @@ export default function IdleMoney({ asked }: { asked: string | null }) {
   }
   const option = (choice: 'none' | 'central_bank', name: string, note: string) => (
     <li>
-      <Link href={withChoice(address, { idle: choice === 'none' ? null : choice })} replace scroll={false} prefetch={false} className={styles.row} aria-current={current === choice ? 'true' : undefined} data-view-choice={choice} onClick={close}>
+      <ChoiceLink href={withChoice(address, { idle: choice === 'none' ? null : choice })} replace scroll={false} prefetch={false} className={styles.row} aria-current={current === choice ? 'true' : undefined} data-view-choice={choice} onClick={close}>
         <span className={controls.option}>{name}</span>
         <span className={cn(styles.optionNote, 'ml-auto')}>{note}</span>
         {current === choice ? <Check className={styles.check} size={15} strokeWidth={1.5} aria-hidden="true" /> : null}
-      </Link>
+      </ChoiceLink>
     </li>
   )
   return (

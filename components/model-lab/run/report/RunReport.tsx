@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
 import Skeleton from '@/components/ui/Skeleton'
@@ -287,7 +288,7 @@ function reportOf(props: Props, read: Loaded<RunViewAnswer> | null): Readonly<{ 
    */
   const problem = f.problem
   const missingRun = problem?.kind === 'missing' ? problem.why : problem?.kind === 'expired' ? { reason: 'test_purged', symbol: null, currency: null, day: null, knownTo: null, knownFrom: null } : null
-  const toOfficial = (label: string) => <Link href={officialHref} replace scroll={false} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-view-choice="official">{label}</Link>
+  const toOfficial = (label: string) => <ChoiceLink href={officialHref} replace scroll={false} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-view-choice="official">{label}</ChoiceLink>
   const notTaken = !problem || noPositions ? null : (
     <div data-view-problem={problem.kind === 'refused' ? problem.reason : missingRun?.reason ?? (problem.kind === 'failed' ? problem.error.code : problem.kind)}>
       {problem.kind === 'refused' ? <StatePrompt compact id={REFUSED_STATE[problem.reason]} params={{ name: problem.official ?? benchName }} actions={(copy) => toOfficial(copy.primary!)} />

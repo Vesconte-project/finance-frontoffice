@@ -1,7 +1,8 @@
 'use client'
 
 import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useAddedChoice } from '@/hooks/useAddedChoice'
 import { cn } from '@/lib/utils'
 
 const Go = createContext<(href: string) => void>(() => {})
@@ -21,15 +22,15 @@ export function useRunAddress(): string {
  * and the keyboard keeps its place.
  */
 export default function RunViewRegion({ children }: { children: ReactNode }) {
-  const router = useRouter()
-  const address = useRunAddress()
+  const address = useRunAddress(), [wanted, choose] = useAddedChoice()
   // The address that was on screen when a choice was made: while it still is, the answer has not come.
   const [left, setLeft] = useState<string | null>(null)
-  const waiting = left !== null && left === address
+  // One more can be on its way after it.
+  const waiting = left !== null && (left === address || wanted !== null)
   const go = (href: string) => {
     if (href === address) return
     setLeft(address)
-    router.replace(href, { scroll: false })
+    choose(href)
   }
   const watch = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
