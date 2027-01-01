@@ -152,16 +152,22 @@ test('the chart that the server sends is the one that stays, when the choice tha
   // The same site, with the piece of the page that has the chart a second and a half after the figures it is drawn from.
   const site = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100')
   let late = false
+  // It is asked for under its own address: a new browser is sent to the sign-in first, and comes back to the one the site was asked under.
   const proxy = createServer((asked, answer) => {
-    const going = ask({ hostname: site.hostname, port: site.port, path: asked.url, method: asked.method, headers: { ...asked.headers, host: site.host, 'accept-encoding': 'identity' } }, (came) => {
+    const going = ask({ hostname: site.hostname, port: site.port, path: asked.url, method: asked.method, headers: { ...asked.headers, 'accept-encoding': 'identity' } }, (came) => {
       answer.writeHead(came.statusCode ?? 502, came.headers)
       if (!came.headers['content-type']?.startsWith('text/html')) return void came.pipe(answer)
-      let sent = Promise.resolve()
+      // The mark of the chart's piece can come in two halves: the end of what came waits for what follows it.
+      let kept = '', sent = Promise.resolve()
+      const mark = /<div hidden(="")? id="S:[^"]*"><section id="study"/, longest = 80
       came.setEncoding('utf8').on('data', (piece: string) => { sent = sent.then(async () => {
-        const at = late ? -1 : piece.search(/<div hidden(="")? id="S:[^"]*"><section id="study"/)
-        if (at >= 0) { late = true; answer.write(piece.slice(0, at)); await new Promise((done) => { setTimeout(done, 1500) }) }
-        answer.write(piece.slice(Math.max(0, at)))
-      }) }).on('end', () => { void sent.then(() => answer.end()) })
+        kept += piece
+        const at = late ? -1 : kept.search(mark)
+        if (at >= 0) { late = true; answer.write(kept.slice(0, at)); kept = kept.slice(at); await new Promise((done) => { setTimeout(done, 1500) }) }
+        const ready = late ? kept.length : Math.max(0, kept.length - longest)
+        answer.write(kept.slice(0, ready))
+        kept = kept.slice(ready)
+      }) }).on('end', () => { void sent.then(() => answer.end(kept)) })
     })
     going.on('error', () => answer.destroy())
     asked.pipe(going)
