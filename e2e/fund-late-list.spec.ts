@@ -35,10 +35,17 @@ test.beforeAll(async () => {
   await new Promise((done) => { free.close(done) })
   origin = `http://localhost:${port}`
   app = spawn(process.execPath, ['node_modules/next/dist/bin/next', production ? 'start' : 'dev', '--port', String(port)], {
-    env: { ...process.env, BACKEND_BASE_URL: `http://127.0.0.1:${from}`, NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: 'true', ASSISTANT_FRAME_ORIGIN: FRAME, ...(production ? {} : { NEXT_DIST_DIR: '.next-playwright/late' }) }, stdio: 'ignore',
+    env: { ...process.env, BACKEND_BASE_URL: `http://127.0.0.1:${from}`, NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: 'true', ASSISTANT_FRAME_ORIGIN: FRAME, ...(production ? {} : { NEXT_DIST_DIR: '.next-playwright/late' }) }, stdio: ['ignore', 'pipe', 'pipe'],
   })
+  let said = '', stopped = ''
+  for (const stream of [app.stdout, app.stderr]) stream?.on('data', (part: Buffer) => { said += part })
+  app.once('error', (error) => { stopped ||= error.message })
+  app.once('close', (code, signal) => { stopped ||= signal ?? `code ${code}` })
   // It answers without the list: no page of an instrument is asked for before the test's own.
-  await expect.poll(() => fetch(`${origin}/robots.txt`).then(({ ok }) => ok, () => false), { timeout: 90_000 }).toBe(true)
+  await expect.poll(() => {
+    if (stopped) throw new Error(`The app server of this spec stopped before it answered (${stopped}):\n${said}`)
+    return fetch(`${origin}/robots.txt`).then(({ ok }) => ok, () => false)
+  }, { timeout: 90_000 }).toBe(true)
 })
 test.afterAll(async () => {
   app?.kill()

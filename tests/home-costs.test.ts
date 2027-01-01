@@ -445,6 +445,15 @@ test('a year of buying without a yearly inflation is named, as it has no mark fo
   for (const note of [without(), without(1980, 2020)]) assert.doesNotMatch(note, /No yearly inflation/)
 })
 
+test('the years with a mark of high inflation are said, also one whose home cannot be worked out', () => {
+  const past = ALL.past as Extract<HomeCosts['past'], { years: unknown }>, marked = (...high: number[]) => pastView({ ...ALL, past: { ...past, years: past.years.map((one) => ({ ...one, highInflation: high.includes(one.year) })), holds: past.holds.map((hold) => ({ ...hold, bought: hold.bought.filter((year) => year !== 2005) })) } }, UNCHANGED, 10, null)!
+  assert.equal(marked(1990, 1991, 2003).highIn, '1990 to 1991 and 2003')
+  assert.equal(marked().highIn, null)
+  const gap = marked(2005)
+  assert.deepEqual([gap.highIn, gap.items.filter(({ high }) => high)], ['2005', [gap.items.find(({ year }) => year === 2005)]])
+  assert.equal(gap.items.find(({ year }) => year === 2005)!.difference, null)
+})
+
 test('years and rooms are whole, and a value stays within what it can be', () => {
   const row = (id: string) => rowIn(ALL, changed(ALL, UNCHANGED, 'l:let_by_room', 1), id)
   assert.deepEqual([settled(row('b:years'), 7.6), settled(row('b:years'), 0.2), settled(row('b:years'), 99), settled(row('b:loan_years'), 12.4), settled(row('l:rooms'), 2.5), settled(row('r:empty_months'), 1.5), settled(row('b:loan_rate'), 3.12)], [8, 1, 30, 12, 3, 1.5, 3.12])

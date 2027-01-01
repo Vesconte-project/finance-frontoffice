@@ -504,12 +504,13 @@ export function pastView(costs: HomeCosts, changes: HomeChanges, asked: number, 
   // In money, a past price is the one of today moved back as prices moved.
   const paid = inMoney ? (values.price! * known.get(one.year)!.price) / past.now.price : 100, unit = amountUnit(inMoney, costs.currency), amount = (percentPaid: number) => formatInstrumentValue((percentPaid * paid) / 100, unit)
   const even = evenRent(one.home, one.path, held), later = one.path.value(held) * 100, counted = inMoney ? '' : ', % of the price paid'
+  const items = [...each.map(({ year, difference, high }): PastHome => ({ year, difference, high, gap: null })), ...gaps.map((gap): PastHome => ({ year: gap.year, difference: null, high: known.get(gap.year)?.highInflation === true, gap }))].sort((a, b) => a.year - b.year)
+  const marked = items.filter(({ high }) => high).map(({ year }) => year)
   return {
     held, holds, title: pastTitle(held), overlaps,
     about: `How much more the owner had than the renter, in % of the price paid${borrows ? '' : ', bought without a loan'}`,
     headline: `The owner had more after buying in ${each.filter(({ difference }) => difference > 0).length} of ${each.length} years`,
-    items: [...each.map(({ year, difference, high }): PastHome => ({ year, difference, high, gap: null })), ...gaps.map((gap): PastHome => ({ year: gap.year, difference: null, high: known.get(gap.year)?.highInflation === true, gap }))].sort((a, b) => a.year - b.year),
-    anyHigh: each.some(({ high }) => high), chosen: empty?.year ?? one.year,
+    items, /** The years with a mark of high inflation, in words. Null without any. */ highIn: marked.length ? yearsSaid(marked) : null, chosen: empty?.year ?? one.year,
     /** In the place of `one`, for a year that cannot be worked out. */
     empty: empty && { title: `Bought in ${empty.year}`, reason: empty.said, also: empty.why && `${upper(empty.why)}${empty.why === RECOUNTED ? ` from a month in ${empty.of}` : ''}.` },
     one: {

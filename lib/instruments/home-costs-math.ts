@@ -184,20 +184,26 @@ export function letHome(home: Home, letting: Letting, path: Years, years: number
 }
 
 /**
- * The yearly rate at which the flows are worth nothing today. Null where there is none, or no single one.
+ * Every x above zero at which the sum of `terms[power] * x ** power` is nothing. The first term and the last are not zero.
  *
- * It is looked for from -99% to 1,000% first, and then further out by steps. That has an end: where money grows fast
- * enough only the first flow counts, and where nearly all of it is lost only the last one. Cauchy's bound says from
- * where: the largest flow over the first, or over the last. With one sign at both ends no single rate is out there.
+ * There are as many as the terms change sign, or fewer. Divided by a power between two terms of unlike signs, the sum
+ * turns only where another one is nothing, whose terms change sign once less: between two turns there is one place or none.
  */
+function placesOf(terms: readonly number[]): number[] {
+  let sign = Math.sign(terms[0])
+  const change = terms.findIndex((term) => { const turned = Math.sign(term) === -sign; if (term !== 0) sign = Math.sign(term); return turned })
+  if (change < 0) return []
+  // Cauchy's bounds: nearer to zero the first term outweighs all the others, and further out the last one does.
+  const largest = Math.max(...terms.map(Math.abs)), least = 1 / (1 + largest / Math.abs(terms[0])), most = 1 + largest / Math.abs(terms[terms.length - 1])
+  // Above 1 it is divided by the highest power, so that it stays a number.
+  const sum = (x: number) => (x <= 1 ? terms.reduceRight((all, term) => all * x + term, 0) : terms.reduce((all, term) => all / x + term, 0))
+  const turns = placesOf(terms.map((term, power) => term * (power - change + 0.5))).filter((x) => x > least && x < most), edges = [least, ...turns, most]
+  return [...new Set(edges.slice(1).flatMap((edge, at) => zeroOf(sum, edges[at], edge) ?? []))]
+}
+/** The yearly rate at which the flows are worth nothing today, however large or small. Null where there is none, or more than one. */
 export function returnOf(flows: readonly number[]): number | null {
-  const worth = (rate: number) => flows.reduce((sum, flow, year) => sum + flow / (1 + rate) ** year, 0), within = zeroOf(worth, -0.99, 10)
-  const some = flows.filter((flow) => flow !== 0), first = some[0], last = some[some.length - 1]
-  if (within !== null || !some.length || first < 0 === last < 0) return within
-  const largest = Math.max(...some.map(Math.abs)), most = 1 + largest / Math.abs(first), least = 1 / (1 + largest / Math.abs(last))
-  for (let kept = 11; kept < most; kept *= 10) { const over = zeroOf(worth, kept - 1, kept * 10 - 1); if (over !== null) return over }
-  for (let kept = 0.01; kept > least; kept /= 10) { const under = zeroOf(worth, kept / 10 - 1, kept - 1); if (under !== null) return under }
-  return null
+  const some = flows.flatMap((flow, year) => (flow === 0 ? [] : [year])), places = some.length ? placesOf(flows.slice(some[0], some[some.length - 1] + 1)) : []
+  return places.length === 1 ? 1 / places[0] - 1 : null
 }
 const sumOf = (flows: readonly number[]) => flows.reduce((sum, flow) => sum + flow, 0)
 /** What there is in the place of a yearly rate: `all`, less than nothing came back after the first money; `several`, no one rate fits. Null where there is a rate. */

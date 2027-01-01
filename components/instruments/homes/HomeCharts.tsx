@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useId, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { ChartLegend } from '@/components/charts/chartKit'
 import { domainOf, niceTicks, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -81,16 +81,17 @@ export function TodayChart({ view: { owner, renter, band, last, years, crossing,
 
 const POINTS = { kind: 'percent', decimals: 0 } as const
 /** How much more the owner had than the renter, by the year of buying. A year is pressed, or reached with the arrow keys. */
-export function PastChart({ view: { items, anyHigh, chosen, about }, onYear }: { view: PastView; onYear: (year: number) => void }) {
+export function PastChart({ view: { items, highIn, chosen, about }, onYear }: { view: PastView; onYear: (year: number) => void }) {
   const { ticks, y } = scaled(items.flatMap(({ difference }) => (difference === null ? [] : [difference])), 4), wide = 100 / items.length, zero = y(0), index = items.findIndex(({ year }) => year === chosen), one = items[index]
   const drag = useDrag((part) => { const { year } = items[Math.min(items.length - 1, Math.floor(part * items.length))]; if (year !== chosen) onYear(year) })
   const write = (value: number) => formatSignedInstrumentValue(value, POINTS), says = (difference: number) => (Math.round(difference) === 0 ? 'both had the same' : `${difference > 0 ? 'the owner' : 'the renter'} had ${write(Math.abs(difference)).replace('+', '')} of the price more`)
-  const few = items.length <= 14, every = few ? 1 : 5
+  const marks = useId(), few = items.length <= 14, every = few ? 1 : 5
   return (
     <div className={styles.chart}>
-      <ChartLegend label="Columns" items={[{ key: 'owner', label: 'Owner had more', look: 'box' }, { key: 'renter', label: 'Renter had more', look: 'quietBox' }, ...(anyHigh ? [{ key: 'high', label: 'Year of inflation above 5%', look: 'ink' as const }] : [])]} />
+      <ChartLegend label="Columns" items={[{ key: 'owner', label: 'Owner had more', look: 'box' }, { key: 'renter', label: 'Renter had more', look: 'quietBox' }, ...(highIn ? [{ key: 'high', label: 'Year of inflation above 5%', look: 'ink' as const }] : [])]} />
+      {highIn ? <span id={marks} className="sr-only">{`Years of inflation above 5%: ${highIn}`}</span> : null}
       <div
-        className={styles.plot} data-chart="past" data-swipe-ignore="" data-many={items.length > 48 ? 'most' : few ? undefined : 'many'} role="slider" tabIndex={0} aria-label={`${about}, by year of buying`} aria-valuemin={items[0].year} aria-valuemax={items[items.length - 1].year} aria-valuenow={chosen}
+        className={styles.plot} data-chart="past" data-swipe-ignore="" data-many={items.length > 48 ? 'most' : few ? undefined : 'many'} role="slider" tabIndex={0} aria-label={`${about}, by year of buying`} aria-describedby={highIn ? marks : undefined} aria-valuemin={items[0].year} aria-valuemax={items[items.length - 1].year} aria-valuenow={chosen}
         aria-valuetext={`Bought in ${chosen}: ${one.gap ? `${one.gap.said.toLowerCase()}${one.gap.why ? `, ${one.gap.why}` : ''}` : says(one.difference)}${one.high ? ', year of inflation above 5%' : ''}`} onKeyDown={(event) => onKeys(event, index, 0, items.length - 1, (next) => onYear(items[next].year))}
       >
         <div className={styles.canvas} {...drag}>
@@ -98,7 +99,7 @@ export function PastChart({ view: { items, anyHigh, chosen, about }, onYear }: {
           <Lines ticks={ticks} y={y} write={write} />
           {items.map(({ year, difference }, place) => { if (difference === null) return <span key={year} data-empty="" className={styles.gap} style={{ left: `${place * wide}%`, width: `${wide}%` }} />; const top = y(difference), up = difference >= 0; return <span key={year} className={styles.bar} data-quiet={!up || undefined} style={{ left: `${place * wide}%`, width: `${wide}%`, top: `${Math.min(top, zero)}%`, height: `${Math.abs(top - zero)}%` }}><b>{write(difference).replace(/[+%]/g, '')}</b></span> })}
         </div>
-        {anyHigh ? <div className={styles.inflation} aria-hidden="true">{items.map(({ year, high }, place) => (high ? <i key={year} style={{ left: `${place * wide}%`, width: `${wide + 0.05}%` }} /> : null))}</div> : null}
+        {highIn ? <div className={styles.inflation} aria-hidden="true">{items.map(({ year, high }, place) => (high ? <i key={year} style={{ left: `${place * wide}%`, width: `${wide + 0.05}%` }} /> : null))}</div> : null}
         <div className={styles.years} aria-hidden="true">
           {items.map(({ year }, place) => (year === chosen ? <span key={year} data-now="" style={at((place + 0.5) * wide)}>{year}</span> : year % every === 0 && Math.abs(place - index) * wide > (few ? 0 : 5) ? <span key={year} data-between={(few ? place % 2 : year % 10) !== 0 || undefined} data-near={Math.abs(place - index) * wide < 14 || undefined} style={at((place + 0.5) * wide)}>{year}</span> : null))}
         </div>

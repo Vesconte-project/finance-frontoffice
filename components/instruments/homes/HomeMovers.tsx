@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChartLegend, type LegendItem } from '@/components/charts/chartKit'
 import { domainOf, niceTicks, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue } from '@/lib/instruments/format'
@@ -60,12 +60,19 @@ export function Movers({ costs, view, chapter, sides, note }: { costs: HomeCosts
   const [low, high] = domainOf([0, ...results, ...(base === null ? [] : [base])], 0), x = scaleOf(low, high, ENDS, 100 - ENDS), ticks = results.length ? niceTicks(low, high, 3) : []
   const legend: LegendItem[] = [...(sides ? [{ key: 'more', label: sides[0], look: 'box' as const }, { key: 'less', label: sides[1], look: 'quietBox' as const }] : []), ...(view.rentIs === 'missing' ? [] : [{ key: 'now', label: now, look: 'ink' as const }])]
   const rank = ({ id }: MoverRow) => { const found = order.indexOf(id); return found < 0 ? order.length : found }
+  // The button goes as it is pressed: who reads with the keyboard goes on from the first figure, and not from the top of the page.
+  const list = useRef<HTMLDivElement>(null), wasReset = useRef(false)
+  useEffect(() => {
+    if (!wasReset.current) return
+    wasReset.current = false
+    list.current?.querySelector<HTMLElement>('li button:enabled')?.focus({ preventScroll: true })
+  }, [changes])
   return (
-    <div className={styles.movers}>
+    <div ref={list} className={styles.movers}>
       <div className={styles.moversHead}>
         <ChartLegend label="Bars" items={legend} />
         {/* It keeps its place, so that a first change moves nothing. */}
-        <button type="button" className={styles.reset} data-off={!differs || undefined} disabled={!differs} data-analytics-id="home_costs_reset" onClick={() => change(resetIn(changes, chapter))}>Reset figures</button>
+        <button type="button" className={styles.reset} data-off={!differs || undefined} disabled={!differs} data-analytics-id="home_costs_reset" onClick={() => { wasReset.current = true; change(resetIn(changes, chapter)) }}>Reset figures</button>
       </div>
       {groups.map(({ title, rows }, index) => (
         <section key={title} aria-label={title}>

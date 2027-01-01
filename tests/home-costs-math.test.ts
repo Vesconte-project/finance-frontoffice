@@ -115,6 +115,13 @@ test('the one yearly return is found however large or small it is', () => {
   near([-1000, 0, 0.001], -0.999)
   // Nothing put in, or nothing back: no rate at all, and an end to the search.
   for (const flows of [[0, 500, 600], [-100, 0], [0, 0], [], [-1e-9, -5, 1e9, -1]]) assert.equal(returnOf(flows), null, String(flows))
+  // Three rates fit, and none of them is the one: two within -99% and 1,000% with one beyond, one within with two beyond, and three within.
+  const fitting = (...rates: number[]) => rates.reduce((flows, rate) => [...flows, 0].map((flow, at) => flow - (1 + rate) * (flows[at - 1] ?? 0)), [-1])
+  for (const rates of [[0.1, 0.5, 20], [0.1, 15, 20], [0.1, -0.995, 20], [0.1, 0.2, 0.3]]) assert.equal(returnOf(fitting(...rates)), null, String(rates))
+  assert.equal(withoutRate(fitting(0.1, 0.5, 20)), 'several')
+  for (const rate of [0.1, 20, -0.995]) near(fitting(rate), rate)
+  // The flows turn three times, and still only one rate fits.
+  near([-100, 60, -20, 100], 1 / 0.8583260609987315 - 1)
   // Put in a year later, as nothing was needed on the first day.
   near([0, -10, 500], 49)
 })

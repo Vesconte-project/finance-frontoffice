@@ -78,9 +78,12 @@ test('a figure is changed with its buttons, the arrows or by writing it, and put
   await rate.fill('')
   await rate.blur()
   await expect(rate).toHaveValue('3.20%')
-  await reset.click()
+  await reset.focus()
+  await page.keyboard.press('Enter')
   await expect(headline).toContainText('Both have the same in year 10')
   await expect(reset).toBeHidden()
+  // The button is gone, and the keyboard goes on from the first figure under it.
+  await expect(chapter(page, 'buying').locator('li button:enabled').first()).toBeFocused()
 })
 
 test('a year without a loan rate has an empty place that is pressed or reached with the arrows, and says why', async ({ page }) => {
@@ -144,6 +147,8 @@ test('the year sold is dragged or moved with the arrows, and a past year is pres
   await page.keyboard.press('Home')
   await expect(chapter(page, 'buying')).toContainText('Bought in 1984')
   await expect(bought).toHaveAttribute('aria-valuetext', /^Bought in 1984: the (owner|renter) had \d+% of the price more/)
+  // Every mark on the screen is said, and not only that of the year that is chosen.
+  await expect(bought).toHaveAccessibleDescription(/^Years of inflation above 5%: \d{4}/)
   // The length is one for both chapters.
   await chapter(page, 'buying').getByRole('radio', { name: '20 years' }).click()
   await expect(chapter(page, 'buying').getByRole('heading', { name: 'Bought in each year, sold twenty years later' })).toBeVisible()
