@@ -1,39 +1,49 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useId, useTransition } from 'react'
+import { useId } from 'react'
 import { BareSelect } from '@/components/ui/Select'
 import SegmentedControl from '@/components/ui/SegmentedControl'
+import { useAddressTurn } from '@/hooks/useAddressTurn'
+import { withChoice } from '@/lib/model-lab/runs-choice'
 import { cn } from '@/lib/utils'
 
 /*
  * The Runs index's two single-choice controls, as client islands over the address: each
  * choice is a new address (`lib/model-lab/runs-view.ts`), so the page stays server-rendered
- * and the back button works.
+ * and the back button works. One made while another is on its way is added to it, and shows at once.
  */
 
 export type ChoiceOption = Readonly<{ value: string; label: string; href: string }>
+
+function useRunsChoice(name: 'job' | 'kept' | 'group', options: readonly ChoiceOption[], value: string): { shown: string; pending: boolean; choose: (next: string) => void } {
+  const [wanted, ask] = useAddressTurn()
+  const asked = wanted === null ? null : new URL(wanted).searchParams.get(name)
+  const shown = wanted === null ? value : options.find(({ href }) => new URL(href, wanted).searchParams.get(name) === asked)?.value ?? value
+  return {
+    shown,
+    pending: shown !== value,
+    choose: (next) => {
+      const option = options.find((o) => o.value === next)
+      if (option && next !== shown) ask((query) => withChoice(query, option.href, name), true)
+    },
+  }
+}
 
 /**
  * The job switcher: a segmented control while five jobs or fewer have runs, a select for
  * more (`jobChoices`). Each option is the job's name and its served count.
  */
 export function JobSwitch({ options, value, control }: { options: readonly ChoiceOption[]; value: string; control: 'segments' | 'select' }) {
-  const router = useRouter()
-  const [pending, start] = useTransition()
+  const { shown, pending, choose } = useRunsChoice('job', options, value)
   const id = useId()
-  const go = (next: string) => {
-    const option = options.find((o) => o.value === next)
-    if (option && next !== value) start(() => router.push(option.href))
-  }
   if (control === 'select') {
     return (
       <span className={cn('inline-flex items-center gap-2', pending && 'opacity-70')} data-job-switch="select">
         <label htmlFor={id} className="text-caption text-content-muted">Job</label>
         <BareSelect
           id={id}
-          value={value}
-          onChange={(e) => go(e.target.value)}
+          value={shown}
+          onChange={(e) => choose(e.target.value)}
           className="h-9 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
         >
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -44,26 +54,22 @@ export function JobSwitch({ options, value, control }: { options: readonly Choic
   const details = Object.fromEntries(options.map((o) => [o.value, { label: o.label }]))
   return (
     <span className={cn('-mx-1 inline-flex min-w-0 max-w-full overflow-x-auto px-1 py-1 [scrollbar-width:none]', pending && 'opacity-70')} data-job-switch="segments">
-      <SegmentedControl options={options.map((o) => o.value)} optionDetails={details} value={value} onChange={go} ariaLabel="Job" analyticsId="model_lab_runs_job" />
+      <SegmentedControl options={options.map((o) => o.value)} optionDetails={details} value={shown} onChange={choose} ariaLabel="Job" analyticsId="model_lab_runs_job" />
     </span>
   )
 }
 
 /** Kept: All, Kept, Not kept. */
 export function KeptSwitch({ options, value }: { options: readonly ChoiceOption[]; value: string }) {
-  const router = useRouter()
-  const [pending, start] = useTransition()
+  const { shown, pending, choose } = useRunsChoice('kept', options, value)
   const details = Object.fromEntries(options.map((o) => [o.value, { label: o.label }]))
   return (
     <span className={cn('inline-flex', pending && 'opacity-70')}>
       <SegmentedControl
         options={options.map((o) => o.value)}
         optionDetails={details}
-        value={value}
-        onChange={(next) => {
-          const option = options.find((o) => o.value === next)
-          if (option && next !== value) start(() => router.push(option.href))
-        }}
+        value={shown}
+        onChange={choose}
         ariaLabel="Kept"
         analyticsId="model_lab_runs_kept"
       />
@@ -71,23 +77,19 @@ export function KeptSwitch({ options, value }: { options: readonly ChoiceOption[
   )
 }
 
-/** A segmented choice over the address (Group by: Thesis, None). */
-export function LinkSwitch({ options, value, label, analyticsId }: { options: readonly ChoiceOption[]; value: string; label: string; analyticsId: string }) {
-  const router = useRouter()
-  const [pending, start] = useTransition()
+/** Group by: Thesis, None. */
+export function GroupSwitch({ options, value }: { options: readonly ChoiceOption[]; value: string }) {
+  const { shown, pending, choose } = useRunsChoice('group', options, value)
   const details = Object.fromEntries(options.map((o) => [o.value, { label: o.label }]))
   return (
     <span className={cn('inline-flex', pending && 'opacity-70')}>
       <SegmentedControl
         options={options.map((o) => o.value)}
         optionDetails={details}
-        value={value}
-        onChange={(next) => {
-          const option = options.find((o) => o.value === next)
-          if (option && next !== value) start(() => router.push(option.href))
-        }}
-        ariaLabel={label}
-        analyticsId={analyticsId}
+        value={shown}
+        onChange={choose}
+        ariaLabel="Group by"
+        analyticsId="model_lab_runs_group"
       />
     </span>
   )

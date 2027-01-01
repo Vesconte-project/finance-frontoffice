@@ -33,6 +33,7 @@ import {
   universeWords,
   withFilters,
 } from '../lib/model-lab/runs-view'
+import { withChoice } from '../lib/model-lab/runs-choice'
 import { stateCopy } from '../lib/state-copy'
 import { readRepoFile } from './copy-scan'
 
@@ -669,4 +670,15 @@ test('ENG-966: the Runs page splits one job\'s runs by served benchmark, each pa
   const page = read('app/(app)/lab/runs/page.tsx')
   assert.match(page, /<RunsByBenchmark job=\{job\} items=\{items\}/)
   assert.doesNotMatch(page, /<RunsTable /)
+})
+
+test('a choice on the Runs page is added to the address that stands, whatever was chosen since its page was drawn', () => {
+  const on = (query: string, href: string, name: 'job' | 'kept' | 'group') => withChoice(query, `/lab/runs${href}`, name)
+  assert.equal(on('?job=rise', '?job=beat&kept=true', 'kept'), '/lab/runs?job=rise&kept=true', 'the job chosen meanwhile stays')
+  assert.equal(on('', '?job=beat&kept=true', 'kept'), '/lab/runs?kept=true&job=beat', 'the job the page opened on is named')
+  assert.equal(on('?job=beat&kept=true&q=Apple', '?job=rise', 'job'), '/lab/runs?job=rise&kept=true&q=Apple')
+  assert.equal(on('?job=beat&kept=true', '?job=beat', 'kept'), '/lab/runs?job=beat')
+  assert.equal(on('?job=beat&cursor=b&trail=a', '?job=beat&kept=false', 'kept'), '/lab/runs?job=beat&kept=false', 'another filter is back on the first page')
+  assert.equal(on('?job=beat&cursor=b&trail=a', '?job=beat&group=none&cursor=b&trail=a', 'group'), '/lab/runs?job=beat&cursor=b&trail=a&group=none')
+  assert.equal(on('?job=rise', '?job=beat&group=none&cursor=b', 'group'), '/lab/runs?job=rise&group=none', 'the page of another job is not taken along')
 })
