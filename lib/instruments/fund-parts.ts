@@ -12,11 +12,13 @@ import { describeFiling } from '../filing-labels'
 import { getClosesIn, getConvertedOhlc, getOhlcData, type OhlcPoint } from '../finance'
 import type { OhlcLoadResult } from '../ohlc-data'
 import { barDays } from '../price-basis'
+import { priceLabel } from '../currency'
+import { getTickerPageSummary } from '../ticker-data'
 import { multipleReading, type MultipleReading } from '../valuation-reading'
 import { onDay, readWhen, whenWords } from '../when'
 
 /** The prices of a listing, bar by bar: the whole history, the last year by day, and both in the reader's currency where one is asked for. */
-export type FundBars = { full: OhlcLoadResult; daily: OhlcLoadResult; converted: { full: OhlcPoint[]; daily: OhlcPoint[] } | null }
+export type FundBars = { /** What the prices are in, by the listing's own label: GBp is pence. */ label: string | null; full: OhlcLoadResult; daily: OhlcLoadResult; converted: { full: OhlcPoint[]; daily: OhlcPoint[] } | null }
 /** `reading` is null for a fund that no price to earnings was ever seen of. */
 export type FundMultiple = { reading: MultipleReading | null }
 /** Where a fund is on the weekly atlas; `none` for one that is not on it, and `account` where only a reader with one sees it. */
@@ -29,11 +31,13 @@ const WEEK = 365
 
 async function bars(ticker: string, currency: string | null): Promise<FundBars> {
   const money = currency ? await resolveDisplayCurrency(currency) : null
-  const [full, daily, converted] = await Promise.all([
+  const [{ asset }, full, daily, converted] = await Promise.all([
+    // Without the listing nobody knows what its prices are in, so they do not come either.
+    getTickerPageSummary(ticker),
     getOhlcData(ticker), getOhlcData(ticker, WEEK),
     money ? Promise.all([getConvertedOhlc(ticker, money), getConvertedOhlc(ticker, money, WEEK)]).then(([full, daily]) => ({ full, daily }), () => null) : null,
   ])
-  return { full, daily, converted }
+  return { label: priceLabel(ticker, asset?.currency), full, daily, converted }
 }
 
 async function multiple(ticker: string): Promise<FundMultiple> {

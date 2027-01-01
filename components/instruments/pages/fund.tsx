@@ -25,7 +25,7 @@ async function FundOverviewTab({ code, page, traded, line, view }: Fund & { view
   const money = moneyAsked(view.currency, traded), study = money.then((asked) => fundStudy(code, asked)), times = timesOf('fund', code), timesHere = await inHand(times)
   return (
     <Overview
-      code={code} page={page} currency={traded}
+      code={code} page={page}
       study={study.then((answer) => mapAnswer(answer, ({ study, context }) => ({ study, context })))}
       times={times} timesHere={timesHere}
       inside={fundMap(code)}

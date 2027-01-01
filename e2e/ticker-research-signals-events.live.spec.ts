@@ -56,6 +56,7 @@ test.describe('ticker Signals & Events Phase 2 slice', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/QQQ/events')
+    await expect(page).toHaveURL(/\/funds\/QQQ$/)
     await expect(page.getByRole('heading', { name: 'Reported against estimate', exact: true })).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'phase2-events-qqq-fund')

@@ -215,6 +215,14 @@ export async function fundParts(over = {}) {
   return { facts: drawn(React.createElement(FactRows, about), figures(about.portfolio)), pays: drawn(figures(about.distributions)), risk: drawn(figures(about.risk)) }
 }
 
+/** The last close of a fund in its technicals, drawn from the answer of the site's own route. `given`: props besides. */
+export async function fundClose(over = {}, given = {}) {
+  const listing = { ...LONDON, assetType: 'etf', ...over }, load = site(backend(listing))
+  const bars = JSON.parse(JSON.stringify(await load('lib/instruments/fund-parts.ts').fundPart('bars', listing.ticker, null)))
+  const page = text(React.createElement(load('components/instruments/fund/FundTechnicals.tsx').default, { code: listing.ticker, bars, ...given }))
+  return only(page, /Last close, \|[^|]+\|([^|]+)/g)
+}
+
 /** What a share of a fund pays in a year. */
 export const fundDividend = async (dividend, units) => only((await fundParts({ dividend, units })).pays, /Dividend Rate\|([^|]+)/g)
 

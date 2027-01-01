@@ -173,8 +173,8 @@ export default function NativeComparison() {
         {current.access.research_actions && typeof current.access.research_actions.remaining_units === 'number' &&
           <p>{current.access.research_actions.remaining_units} comparisons available in this billing period.</p>}
         {current.access.can_manage_billing && <div className="flex flex-wrap gap-3">
-          {research === 'plan' && !isProAccess(current.access) && <Button disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
-          <Button variant="secondary" disabled={busy} onClick={() => void action(() => billing('portal'))}>Manage subscription</Button>
+          {research === 'plan' && !isProAccess(current.access) && <Button data-in-person="" disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
+          <Button data-in-person="" variant="secondary" disabled={busy} onClick={() => void action(() => billing('portal'))}>Manage subscription</Button>
         </div>}
       </section>
       <form className="max-w-2xl space-y-5" onSubmit={event => { event.preventDefault(); void action(submit) }}>
@@ -195,7 +195,7 @@ export default function NativeComparison() {
           <p>{job.name} · {job.status}</p><p className="break-all text-sm text-content-secondary">{new Date(job.created_at).toLocaleString()} · {job.id}</p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" disabled={busy || job.status !== 'completed' || !researchOpen} onClick={() => void action(() => inspect(job.id))}>Inspect comparison</Button>
-            {['queued', 'running'].includes(job.status) && <Button variant="ghost" disabled={busy} onClick={() => void action(async () => {
+            {['queued', 'running'].includes(job.status) && <Button data-in-person="" variant="ghost" disabled={busy} onClick={() => void action(async () => {
               await request(`/research/jobs/${job.id}/cancel?account_id=${current.account.id}`, { method: 'POST' }); await refresh()
             })}>Cancel comparison</Button>}
           </div>
@@ -211,7 +211,7 @@ export default function NativeComparison() {
         <div><h3 className="mb-3 font-medium">Execution events</h3><ol className="space-y-2">{evidence.value.events.map((event, i) => <li key={i}>{event.event_type.replaceAll('_', ' ')} · {new Date(event.created_at).toLocaleString()}</li>)}</ol></div>
         <div><h3 className="mb-3 font-medium">Artefacts</h3><ul className="space-y-4">{evidence.value.artifacts.map(artifact => <li key={artifact.id} className="space-y-2">
           <p>{artifact.kind.replaceAll('_', ' ')} · {artifact.size_bytes.toLocaleString()} bytes</p><p className="break-all text-xs">SHA-256: {artifact.sha256}</p>
-          <Button variant="secondary" disabled={busy} onClick={() => void action(() => download(artifact.id, artifact.requires_revalidation, artifact.kind))}>Download artefact</Button>
+          <Button data-in-person="" variant="secondary" disabled={busy} onClick={() => void action(() => download(artifact.id, artifact.requires_revalidation, artifact.kind))}>Download artefact</Button>
         </li>)}</ul></div>
       </section>}
     </>}

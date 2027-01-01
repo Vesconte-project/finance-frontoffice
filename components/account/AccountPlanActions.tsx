@@ -56,6 +56,7 @@ export function ManageBillingButton({ accountId }: { accountId: string }) {
         onClick={() => void open()}
         disabled={pending}
         aria-busy={pending}
+        data-in-person=""
         className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'gap-2')}
       >
         {pending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}

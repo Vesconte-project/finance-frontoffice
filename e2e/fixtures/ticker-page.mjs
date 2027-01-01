@@ -45,6 +45,8 @@ const FIXTURE_TICKERS = {
   QAFLC: { name: 'Qa Large Companies ETF', price: 135.55, change: 0.57, changePercent: 0.42, marketCapText: null, assetType: 'etf' },
   // In the search list, with no list of holdings: its page says what its source does of them (instrument-funds.mjs).
   QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
+  // A fund whose prices are in pence: what its page reads bar by bar is as the exchange quotes it.
+  QAFGB: { name: 'Qa Pence Fund ETF', price: 7500, change: 120, changePercent: 1.63, marketCapText: null, assetType: 'etf', exchange: 'LSE', currency: 'GBp', region: 'GB' },
   QAFILED: { name: 'Qa Filing Fund ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '4980000000000' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '1030000000000' },

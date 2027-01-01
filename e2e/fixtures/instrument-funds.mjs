@@ -41,7 +41,7 @@ const FAR = { id: 'QAFZZ', name: 'Qa Far Away ETF' }
 /** One with every other that a fund is measured against, which come late, and so do its prices. */
 const BROAD = { id: 'QAFEO', name: 'Qa Eight Others ETF', line: 'ETF' }
 /** Funds that the list has and no filing says the holdings of. `ticker-page.mjs` has what their source says of them. */
-const UNLISTED = [{ id: 'QAFUND', name: 'Qa World Shares', line: 'ETF' }, { id: 'QAYIELD', name: 'Qa High Income Fund', line: 'ETF' }, { id: 'QAFILED', name: 'Qa Filing Fund ETF', line: 'ETF' }, { id: 'QAFND', name: 'Qa Kept Fund ETF', line: 'ETF' }]
+const UNLISTED = [{ id: 'QAFGB', name: 'Qa Pence Fund ETF', line: 'ETF', currency: 'GBp' }, { id: 'QAFUND', name: 'Qa World Shares', line: 'ETF' }, { id: 'QAYIELD', name: 'Qa High Income Fund', line: 'ETF' }, { id: 'QAFILED', name: 'Qa Filing Fund ETF', line: 'ETF' }, { id: 'QAFND', name: 'Qa Kept Fund ETF', line: 'ETF' }]
 const isUnlisted = (id) => id === 'QAFNL' || UNLISTED.some((fund) => fund.id === id)
 const nameOf = (id) => [...FUNDS, ...UNLISTED, BROAD, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
 const instrument = (id) => ({ id, kind: 'fund', name: nameOf(id) })
@@ -276,7 +276,7 @@ function income(id, currency) {
 }
 
 /** The rows of the search list for these funds, in the registry's shape. */
-export const instrumentFundRows = () => [...FUNDS, ...UNLISTED, BROAD].map(({ id, name, line }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency: 'USD', hasSignals: false }))
+export const instrumentFundRows = () => [...FUNDS, ...UNLISTED, BROAD].map(({ id, name, line, currency = 'USD' }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency, hasSignals: false }))
 
 let busyReads = 0
 /** The answer to `/v1/instruments/{id}/…`, or null for a path that is not one of a fund's. */

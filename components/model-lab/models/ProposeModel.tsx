@@ -111,7 +111,7 @@ export default function ProposeModel({ modelId, state, runHref }: { modelId: str
           </button>
         </>
       ) : (
-        <button ref={buttonRef} type="button" className={buttonClass({ size: 'sm' })} onClick={() => void ask()} disabled={busy} data-propose="">
+        <button ref={buttonRef} type="button" className={buttonClass({ size: 'sm' })} onClick={() => void ask()} disabled={busy} data-propose="" data-in-person="">
           {busy ? 'Proposing…' : 'Propose to Vesconte'}
         </button>
       )}

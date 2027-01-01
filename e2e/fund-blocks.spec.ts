@@ -65,6 +65,26 @@ test('without the bars the line stays, and the reader can ask for them again', a
   await expect(button(page, 'Show line')).toBeVisible()
 })
 
+test('a last year without the whole history is not opened as if it were whole: the line stays, and the reader can ask again', async ({ page }) => {
+  let broken = true
+  await page.route('**/api/funds/QAFLC/bars*', async (route) => {
+    const response = await route.fetch(), bars = await response.json()
+    await route.fulfill({ response, json: broken ? { ...bars, full: { ...bars.full, status: 'error', rows: [] } } : bars })
+  })
+  await page.goto('/funds/QAFLC')
+  await streamed(page)
+  for (const name of ['Show candles', 'Expand chart']) {
+    await button(page, name).press('Enter')
+    await expect(button(page, 'Try again').first()).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('main').getByText(/since 20\d\d, with payouts/).first()).toBeVisible()
+    await expect(button(page, name)).toBeVisible()
+  }
+  broken = false
+  await button(page, 'Try again').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
 test('a block that does not come says so and comes when asked again, and the others are there', async ({ page }) => {
   let broken = true
   await standIn(page, 'events')
@@ -114,4 +134,31 @@ test('a fund can be kept and taken to a spreadsheet, as a company can', async ({
     await page.keyboard.press('Escape')
     await expect(trigger).toBeFocused()
   }
+})
+
+test('a fund quoted in pence is read in pounds: its candles, its expanded chart and its technicals', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/funds/QAFGB')
+  await streamed(page)
+  await button(page, 'Show candles').press('Enter')
+  const growth = chapter(page, 'study')
+  await expect(growth).toContainText('£80.00')
+  await expect(growth).not.toContainText(/£[\d,]{4,}|7,500|GBp/)
+  await button(page, 'Show line').press('Enter')
+  await button(page, 'Expand chart').press('Enter')
+  await expect(page.getByRole('dialog')).toContainText('C £75.00')
+  await expect(page.getByRole('dialog')).not.toContainText(/£[\d,]{4,}|7,500|GBp/)
+  await page.keyboard.press('Escape')
+  await readToTheEnd(page)
+  await expect(chapter(page, 'signals')).toContainText('£75.00')
+  await expect(chapter(page, 'signals')).not.toContainText(/£[\d,]{4,}|7,500|GBp/)
+  await expect(page.getByRole('main')).not.toContainText('GBp')
+  // In another currency the bars are the converted ones; the technicals stay as quoted.
+  await page.goto('/funds/QAFGB?currency=EUR')
+  await streamed(page)
+  await button(page, 'Show candles').press('Enter')
+  await expect(growth).toContainText(/€\d{2,3}\.\d{2}/)
+  await expect(growth).not.toContainText(/€[\d,]{4,}/)
+  await readToTheEnd(page)
+  await expect(chapter(page, 'signals')).toContainText('£75.00')
 })
