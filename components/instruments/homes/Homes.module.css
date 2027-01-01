@@ -315,6 +315,20 @@
   content: '';
 }
 
+.gap {
+  position: absolute;
+  inset-block: 0;
+}
+
+.gap::before {
+  position: absolute;
+  inset: 0 8%;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+  background: var(--surface-soft);
+  content: '';
+}
+
 .bar[data-quiet]::before {
   background: var(--quiet-bar);
 }

@@ -1,7 +1,8 @@
 import type { IndicatorSources } from './indicator'
 import type { InstrumentDate, InstrumentUnit } from './view'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue, listed } from './format'
-import { aheadFrom, bondsOver, boughtIn, compare, evenHomePrices, evenLetting, evenRent, letHome, loanOf, lostMoney, returnOf, steady, withoutRate, type Home, type Letting, type PastYear, type Spent, type Years } from './home-costs-math'
+import { aheadFrom, BOND_YEARS, bondsOver, boughtIn, compare, evenHomePrices, evenLetting, evenRent, letHome, loanOf, lostMoney, returnOf, steady, withoutRate, type Home, type Letting, type PastYear, type Spent, type Years } from './home-costs-math'
+import { RECOUNTED, recountedNote } from './recounted'
 
 /**
  * Buying and renting, and letting a home: what the backend starts a country with, what the reader changes of it, and every
@@ -35,6 +36,8 @@ export type KindOfHome = keyof typeof KINDS
 export type PriceChange = { change: number; from: InstrumentDate; to: InstrumentDate }
 export type PriceChanges = { years: number; /** How many of them fit one after the other. */ separate: number; worst: PriceChange; best: PriceChange; latest: PriceChange }
 export const NO_HISTORY = ['no_home_prices', 'no_rents', 'no_yields', 'prices_too_old', 'rents_too_old', 'prices_counted_anew', 'rents_counted_anew', 'too_short'] as const
+/** Why a year has no loan rate: it is counted in another way from a month inside it, or nobody published all of it. */
+export const NO_LOAN_RATE = ['counted_anew', 'not_published'] as const
 /** What a rate of home loans is of. */
 export const LOANS_OF = {
   new_and_renegotiated: 'new and renegotiated home loans', new_with_commissions: 'new home loans, commissions included', new_from_mortgage_institutions: 'new loans from mortgage institutions',
@@ -48,7 +51,9 @@ export type PastHomes = { missing: typeof NO_HISTORY[number] } | {
   withLoan: boolean
   /** Which loans the rates of those years are of, the oldest first. Two stretches are of different loans. */
   loans: readonly { kind: LoanKind; from: number; to: number }[]
-  years: readonly (PastYear & { highInflation: boolean | null })[]
+  years: readonly (PastYear & { highInflation: boolean | null; noLoanRate: typeof NO_LOAN_RATE[number] | null })[]
+  /** Since when each is counted in another way, by month. Of rents and prices it is why the past begins where it does, and of bonds why a year of buying is not there. */
+  breaks: Readonly<Record<'loans' | 'rents' | 'prices' | 'bonds', readonly InstrumentDate[]>>
   /** The newest figure of both indexes. The rent and the price of today are moved back from it. */
   now: { price: number; rent: number; priceDate: InstrumentDate; rentDate: InstrumentDate }
   /** The years of buying by how long the home is kept: with a loan, where the past has loans, and for who pays in full, who needs no loan rate. */
@@ -425,7 +430,9 @@ export const borrowsIn = (costs: HomeCosts, changes: HomeChanges, toLet: boolean
 /** From when the past is known, for who borrows and who does not. */
 const sinceWhen = (past: Past, held: number, borrows: boolean) => {
   const from = (one: boolean) => heldBy(past, one).find(({ years }) => years === held)?.bought[0], loan = from(true), full = from(false)
-  return borrows && loan !== full ? `With a loan, from ${loan}. Paid in full, from ${full}.` : `From ${full}, the first year with prices, ${borrows ? 'loan rates, ' : ''}rents and bond yields.`
+  // Where a new way of counting is why it begins, there were figures before.
+  const anew = [...(past.breaks.prices.length ? [recountedNote(past.breaks.prices, 'Home prices')] : []), ...(past.breaks.rents.length ? [recountedNote(past.breaks.rents, 'Rents')] : [])]
+  return [borrows && loan !== full ? `With a loan, from ${loan}. Paid in full, from ${full}.` : anew.length ? `From ${full}.` : `From ${full}, the first year with prices, ${borrows ? 'loan rates, ' : ''}rents and bond yields.`, ...anew].join(' ')
 }
 
 /** The last month of a year, a quarter or a month. */
@@ -434,35 +441,64 @@ const lastMonth = (date: InstrumentDate) => yearOf(date) * 12 + (date[5] === 'Q'
 const apart = ({ now }: Past) => (Math.abs(lastMonth(now.priceDate) - lastMonth(now.rentDate)) > 3 ? `The newest figures are rents of ${formatInstrumentDate(now.rentDate)} and home prices of ${formatInstrumentDate(now.priceDate)}. ` : '')
 
 /** Which loans the past rates are of, and in which year they become others. */
-const loansSaid = (loans: Past['loans'], bought: readonly number[]) => {
-  const used = loans.filter(({ from, to }) => bought.some((year) => year >= from && year <= to))
-  return `Loan rates are of ${used.map(({ kind, from, to }) => `${LOANS_OF[kind]}${used.length > 1 ? (from === to ? `, ${from}` : `, ${from} to ${to}`) : ''}`).join('; then of ')}. ${used.some(({ kind }) => kind === 'existing') ? 'Who bought then may have paid another rate. ' : ''}`
+const loansSaid = ({ loans, breaks }: Past, bought: readonly number[]) => {
+  const all: { kind: LoanKind; from: number; to: number }[] = []
+  for (const one of loans) {
+    const last = all[all.length - 1]
+    // The same loans, counted in another way, are named once: since when is said after them.
+    if (breaks.loans.length && last?.kind === one.kind) last.to = one.to; else all.push({ ...one })
+  }
+  const used = all.filter(({ from, to }) => bought.some((year) => year >= from && year <= to))
+  return `Loan rates are of ${used.map(({ kind, from, to }) => `${LOANS_OF[kind]}${used.length > 1 ? (from === to ? `, ${from}` : `, ${from} to ${to}`) : ''}`).join('; then of ')}. ${used.some(({ kind }) => kind === 'existing') ? 'Who bought then may have paid another rate. ' : ''}${breaks.loans.length ? `${recountedNote(breaks.loans, 'Loan rates')} ` : ''}`
 }
 
-export type PastHome = { year: number; /** Owner less renter, in % of the price paid. */ difference: number; high: boolean }
-/** The years of buying whose inflation is not known: a mark is missing there for no low figure. */
-const unmarked = (years: readonly number[]) => {
+/** A year of buying between two others that cannot be worked out: what it lacks and of which year, and why where it is known. Its place stays. */
+type Gap = { year: number; lacks: string; of: number; why: string | null; /** What its place says: of its own year, or of the later one whose yield it lacks. */ said: string }
+export type PastHome = { year: number; /** Owner less renter, in % of the price paid. */ difference: number; high: boolean; gap: null } | { year: number; difference: null; high: boolean; gap: Gap }
+const yearsSaid = (years: readonly number[]) => {
   const runs: [number, number][] = []
   for (const year of years) { const last = runs[runs.length - 1]; if (last && last[1] === year - 1) last[1] = year; else runs.push([year, year]) }
-  return runs.length ? `No yearly inflation for ${listed(runs.map(([from, to]) => (from === to ? String(from) : `${from} to ${to}`)))}. ` : ''
+  return listed(runs.map(([from, to]) => (from === to ? String(from) : `${from} to ${to}`)))
 }
+/** The years of buying whose inflation is not known: a mark is missing there for no low figure. */
+const unmarked = (years: readonly number[]) => (years.length ? `No yearly inflation for ${yearsSaid(years)}. ` : '')
+
+const NO_RATE_WHY = { counted_anew: RECOUNTED, not_published: 'not published for the whole year' } as const
+/** Every year between the first and the last of buying that is not among them. */
+function gapsIn({ years, bought }: { years: number; bought: readonly number[] }, inFull: readonly number[], known: ReadonlyMap<number, Past['years'][number]>, borrows: boolean, anew: Past['breaks']['bonds']): Gap[] {
+  const there = new Set(bought), last = bought[bought.length - 1]
+  return Array.from({ length: last - bought[0] }, (_, at) => bought[0] + at).filter((year) => !there.has(year)).map((year) => {
+    // A home paid in full needs all but the loan rate.
+    const one = known.get(year)
+    if (borrows && inFull.includes(year) && one?.loanRate === null) return { year, lacks: 'No loan rate', said: 'No loan rate', of: year, why: one.noLoanRate && NO_RATE_WHY[one.noLoanRate] }
+    // The money of who rents is in bonds of the year of buying, and again in those of ten years later.
+    const of = Array.from({ length: Math.ceil(years / BOND_YEARS) }, (_, turn) => year + turn * BOND_YEARS).find((turn) => !known.get(turn)?.bondYield) ?? year
+    return { year, lacks: 'No bond yield', said: `No bond yield${of === year ? '' : ` for ${of}`}`, of, why: anew.some((from) => from.startsWith(`${of}-`) && from !== `${of}-01`) ? RECOUNTED : null }
+  })
+}
+const sameLack = (one: Gap, other: Gap) => one.lacks === other.lacks && one.why === other.why
+/** "No loan rate for 2005 and 2007: counted in another way from a month in each.", one sentence for each cause. */
+const gapsSaid = (gaps: readonly Gap[]) => gaps.filter((gap, at) => gaps.findIndex((other) => sameLack(gap, other)) === at).map((gap) => {
+  const of = [...new Set(gaps.filter((other) => sameLack(gap, other)).map((other) => other.of))].sort((a, b) => a - b)
+  return `${gap.lacks} for ${yearsSaid(of)}${gap.why === null ? '' : `: ${gap.why}${gap.why === RECOUNTED ? ` from a month in ${of.length > 1 ? 'each' : 'that year'}` : ''}`}.`
+}).join(' ')
 /** A home bought in each year that can be worked out, with the costs as the reader has them now. Null without a rent of today, which is moved back. */
 function pastOf(costs: HomeCosts, changes: HomeChanges, held: number, toLet: boolean) {
   const { past } = costs, values = valuesOf(costs, changes)
   if (!('holds' in past) || values.buying.rent === undefined) return null
   const borrows = borrowsIn(costs, changes, toLet), holds = heldBy(past, borrows), hold = holds.find(({ years }) => years === held) ?? holds[0]
   if (!hold) return null
-  const known = new Map(past.years.map((one) => [one.year, one])), home = { ...homeOf(values), price: 100 }
+  const known = new Map(past.years.map((one) => [one.year, one])), home = { ...homeOf(values), price: 100 }, inFull = heldBy(past, false).find(({ years }) => years === hold.years)?.bought ?? [], gaps = gapsIn(hold, inFull, known, borrows, past.breaks.bonds)
   const each = hold.bought.flatMap((year) => { const was = boughtIn(known, year, home, past.now); return was ? [{ year, ...was, high: known.get(year)!.highInflation === true }] : [] })
-  return { past, values, borrows, known, held: hold.years, holds: holds.map(({ years }) => years), overlaps: overlap(hold.years, hold.separate, hold.bought[0]), each }
+  return { past, values, borrows, known, held: hold.years, holds: holds.map(({ years }) => years), overlaps: [overlap(hold.years, hold.separate, hold.bought[0]), gapsSaid(gaps)].filter(Boolean).join(' '), each, gaps, inFull, home }
 }
 
 export function pastView(costs: HomeCosts, changes: HomeChanges, asked: number, chosen: number | null) {
   const found = pastOf(costs, changes, asked, false)
   if (!found) return null
-  const { past, values, borrows, known, held, holds, overlaps } = found, home = homeOf(values), inMoney = values.price !== null
+  const { past, values, borrows, known, held, holds, overlaps, gaps } = found, home = homeOf(values), inMoney = values.price !== null
   const each = found.each.map((was) => { const { owner, renter } = compare(was.home, was.path, held); return { ...was, owner, renter, difference: owner[held] - renter[held] } })
-  const one = each.find(({ year }) => year === chosen) ?? each[each.length - 1], sold = one.year + held
+  const empty = gaps.find(({ year }) => year === chosen) ?? null, one = each.find(({ year }) => year === chosen) ?? each[each.length - 1], sold = one.year + held
   // In money, a past price is the one of today moved back as prices moved.
   const paid = inMoney ? (values.price! * known.get(one.year)!.price) / past.now.price : 100, unit = amountUnit(inMoney, costs.currency), amount = (percentPaid: number) => formatInstrumentValue((percentPaid * paid) / 100, unit)
   const even = evenRent(one.home, one.path, held), later = one.path.value(held) * 100, counted = inMoney ? '' : ', % of the price paid'
@@ -470,7 +506,10 @@ export function pastView(costs: HomeCosts, changes: HomeChanges, asked: number, 
     held, holds, title: pastTitle(held), overlaps,
     about: `How much more the owner had than the renter, in % of the price paid${borrows ? '' : ', bought without a loan'}`,
     headline: `The owner had more after buying in ${each.filter(({ difference }) => difference > 0).length} of ${each.length} years`,
-    items: each.map(({ year, difference, high }): PastHome => ({ year, difference, high })), anyHigh: each.some(({ high }) => high), chosen: one.year,
+    items: [...each.map(({ year, difference, high }): PastHome => ({ year, difference, high, gap: null })), ...gaps.map((gap): PastHome => ({ year: gap.year, difference: null, high: known.get(gap.year)?.highInflation === true, gap }))].sort((a, b) => a.year - b.year),
+    anyHigh: each.some(({ high }) => high), chosen: empty?.year ?? one.year,
+    /** In the place of `one`, for a year that cannot be worked out. */
+    empty: empty && { title: `Bought in ${empty.year}`, reason: empty.said, also: empty.why && `${upper(empty.why)}${empty.why === RECOUNTED ? ` from a month in ${empty.of}` : ''}.` },
     one: {
       title: `Bought in ${one.year}`, sold, owner: one.owner, renter: one.renter,
       stats: [
@@ -480,7 +519,7 @@ export function pastView(costs: HomeCosts, changes: HomeChanges, asked: number, 
         ...(even === null ? [] : [{ label: 'Rent at which both had the same', value: inMoney ? `${amount((even * 100) / 12)} a month` : `${percent(even * 100)} a year`, note: inMoney ? `${percent(even * 100)} ${OF_PRICE}` : 'Of the price paid' }]),
       ] satisfies HomeStat[],
     },
-    note: `${sinceWhen(past, held, borrows)} Costs: as above. ${values.buying.tax_on_gains ? 'After' : 'Before'} tax on gains of the money invested, and without any on the home. The renter’s money is in ten-year government bonds of the year of buying${held > 10 ? ', and then in those of ten years later' : ''}, whatever return is chosen above. ${inMoney ? 'Past prices are worked out from the price above. ' : ''}Past rents are worked out from the rent above, by the rents of people who already rent, so a new contract probably cost more. ${apart(past)}${borrows ? loansSaid(past.loans, each.map(({ year }) => year)) : ''}${unmarked(each.map(({ year }) => year).filter((year) => known.get(year)!.highInflation === null))}One home can do much better or worse than the average.`,
+    note: `${sinceWhen(past, held, borrows)} Costs: as above. ${values.buying.tax_on_gains ? 'After' : 'Before'} tax on gains of the money invested, and without any on the home. The renter’s money is in ten-year government bonds of the year of buying${held > 10 ? ', and then in those of ten years later' : ''}, whatever return is chosen above. ${inMoney ? 'Past prices are worked out from the price above. ' : ''}Past rents are worked out from the rent above, by the rents of people who already rent, so a new contract probably cost more. ${apart(past)}${borrows ? loansSaid(past, each.map(({ year }) => year)) : ''}${unmarked(each.map(({ year }) => year).filter((year) => known.get(year)!.highInflation === null))}One home can do much better or worse than the average.`,
   }
 }
 export type PastView = NonNullable<ReturnType<typeof pastView>>
@@ -489,9 +528,10 @@ export type PastView = NonNullable<ReturnType<typeof pastView>>
 export function letPastView(costs: HomeCosts, changes: HomeChanges, asked: number) {
   const found = pastOf(costs, changes, asked, true)
   if (!found) return null
-  const { past, values, borrows, held, holds, overlaps } = found, letting = lettingOf(values)
+  const { past, values, borrows, known, held, holds, overlaps, gaps, inFull } = found, letting = lettingOf(values)
+  const rateAt = ({ home, path }: NonNullable<ReturnType<typeof boughtIn>>, own: number) => { const { flows } = letHome({ ...home, own }, { ...letting, own }, path, held), one = rateOf(flows); return { ...one, lost: one.rate === null ? lostMoney(flows) : one.rate < 0 } }
   const each = found.each.map(({ year, home, path }) => {
-    const rate = (own: number) => { const { flows } = letHome({ ...home, own }, { ...letting, own }, path, held), one = rateOf(flows); return { ...one, lost: one.rate === null ? lostMoney(flows) : one.rate < 0 } }
+    const rate = (own: number) => rateAt({ home, path }, own)
     return { year, bonds: bondsOver(path, held) * 100, loan: borrows ? rate(letting.own) : null, without: rate(1) }
   })
   const main = (item: typeof each[number]) => item.loan ?? item.without, beat = each.filter((item) => (main(item).rate ?? -Infinity) > item.bonds).length
@@ -500,12 +540,16 @@ export function letPastView(costs: HomeCosts, changes: HomeChanges, asked: numbe
   return {
     held, holds, title: pastTitle(held, true), overlaps, withLoan: borrows, about: `Return on own money a year, after costs and tax on rent${borrows ? '' : ', bought without a loan'}`,
     headline: `${borrows ? 'With a loan, letting' : 'Letting'} returned more than bonds in ${beat} of ${each.length} years`,
-    items: each.map(({ year, loan, without, bonds }) => ({ year, loan: loan?.rate ?? null, without: without.rate, bonds, none: noneOf(loan, without) })),
+    // A year without a loan rate has its place too, with what the same home returned without a loan.
+    items: [...each.map(({ year, loan, without, bonds }) => ({ year, loan: loan?.rate ?? null, without: without.rate, bonds: bonds as number | undefined, none: noneOf(loan, without), said: undefined as string | undefined })), ...gaps.map(({ year, lacks, said, why }) => {
+      const was = inFull.includes(year) ? boughtIn(known, year, found.home, past.now) : null
+      return { year, loan: null, without: was && rateAt(was, 1).rate, bonds: was ? bondsOver(was.path, held) * 100 : undefined, none: said, said: why ? `${lacks === 'No loan rate' ? 'loan rates' : 'bond yields'} ${why}` : undefined }
+    })].sort((a, b) => a.year - b.year),
     stats: [
       ...(ranked.length ? [{ label: 'Best year to have bought', value: String(best.year), note: upper(returned(best)) }, { label: 'Worst year to have bought', value: String(worst.year), note: upper(returned(worst)) }] : []),
       { label: 'Years with a loss', value: `${each.filter((item) => main(item).lost).length} of ${each.length}`, note: borrows ? `With the loan. Without it, ${each.filter(({ without }) => without.lost).length}` : undefined },
     ] satisfies HomeStat[],
-    note: `${sinceWhen(past, held, borrows)} Costs as in the first year below. Past rents are worked out from today’s rent, by the rents of people who already rent. ${apart(past)}${borrows ? loansSaid(past.loans, each.map(({ year }) => year)) : ''}Bonds are before tax.${borrows ? ` Loan interest is ${letting.lossOff > 0 ? '' : 'not '}taken off the rent for tax.` : ''}`,
+    note: `${sinceWhen(past, held, borrows)} Costs as in the first year below. Past rents are worked out from today’s rent, by the rents of people who already rent. ${apart(past)}${borrows ? loansSaid(past, each.map(({ year }) => year)) : ''}Bonds are before tax.${borrows ? ` Loan interest is ${letting.lossOff > 0 ? '' : 'not '}taken off the rent for tax.` : ''}`,
   }
 }
 /** The length that the past opens on: ten years, or the longest under it. */
