@@ -20,8 +20,12 @@ without UI/browser assertions. Adding any UI path restores full browser QA.
 Package dependencies, runtime scripts and QA harness/workflow changes always
 select the full candidate. So does a file that a page, a route or a browser
 test reads, straight or through others, such as most of `lib/`: the classifier
-follows the imports. What only the two metadata files read needs their build. Only a package.json `scripts.test` edit can stay on
-the non-visual path. Mixed changes never use the narrowest file's scope.
+follows the imports. What only the two metadata files read needs their build. A
+file that is gone, by deletion or by another name, has no reader left to
+follow, so it selects the full candidate too, unless it was a unit test
+(`tests/**/*.test.*`), under `docs/` or a `.md` file. Only a package.json
+`scripts.test` edit can stay on the non-visual path. Mixed changes never use
+the narrowest file's scope.
 
 CI calls the same canonical `npm run verify`, `npm run build` and
 `npm run qa:browser` commands as `qa:frontend`, as separate timed steps. It does

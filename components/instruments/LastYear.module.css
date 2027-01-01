@@ -3,7 +3,7 @@
   gap: 0.375rem;
 }
 
-.line {
+.line.line {
   height: 64px;
   margin-top: 0.25rem;
 }
