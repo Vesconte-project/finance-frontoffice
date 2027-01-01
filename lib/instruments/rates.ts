@@ -114,3 +114,6 @@ export function snapshotsOf({ months, values }: Pick<CurveHistory, 'months' | 'v
 }
 /** The date the field opens on: the summer before the crisis of 2008, or the last. */
 export const fieldOpens = (dates: readonly InstrumentDate[]) => (dates.includes('2007-06') ? '2007-06' : LAST_OF(dates))
+
+/** What each tab of government bonds is drawn from. */
+export type YieldTab = { id: string; name: string; page: string; /** The maturity of the address. */ line: string; /** The same, or null for the one the page opens on. */ own: string | null; /** The past day it is read on. */ known: string | null }

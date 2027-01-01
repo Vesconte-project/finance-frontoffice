@@ -112,7 +112,7 @@
 .index a:hover, .index a:focus-visible { color: var(--color-accent); }
 .editorial { min-width: 0; max-width: 780px; }
 .intro { max-width: 680px; margin: 0 0 34px; color: var(--color-text-primary); font-size: clamp(1.2rem, 2.1vw, 1.65rem); line-height: 1.4; letter-spacing: normal; }
-.methodSection { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 20px; padding: 26px 0; border-top: 1px solid var(--research-line); scroll-margin-top: 108px; }
+.methodSection { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 20px; padding: 26px 0; border-top: 1px solid var(--research-line); scroll-margin-top: max(var(--stop-under, 0px), 108px); }
 .sectionLabel { color: var(--color-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .methodSection h2 { margin: 0; color: var(--color-text-primary); font-size: clamp(1.2rem, 2vw, 1.55rem); letter-spacing: normal; }
 .sectionCopy { max-width: 650px; margin: 9px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.55; }

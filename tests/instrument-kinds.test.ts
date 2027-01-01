@@ -86,6 +86,7 @@ test('a page of an instrument is made in one way: its route files only name its 
   const loading = "export { InstrumentLoading as default } from '@/components/instruments/InstrumentTabs'\n"
   const filesOf = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((name) => name.replaceAll('\\', '/')).filter((name) => /\.\w+$/.test(name)).sort()
   const sourceIn = (text: string) => { const name = text.match(/^import source from '@\/components\/instruments\/pages\/([\w-]+)'$/m)?.[1]; assert.ok(name && existsSync(`components/instruments/pages/${name}.tsx`), text); return name }
+  const nameOf = (file: string) => file.split('-').map((word) => word[0]!.toUpperCase() + word.slice(1)).join('')
   const all = Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]
   assert.equal(new Set(all.map((kind) => INSTRUMENT_KINDS[kind].basePath)).size, all.length, 'two kinds at one place')
   const folders: string[] = []
@@ -93,6 +94,7 @@ test('a page of an instrument is made in one way: its route files only name its 
     const { basePath: place, tabs } = INSTRUMENT_KINDS[kind], own = kind === 'company', folder = `${app}${place}/${own ? '[ticker]' : '[slug]'}`, read = (file: string) => readFileSync(`${folder}/${file}`, 'utf8')
     folders.push(`${folder}/`)
     const layout = read('layout.tsx'), source = sourceIn(layout)
+    assert.equal(source, kind, 'the file of a kind has its name')
     assert.equal(read('loading.tsx'), loading, folder)
     if (!own) {
       assert.deepEqual(filesOf(folder), ['[[...tab]]/page.tsx', 'layout.tsx', 'loading.tsx'], folder)
@@ -105,10 +107,21 @@ test('a page of an instrument is made in one way: its route files only name its 
     assert.deepEqual(filesOf(folder), ['layout.tsx', 'loading.tsx', ...keys.map((key) => (key === first ? 'page.tsx' : `${key}/page.tsx`))].sort(), folder)
     assert.equal(layout, `import { instrumentLayout, tickerMetadata } from '${route}'\nimport source from '${pages}/${source}'\n\nexport const generateMetadata = tickerMetadata\nexport default instrumentLayout(source)\n`, folder)
     for (const key of keys) {
-      const name = `Company${key.split('-').map((word) => word[0]!.toUpperCase() + word.slice(1)).join('')}`
+      const name = nameOf(`company-${key}`)
       const file = key === first ? 'page.tsx' : `${key}/page.tsx`, text = read(file)
       assert.equal(text.replace("export const dynamic = 'force-dynamic'\n", ''), `import ${name} from '${pages}/company-${key}'\nimport source from '${pages}/${source}'\nimport { tickerTab } from '${route}'\n\nconst tab = tickerTab(source, '${key}', ${name})\nexport const generateMetadata = tab.metadata\nexport default tab.Page\n`, `${folder}/${file}`)
     }
+  }
+  // What a page draws: a file for the kind, and one for each tab of it that has figures, which the kind names and nothing else does.
+  const own = 'components/instruments/pages', drawn = new Map(all.map((kind) => [kind, INSTRUMENT_KINDS[kind].tabs.map(({ key }) => key).filter((key) => existsSync(`${own}/${kind}-${key}.tsx`))]))
+  assert.deepEqual(filesOf(own), [...drawn].flatMap(([kind, tabs]) => [`${kind}.tsx`, ...tabs.map((tab) => `${kind}-${tab}.tsx`)]).sort())
+  for (const [kind, tabs] of drawn) {
+    assert.ok(tabs.includes('overview'), kind)
+    for (const tab of tabs) assert.deepEqual(readFileSync(`${own}/${kind}-${tab}.tsx`, 'utf8').match(/^export .*?(?=\()/gm), [`export default async function ${nameOf(`${kind}-${tab}`)}`], `${kind}-${tab}`)
+    if (kind === 'company') continue
+    const text = readFileSync(`${own}/${kind}.tsx`, 'utf8')
+    assert.deepEqual([...text.matchAll(/^import (\w+) from '@\/components\/instruments\/pages\/([\w-]+)'$/gm)].map(([, name, file]) => `${name} ${file}`).sort(), tabs.map((tab) => `${nameOf(`${kind}-${tab}`)} ${kind}-${tab}`).sort(), kind)
+    for (const tab of tabs) assert.match(text, new RegExp(`^ +(?:\\.\\.\\..*\\{ )?'?${tab}'?: \\(.*\\) => ${nameOf(`${kind}-${tab}`)}\\(`, 'm'), `${kind}-${tab}`)
   }
   // Nothing else under `app/` draws one, but the gallery, which is never on production.
   const others = filesOf('app').map((file) => `app/${file}`).filter((file) => /\.tsx?$/.test(file) && !folders.some((folder) => file.startsWith(folder)) && !file.startsWith(`${app}/qa/`))

@@ -409,7 +409,7 @@ test('a change that starts before its period says since when, beside it or in th
   both((moved) => draw('components/instruments/LastYear.tsx', 'default', { name: 'Qa', change: moved }), /3\.2% in 12 months$/, /3\.2% since Nov 3, 2025$/)
   const ties = (moved) => [{ key: 'a', kind: 'index', name: 'Qa One', short: 'One', href: '/indexes/a', group: 'Indexes', link: linkOf(0.8, 60, 1), basis: '60 months', mini: [1, 2], change: moved }]
   both((moved) => draw('components/instruments/Related.tsx', 'default', { label: 'related', name: 'Qa', line: [1, 2], connections: ties(moved) }), /Closest 12 months Qa One \+0\.80 \([^)]+\), luck less than 1 in 100 \+3\.2%/, /Closest 12 months Qa One \+0\.80 \([^)]+\), luck less than 1 in 100 since Nov 3, 2025 \+3\.2%/)
-  const { yearFigure } = load('components/instruments/pages/fund-cells.tsx')
+  const { yearFigure } = load('components/instruments/blocks/fund-cells.tsx')
   both((moved) => { const html = renderToStaticMarkup(yearFigure(undefined).cell({ change: moved, line: null, without: {}, name: 'Qa' })); return { html, text: textOf(html).trim() } }, /^\+3\.2%$/, /^\+3\.2% since Nov 3, 2025$/)
   // A column whose every row starts on one day says it once, in its head.
   const row = { key: '1y', name: '1 year', yield: 2, day: 0.01, month: 0.1, year: 0.3 }, table = (late) => draw('components/instruments/bonds/TermTable.tsx', 'default', { ariaLabel: 'x', rows: [row], late })
@@ -636,7 +636,7 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   assert.doesNotMatch(both, /Qa Quotes/)
   // One on its way holds the whole body: nothing is drawn that it would move.
   const late = await at('united-states', new Promise(() => {}))
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
 })
 
@@ -798,7 +798,7 @@ test('a stretch nobody published that is open as the range starts leaves the lin
 })
 
 test('interest and world shares that are not what the contract says did not load, and those nobody sent wait', () => {
-  const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/pages/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
+  const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/blocks/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
   for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: part } } }), said)
   const bare = { terms: [], now: { key: 'now', label: 'Last close', date: '2026-12-22', values: { 1: null }, why: 'there are no yields of that day' }, past: [] }
   assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: bare } } } }), /No rates No rates on Dec 22, 2026: there are no yields of that day\./)

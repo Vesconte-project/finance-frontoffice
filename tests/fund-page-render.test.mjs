@@ -46,7 +46,7 @@ function load(file) {
   return exports
 }
 
-const [{ Exposure }, { Holdings }, { Income }, { Overview }, { Returns }] = ['exposure', 'holdings', 'income', 'overview', 'returns'].map((tab) => load(`components/instruments/pages/fund-${tab}.tsx`))
+const [{ Exposure }, { Holdings }, { Income }, { Overview }, { Returns }] = ['exposure', 'holdings', 'income', 'overview', 'returns'].map((tab) => load(`components/instruments/blocks/fund-${tab}.tsx`))
 const read = load('lib/instruments/fund-reader.ts')
 const FilterChip = load('components/ui/FilterChip.tsx').default
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
@@ -245,7 +245,7 @@ test('the page of a fund asks for nothing of Exposure that the fund is known not
   const content = await load('components/instruments/pages/fund.tsx').default.find('QAFLB'), { sawPart } = load('lib/instruments/listed-funds.ts')
   // One tab is known; the other comes with its answer.
   assert.deepEqual([Object.keys(content.tabs), Object.keys(content.unsure)], [['overview', 'holdings', 'exposure', 'returns', 'income'], ['income']])
-  const drawn = async () => { asked.length = 0; const { type, props } = content.tabs.exposure({}), { river, moves } = type(props).props; await new Promise((resolve) => { setTimeout(resolve) }); return [river !== null, moves !== null, [...new Set(asked)].filter((name) => name !== 'about').sort().join()] }
+  const drawn = async () => { asked.length = 0; const { river, moves } = (await content.tabs.exposure({})).props; await new Promise((resolve) => { setTimeout(resolve) }); return [river !== null, moves !== null, [...new Set(asked)].filter((name) => name !== 'about').sort().join()] }
   assert.deepEqual(await drawn(), [true, true, 'exposure,members'])
   sawPart('QAFLB', 'list', true)
   sawPart('QAFLB', 'spread', false)

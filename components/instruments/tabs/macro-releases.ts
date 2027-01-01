@@ -1,2 +1,2 @@
-export { Releases } from '@/components/instruments/pages/indicator-releases'
+export { Releases } from '@/components/instruments/blocks/indicator-releases'
 export { Here } from './here'

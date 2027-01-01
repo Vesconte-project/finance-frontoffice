@@ -24,7 +24,7 @@
 
 .next {
   /* A phone's company header is taller than the site's. */
-  scroll-margin-top: calc(var(--ticker-header-offset, 72px) + 3.5rem);
+  scroll-margin-top: max(var(--stop-under, 0px), 128px);
   display: grid;
   gap: 0.35rem;
   padding: 1rem 1.15rem;

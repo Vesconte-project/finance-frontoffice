@@ -7,7 +7,7 @@ import type { InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, Serie
 /**
  * The figures of a country that are read one way: as a line of its own, most of them beside the EU, and as a list of
  * countries. A figure is one entry of `COUNTRY_FIGURES`, with every word about it; `country-figures-reader.ts` reads
- * them and `components/instruments/pages/country-figures.tsx` draws them.
+ * them and `components/instruments/blocks/country-figures.tsx` draws them.
  */
 
 /** The backend does not know the figure yet: its block then keeps saying what it will show. Null is another thing: none of the sources has it for the country. */

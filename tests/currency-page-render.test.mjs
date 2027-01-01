@@ -311,7 +311,7 @@ test('a limit is said once on the Rates tab, and a failure in each block', async
 
 test('the Rates tab waits as one, and is drawn once', async () => {
   const late = (await currency('qa-mark', '', { rates: () => new Promise(() => {}) }, 'rates')).html
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
   assert.match(late, /role="status" aria-label="Loading /)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
   // What companies owe comes after the rates, and holds nothing.
