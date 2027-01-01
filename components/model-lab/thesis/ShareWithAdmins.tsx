@@ -54,7 +54,7 @@ export default function ShareWithAdmins({ thesisId, shared }: { thesisId: string
           <p id={`share-${thesisId}`} className="text-card-title text-content-primary">Share with the other admins?</p>
           <p className="text-body-sm text-content-muted">They can read it and select it as a candidate. Only you can edit it.</p>
           <div className="flex gap-2">
-            <button ref={shareRef} type="button" className={cn(buttonClass({ size: 'sm' }), 'disabled:opacity-50')} onClick={share} disabled={busy}>{busy ? 'Sharing…' : 'Share'}</button>
+            <button ref={shareRef} type="button" data-in-person="" className={cn(buttonClass({ size: 'sm' }), 'disabled:opacity-50')} onClick={share} disabled={busy}>{busy ? 'Sharing…' : 'Share'}</button>
             <Button size="sm" variant="ghost" onClick={() => { setConfirming(false); openRef.current?.focus() }}>Cancel</Button>
           </div>
         </div>

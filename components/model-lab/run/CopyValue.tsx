@@ -20,6 +20,7 @@ export default function CopyValue({ value, label, short = 12 }: { value: string;
       <span className="truncate font-mono text-[13px] text-content-primary" title={value}>{shown}</span>
       <button
         type="button"
+        data-in-person=""
         className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-content-muted hover:text-content-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
         aria-label={copied ? `${label} copied` : `Copy ${label}`}
         onClick={() => {

@@ -79,6 +79,7 @@ export default function HoldOutRunning({ testId, jobId, mark, canCancel, saidId 
             aria-disabled={busy || undefined}
             aria-busy={busy || undefined}
             data-cancel-holdout=""
+            data-in-person=""
           >
             {busy ? 'Cancelling…' : 'Cancel hold-out'}
           </button>
