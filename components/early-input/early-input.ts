@@ -54,6 +54,8 @@ function isAt(part: Element): boolean {
   const { top, bottom } = part.getBoundingClientRect()
   return (part.closest(ONE_OF) ?? part).contains(document.activeElement) && bottom > 0 && top < window.innerHeight
 }
+/** React tells a change when what is in the part is not what it saw there last: here it is told what it saw. */
+const saw = (part: Element, value: string) => (part as { _valueTracker?: { setValue: (value: string) => void } })._valueTracker?.setValue(value)
 /** A button that sends its form does so by itself, scripts or not. */
 const sends = (part: HTMLButtonElement) => part.form !== null && part.type === 'submit'
 
@@ -94,8 +96,10 @@ export function heard(event: Told) {
 /** React has a change, of the value that was chosen or of the old one. */
 export function changed({ target }: Told) {
   if (passing) return
-  if (target instanceof Element && isTicked(target)) told.add(target)
-  drop((one) => one.part === target && one.value === valueOf(one.part))
+  if (!(target instanceof Element) || !isTicked(target)) return drop((one) => one.part === target && one.value === valueOf(one.part))
+  told.add(target)
+  // The reader's latest choice: what waited of this box, or of its group, was before it.
+  drop((one) => one.kind === 'value' && isOneOf(one.part, target))
 }
 /** React holds the part that was asked. */
 export function answers() { answered = true }
@@ -113,8 +117,7 @@ function pass({ part, kind, value, event }: Early) {
       else { part.checked = part.defaultChecked; part.click() }
     } else if (isTyped(part) && part.value === value && value !== part.defaultValue) {
       // React passes over a value that it has seen: it is told that it saw the first one. The field is not written in.
-      const seen = (part as { _valueTracker?: { setValue: (value: string) => void } })._valueTracker
-      seen?.setValue(part.defaultValue)
+      saw(part, part.defaultValue)
       part.dispatchEvent(new Event('input', { bubbles: true }))
     }
   } finally { passing = false }
@@ -148,6 +151,9 @@ function tryAgain() {
 }
 
 function note(event: EarlyEvent) {
+  const { type, target } = event
+  // A box that is put back while its tick still waits is as its part knows it: told of a change, the part would take it for the tick.
+  if (!passing && type === 'click' && target instanceof Element && isTicked(target) && target.checked === target.defaultChecked && early.some((one) => one.part === target)) saw(target, String(target.checked))
   // A click that the site makes is not the reader's.
   const of = passing || (event.type === 'click' && !event.isTrusted) ? null : partOf(event)
   if (!of || (of.kind === 'key' && !KEYS.test((event as KeyboardEvent).key))) return
