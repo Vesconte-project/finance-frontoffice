@@ -216,7 +216,7 @@ export default function RunProgress({ initial, remove }: { initial: Run; remove?
 
       {!ended ? (
         <div className="flex flex-wrap gap-2">
-          <button ref={cancelRef} type="button" onClick={cancel} aria-disabled={cancelling || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'aria-disabled:opacity-50')}>
+          <button ref={cancelRef} type="button" data-in-person="" onClick={cancel} aria-disabled={cancelling || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'aria-disabled:opacity-50')}>
             {cancelling ? 'Cancelling…' : `Cancel ${RUN.one}`}
           </button>
         </div>

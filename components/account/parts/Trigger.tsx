@@ -43,6 +43,8 @@ export default function Trigger({ ref, className, children, look = 'secondary', 
       data-pending={pending ? '' : undefined}
       data-look={look}
       data-account-part={part}
+      // What opens a dialog can wait for the page; what acts at once is only for a press that the page hears.
+      data-in-person={opens ? undefined : ''}
       onClick={() => {
         if (!pending) onPress()
       }}

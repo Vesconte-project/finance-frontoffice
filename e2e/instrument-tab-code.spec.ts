@@ -272,7 +272,7 @@ async function withoutScripts(page: Page) {
   return () => go()
 }
 
-test('what is pressed and chosen before any script has come is done once the tab answers, as often as it was pressed', async ({ page }) => {
+test('what is pressed and chosen before any script has come is done once the tab answers, and the same button pressed again counts once', async ({ page }) => {
   let come = await withoutScripts(page)
   await page.goto('/countries/qa-north', { waitUntil: 'commit' })
   const span = chapter(page, 'study').getByRole('radio', { name: '5Y', exact: true })
@@ -287,12 +287,12 @@ test('what is pressed and chosen before any script has come is done once the tab
   const slider = page.locator('input[type="range"]').filter({ visible: true }).first(), earlier = page.getByRole('button', { name: 'Earlier date' }).filter({ visible: true }).first(), last = Number(await slider.inputValue())
   for (let press = 0; press < 3; press += 1) await earlier.click()
   come()
-  await expect(slider).toHaveValue(String(last - 3), { timeout: 15_000 })
+  await expect(slider).toHaveValue(String(last - 1), { timeout: 15_000 })
   // Passed on once, and a press that is heard is not passed on again.
   await earlier.click()
-  await expect(slider).toHaveValue(String(last - 4))
+  await expect(slider).toHaveValue(String(last - 2))
   await page.waitForTimeout(300)
-  await expect(slider).toHaveValue(String(last - 4))
+  await expect(slider).toHaveValue(String(last - 2))
 })
 
 test('the keys pressed in a drawing and in a row of choices before any script has come count, each once', async ({ page }) => {
