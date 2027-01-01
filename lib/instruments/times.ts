@@ -40,8 +40,10 @@ export type TimesPeriods = {
   /** Whose inflation, and since when it is known. Null where no series is known. */
   inflation: { key: string; name: string; above: number; since: number | null } | null
   today: readonly TimesPeriod[]
-  /** Whose inflation is taken out of a change or stands beside it: that of the money. Null where nobody says it. */
-  moneyInflation: { key: string; name: string } | null
+  /** Whose inflation is taken out of a change or stands beside it, and its newest month: that of the money. Null where nobody says it. */
+  moneyInflation: { key: string; name: string; month: string } | null
+  /** The figure is an inflation itself: that of its place beside it would be the same one twice. */
+  ofInflation: boolean
   /** The years of high inflation, the newest first. */
   runs: readonly TimesPeriod[]
   before: { since: string; runs: readonly { from: number; to: number }[] } | null
@@ -71,12 +73,15 @@ export const lineWords = ({ basis, every }: Pick<LineOf, 'basis' | 'every'>): st
  * What the lines of some rows are: `all` is that of the newest one, said once over them, and `of` is what another row says beside
  * its name. Two lines of one basis are told apart by their titles.
  */
-export function linesOf(rows: readonly (LineOf | null)[]): { all: string; of: (row: LineOf | null) => string | null } {
+export function linesOf(rows: readonly (LineOf | null)[]): { all: string; /** That of the newest one. */ title: string | null; of: (row: LineOf | null) => string | null } {
   const first = rows.find((row) => row !== null) ?? null, all = first ? lineWords(first) : ''
-  return { all, of: (row) => { if (!row || !first) return null; const words = lineWords(row); return words !== all ? words || 'daily price' : row.title !== first.title ? row.title : null } }
+  return { all, title: first?.title ?? null, of: (row) => { if (!row || !first) return null; const words = lineWords(row); return words !== all ? words || 'daily price' : row.title !== first.title ? row.title : null } }
 }
 const inMoney = (currency: string | null) => (currency ? `in ${moneyWords(currency)}` : null)
 const joined = (...parts: readonly (string | null | undefined | false)[]) => parts.filter(Boolean).join(', ')
+
+/** What a line is, without what its title says already: "front contract" of "(QAX), front futures contract". */
+const unsaid = (title: string, words: string) => words.split(', ').filter((word) => !title.toLowerCase().replace('futures ', '').includes(word)).join(', ')
 
 /* ---------- Falls ---------- */
 
@@ -96,11 +101,11 @@ export const fundNote = (list: FallList | null, what: 'falls' | 'returns') =>
   (list?.index.kind === 'fund' && list.currency === 'USD' && list.key !== 'world' && list.key !== 'country:united-states' ? `A fund priced in US dollars: its ${what} include the change of the currency.` : null)
 
 /** What the falls are of, over them. */
-export function fallsMeta({ of, list, rows }: Pick<TimesFalls, 'of' | 'rows'> & { list: FallList }, { id, name, currency }: { id: string; name: string; currency: string | null }): string {
+export function fallsMeta({ of, list, rows }: Pick<TimesFalls, 'of' | 'rows'> & { list: FallList }, { id, name, currency, chosen = false }: { id: string; name: string; currency: string | null; /** The reader chose a line of it, which is then named. */ chosen?: boolean }): string {
   if (of === 'own') return opening(joined(list.index.id !== id && list.index.name, 'below the last high', lineWords(list), inMoney(list.currency)))
   const own = rows.find((row) => row.own)?.own ?? null, points = own?.unit === 'points', one = !points && currency === list.currency
-  const shares = joined(sharesName(list), list.basis === 'with_dividends' && 'with dividends', !one && inMoney(list.currency)), words = linesOf(rows.map((row) => row.own)).all
-  const about = joined(name, words, points ? 'in points' : !one && inMoney(currency))
+  const shares = joined(sharesName(list), list.basis === 'with_dividends' && 'with dividends', !one && inMoney(list.currency)), lines = linesOf(rows.map((row) => row.own)), called = (chosen && lines.title) || name
+  const about = joined(called, unsaid(called, lines.all), points ? 'in points' : !one && inMoney(currency))
   return joined(`${shares}, high to low, and ${about}${about === name ? '' : ','} over the same dates`, one && inMoney(currency))
 }
 
@@ -118,21 +123,27 @@ export const fallsDrawn = ({ rows, below }: Pick<TimesFalls, 'rows' | 'below'>):
   falls: rows.map(({ from, low, running, change, monthsDown, recovered, monthsBack }) => ({ key: from, label: fallName({ from, low }), dates: fallDates({ from, low, running }), running, from, low, depth: change, monthsDown, recovered, monthsBack })),
 })
 /** "9 months down, 15 back", and when the old high was reached again: the first price there is, of one that was running already. */
-export function fallWords({ monthsDown, monthsBack, recovered, running = false }: Pick<ShareFall, 'monthsDown' | 'monthsBack' | 'recovered'> & { running?: boolean }): { length: string; back: string } {
+export function fallWords({ monthsDown, monthsBack, recovered, running = false, now = null }: Pick<ShareFall, 'monthsDown' | 'monthsBack' | 'recovered'> & { running?: boolean; now?: number | null }): { length: string; back: string } {
   const back = recovered !== null && monthsBack !== null
-  return { length: opening(`${months(monthsDown)} down${back ? `, ${monthsBack ? monthsBack : months(0)} back` : ''}`), back: back ? `${running ? 'First price' : 'Old high'} again ${monthYear(recovered)}` : 'Not yet back' }
+  return { length: opening(`${months(monthsDown)} down${back ? `, ${monthsBack ? monthsBack : months(0)} back` : ''}`), back: back ? `${running ? 'First price' : 'Old high'} again ${monthYear(recovered)}` : `Not yet back${now === null ? '' : `, now ${formatInstrumentValue(now, PERCENT)}`}` }
 }
 
 const NO_CHANGE: Readonly<Record<Every, string>> = { day: 'High and low on one day', month: 'High and low in one month', quarter: 'High and low in one quarter', half_year: 'High and low in one half year', year: 'High and low in one year' }
 /** In the place of its change over the dates of a fall. */
 export const ownNone = ({ why, every, unit }: OwnFall): string => (why === 'same_period' ? NO_CHANGE[every] : why === 'zero_or_below' ? 'Price at or below zero' : why === 'counted_in_two_ways' ? RECOUNTED_ALONE : unit === 'points' ? 'No figure then' : 'No price then')
 /** When it was where it had been before the fall: the month, and how long after the low of the shares. */
-export function ownBack({ change, back, monthsBack, why, unit }: OwnFall): { when: string; after?: string } | null {
-  if (back !== null) return { when: monthYear(back), ...(monthsBack === null ? {} : { after: `${opening(months(monthsBack))} after the low` }) }
+/** A phone has no heading over it, and says back after it. */
+export const NOT_YET = 'Not yet'
+export function ownBack({ change, back, monthsBack, why, unit }: OwnFall): { when: string; /** It is a month. */ dated?: true; after?: string } | null {
+  if (back !== null) return { dated: true, when: monthYear(back), ...(monthsBack === null ? {} : { after: `${opening(months(monthsBack))} after the low` }) }
   if (change === null) return null
-  return { when: why === 'not_back' ? 'Not yet' : why === 'not_below' ? 'Was not below it' : unit === 'points' ? 'Not known' : 'Prices missing' }
+  return { when: why === 'not_back' ? NOT_YET : why === 'not_below' ? 'Was not below it' : why === 'counted_in_two_ways' ? RECOUNTED_ALONE : unit === 'points' ? 'Not known' : 'Prices missing' }
 }
-export const ownChange = ({ change, unit }: { change: number; unit: 'percent' | 'points' }) => formatSignedInstrumentValue(change, unit === 'points' ? { kind: 'index', decimals: 2 } : WHOLE)
+export const ownChange = ({ change, unit }: { change: number; unit: 'percent' | 'points' }) => formatSignedInstrumentValue(change, unit === 'points' ? { kind: 'index', decimals: 2 } : wholeOf(change))
+/** Which way a bar goes, by the figure that is written: one that is written as zero has no colour. Points have none either. */
+export function sideOf(change: number, unit: 'percent' | 'points', decimals = wholeOf(change).decimals): 'up' | 'down' | 'neutral' {
+  return unit === 'points' || Number(change.toFixed(decimals)) === 0 ? 'neutral' : change < 0 ? 'down' : 'up'
+}
 
 /** What it did not live through: how many, from when to when, and which. */
 export function fallsBefore({ since, falls }: NonNullable<TimesFalls['before']>, unit: 'percent' | 'points'): { name: string; dates: string; says: string } {
@@ -145,6 +156,9 @@ const noneBefore = (since: string, unit: 'percent' | 'points') => `No ${unit ===
 /* ---------- Periods ---------- */
 
 export const WHOLE: InstrumentUnit = { kind: 'percent', decimals: 0 }
+const PERCENT = { kind: 'percent' } as const
+/** Whole percents, and a tenth under one: a fall of 0.4% is not 0%. */
+export const wholeOf = (value: number): { kind: 'percent'; decimals: 0 | 1 } => ({ kind: 'percent', decimals: value !== 0 && Math.abs(value) < 1 ? 1 : 0 })
 const SPAN: Readonly<Record<string, string>> = { '1Y': '1 year', '3Y': '3 years', '10Y': '10 years' }
 /** "10 years", "Since 1929", "1973–82". */
 export function periodName({ key, from }: Pick<TimesPeriod, 'key' | 'from'>): string {
@@ -158,20 +172,29 @@ export const periodNone = (why: PeriodWhy | null) => PERIOD_NONE[why ?? 'no_pric
 export const periodsNone = (why: 'no_value' | 'no_change', falls: FallsNone | null, kind: string) => (kind === 'country' && falls === 'no_index' ? NO_INDEX : kind === 'country' && falls === 'index_unavailable' ? FALLS_NONE[falls] : why === 'no_value' ? 'No prices' : 'No change to count')
 
 /** What the change is and what it is counted in. A price nobody earned is no return. `of`: whose line it is, where it has another name than the page. */
-export function periodsWords({ measure, today, runs }: Pick<TimesPeriods, 'today' | 'runs'> & { measure: Measure }, { kind, currency, of }: { kind: string; currency: string | null; of?: string | null }): { meta: string; change: string } {
-  const all = joined(of, linesOf([...today, ...runs]).all)
+export function periodsWords({ measure, today, runs }: Pick<TimesPeriods, 'today' | 'runs'> & { measure: Measure }, { kind, currency, of, chosen = false }: { kind: string; currency: string | null; of?: string | null; chosen?: boolean }): { meta: string; change: string } {
+  const lines = linesOf([...today, ...runs]), title = chosen ? lines.title : null, all = joined(of, title, unsaid(title ?? '', lines.all))
   if (measure === 'points') return { meta: opening(all), change: 'Change in points' }
   if (measure === 'change') return { meta: opening(joined(all, kind !== 'currency' ? inMoney(currency) : inMoney(currency) ?? 'against a basket of currencies', kind === 'currency' && 'without interest', 'before inflation')), change: 'Change a year' }
   return { meta: opening(joined(all, inMoney(currency))), change: `${kind === 'commodity' ? 'Change' : 'Return'} a year, after inflation` }
 }
-/** The periods end with the newest month whose inflation is out, which is not today. */
-export const todayName = (today: readonly TimesPeriod[]) => { const to = today.find((row) => row.to)?.to; return to ? `To ${monthYear(to)}` : 'To the newest month' }
+/**
+ * A return after inflation ends with the newest month whose inflation is out. A change that inflation only stands beside goes to
+ * its own last day, and the inflation then ends earlier: its month is said.
+ */
+export function todayName({ today, measure, moneyInflation: money, ofInflation }: Pick<TimesPeriods, 'today' | 'measure' | 'moneyInflation' | 'ofInflation'>): string {
+  const to = today.find((row) => row.to)?.to
+  if (!to) return 'To the newest month'
+  return `To ${monthYear(to)}${!ofInflation && measure !== 'after_inflation' && money && monthOf(money.month) < monthOf(to) ? `, inflation to ${monthYear(money.month)}` : ''}`
+}
+/** The fall is of the price as it was paid, beside a return that inflation is taken out of. */
+export const deepestName = (measure: Measure) => (measure === 'after_inflation' ? 'Deepest fall, before inflation' : 'Deepest fall')
 export const runsName = ({ key, name, above }: NonNullable<TimesPeriods['inflation']>) => (key === 'US' ? `Years of US inflation above ${above}%` : `Years of inflation above ${above}%, ${name}`)
 /** The column of inflation: whose it is, where it is not the place whose years of high inflation follow. */
 export const inflationName = ({ inflation, moneyInflation: money }: Pick<TimesPeriods, 'inflation' | 'moneyInflation'>) => (!money || money.key === inflation?.key ? 'Inflation' : money.key === 'US' ? 'US inflation' : `${money.name} inflation`)
 /** One place in the whole column: the inflation of a run is that of its home, and another money has its own over the same dates. */
 export const inflationOf = ({ inflation, inflationBetween }: TimesPeriod, { inflation: home, moneyInflation: money }: Pick<TimesPeriods, 'inflation' | 'moneyInflation'>) => (money && money.key !== home?.key ? inflationBetween : inflation)
-export const noInflation = ({ inflation, moneyInflation }: Pick<TimesPeriods, 'inflation' | 'moneyInflation'>) => (inflation ? null : moneyInflation ? 'No inflation figures for its own country.' : 'No inflation figures to compare.')
+export const noInflation = ({ inflation, moneyInflation, ofInflation }: Pick<TimesPeriods, 'inflation' | 'moneyInflation' | 'ofInflation'>) => (inflation || ofInflation ? null : moneyInflation ? 'No inflation figures for its own country.' : 'No inflation figures to compare.')
 export const noRuns = ({ above, since }: NonNullable<TimesPeriods['inflation']>) => (since === null ? 'No whole year of inflation figures yet' : `No year above ${above}% since ${since}`)
 /** The times of high inflation before it had a price. */
 export function runsBefore({ since, runs }: NonNullable<TimesPeriods['before']>, measure: Measure): { name: string; dates: string; says: string } {

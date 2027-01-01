@@ -26,7 +26,7 @@ import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamenta
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
 import type { FundHoldings, FundIncome, FundMap, FundMapSoon, FundMoves, FundOverlap, FundOverview, FundRiver, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
-import { FALLS_TITLE, RETURNS_TITLE, type Times } from '@/lib/instruments/times'
+import type { Times } from '@/lib/instruments/times'
 
 const PERCENT = { kind: 'percent' } as const
 const BY_YEAR = 'clamp(15rem, 12rem + 8vw, 20rem)'
@@ -47,8 +47,8 @@ export function Overview({ code, page, study, times, timesHere, inside, related 
           : <ResearchChapter {...growth}><InstrumentPanel><StatePrompt id="company.prices.empty" params={{ ticker: code }} actions={() => null} /></InstrumentPanel></ResearchChapter>)}
       </Answered>
     )}>
-      <ResearchChapter id="falls" label={FALLS_TITLE}><FallsBlock {...both} waiting={<BeingBuilt height={240}>Each large fall of shares, and what the fund did from the same high to the same low.</BeingBuilt>} /></ResearchChapter>
-      <ResearchChapter id="returns" label={RETURNS_TITLE}><ReturnsBlock {...both} waiting={<BeingBuilt height={280}>The return of the fund after inflation: in recent years, since the first one and in years of high inflation.</BeingBuilt>} /></ResearchChapter>
+      <FallsBlock {...both} chapter="falls" waiting={<BeingBuilt height={240}>Each large fall of shares, and what the fund did from the same high to the same low.</BeingBuilt>} />
+      <ReturnsBlock {...both} chapter="returns" waiting={<BeingBuilt height={280}>The return of the fund after inflation: in recent years, since the first one and in years of high inflation.</BeingBuilt>} />
       <Answered answer={inside} name={map.label} ticker={code} page={page} first={study} minHeight="26rem" around={chapter(map)}>
         {({ map: now, next }) => (
           <ResearchChapter {...map}>

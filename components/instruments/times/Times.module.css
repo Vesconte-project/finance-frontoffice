@@ -331,3 +331,30 @@
     min-height: 44rem;
   }
 }
+
+/* A panel with other views. The room is that of the first one, and what stopped the whole page is said once, by its first block. */
+.whole {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.whole:has([data-stopped]) {
+  display: none;
+}
+
+.whole:not(:has([data-first])) :is(.ownRoom, .besideRoom, .returnsRoom) {
+  min-height: 0;
+}
+
+/* What waits is the place itself, not a card in a card. */
+.first [data-instrument-panel='loading'] {
+  min-height: 12rem;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+}
+
+.first [data-instrument-panel='loading']::before {
+  display: none;
+}

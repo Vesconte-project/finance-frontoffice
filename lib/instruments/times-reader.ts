@@ -49,20 +49,22 @@ const periodOf: Read<TimesPeriod> = (value, at) => {
   return one
 }
 const TODAY = ['1Y', '3Y', '10Y', 'All'], YEARS = /^\d{4}(-\d{4})?$/
-function periodsOf(value: unknown): TimesPeriods {
+function periodsOf(value: unknown, kind: InstrumentKind, name: string): TimesPeriods {
   const raw = object(value, 'periods'), measure = orNull(oneOf('after_inflation', 'change', 'points'))(raw.measure, 'periods.measure'), missing = orNull(oneOf('no_value', 'no_change'))(raw.missing, 'periods.missing')
   const inflation = orNull((sent, at) => { const one = object(sent, at); return { key: words(one.key, `${at}.key`), name: words(one.name, `${at}.name`), above: number(one.above, `${at}.above`), since: orNull(count)(one.since, `${at}.since`) } })(raw.inflation, 'periods.inflation')
-  const moneyInflation = orNull((sent, at) => { const one = object(sent, at); return { key: words(one.key, `${at}.key`), name: words(one.name, `${at}.name`) } })(raw.moneyInflation, 'periods.moneyInflation')
+  const moneyInflation = orNull((sent, at) => { const one = object(sent, at); return { key: words(one.key, `${at}.key`), name: words(one.name, `${at}.name`), month: day(one.month, `${at}.month`) } })(raw.moneyInflation, 'periods.moneyInflation')
   const today = each(periodOf)(raw.today, 'periods.today'), runs = each(periodOf)(raw.runs, 'periods.runs')
   if (!missing && (!measure || today.map(({ key }) => key).join() !== TODAY.join())) refuse('periods.today')
   if (runs.some(({ key }) => !YEARS.test(key))) refuse('periods.runs')
   newestFirst(runs, ({ key }) => key, 'periods.runs')
   const before = orNull((sent, at) => { const one = object(sent, at); return { since: day(one.since, `${at}.since`), runs: each((run, where) => { const { from, to } = object(run, where); return { from: count(from, `${where}.from`), to: count(to, `${where}.to`) } })(one.runs, `${at}.runs`) } })(raw.before, 'periods.before')
   if (before) newestFirst(before.runs, ({ from }) => from, 'periods.before')
-  return { measure, missing, inflation, moneyInflation, today, runs, before: before?.runs.length ? before : null }
+  // An indicator of inflation: by its name, or by the series that the years of its place are read from.
+  const series = raw.inflation === null ? null : object(raw.inflation, 'periods.inflation').title, ofInflation = kind === 'macro' && (/\binflation\b/i.test(name) || today.some(({ title }) => title !== null && title === series))
+  return { measure, missing, inflation, moneyInflation, ofInflation, today, runs, before: before?.runs.length ? before : null }
 }
 
 export function readTimes(payload: unknown, id: string, kind: InstrumentKind): Times {
-  const { raw } = headOf(payload, id, kind)
-  return { id, kind, currency: maybe(words)(raw.currency, 'currency'), falls: fallsOf(raw.falls), periods: periodsOf(raw.periods), sources: sourcesIn(raw.sources, { falls: 'Falls of shares', own: 'Changes by period', inflation_a_year: 'Inflation' }) }
+  const { raw, name } = headOf(payload, id, kind)
+  return { id, kind, currency: maybe(words)(raw.currency, 'currency'), falls: fallsOf(raw.falls), periods: periodsOf(raw.periods, kind, name), sources: sourcesIn(raw.sources, { falls: 'Falls of shares', own: 'Changes by period', inflation_a_year: 'Inflation' }) }
 }

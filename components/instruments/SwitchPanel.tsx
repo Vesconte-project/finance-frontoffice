@@ -15,6 +15,8 @@ export type PanelChoice = {
   defaultValue?: string
   /** For long names; more than five options are listed anyway. */
   listed?: boolean
+  /** Offered only while another choice is at this option of it: `['falls', 'own']`. It has no key in a combination it is not offered in. */
+  under?: readonly [choice: string, option: string]
 }
 
 /**
@@ -27,7 +29,7 @@ export type PanelChoice = {
  *
  * Usage: `<SwitchPanel title="Against others" choices={[period]} views={{ '1M': <RankedBars …/>, '1Y': <RankedBars …/> }} />`
  */
-export default function SwitchPanel({ title, meta, metas, note, notes, measure, choices, views, lead = false }: {
+export default function SwitchPanel({ title, meta, metas, note, notes, measure, choices: all, views, lead = false }: {
   /** Left out inside a chapter, whose heading says it. */
   title?: string
   meta?: ReactNode
@@ -43,6 +45,7 @@ export default function SwitchPanel({ title, meta, metas, note, notes, measure, 
 }) {
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({})
   const valueOf = (choice: PanelChoice) => chosen[choice.key] ?? choice.defaultValue ?? choice.options[0]?.key ?? ''
+  const choices = all.filter(({ under }) => !under || all.some((choice) => choice.key === under[0] && valueOf(choice) === under[1]))
   const at = choices.map(valueOf).join('/')
   const shown = choices.filter((choice) => offersChoice(choice.options))
   const controls = (place?: 'head' | 'foot') => (shown.length ? (

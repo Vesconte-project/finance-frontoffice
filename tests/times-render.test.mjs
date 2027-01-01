@@ -57,7 +57,7 @@ test('beside the falls of shares stands what the instrument did, and one row for
   const html = draw(FallsBlock, answer('crypto:qa-bit')), text = textOf(html)
   assert.match(text, /Prices in 2 of 7 falls since 1970/)
   assert.match(text, /−25%.*−57%/); assert.match(text, /−31%.*−44%/)
-  assert.match(text.replaceAll(' ,', ','), /5 earlier falls 1973 to 2009 No price before Jun 2014: not through 1973–74, 1987, 1990, 2000–02 or 2007–09/)
+  assert.match(text.replaceAll(' ,', ','), /5 earlier falls 1973 to 2009 No price before Sep 2014: not through 1973–74, 1987, 1990, 2000–02 or 2007–09/)
   assert.doesNotMatch(text, /Show all/)
   // Both bars of a row are on one scale: the deepest of all takes the most room.
   const longs = [...html.matchAll(/--long:([\d.]+)/g)].map(([, long]) => Number(long))
@@ -133,4 +133,44 @@ test('one that comes late is drawn in the room that was kept for it', () => {
   const came = answer('crypto:qa-bit')
   assert.match(draw(FallsBlock, came, { here: null }), /class="InPlaceOf\.place"[^>]*><div class="Times\.besideRoom">/)
   assert.doesNotMatch(draw(FallsBlock, came), /InPlaceOf/)
+})
+
+test('a level has where it ended and the highest it was, each under its own name', () => {
+  const html = draw(ReturnsBlock, answer('yields:qa-land', ({ periods }) => { Object.assign(periods.today[0], { level: 4.12, highest: 15.76 }) }), { title: 'Change by period' }), row = rowsOf(html).find((one) => one.startsWith('1 year'))
+  assert.match(textOf(html), /At the end Highest/)
+  assert.match(row, /At the end 4\.12% Highest 15\.76%/)
+})
+
+test('a fall before inflation says so beside a return after it, in the heading and on a phone', () => {
+  const html = draw(ReturnsBlock, answer('crypto:qa-bit'))
+  assert.equal(textOf(html).match(/Deepest fall, before inflation/g).length, 1)
+  assert.match(html, /role="columnheader">Deepest fall, before inflation</)
+  assert.match(textOf(draw(ReturnsBlock, answer('currency:qa-mark'), { title: 'Change by period' })), /Deepest fall To Dec 2026, inflation to Nov 2026/)
+})
+
+test('only a month is what it was back in', () => {
+  const html = draw(FallsBlock, answer('commodity:qa-oil', ({ falls }) => { Object.assign(falls.rows[1].own, { back: null, monthsBack: null, why: 'not_back' }); Object.assign(falls.rows[2].own, { back: null, monthsBack: null, why: 'counted_in_two_ways' }) })), rows = rowsOf(html)
+  assert.ok(!rows.some((row) => /Back (Was|Not|Counted)/.test(row)), rows.join('\n'))
+  assert.ok(rows.some((row) => /Was not below it$/.test(row)) && rows.some((row) => /Not yet back$/.test(row)) && rows.some((row) => /Counted in another way$/.test(row)) && rows.some((row) => /Back [A-Z][a-z]{2} \d{4} /.test(row)), rows.join('\n'))
+})
+
+test('a change that is written as zero has no colour', () => {
+  const bars = (change) => [...draw(FallsBlock, answer('commodity:qa-oil', ({ falls }) => { for (const { own } of falls.rows) if (own) own.change = change })).matchAll(/data-bar="(up|down|neutral)"/g)].map(([, side]) => side)
+  assert.ok(bars(-0.4).includes('down') && bars(0.4).includes('up'))
+  assert.ok(!bars(0.04).includes('up') && !bars(-0.04).includes('down') && bars(-0.04).includes('neutral'))
+})
+
+test('a page whose prices may not be shown says so once, and both blocks leave it', () => {
+  const refused = { state: 'refused' }
+  for (const Block of [FallsBlock, ReturnsBlock]) {
+    assert.equal(draw(Block, refused, { first: settled(refused), chapter: 'falls' }), '')
+    assert.notEqual(draw(Block, refused, { first: settled({ state: 'ready', data: {} }) }), '')
+  }
+})
+
+test('the country of its money is the one whose inflation it is read beside', () => {
+  for (const id of ['country:qa-north', 'index:qa-paid']) {
+    const text = textOf(draw(ReturnsBlock, answer(id)))
+    assert.match(text, /Years of inflation above 5%, Qa North/); assert.doesNotMatch(text, /US inflation/)
+  }
 })

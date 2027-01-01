@@ -81,6 +81,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Latest and past figures', 'The indicator over the years you choose, with its change over each period.', 'How fast it moved in recent months, beside its usual range.'),
       chapters: [
+        beside('the indicator'),
+        returns(CHANGES_TITLE, 'How far the indicator rose or fell in recent years, since it began and in years of high inflation.'),
         group('releases', undefined, [
           panel('Next release', 150, 130, 'The day and the hour of the next release, and the period it is about.'),
           panel('Releases', 150, 200, 'What each release said on its day, beside what is known of that period today.'),
@@ -226,7 +228,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Price', 'The price over the years you choose, with the events that moved it.', 'Stocks, demand and the price after inflation, each beside its usual range.'),
       chapters: [
         beside('the price'),
-        returns(RETURNS_TITLE, 'What the price did after inflation: in recent years, since the first one and in years of high inflation.'),
+        returns(CHANGES_TITLE, 'What the price did after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('deliveries', 'Price by delivery month', 220, 180, 'What is paid today for delivery in each month ahead, beside the same a year ago.'),
         positions('the commodity'),
         chapter('when-others-fall', '{name} and other assets', 270, 160, 'How the price did in the months when shares and bonds fell.'),
@@ -301,6 +303,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Policy rate', 'The bank’s policy rate over the years, with each decision marked.', 'Inflation, jobs and market rates, each beside its usual range.'),
       chapters: [
+        beside('the policy rate'),
+        returns(CHANGES_TITLE, 'How far the policy rate rose or fell in recent years, since it began and in years of high inflation.'),
         group('decisions', 'Rate decisions', [
           { ...panel('Next meeting', 260, 130, 'The day on which the bank next decides its rate.'), low: true },
           panel('Rate moves by bank', 260, 180, 'When this bank and the others raised and cut, meeting by meeting.'),
@@ -333,7 +337,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('10-year yield', 'What the 10-year bond has paid a year, over the years you choose, with the events that moved it.', 'The yield after inflation, the slope and the policy rate, each beside its usual range.'),
       chapters: [
         beside('the yield'),
-        returns(CHANGES_TITLE, 'How far the yield rose or fell: in recent years, since the first one and in years of high inflation.'),
+        returns(CHANGES_TITLE, 'How far the yield rose or fell in recent years, since it began and in years of high inflation.'),
         group('pay', 'Yields by maturity', [
           panel('Interest by maturity', 170, 130, 'What the same money lent earns in a year, from three months to thirty years.'),
           panel('Change in yields', 170, 130, 'How far each maturity moved over the last week and month.'),
@@ -429,7 +433,7 @@ export const INDEX_IN_POINTS: BuiltTab = {
   lead: chapter('study', 'Level', 280, 200, 'The level of the index over the years you choose, with its change in points.'),
   chapters: [
     beside('the level'),
-    returns(CHANGES_TITLE, 'How far the level rose or fell: in recent years, since the first one and in years of high inflation.'),
+    returns(CHANGES_TITLE, 'How far the level rose or fell in recent years, since it began and in years of high inflation.'),
     chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.'),
   ],
 }

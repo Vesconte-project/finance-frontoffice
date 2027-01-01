@@ -3,7 +3,7 @@ import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import { lateRows } from '@/lib/instruments/rows'
-import { fallDates, fallName, fallsBefore, linesOf, ownBack, ownChange, ownNone, sharesName, WHOLE, type FallList, type TimesFalls } from '@/lib/instruments/times'
+import { fallDates, fallName, fallsBefore, linesOf, ownBack, ownChange, ownNone, NOT_YET, sharesName, sideOf, wholeOf, type FallList, type TimesFalls } from '@/lib/instruments/times'
 import styles from './Times.module.css'
 
 const across = (value: number, most: number) => ({ '--from': '0%', '--long': Math.abs(value) / most }) as CSSProperties
@@ -20,7 +20,7 @@ export default function FallsBeside({ falls: { rows, before }, list, name }: { f
   const most = (values: readonly number[]) => Math.max(1e-9, ...values.map(Math.abs)), changes = own.flatMap(({ change }) => (change === null ? [] : [change])), shares = rows.map(({ change }) => change)
   const [ofShares, ofOwn] = points ? [most(shares), most(changes)] : [most([...shares, ...changes]), most([...shares, ...changes])]
   // Every bar leaves the room of the longest figure after it, and so both columns keep one scale.
-  const chars = Math.max(4, ...shares.map((value) => formatInstrumentValue(value, WHOLE).length), ...own.flatMap(({ change, unit }) => (change === null ? [] : [ownChange({ change, unit }).length])))
+  const chars = Math.max(4, ...shares.map((value) => formatInstrumentValue(value, wholeOf(value)).length), ...own.flatMap(({ change, unit }) => (change === null ? [] : [ownChange({ change, unit }).length])))
   const earlier = before && fallsBefore(before, points ? 'points' : 'percent')
   return (
     <div className={styles.table} data-table="falls" role="table" aria-label={`Falls of shares and ${name}`} style={{ '--chars': chars } as CSSProperties}>
@@ -34,11 +34,11 @@ export default function FallsBeside({ falls: { rows, before }, list, name }: { f
           return (
             <div key={fall.from} role="row" className={styles.row} data-late={late[index]}>
               <span role="rowheader" className={styles.name}>{fallName(fall)} <small>{fallDates(fall)}{line ? `, ${line}` : ''}</small></span>
-              <span role="cell" className={styles.track} data-bar="shares" style={across(fall.change, ofShares)}><i /><b>{formatInstrumentValue(fall.change, WHOLE)}</b></span>
+              <span role="cell" className={styles.track} data-bar="shares" style={across(fall.change, ofShares)}><i /><b>{formatInstrumentValue(fall.change, wholeOf(fall.change))}</b></span>
               {own && own.change !== null
-                ? <span role="cell" className={styles.track} data-bar={points ? 'neutral' : own.change < 0 ? 'down' : 'up'} style={across(own.change, ofOwn)}><i /><b>{ownChange({ change: own.change, unit: own.unit })}</b></span>
+                ? <span role="cell" className={styles.track} data-bar={sideOf(own.change, own.unit)} style={across(own.change, ofOwn)}><i /><b>{ownChange({ change: own.change, unit: own.unit })}</b></span>
                 : <span role="cell" className={styles.missing}>{own ? <MissingValue variant="label" subject={name} reason={ownNone(own)} /> : null}</span>}
-              <span role="cell" className={styles.back}>{back ? <><em>Back</em> {back.when} {back.after ? <small>{back.after}</small> : null}</> : null}</span>
+              <span role="cell" className={styles.back}>{back ? <>{back.dated ? <><em>Back</em> </> : null}{back.when}{back.when === NOT_YET ? <em> back</em> : null} {back.after ? <small>{back.after}</small> : null}</> : null}</span>
             </div>
           )
         })}

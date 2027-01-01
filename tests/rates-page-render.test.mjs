@@ -83,7 +83,7 @@ let untimed = false
 const times = (kind, id) => {
   if (untimed) return ready(null)
   const { body } = instrumentTimesFixture(`/v1/instruments/${instrumentTimesFixture(`/v1/instruments/${id}/times`).status === 200 ? id : 'yields:qa-land'}/times`)
-  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id } }, id, kind))
+  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id, kind } }, id, kind))
 }
 const { tabsOf } = load('lib/instruments/page.ts')
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
@@ -96,6 +96,7 @@ const held = (id, line = 'positions') => { const { status, body } = instrumentCo
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
+const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from) + from.length))
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const VALUES = '/v1/instruments/values'
 /** The companies the stub has beside the bonds of one address; a backend that does not know the question has none. */
@@ -433,7 +434,7 @@ test('a policy rate whose year starts early says since when under its change', a
 test('a bank with many moves has its rate, every bank, its rounds and the other banks', async () => {
   const { html, content } = await bank('qa-reserve'), text = textOf(html)
   assert.deepEqual(waiting(html), ['Next meeting', 'Closest'])
-  assert.deepEqual(headings(html), ['Policy rate', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'World shares', 'Related central banks', 'Rate and change'])
+  assert.deepEqual(headings(html), ['Policy rate', 'Falls of 20% or more', 'Change by period', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'World shares', 'Related central banks', 'Rate and change'])
   assert.match(text, /4\.125% Dec 21, 2026 The rate fell 3\.88 pts since Jan 2, 1990/)
   assert.deepEqual([content.identity.value.date, content.identity.change.period], ['2026-12-21', 'in force since Dec 10, 2026'])
   assert.ok(!/decided/i.test(text))
@@ -443,6 +444,18 @@ test('a bank with many moves has its rate, every bank, its rounds and the other 
   // The page's own bank is not beside itself.
   const table = /<table role="table"[^]*?<\/table>/.exec(html)[0]
   assert.ok(!table.includes('Qa Reserve') && table.includes('href="/central-banks/qa-union"'))
+})
+
+test('a bank has the falls of shares of its place and how far its rate moved, and one of no place says that it has no inflation', async () => {
+  const text = textOf((await bank('qa-reserve')).html), falls = between(text, 'Falls of 20% or more', 'Change by period'), changes = between(text, 'Change by period', 'Rate decisions')
+  assert.match(falls, /^Falls of 20% or more Qa Prices, in US dollars, high to low, and .*, in points, over the same dates/)
+  assert.match(falls, /−4\.25/)
+  assert.match(changes, /Years of inflation above 5%, Qa Land/)
+  assert.match(changes, /To Dec 2026, inflation to Nov 2026/)
+  assert.match(changes, /Highest/)
+  assert.doesNotMatch(changes, /\breturns?\b|Deepest fall|after inflation/i)
+  const world = load('lib/instruments/times-reader.ts').readTimes(instrumentTimesFixture('/v1/instruments/central-bank:qa-still/times').body, 'central-bank:qa-still', 'central-bank')
+  assert.deepEqual([world.falls.list.index.name, world.periods.inflation, world.periods.moneyInflation], ['Qa World', null, null])
 })
 
 test('world shares stand beside the rounds, lit by the same choice, and nothing says why they moved', async () => {

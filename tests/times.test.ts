@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
 import type { InstrumentKind } from '../lib/instruments/kinds'
-import { fallName, fallsNone, periodsNone, fallsBefore, fallsDrawn, fallsMeta, fallsSaid, fallWords, inflationName, inflationOf, linesOf, noInflation, noRuns, ownBack, ownNone, periodName, periodNone, periodsWords, runsBefore, runsName, sharesName, todayName, type OwnFall, type Times } from '../lib/instruments/times'
+import { fallName, fallsNone, periodsNone, fallsBefore, fallsDrawn, fallsMeta, fallsSaid, fallWords, inflationName, inflationOf, linesOf, noInflation, noRuns, ownBack, ownChange, ownNone, periodName, periodNone, periodsWords, runsBefore, runsName, sharesName, sideOf, todayName, type OwnFall, type Times } from '../lib/instruments/times'
 import { readTimes } from '../lib/instruments/times-reader'
 import { sentences, words } from './copy-scan'
 
@@ -19,8 +19,8 @@ test('every fall is counted, with since when, and the ones before a price are na
   assert.deepEqual(said(COIN), ['World shares, high to low, and Qa over the same dates, in US dollars', 'Prices in 2 of 7 falls since 1970'])
   assert.match(said(YIELD)[1], /^Levels in 8 of 9 falls since 1960$/)
   const { before } = read(COIN).falls
-  assert.deepEqual(fallsBefore(before!, 'percent'), { name: '5 earlier falls', dates: '1973 to 2009', says: 'No price before Jun 2014: not through 1973–74, 1987, 1990, 2000–02 or 2007–09' })
-  assert.match(fallsBefore(before!, 'points').says, /^No figure before Jun 2014/)
+  assert.deepEqual(fallsBefore(before!, 'percent'), { name: '5 earlier falls', dates: '1973 to 2009', says: 'No price before Sep 2014: not through 1973–74, 1987, 1990, 2000–02 or 2007–09' })
+  assert.match(fallsBefore(before!, 'points').says, /^No figure before Sep 2014/)
   assert.equal(said(INDEX, ({ falls }) => { falls.rows = []; falls.list.count = 0 })[1], 'No falls of 20% or more since 1928')
 })
 
@@ -56,9 +56,12 @@ test('a fall that runs on the first day of the shares is said to have begun befo
 
 test('beside a fall of shares the instrument has its change and its way back, or why not', () => {
   const own: OwnFall = { basis: null, every: 'day', title: null, change: -12, unit: 'percent', back: '2023-11-09', monthsBack: 13, why: null }
-  assert.deepEqual(ownBack(own), { when: 'Nov 2023', after: '13 months after the low' })
+  assert.deepEqual(ownBack(own), { dated: true, when: 'Nov 2023', after: '13 months after the low' })
   assert.deepEqual(ownBack({ ...own, back: null, monthsBack: null, why: 'not_back' }), { when: 'Not yet' })
   assert.deepEqual(ownBack({ ...own, change: 8, back: null, monthsBack: null, why: 'not_below' }), { when: 'Was not below it' })
+  // It fell and the days after are counted in another way: its prices are not missing.
+  for (const unit of ['percent', 'points'] as const) assert.deepEqual(ownBack({ ...own, unit, back: null, monthsBack: null, why: 'counted_in_two_ways' }), { when: 'Counted in another way' })
+  assert.deepEqual(ownBack({ ...own, back: null, monthsBack: null, why: 'no_price' }), { when: 'Prices missing' })
   const none = { ...own, change: null, back: null, monthsBack: null }
   assert.equal(ownBack({ ...none, why: 'no_price' }), null)
   assert.deepEqual((['no_price', 'zero_or_below', 'same_period'] as const).map((why) => ownNone({ ...none, every: 'month', why })), ['No price then', 'Price at or below zero', 'High and low in one month'])
@@ -67,7 +70,7 @@ test('beside a fall of shares the instrument has its change and its way back, or
 test('1, 3 and 10 years never stand without the whole history, and end on the month whose inflation is out', () => {
   const { periods } = read(INDEX)
   assert.deepEqual(periods.today.map(periodName), ['1 year', '3 years', '10 years', 'Since 1928'])
-  assert.equal(todayName(periods.today), 'To Nov 2026')
+  assert.equal(todayName(periods), 'To Nov 2026')
   assert.deepEqual(periods.runs.map(periodName), ['2022', '1990', '1973–82', '1969–70', '1946–48', '1941–43'])
   for (const missing of ['All', '1Y', '10Y']) assert.throws(() => read(INDEX, ({ periods: one }) => { one.today = one.today.filter(({ key }: Json) => key !== missing) }), AnswerError, missing)
   // A young coin keeps the row of the years that it has not lived.
@@ -80,10 +83,10 @@ test('inflation is of one place in the whole column, which is named where it is 
   assert.equal(inflationOf(same.runs[0], same), same.runs[0].inflation)
   const other = read(COIN, ({ periods }) => { Object.assign(periods.inflation, { key: 'DE', name: 'Germany' }); periods.runs[0].inflation = 6.9; periods.runs[0].inflationBetween = 2.1 }).periods
   assert.deepEqual([runsName(other.inflation!), inflationName(other), inflationOf(other.runs[0], other)], ['Years of inflation above 5%, Germany', 'US inflation', 2.1])
-  assert.equal(inflationName({ ...other, moneyInflation: { key: 'EA', name: 'Euro area' } }), 'Euro area inflation')
+  assert.equal(inflationName({ ...other, moneyInflation: { key: 'EA', name: 'Euro area', month: '2026-11-01' } }), 'Euro area inflation')
   const unknown = read(COIN, ({ periods }) => { periods.moneyInflation = null }).periods
   assert.deepEqual([inflationName(unknown), inflationOf(unknown.runs[0], unknown)], ['Inflation', unknown.runs[0].inflation])
-  assert.deepEqual([noInflation(same), noInflation({ ...same, inflation: null }), noInflation({ inflation: null, moneyInflation: null })], [null, 'No inflation figures for its own country.', 'No inflation figures to compare.'])
+  assert.deepEqual([noInflation(same), noInflation({ ...same, inflation: null }), noInflation({ inflation: null, moneyInflation: null, ofInflation: false })], [null, 'No inflation figures for its own country.', 'No inflation figures to compare.'])
 })
 
 test('the years of high inflation say whose they are and above what', () => {
@@ -92,7 +95,7 @@ test('the years of high inflation say whose they are and above what', () => {
   assert.equal(runsName({ ...inflation!, key: 'EA', name: 'Euro area' }), 'Years of inflation above 5%, Euro area')
   assert.deepEqual([noRuns(inflation!), noRuns({ ...inflation!, since: null })], ['No year above 5% since 1920', 'No whole year of inflation figures yet'])
   assert.equal(read(COIN, ({ periods }) => { periods.inflation.since = null }).periods.inflation!.since, null)
-  assert.deepEqual(runsBefore(before!, 'after_inflation'), { name: '5 earlier times', dates: '1941 to 1990', says: 'No price before Jun 2014' })
+  assert.deepEqual(runsBefore(before!, 'after_inflation'), { name: '5 earlier times', dates: '1941 to 1990', says: 'No price before Sep 2014' })
 })
 
 test('only what somebody could have earned is a return, and each kind says what it counts', () => {
@@ -137,5 +140,52 @@ test('no sentence made of an answer is long, asks or judges', () => {
   for (const id of [INDEX, COIN, YIELD, MARK, OIL, 'country:qa-north', 'QAFLC']) for (const text of said(id)) {
     for (const sentence of sentences(text)) assert.ok(words(sentence).length <= 20, sentence)
     assert.doesNotMatch(text, /average|usually|safe|odds|crisis|expect|\?|—/i, text)
+  }
+})
+
+test('a change under one percent keeps its tenth, and what is written as zero has no colour', () => {
+  const say = (change: number) => [ownChange({ change, unit: 'percent' }), sideOf(change, 'percent')]
+  assert.deepEqual([-57.3, -0.96, 0.4, -0.04, 0].map(say), [['−57%', 'down'], ['−1.0%', 'down'], ['+0.4%', 'up'], ['0.0%', 'neutral'], ['0%', 'neutral']])
+  assert.deepEqual([sideOf(-3, 'points'), sideOf(0.04, 'percent', 1)], ['neutral', 'neutral'])
+})
+
+test('a grade or a maturity that was chosen is named over both blocks, once', () => {
+  const chosen = (id: string, title: string, kept = false) => {
+    const { falls, periods, kind, currency } = read(id, (answer) => { for (const row of [...answer.falls.rows.map(({ own }: Json) => own), ...answer.periods.today, ...answer.periods.runs]) row.title = title })
+    return [fallsMeta({ ...falls, list: falls.list! }, { id, name: 'Qa', currency, chosen: !kept }), periodsWords({ ...periods, measure: periods.measure! }, { kind, currency, chosen: !kept }).meta]
+  }
+  assert.deepEqual(chosen(OIL, 'Qa sea oil (QBX), front futures contract'), ['World shares, high to low, and Qa sea oil (QBX), front futures contract, over the same dates, in US dollars', 'Qa sea oil (QBX), front futures contract, in US dollars'])
+  assert.deepEqual(chosen(YIELD, 'Qa 2-year yield'), ['Qa Prices, in US dollars, high to low, and Qa 2-year yield, in points, over the same dates', 'Qa 2-year yield'])
+  assert.doesNotMatch(chosen(YIELD, 'Qa 2-year yield', true).join(), /2-year/)
+})
+
+test('where inflation only stands beside a change, its month is said when it ends earlier', () => {
+  assert.equal(todayName(read(MARK).periods), 'To Dec 2026, inflation to Nov 2026')
+  assert.equal(todayName(read(MARK, ({ periods }) => { periods.moneyInflation.month = '2026-12-01' }).periods), 'To Dec 2026')
+  assert.equal(todayName(read(MARK, ({ periods }) => { periods.moneyInflation = null }).periods), 'To Dec 2026')
+  // A return after inflation ends with it.
+  assert.equal(todayName(read(COIN, ({ periods }) => { periods.moneyInflation.month = '2026-10-01' }).periods), 'To Nov 2026')
+})
+
+test('an indicator of inflation has no inflation beside it, and any other has that of its place', () => {
+  const of = (id: string, change?: (answer: Json) => void) => { const { periods } = read(id, change); return [periods.ofInflation, todayName(periods)] }
+  assert.deepEqual(of('macro:qa-prices'), [true, 'To Dec 2026'])
+  assert.deepEqual(of('macro:qa-jobs'), [false, 'To Oct 2026'])
+  assert.equal(of('macro:qa-jobs', (answer) => { answer.instrument.name = 'Qa core inflation' })[0], true)
+  assert.equal(of(YIELD, (answer) => { answer.instrument.name = 'Qa inflation-linked' })[0], false)
+  assert.equal(noInflation(read('macro:qa-prices', ({ periods }) => { periods.inflation = periods.moneyInflation = null; periods.runs = []; periods.before = null }).periods), 'No inflation figures to compare.')
+})
+
+test('the first coin of the stub fell as its line falls', () => {
+  const { lineOf } = require('../../e2e/fixtures/instrument-markets.mjs') as { lineOf: (id: string, line: string) => { date: string; value: number }[] } // eslint-disable-line @typescript-eslint/no-require-imports
+  const line = lineOf(COIN, 'price'), on = (day: string) => line.filter(({ date }) => date <= day).at(-1)!.value, { falls, periods } = read(COIN)
+  for (const { from, low, own } of falls.rows) {
+    assert.ok(Math.abs((on(low) / on(from) - 1) * 100 - own!.change!) < 0.1, from)
+    assert.equal(line.find(({ date, value }) => date > low && value >= on(from))!.date.slice(0, 7), own!.back!.slice(0, 7))
+  }
+  for (const { from, to, fall } of [...periods.today, ...periods.runs]) {
+    let top = 0, deepest = 0
+    for (const { date, value } of line) if (date >= from! && date <= to!) { top = Math.max(top, value); deepest = Math.min(deepest, (value / top - 1) * 100) }
+    assert.ok(Math.abs(deepest - fall!) < 0.1, `${from} ${deepest}`)
   }
 })

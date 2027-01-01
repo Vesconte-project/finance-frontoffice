@@ -56,15 +56,32 @@ const withoutNewest = (sent) => { const [one] = sent.series, points = one.points
 export const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400))
 const RATES = { USD: () => 1, EUR: euro }
 
+/** The falls of shares that the first coin went through (instrument-times.mjs): from the high to the low, how far, and when it was back. */
+const DIPS = { 'crypto:qa-bit': [['2020-02-20', '2020-03-20', -43.8, '2020-09-02'], ['2022-01-05', '2022-10-11', -57.3, '2023-12-14']] }
+/** What takes a smooth line down to each of them and back, as a logarithm. */
+function dipOn(id, line, date) {
+  for (const [high, low, change, back] of DIPS[id] ?? []) {
+    const end = plus(back, 240), of = (day) => Math.log(smoothOn(id, line, day)), turns = [[high, 0], [low, Math.log(1 + change / 100) + of(high) - of(low)], [back, of(high) - of(back) - 0.008], [end, 0]]
+    if (date <= high || date >= end) continue
+    const next = turns.findIndex(([day]) => day >= date), [[from, start], [to, stop]] = [turns[next - 1], turns[next]]
+    return start + ((stop - start) * (Date.parse(date) - Date.parse(from))) / (Date.parse(to) - Date.parse(from))
+  }
+  return 0
+}
+
 /** One figure of a line on a day, or null on a day without one. */
 export function levelOn(id, line, date, money = 'USD') {
-  const { first, level, seed, grows, months, points, lines } = MARKETS[id]
+  const { first, months } = MARKETS[id]
   if (date < first || date > ends(id) || (months ? !date.endsWith('-01') : !isCoin(id) && !weekday(date))) return null
+  return line === 'excess_premium' ? smoothOn(id, line, date) : six(smoothOn(id, line, date) * Math.exp(dipOn(id, line, date)) / RATES[money](date))
+}
+function smoothOn(id, line, date) {
+  const { first, level, seed, grows, points, lines } = MARKETS[id]
   const days = (Date.parse(date) - Date.parse(first)) / DAY, years = days / 365.25, wave = 0.2 * Math.sin(days / (410 + 30 * seed) + seed) + 0.05 * Math.sin(days / 61 + seed) + 0.011 * Math.sin(days * 1.3 + seed)
   if (line === 'excess_premium') return round(0.5 * Math.sin(days / 900) - 0.05, 4)
   // Dividends are about two in a hundred a year, in the line that counts them.
   const counted = (lines?.level === PAID ? -1 : 1) * (line === 'total_return' || line === 'price_only' ? 0.02 * years : 0)
-  return six(level * Math.exp((points ? 2 : 1) * wave + grows * years + counted) / RATES[money](date))
+  return level * Math.exp((points ? 2 : 1) * wave + grows * years + counted)
 }
 const held = new Map()
 /** Every day a line has, each worked out once. */

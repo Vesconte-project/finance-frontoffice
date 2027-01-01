@@ -13,12 +13,15 @@ import NextRelease from '@/components/instruments/economy/NextRelease'
 import ReleaseTable from '@/components/instruments/economy/ReleaseTable'
 import styles from '@/components/instruments/economy/Releases.module.css'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
+import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBlocks'
+import BeingBuilt from '@/components/ui/BeingBuilt'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
 import CountriesOf from '@/components/instruments/economy/CountriesOf'
 import type { CountryLinks } from '@/lib/instruments/countries'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import { EARLY, LATEST, TODAY, type IndicatorCountries, type IndicatorReleases, type IndicatorStudy } from '@/lib/instruments/indicator'
+import { CHANGES_TITLE } from '@/lib/instruments/times'
 import { carryViewParams } from '@/lib/view-params'
 
 /** What the tabs of an indicator are drawn from, as it comes. `option` is the day the page is read on. */
@@ -37,15 +40,17 @@ function Next({ name, page, option, study, data: { next, unit, readAt } }: From 
 
 const nowOn = (option: string) => (option === TODAY ? 'Today' : `On ${formatInstrumentDate(option)}`)
 
-export function Overview({ tab, links, countries, waits, ...from }: From & { /** Whether its releases have a tab of their own. */ tab: boolean | Promise<boolean>; links: Promise<Answer<CountryLinks>>; countries: Promise<Answer<IndicatorCountries | null>>; /** For one that will have its countries: what stands there until then. */ waits?: { title: string; place: ReactNode } }) {
-  const { name, label, here, study, releases } = from
+export function Overview({ tab, links, countries, waits, times, ...from }: From & { /** The falls of shares of its place and its periods. Null on a past day. */ times: Pick<Parameters<typeof FallsBlock>[0], 'times' | 'here'> | null; /** Whether its releases have a tab of their own. */ tab: boolean | Promise<boolean>; links: Promise<Answer<CountryLinks>>; countries: Promise<Answer<IndicatorCountries | null>>; /** For one that will have its countries: what stands there until then. */ waits?: { title: string; place: ReactNode } }) {
+  const { name, label, here, study, releases } = from, at = times && { ...times, name, page: here, first: study }
   return (
-    <InstrumentPage foot={<SourceLines answers={[study, releases, countries]} />} lead={(
+    <InstrumentPage foot={<SourceLines answers={[study, ...(times ? [times.times] : []), releases, countries]} />} lead={(
       <Answered answer={study} name={name} ticker={name} page={here} limit="instrument" minHeight="30rem" around={(inside: ReactNode) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
         {(figures) => (figures.view ? <InstrumentHero label={figures.label} view={figures.view} level="The rate" />
           : <ResearchChapter id="study" label={figures.label}><NoneRecounted subject={figures.label} recounted={figures.recounted ?? []} room="30rem" /></ResearchChapter>)}
       </Answered>
     )}>
+      {at ? <FallsBlock {...at} chapter="falls" waiting={<BeingBuilt height={240}>Each large fall of shares, and what the indicator did from the same high to the same low.</BeingBuilt>} /> : null}
+      {at ? <ReturnsBlock {...at} chapter="returns" title={CHANGES_TITLE} waiting={<BeingBuilt height={280}>How far the indicator rose or fell in recent years, since it began and in years of high inflation.</BeingBuilt>} /> : null}
       <Answered answer={releases} name="Releases" ticker={name} page={here} first={study} limit="instrument" minHeight="14rem">
         {(data) => <Published {...from} data={data} tab={tab} />}
       </Answered>

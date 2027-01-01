@@ -42,7 +42,7 @@ export function timesOf(price: readonly SeriesPoint[], { id, kind }: { id: strin
       before: missed.length ? { since: began, falls: missed.map(({ from, low }) => ({ from, low, running: false })) } : null,
     },
     periods: {
-      measure: 'after_inflation', missing: null, inflation: { key: 'US', name: 'United States', above: 5, since: 1950 }, moneyInflation: { key: 'US', name: 'United States' },
+      measure: 'after_inflation', missing: null, inflation: { key: 'US', name: 'United States', above: 5, since: 1950 }, moneyInflation: { key: 'US', name: 'United States', month: LAST_MONTH }, ofInflation: false,
       today: [period('1Y', ago(1), end, RISE, true), period('3Y', ago(3), end, RISE, false), period('10Y', ago(10), end, RISE, false), period('All', began, end, RISE, false)],
       runs: HIGH.filter(([, from]) => from >= began).map(([key, from, to, rise]) => period(key, from, to, rise, true)),
       before: early.length ? { since: began, runs: early.map(([key]) => ({ from: Number(key), to: Number(key) })) } : null,
