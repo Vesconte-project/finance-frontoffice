@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DRAWN } from './fixtures/late-room'
+import { signInComes } from './fixtures/sign-in'
 
 /** A tab brings its own code when the reader is about to open it, and a page that is being read leaves the processor alone. */
 
@@ -159,13 +160,13 @@ test('a page that is being read asks for no frame, and nothing in a drawing move
 // A file can still be asked for as a test ends.
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-/** Keeps the file of the Curve tab from coming while `blocked`, and counts how often it is asked for. */
-async function withoutCurve(page: Page) {
+/** Keeps the file that has a text in it, that of the Curve tab, from coming while `blocked`, and counts how often it is asked for. */
+async function withoutCurve(page: Page, text = CURVE) {
   const file = { blocked: true, asked: 0 }
   await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
     // A connection that is used again can have been closed by the server: only that is tried once more.
     const answer = await route.fetch({ maxRetries: 2 })
-    if (!(await answer.text()).includes(CURVE)) return route.fulfill({ response: answer })
+    if (!(await answer.text()).includes(text)) return route.fulfill({ response: answer })
     file.asked += 1
     return file.blocked ? route.abort() : route.fulfill({ response: answer })
   })
@@ -209,26 +210,31 @@ test('a page opened on a tab whose code does not come keeps what the server sent
   await expect(failed(page)).toHaveCount(0)
 })
 
-test('a page opened on a tab whose code does not come says so once a change above it takes away what the server sent', async ({ page }) => {
-  test.setTimeout(90_000)
-  // The sign-in has an answer only after a while when its script does not come, and everything under it is then drawn again.
-  await page.route(/clerk\.browser\.js/, (route) => route.abort())
-  const file = await withoutCurve(page), drawn = page.getByText(CURVE).filter({ visible: true }).first()
-  await page.goto('/yields/qa-land/curve')
+test('a page opened on a tab whose code does not come says so once the reader asks for something else of it', async ({ page }) => {
+  await signInComes(page)
+  const file = await withoutCurve(page, 'Change in yields'), drawn = page.getByText('Change in yields').filter({ visible: true }).first()
+  await page.goto('/yields/qa-land')
   await expect.poll(() => file.asked, { message: 'asked for again', timeout: 15_000 }).toBeGreaterThan(3)
   await expect(drawn).toBeVisible()
-  await expect(failed(page)).toBeVisible({ timeout: 45_000 })
+  // What the server sent is of another maturity.
+  await page.locator('[data-instrument-band]').getByRole('button', { name: 'Maturity: 10-year' }).click()
+  await page.getByRole('link', { name: '2-year', exact: true }).filter({ visible: true }).first().click()
+  await expect(failed(page)).toBeVisible({ timeout: 15_000 })
   file.blocked = false
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(drawn).toBeVisible(DRAWN)
 })
 
-test('a page opened on a tab whose code does not come still opens its other tabs', async ({ page }) => {
+test('a page opened on a tab whose code does not come still opens its other tabs, and says so on the way back', async ({ page }) => {
+  await signInComes(page)
   await withoutCurve(page)
   await page.goto('/yields/qa-land/curve')
-  await row(page, 'Qa Land government bond yields').getByRole('link', { name: 'Overview' }).click()
+  const tabs = row(page, 'Qa Land government bond yields')
+  await tabs.getByRole('link', { name: 'Overview' }).click()
   await expect(chapter(page, 'study')).toBeVisible(DRAWN)
   await expect(failed(page)).toHaveCount(0)
+  await tabs.getByRole('link', { name: 'Curve' }).click()
+  await expect(failed(page)).toBeVisible({ timeout: 15_000 })
 })
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
