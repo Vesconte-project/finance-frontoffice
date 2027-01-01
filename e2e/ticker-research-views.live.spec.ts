@@ -154,8 +154,8 @@ test.describe('ticker research views Phase 2 slice', () => {
   test('ETF and partial equity use intentional asset-aware research states', async ({ page }, testInfo) => {
     const runtimeWarnings = watchForReactRuntimeWarnings(page)
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/stocks/QQQ/business')
-    await expect(page.getByRole('heading', { name: 'What the fund holds', exact: true })).toBeVisible()
+    await page.goto('/funds/QQQ/holdings')
+    await expect(page.getByRole('heading', { name: 'All holdings', exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'phase2-qqq-fund-profile-mobile')
 
