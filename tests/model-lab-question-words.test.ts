@@ -237,3 +237,17 @@ test('what a forecast says now: of several things, of a change alone, and hidden
   const hidden = read.readAnswer({ ...number, now: null, unavailable: { now: 'hidden_until_the_final_test' } }, 'answer')
   assert.equal(words.unavailableWord(hidden, 'now'), 'Hidden until the final test')
 })
+
+test('the difference of two answers names the side that missed less, and keeps the order of the two in every number', () => {
+  const { comparedLuck, comparedRange, comparedText } = words, of = (name: string) => read.readCompared(example(name), name), names = ['First', 'Second'] as const
+  const number = of('compare.number')
+  assert.deepEqual(comparedText(number, names, 'month'), { says: '“First” missed by 0.02 points less than “Second”, on average.', on: 'On the 308 months that both have, Jan 1995 to Aug 2020.' })
+  assert.match(comparedText({ ...number, difference: { ...number.difference!, value: 0.02, closer: 'other' } }, names, 'month')!.says, /^“Second” missed by 0\.02 points less than “First”/)
+  assert.equal(comparedText({ ...number, difference: { ...number.difference!, value: 0, closer: null } }, names, 'month')!.says, 'Both forecasts missed by the same, on average.')
+  assert.equal(comparedText(of('compare.link'), names, 'month')!.says, 'The link of “First” less the link of “Second” is \u22120.02.')
+  assert.equal(comparedLuck(number.statement!), 'Two answers with nothing between them end this far apart, or farther, 78 times in 100. 3 tries on both are counted.')
+  assert.equal(comparedRange(number.statement!), '\u22120.08 to +0.05, the first less the second. Of 100 ranges made like this, 90 are right.')
+  // Too few cases for luck: the difference stands by itself.
+  assert.equal(comparedLuck({ ...number.statement!, luck: null }), null)
+  for (const name of ['compare.counting', 'compare.no-day', 'compare.another-kind']) assert.equal(comparedText(of(name), names, 'month'), null, name)
+})

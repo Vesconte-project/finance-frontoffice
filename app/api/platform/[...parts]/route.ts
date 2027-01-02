@@ -2,7 +2,7 @@ import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { isLockedDetail } from '@/lib/account/closing'
 import { modelLabMode } from '@/lib/model-lab/mode'
-import { AS_OF, createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '@/lib/platform-client'
+import { AS_OF, createPlatformClient, fileHeaders, isAccountClosing, isReverificationHint, PlatformError } from '@/lib/platform-client'
 import { backendOriginHeaders } from '@/lib/backend-origin'
 import { parseToolRefusal } from '@/lib/assistant/tools-client'
 import { fromElsewhere } from '@/lib/own-page'
@@ -74,7 +74,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
       idempotencyKey: request.headers.get('idempotency-key') || undefined })
     return new NextResponse(upstream.body, { status: upstream.status, headers: {
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
-      'Cache-Control': 'private, no-store', [AS_OF]: String(began ?? Date.now()) } })
+      'Cache-Control': 'private, no-store', [AS_OF]: String(began ?? Date.now()), ...fileHeaders(upstream.headers) } })
   } catch (error) {
     const status = error instanceof PlatformError ? error.status : error instanceof SyntaxError ? 422 : 502
     const body = error instanceof PlatformError ? passedOn(error, parts[0]) : null

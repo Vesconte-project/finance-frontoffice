@@ -1,7 +1,7 @@
 import { MISSING_REASON } from '../../missing-value'
 import { coinsAmount, count, drawn, inHundred, rowDay, scaleEnd, timesInHundred, written, type WrittenUnit } from './numbers'
 import type * as read from './read'
-import type { Answer, AnswerType, Ask, Facts, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
+import type { Answer, AnswerType, Ask, Compared, Facts, Files, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
 
 /**
  * Every word of the Lab's question pages that the site writes: fixed words with the server's numbers in
@@ -363,7 +363,7 @@ export const RESULT = {
  
   restStays: 'The numbers of the answer stay.',
   tryAgain: 'Try again', cancel: 'Cancel', close: 'Close', save: 'Save', newName: 'Name of the question', renameTitle: 'Rename the question', renameFailed: 'The name was not saved. Press Save again.',
-  filesTitle: 'Download the files', filesReading: 'Reading the files.', filesFailed: 'The files did not load.', filesMinute: 'Each link stays open for 1 minute.',
+  filesTitle: 'Download the files', filesReading: 'Reading the files.', filesFailed: 'The files did not load.',
 } as const
 
 /** `Mar 1990 to Nov 2022`. */
@@ -407,6 +407,9 @@ export const withdrawnText = (source: string, day: string | null, values: number
 export const stopSource = (source: NonNullable<Stop['source']>): string =>
   `${source.name}${source.values === null ? '' : `: ${count(source.values)} values`}${source.since ? ` since ${rowDay(source.since, 'day')}` : ''}.`
 export const sizeText = (bytes: number): string => (bytes < 1000 ? `${count(bytes)} bytes` : bytes < 1_000_000 ? `${count(bytes / 1000)} KB` : `${drawn(bytes / 1_000_000, 'index')} MB`)
+
+/** How much there is in a file: its size, or its lines where only all of it would tell the size. */
+export const fileText = ({ bytes, rows }: Files['items'][number]): string | null => (bytes !== null ? sizeText(bytes) : rows !== null ? `${count(rows)} ${plural(rows, 'line')}` : null)
 
 /* ---------- behind this answer ---------- */
 
@@ -595,5 +598,26 @@ export const otherNames = (n: number): string => `${count(n)} other ${plural(n, 
 
 /* ---------- two answers side by side ---------- */
 
-export const COMPARE_NO_UNIT = 'The two answers have no unit in common, so there is no difference.'
-export const COMPARE_NOT_YET = 'The difference is not calculated yet.'
+export const COMPARE = {
+  title: 'The difference', counting: 'It is being counted, with every try on both.', failed: 'The difference did not load.', ofTheOwner: 'Only the owner of both answers sees their difference.',
+  luck: 'Luck, every try counted', range: 'The range', same: 'Both forecasts missed by the same, on average.',
+} as const
+export const NO_DIFFERENCE_WORDS: Codes<typeof read.NO_DIFFERENCE> = {
+  another_kind: 'They are two kinds of answer, so there is no difference between them.', kind_without_difference: 'This kind of answer has no one number to set apart.', another_outcome: 'The two are not about the same thing in the same unit, so there is no difference.',
+  no_day_in_common: 'They have no day in common, so there is no difference.', cannot_be_worked_out: 'The difference cannot be calculated on the days that both have.',
+}
+/** The difference in one sentence, with the names of the sides, and the days that both have. */
+export function comparedText({ common, difference }: Compared, [first, second]: readonly [string, string], rowIs: RowIs): Readonly<{ says: string; on: string | null }> | null {
+  if (!difference) return null
+  const { value, unit, closer } = difference
+  const on = common && common.first && common.last ? `On the ${rowsText(common.rows, rowIs)} that both have, ${rowDay(common.first, rowIs)} to ${rowDay(common.last, rowIs)}.` : null
+  if (unit === 'link') return { says: `The link of “${first}” less the link of “${second}” is ${gainText(value, unit)}.`, on }
+  if (!closer) return { says: COMPARE.same, on }
+  const [better, worse] = closer === 'one' ? [first, second] : [second, first]
+  return { says: `“${better}” missed by ${written(Math.abs(value), unit)} less than “${worse}”, on average.`, on }
+}
+export const comparedLuck = ({ luck }: NonNullable<Compared['statement']>): string | null =>
+  luck && `Two answers with nothing between them end this far apart, or farther, ${often(luck.counted_in_100)}. ${capital(triesText(luck.tries))} on both ${luck.tries === 1 ? 'is' : 'are'} counted.`
+/** The first less the second, as the sentence above it: under zero the first is the smaller. */
+export const comparedRange = ({ range, unit }: NonNullable<Compared['statement']>): string | null =>
+  range && `${gainText(range.counted.low, unit)} to ${gainText(range.counted.high, unit)}, the first less the second. ${RANGE_RIGHT(range.right_in_100)}`

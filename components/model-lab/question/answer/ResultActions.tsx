@@ -9,8 +9,8 @@ import Dialog from '@/components/ui/Dialog'
 import Menu, { type MenuItem } from '@/components/ui/Menu'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { labHref } from '@/lib/model-lab/ia'
-import { question } from '@/lib/model-lab/question/client'
-import { FILE_WORDS, LAB, RESULT, sizeText, UNAVAILABLE_WORDS } from '@/lib/model-lab/question/words'
+import { fileHref, question } from '@/lib/model-lab/question/client'
+import { FILE_WORDS, fileText, LAB, RESULT, UNAVAILABLE_WORDS } from '@/lib/model-lab/question/words'
 import type { Answer, Files } from '@/lib/model-lab/question/types'
 import { whatGoes } from '@/lib/model-lab/removals'
 import { stateCopy } from '@/lib/state-copy'
@@ -60,7 +60,6 @@ export default function ResultActions({ of, version, canCompare }: Props) {
     setShared(now)
     return now ? RESULT.sharedSaid : RESULT.unsharedSaid
   })
-  // The addresses end after a minute, so they are asked for at the press.
   function readFiles() {
     setFiles('reading')
     question.files(of.test_id).then(setFiles, () => setFiles('failed'))
@@ -119,19 +118,16 @@ export default function ResultActions({ of, version, canCompare }: Props) {
           <h2 id={`${id}-files`} className="text-card-title pr-10">{RESULT.filesTitle}</h2>
           <div aria-live="polite" className="py-3">
             {files === 'reading' ? <p className={styles.fine}>{RESULT.filesReading}</p> : files === 'failed' ? <p className={styles.fine}>{RESULT.filesFailed}</p> : (
-              <>
-                <p className={styles.fine}>{RESULT.filesMinute}</p>
-                <ul className={`${styles.files} mt-3`}>
+                <ul className={styles.files}>
                   {files.items.map((file) => (
-                    <li key={file.name}><a className={styles.quiet} href={file.url} download={file.name} rel="noreferrer">{FILE_WORDS[file.name] ?? file.name}</a><span className={styles.fine}>{sizeText(file.bytes)}</span></li>
+                    <li key={file.name}><a className={styles.quiet} href={fileHref(of.test_id, file.name)} download={file.name}>{FILE_WORDS[file.name] ?? file.name}</a><span className={styles.fine}>{fileText(file)}</span></li>
                   ))}
                   {files.left_out.map((file) => <li key={file.name}><span>{FILE_WORDS[file.name] ?? file.name}</span><span className={styles.fine}>{UNAVAILABLE_WORDS[file.code]}</span></li>)}
                 </ul>
-              </>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {files === 'reading' ? null : <button type="button" className={buttonClass({ variant: 'secondary' })} onClick={readFiles}>{files === 'failed' ? RESULT.tryAgain : 'Read again'}</button>}
+            {files === 'failed' ? <button type="button" className={buttonClass({ variant: 'secondary' })} onClick={readFiles}>{RESULT.tryAgain}</button> : null}
             <button ref={firstRef} type="button" className={buttonClass({ variant: 'ghost' })} onClick={() => setOpen(null)}>{RESULT.close}</button>
           </div>
         </div>

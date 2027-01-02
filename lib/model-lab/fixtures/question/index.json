@@ -1713,15 +1713,13 @@
    "calculated": {
     "rows, bytes, sha256": "engine"
    },
-   "written_by_hand": [
-    "addresses, moments"
-   ],
+   "written_by_hand": [],
    "engine_can_today": true
   },
   "files.source-withdrawn": {
    "route": "GET /v1/model-lab/tests/{test_id}/files",
    "status": 200,
-   "state": "the right to a source ended: the files with its values are not signed",
+   "state": "the right to a source ended: the files with its values are left out",
    "pictures": [],
    "calculated": {},
    "written_by_hand": [
@@ -1959,6 +1957,61 @@
     "the days we use"
    ],
    "engine_can_today": false
+  },
+  "compare.link": {
+   "route": "GET /v1/model-lab/answers/compare",
+   "status": 200,
+   "state": "the difference of two links",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "compare.number": {
+   "route": "GET /v1/model-lab/answers/compare",
+   "status": 200,
+   "state": "the difference of two forecasts of one thing",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "compare.counting": {
+   "route": "GET /v1/model-lab/answers/compare",
+   "status": 200,
+   "state": "the difference is being counted",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "compare.no-day": {
+   "route": "GET /v1/model-lab/answers/compare",
+   "status": 200,
+   "state": "two answers with no day in common",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "compare.another-kind": {
+   "route": "GET /v1/model-lab/answers/compare",
+   "status": 200,
+   "state": "two kinds of answer",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
   }
  }
 }

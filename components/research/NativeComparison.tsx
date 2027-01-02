@@ -2,7 +2,7 @@
 import { useAuth, OrganizationSwitcher } from '@clerk/nextjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BareSelect } from '@/components/ui/Select'
-import Button from '@/components/ui/Button'
+import Button, { buttonClass } from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import RunAuditEvidence from './RunAuditEvidence'
 import { projectAuditSummary } from '@/lib/synthetic-audit'
@@ -15,7 +15,7 @@ import type { PlatformAccess, PlatformAccount } from '@/lib/platform-server'
 type Job = { id: string; name: string; status: string; created_at: string; finished_at: string | null }
 type Evidence = { variants: { variant: string; metrics: Record<string, number>; definition_hash: string; config_hash: string; audit_summary: unknown }[];
   events: { event_type: string; created_at: string }[];
-  artifacts: { id: string; kind: string; sha256: string; size_bytes: number; requires_revalidation: boolean }[] }
+  artifacts: { id: string; kind: string; sha256: string; size_bytes: number }[] }
 type State = { identity: string; account: PlatformAccount; access: PlatformAccess; jobs: Job[] }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const statuses = ['queued', 'running', 'completed', 'failed', 'canceled']
@@ -138,29 +138,6 @@ export default function NativeComparison() {
     if (epoch.current === generation) setEvidence({ identity, jobId, value: { variants: result.variants, events: events.events, artifacts: artifacts.artifacts } })
   }
 
-  async function download(artifactId: string, revalidate: boolean, kind: string) {
-    if (!current) return
-    const path = `/artifacts/${artifactId}/${revalidate ? 'content' : 'download'}?account_id=${current.account.id}`
-    const response = await request(path)
-    let blob: Blob
-    if (revalidate) blob = await response.blob()
-    else {
-      const link = await response.json()
-      const url = new URL(link.url)
-      if (!(url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) || url.username || url.password)
-        throw new PlatformError(502)
-      // A normal download needs no storage CORS policy and sends no API JWT.
-      // The signed response has an attachment disposition and private cache policy.
-      const anchor = document.createElement('a')
-      anchor.href = url.toString(); anchor.rel = 'noreferrer noopener'; anchor.target = '_blank'; anchor.click()
-      return
-    }
-    const href = URL.createObjectURL(blob)
-    const extension = kind === 'execution_bundle' ? 'zip' : kind === 'model_summary' ? 'json' : 'bin'
-    const anchor = document.createElement('a'); anchor.href = href; anchor.download = `${artifactId}.${extension}`; anchor.click()
-    setTimeout(() => URL.revokeObjectURL(href), 1000)
-  }
-
   return <section className="space-y-8 py-8">
     <div className="space-y-3"><h1 className="text-page-title">Compare synthetic variants</h1>
       <p className="max-w-prose text-content-secondary">Use ACME/GLOB synthetic data to compare two models. Technical checks do not establish financial validity.</p>
@@ -211,7 +188,7 @@ export default function NativeComparison() {
         <div><h3 className="mb-3 font-medium">Execution events</h3><ol className="space-y-2">{evidence.value.events.map((event, i) => <li key={i}>{event.event_type.replaceAll('_', ' ')} · {new Date(event.created_at).toLocaleString()}</li>)}</ol></div>
         <div><h3 className="mb-3 font-medium">Artefacts</h3><ul className="space-y-4">{evidence.value.artifacts.map(artifact => <li key={artifact.id} className="space-y-2">
           <p>{artifact.kind.replaceAll('_', ' ')} · {artifact.size_bytes.toLocaleString()} bytes</p><p className="break-all text-xs">SHA-256: {artifact.sha256}</p>
-          <Button data-in-person="" variant="secondary" disabled={busy} onClick={() => void action(() => download(artifact.id, artifact.requires_revalidation, artifact.kind))}>Download artefact</Button>
+          <a className={buttonClass({ variant: 'secondary' })} href={`/api/platform/artifacts/${artifact.id}/content?account_id=${current.account.id}`} download>Download artefact</a>
         </li>)}</ul></div>
       </section>}
     </>}

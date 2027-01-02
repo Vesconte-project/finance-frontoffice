@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {randomBytes} from 'node:crypto'
 import { questionApi, type Send } from '../lib/model-lab/question/api'
-import { createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
+import { createPlatformClient, fileHeaders, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
 
 test('native requests contain only a fresh session token and omit cookies', async () => {
   let count = 0
@@ -118,7 +118,7 @@ test('every call about a question is in the closed list, to rename one too', asy
   const calls: Readonly<Record<keyof typeof api, () => Promise<unknown>>> = {
     start: () => api.start(), explore: () => api.explore('currency:euro'), ask: () => api.ask({ question: null, from: null, dropped: [], typed: null, moves: [] }), count: () => api.count(id), measures: () => api.measures({}),
     askForData: () => api.askForData({ text: 'storms', question_id: null }), submit: () => api.submit({ question: null, from: null, cost: 1 }, key), run: () => api.run(id), questionRun: () => api.questionRun(id), cancel: () => api.cancel(id),
-    answer: () => api.answer(id), drawing: () => api.drawing(id), cases: () => api.cases(id), thingsNotUsed: () => api.thingsNotUsed(id), files: () => api.files(id), finalTest: () => api.finalTest(id), runFinalTest: () => api.runFinalTest(id, { version: 1, cost: 1 }, key),
+    answer: () => api.answer(id), compare: () => api.compare({ testId: id, version: 2 }, { testId: id, version: null }), drawing: () => api.drawing(id), cases: () => api.cases(id), thingsNotUsed: () => api.thingsNotUsed(id), files: () => api.files(id), finalTest: () => api.finalTest(id), runFinalTest: () => api.runFinalTest(id, { version: 1, cost: 1 }, key),
     questions: () => api.questions(), question: () => api.question(id), rename: () => api.rename(id, 'A name'), share: () => api.share(id, true), keep: () => api.keep(id, 1, true),
   }
   for (const [name, call] of Object.entries(calls)) await assert.rejects(call(), /^Error: sent$/, name)
@@ -222,4 +222,37 @@ test('deleting the account is a closed list of one read and two writes, and Cler
   answer = Response.json({ detail: 'account_closing' }, { status: 403 })
   await assert.rejects(client('/watchlist'), isAccountClosing)
   for (const body of [null, {}, { clerk_error: null }, { clerk_error: { type: 'forbidden' } }, { clerk_error: { type: 'other', reason: 'reverification-error' } }]) assert.equal(isReverificationHint(body), false)
+})
+
+test('a file goes on for as long as it needs, and every other answer has its limit', async (t) => {
+  const id = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
+  const signals: AbortSignal[] = []
+  const limits = t.mock.method(AbortSignal, 'timeout', () => new AbortController().signal)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let answer = async () => new Response('bytes')
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async (_url, options) => { signals.push(options!.signal!); return answer() } })
+  for (const name of ['question.json', 'answer.json', 'cases.ndjson', 'series.ndjson', 'things.ndjson']) await client(`/model-lab/tests/${id}/files/${name}?account_id=${id}`)
+  await client(`/artifacts/${id}/content?account_id=${id}`)
+  t.mock.timers.tick(10 * 60_000)
+  assert.deepEqual(signals.map((signal) => signal.aborted), Array(6).fill(false))
+  assert.equal(limits.mock.callCount(), 0)
+  await client(`/model-lab/tests/${id}/files`)
+  assert.equal(limits.mock.callCount(), 1)
+  // One that does not begin is given up.
+  answer = () => new Promise((_, reject) => signals.at(-1)!.addEventListener('abort', () => reject(Error('late'))))
+  const waiting = assert.rejects(client(`/artifacts/${id}/content`), (error: unknown) => error instanceof PlatformError && error.status === 502)
+  await new Promise(setImmediate)
+  t.mock.timers.tick(35_000)
+  await waiting
+  const before = signals.length
+  for (const path of [`/artifacts/${id}/download`, `/model-lab/tests/${id}/files/other.json`, `/model-lab/tests/${id}/files/cases.json`, `/model-lab/tests/${id}/files/`, `/model-lab/tests/${id}/files/../answer`]) await assert.rejects(client(path), (error: unknown) => error instanceof PlatformError && error.status === 404, path)
+  assert.equal(signals.length, before)
+})
+
+test('a local route says of a file what the backend said, and no length that its bytes do not have', () => {
+  const sent = { 'Content-Disposition': 'attachment; filename="answer.json"', 'Content-Length': '1083', 'X-Content-SHA256': 'aa', 'Set-Cookie': 'private' }
+  assert.deepEqual(fileHeaders(new Headers(sent)), { 'Content-Disposition': sent['Content-Disposition'], 'X-Content-Type-Options': 'nosniff', 'Content-Length': '1083', 'X-Content-SHA256': 'aa' })
+  assert.equal(fileHeaders(new Headers({ ...sent, 'Content-Encoding': 'gzip' }))['Content-Length'], undefined)
+  assert.deepEqual(fileHeaders(new Headers({ 'Content-Length': '12' })), {})
 })

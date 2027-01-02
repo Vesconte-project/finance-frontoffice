@@ -23,7 +23,7 @@ function codeOf(file) {
 
 function load(file, imports, env, fetch, globals = {}) {
   const exports = {}
-  runInNewContext(codeOf(file), { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
+  runInNewContext(codeOf(file), { exports, process: { env }, fetch, AbortController, AbortSignal, TextEncoder, TextDecoder,
     URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, Buffer, setTimeout, clearTimeout, ...globals,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
@@ -144,12 +144,12 @@ function setup(options = {}) {
     '@/lib/measurement': { BROWSER_MEASUREMENT: options.measured ?? false },
     '@/lib/observability/vercel-log': { logTelemetryEvent: event => logs.push(event) } }, env, fetch)
   const opened = [], asked = []
-  const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing,
+  const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing, '@/lib/platform-client': platform,
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
     '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
     '@/lib/model-lab/bff': { handleModelLabRequest: async () => options.labAnswer ?? { status: 200, body: { ok: true } } },
     '@/lib/model-lab/question/passage': built('../.test-build/lib/model-lab/question/passage.js'),
-    '@/lib/model-lab/question/server': { questionSend: async session => async (...call) => { asked.push([session, ...call]); return { ok: true } } } }, env, fetch)
+    '@/lib/model-lab/question/server': { questionSend: async session => async (...call) => { asked.push([session, ...call]); return { ok: true } }, questionFile: async (...call) => { asked.push(call); return options.file() } } }, env, fetch)
   const companies = load('app/api/companies/figures/route.ts', { ...imports, '@/lib/surface-access': surface,
     '@/lib/company-figures-proxy': { proxyCompanyFigures: async () => Response.json({ figures: [] }) } }, env, fetch)
   const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
@@ -1460,4 +1460,35 @@ test('Keep my account asks once however often it is pressed, and an old page is 
   keep.props.onPress()
   await settled()
   assert.deepEqual([asked, readAgain], [['r1'], [true]])
+})
+
+test('a file goes through both local routes as it comes, and one that is cut is an error, never the end of the file', async () => {
+  const id = randomUUID(), sent = { 'Content-Type': 'application/x-ndjson', 'Content-Disposition': 'attachment; filename="cases.ndjson"', 'X-Content-SHA256': 'aa', 'Set-Cookie': 'private' }
+  const cut = () => { let at = 0; return new ReadableStream({ pull(to) { if (at++) to.error(Error('cut')); else to.enqueue(new TextEncoder().encode('{"at":1}\n')) } }) }
+  const through = async (file) => {
+    const closing = load('lib/account/closing.ts', {})
+    const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {}, async () => file())
+    const NextResponse = class extends Response { static json(value, init) { return Response.json(value, init) } }
+    const relay = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse }, '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode,
+      '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) }, '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
+    { BACKEND_BASE_URL: 'https://backend.example.invalid' })
+    const asked = []
+    const lab = load('app/api/model-lab/[...parts]/route.ts', { 'next/server': { NextResponse }, '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing,
+      '@/lib/surface-access': { surfaceAccess: async () => ({ state: 'open', session: 'the session' }) }, '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}), '@/lib/model-lab/server': {}, '@/lib/model-lab/bff': {},
+      '@/lib/model-lab/question/passage': built('../.test-build/lib/model-lab/question/passage.js'), '@/lib/model-lab/question/server': { questionFile: async (...call) => { asked.push(call); return file() } } })
+    const request = { method: 'GET', headers: new Headers(), nextUrl: new URL(`https://example.invalid/?account_id=${id}`), body: null }
+    const answers = [await relay.GET(request, { params: Promise.resolve({ parts: ['artifacts', id, 'content'] }) }), await lab.GET(request, { params: Promise.resolve({ parts: ['question', 'tests', id, 'files', 'cases.ndjson'] }) })]
+    // The account of the address is not passed on: it is the session's.
+    assert.deepEqual(asked, [['the session', id, 'cases.ndjson']])
+    return answers
+  }
+  for (const answer of await through(() => new Response('{"at":1}\n', { headers: { ...sent, 'Content-Length': '9' } }))) {
+    assert.equal(answer.status, 200)
+    for (const [name, value] of Object.entries({ 'Content-Type': sent['Content-Type'], 'Content-Disposition': sent['Content-Disposition'], 'X-Content-SHA256': 'aa', 'Content-Length': '9', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Set-Cookie': null })) assert.equal(answer.headers.get(name), value, name)
+    assert.equal(await answer.text(), '{"at":1}\n')
+  }
+  for (const answer of await through(() => new Response(cut(), { headers: sent }))) {
+    assert.equal(answer.headers.get('Content-Length'), null)
+    await assert.rejects(answer.text())
+  }
 })

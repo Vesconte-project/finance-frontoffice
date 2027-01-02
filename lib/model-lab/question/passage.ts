@@ -1,6 +1,9 @@
 import { ModelLabError, statusFromError } from '../contract'
 import { QuestionError, type Method, type Send } from './api'
 
+/** The one address of a question that answers with a file: `question/tests/{id}/files/{name}`. */
+export const asksForFile = (method: string, parts: readonly string[]): boolean => method === 'GET' && parts.length === 5 && parts[1] === 'tests' && parts[3] === 'files'
+
 export type Passed = Readonly<{ status: number; body: unknown; retryAfter: number | null }>
 
 /** What one call may carry: a whole question on `ask` and `runs`, 16 KB on the others. */

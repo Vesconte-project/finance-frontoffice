@@ -4,8 +4,9 @@ import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
 import type { Method } from '@/lib/model-lab/question/api'
-import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
-import { questionSend } from '@/lib/model-lab/question/server'
+import { asksForFile, bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
+import { questionFile, questionSend } from '@/lib/model-lab/question/server'
+import { fileHeaders } from '@/lib/platform-client'
 import type { PlatformSession } from '@/lib/platform-server'
 import { fromElsewhere } from '@/lib/own-page'
 import { openFeatures, surfaceAccess } from '@/lib/surface-access'
@@ -85,6 +86,10 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
     const { parts } = await context.params
     const forQuestion = parts[0] === QUESTION
     const body = await readBody(request, forQuestion ? bodyLimit(parts) : MAX_BODY_BYTES)
+    if (forQuestion && asksForFile(request.method, parts)) {
+      const file = await questionFile(access.session, parts[2], parts[4])
+      return new NextResponse(file.body, { headers: { ...HEADERS, 'Content-Type': file.headers.get('Content-Type') ?? 'application/octet-stream', ...fileHeaders(file.headers) } })
+    }
     if (forQuestion) {
       const passed = await passQuestion(await questionSend(access.session), { method: request.method as Method, parts, query: request.nextUrl.searchParams, body, key: request.headers.get('idempotency-key') })
       return NextResponse.json(passed.body, { status: passed.status, headers: { ...HEADERS, ...(passed.retryAfter ? { 'Retry-After': String(passed.retryAfter) } : {}) } })

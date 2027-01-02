@@ -306,14 +306,13 @@ test('Stripe TEST checkout activates verified rights and a native comparison com
   expect(artifacts.body.artifacts.filter((a: { kind: string }) => a.kind === 'execution_bundle')).toHaveLength(2)
   const datasets: { name: string; rows: number; size_bytes: number }[][] = []
   for (const artifact of artifacts.body.artifacts) {
-    const link = await request(page, `/artifacts/${artifact.id}/download?account_id=${account.id}`)
-    expect(link.status).toBe(200); expect(link.body.expires_in).toBe(60)
-    const object = await fetch(link.body.url, { redirect: 'error', credentials: 'omit', cache: 'no-store' })
-    expect(object.status).toBe(200)
-    const bytes = Buffer.from(await object.arrayBuffer())
+    const address = `/api/platform/artifacts/${artifact.id}/content?account_id=${account.id}`
+    const object = await page.request.get(address)
+    expect(object.status()).toBe(200)
+    const bytes = await object.body()
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256)
     if (artifact.kind === 'execution_bundle') {
-      expect(object.headers.get('content-type')).toContain('application/zip')
+      expect(object.headers()['content-type']).toContain('application/zip')
       const verified = execFileSync('python3', ['-c', `
 import hashlib,io,json,sys,zipfile
 with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
@@ -329,14 +328,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
 `], { input: bytes })
       datasets.push(JSON.parse(verified.toString('utf8')))
     }
-    const anonymous = new URL(link.body.url); anonymous.search = ''
-    expect([401, 403, 404]).toContain((await fetch(anonymous, { redirect: 'error', credentials: 'omit' })).status)
+    expect([401, 403, 404]).toContain((await fetch(new URL(address, page.url()), { redirect: 'manual', credentials: 'omit' })).status)
   }
   await page.getByRole('button', { name: 'Refresh history' }).click()
   await expect(page.getByRole('button', { name: 'Inspect comparison' })).toBeEnabled()
   await page.getByRole('button', { name: 'Inspect comparison' }).click()
   await expect(page.getByRole('heading', { name: 'Execution events' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Download artefact' })).toHaveCount(4)
+  await expect(page.getByRole('link', { name: 'Download artefact' })).toHaveCount(4)
   const context = await browser.newContext()
   try {
     const other = await context.newPage(); await other.goto('/')
@@ -344,7 +342,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
     for (const suffix of ['', '/events', '/results', '/artifacts'])
       expect((await request(other, `/research/jobs/${job.id}${suffix}?account_id=${account.id}`)).status).toBe(404)
     for (const artifact of artifacts.body.artifacts)
-      expect((await request(other, `/artifacts/${artifact.id}/download?account_id=${account.id}`)).status).toBe(404)
+      expect((await request(other, `/artifacts/${artifact.id}/content?account_id=${account.id}`)).status).toBe(404)
   } finally { await context.close() }
   writeFileSync('test-results/platform/paid-research-proof.json', JSON.stringify({
     stripe: 'TEST Checkout; signed webhook and current-state reconciliation',

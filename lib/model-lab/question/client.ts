@@ -27,3 +27,6 @@ const send: Send = async (method, path, { query, body, key, signal }) => {
 }
 
 export const question = questionApi(send)
+
+/** The address of one file of an answer, for a link: the browser writes it to disk as it comes. */
+export const fileHref = (testId: string, name: string): string => `/api/model-lab/question/tests/${testId}/files/${encodeURIComponent(name)}`
