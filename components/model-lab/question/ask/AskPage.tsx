@@ -87,7 +87,7 @@ export default function AskPage({ start, first, coins, data }: AskPageProps) {
     return shell([{ label: ASK.title }], (
       <>
         <h1 className="sr-only">{ASK.title}</h1>
-        {state.opening ? <div className={styles.waiting} role="status"><span className="sr-only">{ASK.opening}</span><span className={styles.bone} /><span className={styles.bone} /><span className={styles.bone} /></div> : <Start start={start} text={state.refusedText} busy={busy} onAsk={state.type} onMove={move}>{news}</Start>}
+        {state.opening ? <div className={styles.waiting} role="status"><span className="sr-only">{ASK.opening}</span><span className={styles.bone} /><span className={styles.bone} /><span className={styles.bone} /></div> : <Start start={start} text={state.refusedText} busy={busy} onAsk={state.type} onMove={(moves, starter) => (starter ? state.begin(starter, moves) : move(moves))}>{news}</Start>}
       </>
     ))
   }

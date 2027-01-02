@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { asServed, exampleSend } from '../lib/model-lab/fixtures/question-source'
-import { bodyLimit, passQuestion } from '../lib/model-lab/question/passage'
+import { asksForFile, bodyLimit, passQuestion } from '../lib/model-lab/question/passage'
 import { questionApi, QuestionError } from '../lib/model-lab/question/api'
 import { readAnswersParam } from '../lib/model-lab/question/compare'
 import { runKey } from '../lib/model-lab/question/draft'
@@ -150,6 +150,14 @@ test('the passage keeps the account to the session, holds the sizes of the contr
   // An address with a question mark in it would bring an account before the session's.
   for (const part of ['questions?account_id=someone&x=', 'measures#x', '..', 'runs/x', '']) assert.equal((await pass('GET', ['question', part], undefined)).status, 404, part)
   assert.equal(seen.length, 1)
+  const id = 'c8ecc22c-9bba-5e8f-b946-8a59de91b87a', file = (testId: string, name: string, method = 'GET') => asksForFile(method, ['question', 'tests', testId, 'files', name])
+  for (const name of ['question.json', 'answer.json', 'cases.ndjson', 'series.ndjson', 'things.ndjson']) assert.equal(file(id, name), true, name)
+  for (const [testId, name] of [[id, 'answer.json?account_id=someone&x='], [`${id}/answer?account_id=someone&x=`, 'answer.json'], [id, 'answer.json#x'], [id, '../answer'], [id, 'other.json'], [id, 'answer.json\n'], ['x', 'answer.json']]) {
+    assert.equal(file(testId, name), false, name)
+    // And as no file it is no other address either.
+    assert.equal((await pass('GET', ['question', 'tests', testId, 'files', name], undefined)).status, 404, name)
+  }
+  assert.equal(file(id, 'answer.json', 'POST'), false)
   assert.equal((await pass('POST', ['question', 'runs'], {})).status, 202)
   const refused = await pass('POST', ['question', 'runs'], {}, async () => { throw new QuestionError(409, null, { reason: 'price_not_confirmed', cost: 1.1 }) })
   assert.equal(refused.status, 409)

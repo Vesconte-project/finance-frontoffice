@@ -280,3 +280,27 @@ test('a run that may not end in time says so beside Run and can still run, and i
   const run = known.getByRole('button', { name: 'Run', exact: true })
   await expect(run).not.toHaveAttribute('aria-disabled', 'true')
 })
+
+test('one of our questions says that it is ours until the person writes the sentence, and its picture names the line that it draws', async ({ page }) => {
+  await openQuestion(page, '/lab/new')
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'What happens to the euro after its central bank moves its rate?' }) })
+  await expect(card.locator('[data-line="0"]')).toHaveCount(1)
+  await expect(card.locator('p').first()).toContainText('Dollars for one euro')
+  const body = next(page)
+  await card.getByRole('button').click()
+  expect(await body).toEqual({ question: null, from: { starter: 'euro_after_its_rate' }, dropped: [], typed: null, moves: [{ do: 'starter', starter: 'euro_after_its_rate' }] })
+})
+
+test('a space at the edge of a part that can be pressed is drawn beside it', async ({ page }) => {
+  await page.route('**/api/model-lab/question/ask', async (route) => {
+    const ask = await (await route.fetch()).json()
+    const part = (text: string, line: string | null) => ({ text, choice: null, line, change: null })
+    await route.fulfill({ json: { ...ask, says: [[part('the change of ', 'slope'), part('the ECB deposit rate', 'inflation'), part(' over the day before', 'slope'), part('.', null)]] } })
+  })
+  await openQuestion(page, START)
+  const says = page.locator('[aria-labelledby="ask-says"]')
+  await expect(says).toContainText('the change of the ECB deposit rate over the day before.')
+  const gaps = await says.getByRole('button').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).slice(0, 3).map(({ left, right }, i, rows) => (i ? left - rows[i - 1].right : 0) + 0 * right))
+  expect(gaps[1]).toBeGreaterThan(2)
+  expect(gaps[2]).toBeGreaterThan(2)
+})

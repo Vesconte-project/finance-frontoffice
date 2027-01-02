@@ -50,4 +50,3 @@ For critics: compare a new screen with these before judging it. The captures are
 - Before a part is built, ask: when agents are much better, is this worth more, or does it stop being worth anything? Only what is worth more is built as the centre.
 - The Model Lab is for people and AI to create and test models. Simple questions stay possible. They are a way in, not the centre.
 - The Lab page of FV-153 and FV-154 stays. The drawings that put the questions at the centre of the Labs are not approved, and are not built as they are.
-- No agent runs a model or spends coins by itself while that is not decided.

@@ -102,11 +102,12 @@ async function ComparedQuestions({ asked }: { asked: string | string[] }) {
   const sides = readAnswersParam(asked)
   if (!sides) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { api } = await questionContext()
-  const [a, b, others, apart] = await Promise.all([
+  // Not waited for: the difference comes into its own place.
+  const apart = sides[1] ? load(() => api.compare(sides[0], sides[1]!)) : null
+  const [a, b, others] = await Promise.all([
     load(() => api.answer(sides[0].testId, { version: sides[0].version })),
     sides[1] ? load(() => api.answer(sides[1]!.testId, { version: sides[1]!.version })) : null,
     sides[1] ? null : load(() => api.questions({ state: 'finished' })),
-    sides[1] ? load(() => api.compare(sides[0], sides[1]!)) : null,
   ])
   const failed = !a.ok ? a.error : b && !b.ok ? b.error : null
   if (failed) return <Problem error={failed} back={back} />

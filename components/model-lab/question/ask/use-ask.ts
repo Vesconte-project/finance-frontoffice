@@ -112,7 +112,14 @@ export function useAsk(first: AskBody | null) {
     return () => { pending.current?.abort(); pending.current = null }
   }, [first, send])
 
-  const act = useCallback((moves: readonly Move[]) => { void send({ ...(base.current ?? { question: null, from: null, dropped: [] }), typed: null, moves }) }, [send])
+  const act = useCallback((moves: readonly Move[]) => {
+    const now = base.current ?? { question: null, from: null, dropped: [] }
+    // Once the person writes the sentence, its words are theirs and no more the ones of our question.
+    const own = now.from && 'starter' in now.from && moves.some((move) => move.do === 'said')
+    void send({ ...now, ...(own ? { from: null } : {}), typed: null, moves })
+  }, [send])
+  /** One of our questions: `from` says that its title is not the words of the person, so nothing is looked for in them. */
+  const begin = useCallback((starter: string, moves: readonly Move[]) => { void send({ question: null, from: { starter }, dropped: [], typed: null, moves }) }, [send])
   const type = useCallback((typed: string) => { void send({ question: null, from: null, dropped: [], typed, moves: [] }) }, [send])
   const startOver = useCallback(() => {
     pending.current?.abort()
@@ -156,6 +163,6 @@ export function useAsk(first: AskBody | null) {
     }
   }
 
-  return { ask, facts, stop: ask?.stop ?? stop, price, opening, busy, starting, notice, refusedText, ended, act, type, run: () => void run(), startOver, dismiss: () => setNotice(null), closeEnded: () => setEnded(false) } as const
+  return { ask, facts, stop: ask?.stop ?? stop, price, opening, busy, starting, notice, refusedText, ended, act, begin, type, run: () => void run(), startOver, dismiss: () => setNotice(null), closeEnded: () => setEnded(false) } as const
 }
 export type AskState = ReturnType<typeof useAsk>

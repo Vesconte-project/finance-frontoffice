@@ -20,7 +20,7 @@ export async function generateMetadata() {
 /** Where the address says that the question begins: a starter, or a run to try again. The question itself stays in the tab (`draft.ts`). */
 function beginning(query: Search): AskBody | null {
   const start = one(query.start)
-  if (start && /^[a-z_]{1,64}$/.test(start)) return { question: null, from: null, dropped: [], typed: null, moves: [{ do: 'starter', starter: start }] }
+  if (start && /^[a-z_]{1,64}$/.test(start)) return { question: null, from: { starter: start }, dropped: [], typed: null, moves: [{ do: 'starter', starter: start }] }
   const from = one(query.from)
   const version = Number(one(query.version) ?? 1)
   if (from && isUuid(from) && Number.isInteger(version) && version > 0) return { question: null, from: { test_id: from, version }, dropped: [], typed: null, moves: [] }

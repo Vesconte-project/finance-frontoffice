@@ -1,7 +1,7 @@
 import { MISSING_REASON } from '../../missing-value'
 import { coinsAmount, count, drawn, inHundred, rowDay, scaleEnd, timesInHundred, written, type WrittenUnit } from './numbers'
 import type * as read from './read'
-import type { Answer, AnswerType, Ask, Compared, Facts, Files, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Statement, Stop, TechnicalKey, Unit } from './types'
+import type { Answer, AnswerType, Ask, Compared, Facts, Files, FinalTestRead, FiveNumber, FiveNumbers, Kind, Piece, Price, QuestionRun, RowIs, SimpleAnswer, Starter, Statement, Stop, TechnicalKey, Unit } from './types'
 
 /**
  * Every word of the Lab's question pages that the site writes: fixed words with the server's numbers in
@@ -332,6 +332,9 @@ export const ASK_ERRORS: Readonly<Record<string, string>> = {
   ...REFUSAL_WORDS,
 }
 
+/** The names of the lines in the small drawing. A drawing of one line is of the thing that the question looks at, which is named last. */
+export const drawnNames = ({ names = [], drawing }: Starter) => (drawing && !drawing.b ? names.slice(-1) : names)
+
 export const priceText = (price: Pick<Price, 'amount' | 'unit'>): string => `${coinsAmount(price.amount)} ${price.amount === 1 ? price.unit.one : price.unit.many}`
 /** What a run with several tries costs, when it is made of more than one: `3 tries x 2 coins`. */
 export const priceSum = ({ sum, versions, unit }: Pick<Price, 'sum' | 'versions' | 'unit'>): string | null =>
@@ -599,12 +602,23 @@ export const otherNames = (n: number): string => `${count(n)} other ${plural(n, 
 /* ---------- two answers side by side ---------- */
 
 export const COMPARE = {
-  title: 'The difference', counting: 'It is being counted, with every try on both.', failed: 'The difference did not load.', ofTheOwner: 'Only the owner of both answers sees their difference.',
+  title: 'The difference', reading: 'Reading the difference.', counting: 'It is being counted, with every try on both.', failed: 'The difference did not load.', oneTry: 'A run here has several tries. Open one of them, and compare that one.',
+  notThere: 'There is no difference to show: one of the two is the answer of somebody else, or a run of the older form.', almostSame: 'Both forecasts missed by almost the same, on average.',
   luck: 'Luck, every try counted', range: 'The range', same: 'Both forecasts missed by the same, on average.',
 } as const
 export const NO_DIFFERENCE_WORDS: Codes<typeof read.NO_DIFFERENCE> = {
   another_kind: 'They are two kinds of answer, so there is no difference between them.', kind_without_difference: 'This kind of answer has no one number to set apart.', another_outcome: 'The two are not about the same thing in the same unit, so there is no difference.',
   no_day_in_common: 'They have no day in common, so there is no difference.', cannot_be_worked_out: 'The difference cannot be calculated on the days that both have.',
+}
+/** What stands in the place of a difference that did not come: why there is none, or that it can be read again. */
+export function noDifferenceText(error: Readonly<{ code: string; reason: string | null }>): string {
+  if (error.reason !== null && Object.hasOwn(UNAVAILABLE_WORDS, error.reason)) return `There is no difference with an answer that is not whole: ${UNAVAILABLE_WORDS[error.reason as keyof typeof UNAVAILABLE_WORDS].toLowerCase()}.`
+  return error.code === 'invalid' ? COMPARE.oneTry : error.code === 'not-found' ? COMPARE.notThere : COMPARE.failed
+}
+/** An amount of the difference. Two misses in % are apart by points. */
+const apartText = (value: number, unit: Unit | null, signed = false): string => {
+  const as = unit === 'percent' ? 'points' : unit
+  return signed ? gainText(value, as) : written(Math.abs(value), as)
 }
 /** The difference in one sentence, with the names of the sides, and the days that both have. */
 export function comparedText({ common, difference }: Compared, [first, second]: readonly [string, string], rowIs: RowIs): Readonly<{ says: string; on: string | null }> | null {
@@ -613,11 +627,17 @@ export function comparedText({ common, difference }: Compared, [first, second]: 
   const on = common && common.first && common.last ? `On the ${rowsText(common.rows, rowIs)} that both have, ${rowDay(common.first, rowIs)} to ${rowDay(common.last, rowIs)}.` : null
   if (unit === 'link') return { says: `The link of “${first}” less the link of “${second}” is ${gainText(value, unit)}.`, on }
   if (!closer) return { says: COMPARE.same, on }
+  const much = apartText(value, unit)
+  // What is written as zero names nobody as the closer one.
+  if (!/[1-9]/.test(much)) return { says: COMPARE.almostSame, on }
   const [better, worse] = closer === 'one' ? [first, second] : [second, first]
-  return { says: `“${better}” missed by ${written(Math.abs(value), unit)} less than “${worse}”, on average.`, on }
+  return { says: `“${better}” missed by ${much} less than “${worse}”, on average.`, on }
 }
 export const comparedLuck = ({ luck }: NonNullable<Compared['statement']>): string | null =>
-  luck && `Two answers with nothing between them end this far apart, or farther, ${often(luck.counted_in_100)}. ${capital(triesText(luck.tries))} on both ${luck.tries === 1 ? 'is' : 'are'} counted.`
-/** The first less the second, as the sentence above it: under zero the first is the smaller. */
-export const comparedRange = ({ range, unit }: NonNullable<Compared['statement']>): string | null =>
-  range && `${gainText(range.counted.low, unit)} to ${gainText(range.counted.high, unit)}, the first less the second. ${RANGE_RIGHT(range.right_in_100)}`
+  luck && `Two answers with nothing between them end this far apart, or farther, ${timesUnder(luck.counted_in_100)}. ${capital(triesText(luck.tries))} on both ${luck.tries === 1 ? 'is' : 'are'} counted.`
+/** The range says itself what is taken from what: the sentence above it can name the sides in the other order. */
+export const comparedRange = ({ range, unit }: NonNullable<Compared['statement']>, [first, second]: readonly [string, string]): string | null => {
+  if (!range) return null
+  const of = unit === 'link' ? 'link' : 'miss'
+  return `The ${of} of “${first}” less the ${of} of “${second}”: ${apartText(range.counted.low, unit, true)} to ${apartText(range.counted.high, unit, true)}. ${RANGE_RIGHT(range.right_in_100)}`
+}
