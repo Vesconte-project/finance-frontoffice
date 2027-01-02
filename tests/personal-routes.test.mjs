@@ -23,7 +23,7 @@ function codeOf(file) {
 
 function load(file, imports, env, fetch, globals = {}) {
   const exports = {}
-  runInNewContext(codeOf(file), { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
+  runInNewContext(codeOf(file), { exports, process: { env }, fetch, AbortSignal, AbortController, TextEncoder, TextDecoder,
     URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, Buffer, setTimeout, clearTimeout, ...globals,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
@@ -1116,6 +1116,34 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
     [403, hint, ['watchlist']], [409, { detail: { reason: 'erasing' } }, ['watchlist']], [403, { detail: 'User is unavailable' }, ['watchlist']],
     [429, { detail: refusal }, ['watchlist']], [503, { detail: 'private upstream text' }, ['ai', 'connections', id, 'allow']],
   ]) assert.deepEqual(await relay(status, body, parts), [status, FLAT, null], JSON.stringify([status, body, parts]))
+})
+
+test('a file is passed on as it comes, with what the backend says of it, and a refusal is a sentence', async () => {
+  const id = randomUUID(), parts = ['artifacts', id, 'content']
+  const relay = async (answer) => {
+    const closing = load('lib/account/closing.ts', {}), timers = []
+    const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {}, async (url, { signal }) => { timers.push(signal, String(url)); return answer() })
+    const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
+      '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } }, { BACKEND_BASE_URL: 'https://backend.example.invalid' })
+    return { response: await route.GET({ method: 'GET', headers: new Headers(), nextUrl: new URL(`https://example.invalid/?account_id=${id}`), body: null }, { params: Promise.resolve({ parts }) }), timers }
+  }
+  let read = 0, cut = false
+  const body = () => new ReadableStream({ pull(controller) { read += 1; if (read === 3 && cut) controller.error(new Error('cut')); else if (read === 3) controller.close(); else controller.enqueue(new Uint8Array([read])) } }, { highWaterMark: 0 })
+  const headers = { 'Content-Type': 'application/zip', 'Content-Length': '2', 'Content-Disposition': 'attachment; filename="run.zip"', 'X-Content-SHA256': 'ab', 'X-Private': 'no' }
+  const { response, timers } = await relay(() => new Response(body(), { headers }))
+  assert.equal(read, 0, 'nothing of it is read before the browser asks')
+  assert.deepEqual([...Object.keys(headers)].map((name) => response.headers.get(name)), ['application/zip', '2', 'attachment; filename="run.zip"', 'ab', null])
+  assert.equal(timers[1], `https://backend.example.invalid/v1/artifacts/${id}/content?account_id=${id}`)
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2])
+  // A file that is cut on its way is an error here too, never a short file.
+  read = 0; cut = true
+  const half = await relay(() => new Response(body(), { headers }))
+  await assert.rejects(half.response.arrayBuffer())
+  for (const [status, wait, words] of [[429, '5', 'You have too many files on their way. Try again in 5 seconds.'], [503, '1', 'This file cannot be sent now. Try again in 1 second.'], [500, null, 'This file cannot be sent now. Try again in a minute.'], [404, null, 'This file does not exist.']]) {
+    const { response: refused } = await relay(() => Response.json({ detail: 'private' }, { status, headers: wait ? { 'Retry-After': wait } : {} }))
+    assert.deepEqual([refused.status, await refused.text(), refused.headers.get('Retry-After'), refused.headers.get('Content-Type')], [status, words, wait, 'text/plain; charset=utf-8'])
+  }
 })
 
 test('on made-up data the Lab’s world answers for what it holds, and only the backend for the rest', async () => {
