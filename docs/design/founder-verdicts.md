@@ -42,3 +42,11 @@ For critics: compare a new screen with these before judging it. The captures are
 | A stop or a failure says why, and that the coins came back | The same two tests |
 | A run that ended in part says what ran and what was charged | "FV-154: a run says how many are before it…" |
 | Compare gives each side a different title, by what makes it different | `e2e/model-lab-questions.spec.ts`, "two answers stand side by side with what differs…" |
+
+### What is built as a centre
+
+[D-2027-01-02-CRESCER-COM-A-AI](https://app.notion.com/p/4498c18836c8814b8077cd1914f80a04): «temos que crescer com ela. um produto no futuro só será bom se beneficiar da qualidade da AI melhorar». The platform grows with AI, it does not compete with it.
+
+- Before a part is built, ask: when agents are much better, is this worth more, or does it stop being worth anything? Only what is worth more is built as the centre.
+- The Model Lab is for people and AI to create and test models. Simple questions stay possible. They are a way in, not the centre.
+- The Lab page of FV-153 and FV-154 stays. The drawings that put the questions at the centre of the Labs are not approved, and are not built as they are.

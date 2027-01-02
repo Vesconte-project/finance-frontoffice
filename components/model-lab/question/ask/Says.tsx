@@ -17,18 +17,20 @@ export default function Says({ ask, act, onAdd, onChoice, busy, heading }: Reado
   const word = (part: Ask['says'][number][number], key: number, sentence: Ask['says'][number]) => {
     const change = part.change === null ? null : ask.changes[part.change]
     const thing = part.line === null ? null : ask.parts.find((one) => one.line === part.line)
+    // A part is a box of its own, and a space at the end of a box is not drawn: it stands beside it.
+    const [, lead, words, trail] = /^(\s*)([^]*?)(\s*)$/.exec(part.text)!
     const look = change ? styles.changed : styles.open
-    const inside = thing ? <PartMenu part={thing} ask={ask} act={act} onAdd={onAdd} busy={busy} className={look} words={part.text}>{part.text}</PartMenu>
-      : part.choice !== null ? <button type="button" className={look} onClick={() => onChoice(part.choice as number)}>{part.text}</button>
-      : change ? <span className={look}>{part.text}</span> : part.text
+    const inside = thing ? <PartMenu part={thing} ask={ask} act={act} onAdd={onAdd} busy={busy} className={look} words={words}>{words}</PartMenu>
+      : part.choice !== null ? <button type="button" className={look} onClick={() => onChoice(part.choice as number)}>{words}</button>
+      : change ? <span className={look}>{words}</span> : part.text
     const was = change ? <><del className={styles.was}>{change.was}</del>{' '}</> : null
     // A comma or a full stop stays on the line of the word that it follows.
-    const plain = inside === part.text
+    const plain = !isPart(part)
     const before = sentence[key - 1], after = sentence[key + 1]
     const text = plain && before && isPart(before) ? part.text.replace(MARK, '') : part.text
     if (plain) return <span key={key}>{was}{text}</span>
     const mark = after && !isPart(after) ? MARK.exec(after.text)?.[0] ?? '' : ''
-    return <span key={key}>{was}<span className={styles.together}>{inside}{mark}</span></span>
+    return <span key={key}>{lead}{was}<span className={styles.together}>{inside}{mark}</span>{trail}</span>
   }
   return (
     <section className={styles.panel} aria-labelledby="ask-says">

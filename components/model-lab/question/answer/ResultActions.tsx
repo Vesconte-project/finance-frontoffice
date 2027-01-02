@@ -9,8 +9,8 @@ import Dialog from '@/components/ui/Dialog'
 import Menu, { type MenuItem } from '@/components/ui/Menu'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { labHref } from '@/lib/model-lab/ia'
-import { question } from '@/lib/model-lab/question/client'
-import { FILE_WORDS, LAB, RESULT, sizeText, UNAVAILABLE_WORDS } from '@/lib/model-lab/question/words'
+import { fileHref, question } from '@/lib/model-lab/question/client'
+import { FILE_WORDS, fileText, LAB, RESULT, UNAVAILABLE_WORDS } from '@/lib/model-lab/question/words'
 import type { Answer, Files } from '@/lib/model-lab/question/types'
 import { whatGoes } from '@/lib/model-lab/removals'
 import { stateCopy } from '@/lib/state-copy'
@@ -120,15 +120,14 @@ export default function ResultActions({ of, version, canCompare }: Props) {
             {files === 'reading' ? <p className={styles.fine}>{RESULT.filesReading}</p> : files === 'failed' ? <p className={styles.fine}>{RESULT.filesFailed}</p> : (
                 <ul className={styles.files}>
                   {files.items.map((file) => (
-                    <li key={file.name}>{/* The answer saves itself as a file. In a tab of its own, one that does not come can say why. */}
-                      <a className={styles.quiet} href={`/api/model-lab/question/tests/${of.test_id}/files/${file.name}`} target="_blank" rel="noreferrer">{FILE_WORDS[file.name] ?? file.name}</a>{file.bytes === null ? null : <span className={styles.fine}>{sizeText(file.bytes)}</span>}</li>
+                    <li key={file.name}>{/* The answer saves itself as a file. In a tab of its own, one that does not come says why. */}<a className={styles.quiet} href={fileHref(of.test_id, file.name)} target="_blank" rel="noreferrer">{FILE_WORDS[file.name] ?? file.name}</a><span className={styles.fine}>{fileText(file)}</span></li>
                   ))}
                   {files.left_out.map((file) => <li key={file.name}><span>{FILE_WORDS[file.name] ?? file.name}</span><span className={styles.fine}>{UNAVAILABLE_WORDS[file.code]}</span></li>)}
                 </ul>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {files === 'reading' ? null : <button type="button" className={buttonClass({ variant: 'secondary' })} onClick={readFiles}>{files === 'failed' ? RESULT.tryAgain : 'Read again'}</button>}
+            {files === 'failed' ? <button type="button" className={buttonClass({ variant: 'secondary' })} onClick={readFiles}>{RESULT.tryAgain}</button> : null}
             <button ref={firstRef} type="button" className={buttonClass({ variant: 'ghost' })} onClick={() => setOpen(null)}>{RESULT.close}</button>
           </div>
         </div>

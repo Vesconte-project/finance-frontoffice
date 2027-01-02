@@ -1,0 +1,11 @@
+{
+ "state": "no_difference",
+ "why": "no_day_in_common",
+ "common": {
+  "rows": 0,
+  "first": null,
+  "last": null
+ },
+ "difference": null,
+ "statement": null
+}

@@ -1,15 +1,18 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 import LabPath from '@/components/model-lab/LabPath'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import { labHref } from '@/lib/model-lab/ia'
 import { rowDay } from '@/lib/model-lab/question/numbers'
-import type { Answer, Questions, Tries } from '@/lib/model-lab/question/types'
-import { LAB, TYPE_WORDS, fiveCounting, fiveNumbers, rowsText, unavailableWord, COMPARE_NOT_YET, COMPARE_NO_UNIT } from '@/lib/model-lab/question/words'
+import type { Answer, Compared, Questions, Tries } from '@/lib/model-lab/question/types'
+import { COMPARE, LAB, TYPE_WORDS, fiveCounting, fiveNumbers, rowsText, unavailableWord } from '@/lib/model-lab/question/words'
+import type { Loaded } from '@/lib/model-lab/context'
 import FiveNumbers from '../numbers/FiveNumbers'
+import TheDifference from './TheDifference'
 
 /** Two answers side by side: first what differs in the question, then both sets of five numbers. With one side, `others` are the runs to pick the second from. */
-export type CompareQuestionsProps = Readonly<{ a: Answer; b: Answer | null; others: Questions | null }>
+export type CompareQuestionsProps = Readonly<{ a: Answer; b: Answer | null; others: Questions | null; /** The difference between the two, by itself: the rest of the page stands without it, and does not wait for it. */ apart: Promise<Loaded<Compared>> | null }>
 
 const saysOf = (answer: Answer): string => answer.question?.says.map((line) => line.map((p) => p.text).join('')).join(' ') ?? answer.title
 const daysOf = (answer: Answer): string | null => (answer.period ? `${rowDay(answer.period.first, answer.period.row_is)} to ${rowDay(answer.period.last, answer.period.row_is)}, ${rowsText(answer.period.rows, answer.period.row_is)}` : null)
@@ -51,7 +54,7 @@ function Numbers({ answer }: { answer: Answer }) {
 
 const LINK = 'inline-flex min-h-6 items-center text-content-primary underline decoration-[var(--line-strong)] underline-offset-[3px] [@media(pointer:coarse)]:min-h-11'
 
-export default function CompareQuestions({ a, b, others }: CompareQuestionsProps) {
+export default function CompareQuestions({ a, b, others, apart }: CompareQuestionsProps) {
   const side = (x: Answer) => ({ testId: x.test_id, version: x.version?.number ?? null })
   const same = b ? differences(a, b) : []
   const names = b ? sideNames(a, b) : null
@@ -92,6 +95,12 @@ export default function CompareQuestions({ a, b, others }: CompareQuestionsProps
               {same.length === 0 ? <p className="text-body-sm text-content-secondary">Nothing: the same question on the same days.</p> : null}
             </dl>
           </section>
+          {apart ? (
+            <section aria-labelledby="difference" className="min-w-0 space-y-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-5 sm:px-6" data-the-difference="">
+              <h2 id="difference" className="text-section-title text-content-primary">{COMPARE.title}</h2>
+              <Suspense fallback={<p role="status" className="text-body-sm text-content-secondary">{COMPARE.reading}</p>}><TheDifference apart={apart} names={names!} sides={[side(a), side(b)]} rowIs={a.period?.row_is ?? 'other'} /></Suspense>
+            </section>
+          ) : null}
           <div className="grid min-w-0 gap-5 lg:grid-cols-2">
             {[a, b].map((x, i) => (
               <section key={i} aria-label={names![i]} className="min-w-0 space-y-3">
@@ -103,8 +112,6 @@ export default function CompareQuestions({ a, b, others }: CompareQuestionsProps
               </section>
             ))}
           </div>
-          {/* The site makes no sum. The two links stand in the titles above; for two forecasts the server will send the difference. */}
-          {a.type !== b.type ? <p className="text-body-sm text-content-secondary">{COMPARE_NO_UNIT}</p> : a.type === 'link' ? null : <p className="text-body-sm text-content-secondary">{COMPARE_NOT_YET}</p>}
         </>
       )}
       <p className="text-caption text-content-muted">{LAB.past}</p>

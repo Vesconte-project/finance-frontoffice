@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
+import { modelLabMode } from '@/lib/model-lab/mode'
 import { openModelLab } from '@/lib/model-lab/server'
 import type { Method } from '@/lib/model-lab/question/api'
 import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
@@ -82,8 +83,9 @@ async function questionFile(path: string): Promise<Response> {
       if (access.state === 'closed') throw access.closing ? new PlatformError(403, null, ACCOUNT_CLOSING) : new PlatformError(404)
       throw new PlatformError(503, access.retryAfter)
     }
-    // The invented world of the tests has no files behind its list.
-    if (!access.session) throw new PlatformError(404)
+    // On made-up data the Lab has no session: its own world answers.
+    if (!access.session && modelLabMode() === 'fixtures') return fileAnswer((await import('@/lib/model-lab/fixtures/question-source')).exampleFile(path.split('/').at(-1)!))
+    if (!access.session) throw new PlatformError(503)
     return fileAnswer(await access.session.request(`${path}?account_id=${access.session.account.id}`))
   } catch (error) {
     return fileRefusal(error)

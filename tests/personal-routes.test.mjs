@@ -145,7 +145,7 @@ function setup(options = {}) {
     '@/lib/measurement': { BROWSER_MEASUREMENT: options.measured ?? false },
     '@/lib/observability/vercel-log': { logTelemetryEvent: event => logs.push(event) } }, env, fetch)
   const opened = [], asked = []
-  const lab = load('app/api/model-lab/[...parts]/route.ts', { '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing, '@/lib/platform-client': platform,
+  const lab = load('app/api/model-lab/[...parts]/route.ts', { '@/lib/model-lab/mode': labMode, '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing, '@/lib/platform-client': platform,
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
     '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
     '@/lib/model-lab/bff': { handleModelLabRequest: async () => options.labAnswer ?? { status: 200, body: { ok: true } } },

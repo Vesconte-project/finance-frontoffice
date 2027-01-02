@@ -4,10 +4,10 @@ import { isAccountClosing, PlatformError } from './platform-client'
 const OF_FILE = ['Content-Type', 'Content-Length', 'Content-Disposition', 'X-Content-SHA256']
 const SAFE = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }
 
-/** A file goes on as it comes: cut on the way, it ends here as an error too, and the browser keeps no half file as a whole one. */
+/** A file goes on as it comes, without a length when it came packed, as the bytes here are open: cut on the way, it ends here as an error too, and the browser keeps no half file as a whole one. */
 export function fileAnswer(upstream: Response): Response {
   return new Response(upstream.body, { status: upstream.status, headers: {
-    ...Object.fromEntries(OF_FILE.flatMap((name) => { const value = upstream.headers.get(name); return value ? [[name, value]] : [] })), ...SAFE } })
+    ...Object.fromEntries(OF_FILE.flatMap((name) => { const value = name === 'Content-Length' && upstream.headers.has('Content-Encoding') ? null : upstream.headers.get(name); return value ? [[name, value]] : [] })), ...SAFE } })
 }
 
 /** A link opens the answer itself, so a file that does not come says why in words, and when to ask again. */

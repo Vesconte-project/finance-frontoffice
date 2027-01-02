@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures/test'
-import { QUESTION, TEST, openQuestion } from './support/question'
+import { QUESTION, TEST, openQuestion, openQuestionState } from './support/question'
 
 test('the list has every run, a filter asks the server, and no result stands in it', async ({ page }) => {
   await openQuestion(page, '/lab/runs')
@@ -39,16 +39,31 @@ test('one question: its tries, and another name by keyboard with the focus back 
   await expect(rename).toBeFocused()
 })
 
-test('two answers stand side by side with what differs, and no difference is made up', async ({ page }) => {
+test('two answers stand side by side with what differs, and the difference that the server counted', async ({ page }) => {
   await openQuestion(page, `/lab/compare?answers=${TEST.link},${TEST.secondTry}`)
   await expect(page.getByRole('heading', { name: 'What differs' })).toBeVisible()
-  await expect(page.locator('dl')).toContainText('taken from the month before')
+  await expect(page.locator('section[aria-labelledby=differs]')).toContainText('taken from the month before')
   // Each side is named by what makes it different, never twice the same.
   await expect(page.getByRole('heading', { name: 'Coffee’s month: the same month' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Coffee’s month: the month before' })).toBeVisible()
-  await expect(page.locator('main')).not.toContainText('no difference')
+  const apart = page.locator('[data-the-difference]')
+  await expect(apart).toContainText('The link of “Coffee’s month: the same month” less the link of “Coffee’s month: the month before” is \u22120.02.')
+  await expect(apart).toContainText('On the 392 months that both have')
+  await openQuestion(page, `/lab/compare?answers=${TEST.number},${TEST.apart}`)
+  await expect(apart).toContainText('0.02 points less')
+  await openQuestion(page, `/lab/compare?answers=${TEST.number},${TEST.link}`)
+  await expect(apart).toContainText('two kinds of answer')
+  await openQuestion(page, `/lab/compare?answers=${TEST.number},${TEST.apart}`, 'compare.no-day')
+  await expect(apart).toContainText('no day in common')
   await openQuestion(page, `/lab/compare?answers=${TEST.link}`)
   await expect(page.getByRole('heading', { name: 'Pick the second' })).toBeVisible()
+})
+
+test('a difference that is being counted comes by itself', async ({ page }) => {
+  await openQuestion(page, `/lab/compare?answers=${TEST.number},${TEST.apart}`, 'compare.counting')
+  await expect(page.locator('[data-the-difference]')).toContainText('It is being counted')
+  await openQuestionState(page, '')
+  await expect(page.locator('[data-the-difference]')).toContainText('0.02 points less', { timeout: 20_000 })
 })
 
 for (const width of [320, 1440]) {

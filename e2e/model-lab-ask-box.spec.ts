@@ -17,6 +17,20 @@ test('Enter asks the sentence as it was written; nothing is marked by itself', a
   await expect(page.getByText('Pick a kind of question to see what will run.')).toBeVisible()
 })
 
+for (const width of [320, 1440]) {
+  test(`the button asks the sentence too, with the list open, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await openQuestion(page, '/lab/new')
+    const ask = page.locator('[data-question-box]').getByRole('button', { name: 'Ask', exact: true })
+    await expect(ask).toHaveAttribute('aria-disabled', 'true')
+    await box(page).fill('price of coffee and the US 10-year rate')
+    await expect(page.getByRole('option')).toHaveCount(7)
+    const body = sent(page)
+    await ask.click()
+    expect(await body).toMatchObject({ typed: 'price of coffee and the US 10-year rate', moves: [] })
+  })
+}
+
 test('an arrow marks one, Escape closes the list and keeps the words, Enter picks what is marked', async ({ page }) => {
   await openQuestion(page, '/lab/new')
   await box(page).fill('co')

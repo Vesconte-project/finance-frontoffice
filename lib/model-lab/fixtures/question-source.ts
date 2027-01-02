@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PlatformError } from '../../platform-client'
 import { ModelLabError } from '../contract'
 import { QuestionError, type Send } from '../question/api'
 
 /**
- * The questions of the design review and of the browser tests: the 85 examples of the contract, unchanged
+ * The questions of the design review and of the browser tests: the 85 examples of the contract, unchanged, and eight written by hand
  * (`fixtures/question/*.json`). The preview cookie picks a state by the names of its examples,
  * `question=run.running,answer.yes-no`; each one answers the route that `index.json` gives it.
  */
@@ -65,8 +66,12 @@ function askExample(body: Body): string {
   return typeof said === 'string' && /coffee/i.test(said) ? (/storm/i.test(said) ? 'ask.not-held' : 'ask.test-again') : 'ask.forecast'
 }
 
-function usual(method: string, path: string, body: Body, part: unknown): string | null {
-  const [, a, id, b] = path.split('/')
+function usual(method: string, path: string, body: Body, query: Body): string | null {
+  const [, a, id, b] = path.split('/'), { part } = query
+  if (a === 'answers') {
+    const [one, other] = [query.a, query.b].map((side) => TESTS[String(side)]?.answer.split('.')[1])
+    return one !== other ? 'compare.another-kind' : one === 'link' ? 'compare.link' : 'compare.number'
+  }
   if (a === 'ask') return method === 'GET' ? 'ask.empty' : askExample(body)
   if (a === 'counts') return 'count.counted'
   if (a === 'measures') return 'measures'
@@ -89,6 +94,12 @@ function usual(method: string, path: string, body: Body, part: unknown): string 
 
 const pattern = (route: string) => new RegExp(`^${route.replace(/^(?:GET|POST|PATCH) \/v1\/model-lab/, '').replace(/\{[a-z_]+\}/g, '[^/]+')}$`)
 
+/** One file of an answer. What it holds is no example of the contract, and nothing reads it. */
+export function exampleFile(name: string): Response {
+  if (!(example('files') as { items: readonly { name: string }[] }).items.some((file) => file.name === name)) throw new PlatformError(404)
+  return new Response(`{"example":"${name}"}\n`, { headers: { 'Content-Type': name.endsWith('.json') ? 'application/json' : 'application/x-ndjson', 'Content-Disposition': `attachment; filename="${name}"` } })
+}
+
 /** The answers of one request. `raw` is the preview cookie. */
 export function exampleSend(cookie: string | undefined): Send {
   const picked = (cookie ?? '').split(';').find((part) => part.startsWith('question='))?.slice(9).split(',').filter((name) => name in examples()) ?? []
@@ -104,7 +115,7 @@ export function exampleSend(cookie: string | undefined): Send {
       if (name === 'drawing.final-test' ? query?.part !== 'apart' : path.endsWith('/drawing') && query?.part === 'apart') return false
       return route.startsWith(`${method} `) && pattern(route).test(path)
     })
-    const name = error ?? own ?? (path === '/ask' && query?.page ? 'ask.explore' : usual(method, path, body, query?.part))
+    const name = error ?? own ?? (path === '/ask' && query?.page ? 'ask.explore' : usual(method, path, body, query ?? {}))
     if (!name) throw new ModelLabError('not-found')
     const { status } = examples()[name]
     const answer = example(name)

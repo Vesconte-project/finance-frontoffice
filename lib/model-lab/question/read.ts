@@ -15,6 +15,8 @@ export const COLUMN_UNITS = [...UNITS, 'day', 'month', 'text', 'yes_no'] as cons
 /** `compared_line` is a line that the person put there: its `called` is its name. */
 export const SIMPLE_ANSWERS = ['compared_line', 'no_link', 'no_change', 'usual', 'halfway', 'again', 'always_no'] as const
 export const ABOUT = ['link', 'more_than_usual', 'closer', 'tells_apart', 'in_order', 'earns_more'] as const
+/** Why two answers have no difference. */
+export const NO_DIFFERENCE = ['another_kind', 'kind_without_difference', 'another_outcome', 'no_day_in_common', 'cannot_be_worked_out'] as const
 export const STOP_KINDS = ['not_held', 'no_right', 'cannot_be_calculated'] as const
 export const STOP_CODES = [
   'no_such_measure', 'no_such_thing', 'no_value_in_time', 'no_rate_of_exchange', 'no_tie', 'level_not_held',
@@ -168,8 +170,8 @@ export const readRun = obj({
   receipt: orNull(obj({ total: num, unit: priceUnit, charged: orNull(num), versions: orNull(obj({ ran: num, stopped: num, not_run: num })) })),
 })
 
-const statement = obj({
-  about: oneOf(ABOUT), gain: num, unit,
+const statementOf = <A extends string>(about: readonly A[]) => obj({
+  about: oneOf(about), gain: num, unit,
   luck: orNull(obj({ alone_in_100: num, counted_in_100: num, tries: num, directions: num, cases: num })),
   range: orNull(obj({ alone: lowHigh, counted: lowHigh, right_in_100: num })),
   // Null with too few events: the rest of the answer stands.
@@ -177,6 +179,7 @@ const statement = obj({
   cases_missing: orNull(either(obj({ state: oneOf(['counted']), rows_more: num, years_more: num, years_seen: num, shown_in_100: num, smallest_seen: orNull(num) }), obj({ state: oneOf(['no_gain']) }))),
   one_case: orNull(obj({ best: day, without_it: num, one_more_like_the_worst: num })),
 })
+const statement = statementOf(ABOUT)
 const simple = oneOf(SIMPLE_ANSWERS)
 const simpleList = list(obj({ name: simple, miss: orNull(num), gain: orNull(num), luck_in_100: orNull(num), low: orNull(num), high: orNull(num) }, { value: orNull(num), line: orNull(str), called: orNull(str) }))
 const sameSide = obj({ times: num, of: num, if_no_link: orNull(num) })
@@ -331,9 +334,14 @@ export const readCases: typeof cases = (v, at) => {
   for (const row of read.rows) for (const key of Object.keys(row)) if (!keys.has(key)) refuse(`${at}.rows.${key}`, 'has no column')
   return read
 }
-/** `GET /tests/{test_id}/files`. The lines of a `.ndjson` are opened on their way, so nobody knows how long it is before it came. */
+/** `GET /answers/compare`: how far apart two answers are on the days that both have. Less than zero: the first is the smaller link, or the forecast that missed less. */
+export const readCompared = obj({
+  state: oneOf(['counted', 'counting', 'no_difference']), why: orNull(oneOf(NO_DIFFERENCE)), common: orNull(obj({ rows: num, first: orNull(day), last: orNull(day) })),
+  difference: orNull(obj({ value: num, unit, closer: orNull(oneOf(['one', 'other'])) })), statement: orNull(statementOf(['difference'])),
+})
+/** `GET /tests/{test_id}/files`. The size and the hash are null where only all of the file would tell them. */
 export const readFiles = obj({
-  items: list(obj({ name: str, rows: optionalNum, bytes: orNull(num), sha256: orNull(str) })), left_out: list(obj({ name: str, code: oneOf(['source_withdrawn', 'files_expired']) })), expire_at: orNull(moment),
+  items: list(obj({ name: str, rows: optionalNum, bytes: optionalNum, sha256: orNull(str) })), left_out: list(obj({ name: str, code: oneOf(['source_withdrawn', 'files_expired']) })), expire_at: orNull(moment),
 })
 /** `GET /questions/{question_id}`. */
 export const readQuestion = obj({ id: uuid, title: str, said: str, short_name: str, created_at: moment, shared_at: orNull(moment), kept_at: orNull(moment), can: list(oneOf(CAN)), tries: obj(triesTable) })

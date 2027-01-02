@@ -18,6 +18,7 @@ export type DrawingAbout = NonNullable<Answer['drawing']>
 export type Cases = Of<typeof read.readCases>
 export type ThingsNotUsedRead = Of<typeof read.readThingsNotUsed>
 export type Files = Of<typeof read.readFiles>
+export type Compared = Of<typeof read.readCompared>
 export type FinalTestRead = Of<typeof read.readFinalTest>
 export type Questions = Of<typeof read.readQuestions>
 export type QuestionRow = Questions['items'][number]

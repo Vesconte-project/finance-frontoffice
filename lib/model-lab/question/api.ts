@@ -1,5 +1,6 @@
 import { ModelLabError, errorFromStatus, refusalReason } from '../contract'
-import { readAnswer, readAsk, readAskStart, readAskedData, readCases, readCount, readDrawing, readExplore, readFiles, readFinalTest, readKept, readMeasures, readQuestion, readQuestions, readRenamed, readRun, readShared, readThingsNotUsed } from './read'
+import { readAnswer, readAsk, readAskStart, readAskedData, readCases, readCompared, readCount, readDrawing, readExplore, readFiles, readFinalTest, readKept, readMeasures, readQuestion, readQuestions, readRenamed, readRun, readShared, readThingsNotUsed } from './read'
+import type { Side } from './compare'
 import { reading } from './shape'
 import type { AskBody, Json } from './types'
 
@@ -53,6 +54,8 @@ export function questionApi(send: Send) {
     }),
     cancel: (id: string) => send('POST', `/runs/${id}/cancel`, { body: {} }).then(at('run', readRun)),
     answer: (testId: string, query: Page & Readonly<{ version?: number | null; order?: string | null }> = {}, signal?: AbortSignal) => send('GET', `/tests/${testId}/answer`, { query, signal }).then(at('answer', readAnswer)),
+    /** How far apart two answers are on the days that both have. */
+    compare: (a: Side, b: Side) => send('GET', '/answers/compare', { query: { a: a.testId, b: b.testId, a_version: a.version, b_version: b.version } }).then(at('compared', readCompared)),
     drawing: (testId: string, query: OfTest = {}) => send('GET', `/tests/${testId}/drawing`, { query }).then(at('drawing', readDrawing)),
     cases: (testId: string, query: Page & OfTest = {}, signal?: AbortSignal) => send('GET', `/tests/${testId}/cases`, { query, signal }).then(at('cases', readCases)),
     thingsNotUsed: (testId: string, query: Page & OfTest = {}) => send('GET', `/tests/${testId}/things-not-used`, { query }).then(at('things', readThingsNotUsed)),
