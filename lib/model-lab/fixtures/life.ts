@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ModelLabError } from '../contract'
 import { QuestionError, type Send } from '../question/api'
 
@@ -88,8 +90,10 @@ const NIGHT = { night: 1, seals: NIGHT_LINES.length, before_sha256: null, sha256
 const LATER = ['name', 'unit_code'], LATER_OF_A_PLACE = ['about', 'against', 'thing_name']
 const without = (row: Row, names: readonly string[]): Row => Object.fromEntries(Object.entries(row).filter(([name]) => !names.includes(name)))
 const asToday = (row: Row): Row => ({ ...without(row, LATER), places: placesOf(row).map((one) => without(one, LATER_OF_A_PLACE)) })
+/** On the first day each forecast is of a question of the examples, since it has no name of its own yet. */
+const ASKED: Readonly<Record<string, string>> = Object.fromEntries((JSON.parse(readFileSync(join(process.cwd(), 'lib', 'model-lab', 'fixtures', 'question', 'questions.json'), 'utf8')) as { items: readonly { question_id: string; opens: string }[] }).items.filter((one) => one.opens === 'question').slice(0, 6).map((one, i) => [Object.values(SAID)[i]?.[0]?.name, one.question_id]))
 const waits = (row: Row) => placesOf(row).every((one) => one.state === 'waiting')
-const FIRST_DAY = ALL.filter((row) => waits(row) && String(row.said_at) >= '2026-12-30' && row.origin === 'ours').map((row) => asToday({ ...row, places: placesOf(row).map((one) => ({ ...one, expected: one.expected && { ...(one.expected as Row), kind: 'estimated' } })) }))
+const FIRST_DAY = ALL.filter((row) => waits(row) && String(row.said_at) >= '2026-12-30' && row.origin === 'ours').map((row) => asToday({ ...row, question_id: ASKED[String(row.name)] ?? QUESTION, places: placesOf(row).map((one) => ({ ...one, expected: one.expected && { ...(one.expected as Row), kind: 'estimated' } })) }))
 
 function hide(row: Row): Row {
   const why = row.name === 'Rents, Madrid' ? 'hidden_until_the_final_test' : row.name === 'The euro in dollars' ? 'source_withdrawn' : null

@@ -83,14 +83,14 @@ export default function OneModel({ model, forecasts, coins }: { model: Model; fo
                 <BeforeChart points={points} unit={model.unit} label={`${LIFE.beforeKnown}. Every value is in the table Each forecast.`} />
               </>
             ) : <p className={styles.says}>{forecasts.ok ? (now && now.how_many > 1 ? `Each forecast speaks of ${count(now.how_many)} things. They are in the table below.` : LIFE.none) : 'The drawing did not come with the page.'}</p>}
-            <p className={styles.says}>{trust ? missedText(trust) : points.length ? 'Nothing has come yet, or too little. How far off it was is told when enough is known.' : ''}</p>
+            <p className={styles.says}>{trust ? missedText(trust) : points.length ? (model.record.known === 0 ? 'Nothing has come yet.' : 'Too little has come to say how far off it is.') : ''}</p>
           </section>
         </div>
         <FiveNumbers five={{ title: LIFE.trust, numbers: five(model) }} />
       </div>
       <section id="each-forecast" className={styles.panel} aria-labelledby="each-forecast-title">
         <div className={styles.row}><h2 id="each-forecast-title" className={styles.h2}>{LIFE.eachForecast}</h2>{forecasts.ok && forecasts.data.total ? <span className={styles.fine}>{count(forecasts.data.total.statements)}, newest first</span> : null}</div>
-        {!forecasts.ok ? <Problem error={forecasts.error} surface="inline" /> : items.length ? <MoreForecasts first={items} next={forecasts.data.next_cursor} query={{ model: model.id }} caption={`${LIFE.eachForecast}, ${model.name}`} short shown={5} total={forecasts.data.total?.statements ?? null} guess={now ? { statement: now.statement, usual: now.usual } : undefined} /> : <p className={styles.fine}>{LIFE.none}</p>}
+        {!forecasts.ok ? <Problem error={forecasts.error} surface="inline" /> : items.length ? <MoreForecasts first={items} next={forecasts.data.next_cursor} query={{ model: model.id }} caption={`${LIFE.eachForecast}, ${model.name}`} short shown={5} total={forecasts.data.total?.statements ?? null} unit={model.unit} guess={now ? { statement: now.statement, usual: now.usual } : undefined} /> : <p className={styles.fine}>{LIFE.none}</p>}
       </section>
       <div className={styles.two}>
         {model.reads.length ? (

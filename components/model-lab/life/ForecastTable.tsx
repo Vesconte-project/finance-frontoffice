@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
-import type { Forecast, Place } from '@/lib/model-lab/life/read'
+import type { Forecast, LineUnit, Place } from '@/lib/model-lab/life/read'
 import { againstOf, correctedText, expectedWords, fullDay, HIDDEN_WORDS, LIFE, moment, nameOf, ORIGIN_WORDS, placesFor, placeTime, unitOf, valueText, whyNot } from '@/lib/model-lab/life/words'
 import { count } from '@/lib/model-lab/question/numbers'
 import { Result } from './Marks'
@@ -61,7 +61,8 @@ function ofMany(forecast: Forecast): ReactNode {
 export type Guess = Readonly<{ statement: string; usual: number | null }>
 
 /** Forecasts with their days. `short`: of one model, so its name stands in no row. On a phone each row is a card. */
-export default function ForecastTable({ forecasts, names, caption, short = false, guess }: Readonly<{ forecasts: readonly Forecast[]; /** The short name of each question, until a forecast says its own. */ names?: Readonly<Record<string, string>>; caption: string; short?: boolean; guess?: Guess }>) {
+export default function ForecastTable({ forecasts: given, names, caption, short = false, guess, unit: unitOfModel }: Readonly<{ forecasts: readonly Forecast[]; /** The short name of each question, until a forecast says its own. */ names?: Readonly<Record<string, string>>; caption: string; short?: boolean; guess?: Guess; unit?: LineUnit }>) {
+  const forecasts = unitOfModel === undefined ? given : given.map((one) => (one.unit_code === undefined ? { ...one, unit_code: unitOfModel } : one))
   const own = new Map<string, number | undefined>()
   // Every value of one model is written with the same places.
   for (const forecast of forecasts) {

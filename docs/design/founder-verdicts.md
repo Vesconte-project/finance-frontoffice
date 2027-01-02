@@ -25,6 +25,7 @@ For critics: compare a new screen with these before judging it. The captures are
 | Accepted | Account page, House, second round: one page over the living sky, panels of unequal size, the plan drawn as lines | "dos que mostraste prefiro o modelo de House", "parece me muito boa" (FV-117, FV-125) | `/qa/account` |
 | Accepted | The page of a question in the Model Lab: Ask, an answer with its five numbers, try again, the final test | "Constrói a página assim" (FV-153) | The Lab's browser tests draw each one on the examples of the contract |
 | Accepted | The screens of that page that were not drawn first: a run that waits, runs, ended in part, failed or stopped; what cannot be calculated; the list of runs; compare | "Podem ficar assim" (FV-154) | The same browser tests; the rules are below |
+| Accepted | The life of a model in the Lab, from drawings: the front page, one model, forecasts and what came, bring in a model | «sim publica tudo se os reviewers aprovarem», and he adjusts later with every page on made-up data (D-2027-01-02-PUBLICAR-E-AJUSTAR-DEPOIS) | The Lab's browser tests draw each one on a made-up world |
 | Rejected | A row of facts over the page, and a mixed list of links beside the chart | "ninguem lê e ocupam muito espaço", "está muito feio assim" (FV-102) | Not preserved |
 | Rejected | A country's market map with a ball for each company | "aqui eu não quero bolas... eu quero subdivisoes nas divisões" (FV-110) | Not preserved |
 | Rejected | Rankings with a large title and a "How it's read" text | "tem muito texto inutil", "temos um mega titulo porque?" (FV-89) | Not preserved |
@@ -42,3 +43,13 @@ For critics: compare a new screen with these before judging it. The captures are
 | A stop or a failure says why, and that the coins came back | The same two tests |
 | A run that ended in part says what ran and what was charged | "FV-154: a run says how many are before it…" |
 | Compare gives each side a different title, by what makes it different | `e2e/model-lab-questions.spec.ts`, "two answers stand side by side with what differs…" |
+
+### Rules of D-2027-01-02-LAB-VIDA-DE-UM-MODELO
+
+| Rule | Held by |
+| --- | --- |
+| A forecast that waits says until when, and an estimated day says that it is estimated | `tests/model-lab-life.test.ts`, "on the first day nothing is known…"; `e2e/model-lab-life.spec.ts`, "the first day…" |
+| Nearer or further is said only of what came and counts | `tests/model-lab-life.test.ts`, "nearer or further is said only…" |
+| The ones that went wrong, the ones that do not count and how many were taken away stand on the same page | `e2e/model-lab-life.spec.ts`, "every forecast stands in one list…" |
+| Anybody can work a lock out again | `tests/model-lab-life.test.ts`, "the lock of a night…" |
+| A mark says what came by its shape, and not by its colour alone | `components/model-lab/life/Marks.tsx` |

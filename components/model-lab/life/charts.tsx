@@ -35,7 +35,8 @@ export function BeforeChart({ points, unit, label }: { points: readonly Point[];
   const { low, high, ticks, places } = scale(points.flatMap((one) => [one.said, ...(one.usual === null ? [] : [one.usual]), ...(one.came === null ? [] : [one.came])]), 4)
   return (
     <Both wide={[760, 353]} phone={[330, 210]} draw={({ W, H, narrow }) => {
-      const left = 52, wide = (W - left - 10) / points.length
+      // A few forecasts stand side by side from the left, as the next ones will.
+      const left = 52, wide = Math.min((W - left - 10) / points.length, narrow ? 46 : 110)
       const x = (i: number) => left + (i + 0.5) * wide, y = (value: number) => 14 + (1 - (value - low) / (high - low || 1)) * (H - 50), bar = Math.min(26, wide * 0.62)
       return (
         <svg viewBox={`0 0 ${W} ${H}`} className={styles.plot} role="img" aria-label={label} fill="none">
@@ -87,12 +88,13 @@ export function MonthChart({ models }: { models: readonly ModelItem[] }) {
   const marks = models.flatMap((model) => model.marks.map((one) => monthOf(one.said_at)))
   const last = Math.max(...marks), first = Math.max(Math.min(...marks), last - MOST_MONTHS + 1), months = last - first + 1
   const before = marks.filter((month) => month < first).length
-  const name = (i: number) => { const month = first + i, day = `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}-01`; return i === 0 || month % 12 === 0 ? monthWithYear(day) : monthShort(day) }
+  /** On a phone a January is its year, and the others are their month alone. */
+  const name = (i: number, narrow: boolean) => { const month = first + i, day = `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}-01`; return narrow ? (month % 12 === 0 ? day.slice(0, 4) : monthShort(day)) : i === 0 || month % 12 === 0 ? monthWithYear(day) : monthShort(day) }
   const label = `${LIFE.byModel}. ${models.map((model) => `${model.name}: ${model.marks.length}`).join(', ')}`
   return (
     <>
       <Both wide={[1180, models.length * 34 + 36]} phone={[330, models.length * 46 + 38]} draw={({ W, H, narrow }) => {
-        const left = narrow ? 14 : 250, step = narrow ? 46 : 34, every = Math.ceil((months * (narrow ? 46 : 52)) / (W - left - 30))
+        const left = narrow ? 14 : 250, step = narrow ? 46 : 34, every = Math.ceil((months * (narrow ? 40 : 52)) / (W - left - 30))
         const x = (i: number) => left + 14 + (months === 1 ? 0 : (i * (W - left - 44)) / (months - 1)), y = (row: number) => 8 + row * step + (narrow ? 28 : 12)
         return (
           <svg viewBox={`0 0 ${W} ${H}`} className={styles.plot} role="img" aria-label={label}>
@@ -111,7 +113,7 @@ export function MonthChart({ models }: { models: readonly ModelItem[] }) {
                 </g>
               )
             })}
-            {Array.from({ length: months }, (_, i) => (i % every === 0 ? <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === months - 1 ? 'end' : 'middle'} className={styles.axis}>{name(i)}</text> : null))}
+            {Array.from({ length: months }, (_, i) => (i % every === 0 && (i === months - 1 || i + every <= months - 1 || months - 1 - i > every / 2) ? <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === months - 1 ? 'end' : 'middle'} className={styles.axis}>{name(i, narrow)}</text> : null))}
           </svg>
         )
       }} />

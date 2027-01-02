@@ -7,9 +7,17 @@ Status: **served by the backend**, except the alerts inbox. The `docs/model-lab-
 
 The pages of a question read `/v1/model-lab/` `ask`, `counts/{id}`, `measures`, `data-asked-for`, `runs`, `runs/{id}`, `tests/{id}/answer`, `drawing`, `cases`, `files`, `final-test`, `keep`, and `questions`, `questions/{id}`, `questions/{id}/share`.
 `lib/model-lab/question/api.ts` lists every call with its reader (`read.ts`). A field that is missing or of a wrong kind, and a code or a unit that the page does not know, refuses the answer. A field that no type names is left out and never shown, so a newer backend does not take the page away; in development one line in the console has the names. In the tests such a field in an example is a failure (`tests/model-lab-question-read.test.ts`), so nobody forgets it. Keys keep their spelling, because names of lines and of technical numbers are data; `camelizeKeys` is never used on them.
-The browser calls `/api/model-lab/question/...`, which passes the call on and gives the answer back as it was sent (`passage.ts`). A body of `ask` and of `runs` may have 278,528 bytes, any other 16,384.
+The browser calls `/api/model-lab/question/...`, which passes the call on and gives the answer back as it was sent (`passage.ts`). A body of `ask` and of `runs` may have 278,528 bytes, one of `kept-models` 65,536, any other 16,384.
 A run with money answers 404 on these routes, and a question answers 404 on the older ones, so each run has one way (`run-page.ts`).
 On test data the answers are the 85 examples of the contract with the fields of the newest backend, and three states of ours: `answer.number.many-things`, `drawing.number.many-things` and `ask.forecast.may-not-end` (`lib/model-lab/fixtures/question/`). The preview cookie picks a state by the names of its examples: `question=run.running,answer.yes-no`.
+
+## What models said before the fact
+
+`/lab/forecasts` reads `GET /v1/model-lab/forecasts`, and "Check the lock" reads `GET /seals` and `GET /seals/{night}` (finance-backend `app/question_record_api.py`). `lib/model-lab/life/api.ts` lists every call with its reader, and the browser goes through the same passage as a question.
+Some fields of a forecast are not sent yet: `name`, `unit_code`, `about`, `against`, `thing_name`, `total.nearer`, `total.nearer_of` and `filters`. They are read when they come. Until then the name is the one of its question, the unit is the word of the engine, and a choice that the backend cannot make is not drawn.
+`/kept-models`, `/kept-models/{id}`, its `stop` and `statements`, `/kept-models/outside` and its `check` are a proposal: no backend serves them. They are asked only where the feature `model_lab.kept_models` is open, and where it is closed the Lab is as it was: the front page has no models, and `/lab/bring-in` and the page of such a model do not exist.
+A file of forecasts stays in the browser. Only its columns `for` and `value` are sent, at most 500 lines.
+On test data `life=` in the preview cookie picks the world (`lib/model-lab/fixtures/life.ts`). Without it the backend is an old one, with none of these addresses.
 
 ## Modes
 

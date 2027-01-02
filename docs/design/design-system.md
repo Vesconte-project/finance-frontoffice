@@ -122,6 +122,13 @@ A control that changes content sits next to the content it changes, in that bloc
 - **The draft stays in the tab** (`draft.ts`). The address says only where the question began.
 - **Heights.** On a phone these pages may pass the Lab's 1,700 px: hiding the five numbers would hide the doubt.
 
+**Models that forecast before the fact (D-2027-01-02-LAB-VIDA-DE-UM-MODELO).** The front page where kept models are open, `/lab/models/{id}` of such a model, `/lab/forecasts` and `/lab/bring-in`. The parts are in `components/model-lab/life/`, and the rules of a question hold here too.
+
+- **One mark for each forecast.** A filled dot is nearer than the simplest guess, a ring is further, a square waits. The same three shapes stand in every list, drawing and table, always with their key.
+- **Five steps, five numbers.** A model shows where it is in its life, then the five numbers of `FiveNumbers`. One that cannot be counted yet is the dashed mark, and the line under it says what is missing.
+- **What waits has its day.** A day that we estimate is written "By Mar 10, 2027, estimated", and never as one that the source announced.
+- **Nothing that was there goes.** On the front page the tests with money stand under the models, with everything they had.
+
 ## States
 
 `components/ui/PromptPanel.tsx` is the only way to show an invite, locked, error or empty state (founder decision, 2026-11-30). Do not build another empty, unavailable, unpublished or error component. If no surface fits, add a PromptPanel surface or variant that keeps the constellation and the status contract, and record it in this section in the same change (founder decision, 2026-12-01); never fall back to a plain card.

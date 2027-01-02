@@ -8,10 +8,12 @@ import { surfaceMetadata } from '@/lib/surface-access'
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
-  return surfaceMetadata('/lab/models/bring-in', { title: 'Bring in a model' })
+  const metadata = await surfaceMetadata('/lab/bring-in', { title: 'Bring in a model' })
+  if (!(await lifeContext()).models) notFound()
+  return metadata
 }
 
-/** `/lab/models/bring-in`: the forecasts of a model made outside. Where kept models are closed it does not exist. */
+/** `/lab/bring-in`: the forecasts of a model made outside. Where kept models are closed it does not exist. */
 export default async function BringInPage() {
   const { viewer } = await labContext()
   if (!(await lifeContext()).models) notFound()

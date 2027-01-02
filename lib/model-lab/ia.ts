@@ -103,7 +103,7 @@ export const labHref = {
   /** A model that forecasts before the fact, by its id. The address is the one of every model. */
   keptModel: (id: string): string => `${LAB_BASE}/models/${id}`,
   /** Bring in the forecasts of a model made outside. */
-  bringIn: (): string => `${LAB_BASE}/models/bring-in`,
+  bringIn: (): string => `${LAB_BASE}/bring-in`,
   /** Every forecast made before the fact, and what came. */
   forecasts: (): string => `${LAB_BASE}/forecasts`,
   review: (): string => `${LAB_BASE}/review`,
