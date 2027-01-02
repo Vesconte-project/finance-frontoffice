@@ -4,6 +4,7 @@ import PageFrame from '@/components/model-lab/frame/PageFrame'
 import ModelCardView from '@/components/model-lab/models/ModelCardView'
 import ProposeModel, { type ProposeState } from '@/components/model-lab/models/ProposeModel'
 import Problem from '@/components/model-lab/Problem'
+import OneModel from '@/components/model-lab/life/OneModel'
 import { PastDataNote, Tag } from '@/components/model-lab/ui'
 import { formatFullDay } from '@/lib/format-date'
 import { labContext, load } from '@/lib/model-lab/context'
@@ -12,6 +13,9 @@ import { jobName } from '@/lib/model-lab/compare'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { MEASURE_NOT_SERVED } from '@/lib/model-lab/model-groups'
 import { isModelId, proposalState, type ModelCard } from '@/lib/model-lab/models'
+import { lifeContext } from '@/lib/model-lab/life/server'
+import { coinsOf } from '@/lib/model-lab/question/server'
+import { isUuid } from '@/lib/model-lab/validate'
 import { surfaceMetadata } from '@/lib/surface-access'
 
 export async function generateMetadata() {
@@ -37,6 +41,7 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
   const { id } = await params
   const back = { href: labHref.models(), label: LAB_NAV.models }
   const { source } = await labContext()
+  if (isUuid(id)) return <ForecastingModel id={id} back={back} />
   if (!isModelId(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const card = await load(() => source.getModel(id))
   if (!card.ok) return <Problem error={card.error} back={back} />
@@ -75,4 +80,13 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
       </div>
     </PageFrame>
   )
+}
+
+/** A model that forecasts before the fact: its own id is one id, where a kept variant with money has its run and its number. */
+async function ForecastingModel({ id, back }: { id: string; back: { href: string; label: string } }) {
+  const { api, viewer, models } = await lifeContext()
+  if (!models) return <Problem error={new ModelLabError('not-found')} back={back} />
+  const [model, forecasts] = await Promise.all([load(() => api.model(id)), load(() => api.forecasts({ model: id, limit: 25 }))])
+  if (!model.ok) return <Problem error={model.error} back={back} />
+  return <OneModel model={model.data} forecasts={forecasts} coins={coinsOf(viewer)} />
 }

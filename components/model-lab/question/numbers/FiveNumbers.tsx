@@ -7,7 +7,7 @@ import RangeStrip from './RangeStrip'
 import styles from './FiveNumbers.module.css'
 
 /** The part of "Behind this answer" that says how a number was made. */
-const PART: Readonly<Record<FiveNumber['id'], string>> = { luck: 'part-luck', range: 'part-luck', next: 'part-luck', cases: 'part-luck', 'one-case': 'part-cases' }
+const PART: Readonly<Partial<Record<FiveNumber['id'], string>>> = { luck: 'part-luck', range: 'part-luck', next: 'part-luck', cases: 'part-luck', 'one-case': 'part-cases' }
 
 /**
  * How far to trust an answer: five numbers in their fixed order, each one a sentence that opens its part of
@@ -20,11 +20,11 @@ export default function FiveNumbers({ five, heading: Heading = 'h2', counting = 
     <section className={styles.five} aria-labelledby={id} aria-busy={counting || undefined} data-five-numbers="">
       <Heading id={id} className={styles.title}>{five.title}</Heading>
       <ol className={styles.list}>
-        {five.numbers.map(({ id: key, name, value, says, strip }, index) => {
+        {five.numbers.map(({ id: key, name, value, says, strip, href }, index) => {
           const missing = counting ? COUNTING : 'missing' in value ? value.missing : null
           return (
             <li key={key} data-number={key}>
-              <a href={`${partsOf}#${PART[key]}`} className={styles.row}>
+              <a href={href ?? `${partsOf}#${PART[key]}`} className={styles.row}>
                 <span className={styles.place} aria-hidden="true">{index + 1}</span>
                 <span className={styles.name}>{name}<span className="sr-only">: </span></span>
                 <span className={styles.value}>

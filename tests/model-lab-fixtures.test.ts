@@ -64,9 +64,9 @@ async function previewed(cookie: string) {
   }
 }
 
-test('the preview cookie opens and closes the assistant, the connections and prepared tests together', async () => {
+test('the preview cookie opens and closes the assistant, the connections, kept models and prepared tests together', async () => {
   const site = ['atlas.pro', 'companies.figures', 'rankings.read', 'research.ai']
-  const qa = ['ai.connector', 'assistant.chat', 'assistant.jumps', 'model_lab.prepared_tests']
+  const qa = ['ai.connector', 'assistant.chat', 'assistant.jumps', 'model_lab.kept_models', 'model_lab.prepared_tests']
   const all = [...FEATURE_KEYS]
   assert.deepEqual([...site, ...qa].sort(), all)
   // Closed unless the cookie says otherwise.
@@ -76,7 +76,7 @@ test('the preview cookie opens and closes the assistant, the connections and pre
   assert.deepEqual(await previewed('qa=released'), { open: all, released: qa })
   assert.deepEqual(await previewed('access=signed-out'), { open: site, released: site })
   assert.deepEqual(await previewed('access=signed-out;qa=open'), { open: all, released: all })
-  // A prepared test opens in the Lab, so it is closed with it.
+  // A prepared test and a kept model open in the Lab, so they are closed with it.
   assert.deepEqual(await previewed('access=closed'), { open: [], released: [] })
   assert.deepEqual(await previewed('access=closed;qa=released'), { open: qa.slice(0, 3), released: qa.slice(0, 3) })
   assert.deepEqual(await previewed('access=unreadable;qa=open'), { open: [], released: ['unread'] })

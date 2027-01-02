@@ -8,7 +8,7 @@
 
 /** The keys of the backend's feature catalogue, as `GET /v1/accounts/{id}/access` names them. */
 export const FEATURE_KEYS = [
-  'ai.connector', 'assistant.chat', 'assistant.jumps', 'atlas.pro', 'companies.figures', 'model_lab.prepared_tests', 'rankings.read', 'research.ai',
+  'ai.connector', 'assistant.chat', 'assistant.jumps', 'atlas.pro', 'companies.figures', 'model_lab.kept_models', 'model_lab.prepared_tests', 'rankings.read', 'research.ai',
 ] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 

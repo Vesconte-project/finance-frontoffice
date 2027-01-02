@@ -23,7 +23,8 @@ import { HISTORY_YEARS } from './statement-period'
  * nothing is a loss. Inline, except the question asked in a dialog before an act. Most of
  * those acts cannot be taken back: opening the hold-out (`lab.run.holdout-confirm`,
  * 2026-12-04), proposing a model with consent and withdrawing it (`lab.model.*-confirm`,
- * F5.1), running a test prepared outside the page (`lab.composer.run-confirm`), and an
+ * F5.1), running a test prepared outside the page (`lab.composer.run-confirm`), stopping the forecasts of a model (`lab.life.stop-confirm`: the way
+ * back is a new version), and an
  * address, a way in, the other sessions or the connection of the reader's AI leaving the
  * account (`account.*-confirm`, 2026-12-22). Three can: blocking an AI app and allowing it again
  * (`account.connection.*-confirm`), which change at once what an app outside this site can
@@ -904,6 +905,62 @@ export const STATE_COPY = {
     description: 'Each thesis lists its own runs.',
     primary: 'Open Lab home',
     where: '/lab/runs, while the platform answers 404 for the run index (before finance-backend#199 is installed)',
+  },
+  // Models that forecast before the fact (D-2027-01-02-LAB-VIDA-DE-UM-MODELO).
+  'lab.life.no-models': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No models yet',
+    description: 'A model you keep forecasts here, before each figure is known.',
+    primary: 'Ask a question',
+    where: '/lab, where kept models are open: the reader has none',
+  },
+  'lab.life.no-forecasts': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No forecasts yet',
+    description: 'Each forecast is locked here before its figure is known.',
+    primary: 'Ask a question',
+    where: '/lab/forecasts: the reader has none',
+  },
+  'lab.life.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No forecast matches',
+    primary: 'Clear filters',
+    where: '/lab/forecasts, narrowed to nothing',
+  },
+  'lab.life.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The forecasts didn’t load',
+    description: '{name}',
+    primary: 'Try again',
+    where: '/lab/forecasts: another filter failed',
+  },
+  'lab.life.not-here': {
+    status: 'empty',
+    surface: 'page',
+    statusLabel: 'Empty',
+    section: 'Model Lab',
+    title: 'Forecasts are not kept yet',
+    description: 'Your runs are in the Lab, as before.',
+    primary: 'Open Lab home',
+    where: '/lab/forecasts, on a backend without `/forecasts`',
+  },
+  'lab.life.stop-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    title: 'Stop its forecasts',
+    description: 'What it said stays and is still judged; starting again makes a new version.',
+    primary: 'Stop them',
+    secondary: 'Keep going',
+    where: '/lab/models/[id] of a model that forecasts, right after Stop its forecasts is pressed',
   },
   // A question of the Model Lab (FV-153). `{name}` is a fixed sentence of `lib/model-lab/question/words.ts` or of the error.
   'lab.question.list-none': {

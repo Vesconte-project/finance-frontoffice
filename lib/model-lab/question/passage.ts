@@ -3,8 +3,8 @@ import { QuestionError, type Method, type Send } from './api'
 
 export type Passed = Readonly<{ status: number; body: unknown; retryAfter: number | null }>
 
-/** What one call may carry: a whole question on `ask` and `runs`, 16 KB on the others. */
-export const bodyLimit = (parts: readonly string[]): number => (parts.length === 2 && (parts[1] === 'ask' || parts[1] === 'runs') ? 278_528 : 16_384)
+/** What one call may carry: a whole question on `ask` and `runs`, 500 lines of forecasts on `kept-models`, 16 KB on the others. */
+export const bodyLimit = (parts: readonly string[]): number => (parts.length === 2 && (parts[1] === 'ask' || parts[1] === 'runs') ? 278_528 : parts[1] === 'kept-models' ? 65_536 : 16_384)
 
 const ACCEPTED = /^\/(?:runs|tests\/[^/]+\/final-test)$/
 

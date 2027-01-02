@@ -44,6 +44,8 @@ export const LAB_NAV = {
   newThesis: 'New thesis',
   features: 'Feature Lab',
   models: 'Models',
+  forecasts: 'Forecasts and what came',
+  bringIn: 'Bring in',
   review: 'Review',
   theses: 'Theses',
 } as const
@@ -98,6 +100,12 @@ export const labHref = {
   panelBuild: (model: string, view?: 'today'): string => `${LAB_BASE}/models/panel${q({ model, view })}`,
   /** One model's card, `<test id>-vNNN`; the owner proposes it to Vesconte from here. */
   model: (id: string): string => `${LAB_BASE}/models/${id}`,
+  /** A model that forecasts before the fact, by its id. The address is the one of every model. */
+  keptModel: (id: string): string => `${LAB_BASE}/models/${id}`,
+  /** Bring in the forecasts of a model made outside. */
+  bringIn: (): string => `${LAB_BASE}/models/bring-in`,
+  /** Every forecast made before the fact, and what came. */
+  forecasts: (): string => `${LAB_BASE}/forecasts`,
   review: (): string => `${LAB_BASE}/review`,
   /** One candidate for admins to review, read-only. */
   candidate: (id: string): string => `${LAB_BASE}/review/${id}`,

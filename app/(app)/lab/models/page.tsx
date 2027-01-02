@@ -1,16 +1,20 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 import ChoiceLink from '@/components/ui/ChoiceLink'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import JobFilter from '@/components/model-lab/models/JobFilter'
 import ModelsSearch from '@/components/model-lab/models/ModelsSearch'
 import { GroupHead, ModelRow, ModelsOverview, OurRatings, PanelRow } from '@/components/model-lab/models/ModelsParts'
+import ModelRows from '@/components/model-lab/life/ModelRows'
 import Problem from '@/components/model-lab/Problem'
 import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { capabilityTag } from '@/lib/model-lab/capabilities'
 import { labContext, load } from '@/lib/model-lab/context'
+import { lifeContext } from '@/lib/model-lab/life/server'
+import { LIFE } from '@/lib/model-lab/life/words'
 import { screenHues } from '@/lib/model-lab/frame'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { ALL_JOBS, applyJobFilter, groupModelsByJob, jobFilter, type JobFacts } from '@/lib/model-lab/model-groups'
@@ -71,6 +75,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
   if (!models.ok && models.error.code === 'forbidden') {
     return (
       <PageFrame title={LAB_NAV.models} actions={stamp}>
+        <Suspense fallback={null}><Forecasting /></Suspense>
         <StatePrompt id="lab.models.locked" actions={(c) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
       </PageFrame>
     )
@@ -164,7 +169,24 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
 
   return (
     <PageFrame title={LAB_NAV.models} actions={stamp}>
+      <Suspense fallback={null}><Forecasting /></Suspense>
       {body}
     </PageFrame>
+  )
+}
+
+/** The models that forecast before the fact, over the ones with money, where they are open. Nothing is drawn for a reader with none: the home says how to make one. */
+async function Forecasting() {
+  const { api, models } = await lifeContext()
+  const read = models ? await load(() => api.models({ limit: 100 })) : null
+  if (!read || (read.ok && read.data.items.length === 0)) return null
+  return (
+    <section aria-labelledby="forecasting" className="mb-8 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="forecasting" className="text-section-title text-content-primary">{LIFE.yourModels}</h2>
+        <Link href={labHref.forecasts()} className="inline-flex min-h-6 items-center text-caption text-content-primary underline underline-offset-2 max-sm:min-h-11">{LIFE.all}</Link>
+      </div>
+      {read.ok ? <ModelRows models={read.data.items} near={read.data.data.to} /> : <Problem error={read.error} surface="inline" />}
+    </section>
   )
 }

@@ -17,8 +17,11 @@ import { jobsToRead, rangeKey, rangeRows, totalRuns } from '@/lib/model-lab/run-
 import type { Measure } from '@/lib/model-lab/run-strip'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { stampOfRead } from '@/lib/model-lab/dataset'
+import LifeHome from '@/components/model-lab/life/LifeHome'
 import Skeleton from '@/components/ui/Skeleton'
 import { labContext, load, readLabRemovals } from '@/lib/model-lab/context'
+import { lifeContext } from '@/lib/model-lab/life/server'
+import { LIFE } from '@/lib/model-lab/life/words'
 import { screenHues } from '@/lib/model-lab/frame'
 import { THESES_SHOWN, modelsByJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
 import type { Viewer } from '@/lib/model-lab/contract'
@@ -38,6 +41,9 @@ export const dynamic = 'force-dynamic'
  * never one per thesis. One screen plus a fold: a job group shows three theses and opens the
  * rest with "Show more"; on a phone each job folds, only the first open. A new account sees
  * the example, the ideas and the jobs a run can do.
+ *
+ * Where kept models are open (`model_lab.kept_models`), the page opens with them (`LifeHome`) and
+ * all of the above stands under "With money".
  */
 export default async function ModelsHomePage() {
   return (
@@ -60,7 +66,7 @@ function HomeSkeleton() {
 }
 
 async function HomeBody() {
-  const { source, viewer } = await labContext()
+  const [{ source, viewer }, { models: life }] = await Promise.all([labContext(), lifeContext()])
   // Asked now and waited for only where it is drawn (`Deleted`).
   void readLabRemovals()
   const [theses, models, caps] = await Promise.all([
@@ -68,7 +74,8 @@ async function HomeBody() {
     load(() => source.listModels()),
     load(() => source.capabilities()),
   ])
-  if (!theses.ok) return <Problem error={theses.error} />
+  const head = life ? <LifeHome viewer={viewer} /> : null
+  if (!theses.ok) return head ? <LabStage>{head}<WithMoney><Problem error={theses.error} surface="inline" /></WithMoney></LabStage> : <Problem error={theses.error} />
   const catalogue = caps.ok ? caps.data.jobs : null
   // Start by job: a job is a link when it is served available and a draft can say it; one served available without that reads "Not yet" with its reason, as in the composer.
   const startJobs = catalogue?.map((j) => ({ ...j, availability: jobAvailability(j) })) ?? null
@@ -78,7 +85,8 @@ async function HomeBody() {
   if (theses.data.length === 0) {
     return (
       <LabStage>
-        <HomeTitle viewer={viewer} />
+        {head ?? <HomeTitle viewer={viewer} />}
+        {head ? <WithMoney /> : null}
         <FirstUse />
         <PastDataNote />
         {catalogue ? <StartByJob jobs={startJobs!} startable={startable} viewer={viewer} /> : null}
@@ -128,6 +136,8 @@ async function HomeBody() {
   const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} legend={i === 0 && range.state !== 'none' ? <HomeLegend range={range} /> : undefined} />
   return (
     <LabStage>
+      {head}
+      {head ? <WithMoney><div className="max-sm:hidden"><HomeLegend range={range} /></div></WithMoney> : null}
       {/*
         Round-3 Home, with the Lab's name where its opening line starts (FV, 2026-12-08, after FV-44 had removed the title) and without counts above the work (FV, 2026-12-08):
         one quiet line (the Lab's name and New; the coins ring), then the theses by
@@ -136,6 +146,7 @@ async function HomeBody() {
         The universe turns behind the opening line; each job and each rail block is a solid panel.
       */}
       <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_1fr]">
+        {head ? null : <>
         {/* The heading stays for screen readers and the compact header; the Lab's name is written in the opening line. */}
         <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
         {/* One line opens the page: the Lab’s name, then New, then the chance range key when there is one; the coins ring ends it on the right. Both columns start level under it. */}
@@ -151,6 +162,7 @@ async function HomeBody() {
             <Allowance viewer={viewer} />
           </div>
         </div>
+        </>}
         {/* From 1200 px (`xl`) one column beside the rail; narrower, its two parts are the page's own, with the rail between them. */}
         <div className="max-xl:contents xl:col-start-1 xl:row-span-2 xl:row-start-2 xl:min-w-0 xl:space-y-6">
           <section aria-label="Theses" className="min-w-0 space-y-2 sm:space-y-5" data-home-theses="">
@@ -206,6 +218,19 @@ async function Deleted({ className }: { className?: string }) {
   )
 }
 
+/** What tests with money have, under the models. A new one begins here. */
+function WithMoney({ children }: { children?: React.ReactNode }) {
+  return (
+    <section aria-labelledby="with-money" className="space-y-4 border-t border-[var(--line)] pt-6" data-with-money="">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="with-money" className="text-section-title text-content-primary">{LIFE.withMoney}</h2>
+        <Link href={labHref.newThesis()} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'gap-1.5 max-sm:min-h-11')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
+      </div>
+      {children}
+    </section>
+  )
+}
+
 /** The Lab's name, as the page's metadata writes it. */
 const LAB_NAME = 'Model Lab'
 
@@ -233,6 +258,7 @@ function HomeLinks({ admin }: { admin: boolean }) {
         <span className="text-[15px] font-medium text-content-primary">All runs</span>
         {arrow}
       </Link>
+      <Suspense fallback={null}><ForecastsLink className={row}>{arrow}</ForecastsLink></Suspense>
       <Link href={labHref.features()} className={row} data-feature-lab-link="">
         <span>
           <span className="block text-[15px] font-medium text-content-primary">{LAB_NAV.features}</span>
@@ -248,6 +274,13 @@ function HomeLinks({ admin }: { admin: boolean }) {
       ) : null}
     </nav>
   )
+}
+
+/** The way to every forecast, where the backend keeps them and the page does not open with them. */
+async function ForecastsLink({ className, children }: { className: string; children: React.ReactNode }) {
+  const { api, models } = await lifeContext()
+  if (models || !(await load(() => api.forecasts({ limit: 1 }))).ok) return null
+  return <Link href={labHref.forecasts()} className={className} data-forecasts-link=""><span className="text-[15px] font-medium text-content-primary">{LIFE.page}</span>{children}</Link>
 }
 
 /** First use: the Lab's name, the coins ring and New on one row. */

@@ -48,11 +48,13 @@ export type AskBody = Readonly<{ question: Ask['question']; from: From; dropped:
 
 /** One of the five numbers, ready to draw. `missing` stands in the place of a number that is not there. */
 export type FiveNumber = Readonly<{
-  id: 'luck' | 'range' | 'next' | 'cases' | 'one-case'
+  id: 'luck' | 'range' | 'next' | 'cases' | 'one-case' | 'nearer' | 'gain' | 'past' | 'tries'
+  /** Where its row leads, when that is not a part of "Behind this answer". */
+  href?: string
   name: string
   value: Readonly<{ number: string; unit: string | null }> | Readonly<{ missing: string }>
   says: string
-  /** Number 2 only. */
+  /** Of a range only. */
   strip: Readonly<{ low: number; high: number; at: number; end: number; ends: readonly [string, string] }> | null
 }>
 export type FiveNumbers = Readonly<{ title: string; numbers: readonly FiveNumber[] }>

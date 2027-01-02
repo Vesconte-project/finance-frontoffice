@@ -6,6 +6,7 @@ import type { PlatformSession } from '../../platform-server'
 import { ModelLabError } from '../contract'
 import { labContext } from '../context'
 import { FIXTURE_STATE_COOKIE } from '../fixtures/source'
+import { lifeExampleSend } from '../fixtures/life'
 import { exampleSend } from '../fixtures/question-source'
 import { modelLabMode } from '../mode'
 import { requireSurface } from '../../surface-access'
@@ -29,7 +30,10 @@ function platformSend(session: PlatformSession): Send {
 }
 
 export async function questionSend(session: PlatformSession | null): Promise<Send> {
-  if (modelLabMode() === 'fixtures') return exampleSend((await cookies()).get(FIXTURE_STATE_COOKIE)?.value)
+  if (modelLabMode() === 'fixtures') {
+    const state = (await cookies()).get(FIXTURE_STATE_COOKIE)?.value
+    return lifeExampleSend(state, exampleSend(state))
+  }
   if (!session) throw new ModelLabError('unavailable')
   return platformSend(session)
 }

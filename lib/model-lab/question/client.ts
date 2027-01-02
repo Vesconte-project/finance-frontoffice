@@ -3,7 +3,7 @@ import { ModelLabError } from '../contract'
 import { QuestionError, queryText, questionApi, type Send } from './api'
 
 /** The browser's only way to a question: the local route, which passes the call on and the answer back as it was sent. */
-const send: Send = async (method, path, { query, body, key, signal }) => {
+export const send: Send = async (method, path, { query, body, key, signal }) => {
   let response: Response
   try {
     response = await fetch(`/api/model-lab/question${path}${queryText(query)}`, {
