@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures/test'
+import { expect, test, type Download, type Page } from './fixtures/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openQuestion, RUN, TEST } from './support/question'
@@ -120,7 +120,17 @@ test('keep, download, and a question that follows', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Kept', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Download' }).click()
-  await expect(page.getByRole('link', { name: 'Every case' })).toHaveAttribute('href', 'https://files.example/cases.ndjson')
+  // The file comes through the site, and the browser writes it to disk. Its size is not known before, so its lines are said.
+  const files = page.locator('[data-files]')
+  await expect(files).toContainText('393 lines')
+  await expect(files).toContainText('1 KB')
+  // The tab of the link closes by itself once the file is saved.
+  const coming = new Promise<Download>((saved) => { page.once('download', saved); page.context().once('page', (tab) => tab.once('download', saved)) })
+  await files.getByRole('link', { name: 'Every case' }).click()
+  const file = await coming
+  expect(new URL(file.url()).pathname).toBe(`/api/model-lab/question/tests/${TEST.number}/files/cases.ndjson`)
+  expect(file.suggestedFilename()).toBe('cases.ndjson')
+  expect(await file.failure()).toBeNull()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'More', exact: true })).toBeFocused()
   // The Ask page opens with the same move, and nothing of the question is in its address.

@@ -9,6 +9,7 @@ import { mount, serveComponent } from './fixtures/mount'
 
 const PERSONAL = '11111111-1111-4111-8111-111111111111'
 const TEAM = '22222222-2222-4222-8222-222222222222'
+const FILE = '44444444-4444-4444-8444-444444444444'
 const JOB = '33333333-3333-4333-8333-333333333333'
 
 const CLERK = `
@@ -38,7 +39,7 @@ async function open(page: Page): Promise<Reads> {
     if (path === '/research/jobs') return route.fulfill({ json: [{ id: JOB, name: `run_of_${account === TEAM ? 'team' : 'person'}`, status: 'completed', created_at: '2026-12-01T00:00:00Z', finished_at: null }] })
     if (path.endsWith('/results')) return route.fulfill({ json: { variants: ['baseline', 'forest'].map((variant) => ({ variant, metrics: { hit_rate: 0.5 }, definition_hash: 'd', config_hash: 'c', audit_summary: null })) } })
     if (path.endsWith('/events')) return route.fulfill({ json: { events: [] } })
-    return route.fulfill({ json: { artifacts: [] } })
+    return route.fulfill({ json: { artifacts: [{ id: FILE, kind: 'execution_bundle', sha256: 'aa', size_bytes: 2 }] } })
   })
   await serveComponent(page, 'components/research/NativeComparison.tsx', { '@clerk/nextjs': CLERK })
   await mount(page)
@@ -103,4 +104,12 @@ test('an account no longer signed in is taken off the page', async ({ page }) =>
   await expect(page.getByText('Loading account and history…')).toBeVisible()
   await expect(page.getByText('run_of_person')).toHaveCount(0)
   expect(reads.all).toHaveLength(3)
+})
+
+test('a file of a run is a link to its own address, which the browser opens in a tab and saves', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Inspect comparison' }).click()
+  const file = page.getByRole('link', { name: 'Download artefact' })
+  await expect(file).toHaveAttribute('href', `/api/platform/artifacts/${FILE}/content?account_id=${PERSONAL}`)
+  await expect(file).toHaveAttribute('target', '_blank')
 })

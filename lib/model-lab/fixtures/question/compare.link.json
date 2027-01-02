@@ -1,0 +1,44 @@
+{
+ "state": "counted",
+ "why": null,
+ "common": {
+  "rows": 392,
+  "first": "1990-04-30",
+  "last": "2022-11-30"
+ },
+ "difference": {
+  "value": -0.016,
+  "unit": "link",
+  "closer": null
+ },
+ "statement": {
+  "about": "difference",
+  "gain": -0.016,
+  "unit": "link",
+  "luck": {
+   "alone_in_100": 71.0,
+   "counted_in_100": 84.0,
+   "tries": 2,
+   "directions": 2,
+   "cases": 392.0
+  },
+  "range": {
+   "alone": {
+    "low": -0.1,
+    "high": 0.07
+   },
+   "counted": {
+    "low": -0.12,
+    "high": 0.09
+   },
+   "right_in_100": 90.0
+  },
+  "next": {
+   "state": "not_measured_for_this_kind"
+  },
+  "cases_missing": {
+   "state": "no_gain"
+  },
+  "one_case": null
+ }
+}

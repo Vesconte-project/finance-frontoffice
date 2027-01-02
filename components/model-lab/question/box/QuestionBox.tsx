@@ -36,6 +36,11 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
     close()
     onPick(addMoves(measure, 'about'))
   }
+  const ask = () => {
+    if (!q || busy) return
+    close()
+    onAsk(q)
+  }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') {
@@ -47,9 +52,7 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
     if (event.key === 'Enter') {
       event.preventDefault()
       if (shown && items[marked]) return pick(items[marked])
-      if (!q || busy) return
-      close()
-      return onAsk(q)
+      return ask()
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
@@ -85,6 +88,7 @@ export default function QuestionBox({ text, onAsk, onPick, busy, autoFocus = fal
           onChange={(event) => { setValue(event.target.value); setOpen(true); setMarked(-1) }}
           onKeyDown={onKeyDown}
         />
+        <button type="button" aria-disabled={!q || busy || undefined} className={cn(buttonClass(), styles.ask)} onClick={ask}>{LAB.ask}</button>
         <button ref={everything} type="button" aria-expanded={all} className={cn(buttonClass({ variant: 'secondary' }), styles.everything)} onClick={() => { close(); setAll(!all) }}>{LAB.everything}</button>
       </div>
       <div className={styles.under} hidden={!shown}>

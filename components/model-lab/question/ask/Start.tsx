@@ -4,16 +4,16 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { labHref } from '@/lib/model-lab/ia'
 import type { AskStart, Move } from '@/lib/model-lab/question/types'
-import { ASK, KIND_WORDS, LAB, rowsText, RUN_STATE_WORDS } from '@/lib/model-lab/question/words'
+import { ASK, drawnNames, KIND_WORDS, LAB, rowsText, RUN_STATE_WORDS } from '@/lib/model-lab/question/words'
 import QuestionBox from '../box/QuestionBox'
 import StarterDrawing from '../drawings/StarterDrawing'
 import styles from './Ask.module.css'
 
 /** Before a question: the box, things to begin with, three questions, and the person's last ones. */
-export default function Start({ start, text, busy, onAsk, onMove, children }: Readonly<{ start: AskStart; text: string; busy: boolean; onAsk: (typed: string) => void; onMove: (moves: readonly Move[]) => void; children?: ReactNode }>) {
+export default function Start({ start, text, busy, onAsk, onMove, children }: Readonly<{ start: AskStart; text: string; busy: boolean; onAsk: (typed: string) => void; onMove: (moves: readonly Move[], starter?: string) => void; children?: ReactNode }>) {
   return (
     <>
-      <QuestionBox text={text} onAsk={onAsk} onPick={onMove} busy={busy} />
+      <QuestionBox text={text} onAsk={onAsk} onPick={(moves) => onMove(moves)} busy={busy} />
       {children}
       <div className={styles.begin}>
         <span className={styles.cap}>{LAB.enter}</span>
@@ -28,12 +28,12 @@ export default function Start({ start, text, busy, onAsk, onMove, children }: Re
                 <div className={styles.picture}><StarterDrawing starter={starter} /></div>
                 <div className={styles.cardWords}>
                   <p className={styles.key}>
-                    {(starter.names ?? []).map((name, i) => <span key={name}><i data-line={i} aria-hidden="true" />{name}</span>)}
+                    {drawnNames(starter).map((name, i) => <span key={name}>{starter.drawing ? <i data-line={i} aria-hidden="true" /> : null}{name}</span>)}
                     {starter.counted ? <span><i data-line={1} aria-hidden="true" />{starter.counted.says}</span> : null}
                     {starter.first_year && starter.last_year ? <span>{starter.first_year} to {starter.last_year}</span> : null}
                   </p>
                   <p className={styles.cap}>{KIND_WORDS[starter.kind]}</p>
-                  <h3 className={styles.cardTitle}><button type="button" className={styles.cardButton} onClick={() => onMove(starter.moves)}>{starter.title}</button></h3>
+                  <h3 className={styles.cardTitle}><button type="button" className={styles.cardButton} onClick={() => onMove(starter.moves, starter.starter)}>{starter.title}</button></h3>
                 </div>
               </li>
             ))}

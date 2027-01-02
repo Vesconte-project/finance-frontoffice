@@ -2050,7 +2050,7 @@ test.describe('asking', () => {
         .observe(root, { attributes: true, attributeFilter: ['data-view'] })
     })
     await card.getByRole('button').press('Enter')
-    await expect(page).toHaveURL(/\/lab\/new\?from=link$/)
+    await expect(page).toHaveURL(/\/lab\/new\/money\?from=link$/)
     await expect(page.getByRole('list', { name: 'Stocks in this test' }).getByRole('listitem')).toHaveCount(2)
     await expect(page.locator('html')).toHaveAttribute('data-held-on-close', 'false')
     // The Lab asks the price the card gave.

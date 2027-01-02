@@ -10,9 +10,9 @@ import { cn } from '@/lib/utils'
 import styles from './Explore.module.css'
 
 /** Opens the page to ask with these moves. The question goes in the tab and not in the address. */
-function useAskWith(): (moves: readonly Move[]) => void {
+function useAskWith(): (moves: readonly Move[], starter?: string) => void {
   const router = useRouter()
-  return (moves) => { keepDraft({ ...EMPTY_BODY, moves }); router.push(labHref.ask()) }
+  return (moves, starter) => { keepDraft({ ...EMPTY_BODY, from: starter ? { starter } : null, moves }); router.push(labHref.ask()) }
 }
 
 /** The page to ask, with this thing in the question. */
@@ -32,7 +32,7 @@ export function ExploreBlock({ explore }: { explore: Explore }) {
           <li key={starter.starter}>
             <span className={styles.question}>{starter.title}</span>
             <span className={styles.kind}>{KIND_WORDS[starter.kind]}</span>
-            <button type="button" className={styles.ask} aria-label={`${LAB.askThis}: ${starter.title}`} onClick={() => askWith(starter.moves)}>{LAB.askThis}</button>
+            <button type="button" className={styles.ask} aria-label={`${LAB.askThis}: ${starter.title}`} onClick={() => askWith(starter.moves, starter.starter)}>{LAB.askThis}</button>
           </li>
         ))}
       </ul>

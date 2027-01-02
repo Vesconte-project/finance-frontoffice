@@ -237,3 +237,35 @@ test('what a forecast says now: of several things, of a change alone, and hidden
   const hidden = read.readAnswer({ ...number, now: null, unavailable: { now: 'hidden_until_the_final_test' } }, 'answer')
   assert.equal(words.unavailableWord(hidden, 'now'), 'Hidden until the final test')
 })
+
+test('the difference of two answers names the side that missed less, and keeps the order of the two in every number', () => {
+  const { comparedLuck, comparedRange, comparedText } = words, of = (name: string) => read.readCompared(example(name), name), names = ['First', 'Second'] as const
+  const number = of('compare.number')
+  assert.deepEqual(comparedText(number, names, 'month'), { says: '“First” missed by 0.02 points less than “Second”, on average.', on: 'On the 308 months that both have, Jan 1995 to Aug 2020.' })
+  assert.match(comparedText({ ...number, difference: { ...number.difference!, value: 0.02, closer: 'other' } }, names, 'month')!.says, /^“Second” missed by 0\.02 points less than “First”/)
+  assert.equal(comparedText({ ...number, difference: { ...number.difference!, value: 0, closer: null } }, names, 'month')!.says, 'Both forecasts missed by the same, on average.')
+  assert.equal(comparedText(of('compare.link'), names, 'month')!.says, 'The link of “First” less the link of “Second” is \u22120.02.')
+  assert.equal(comparedLuck(number.statement!), 'Two answers with nothing between them end this far apart, or farther, 78 times in 100. 3 tries on both are counted.')
+  assert.equal(comparedRange(number.statement!, names), 'The miss of “First” less the miss of “Second”: \u22120.08 to +0.05. Of 100 ranges made like this, 90 are right.')
+  assert.match(comparedRange(of('compare.link').statement!, names)!, /^The link of “First” less the link of “Second”: /)
+  // Written as zero, no side is the closer one; and under 1 in 100 is never written as never.
+  assert.equal(comparedText({ ...number, difference: { ...number.difference!, value: -0.001 } }, names, 'month')!.says, 'Both forecasts missed by almost the same, on average.')
+  assert.match(comparedLuck({ ...number.statement!, luck: { ...number.statement!.luck!, counted_in_100: 0.03 } })!, /farther, under 1 time in 100\./)
+  // Two misses in % are apart by points, and not by a part of the other.
+  assert.match(comparedText({ ...number, difference: { value: -0.5, unit: 'percent', closer: 'one' } }, names, 'month')!.says, /missed by 0\.5\d? points less/)
+  const error = (code: string, reason: string | null = null) => words.noDifferenceText({ code, reason })
+  assert.equal(error('conflict', 'files_expired'), 'There is no difference with an answer that is not whole: files removed.')
+  assert.match(error('invalid'), /several tries/)
+  assert.match(error('not-found'), /somebody else, or a run of the older form/)
+  for (const other of ['upstream', 'unavailable']) assert.equal(error(other), 'The difference did not load.')
+  // Too few cases for luck: the difference stands by itself.
+  assert.equal(comparedLuck({ ...number.statement!, luck: null }), null)
+  for (const name of ['compare.counting', 'compare.no-day', 'compare.another-kind']) assert.equal(comparedText(of(name), names, 'month'), null, name)
+})
+
+test('the key of a small drawing names the lines that are drawn, also when the question is about more', () => {
+  const [pairs, , after] = read.readAskStart(example('ask.empty'), 'ask').starters
+  assert.deepEqual(words.drawnNames(pairs), ['Health shares', 'Coffee'])
+  assert.deepEqual(words.drawnNames({ ...after, names: ['ECB deposit rate', 'Dollars for one euro'] }), ['Dollars for one euro'])
+  assert.deepEqual(words.drawnNames({ ...after, names: ['ECB deposit rate', 'Dollars for one euro'], drawing: null }), ['ECB deposit rate', 'Dollars for one euro'])
+})

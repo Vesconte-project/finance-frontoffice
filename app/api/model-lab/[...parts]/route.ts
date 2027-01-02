@@ -2,16 +2,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
+import { modelLabMode } from '@/lib/model-lab/mode'
 import { openModelLab } from '@/lib/model-lab/server'
 import type { Method } from '@/lib/model-lab/question/api'
 import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
 import { questionSend } from '@/lib/model-lab/question/server'
 import type { PlatformSession } from '@/lib/platform-server'
 import { fromElsewhere } from '@/lib/own-page'
+import { fileAnswer, fileRefusal } from '@/lib/file-answer'
+import { isFile, PlatformError } from '@/lib/platform-client'
 import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+/** A file is sent through this function until its last byte. */
+export const maxDuration = 300
 
 const MAX_BODY_BYTES = 65536
 /** A question has its own passage: nothing in it is renamed, and it carries a whole question. */
@@ -69,9 +74,30 @@ async function answer(request: NextRequest, parts: string[], body: unknown, sess
   }
 }
 
-async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
+/** One file of a question, for the account of the session. Every answer is a file or a sentence: a link opens it. */
+async function questionFile(path: string): Promise<Response> {
   try {
-    // Before the path or the body is read: outside the feature this route does not exist.
+    const access = await surfaceAccess('/api/model-lab/[...parts]')
+    if (access.state !== 'open') {
+      if (access.signedOut) throw new PlatformError(401)
+      if (access.state === 'closed') throw access.closing ? new PlatformError(403, null, ACCOUNT_CLOSING) : new PlatformError(404)
+      throw new PlatformError(503, access.retryAfter)
+    }
+    // On made-up data the Lab has no session: its own world answers.
+    if (!access.session && modelLabMode() === 'fixtures') return fileAnswer((await import('@/lib/model-lab/fixtures/question-source')).exampleFile(path.split('/').at(-1)!))
+    if (!access.session) throw new PlatformError(503)
+    return fileAnswer(await access.session.request(`${path}?account_id=${access.session.account.id}`))
+  } catch (error) {
+    return fileRefusal(error)
+  }
+}
+
+async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
+  const { parts } = await context.params, file = `/model-lab/${parts.slice(1).join('/')}`
+  // A step is a name and nothing more: one that hides a query of its own could name another account.
+  if (request.method === 'GET' && parts[0] === QUESTION && isFile(file)) return parts.every((part) => /^[\w.-]+$/.test(part)) ? questionFile(file) : fileRefusal(new PlatformError(404))
+  try {
+    // Before the body is read: outside the feature this route does not exist.
     const access = await surfaceAccess('/api/model-lab/[...parts]')
     if (access.state !== 'open') {
       // A session that ended or lapsed keeps its own answer, so an open Lab page can ask to sign in again.
@@ -82,7 +108,6 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
     if (fromElsewhere(request)) return NextResponse.json({ error: 'Request refused.' }, { status: 403, headers: HEADERS })
-    const { parts } = await context.params
     const forQuestion = parts[0] === QUESTION
     const body = await readBody(request, forQuestion ? bodyLimit(parts) : MAX_BODY_BYTES)
     if (forQuestion) {

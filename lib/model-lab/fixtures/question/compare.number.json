@@ -1,0 +1,44 @@
+{
+ "state": "counted",
+ "why": null,
+ "common": {
+  "rows": 308,
+  "first": "1995-01-31",
+  "last": "2020-08-31"
+ },
+ "difference": {
+  "value": -0.02,
+  "unit": "points",
+  "closer": "one"
+ },
+ "statement": {
+  "about": "difference",
+  "gain": -0.02,
+  "unit": "points",
+  "luck": {
+   "alone_in_100": 40.0,
+   "counted_in_100": 78.0,
+   "tries": 3,
+   "directions": 2,
+   "cases": 103.0
+  },
+  "range": {
+   "alone": {
+    "low": -0.06,
+    "high": 0.03
+   },
+   "counted": {
+    "low": -0.08,
+    "high": 0.05
+   },
+   "right_in_100": 90.0
+  },
+  "next": {
+   "state": "not_measured_for_this_kind"
+  },
+  "cases_missing": {
+   "state": "no_gain"
+  },
+  "one_case": null
+ }
+}

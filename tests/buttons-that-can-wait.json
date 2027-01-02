@@ -159,7 +159,7 @@
   "components/model-lab/question/ask/StopPanel.tsx": 2,
   "components/model-lab/question/ask/Things.tsx": 1,
   "components/model-lab/question/box/AddThing.tsx": 3,
-  "components/model-lab/question/box/QuestionBox.tsx": 1,
+  "components/model-lab/question/box/QuestionBox.tsx": 2,
   "components/model-lab/question/drawings/EstimatedDays.tsx": 1,
   "components/model-lab/question/drawings/ForecastDrawing.tsx": 1,
   "components/model-lab/question/final-test/FinalTest.tsx": 1,

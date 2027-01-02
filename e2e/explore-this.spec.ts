@@ -29,6 +29,7 @@ test('a reader of the Lab gets the button and three questions, and one opens the
   await expect(page).toHaveURL(/\/lab\/new$/)
   const body = (await asked).postDataJSON()
   expect(body.question).toBeNull()
+  expect(body.from).toEqual({ starter: 'what_moves_with_it' })
   expect(body.moves).toEqual([{ do: 'starter', starter: 'what_moves_with_it', concept: 'government_bond_yield', thing: 'country:us', detail: { tenor: '10y' } }])
   await expect(page.locator('[data-ask-page=question]')).toBeVisible()
 })

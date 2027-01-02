@@ -18,7 +18,7 @@ const names = readdirSync(FOLDER).map((f) => f.replace(/\.json$/, '')).filter((n
 
 const READERS: readonly (readonly [RegExp, (v: unknown, at: string) => unknown])[] = [
   [/^ask\.empty$/, read.readAskStart], [/^ask\.explore$/, read.readExplore], [/^ask\./, read.readAsk], [/^asked-data$/, read.readAskedData], [/^count\./, read.readCount], [/^measures$/, read.readMeasures],
-  [/^final-test\.start$/, read.readRun], [/^run\./, read.readRun], [/^final-test\./, read.readFinalTest], [/^drawing\./, read.readDrawing], [/^cases\./, read.readCases], [/^files/, read.readFiles],
+  [/^final-test\.start$/, read.readRun], [/^run\./, read.readRun], [/^final-test\./, read.readFinalTest], [/^drawing\./, read.readDrawing], [/^cases\./, read.readCases], [/^files/, read.readFiles], [/^compare\./, read.readCompared],
   [/^questions/, read.readQuestions], [/^question$/, read.readQuestion], [/^question\.renamed$/, read.readRenamed], [/^question\./, read.readShared], [/^test\.kept$/, read.readKept], [/^answer\.(?!deleted)/, read.readAnswer],
 ]
 const readerOf = (name: string) => READERS.find(([pattern]) => pattern.test(name))?.[1]
@@ -27,7 +27,7 @@ const ELSEWHERE = /^(?:error\.|answer\.deleted$|removal$)/
 
 /** A field that the backend sends and no type here names makes this red: name it in `read.ts`, and draw it if a drawing has it. */
 test('every example of the contract is read, whole and unchanged', () => {
-  assert.equal(names.length, 88)
+  assert.equal(names.length, 93)
   for (const name of names) {
     const reader = readerOf(name)
     if (ELSEWHERE.test(name)) { assert.equal(reader, undefined, name); continue }
@@ -43,10 +43,10 @@ test('every example of the contract is read, whole and unchanged', () => {
   }
 })
 
-test('the examples are the files of the contract, with the fields as the backend sends them now, and three states of its next version', () => {
+test('the examples are the files of the contract, with the fields as the backend sends them now, three states of its next version, and five of two answers set apart', () => {
   const all = createHash('sha256')
   for (const file of readdirSync(FOLDER).sort()) all.update(file).update(readFileSync(join(FOLDER, file)))
-  assert.equal(all.digest('hex'), 'b8e41f3bed17a355e8f682a573e58ceb48aadadb38b96be5e85efc82236b5ce8')
+  assert.equal(all.digest('hex'), '2730889de46db4be81c84b9c1834ca3a35e060624417442eb174ac463fb5962c')
 })
 
 test('a code or a unit that the page does not know is refused, and so is a missing field or one of a wrong kind', () => {
