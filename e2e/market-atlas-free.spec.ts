@@ -248,7 +248,7 @@ test('every locked feature opens its upsell, which closes and gives focus back',
   await expect(layers.getByLabel('Influence arrows')).not.toBeChecked()
   await page.keyboard.press('Escape')
   // a locked feature carries no data
-  await expect(layers.getByText(/report days/)).toHaveCount(0)
+  await expect(layers.getByText(/days with results/)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(layers).toHaveCount(0)
 

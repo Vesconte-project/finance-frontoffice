@@ -492,6 +492,13 @@
   overflow: auto;
 }
 
+/* Where the controls are a row above the map, the card is under them. */
+@media (max-width: 55.99rem) {
+  .cardSlot {
+    top: var(--atlas-controls-bottom, 8.5rem);
+  }
+}
+
 .card {
   display: grid;
   gap: 0.35rem;
@@ -1134,7 +1141,6 @@
   }
 
   .cardSlot {
-    top: 4.1rem;
     right: 0.6rem;
     left: 0.6rem;
     width: auto;
