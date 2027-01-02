@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures/test'
+import { expect, test, type Download, type Page } from './fixtures/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openQuestion, RUN, TEST } from './support/question'
@@ -124,7 +124,8 @@ test('keep, download, and a question that follows', async ({ page }) => {
   const files = page.locator('[data-files]')
   await expect(files).toContainText('393 lines')
   await expect(files).toContainText('1 KB')
-  const coming = page.waitForEvent('popup').then((tab) => tab.waitForEvent('download'))
+  // The tab of the link closes by itself once the file is saved.
+  const coming = new Promise<Download>((saved) => { page.once('download', saved); page.context().once('page', (tab) => tab.once('download', saved)) })
   await files.getByRole('link', { name: 'Every case' }).click()
   const file = await coming
   expect(new URL(file.url()).pathname).toBe(`/api/model-lab/question/tests/${TEST.number}/files/cases.ndjson`)
